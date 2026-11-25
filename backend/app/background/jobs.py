@@ -47,6 +47,7 @@ from . import (
     divera_retention,
     heartbeat,
     notification_watch,
+    photo_orphans,
     roster_snapshot,
     standby_watch,
     telemetry_flush,
@@ -126,6 +127,9 @@ def lifespan_jobs(scheduler: AsyncIOScheduler) -> tuple[Job, ...]:
         # Divera Rückmeldungen are personal data: deleted 48 h after the alarm. The demo has no
         # Divera, and its reset empties the table anyway.
         Job(name="divera_retention", start=on(divera_retention.schedule), standby="skip", demo="skip"),
+        # Photo files a crash left without their report row. Not on a mirror: its photos follow
+        # the mirrored rows. Not on the demo: its reset clears the photo folder.
+        Job(name="photo_sweep", start=on(photo_orphans.schedule), standby="skip", demo="skip"),
         # Radar and official warnings for the map; nothing with WEATHER_ENABLED=false. Idle on
         # an unused demo.
         Job(name="weather", start=on(weather.schedule), standby="also", demo="also"),
