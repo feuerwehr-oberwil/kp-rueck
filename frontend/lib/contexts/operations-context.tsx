@@ -79,7 +79,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const selectedEventIdRef = useRef(eventId)
   selectedEventIdRef.current = eventId
   const { personnel, setPersonnel, refreshPersonnel } = usePersonnelList(eventId)
-  const { materials, setMaterials, materialGroups, refreshMaterials, setMaterialOutOfService } = useMaterialList(
+  const { materials, setMaterials, materialGroups, refreshMaterials, refreshMaterialGroups, setMaterialOutOfService } = useMaterialList(
     eventId,
     !authLoading && isAuthenticated,
   )
@@ -227,6 +227,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     isEventLoaded,
     refreshPersonnel,
     refreshMaterials,
+    refreshMaterialGroups,
     setPersonnel,
     setMaterials,
     setOperations,

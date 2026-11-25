@@ -40,6 +40,7 @@ export interface BoardSyncInput {
   isEventLoaded: boolean
   refreshPersonnel: ReturnType<typeof usePersonnelList>["refreshPersonnel"]
   refreshMaterials: ReturnType<typeof useMaterialList>["refreshMaterials"]
+  refreshMaterialGroups: ReturnType<typeof useMaterialList>["refreshMaterialGroups"]
   setPersonnel: Dispatch<SetStateAction<Person[]>>
   setMaterials: Dispatch<SetStateAction<Material[]>>
   setOperations: Dispatch<SetStateAction<Operation[]>>
@@ -71,6 +72,7 @@ export function useBoardSync(input: BoardSyncInput) {
     isEventLoaded,
     refreshPersonnel,
     refreshMaterials,
+    refreshMaterialGroups,
     setPersonnel,
     setMaterials,
     setOperations,
@@ -278,9 +280,9 @@ export function useBoardSync(input: BoardSyncInput) {
         //
         // A failed fetch never becomes an empty list: every read rejects (an
         // offline one with `NetworkError`), the reload fails as a whole and the
-        // board keeps its last good state. Settings and the
-        // Restliste are the exceptions — a failure there keeps the previous
-        // value instead of failing the board.
+        // board keeps its last good state. Settings, the Restliste and the
+        // material groups (Module) are the exceptions — a failure there keeps
+        // the previous value instead of failing the board.
         //
         // ⚠️ Special functions, assignments, reko summaries and Aufträge are part of the snapshot,
         // not decoration: they used to be allSettled and «non-fatal», so a failed assignments
@@ -299,6 +301,7 @@ export function useBoardSync(input: BoardSyncInput) {
           assignmentsByIncident,
           rekoSummaries,
           apiGroups,
+          groupsLoaded,
         ] = await Promise.all([
           // Every Einsatz of the Ereignis in one answer – the board has no second page.
           apiClient.getBoardIncidents(eventId),
@@ -313,6 +316,8 @@ export function useBoardSync(input: BoardSyncInput) {
           apiClient.getAssignmentsByEvent(eventId),
           apiClient.getEventRekoSummaries(eventId),
           apiClient.getIncidentGroups(eventId),
+          // Applied on arrival (their own state); false keeps the previous ones.
+          refreshMaterialGroups(),
         ])
 
         // Cards, roster and depot for THIS Ereignis — see ./operations/reconcile.
@@ -392,13 +397,13 @@ export function useBoardSync(input: BoardSyncInput) {
           rememberStationName(settings.firestation_name || "")
           setHomeCity(settings.home_city || "")
         }
-        // Settings or the Restliste failed and kept their previous value: the board is
-        // not the server's as a whole. Then the sync time stays (the banner ages as for
+        // Settings, the Restliste or the Module failed and kept their previous value: the
+        // board is not the server's as a whole. Then the sync time stays (the banner ages as for
         // a failed load), R / F5 do not say «Aktualisiert», and no version is stored –
         // the poll goes on even with the socket up, as a quiet Ereignis sends no event
         // to retry on. The version snapshot was taken before the data fetch (null forces
         // the next poll tick to reload – fails toward freshness).
-        const complete = settings !== undefined && restliste !== undefined
+        const complete = settings !== undefined && restliste !== undefined && groupsLoaded
         setIsLoaded(true)
         setPainted(true)
         if (complete) setLastSyncAt(new Date())
@@ -677,6 +682,7 @@ export function useBoardSync(input: BoardSyncInput) {
     isEventLoaded,
     refreshPersonnel,
     refreshMaterials,
+    refreshMaterialGroups,
     setPersonnel,
     setMaterials,
     // Stable (state setters and refs handed in by the provider): listed only
