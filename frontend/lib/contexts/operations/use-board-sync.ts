@@ -40,7 +40,8 @@ export interface BoardSyncInput {
   isEventLoaded: boolean
   refreshPersonnel: ReturnType<typeof usePersonnelList>["refreshPersonnel"]
   refreshMaterials: ReturnType<typeof useMaterialList>["refreshMaterials"]
-  refreshMaterialGroups: ReturnType<typeof useMaterialList>["refreshMaterialGroups"]
+  loadMaterialGroups: ReturnType<typeof useMaterialList>["loadMaterialGroups"]
+  setMaterialGroups: ReturnType<typeof useMaterialList>["setMaterialGroups"]
   setPersonnel: Dispatch<SetStateAction<Person[]>>
   setMaterials: Dispatch<SetStateAction<Material[]>>
   setOperations: Dispatch<SetStateAction<Operation[]>>
@@ -72,8 +73,9 @@ export function useBoardSync(input: BoardSyncInput) {
     isEventLoaded,
     refreshPersonnel,
     refreshMaterials,
-    refreshMaterialGroups,
+    loadMaterialGroups,
     setPersonnel,
+    setMaterialGroups,
     setMaterials,
     setOperations,
     setGroups,
@@ -301,7 +303,7 @@ export function useBoardSync(input: BoardSyncInput) {
           assignmentsByIncident,
           rekoSummaries,
           apiGroups,
-          groupsLoaded,
+          materialGroups,
         ] = await Promise.all([
           // Every Einsatz of the Ereignis in one answer – the board has no second page.
           apiClient.getBoardIncidents(eventId),
@@ -316,8 +318,8 @@ export function useBoardSync(input: BoardSyncInput) {
           apiClient.getAssignmentsByEvent(eventId),
           apiClient.getEventRekoSummaries(eventId),
           apiClient.getIncidentGroups(eventId),
-          // Applied on arrival (their own state); false keeps the previous ones.
-          refreshMaterialGroups(),
+          // Never fatal: null keeps the Module on screen (and keeps polling, below).
+          loadMaterialGroups(),
         ])
 
         // Cards, roster and depot for THIS Ereignis — see ./operations/reconcile.
@@ -382,6 +384,7 @@ export function useBoardSync(input: BoardSyncInput) {
         setPersonnel(eventScopedPersonnel)
         setMaterials(eventScopedMaterials)
         if (restliste) setMaterialOnSite(toMaterialOnSite(restliste))
+        if (materialGroups) setMaterialGroups(materialGroups)
         setOutOfServiceVehicleIds(new Set(vehiclesList.filter(v => v.out_of_service).map(v => v.id)))
         setSpecialFunctions(specialFunctions)
         setVehicles((prev) => keepIfSame(prev, vehiclesList))
@@ -403,7 +406,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // the poll goes on even with the socket up, as a quiet Ereignis sends no event
         // to retry on. The version snapshot was taken before the data fetch (null forces
         // the next poll tick to reload – fails toward freshness).
-        const complete = settings !== undefined && restliste !== undefined && groupsLoaded
+        const complete = settings !== undefined && restliste !== undefined && materialGroups !== null
         setIsLoaded(true)
         setPainted(true)
         if (complete) setLastSyncAt(new Date())
@@ -682,8 +685,9 @@ export function useBoardSync(input: BoardSyncInput) {
     isEventLoaded,
     refreshPersonnel,
     refreshMaterials,
-    refreshMaterialGroups,
+    loadMaterialGroups,
     setPersonnel,
+    setMaterialGroups,
     setMaterials,
     // Stable (state setters and refs handed in by the provider): listed only
     // because they arrive as arguments now; they never re-run the effect.
