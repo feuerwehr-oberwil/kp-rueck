@@ -247,8 +247,7 @@
     },
     "choiceDialog": {
       "cancel": "Abbrechen",
-      "cancelHint": "Esc oder Enter: nichts ändern",
-      "enterKey": "Enter"
+      "cancelHint": "Esc oder Enter: nichts ändern"
     }
   },
   "nav": {

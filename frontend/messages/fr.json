@@ -356,8 +356,7 @@
     },
     "choiceDialog": {
       "cancel": "Annuler",
-      "cancelHint": "Échap ou Entrée : ne rien changer",
-      "enterKey": "Entrée"
+      "cancelHint": "Échap ou Entrée : ne rien changer"
     }
   },
   "display": {

@@ -1,6 +1,18 @@
 import { cn } from '@/lib/utils'
 
-function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
+/**
+ * Keys a cap shows as their symbol, not their name: «Enter» spelled out on a cap read as a word
+ * next to «Abbrechen», not as a key (Manuel, round 19, 27.11.2026). Screen readers still hear
+ * the name.
+ */
+const KEY_GLYPHS = new Map([['Enter', '↵']])
+
+/**
+ * A key cap. Pass the key's name (`<Kbd>Enter</Kbd>`, `<Kbd>S</Kbd>`); a key in `KEY_GLYPHS`
+ * renders as its symbol.
+ */
+function Kbd({ className, children, ...props }: React.ComponentProps<'kbd'>) {
+  const glyph = typeof children === 'string' ? KEY_GLYPHS.get(children) : undefined
   return (
     <kbd
       data-slot="kbd"
@@ -11,7 +23,16 @@ function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
         className,
       )}
       {...props}
-    />
+    >
+      {glyph ? (
+        <>
+          <span aria-hidden>{glyph}</span>
+          <span className="sr-only">{children}</span>
+        </>
+      ) : (
+        children
+      )}
+    </kbd>
   )
 }
 
