@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Package, Truck, User } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { statusBadgeClass } from "@/lib/kanban-utils"
+import { EnterGlyph } from "@/components/ui/kbd"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
 import type {
   DispatchCompletion,
@@ -174,7 +175,7 @@ export function DispatchPreview({
       <Action muted>{t("nothingToDo")}</Action>
     ) : (
       <Action>
-        <kbd className="mr-1 font-sans">↵</kbd>
+        <kbd className="mr-1 font-sans"><EnterGlyph /></kbd>
         {t("actionRun")}
       </Action>
     )
@@ -182,7 +183,7 @@ export function DispatchPreview({
     body = <IncidentChip incident={plan.incident} />
     action = (
       <Action>
-        <kbd className="mr-1 font-sans">↵</kbd>
+        <kbd className="mr-1 font-sans"><EnterGlyph /></kbd>
         {t("actionOpen")}
       </Action>
     )
@@ -190,7 +191,7 @@ export function DispatchPreview({
     body = <ResourceChip resource={plan.target} />
     action = (
       <Action>
-        <kbd className="mr-1 font-sans">↵</kbd>
+        <kbd className="mr-1 font-sans"><EnterGlyph /></kbd>
         {t("actionJump")}
       </Action>
     )
