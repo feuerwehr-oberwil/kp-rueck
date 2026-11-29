@@ -429,7 +429,10 @@ aktuellen Divera-Alarm erscheint nichts davon.
 Jeder Link ohne Anmeldung – Check-in, Reko, Feld, Alarm – ist ein **Eingangskanal,
 nicht der Ort, an dem die Daten wohnen**. Über ihn erfasst der Trupp draussen die
 Daten direkt. Geht das unterwegs nicht, erfasst der KP dieselben Angaben am Board –
-nach einer Meldung über Funk, Telefon oder WhatsApp.
+nach einer Meldung über Funk, Telefon oder WhatsApp. Das ist kein Komfort, sondern der
+Normalfall: kein Empfang im Keller, leerer Akku, Handschuhe, oder eine Mannschaft,
+die um 02:00 keine App öffnet – dann diktiert der Trupp über Funk, und der KP ist
+das einzige Eingabegerät, das das System noch hat.
 
 **Appell (Anwesenheit).** Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** →
 «Appell öffnen» (auch über die Ereignis-Checkliste erreichbar).
