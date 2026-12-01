@@ -438,7 +438,7 @@ export function UserMenu({
                     className="cursor-pointer"
                   >
                     <ClipboardList className="mr-2 h-4 w-4" />
-                    <span>{t('lageblattA4')}</span>
+                    <span>{t('lageblattPdf')}</span>
                   </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuPortal>

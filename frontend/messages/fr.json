@@ -356,8 +356,7 @@
     },
     "choiceDialog": {
       "cancel": "Annuler",
-      "cancelHint": "Échap ou Entrée : ne rien changer",
-      "enterKey": "Entrée"
+      "cancelHint": "Échap ou Entrée : ne rien changer"
     }
   },
   "display": {
@@ -3111,7 +3110,7 @@
       "noEventSelected": "Aucun événement sélectionné",
       "reportPdf": "Rapport d’intervention (PDF)",
       "auditXlsx": "Export d’audit (XLSX)",
-      "lageblattA4": "Feuille de situation (A4)",
+      "lageblattPdf": "Feuille de situation (PDF)",
       "commands": "Commandes et raccourcis",
       "help": "Aide",
       "openMenu": "Ouvrir le menu utilisateur",
@@ -3470,7 +3469,7 @@
       "exportHeading": "Export",
       "exportHint": "Télécharger le fichier sur cet appareil.",
       "exportReport": "Rapport d’intervention (PDF)",
-      "exportLageblatt": "Feuille de situation (A4)",
+      "exportLageblatt": "Feuille de situation (PDF)",
       "exportAutomatic": "Configurer l’export automatique",
       "exportAudit": "Audit (XLSX)",
       "exporting": "Création en cours …",

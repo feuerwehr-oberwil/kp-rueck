@@ -29,6 +29,10 @@ export interface Choice {
   onSelect: () => Promise<void> | void
 }
 
+/** Abbrechen has the focus on open, so this key presses it: named once for its
+ *  `aria-keyshortcuts` and its cap (which `Kbd` draws as ↵). */
+const CANCEL_KEY = 'Enter'
+
 /**
  * A question with two answers that both CHANGE something and no safe «yes» – the resource that
  * is Jetzt elsewhere («Jetzt verschieben» / «Danach vormerken») and the vehicle that drives an
@@ -129,9 +133,9 @@ export function ChoiceDialog({
         </div>
         <AlertDialogFooter className="items-center sm:justify-between">
           <span className="text-xs text-muted-foreground max-md:hidden">{t('cancelHint')}</span>
-          <AlertDialogCancel disabled={busy !== null} variant="default">
+          <AlertDialogCancel disabled={busy !== null} variant="default" aria-keyshortcuts={CANCEL_KEY}>
             {cancelText ?? t('cancel')}
-            <Kbd aria-hidden className="bg-transparent text-current opacity-80 max-md:hidden">{t('enterKey')}</Kbd>
+            <Kbd aria-hidden className="bg-transparent text-current opacity-80 max-md:hidden">{CANCEL_KEY}</Kbd>
           </AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -23,7 +23,7 @@ import {
 import { defaultFilter } from "cmdk"
 import { DispatchChoice, DispatchPersonHit, DispatchPreview } from "@/components/ui/command-dispatch-preview"
 import { personMatchesQuery } from "@/lib/resource-status"
-import { Kbd } from "@/components/ui/kbd"
+import { EnterGlyph, Kbd } from "@/components/ui/kbd"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import {
   completeDispatch,
@@ -781,7 +781,7 @@ export function CommandPalette() {
               >
                 <Pencil className="mr-2 h-4 w-4" />
                 <span>{t('openDetails')}</span>
-                <span className="ml-auto text-xs text-muted-foreground">↵</span>
+                <span className="ml-auto text-xs text-muted-foreground"><EnterGlyph /></span>
               </CommandItem>
               <CommandItem
                 disabled={!hasSelectedIncident}
