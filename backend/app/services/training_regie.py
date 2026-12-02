@@ -146,6 +146,8 @@ async def lock_controls(db: AsyncSession, event_id: UUID) -> None:
 
     Its rows are new per sandbox (`event_state_key`), and two first writes would both insert
     one; two later ones would lose one's change. A station keeps today's behaviour.
+    Always the last lock a request takes before the control rows: after the incidents and the
+    Ereignis a step or an inject writes, so two requests never wait on each other in turn.
     """
     if settings.demo_mode:
         await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"uebung:{event_id}"})
@@ -425,9 +427,13 @@ async def _step_and_record(
     if key not in current:
         raise NotCurrentStepError(f"«{STEP_LABELS[key]}» ist für diesen Einsatz gerade kein Schritt")
 
-    await lock_controls(db, event_id)  # after the incident's row lock, like every caller
     run = await regie_run(db, event_id)
     await run_step(db, incident, key, run=run, user=user, pickup_needed=pickup_needed, request=request)
+    if settings.demo_mode:
+        # Last, after the step's own row locks (the Ereignis's activity), like the injects that
+        # call `record_history`: the other order deadlocks. Then the Regie as it is now.
+        await lock_controls(db, event_id)
+        run = await regie_run(db, event_id)
     _push_history(run, f"{STEP_LABELS[key]} · {place(incident)}", incident.id, by, datetime.now(UTC))
     await _save(db, run, user.id)
     if key not in _DRIVE_STEPS:
