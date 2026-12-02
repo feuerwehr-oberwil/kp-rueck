@@ -33,7 +33,7 @@ class HealthResponse(BaseModel):
 
     status: Literal["healthy"]
     #: The git commit this build came from, "dev" when unknown. The live check after a deploy
-    #: compares it with the merged commit.
+    #: compares it with the expected deployment commit.
     commit: str
     disk: DiskReport | DiskUnknown
 

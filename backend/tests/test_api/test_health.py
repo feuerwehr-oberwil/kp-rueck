@@ -35,7 +35,7 @@ async def test_health_check_success(client: AsyncClient):
 @pytest.mark.asyncio
 @pytest.mark.api
 async def test_health_check_names_the_running_commit(client: AsyncClient, monkeypatch):
-    """The live check after a deploy compares this with the merged commit."""
+    """The live check after a deploy compares this with the expected deployment commit."""
     monkeypatch.setattr(settings, "git_sha", "4a5fa49")
     response = await client.get("/health")
     assert response.json()["commit"] == "4a5fa49"
