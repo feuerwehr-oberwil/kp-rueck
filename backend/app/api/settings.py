@@ -191,6 +191,11 @@ async def get_setting(key: str, current_user: CurrentUser, db: AsyncSession = De
             detail="Dieser Wert ist ein Zugangsdatum und wird hier nicht ausgegeben.",
         )
 
+    # A job's own state row has its own read, as in the list (`STATE_SETTING_KEYS`). In the
+    # demo it would also show another visitor's Übung.
+    if key in settings_service.STATE_SETTING_KEYS:
+        raise HTTPException(status_code=404, detail="Einstellung nicht gefunden")
+
     result = await db.execute(select(Setting).where(Setting.key == key))
     setting = result.scalar_one_or_none()
 

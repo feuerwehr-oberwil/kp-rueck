@@ -119,8 +119,9 @@ export interface paths {
          *
          *     Each demo visitor gets their own board, owned by their login session: they see and touch
          *     only that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay
-         *     shared. At the cap the oldest sandbox is deleted to make room – never an error, and never
-         *     another visitor's board. Sandboxes are garbage-collected by the periodic demo reset.
+         *     shared. At the cap the answer is 503: the login page then lands on an empty board, where the
+         *     visitor can still start an Ereignis of their own. Sandboxes are garbage-collected by the
+         *     periodic demo reset.
          *
          *     Any authenticated demo user may call this — viewers too — so viewers land
          *     on their own Demo-Lage instead of a shared base event. This is safe because

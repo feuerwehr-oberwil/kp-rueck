@@ -31,7 +31,7 @@ from app.models import (
 )
 from app.seeds.demo import seed_demo_database, seed_demo_shared_resources
 from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits
-from app.services.tokens import generate_form_token
+from app.services.tokens import generate_feld_token, generate_form_token
 from app.websocket_manager import WebSocketManager
 from tests.conftest import TEST_PASSWORD
 
@@ -176,34 +176,21 @@ class TestDemoSandbox:
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    async def test_cap_makes_room_by_deleting_the_oldest_sandbox(
+    async def test_cap_refuses_a_new_sandbox_and_deletes_nothing(
         self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources
     ):
-        from datetime import UTC, datetime, timedelta
-
-        base = datetime.now(UTC) - timedelta(hours=1)
-        others = [
-            Event(
-                id=uuid4(),
-                name=f"{DEMO_SANDBOX_PREFIX}{i:04x}",
-                training_flag=False,
-                created_at=base + timedelta(seconds=i),
-                demo_session=f"visitor-{i}",
-            )
+        # Renamed sandboxes count too: the owner, not the name, marks a visitor's Ereignis.
+        db_session.add_all(
+            Event(id=uuid4(), name=f"Umbenannt {i}", training_flag=False, demo_session=f"visitor-{i}")
             for i in range(DEMO_SANDBOX_MAX)
-        ]
-        db_session.add_all(others)
+        )
         await db_session.commit()
 
         response = await editor_client.post("/api/demo/sandbox")
 
-        assert response.status_code == 200
-        sandboxes = set(
-            (await db_session.scalars(select(Event.id).where(Event.name.startswith(DEMO_SANDBOX_PREFIX)))).all()
-        )
-        assert len(sandboxes) == DEMO_SANDBOX_MAX
-        assert others[0].id not in sandboxes
-        assert UUID(response.json()["event_id"]) in sandboxes
+        assert response.status_code == 503
+        owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
+        assert owned == DEMO_SANDBOX_MAX
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -263,9 +250,30 @@ class TestDemoIsolation:
             json={"event_id": foreign, "title": "fremd", "type": "brandbekaempfung", "priority": "high"},
         )
         assert create.status_code == 404
+        assert (await editor_client.delete(f"/api/training/events/{foreign}/simulate/checkin")).status_code == 404
 
         # The owner still has the whole board
         assert (await other_visitor.get(f"/api/incidents/{foreign_incident}")).status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_foreign_feld_door_still_opens_with_its_code(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+    ):
+        await editor_client.post("/api/demo/sandbox")
+        foreign = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        code = await db_session.scalar(select(Event.feld_code).where(Event.id == foreign))
+        door = f"/api/feld/unlock?token={generate_feld_token(foreign)}"
+
+        # The link and its code are the door; the visitor's own login neither hides nor opens it.
+        assert (await editor_client.post(door, json={})).json()["detail"]["error"] == "code_required"
+        assert (await editor_client.post(door, json={"code": code})).status_code == 200
+        assert (await other_visitor.post(door, json={})).status_code == 200
 
     @pytest.mark.asyncio
     @pytest.mark.api

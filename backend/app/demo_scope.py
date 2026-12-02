@@ -71,6 +71,12 @@ def scope_to_login(db: AsyncSession, login: str) -> None:
         db.info[LOGIN_KEY] = login
 
 
+def release_scope(db: AsyncSession) -> str | None:
+    """End the request's scoping and return its login, for a route whose door is not the login."""
+    login: str | None = db.info.pop(LOGIN_KEY, None)
+    return login
+
+
 def _owned_ids(login: str) -> dict[OwnerModel, Select[tuple[uuid.UUID]]]:
     """Per owner model, the ids this login owns."""
     events = select(Event.id).where(Event.demo_session == login)

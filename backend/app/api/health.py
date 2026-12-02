@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import delete, select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.pool import QueuePool
 
@@ -251,8 +251,9 @@ async def create_demo_sandbox(
 
     Each demo visitor gets their own board, owned by their login session: they see and touch
     only that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay
-    shared. At the cap the oldest sandbox is deleted to make room – never an error, and never
-    another visitor's board. Sandboxes are garbage-collected by the periodic demo reset.
+    shared. At the cap the answer is 503: the login page then lands on an empty board, where the
+    visitor can still start an Ereignis of their own. Sandboxes are garbage-collected by the
+    periodic demo reset.
 
     Any authenticated demo user may call this — viewers too — so viewers land
     on their own Demo-Lage instead of a shared base event. This is safe because
@@ -261,13 +262,13 @@ async def create_demo_sandbox(
     if not settings.demo_mode:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
 
-    # The cap counts every visitor's sandboxes, not only the caller's.
-    sandboxes = select(Event.id).where(Event.name.startswith(DEMO_SANDBOX_PREFIX)).execution_options(**UNSCOPED)
-    sandbox_ids = (await db.scalars(sandboxes.order_by(Event.created_at))).all()
-    if len(sandbox_ids) >= DEMO_SANDBOX_MAX:
-        oldest = sandbox_ids[: len(sandbox_ids) - DEMO_SANDBOX_MAX + 1]
-        await db.execute(delete(Event).where(Event.id.in_(oldest)).execution_options(**UNSCOPED))
-        logger.info(f"Demo sandbox cap: deleted the {len(oldest)} oldest")
+    # Every visitor's Ereignisse count, renamed or archived ones too: the owner is the marker.
+    owned = select(func.count(Event.id)).where(Event.demo_session.is_not(None)).execution_options(**UNSCOPED)
+    if (await db.scalar(owned) or 0) >= DEMO_SANDBOX_MAX:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Die Demo ist gerade voll. Bitte später nochmals versuchen.",
+        )
 
     from ..seeds.demo import seed_demo_event_content
 
