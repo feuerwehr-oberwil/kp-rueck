@@ -711,7 +711,7 @@ class TestAutogenRun:
         with patch("app.services.training_autogen_task.broadcast_autogen_state", new_callable=AsyncMock) as sent:
             await TrainingAutoGenTask()._check_and_run(db_session)
 
-        state = await read_autogen_state(db_session)
+        state = await read_autogen_state(db_session, None)
         assert state.enabled is False
         assert state.run is not None and state.run.stopped == "max"
         sent.assert_awaited_once()

@@ -25,6 +25,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..config import settings as app_settings
 from ..models import Setting
 
 
@@ -457,6 +458,29 @@ BLOB_SETTING_KEYS = frozenset({BRANDING_REPORT_LOGO.key})
 # DEFAULT_SETTINGS.
 STATE_SETTING_KEYS = frozenset({"roster_snapshot.status", "training_autogen.run", "training_regie.state"})
 
+# The Übung's own rows: the Regie, the Automatik's run and its switch. A station has one Übung
+# control per installation; the public demo keeps one per Ereignis (`event_state_key`), so one
+# visitor's Übung never replaces or pauses another's.
+PER_EVENT_KEYS = frozenset({"training_regie.state", "training_autogen.run", TRAINING_AUTOGEN_ENABLED.key})
+
+
+def event_state_key(key: str, event_id: UUID | None) -> str:
+    """The settings row of `key` (one of `PER_EVENT_KEYS`) for this Übung.
+
+    In the public demo `key:<event_id>`, else `key` itself. `None` is the installation's row:
+    the background tasks read it, and they do not run in the demo.
+    """
+    if event_id is None or not app_settings.demo_mode:
+        return key
+    return f"{key}:{event_id}"
+
+
+def is_state_key(key: str) -> bool:
+    """A job's own state row (`STATE_SETTING_KEYS`), or a demo Übung's (`event_state_key`)."""
+    base, keyed, _ = key.partition(":")
+    return key in STATE_SETTING_KEYS or (bool(keyed) and base in PER_EVENT_KEYS)
+
+
 # Keys the generic PATCH /api/settings/{key} must refuse, because a dedicated endpoint
 # owns them and does something the generic one cannot (decode, bound and re-encode an
 # image; reveal and rotate a secret for admins only). The logo is on the list for a dull
@@ -494,7 +518,7 @@ async def get_all_settings(db: AsyncSession, *, include_secrets: bool = False) -
     they are files, not configuration, and have their own endpoint.
     """
     result = await db.execute(select(Setting))
-    settings = [s for s in result.scalars().all() if s.key not in BLOB_SETTING_KEYS | STATE_SETTING_KEYS]
+    settings = [s for s in result.scalars().all() if s.key not in BLOB_SETTING_KEYS and not is_state_key(s.key)]
     if include_secrets:
         return {s.key: s.value for s in settings}
     return {s.key: (SECRET_PLACEHOLDER if s.key in SECRET_SETTING_KEYS and s.value else s.value) for s in settings}
