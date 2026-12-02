@@ -147,9 +147,12 @@ async def lock_controls(db: AsyncSession, event_id: UUID) -> None:
     Its rows are new per sandbox (`event_state_key`), and two first writes would both insert
     one; two later ones would lose one's change. A station keeps today's behaviour.
     Always the last lock a request takes before the control rows: after the incidents and the
-    Ereignis a step or an inject writes, so two requests never wait on each other in turn.
+    Ereignis a step or an inject writes – it flushes them first, so a pending row (a
+    notification's key on an incident) is not locked only after it. Two requests then never
+    wait on each other in turn.
     """
     if settings.demo_mode:
+        await db.flush()
         await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"uebung:{event_id}"})
 
 
