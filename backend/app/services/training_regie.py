@@ -456,6 +456,11 @@ async def _resume(event_id: UUID) -> None:
         await gps_simulation.resume()
 
 
+def forget_demo_pauses() -> None:
+    """The demo reset: its Übungen are gone, so a check-in trickle still waiting runs out."""
+    _demo_paused.clear()
+
+
 def is_paused(event_id: UUID) -> bool:
     """Whether this Übung stands still: its own ⏸ in the public demo, the one ⏸ elsewhere."""
     return event_id in _demo_paused if settings.demo_mode else gps_simulation.paused_at is not None

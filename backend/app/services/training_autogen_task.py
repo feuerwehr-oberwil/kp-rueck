@@ -28,6 +28,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import async_session_maker
 from app.models import DiveraEmergency, Event, Incident, Setting
 from app.schemas.training import AutogenRun, AutogenStateResponse, RegieRun
@@ -137,8 +138,12 @@ async def automatik_next_at(db: AsyncSession, state: AutogenStateResponse, regie
 
 async def broadcast_autogen_state(state: AutogenStateResponse, event_id: uuid.UUID) -> None:
     """Tell every open Übungssteuerung that the Automatik of `event_id` changed (switch, or stop
-    at the max). The pages refetch; the Ereignis lets the public demo send it to its visitor only."""
-    await broadcast_message("training_autogen", {**state.model_dump(mode="json"), "event_id": str(event_id)})
+    at the max). The pages refetch. In the public demo the payload names the Ereignis, so it
+    reaches that visitor only (app/demo_scope.py)."""
+    payload = state.model_dump(mode="json")
+    if settings.demo_mode:
+        payload["event_id"] = str(event_id)
+    await broadcast_message("training_autogen", payload)
 
 
 class TrainingAutoGenTask:
