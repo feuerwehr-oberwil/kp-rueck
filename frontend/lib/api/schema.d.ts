@@ -120,7 +120,8 @@ export interface paths {
          *     Each demo visitor gets their own board, owned by their login session: they see and touch
          *     only that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay
          *     shared. At the cap the answer is 503: the login page then lands on an empty board, where the
-         *     visitor can still start an Ereignis of their own. Sandboxes are garbage-collected by the
+         *     visitor can still start an Ereignis of their own. A login that owns its few Ereignisse
+         *     already gets 409 (`demo_scope.EVENTS_PER_LOGIN`). Sandboxes are garbage-collected by the
          *     periodic demo reset.
          *
          *     Any authenticated demo user may call this — viewers too — so viewers land
