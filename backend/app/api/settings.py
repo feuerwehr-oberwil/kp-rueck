@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentAdmin, CurrentEditor, CurrentUser
+from ..config import settings as app_settings
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Setting
@@ -191,9 +192,9 @@ async def get_setting(key: str, current_user: CurrentUser, db: AsyncSession = De
             detail="Dieser Wert ist ein Zugangsdatum und wird hier nicht ausgegeben.",
         )
 
-    # A job's own state row has its own read, as in the list (`STATE_SETTING_KEYS`). In the
-    # demo it would also show another visitor's Übung.
-    if key in settings_service.STATE_SETTING_KEYS:
+    # In the public demo a job's own state row (the Regie's) would show another visitor's
+    # Übung; the list leaves these rows out everywhere (`STATE_SETTING_KEYS`).
+    if app_settings.demo_mode and key in settings_service.STATE_SETTING_KEYS:
         raise HTTPException(status_code=404, detail="Einstellung nicht gefunden")
 
     result = await db.execute(select(Setting).where(Setting.key == key))

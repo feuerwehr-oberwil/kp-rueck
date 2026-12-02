@@ -24,6 +24,7 @@ from sqlalchemy import case, delete, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..demo_scope import UNSCOPED
 from ..models import Event, Incident, IncidentAssignment, IncidentGroup, IncidentGroupAssignment, Material, User
 from ..services.audit import calculate_changes, log_action
 from .locking import lock_resource
@@ -85,6 +86,11 @@ async def resource_usage(
     only two resource kinds that can be archived; ``crud/vehicles.py`` imports it.
     Resources with no history at all are simply absent from the result — callers
     fall back to ``NO_USAGE``.
+
+    The three helpers here (with ``count_active_deployments`` and ``delete_assignment_history``)
+    are about a shared resource, so in the public demo they see every visitor's Ereignisse
+    (``demo_scope.UNSCOPED``): a guard that saw only the caller's board would let a purge or
+    delete leave another board's rows pointing at nothing.
     """
     if not resource_ids:
         return {}
@@ -106,6 +112,7 @@ async def resource_usage(
             IncidentAssignment.resource_id.in_(resource_ids),
         )
         .group_by(IncidentAssignment.resource_id)
+        .execution_options(**UNSCOPED)
     )
     group_protects = case(
         (
@@ -127,6 +134,7 @@ async def resource_usage(
             IncidentGroupAssignment.resource_id.in_(resource_ids),
         )
         .group_by(IncidentGroupAssignment.resource_id)
+        .execution_options(**UNSCOPED)
     )
     usage: dict[uuid.UUID, ResourceUsage] = {}
     for resource_id, total, protected in [*incident_rows.tuples(), *group_rows.tuples()]:
@@ -187,7 +195,9 @@ async def count_active_deployments(
     if not include_training:
         incident_query = incident_query.where(Event.training_flag.is_(False))
         group_query = group_query.where(Event.training_flag.is_(False))
-    return int(await db.scalar(incident_query) or 0) + int(await db.scalar(group_query) or 0)
+    incidents = await db.scalar(incident_query.execution_options(**UNSCOPED))
+    groups = await db.scalar(group_query.execution_options(**UNSCOPED))
+    return int(incidents or 0) + int(groups or 0)
 
 
 async def delete_assignment_history(db: AsyncSession, resource_type: str, resource_id: uuid.UUID) -> None:
@@ -198,16 +208,20 @@ async def delete_assignment_history(db: AsyncSession, resource_type: str, resour
     deleted-Einsatz/Auftrag history.
     """
     await db.execute(
-        delete(IncidentAssignment).where(
+        delete(IncidentAssignment)
+        .where(
             IncidentAssignment.resource_type == resource_type,
             IncidentAssignment.resource_id == resource_id,
         )
+        .execution_options(**UNSCOPED)
     )
     await db.execute(
-        delete(IncidentGroupAssignment).where(
+        delete(IncidentGroupAssignment)
+        .where(
             IncidentGroupAssignment.resource_type == resource_type,
             IncidentGroupAssignment.resource_id == resource_id,
         )
+        .execution_options(**UNSCOPED)
     )
 
 

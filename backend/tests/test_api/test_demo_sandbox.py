@@ -257,6 +257,38 @@ class TestDemoIsolation:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_a_shared_person_on_another_board_is_not_deleted(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+    ):
+        own = UUID((await editor_client.post("/api/demo/sandbox")).json()["event_id"])
+        foreign = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        open_on = (
+            select(IncidentAssignment.resource_id)
+            .join(Incident, Incident.id == IncidentAssignment.incident_id)
+            .where(IncidentAssignment.resource_type == "personnel", IncidentAssignment.unassigned_at.is_(None))
+        )
+        person = (await db_session.scalars(open_on.where(Incident.event_id == foreign))).first()
+        # Off the caller's own board: only the other visitor's Einsatz still holds them.
+        own_rows = (
+            await db_session.scalars(
+                select(IncidentAssignment)
+                .join(Incident, Incident.id == IncidentAssignment.incident_id)
+                .where(IncidentAssignment.resource_id == person, Incident.event_id == own)
+            )
+        ).all()
+        for row in own_rows:
+            row.unassigned_at = func.now()
+        await db_session.commit()
+
+        assert (await editor_client.delete(f"/api/personnel/{person}")).status_code == 409
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_a_foreign_feld_door_still_opens_with_its_code(
         self,
         editor_client: AsyncClient,
@@ -301,9 +333,11 @@ class TestDemoIsolation:
         update = {"action": "update", "data": {"id": str(uuid4()), "event_id": str(foreign), "title": "fremd"}}
         await manager.broadcast_update("incident_update", update, room="operations")
         await manager.broadcast_update("vehicle_update", {"action": "update", "data": {"id": str(uuid4())}})
+        alarm = {"type": "divera_emergency_received", "emergency": {"attached_to_event_id": str(own)}}
+        await manager.broadcast_update("divera_emergency_received", alarm)
 
         recipients = [set(call.kwargs["to"]) for call in emit.await_args_list]
-        assert recipients == [{"foreign-board"}, {"own-board", "foreign-board"}]
+        assert recipients == [{"foreign-board"}, {"own-board", "foreign-board"}, {"own-board"}]
 
 
 class TestSeedDemoEventContent:

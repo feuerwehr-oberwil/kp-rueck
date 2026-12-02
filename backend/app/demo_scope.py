@@ -144,10 +144,13 @@ _PAYLOAD_ROWS: dict[str, OwnerModel] = {"incident_update": Incident, "group_upda
 
 
 def _named_rows(ws_event: str, payload: dict[str, Any]) -> dict[OwnerModel, set[uuid.UUID]]:
-    """The owner rows a broadcast names: in its top level and in its `data` (a row or a list)."""
+    """The owner rows a broadcast names: in its top level and one level down (`data`, an
+    alarm's `emergency`, the Automatik's `run` – a row, or a list of rows)."""
     named: dict[OwnerModel, set[uuid.UUID]] = defaultdict(set)
     data = payload.get("data")
-    parts = [payload, *(data if isinstance(data, list) else [data])]
+    parts: list[object] = [payload]
+    for value in payload.values():
+        parts.extend(value if isinstance(value, list) else [value])
     for part in parts:
         if not isinstance(part, dict):
             continue

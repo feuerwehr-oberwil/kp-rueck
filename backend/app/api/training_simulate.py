@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import CurrentEditor
+from ..config import settings
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
 from ..crud.locking import lock_incidents_with_groups
@@ -202,8 +203,10 @@ async def stop_simulated_checkin(
     event_id: UUID, current_user: CurrentEditor, db: AsyncSession = Depends(get_db)
 ) -> SimulateCheckinStopResponse:
     """Stop a trickled check-in: whoever has not arrived yet stays away. 0 when none is running."""
-    # The trickle lives in memory; the Ereignis must still be one the caller may reach.
-    await require_training_event(db, event_id)
+    # The trickle lives in memory. In the public demo it must still be the caller's Ereignis
+    # (app/demo_scope.py hides another visitor's); elsewhere a stop always stops.
+    if settings.demo_mode and await db.get(Event, event_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
     task = _trickle_tasks.pop(event_id, None)
     pending = _trickle_pending.pop(event_id, 0)
     if not task or task.done():
