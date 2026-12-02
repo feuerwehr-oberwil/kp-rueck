@@ -1,10 +1,13 @@
+# Monthly (on the 1st), reviewed on the first working Friday. Each ecosystem batches its minor
+# and patch bumps into one PR (GitHub Actions: every bump); other majors come one PR each. A
+# person merges every PR.
 version: 2
 updates:
   # Frontend (pnpm)
   - package-ecosystem: npm
     directory: "/frontend"
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     ignore:
       # The types describe the runtime, and the runtime is Node 24 (frontend/Dockerfile). A
@@ -23,7 +26,7 @@ updates:
   - package-ecosystem: uv
     directory: "/backend"
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -35,18 +38,19 @@ updates:
   - package-ecosystem: uv
     directory: "/tools/print-agent"
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
         update-types: [minor, patch]
 
-  # GitHub Actions — ONE pull request a week for all of them, majors included: an action
+  # GitHub Actions — ONE pull request a month for all of them, majors included: an action
   # bump changes no code we ship.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 5
     groups:
       actions:
         patterns: ["*"]
@@ -62,7 +66,7 @@ updates:
       - "/tools/print-agent"
       - "/tileserver"
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     ignore:
       # Node majors move by hand, LTS to LTS, together with NODE_VERSION in the workflows and
