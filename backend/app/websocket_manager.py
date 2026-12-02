@@ -422,14 +422,29 @@ async def broadcast_divera_responses_update(event_ids: set[Any], incident_ids: s
     )
 
 
+#: Fields of a vehicle or material counted on the sender's board. The public demo's boards
+#: refetch their own (app/demo_scope.py), so the shared push leaves them out there.
+PER_BOARD_RESOURCE_FIELDS = ("assignment_count", "can_delete")
+
+
+def _shared_resource(data: dict[str, Any]) -> dict[str, Any]:
+    if not settings.demo_mode:
+        return data
+    return {key: value for key, value in data.items() if key not in PER_BOARD_RESOURCE_FIELDS}
+
+
 async def broadcast_vehicle_update(vehicle_data: dict[str, Any], action: str = "update") -> None:
     """Broadcast vehicle updates to all clients in operations room."""
-    await ws_manager.broadcast_update("vehicle_update", {"action": action, "data": vehicle_data}, room="operations")
+    await ws_manager.broadcast_update(
+        "vehicle_update", {"action": action, "data": _shared_resource(vehicle_data)}, room="operations"
+    )
 
 
 async def broadcast_material_update(material_data: dict[str, Any], action: str = "update") -> None:
     """Broadcast material updates to all clients in operations room."""
-    await ws_manager.broadcast_update("material_update", {"action": action, "data": material_data}, room="operations")
+    await ws_manager.broadcast_update(
+        "material_update", {"action": action, "data": _shared_resource(material_data)}, room="operations"
+    )
 
 
 async def broadcast_assignment_update(assignment_data: dict[str, Any], action: str = "update") -> None:
