@@ -134,7 +134,7 @@ async def test_the_poller_pushes_them_to_the_map_but_never_to_the_automation(ses
 
     async def record_broadcast(data: list[dict], *, login: str | None = None) -> None:
         pushed[login] = data
-        poller._should_poll = len(pushed) < 2  # one round
+        poller._should_poll = False  # one round (it still pushes to every login)
 
     async def record_automation(positions: list) -> None:
         automated.append(positions)

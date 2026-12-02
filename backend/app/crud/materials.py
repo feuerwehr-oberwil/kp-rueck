@@ -24,7 +24,7 @@ from sqlalchemy import case, delete, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
-from ..demo_scope import UNSCOPED
+from ..demo_scope import UNSCOPED, unscoped
 from ..models import Event, Incident, IncidentAssignment, IncidentGroup, IncidentGroupAssignment, Material, User
 from ..services.audit import calculate_changes, log_action
 from .locking import lock_resource
@@ -87,10 +87,10 @@ async def resource_usage(
     Resources with no history at all are simply absent from the result — callers
     fall back to ``NO_USAGE``.
 
-    The three helpers here (with ``count_active_deployments`` and ``delete_assignment_history``)
-    are about a shared resource, so in the public demo they see every visitor's Ereignisse
-    (``demo_scope.UNSCOPED``): a guard that saw only the caller's board would let a purge or
-    delete leave another board's rows pointing at nothing.
+    In the public demo it counts the caller's board, which is what the lists show; the purge
+    guard calls it inside ``demo_scope.unscoped`` – like ``count_active_deployments`` and
+    ``delete_assignment_history``, which are always unscoped – because a guard that saw only
+    the caller's board would let a purge leave another board's rows pointing at nothing.
     """
     if not resource_ids:
         return {}
@@ -112,7 +112,6 @@ async def resource_usage(
             IncidentAssignment.resource_id.in_(resource_ids),
         )
         .group_by(IncidentAssignment.resource_id)
-        .execution_options(**UNSCOPED)
     )
     group_protects = case(
         (
@@ -134,7 +133,6 @@ async def resource_usage(
             IncidentGroupAssignment.resource_id.in_(resource_ids),
         )
         .group_by(IncidentGroupAssignment.resource_id)
-        .execution_options(**UNSCOPED)
     )
     usage: dict[uuid.UUID, ResourceUsage] = {}
     for resource_id, total, protected in [*incident_rows.tuples(), *group_rows.tuples()]:
@@ -500,7 +498,8 @@ async def purge_material(
     if material.archived_at is None:
         return PurgeOutcome(purged=False, refusal="not_archived", name=name)
 
-    usage = (await resource_usage(db, "material", [material_id])).get(material_id, NO_USAGE)
+    with unscoped(db):  # every demo visitor's board protects a shared material
+        usage = (await resource_usage(db, "material", [material_id])).get(material_id, NO_USAGE)
     if not usage.can_delete:
         return PurgeOutcome(purged=False, refusal="in_use", name=name, usage=usage)
 

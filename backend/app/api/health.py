@@ -262,6 +262,8 @@ async def create_demo_sandbox(
     if not settings.demo_mode:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
 
+    # One sandbox request at a time, from this count to the commit, so two cannot pass the cap.
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('demo_sandbox_cap'))"))
     # Every visitor's Ereignisse count, renamed or archived ones too: the owner is the marker.
     owned = select(func.count(Event.id)).where(Event.demo_session.is_not(None)).execution_options(**UNSCOPED)
     if (await db.scalar(owned) or 0) >= DEMO_SANDBOX_MAX:
