@@ -52,6 +52,12 @@ ENV UV_CACHE_DIR=/home/appuser/.cache/uv
 # development tools, including when the station boots without an internet connection.
 ENV UV_NO_SYNC=true
 
+# The commit /health reports (Settings.commit). The image workflows pass GIT_SHA; Railway
+# passes RAILWAY_GIT_COMMIT_SHA to a declared ARG. Last, so a new commit reuses every layer above.
+ARG GIT_SHA=""
+ARG RAILWAY_GIT_COMMIT_SHA=""
+ENV GIT_SHA=${GIT_SHA:-$RAILWAY_GIT_COMMIT_SHA}
+
 # Expose port (Railway will set PORT env var)
 EXPOSE ${PORT:-8000}
 

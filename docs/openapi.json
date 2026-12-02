@@ -12,7 +12,7 @@
           "health"
         ],
         "summary": "Health Check",
-        "description": "Simple health check endpoint for load balancers and external uptime monitoring.\n\nReturns:\n    - status: \"healthy\" if database is reachable\n    - disk: advisory free-space report (never affects the status code)\n\nRaises:\n    503: If database is unreachable",
+        "description": "Simple health check endpoint for load balancers and external uptime monitoring.\n\nReturns:\n    - status: \"healthy\" if database is reachable\n    - commit: the commit this build came from, 'dev' when unknown (`Settings.commit`)\n    - disk: advisory free-space report (never affects the status code)\n\nRaises:\n    503: If database is unreachable",
         "operationId": "health_check_health_get",
         "responses": {
           "200": {
@@ -24503,6 +24503,10 @@
             "const": "healthy",
             "title": "Status"
           },
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
           "disk": {
             "anyOf": [
               {
@@ -24518,6 +24522,7 @@
         "type": "object",
         "required": [
           "status",
+          "commit",
           "disk"
         ],
         "title": "HealthResponse",

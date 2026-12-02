@@ -17,6 +17,7 @@ export interface paths {
          *
          *     Returns:
          *         - status: "healthy" if database is reachable
+         *         - commit: the commit this build came from, 'dev' when unknown (`Settings.commit`)
          *         - disk: advisory free-space report (never affects the status code)
          *
          *     Raises:
@@ -9214,6 +9215,8 @@ export interface components {
              * @constant
              */
             status: "healthy";
+            /** Commit */
+            commit: string;
             /** Disk */
             disk: components["schemas"]["DiskReport"] | components["schemas"]["DiskUnknown"];
         };
