@@ -255,15 +255,22 @@ class WebSocketManager:
             return True
         return False
 
-    async def broadcast_update(self, event: WsEvent, data: Any, room: str | None = None) -> None:
-        """Broadcast an update to all connected clients or specific room."""
+    async def broadcast_update(
+        self, event: WsEvent, data: Any, room: str | None = None, *, login: str | None = None
+    ) -> None:
+        """Broadcast an update to all connected clients or specific room.
+
+        ``login`` sends it to that one login's sockets only (the public demo's per-visitor
+        pushes, `connected_logins`)."""
         try:
             await self.revalidate_sessions()
             # Transport rooms can retain a revoked SID when disconnect fails. Address
             # only recipients still present in the revalidated application membership.
             candidates = self.active_connections.get(room, set()) if room else self.user_sessions
             recipients = [sid for sid in candidates if sid in self.user_sessions]
-            if settings.demo_mode:
+            if login is not None:
+                recipients = [sid for sid in recipients if self._login_of(sid) == login]
+            elif settings.demo_mode:
                 recipients = await self._demo_recipients(event, data, recipients)
             if recipients:
                 await sio.emit(event, data, to=recipients)
@@ -271,16 +278,20 @@ class WebSocketManager:
         except Exception as e:
             logger.error(f"Error broadcasting {event}: {e}")
 
+    def _login_of(self, sid: str) -> str | None:
+        identity = self.session_identities.get(sid)
+        return identity.family_jti if identity is not None else None
+
+    def connected_logins(self) -> set[str]:
+        """The logins with an open socket – one per demo visitor (app/demo_scope.py)."""
+        return {identity.family_jti for identity in self.session_identities.values()}
+
     async def _demo_recipients(self, event: WsEvent, data: Any, recipients: list[str]) -> list[str]:
         """The public demo: an update about a visitor's Ereignis reaches only that visitor."""
         owners = await demo_owners(event, data)
         if owners is None:
             return recipients
-        return [
-            sid
-            for sid in recipients
-            if (identity := self.session_identities.get(sid)) is not None and identity.family_jti in owners
-        ]
+        return [sid for sid in recipients if self._login_of(sid) in owners]
 
     def get_connection_count(self) -> int:
         """Get the total number of connected clients."""
@@ -478,9 +489,11 @@ async def broadcast_journal_update(data: dict[str, Any]) -> None:
     await ws_manager.broadcast_update("journal_update", {"action": "created", "data": data}, room="operations")
 
 
-async def broadcast_vehicle_positions(positions_data: list[dict[str, Any]]) -> None:
-    """Broadcast GPS position updates to all clients in operations room."""
-    await ws_manager.broadcast_update("vehicle_positions_update", {"data": positions_data}, room="operations")
+async def broadcast_vehicle_positions(positions_data: list[dict[str, Any]], *, login: str | None = None) -> None:
+    """Broadcast GPS position updates to all clients in operations room (or one demo login's)."""
+    await ws_manager.broadcast_update(
+        "vehicle_positions_update", {"data": positions_data}, room="operations", login=login
+    )
 
 
 async def broadcast_vehicle_trails(trails_data: list[dict[str, Any]]) -> None:

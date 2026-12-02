@@ -232,7 +232,12 @@ class TestDemoIsolation:
     @pytest.mark.asyncio
     @pytest.mark.api
     async def test_a_visitor_cannot_reach_another_visitors_sandbox(
-        self, editor_client: AsyncClient, other_visitor: AsyncClient, demo_mode, shared_resources
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
     ):
         own = (await editor_client.post("/api/demo/sandbox")).json()["event_id"]
         foreign = (await other_visitor.post("/api/demo/sandbox")).json()["event_id"]
@@ -251,6 +256,9 @@ class TestDemoIsolation:
         )
         assert create.status_code == 404
         assert (await editor_client.delete(f"/api/training/events/{foreign}/simulate/checkin")).status_code == 404
+        reports = select(RekoReport.id).join(Incident).where(Incident.event_id == UUID(foreign))
+        foreign_report = (await db_session.scalars(reports)).first()
+        assert (await editor_client.get(f"/api/reko/{foreign_report}")).status_code == 404
 
         # The owner still has the whole board
         assert (await other_visitor.get(f"/api/incidents/{foreign_incident}")).status_code == 200

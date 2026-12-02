@@ -23,6 +23,7 @@ own capability. A demo-wide count (the sandbox and photo caps) opts out with `UN
 import uuid
 from collections import defaultdict
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -75,6 +76,17 @@ def release_scope(db: AsyncSession) -> str | None:
     """End the request's scoping and return its login, for a route whose door is not the login."""
     login: str | None = db.info.pop(LOGIN_KEY, None)
     return login
+
+
+@contextmanager
+def unscoped(db: AsyncSession) -> Iterator[None]:
+    """Let the statements inside see the whole demo, then scope the session again."""
+    login = release_scope(db)
+    try:
+        yield
+    finally:
+        if login is not None:
+            db.info[LOGIN_KEY] = login
 
 
 def _owned_ids(login: str) -> dict[OwnerModel, Select[tuple[uuid.UUID]]]:

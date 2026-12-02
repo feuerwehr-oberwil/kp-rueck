@@ -31,6 +31,25 @@ TRAILS_HISTORY_MINUTES = 30
 POSITION_CACHE_MAX_AGE_SECONDS = 60
 
 
+def _positions_data(positions: list[VehiclePosition]) -> list[dict[str, object]]:
+    """The `vehicle_positions_update` payload."""
+    return [
+        {
+            "device_id": p.device_id,
+            "device_name": p.device_name,
+            "unique_id": p.unique_id,
+            "status": p.status,
+            "latitude": p.latitude,
+            "longitude": p.longitude,
+            "speed": p.speed,
+            "course": p.course,
+            "last_update": p.last_update.isoformat(),
+            "address": p.address,
+        }
+        for p in positions
+    ]
+
+
 class TraccarPoller:
     """Polls Traccar for positions/trails and broadcasts via WebSocket."""
 
@@ -106,7 +125,8 @@ class TraccarPoller:
 
     async def _poll_positions(self) -> None:
         """Poll vehicle positions and broadcast."""
-        from ..websocket_manager import broadcast_vehicle_positions
+        from ..websocket_manager import broadcast_vehicle_positions, ws_manager
+        from .demo_positions import demo_positions_active
 
         while self._should_poll:
             try:
@@ -114,24 +134,14 @@ class TraccarPoller:
                 self._last_positions = positions
                 self._last_positions_at = datetime.now(UTC)
                 # The demo's boards see its fixed positions (a training drive overlaid); the cache
-                # above and the automation below keep only real and simulated ones.
-                shown = await self._demo_positions() or positions
-                positions_data = [
-                    {
-                        "device_id": p.device_id,
-                        "device_name": p.device_name,
-                        "unique_id": p.unique_id,
-                        "status": p.status,
-                        "latitude": p.latitude,
-                        "longitude": p.longitude,
-                        "speed": p.speed,
-                        "course": p.course,
-                        "last_update": p.last_update.isoformat(),
-                        "address": p.address,
-                    }
-                    for p in shown
-                ]
-                await broadcast_vehicle_positions(positions_data)
+                # above and the automation below keep only real and simulated ones. Each demo
+                # visitor's map follows their own board, so the demo pushes once per login.
+                if demo_positions_active():
+                    for login in ws_manager.connected_logins():
+                        shown = await self._demo_positions(login)
+                        await broadcast_vehicle_positions(_positions_data(shown), login=login)
+                else:
+                    await broadcast_vehicle_positions(_positions_data(positions))
                 # GPS-driven status automation (plan 10) — opt-in, off by default. Runs
                 # on the same positions we just fetched (no extra Traccar calls) and can
                 # never break the broadcast above (it swallows its own errors).
@@ -148,8 +158,9 @@ class TraccarPoller:
             except asyncio.CancelledError:
                 break
 
-    async def _demo_positions(self) -> list[VehiclePosition]:
-        """On the public demo: its fixed positions with any training drive overlaid; else none.
+    async def _demo_positions(self, login: str) -> list[VehiclePosition]:
+        """On the public demo: its fixed positions as `login`'s board places them (app/demo_scope.py),
+        with any training drive overlaid; else none.
 
         None while no board is connected either: they are read from the database, and a read
         every 10 s would keep an unused demo awake (app/demo_activity.py). Without Traccar the
@@ -157,12 +168,14 @@ class TraccarPoller:
         """
         from ..database import async_session_maker
         from ..demo_activity import demo_unwatched
+        from ..demo_scope import scope_to_login
         from .demo_positions import demo_positions_active, demo_vehicle_positions
         from .gps_simulation import gps_simulation
 
         if not demo_positions_active() or demo_unwatched():
             return []
         async with async_session_maker() as db:
+            scope_to_login(db, login)
             return gps_simulation.overlay(await demo_vehicle_positions(db))
 
     async def _run_automation(self, positions: list[VehiclePosition]) -> None:
