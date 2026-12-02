@@ -17,7 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AuditLog, Event, Incident, User
+from app.models import AuditLog, Event, Incident, PrintJob, User
 
 
 @pytest_asyncio.fixture
@@ -544,6 +544,41 @@ async def test_delete_event_is_recorded_in_the_audit_log(
 
     # And the incident really is gone — this test must not be read as "delete got softer".
     assert await db_session.get(Incident, doomed.id) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_delete_event_takes_its_print_jobs_along(
+    admin_client: AsyncClient, db_session: AsyncSession, archived_event: Event, test_admin: User
+):
+    """A deleted Ereignis leaves no print job behind: a queued slip would still print, with its
+    crew and Feld-Code. Another Ereignis's jobs and a test print stay."""
+    doomed = Incident(
+        id=uuid4(),
+        title="Keller",
+        type="elementarereignis",
+        priority="medium",
+        status="incoming",
+        event_id=archived_event.id,
+        created_by=test_admin.id,
+    )
+    other = Event(id=uuid4(), name="Andere", training_flag=False)
+    db_session.add_all([doomed, other])
+    await db_session.flush()
+    jobs = {
+        "board": PrintJob(job_type="board", payload={}, event_id=archived_event.id),
+        "slip": PrintJob(job_type="assignment", payload={}, event_id=archived_event.id, incident_id=doomed.id),
+        "other": PrintJob(job_type="board", payload={}, event_id=other.id),
+        "test": PrintJob(job_type="test", payload={}),
+    }
+    db_session.add_all(jobs.values())
+    await db_session.commit()
+
+    response = await admin_client.delete(f"/api/events/{archived_event.id}")
+    assert response.status_code == 204
+
+    left = set((await db_session.scalars(select(PrintJob.id))).all())
+    assert left == {jobs["other"].id, jobs["test"].id}
 
 
 @pytest.mark.asyncio

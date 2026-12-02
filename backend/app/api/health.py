@@ -16,7 +16,7 @@ from .. import schemas
 from ..auth.dependencies import CurrentAdmin, CurrentUser
 from ..config import settings
 from ..database import audit_engine, engine, get_db
-from ..demo_scope import UNSCOPED
+from ..demo_scope import UNSCOPED, refuse_past_login_cap
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Event
@@ -271,6 +271,8 @@ async def create_demo_sandbox(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Die Demo ist gerade voll. Bitte später nochmals versuchen.",
         )
+    # The same login asking again is no new visitor: its own cap holds here too.
+    await refuse_past_login_cap(db)
 
     from ..seeds.demo import seed_demo_event_content
 
