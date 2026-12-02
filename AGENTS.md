@@ -77,6 +77,9 @@ The `dev-` prefix is deliberate. `just up` / `just down` / `just doctor` / `just
   Run them only when the owner asks for it.
 - `docker-compose.yml` sets `ENVIRONMENT=production`: mandatory secrets, no auth bypass, no
   sample data (`backend/app/environment.py`).
+- `GET /health` answers `commit`: the git commit of the running backend build, `dev` when the
+  build has none. After a deploy, the live check reads `curl -s <url>/health` and compares
+  `commit` with the merged commit.
 
 ## Shared with KP Front
 

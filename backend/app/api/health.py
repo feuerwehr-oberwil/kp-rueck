@@ -105,6 +105,7 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
 
     Returns:
         - status: "healthy" if database is reachable
+        - commit: the commit this build came from, 'dev' when unknown (`Settings.commit`)
         - disk: advisory free-space report (never affects the status code)
 
     Raises:
@@ -113,7 +114,7 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
         # Test database connection
         await db.execute(text("SELECT 1"))
-        return {"status": "healthy", "disk": _disk_status()}
+        return {"status": "healthy", "commit": settings.commit, "disk": _disk_status()}
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

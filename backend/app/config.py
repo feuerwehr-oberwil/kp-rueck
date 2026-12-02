@@ -1,6 +1,7 @@
 """Application configuration using pydantic-settings."""
 
 import logging
+import os
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -95,6 +96,11 @@ class Settings(BaseSettings):
     project_name: str = "KP Rück API"
     version: str = "0.9.0"
     description: str = "API for firefighting operations dashboard"
+
+    # Build stamp: which commit this image was built from. The image workflows pass GIT_SHA as
+    # a build arg; Railway passes RAILWAY_GIT_COMMIT_SHA to the declared ARG (backend/Dockerfile).
+    # Empty in a plain `uv run` dev process, where the checkout in front of you is the answer.
+    git_sha: str = ""
 
     # Uvicorn
     # Binds all interfaces on purpose: the process only ever listens inside its container, and
@@ -489,6 +495,12 @@ class Settings(BaseSettings):
         if isinstance(v, str) and v.strip() == "":
             return False
         return v
+
+    @property
+    def commit(self) -> str:
+        """The commit `/health` reports, 'dev' when unknown. Railway's own variable is the
+        fallback, so a deploy built before GIT_SHA existed still reports one (as kp-front)."""
+        return (self.git_sha or os.getenv("RAILWAY_GIT_COMMIT_SHA") or "").strip() or "dev"
 
     @property
     def is_production(self) -> bool:

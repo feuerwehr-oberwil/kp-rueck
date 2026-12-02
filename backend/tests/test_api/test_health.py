@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.config import settings
 from app.database import get_db
 from app.main import app
 
@@ -29,6 +30,15 @@ async def test_health_check_success(client: AsyncClient):
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_health_check_names_the_running_commit(client: AsyncClient, monkeypatch):
+    """The live check after a deploy compares this with the merged commit."""
+    monkeypatch.setattr(settings, "git_sha", "4a5fa49")
+    response = await client.get("/health")
+    assert response.json()["commit"] == "4a5fa49"
 
 
 @pytest.mark.asyncio
