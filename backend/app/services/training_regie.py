@@ -29,7 +29,7 @@ from uuid import UUID
 
 from fastapi import Request
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -141,6 +141,16 @@ def _push_history(run: RegieRun, text: str, incident_id: UUID | None, by: RegieB
     run.history = [item, *run.history][:HISTORY_MAX]
 
 
+async def lock_controls(db: AsyncSession, event_id: UUID) -> None:
+    """Public demo: one write to this Übung's controls (Regie, Automatik) at a time, until the commit.
+
+    Its rows are new per sandbox (`event_state_key`), and two first writes would both insert
+    one; two later ones would lose one's change. A station keeps today's behaviour.
+    """
+    if settings.demo_mode:
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"uebung:{event_id}"})
+
+
 async def record_history(
     db: AsyncSession, event_id: UUID, text: str, *, incident_id: UUID | None = None, by: RegieBy = "trainer"
 ) -> None:
@@ -149,6 +159,7 @@ async def record_history(
     Used by the injects and alarm endpoints. Skipped while the Regie belongs to another
     Übung – an inject elsewhere must not reset a running Autopilot.
     """
+    await lock_controls(db, event_id)
     stored = await _stored_run(db, event_id)
     if stored and stored.event_id != event_id:
         return
@@ -305,6 +316,7 @@ async def _repace_drives(factor: float) -> None:
 
 async def update_regie(db: AsyncSession, event_id: UUID, change: RegieUpdateRequest, user: User) -> RegieStateResponse:
     """Switch the Autopilot, set the tempo, pause or resume. Flushes; the in-memory effects run after the commit."""
+    await lock_controls(db, event_id)
     run = await regie_run(db, event_id)
     now = datetime.now(UTC)
     if change.autopilot is not None:
@@ -328,6 +340,7 @@ async def update_regie(db: AsyncSession, event_id: UUID, change: RegieUpdateRequ
 
 async def set_held(db: AsyncSession, event_id: UUID, incident_id: UUID, held: bool, user: User) -> RegieStateResponse:
     """«Halten»: the Autopilot leaves this incident alone until released."""
+    await lock_controls(db, event_id)
     run = await regie_run(db, event_id)
     run.held = [i for i in run.held if i != incident_id] + ([incident_id] if held else [])
     await _save(db, run, user.id)
@@ -336,6 +349,7 @@ async def set_held(db: AsyncSession, event_id: UUID, incident_id: UUID, held: bo
 
 async def mark_started(db: AsyncSession, event_id: UUID, user_id: UUID) -> None:
     """The Automatik went on for this Übung: «Übung läuft» counts from its first switch-on."""
+    await lock_controls(db, event_id)
     run = await regie_run(db, event_id)
     if run.started_at is None:
         run.started_at = datetime.now(UTC)
@@ -411,6 +425,7 @@ async def _step_and_record(
     if key not in current:
         raise NotCurrentStepError(f"«{STEP_LABELS[key]}» ist für diesen Einsatz gerade kein Schritt")
 
+    await lock_controls(db, event_id)  # after the incident's row lock, like every caller
     run = await regie_run(db, event_id)
     await run_step(db, incident, key, run=run, user=user, pickup_needed=pickup_needed, request=request)
     _push_history(run, f"{STEP_LABELS[key]} · {place(incident)}", incident.id, by, datetime.now(UTC))
