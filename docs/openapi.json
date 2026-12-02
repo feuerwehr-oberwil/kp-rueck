@@ -2677,7 +2677,7 @@
           "events"
         ],
         "summary": "Create Event",
-        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.",
+        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`).",
         "operationId": "create_event_api_events__post",
         "parameters": [
           {

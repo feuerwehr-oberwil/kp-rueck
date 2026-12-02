@@ -1163,6 +1163,8 @@ export interface paths {
         /**
          * Create Event
          * @description Create a new event (editor only), including the automatic Standard-Aufträge.
+         *
+         *     In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`).
          */
         post: operations["create_event_api_events__post"];
         delete?: never;

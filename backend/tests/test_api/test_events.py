@@ -567,7 +567,8 @@ async def test_delete_event_takes_its_print_jobs_along(
     await db_session.flush()
     jobs = {
         "board": PrintJob(job_type="board", payload={}, event_id=archived_event.id),
-        "slip": PrintJob(job_type="assignment", payload={}, event_id=archived_event.id, incident_id=doomed.id),
+        # Found by its Einsatz alone.
+        "slip": PrintJob(job_type="assignment", payload={}, incident_id=doomed.id),
         "other": PrintJob(job_type="board", payload={}, event_id=other.id),
         "test": PrintJob(job_type="test", payload={}),
     }

@@ -262,6 +262,8 @@ async def create_demo_sandbox(
     if not settings.demo_mode:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
 
+    # The same login asking again is no new visitor: its own cap holds here too, and says so first.
+    await refuse_past_login_cap(db)
     # One sandbox request at a time, from this count to the commit, so two cannot pass the cap.
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('demo_sandbox_cap'))"))
     # Every visitor's Ereignisse count, renamed or archived ones too: the owner is the marker.
@@ -271,8 +273,6 @@ async def create_demo_sandbox(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Die Demo ist gerade voll. Bitte später nochmals versuchen.",
         )
-    # The same login asking again is no new visitor: its own cap holds here too.
-    await refuse_past_login_cap(db)
 
     from ..seeds.demo import seed_demo_event_content
 
