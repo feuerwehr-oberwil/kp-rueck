@@ -40,6 +40,11 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   `backend/app/crud/locking.py`. A new writer that locks must use the
   helpers, or it deadlocks against completion/reorder. New assignments go through
   `ensure_assignable`.
+- **The public demo isolates its visitors** (`backend/app/demo_scope.py`): in demo mode a logged-in
+  request sees only the Ereignisse of its own login and the rows under them, and a broadcast about
+  one reaches only that login. A new model with a foreign key to an Ereignis, Einsatz, Auftrag or
+  Reko is covered by itself. A query that must see the whole demo (a demo-wide cap) adds
+  `.execution_options(**UNSCOPED)`.
 
 
 ## API endpoints

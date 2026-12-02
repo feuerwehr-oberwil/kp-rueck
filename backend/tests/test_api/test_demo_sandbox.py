@@ -1,5 +1,7 @@
 """Tests for the per-session demo sandbox endpoint (POST /api/demo/sandbox)."""
 
+import time
+from collections.abc import AsyncGenerator
 from io import BytesIO
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
@@ -7,13 +9,15 @@ from uuid import UUID, uuid4
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException, UploadFile
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.health import DEMO_SANDBOX_MAX, DEMO_SANDBOX_PREFIX
+from app.auth.socket_sessions import SocketIdentity
 from app.config import settings as app_settings
 from app.crud.reko import get_or_create_reko_report
+from app.main import app
 from app.models import (
     Event,
     Incident,
@@ -23,10 +27,13 @@ from app.models import (
     Personnel,
     RekoReport,
     StatusTransition,
+    User,
 )
 from app.seeds.demo import seed_demo_database, seed_demo_shared_resources
 from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits
 from app.services.tokens import generate_form_token
+from app.websocket_manager import WebSocketManager
+from tests.conftest import TEST_PASSWORD
 
 # The storm scenario: 1 featured fire + 16 loose storm/water incidents +
 # 4 Auftrag stops ("Sturmholz Oberwil").
@@ -72,7 +79,6 @@ class TestDemoSandbox:
 
         assert response.status_code == 200
         body = response.json()
-        assert body["reused"] is False
         assert body["name"].startswith(DEMO_SANDBOX_PREFIX)
         event_id = UUID(body["event_id"])
 
@@ -170,36 +176,34 @@ class TestDemoSandbox:
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    async def test_cap_returns_oldest_sandbox(
+    async def test_cap_makes_room_by_deleting_the_oldest_sandbox(
         self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources
     ):
         from datetime import UTC, datetime, timedelta
 
         base = datetime.now(UTC) - timedelta(hours=1)
-        oldest_id = None
-        for i in range(DEMO_SANDBOX_MAX):
-            event = Event(
+        others = [
+            Event(
                 id=uuid4(),
                 name=f"{DEMO_SANDBOX_PREFIX}{i:04x}",
                 training_flag=False,
                 created_at=base + timedelta(seconds=i),
+                demo_session=f"visitor-{i}",
             )
-            if i == 0:
-                oldest_id = event.id
-            db_session.add(event)
+            for i in range(DEMO_SANDBOX_MAX)
+        ]
+        db_session.add_all(others)
         await db_session.commit()
 
         response = await editor_client.post("/api/demo/sandbox")
 
         assert response.status_code == 200
-        body = response.json()
-        assert body["reused"] is True
-        assert body["event_id"] == str(oldest_id)
-
-        sandbox_count = (
-            await db_session.execute(select(func.count(Event.id)).where(Event.name.startswith(DEMO_SANDBOX_PREFIX)))
-        ).scalar()
-        assert sandbox_count == DEMO_SANDBOX_MAX
+        sandboxes = set(
+            (await db_session.scalars(select(Event.id).where(Event.name.startswith(DEMO_SANDBOX_PREFIX)))).all()
+        )
+        assert len(sandboxes) == DEMO_SANDBOX_MAX
+        assert others[0].id not in sandboxes
+        assert UUID(response.json()["event_id"]) in sandboxes
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -221,9 +225,77 @@ class TestDemoSandbox:
         # sandbox endpoint must accept read-only demo users.
         response = await viewer_client.post("/api/demo/sandbox")
         assert response.status_code == 200
-        body = response.json()
-        assert body["reused"] is False
-        assert body["name"].startswith(DEMO_SANDBOX_PREFIX)
+        assert response.json()["name"].startswith(DEMO_SANDBOX_PREFIX)
+
+
+@pytest_asyncio.fixture
+async def other_visitor(client: AsyncClient, test_editor: User) -> AsyncGenerator[AsyncClient, None]:
+    """A second browser on the public demo: the same shared account, its own login session."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as other:
+        response = await other.post(
+            "/api/auth/login", data={"username": test_editor.username, "password": TEST_PASSWORD}
+        )
+        assert response.status_code == 200
+        yield other
+
+
+class TestDemoIsolation:
+    """Two visitors share the demo account; neither may reach the other's Demo-Lage."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_visitor_cannot_reach_another_visitors_sandbox(
+        self, editor_client: AsyncClient, other_visitor: AsyncClient, demo_mode, shared_resources
+    ):
+        own = (await editor_client.post("/api/demo/sandbox")).json()["event_id"]
+        foreign = (await other_visitor.post("/api/demo/sandbox")).json()["event_id"]
+        foreign_incident = (await other_visitor.get(f"/api/incidents/?event_id={foreign}")).json()[0]["id"]
+
+        listed = {event["id"] for event in (await editor_client.get("/api/events/")).json()["events"]}
+        assert listed == {own}
+        assert (await editor_client.get(f"/api/events/{foreign}")).status_code == 404
+        assert (await editor_client.get(f"/api/incidents/?event_id={foreign}")).json() == []
+        assert (await editor_client.get(f"/api/incidents/{foreign_incident}")).status_code == 404
+        edit = await editor_client.patch(f"/api/incidents/{foreign_incident}", json={"title": "fremd"})
+        assert edit.status_code == 404
+        create = await editor_client.post(
+            "/api/incidents/",
+            json={"event_id": foreign, "title": "fremd", "type": "brandbekaempfung", "priority": "high"},
+        )
+        assert create.status_code == 404
+
+        # The owner still has the whole board
+        assert (await other_visitor.get(f"/api/incidents/{foreign_incident}")).status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_sandbox_update_reaches_only_its_visitor(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+    ):
+        own = UUID((await editor_client.post("/api/demo/sandbox")).json()["event_id"])
+        foreign = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        logins = dict((await db_session.execute(select(Event.id, Event.demo_session))).tuples().all())
+        manager = WebSocketManager()
+        for sid, event_id in (("own-board", own), ("foreign-board", foreign)):
+            manager.user_sessions[sid] = {"rooms": {"operations"}, "role": "editor"}
+            manager.session_identities[sid] = SocketIdentity(uuid4(), sid, sid, time.time() + 60, logins[event_id])
+            manager.active_connections["operations"].add(sid)
+        monkeypatch.setattr(manager, "revalidate_sessions", AsyncMock())
+        emit = AsyncMock()
+        monkeypatch.setattr("app.websocket_manager.sio.emit", emit)
+
+        update = {"action": "update", "data": {"id": str(uuid4()), "event_id": str(foreign), "title": "fremd"}}
+        await manager.broadcast_update("incident_update", update, room="operations")
+        await manager.broadcast_update("vehicle_update", {"action": "update", "data": {"id": str(uuid4())}})
+
+        recipients = [set(call.kwargs["to"]) for call in emit.await_args_list]
+        assert recipients == [{"foreign-board"}, {"own-board", "foreign-board"}]
 
 
 class TestSeedDemoEventContent:

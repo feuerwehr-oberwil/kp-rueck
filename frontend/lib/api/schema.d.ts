@@ -117,11 +117,10 @@ export interface paths {
          * Create Demo Sandbox
          * @description Create a fresh per-visitor sandbox event with the demo scenario.
          *
-         *     Each demo visitor gets their own board so simultaneous visitors don't
-         *     fight over the same cards. Master resources (personnel/vehicles/materials)
-         *     stay shared. At the cap, returns the oldest sandbox instead (graceful
-         *     degradation back to shared-board behavior — never an error). Sandboxes
-         *     are garbage-collected by the periodic demo reset.
+         *     Each demo visitor gets their own board, owned by their login session: they see and touch
+         *     only that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay
+         *     shared. At the cap the oldest sandbox is deleted to make room – never an error, and never
+         *     another visitor's board. Sandboxes are garbage-collected by the periodic demo reset.
          *
          *     Any authenticated demo user may call this — viewers too — so viewers land
          *     on their own Demo-Lage instead of a shared base event. This is safe because
@@ -7012,7 +7011,7 @@ export interface components {
         };
         /**
          * DemoSandboxResponse
-         * @description The visitor's own sandbox Ereignis – or, at the cap, the oldest one (`reused`).
+         * @description The visitor's own sandbox Ereignis.
          */
         DemoSandboxResponse: {
             /**
@@ -7022,8 +7021,6 @@ export interface components {
             event_id: string;
             /** Name */
             name: string;
-            /** Reused */
-            reused: boolean;
         };
         /**
          * DeploymentRole

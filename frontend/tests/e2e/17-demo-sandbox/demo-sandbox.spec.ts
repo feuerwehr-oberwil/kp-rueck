@@ -5,7 +5,7 @@ import de from '../../../messages/de.json';
  * Demo Sandbox Tests
  *
  * Each demo-editor login creates a personal sandbox event so simultaneous
- * demo visitors don't fight over the same board.
+ * demo visitors don't fight over the same board – or see each other's.
  *
  * Requires the backend to run with DEMO_MODE=true — the whole suite is
  * skipped when /api/demo/status reports demo: false.
@@ -63,6 +63,12 @@ test.describe('Demo Sandbox', () => {
     expect(firstName).toBeTruthy();
     expect(secondName).toBeTruthy();
     expect(firstName).not.toEqual(secondName);
+
+    // Neither sees the other's Demo-Lage: the Ereignis menu lists only its own (backlog 27.11.)
+    const listed = await first.page.request.get(`${API_URL}/api/events/`);
+    const names = ((await listed.json()) as { events: { name: string }[] }).events.map((e) => e.name);
+    expect(names).toHaveLength(1);
+    expect(firstName).toContain(names[0]);
 
     await first.context.close();
     await second.context.close();

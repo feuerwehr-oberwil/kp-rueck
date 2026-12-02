@@ -16,6 +16,7 @@ from app.environment import is_production_environment
 
 from .auth.socket_sessions import SocketIdentity, cookie_identity, current_socket_roles, socket_identity
 from .config import settings
+from .demo_scope import demo_owners
 
 #: Every event the boards hear (`frontend/lib/websocket-client.ts` `WsEvents` holds the
 #: same names with their payloads). A name no client listens to does not go out.
@@ -262,11 +263,24 @@ class WebSocketManager:
             # only recipients still present in the revalidated application membership.
             candidates = self.active_connections.get(room, set()) if room else self.user_sessions
             recipients = [sid for sid in candidates if sid in self.user_sessions]
+            if settings.demo_mode:
+                recipients = await self._demo_recipients(event, data, recipients)
             if recipients:
                 await sio.emit(event, data, to=recipients)
             logger.debug("Broadcasted %s to %s recipients", event, len(recipients))
         except Exception as e:
             logger.error(f"Error broadcasting {event}: {e}")
+
+    async def _demo_recipients(self, event: WsEvent, data: Any, recipients: list[str]) -> list[str]:
+        """The public demo: an update about a visitor's Ereignis reaches only that visitor."""
+        owners = await demo_owners(event, data)
+        if owners is None:
+            return recipients
+        return [
+            sid
+            for sid in recipients
+            if (identity := self.session_identities.get(sid)) is not None and identity.family_jti in owners
+        ]
 
     def get_connection_count(self) -> int:
         """Get the total number of connected clients."""

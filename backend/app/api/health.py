@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.pool import QueuePool
 
@@ -16,6 +16,7 @@ from .. import schemas
 from ..auth.dependencies import CurrentAdmin, CurrentUser
 from ..config import settings
 from ..database import audit_engine, engine, get_db
+from ..demo_scope import UNSCOPED
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Event
@@ -248,11 +249,10 @@ async def create_demo_sandbox(
 ) -> schemas.DemoSandboxResponse:
     """Create a fresh per-visitor sandbox event with the demo scenario.
 
-    Each demo visitor gets their own board so simultaneous visitors don't
-    fight over the same cards. Master resources (personnel/vehicles/materials)
-    stay shared. At the cap, returns the oldest sandbox instead (graceful
-    degradation back to shared-board behavior — never an error). Sandboxes
-    are garbage-collected by the periodic demo reset.
+    Each demo visitor gets their own board, owned by their login session: they see and touch
+    only that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay
+    shared. At the cap the oldest sandbox is deleted to make room – never an error, and never
+    another visitor's board. Sandboxes are garbage-collected by the periodic demo reset.
 
     Any authenticated demo user may call this — viewers too — so viewers land
     on their own Demo-Lage instead of a shared base event. This is safe because
@@ -261,15 +261,13 @@ async def create_demo_sandbox(
     if not settings.demo_mode:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
 
-    sandbox_filter = Event.name.startswith(DEMO_SANDBOX_PREFIX) & Event.archived_at.is_(None)
-
-    count_result = await db.execute(select(func.count(Event.id)).where(sandbox_filter))
-    sandbox_count = count_result.scalar() or 0
-
-    if sandbox_count >= DEMO_SANDBOX_MAX:
-        oldest_result = await db.execute(select(Event).where(sandbox_filter).order_by(Event.created_at).limit(1))
-        oldest = oldest_result.scalar_one()
-        return schemas.DemoSandboxResponse(event_id=oldest.id, name=oldest.name, reused=True)
+    # The cap counts every visitor's sandboxes, not only the caller's.
+    sandboxes = select(Event.id).where(Event.name.startswith(DEMO_SANDBOX_PREFIX)).execution_options(**UNSCOPED)
+    sandbox_ids = (await db.scalars(sandboxes.order_by(Event.created_at))).all()
+    if len(sandbox_ids) >= DEMO_SANDBOX_MAX:
+        oldest = sandbox_ids[: len(sandbox_ids) - DEMO_SANDBOX_MAX + 1]
+        await db.execute(delete(Event).where(Event.id.in_(oldest)).execution_options(**UNSCOPED))
+        logger.info(f"Demo sandbox cap: deleted the {len(oldest)} oldest")
 
     from ..seeds.demo import seed_demo_event_content
 
@@ -281,7 +279,7 @@ async def create_demo_sandbox(
     await seed_demo_event_content(db, event)
 
     logger.info(f"Created demo sandbox event {event.id} ({event.name})")
-    return schemas.DemoSandboxResponse(event_id=event.id, name=event.name, reused=False)
+    return schemas.DemoSandboxResponse(event_id=event.id, name=event.name)
 
 
 @router.post("/api/demo/reset", response_model=schemas.DemoResetResponse)

@@ -198,6 +198,7 @@ jobs:
           app/auth app/middleware app/schemas app/services
           app/crud app/background app/api app/seeds
           app/websocket_manager.py app/models.py app/json_columns.py app/traccar.py app/standby.py app/standby_sync.py
+          app/demo_scope.py
           --ignore-missing-imports
 
       # The rest, as a report. Moving a package out of here and into the step above is the
