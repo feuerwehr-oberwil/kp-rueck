@@ -79,7 +79,8 @@ The `dev-` prefix is deliberate. `just up` / `just down` / `just doctor` / `just
   sample data (`backend/app/environment.py`).
 - `GET /health` answers `commit`: the git commit of the running backend build, `dev` when the
   build has none. After a deploy, the live check reads `curl -s <url>/health` and compares
-  `commit` with the merged commit.
+  `commit` with the commit it expects: the merged commit for a Railway deploy, the release
+  tag's commit (`git rev-list -n 1 v<version>`) for a station release.
 
 ## Shared with KP Front
 

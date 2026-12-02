@@ -498,8 +498,8 @@ class Settings(BaseSettings):
 
     @property
     def commit(self) -> str:
-        """The commit `/health` reports, 'dev' when unknown. Railway's own variable is the
-        fallback, so a deploy built before GIT_SHA existed still reports one (as kp-front)."""
+        """The commit `/health` reports, 'dev' when unknown. When the image has no GIT_SHA,
+        Railway's runtime RAILWAY_GIT_COMMIT_SHA is the fallback (as kp-front)."""
         return (self.git_sha or os.getenv("RAILWAY_GIT_COMMIT_SHA") or "").strip() or "dev"
 
     @property
