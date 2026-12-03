@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
+from ..demo_scope import scope_to_login
 from ..models import User
 from .config import auth_settings
 from .security import decode_token, session_family
@@ -119,6 +120,8 @@ async def get_current_user(
 
     # Set user on request state for middleware access
     request.state.user = user
+    # The public demo: every visitor shares this account, the login session tells them apart.
+    scope_to_login(db, family.jti if family is not None else payload["jti"])
 
     return user
 

@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser, get_current_user
+from ..config import settings
 from ..crud import assignments as assignments_crud
 from ..crud import incidents as incidents_crud
 from ..crud import reko as crud
@@ -115,6 +116,10 @@ async def _require_user_or_form_token(
         await _require_form_token(db, reko_token, incident_id)
         return None
     user = await get_current_user(request, access_token, db)
+    # The login scoped the session only now (app/demo_scope.py): whatever the route read
+    # before must be on one of the demo visitor's own cards.
+    if settings.demo_mode and await db.scalar(select(Incident.id).where(Incident.id == incident_id)) is None:
+        raise CodedHTTPException(404, ErrorCode.REKO_REPORT_NOT_FOUND, ErrorMessages.REPORT_NOT_FOUND)
     if write and user.role not in ("editor", "admin"):
         raise HTTPException(status_code=403, detail="Bearbeiter-Berechtigung erforderlich")
     return user

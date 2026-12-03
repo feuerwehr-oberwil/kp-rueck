@@ -110,11 +110,10 @@ DemoStatus = DemoOff | DemoOn
 
 
 class DemoSandboxResponse(BaseModel):
-    """The visitor's own sandbox Ereignis – or, at the cap, the oldest one (`reused`)."""
+    """The visitor's own sandbox Ereignis."""
 
     event_id: UUID
     name: str
-    reused: bool
 
 
 class DemoResetResponse(BaseModel):

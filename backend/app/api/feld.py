@@ -62,6 +62,7 @@ from ..crud import planned_assignments as planned_crud
 from ..crud.feld.melden import never_left_the_window
 from ..crud.locking import lock_incident
 from ..database import after_commit, get_db
+from ..demo_scope import release_scope
 from ..middleware.rate_limit import RateLimits, get_client_identifier, limiter
 from ..models import Event, Incident, IncidentGroup, Personnel, SchadenplatzReport
 from ..services import duplicates, incident_display
@@ -319,6 +320,9 @@ async def unlock_feld(
     """
     if claims.unlocked or claims.personnel_id is not None or claims.claim_id is not None:
         raise CodedHTTPException(403, ErrorCode.FELD_REOPEN_QR, "Bitte den QR-Code erneut öffnen")
+    # The link and the code are the door here, not a demo visitor's login (app/demo_scope.py):
+    # the login only stands in for the code on an Ereignis of its own.
+    demo_login = release_scope(db)
     event = await _load_event(db, claims.event_id, lock=True)
 
     def locked(wait: int) -> HTTPException:
@@ -334,7 +338,8 @@ async def unlock_feld(
         )
 
     if payload.code is None:
-        if user is None or user.role not in ("editor", "admin"):
+        foreign = demo_login is not None and event.demo_session != demo_login
+        if user is None or user.role not in ("editor", "admin") or foreign:
             raise HTTPException(
                 status_code=403,
                 detail={"error": "code_required", "message": "Bitte den Feld-Code eingeben"},

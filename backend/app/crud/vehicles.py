@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..demo_scope import unscoped
 from ..models import User, Vehicle
 from ..services.audit import calculate_changes, log_action
 from .locking import lock_resource
@@ -251,7 +252,8 @@ async def purge_vehicle(
     if vehicle.archived_at is None:
         return PurgeOutcome(purged=False, refusal="not_archived", name=name)
 
-    usage = (await resource_usage(db, "vehicle", [vehicle_id])).get(vehicle_id, NO_USAGE)
+    with unscoped(db):  # every demo visitor's board protects a shared vehicle
+        usage = (await resource_usage(db, "vehicle", [vehicle_id])).get(vehicle_id, NO_USAGE)
     if not usage.can_delete:
         return PurgeOutcome(purged=False, refusal="in_use", name=name, usage=usage)
 
