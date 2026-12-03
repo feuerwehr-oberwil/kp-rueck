@@ -212,6 +212,11 @@ class Settings(BaseSettings):
     login_max_failed_attempts: int = 5
     login_failed_lockout_seconds: int = 300  # Lockout duration after the cap
     login_failed_window_seconds: int = 900  # Failures older than this are forgotten
+    # Wrong Feld-Codes against ONE Ereignis from every phone and address together
+    # (crud/feld/access.py). At this many within an hour the door takes no new code unlocks
+    # until that hour is over or the KP makes a new code; bound phones and an editor's session
+    # keep working, and the bell tells the KP. 0 = no Ereignis-wide budget.
+    feld_code_event_failures_per_hour: int = 50
 
     # First-run setup: the Einrichtungscode an UNCLAIMED board asks for (auth/setup_token.py).
     # SETUP_TOKEN = use this value instead of a generated one (never printed to the log).

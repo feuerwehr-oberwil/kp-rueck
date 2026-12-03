@@ -1178,6 +1178,39 @@ async def create_field_notification(
     return notification
 
 
+async def create_feld_code_budget_notification(db: AsyncSession, event: Event) -> Notification | None:
+    """Bell entry: the Ereignis-wide budget of wrong Feld-Codes is spent (``crud/feld/access.py``).
+
+    A ``warning``: until the hour is over, every phone that has not unlocked yet is refused,
+    and the KP is who can end it early – a new Feld-Code («Neu» next to the code) refills the
+    budget. Event-level (no incident). None where this system may not write bell rows.
+    """
+    if not await _may_write(db, event.id):
+        return None
+    message, params = texts.feld_code_budget_spent(event.name)
+    notification = Notification(
+        type="feld_code_budget_spent",
+        severity="warning",
+        message=message,
+        params=params,
+        incident_id=None,
+        event_id=event.id,
+    )
+    db.add(notification)
+    await db.flush()
+    await db.refresh(notification)
+
+    from ..websocket_manager import broadcast_notification_update
+
+    after_commit(
+        db,
+        broadcast_notification_update,
+        {"id": str(notification.id), "type": notification.type, "event_id": str(event.id)},
+        "create",
+    )
+    return notification
+
+
 async def create_reko_arrived_notification(
     db: AsyncSession,
     incident_id: UUID,

@@ -158,6 +158,9 @@ export function useFeldDoor({
         err instanceof FeldUnlockError ? err.failure : { kind: 'wrong', attemptsLeft: null }
       setCodeError(failure)
       if (failure.kind === 'locked') setLockRemaining(failure.retryAfterSeconds)
+      // The whole Ereignis is shut: the KP may hand out a new code any moment, so the boxes
+      // empty and stay open for it.
+      if (failure.kind === 'locked' && failure.wholeEvent) setCodeInput('')
       if (failure.kind === 'wrong') setCodeInput('')
     } finally {
       setUnlocking(false)
@@ -305,6 +308,8 @@ function FeldCodeScreen({
   }
 
   const locked = codeError?.kind === 'locked'
+  // This phone's lockout closes the boxes; the Ereignis-wide one leaves them open for a new code.
+  const boxesClosed = locked && !codeError.wholeEvent
   const countdown = formatCountdown(lockRemaining)
   // On a phone the content sits in the upper part, not centred: the number pad and Safari's
   // form bar take the lower half, and centred boxes ended under them with the hint hidden
@@ -354,14 +359,17 @@ function FeldCodeScreen({
             maxLength={4}
             value={codeInput}
             autoFocus
-            disabled={locked}
+            disabled={boxesClosed}
             onFocus={() => setCodeFocused(true)}
             onBlur={() => setCodeFocused(false)}
             onChange={event => {
               setCodeInput(event.target.value.replace(/\D/g, '').slice(0, 4))
               // Typing clears a verdict about the digits, not one about the
-              // network or the lockout — those are still true.
-              setCodeError(current => (current?.kind === 'wrong' ? null : current))
+              // network or this phone's lockout — those are still true. The
+              // Ereignis-wide lockout goes too: new digits may be the KP's new code.
+              setCodeError(current =>
+                current?.kind === 'wrong' || (current?.kind === 'locked' && current.wholeEvent) ? null : current,
+              )
             }}
             onKeyDown={event => {
               if (event.key === 'Enter') submitCode()
@@ -375,10 +383,10 @@ function FeldCodeScreen({
                 className={`flex h-20 flex-1 items-center justify-center rounded-xl border-2 bg-muted text-4xl font-semibold tabular-nums transition-colors ${
                   codeError?.kind === 'wrong'
                     ? 'border-destructive'
-                    : codeFocused && Math.min(codeInput.length, 3) === index && !locked
+                    : codeFocused && Math.min(codeInput.length, 3) === index && !boxesClosed
                       ? 'border-ring ring-2 ring-ring/25'
                       : 'border-border'
-                } ${locked ? 'opacity-60' : ''}`}
+                } ${boxesClosed ? 'opacity-60' : ''}`}
               >
                 {unlocking && index === 3 && codeInput.length === 4 ? (
                   <ShellLoader className="size-6 text-muted-foreground" />
@@ -407,8 +415,17 @@ function FeldCodeScreen({
             blame at all — the station NATs every phone behind one address. */}
         {locked && (
           <div className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-foreground">
-            <p className="font-medium">{t('code.lockedTitle', { time: countdown })}</p>
-            <p className="mt-0.5">{t('code.lockedBody')}</p>
+            {codeError.wholeEvent ? (
+              <>
+                <p className="font-medium">{t('code.lockedEventTitle', { time: countdown })}</p>
+                <p className="mt-0.5">{t('code.lockedEventBody')}</p>
+              </>
+            ) : (
+              <>
+                <p className="font-medium">{t('code.lockedTitle', { time: countdown })}</p>
+                <p className="mt-0.5">{t('code.lockedBody')}</p>
+              </>
+            )}
           </div>
         )}
 

@@ -49,8 +49,11 @@ class NotificationType(str, Enum):
     FIELD_MESSAGE = "field_message"
     FIELD_PICKUP = "field_pickup"
     FIELD_REPORT = "field_report"
-    # The door itself: the Feld-Code was rotated after too many wrong guesses.
+    # The door itself: the Feld-Code was rotated after too many wrong guesses (no longer written,
+    # legacy rows only).
     FELD_CODE_ROTATED = "feld_code_rotated"
+    # The door itself: the Ereignis-wide budget of wrong Feld-Codes is spent (crud/feld/access.py).
+    FELD_CODE_BUDGET_SPENT = "feld_code_budget_spent"
     # 15' before a checked-in person's planned «geht um» (`EventAttendance.planned_until`).
     PERSONNEL_LEAVING = "personnel_leaving"
 

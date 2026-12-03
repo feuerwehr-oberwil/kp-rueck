@@ -295,6 +295,9 @@ function build(type: string, p: Params, t: NotificationTranslator): Built | unde
     case 'feld_code_rotated':
       return { what: t(`${M}.feldCodeRotated`, { event: str(p, 'event') }) }
 
+    case 'feld_code_budget_spent':
+      return { what: t(`${M}.feldCodeBudgetSpent`, { event: str(p, 'event') }) }
+
     default:
       return undefined
   }
