@@ -733,6 +733,7 @@
       "notification_changed": "L’annonce a changé entre-temps. Veuillez la relire.",
       "event_not_found": "Événement introuvable",
       "demo_incident_limit": "Mode démo : nombre maximal d’interventions ({max}) atteint. La démo est réinitialisée régulièrement.",
+      "demo_full": "La démo est complète pour le moment. Veuillez réessayer plus tard.",
       "auftrag_not_found": "Mission introuvable ou supprimée",
       "auftrag_other_event": "La mission appartient à un autre événement",
       "coordinates_incomplete": "Coordonnées uniquement par paire : indiquer la latitude et la longitude, ou vider les deux.",

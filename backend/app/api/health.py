@@ -20,6 +20,7 @@ from ..demo_scope import UNSCOPED, refuse_past_login_cap
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Event
+from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..websocket_manager import ws_manager
 from .integrations import DeploymentRole
 
@@ -270,9 +271,10 @@ async def create_demo_sandbox(
     # Every visitor's Ereignisse count, renamed or archived ones too: the owner is the marker.
     owned = select(func.count(Event.id)).where(Event.demo_session.is_not(None)).execution_options(**UNSCOPED)
     if (await db.scalar(owned) or 0) >= DEMO_SANDBOX_MAX:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Die Demo ist gerade voll. Bitte später nochmals versuchen.",
+        raise CodedHTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            ErrorCode.DEMO_FULL,
+            "Die Demo ist gerade voll. Bitte später nochmals versuchen.",
         )
 
     from ..seeds.demo import seed_demo_event_content

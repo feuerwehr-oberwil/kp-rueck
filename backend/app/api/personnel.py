@@ -3,7 +3,7 @@
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
@@ -113,6 +113,7 @@ async def delete_personnel(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """Delete personnel for good (editor only) – 409 while the person is assigned."""
+    guest_event_id = await db.scalar(select(Personnel.guest_event_id).where(Personnel.id == personnel_id))
     outcome = await crud.delete_personnel(db, personnel_id, current_user, request)
     if outcome == "not_found":
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
@@ -123,8 +124,12 @@ async def delete_personnel(
             "– zuerst die Zuweisung aufheben.",
         )
 
-    # Broadcast WebSocket update for deletion
-    background_tasks.add_task(broadcast_personnel_update, {"id": str(personnel_id)}, "delete")
+    # A guest's push names its Ereignis: the row is gone when the push goes out, and the public
+    # demo sends a guest's push to that Ereignis's visitor only (app/demo_scope.py).
+    deleted: dict[str, str] = {"id": str(personnel_id)}
+    if guest_event_id is not None:
+        deleted["guest_event_id"] = str(guest_event_id)
+    background_tasks.add_task(broadcast_personnel_update, deleted, "delete")
 
 
 @router.post("/categories/sort-order", response_model=schemas.CategorySortOrderResult, status_code=status.HTTP_200_OK)

@@ -35,7 +35,7 @@ from sqlalchemy.sql.base import ExecutableOption
 
 from .config import settings
 from .database import Base, async_session_maker
-from .models import Event, Incident, IncidentGroup, RekoReport
+from .models import Event, Incident, IncidentGroup, Personnel, RekoReport
 from .utils.errors import ErrorMessages
 
 #: Where `scope_to_login` keeps the login in `Session.info`.
@@ -217,12 +217,34 @@ async def demo_owners(ws_event: str, payload: object) -> set[str | None] | None:
     if not isinstance(payload, dict):
         return None
     named = _named_rows(ws_event, payload)
-    if not any(named.values()):
-        return None
-    events = or_(
-        Event.id.in_(named[Event]),
-        Event.id.in_(select(Incident.event_id).where(Incident.id.in_(named[Incident]))),
-        Event.id.in_(select(IncidentGroup.event_id).where(IncidentGroup.id.in_(named[IncidentGroup]))),
-    )
     async with async_session_maker() as db:
+        if ws_event == "personnel_update" and not named[Event]:
+            guests = await _guest_events(db, payload)
+            if guests is None:
+                return set()
+            named[Event].update(guests)
+        if not any(named.values()):
+            return None
+        events = or_(
+            Event.id.in_(named[Event]),
+            Event.id.in_(select(Incident.event_id).where(Incident.id.in_(named[Incident]))),
+            Event.id.in_(select(IncidentGroup.event_id).where(IncidentGroup.id.in_(named[IncidentGroup]))),
+        )
         return set((await db.scalars(select(Event.demo_session).where(events))).all())
+
+
+async def _guest_events(db: AsyncSession, payload: dict[str, Any]) -> set[uuid.UUID] | None:
+    """The Ereignisse of the guests a `personnel_update` is about (`Personnel.guest_event_id`),
+    or None when a person it names is gone.
+
+    A roster person names none: their push stays shared. A create or update about a person who
+    is gone reaches nobody – it may have been a guest, and its delete push follows. A delete push
+    cannot look its row up, so a guest's names the Ereignis itself (`guest_event_id`).
+    """
+    data = payload.get("data")
+    if not isinstance(data, dict) or not (ids := _uuids(data.get("id"))):
+        return set()
+    rows = (await db.execute(select(Personnel.id, Personnel.guest_event_id).where(Personnel.id.in_(ids)))).all()
+    if len(rows) < len(ids) and payload.get("action") != "delete":
+        return None
+    return {event_id for _, event_id in rows if event_id is not None}

@@ -142,6 +142,8 @@ class ErrorCode(StrEnum):
     EVENT_NOT_FOUND = "event_not_found"
     # Demo mode: an Ereignis holds at most `max` Einsätze (403).
     DEMO_INCIDENT_LIMIT = "demo_incident_limit"
+    # Demo mode: every visitor sandbox is taken (503, `api/health.py` DEMO_SANDBOX_MAX).
+    DEMO_FULL = "demo_full"
     # An Einsatz put into an Auftrag that is gone or belongs to another Ereignis (400).
     AUFTRAG_NOT_FOUND = "auftrag_not_found"
     AUFTRAG_OTHER_EVENT = "auftrag_other_event"
