@@ -399,14 +399,25 @@ class TestDemoIsolation:
         renamed = await editor_client.put(f"/api/personnel/{guest_id}", json={"name": "Gast Neu"})
         deleted = await editor_client.delete(f"/api/personnel/{guest_id}")
         roster = await editor_client.post("/api/personnel/", json={"name": "Roster Person", "status": "available"})
+        retired = await editor_client.delete(f"/api/personnel/{roster.json()['id']}")
 
-        assert [guest.status_code, renamed.status_code, deleted.status_code, roster.status_code] == [201, 200, 204, 201]
+        statuses = [
+            guest.status_code,
+            renamed.status_code,
+            deleted.status_code,
+            roster.status_code,
+            retired.status_code,
+        ]
+        assert statuses == [201, 200, 204, 201, 204]
+        # An update whose person is gone before its push goes out: it may have been a guest.
+        await manager.broadcast_update("personnel_update", {"action": "update", "data": {"id": guest_id}})
         pushes = [(call.args[1]["action"], set(call.kwargs["to"])) for call in emit.await_args_list]
         assert pushes == [
             ("create", {"own-board"}),
             ("update", {"own-board"}),
             ("delete", {"own-board"}),
             ("create", {"own-board", "foreign-board"}),
+            ("delete", {"own-board", "foreign-board"}),
         ]
 
 

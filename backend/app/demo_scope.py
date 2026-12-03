@@ -218,7 +218,11 @@ async def demo_owners(ws_event: str, payload: object) -> set[str | None] | None:
         return None
     named = _named_rows(ws_event, payload)
     async with async_session_maker() as db:
-        named[Event].update(await _guest_events(db, ws_event, payload))
+        if ws_event == "personnel_update" and not named[Event]:
+            guests = await _guest_events(db, payload)
+            if guests is None:
+                return set()
+            named[Event].update(guests)
         if not any(named.values()):
             return None
         events = or_(
@@ -229,14 +233,18 @@ async def demo_owners(ws_event: str, payload: object) -> set[str | None] | None:
         return set((await db.scalars(select(Event.demo_session).where(events))).all())
 
 
-async def _guest_events(db: AsyncSession, ws_event: str, payload: dict[str, Any]) -> set[uuid.UUID]:
-    """The Ereignis of a guest a `personnel_update` is about (`Personnel.guest_event_id`).
+async def _guest_events(db: AsyncSession, payload: dict[str, Any]) -> set[uuid.UUID] | None:
+    """The Ereignisse of the guests a `personnel_update` is about (`Personnel.guest_event_id`),
+    or None when a person it names is gone.
 
-    A roster person names none: their push stays shared. A deleted guest is gone by now, so
-    its delete push names the Ereignis itself (`guest_event_id`, read by `_named_rows`).
+    A roster person names none: their push stays shared. A create or update about a person who
+    is gone reaches nobody – it may have been a guest, and its delete push follows. A delete push
+    cannot look its row up, so a guest's names the Ereignis itself (`guest_event_id`).
     """
     data = payload.get("data")
-    if ws_event != "personnel_update" or not isinstance(data, dict) or not (ids := _uuids(data.get("id"))):
+    if not isinstance(data, dict) or not (ids := _uuids(data.get("id"))):
         return set()
-    guests = select(Personnel.guest_event_id).where(Personnel.id.in_(ids), Personnel.guest_event_id.is_not(None))
-    return {event_id for event_id in await db.scalars(guests) if event_id is not None}
+    rows = (await db.execute(select(Personnel.id, Personnel.guest_event_id).where(Personnel.id.in_(ids)))).all()
+    if len(rows) < len(ids) and payload.get("action") != "delete":
+        return None
+    return {event_id for _, event_id in rows if event_id is not None}
