@@ -38,8 +38,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     # Rows carrying the new type have to go first, or the narrower constraint cannot be applied.
     op.execute("DELETE FROM notifications WHERE type = 'feld_code_budget_spent'")
-    # The budget rows themselves (subject 'event') are harmless to an older backend, which
+    # The budget rows themselves (subject 'event:<code>') are harmless to an older backend, which
     # never reads that subject – but they are this revision's, so they go too.
-    op.execute("DELETE FROM feld_code_attempts WHERE subject = 'event'")
+    op.execute("DELETE FROM feld_code_attempts WHERE subject LIKE 'event:%'")
     op.drop_constraint("valid_notification_type", "notifications", type_="check")
     op.create_check_constraint("valid_notification_type", "notifications", f"type IN ({OLD_NOTIFICATION_TYPES})")

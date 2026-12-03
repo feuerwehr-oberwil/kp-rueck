@@ -118,8 +118,11 @@ async def _rotate_code(db: AsyncSession, event: Event) -> None:
     while event.feld_code == old_code:
         event.feld_code = generate_code()
     await _revoke_unlocks(db, event.id)
+    # The new digits start a budget of their own anyway (``_event_subject``); this only tidies up.
     await db.execute(
-        delete(FeldCodeAttempt).where(FeldCodeAttempt.event_id == event.id, FeldCodeAttempt.subject == EVENT_SUBJECT)
+        delete(FeldCodeAttempt).where(
+            FeldCodeAttempt.event_id == event.id, FeldCodeAttempt.subject.startswith(EVENT_SUBJECT_PREFIX)
+        )
     )
 
 
@@ -190,50 +193,57 @@ async def record_code_failure(db: AsyncSession, event_id: uuid.UUID, subjects: l
 
 # Every wrong code against one Ereignis also counts here, from every phone and address
 # together – so a guesser cannot buy fresh tries with fresh addresses. One `feld_code_attempts`
-# row per Ereignis; its `locked_until` is the END OF ITS HOUR, a fixed window that starts at
-# the first wrong code after the last one ran out. A correct code does not refill it (every
-# honest unlock would hand the guesser a fresh budget); a new code does (``_rotate_code``).
-EVENT_SUBJECT = "event"
+# row per Ereignis AND code; its `locked_until` is the END OF ITS HOUR, a fixed window that
+# starts at the first wrong code after the last one ran out. A correct code does not refill it
+# (every honest unlock would hand the guesser a fresh budget); a new code does.
+EVENT_SUBJECT_PREFIX = "event:"
 EVENT_BUDGET_WINDOW = timedelta(hours=1)
 
 
-async def _event_budget(db: AsyncSession, event_id: uuid.UUID) -> FeldCodeAttempt | None:
-    return next(iter(await _attempts(db, event_id, [EVENT_SUBJECT])), None)
+def _event_subject(event: Event) -> str:
+    """Keyed by the current digits, so a new code always starts a fresh budget – also on a
+    standby box, which gets the code by sync but keeps its own ``feld_code_attempts``."""
+    return f"{EVENT_SUBJECT_PREFIX}{event.feld_code}"
 
 
-async def event_budget_wait_seconds(db: AsyncSession, event_id: uuid.UUID) -> int:
+async def _event_budget(db: AsyncSession, event: Event) -> FeldCodeAttempt | None:
+    return next(iter(await _attempts(db, event.id, [_event_subject(event)])), None)
+
+
+async def event_budget_wait_seconds(db: AsyncSession, event: Event) -> int:
     """How long this Ereignis still refuses new code unlocks (0 = the door takes codes).
 
     Spent when ``settings.feld_code_event_failures_per_hour`` wrong codes fell into one hour.
     Read before the code is compared, so a guesser learns nothing from the answer.
     """
     limit = settings.feld_code_event_failures_per_hour
-    budget = await _event_budget(db, event_id)
+    budget = await _event_budget(db, event)
     if limit <= 0 or budget is None or budget.failures < limit:
         return 0
     return _seconds_until(budget.locked_until, datetime.now(UTC))
 
 
-async def record_event_failure(db: AsyncSession, event_id: uuid.UUID) -> bool:
-    """Count one wrong code against the whole Ereignis. True exactly when this one spends the
-    budget, so the caller tells the KP once per hour, not on every refused try after it.
+async def record_event_failure(db: AsyncSession, event: Event) -> int:
+    """Count one wrong code against the whole Ereignis. Returns how long the door is now shut,
+    and that only from the failure that spends the budget (0 otherwise) – so the caller tells
+    the KP once per hour, not on every refused try after it.
 
     Same contract as ``record_code_failure``: the caller holds the event row lock, the caller
     commits. Flushes.
     """
     limit = settings.feld_code_event_failures_per_hour
     if limit <= 0:
-        return False
+        return 0
     now = datetime.now(UTC)
-    budget = await _event_budget(db, event_id)
+    budget = await _event_budget(db, event)
     if budget is None:
-        budget = FeldCodeAttempt(event_id=event_id, subject=EVENT_SUBJECT, failures=0)
+        budget = FeldCodeAttempt(event_id=event.id, subject=_event_subject(event), failures=0)
         db.add(budget)
     if budget.locked_until is None or budget.locked_until <= now:
         budget.failures, budget.locked_until = 0, now + EVENT_BUDGET_WINDOW
     budget.failures += 1
     await db.flush()
-    return budget.failures == limit
+    return _seconds_until(budget.locked_until, now) if budget.failures == limit else 0
 
 
 async def clear_code_failures(db: AsyncSession, event_id: uuid.UUID, subjects: list[str]) -> None:

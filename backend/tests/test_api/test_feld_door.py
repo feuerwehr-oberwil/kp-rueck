@@ -21,6 +21,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.config import settings
+from app.crud.feld import access as feld_access
 from app.models import (
     Event,
     EventSpecialFunction,
@@ -624,7 +625,8 @@ class TestEreignisCodeBudget:
 
     Per phone and per address alone, fresh addresses bought fresh tries against four digits.
     Spent, the budget refuses new code unlocks – even the right code – until its hour is over or
-    the KP makes a new code. Bound phones keep working; the bell tells the KP once.
+    the KP makes a new code. Bound phones and an editor's session keep working; the bell tells
+    the KP once.
     """
 
     BUDGET = 3
@@ -633,13 +635,15 @@ class TestEreignisCodeBudget:
     def _small_budget(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(settings, "feld_code_event_failures_per_hour", self.BUDGET)
 
-    async def _spend(self, client: AsyncClient, event: Event) -> None:
+    async def _spend(self, client: AsyncClient, event: Event, first_phone: uuid.UUID | None = None) -> None:
         # A fresh phone on a fresh address each time: no per-phone or per-address wait applies.
-        for i in range(self.BUDGET):
+        phones = [first_phone or uuid.uuid4()] + [uuid.uuid4() for _ in range(self.BUDGET - 1)]
+        for i, phone in enumerate(phones):
             answer = await TestWrongCodes._try(
-                client, event, TestWrongCodes._wrong(event), ip=f"203.0.113.{i}", device=uuid.uuid4()
+                client, event, TestWrongCodes._wrong(event), ip=f"203.0.113.{i}", device=phone
             )
-            assert answer.json()["detail"]["error"] == "wrong_code"
+        # The failure that spends the budget already says so – not «Falscher Code».
+        assert answer.json()["detail"]["error"] == "event_locked"
 
     async def _right_code_from_a_new_phone(self, client: AsyncClient, event: Event):
         return await TestWrongCodes._try(client, event, event.feld_code, ip="192.0.2.77", device=uuid.uuid4())
@@ -679,7 +683,30 @@ class TestEreignisCodeBudget:
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    @pytest.mark.parametrize("refill", ["hour_over", "new_code"])
+    async def test_the_ereignis_lock_is_what_a_phone_hears_even_while_it_waits_out_its_own(
+        self, client: AsyncClient, test_event: Event, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setattr(feld_access, "FREE_CODE_TRIES", 1)
+        phone = uuid.uuid4()
+        await self._spend(client, test_event, first_phone=phone)
+
+        answer = await TestWrongCodes._try(client, test_event, test_event.feld_code, ip="203.0.113.0", device=phone)
+        assert answer.json()["detail"]["error"] == "event_locked"
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_an_editor_session_still_opens_the_door_while_the_budget_is_spent(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        await self._spend(client, test_event)
+        await TestSessionInsteadOfCode._login(client, db_session, "editor")
+
+        response = await client.post(f"/api/feld/unlock?token={generate_feld_token(test_event.id)}", json={})
+        assert response.status_code == 200, response.text
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("refill", ["hour_over", "new_code", "code_synced"])
     async def test_the_budget_refills_after_its_hour_or_with_a_new_code(
         self,
         client: AsyncClient,
@@ -694,9 +721,13 @@ class TestEreignisCodeBudget:
         if refill == "hour_over":
             await db_session.execute(
                 update(FeldCodeAttempt)
-                .where(FeldCodeAttempt.event_id == test_event.id, FeldCodeAttempt.subject == "event")
+                .where(FeldCodeAttempt.event_id == test_event.id, FeldCodeAttempt.subject.startswith("event:"))
                 .values(locked_until=datetime.now(UTC) - timedelta(seconds=1))
             )
+            await db_session.commit()
+        elif refill == "code_synced":
+            # A standby box: the new code arrives by sync, its own feld_code_attempts stay.
+            test_event.feld_code = "1111" if test_event.feld_code != "1111" else "2222"
             await db_session.commit()
         else:
             assert (
@@ -711,7 +742,7 @@ class TestEreignisCodeBudget:
         )
         budget = await db_session.scalar(
             select(FeldCodeAttempt.failures).where(
-                FeldCodeAttempt.event_id == test_event.id, FeldCodeAttempt.subject == "event"
+                FeldCodeAttempt.event_id == test_event.id, FeldCodeAttempt.subject == f"event:{test_event.feld_code}"
             )
         )
         assert budget == 1

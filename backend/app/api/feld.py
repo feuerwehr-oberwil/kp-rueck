@@ -364,23 +364,27 @@ async def unlock_feld(
     # Counted per phone AND per address (crud/feld/access.py has the rule). The address is
     # whatever the rate limiter takes for the caller, so both agree on who is asking.
     subjects = crud.code_subjects(get_client_identifier(request), payload.device)
+    # The Ereignis first: it is the lock the crew must hear about («bitte beim KP melden»), even
+    # on a phone that is also waiting out its own. Before the code is compared, so the right code
+    # is refused too – otherwise the guesser would still learn which one it was.
+    closed = await crud.event_budget_wait_seconds(db, event)
+    if closed:
+        raise event_locked(closed)
     wait = await crud.code_wait_seconds(db, event.id, subjects)
     if wait:
         raise locked(wait)
-    # Before the code is compared, so the right code is refused too: otherwise the guesser
-    # would still learn which one it was.
-    closed = await crud.event_budget_wait_seconds(db, event.id)
-    if closed:
-        raise event_locked(closed)
 
     if not crud.code_matches(event, payload.code):
         wait, left = await crud.record_code_failure(db, event.id, subjects)
-        if await crud.record_event_failure(db, event.id):
+        closed = await crud.record_event_failure(db, event)
+        if closed:
             logger.warning("Feld door for event %s refuses new phones: Ereignis-wide code budget spent", event.id)
             await notification_service.create_feld_code_budget_notification(db, event)
         # Committed here, not with the request: the counts (and the KP's notice) must survive
         # the 403/429 below, which rolls the request back.
         await db.commit()
+        if closed:
+            raise event_locked(closed)
         # The failure that fills the count answers "wait", not "wrong": the code the crew
         # types next is refused whatever it says, and telling them it was wrong would send
         # them looking for a better one.
