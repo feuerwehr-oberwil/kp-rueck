@@ -2075,10 +2075,11 @@ class Notification(Base):
             # took it on and it skipped that column entirely.
             "'rapport_submitted', 'field_arrived', 'field_complete', 'field_message', "
             "'field_pickup', 'field_report', "
-            # The Feld-Code was rotated automatically after too many wrong
-            # guesses across all addresses (crud/feld/access.py). Event-level,
-            # no incident: it concerns the door, not a Schadenplatz.
-            "'feld_code_rotated', "
+            # The door, event-level, no incident: it concerns the door, not a Schadenplatz.
+            # 'feld_code_rotated' is legacy (the code no longer rotates itself);
+            # 'feld_code_budget_spent' = the Ereignis-wide budget of wrong Feld-Codes is
+            # spent and new phones are refused (crud/feld/access.py).
+            "'feld_code_rotated', 'feld_code_budget_spent', "
             # 15' before a checked-in person's planned «geht um» (`planned_until`).
             "'personnel_leaving', "
             # «Zu erledigen» (24.11.2026): GPS questions as bell to-dos, not popups.

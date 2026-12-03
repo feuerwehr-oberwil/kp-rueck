@@ -105,4 +105,11 @@ describe('unlockFeld reads the code of a refused door', () => {
     answer({ detail: { error: 'wrong_code', attempts_left: 3, message: 'Falscher Code' } }, 403)
     expect(await failure(apiClient.unlockFeld('link-token', '1234'))).toEqual({ kind: 'wrong', attemptsLeft: 3 })
   })
+
+  it('event_locked: the whole Ereignis is shut to new phones, not just this one', async () => {
+    answer({ detail: { error: 'event_locked', retry_after: 1800, message: 'Zu viele Fehlversuche' } }, 429)
+    expect(await failure(apiClient.unlockFeld('link-token', '1234'))).toEqual({
+      kind: 'locked', retryAfterSeconds: 1800, wholeEvent: true,
+    })
+  })
 })

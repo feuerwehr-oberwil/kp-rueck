@@ -324,6 +324,15 @@ def field_report(place: str, by: str, *, direct: bool) -> Built:
     return (message, {"place": place, "by": by, "direct": direct})
 
 
+def feld_code_budget_spent(event_name: str) -> Built:
+    """``feld_code_budget_spent``: so many wrong Feld-Codes that the door takes no new phones."""
+    return (
+        f"Zu viele falsche Feld-Codes für {event_name}: neue Telefone sind bis zu einer Stunde gesperrt. "
+        "Ein neuer Feld-Code hebt die Sperre auf.",
+        {"event": event_name},
+    )
+
+
 def field_merged(place: str, by: str) -> Built:
     """``field_report`` for a /feld report folded into an open card (R2 «Zusammenführen»).
 

@@ -237,6 +237,9 @@ describe('notificationParts — system notifications stay one line', () => {
     expect(parts({ type: 'feld_code_rotated', params: { event: 'Sturm' } }, fr)).toEqual({
       what: 'Nouveau code terrain pour Sturm après trop de tentatives erronées', source: 'system',
     })
+    expect(parts({ type: 'feld_code_budget_spent', params: { event: 'Sturm' } }).what).toBe(
+      'Zu viele falsche Feld-Codes für Sturm: neue Telefone sind bis zu einer Stunde gesperrt. Ein neuer Feld-Code hebt die Sperre auf.',
+    )
     for (const row of [
       { type: 'no_personnel', params: {} },
       { type: 'feld_code_rotated', params: { event: 'Sturm' } },

@@ -4267,8 +4267,11 @@ export interface paths {
          *     say something different for each: 403 carries how many tries are left, 429
          *     carries the seconds to wait (`Retry-After` says the same, but a browser is
          *     only allowed to read that header cross-origin when CORS exposes it, and the
-         *     split-origin deployments do not). An expired link token never reaches here —
-         *     it is the 401 from ``require_feld_claims``.
+         *     split-origin deployments do not). A 429 with ``error: event_locked`` is the
+         *     Ereignis-wide budget: every phone and address together guessed too often, so
+         *     no new phone gets in with a code until the hour is over or the KP makes a new
+         *     code – bound phones and the editor-session door above are untouched. An expired
+         *     link token never reaches here — it is the 401 from ``require_feld_claims``.
          */
         post: operations["unlock_feld_api_feld_unlock_post"];
         delete?: never;
@@ -10703,7 +10706,7 @@ export interface components {
          *     ``/feld`` types (plan 25) went missing.
          * @enum {string}
          */
-        NotificationType: "time_overdue" | "no_personnel" | "no_materials" | "personnel_fatigue" | "missing_location" | "event_size_limit" | "reko_submitted" | "reko_arrived" | "training_emergency" | "vehicle_arrived" | "gps_arrival" | "gps_release" | "rapport_submitted" | "field_arrived" | "field_complete" | "field_message" | "field_pickup" | "field_report" | "feld_code_rotated" | "personnel_leaving";
+        NotificationType: "time_overdue" | "no_personnel" | "no_materials" | "personnel_fatigue" | "missing_location" | "event_size_limit" | "reko_submitted" | "reko_arrived" | "training_emergency" | "vehicle_arrived" | "gps_arrival" | "gps_release" | "rapport_submitted" | "field_arrived" | "field_complete" | "field_message" | "field_pickup" | "field_report" | "feld_code_rotated" | "feld_code_budget_spent" | "personnel_leaving";
         /** OldestWaitingFigure */
         OldestWaitingFigure: {
             /**

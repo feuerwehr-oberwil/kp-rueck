@@ -407,8 +407,17 @@ function FeldCodeScreen({
             blame at all — the station NATs every phone behind one address. */}
         {locked && (
           <div className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-foreground">
-            <p className="font-medium">{t('code.lockedTitle', { time: countdown })}</p>
-            <p className="mt-0.5">{t('code.lockedBody')}</p>
+            {codeError.wholeEvent ? (
+              <>
+                <p className="font-medium">{t('code.lockedEventTitle', { time: countdown })}</p>
+                <p className="mt-0.5">{t('code.lockedEventBody')}</p>
+              </>
+            ) : (
+              <>
+                <p className="font-medium">{t('code.lockedTitle', { time: countdown })}</p>
+                <p className="mt-0.5">{t('code.lockedBody')}</p>
+              </>
+            )}
           </div>
         )}
 

@@ -3543,6 +3543,7 @@
     },
     "messages": {
       "feldCodeRotated": "Feld-Code für {event} nach zu vielen Fehlversuchen neu erzeugt",
+      "feldCodeBudgetSpent": "Zu viele falsche Feld-Codes für {event}: neue Telefone sind bis zu einer Stunde gesperrt. Ein neuer Feld-Code hebt die Sperre auf.",
       "fatigueOne": "Seit über {hours}h im Einsatz",
       "fatigueMany": "{count} Personen seit über {hours}h im Einsatz",
       "fatiguePerson": "{name} ({hours}h)",
@@ -4624,6 +4625,8 @@
       "whereHint": "Der Code steht auf dem Zettel unter dem QR-Code.",
       "lockedTitle": "Kurz gesperrt – {time}",
       "lockedBody": "Zu viele Fehlversuche von diesem Telefon oder Netz.",
+      "lockedEventTitle": "Gesperrt – {time}",
+      "lockedEventBody": "Zu viele Fehlversuche bei diesem Ereignis. Neue Telefone sind gesperrt – bitte beim KP melden.",
       "expiredTitle": "Link abgelaufen",
       "expiredHeading": "Dieser QR-Code ist nicht mehr gültig",
       "expiredBody": "Feld-Links laufen nach 30 Tagen ab.",

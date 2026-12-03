@@ -627,8 +627,12 @@ count apart, and the other system follows at the next sync (`standby_sync.LINK_G
 > What the code proves is **presence at this Ereignis, not identity**: somebody may still pick
 > the wrong name deliberately. That is the stated trust assumption of a brigade. Wrong codes are
 > counted **per phone and per address** in `feld_code_attempts`: five tries, then 1, 5, then 15
-> minutes of waiting. They never rotate the code – that would let anybody with the poster lock
-> every crew out; rotating is the KP's «Neuer Code». A redeemed device is a row in
+> minutes of waiting. They also add up **per Ereignis**, from every phone and address together:
+> at `FELD_CODE_EVENT_FAILURES_PER_HOUR` (50) within an hour, the door refuses new code unlocks
+> – the right code too – until that hour is over or the KP makes a new code, and the bell says
+> so (`feld_code_budget_spent`). Bound phones and an editor's session keep working. Wrong codes
+> never rotate the code – that would let anybody with the poster lock every crew out for good;
+> rotating is the KP's «Neuer Code». A redeemed device is a row in
 > `feld_device_claims`, which is what makes **Alle Geräte abmelden** possible for a lost phone –
 > deliberately separate from **Neuer Code**, which only changes what *new* devices unlock with.
 >

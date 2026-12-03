@@ -46,7 +46,7 @@ export type FeldUnlockFailure =
   | { kind: 'wrong'; attemptsLeft: number | null }
   /** Too many failures from this IP — and a station NATs every phone, so this
    *  can be somebody else's typing. */
-  | { kind: 'locked'; retryAfterSeconds: number }
+  | { kind: 'locked'; retryAfterSeconds: number; wholeEvent: boolean }
   /** The link token expired (30 days). The code cannot fix this. */
   | { kind: 'expired' }
   /** The address is not the poster's link any more (backend `feld_reopen_qr`): scan the QR again. */
@@ -206,7 +206,10 @@ export class FeldApi {
       // deployment — so the body is the source and the header the fallback.
       const header = Number(response.headers.get('Retry-After'))
       const seconds = field('retry_after') ?? (Number.isFinite(header) && header > 0 ? header : 300)
-      throw new FeldUnlockError({ kind: 'locked', retryAfterSeconds: seconds })
+      // `event_locked`: every phone together guessed too often at this Ereignis – nobody
+      // new gets in until the hour is over or the KP makes a new code.
+      const wholeEvent = isRecord(detail) && detail.error === 'event_locked'
+      throw new FeldUnlockError({ kind: 'locked', retryAfterSeconds: seconds, wholeEvent })
     }
     // The link token itself is gone: a poster that has hung there for 31 days.
     // No code helps, so the page must stop asking for one.

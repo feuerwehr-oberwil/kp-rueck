@@ -65,7 +65,7 @@ from ..database import after_commit, get_db
 from ..demo_scope import release_scope
 from ..middleware.rate_limit import RateLimits, get_client_identifier, limiter
 from ..models import Event, Incident, IncidentGroup, Personnel, SchadenplatzReport
-from ..services import duplicates, incident_display
+from ..services import duplicates, incident_display, notification_service
 from ..services.audit import log_action
 from ..services.board_cards import board_response
 from ..services.duplicates import MergeRefusedError
@@ -315,8 +315,11 @@ async def unlock_feld(
     say something different for each: 403 carries how many tries are left, 429
     carries the seconds to wait (`Retry-After` says the same, but a browser is
     only allowed to read that header cross-origin when CORS exposes it, and the
-    split-origin deployments do not). An expired link token never reaches here —
-    it is the 401 from ``require_feld_claims``.
+    split-origin deployments do not). A 429 with ``error: event_locked`` is the
+    Ereignis-wide budget: every phone and address together guessed too often, so
+    no new phone gets in with a code until the hour is over or the KP makes a new
+    code – bound phones and the editor-session door above are untouched. An expired
+    link token never reaches here — it is the 401 from ``require_feld_claims``.
     """
     if claims.unlocked or claims.personnel_id is not None or claims.claim_id is not None:
         raise CodedHTTPException(403, ErrorCode.FELD_REOPEN_QR, "Bitte den QR-Code erneut öffnen")
@@ -337,6 +340,17 @@ async def unlock_feld(
             headers={"Retry-After": str(wait)},
         )
 
+    def event_locked(wait: int) -> HTTPException:
+        return HTTPException(
+            status_code=429,
+            detail={
+                "error": "event_locked",
+                "retry_after": wait,
+                "message": "Zu viele Fehlversuche bei diesem Ereignis. Neue Telefone sind gesperrt – bitte beim KP melden.",
+            },
+            headers={"Retry-After": str(wait)},
+        )
+
     if payload.code is None:
         foreign = demo_login is not None and event.demo_session != demo_login
         if user is None or user.role not in ("editor", "admin") or foreign:
@@ -353,11 +367,19 @@ async def unlock_feld(
     wait = await crud.code_wait_seconds(db, event.id, subjects)
     if wait:
         raise locked(wait)
+    # Before the code is compared, so the right code is refused too: otherwise the guesser
+    # would still learn which one it was.
+    closed = await crud.event_budget_wait_seconds(db, event.id)
+    if closed:
+        raise event_locked(closed)
 
     if not crud.code_matches(event, payload.code):
         wait, left = await crud.record_code_failure(db, event.id, subjects)
-        # Committed here, not with the request: the count must survive the 403/429 below,
-        # which rolls the request back.
+        if await crud.record_event_failure(db, event.id):
+            logger.warning("Feld door for event %s refuses new phones: Ereignis-wide code budget spent", event.id)
+            await notification_service.create_feld_code_budget_notification(db, event)
+        # Committed here, not with the request: the counts (and the KP's notice) must survive
+        # the 403/429 below, which rolls the request back.
         await db.commit()
         # The failure that fills the count answers "wait", not "wrong": the code the crew
         # types next is refused whatever it says, and telling them it was wrong would send

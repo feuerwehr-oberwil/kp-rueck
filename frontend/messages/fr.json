@@ -1216,6 +1216,8 @@
       "whereHint": "Le code figure sur le billet, sous le code QR.",
       "lockedTitle": "Bloqué un instant – {time}",
       "lockedBody": "Trop d'essais infructueux depuis ce téléphone ou ce réseau.",
+      "lockedEventTitle": "Bloqué – {time}",
+      "lockedEventBody": "Trop d'essais infructueux pour cet événement. Les nouveaux téléphones sont bloqués – adressez-vous au PC.",
       "expiredTitle": "Lien expiré",
       "expiredHeading": "Ce code QR n'est plus valable",
       "expiredBody": "Les liens Terrain expirent après 30 jours.",
@@ -3344,6 +3346,7 @@
     },
     "messages": {
       "feldCodeRotated": "Nouveau code terrain pour {event} après trop de tentatives erronées",
+      "feldCodeBudgetSpent": "Trop de codes terrain erronés pour {event} : les nouveaux téléphones sont bloqués jusqu'à une heure. Un nouveau code terrain lève le blocage.",
       "fatigueOne": "En service depuis plus de {hours}h",
       "fatigueMany": "{count} personnes en service depuis plus de {hours}h",
       "fatiguePerson": "{name} ({hours}h)",
