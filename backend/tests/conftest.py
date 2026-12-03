@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.auth.dependencies import get_current_user
 from app.auth.security import hash_password
 from app.database import AppSession, Base, get_db
+from app.demo_scope import LOGIN_KEY
 from app.main import app
 from app.middleware.audit import _inflight_audit_tasks
 from app.middleware.rate_limit import limiter
@@ -526,6 +527,15 @@ async def _bind_socket_authorization_to_test_db(db_session, monkeypatch):
 
 
 @pytest_asyncio.fixture(autouse=True)
+async def _bind_demo_owners_to_test_db(db_session, monkeypatch):
+    """The demo's broadcast filter (`demo_scope.demo_owners`) reads the test transaction."""
+    monkeypatch.setattr(
+        "app.demo_scope.async_session_maker",
+        async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint"),
+    )
+
+
+@pytest_asyncio.fixture(autouse=True)
 async def _bind_divera_send_record_to_test_db(db_session, monkeypatch):
     """An accepted Divera send is recorded in a session of its own (`api/divera.py`): in the
     test transaction, never a local deployment's DB."""
@@ -553,6 +563,10 @@ async def client(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> A
             # The savepoint, unless the route committed past it – then what it wrote since.
             await (request_tx.rollback() if request_tx.is_active else db_session.rollback())
             raise
+        finally:
+            # Production gives each request its own session; here the demo login a request
+            # stamped (app/demo_scope.py) must not outlive it into the test's own queries.
+            db_session.info.pop(LOGIN_KEY, None)
 
     app.dependency_overrides[get_db] = override_get_db
     route_audit_into(db_session, monkeypatch)

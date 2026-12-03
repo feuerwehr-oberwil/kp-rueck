@@ -62,7 +62,6 @@ beforeEach(() => {
   mockCreateDemoSandbox.mockResolvedValue({
     event_id: SANDBOX_EVENT_ID,
     name: "Demo-Lage #ab12",
-    reused: false,
   });
   mockGetEvent.mockResolvedValue({
     id: SANDBOX_EVENT_ID,

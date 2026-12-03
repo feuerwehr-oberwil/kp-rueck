@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
+from ..config import settings
 from ..crud import materials as materials_crud
 from ..crud import vehicles as crud
 from ..database import get_db
@@ -32,9 +33,15 @@ router = APIRouter(prefix="/vehicles", tags=["vehicles"])
 def _archive_refused_detail(refused: materials_crud.ArchiveRefused) -> str:
     """The 409 for archiving a deployed vehicle — same shape as the purge's `in_use`."""
     return (
-        f"«{refused.name}» steht aktuell auf {refused.active_incidents} Einsätzen oder Aufträgen und kann "
+        f"«{refused.name}» steht aktuell auf {_count(refused.active_incidents)}Einsätzen oder Aufträgen und kann "
         "nicht archiviert werden – zuerst die Zuweisung aufheben."
     )
+
+
+def _count(number: int) -> str:
+    """«3 » before «Einsätzen» – in the public demo nothing: the guards count every visitor's
+    board (app/demo_scope.py), and the number would tell about the others."""
+    return "" if settings.demo_mode else f"{number} "
 
 
 async def _with_usage(db: AsyncSession, rows: Sequence[Vehicle]) -> list[schemas.Vehicle]:
@@ -351,7 +358,7 @@ async def delete_vehicle(
         raise HTTPException(
             status_code=409,
             detail=(
-                f"«{outcome.name}» stand auf {outcome.usage.protected} Einsätzen oder Aufträgen und kann nur "
+                f"«{outcome.name}» stand auf {_count(outcome.usage.protected)}Einsätzen oder Aufträgen und kann nur "
                 "archiviert werden – endgültiges Löschen würde deren Auswertung verfälschen."
             ),
         )

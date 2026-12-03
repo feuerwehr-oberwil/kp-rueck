@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from ..config import get_settings
+from ..demo_scope import UNSCOPED
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 
@@ -514,7 +515,13 @@ async def enforce_demo_photo_limits(
     filename = func.jsonb_array_elements_text(photos_column).label("filename")
     files = select(model.incident_id, filename).distinct().subquery()
     # Character 15 of a UUID is its version digit.
-    uploads = select(func.count()).select_from(files).where(func.substr(files.c.filename, 15, 1) != "5")
+    # The cap guards the whole demo's disk, so it counts every visitor's photos.
+    uploads = (
+        select(func.count())
+        .select_from(files)
+        .where(func.substr(files.c.filename, 15, 1) != "5")
+        .execution_options(**UNSCOPED)
+    )
     total = await db.scalar(uploads) or 0
     if total >= DEMO_MAX_PHOTOS:
         raise CodedHTTPException(

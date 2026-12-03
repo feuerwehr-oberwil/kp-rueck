@@ -108,7 +108,7 @@
           "health"
         ],
         "summary": "Create Demo Sandbox",
-        "description": "Create a fresh per-visitor sandbox event with the demo scenario.\n\nEach demo visitor gets their own board so simultaneous visitors don't\nfight over the same cards. Master resources (personnel/vehicles/materials)\nstay shared. At the cap, returns the oldest sandbox instead (graceful\ndegradation back to shared-board behavior — never an error). Sandboxes\nare garbage-collected by the periodic demo reset.\n\nAny authenticated demo user may call this — viewers too — so viewers land\non their own Demo-Lage instead of a shared base event. This is safe because\nthe endpoint 404s outside demo mode.",
+        "description": "Create a fresh per-visitor sandbox event with the demo scenario.\n\nEach demo visitor gets their own board, owned by their login session: they see and touch\nonly that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay\nshared. At the cap the answer is 503: the login page then lands on an empty board, where the\nvisitor can still start an Ereignis of their own. Sandboxes are garbage-collected by the\nperiodic demo reset.\n\nAny authenticated demo user may call this — viewers too — so viewers land\non their own Demo-Lage instead of a shared base event. This is safe because\nthe endpoint 404s outside demo mode.",
         "operationId": "create_demo_sandbox_api_demo_sandbox_post",
         "parameters": [
           {
@@ -19716,20 +19716,15 @@
           "name": {
             "type": "string",
             "title": "Name"
-          },
-          "reused": {
-            "type": "boolean",
-            "title": "Reused"
           }
         },
         "type": "object",
         "required": [
           "event_id",
-          "name",
-          "reused"
+          "name"
         ],
         "title": "DemoSandboxResponse",
-        "description": "The visitor's own sandbox Ereignis – or, at the cap, the oldest one (`reused`)."
+        "description": "The visitor's own sandbox Ereignis."
       },
       "DeploymentRole": {
         "properties": {

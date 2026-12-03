@@ -58,6 +58,7 @@ from typing import Literal, overload
 from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..demo_scope import unscoped
 from ..models import Incident, IncidentAssignment, IncidentGroup, Material, Personnel, Vehicle
 
 AssignableResource = Personnel | Vehicle | Material
@@ -255,11 +256,17 @@ async def lock_personnel_for_delete(db: AsyncSession, personnel_id: uuid.UUID) -
     """
     referencing = select(Incident.id).where(or_(*(column == personnel_id for column in _INCIDENT_PERSONNEL_COLUMNS)))
     for _ in range(_MAX_MEMBERSHIP_ATTEMPTS):
-        before = set((await db.scalars(referencing)).all())
+        # The DELETE locks every referencing incident, on every demo visitor's board too
+        # (app/demo_scope.py); the person stays scoped, so another board's guest is not found.
+        with unscoped(db):
+            before = set((await db.scalars(referencing)).all())
         savepoint = await db.begin_nested()
-        await lock_incidents_with_groups(db, before)
+        with unscoped(db):
+            await lock_incidents_with_groups(db, before)
         person = await lock_resource(db, "personnel", personnel_id)
-        if person is None or set((await db.scalars(referencing)).all()) <= before:
+        with unscoped(db):
+            after = set((await db.scalars(referencing)).all())
+        if person is None or after <= before:
             await savepoint.commit()
             return person
         await savepoint.rollback()

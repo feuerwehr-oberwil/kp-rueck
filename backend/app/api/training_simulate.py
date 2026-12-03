@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import CurrentEditor
+from ..config import settings
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
 from ..crud.locking import lock_incidents_with_groups
@@ -112,7 +113,9 @@ async def _trickle_checkins(event_id: UUID, people: list[tuple[UUID, str]], wind
                 result = await checkin_crud.check_in_personnel(db, event_id, person_id)
                 await db.commit()
             if result:
-                await broadcast_personnel_update({"id": str(person_id), "name": name, "checked_in": True}, "checkin")
+                await broadcast_personnel_update(
+                    {"id": str(person_id), "name": name, "checked_in": True, "event_id": str(event_id)}, "checkin"
+                )
         except Exception as e:
             logger.error("Trickle check-in failed for %s: %s", name, e)
 
@@ -184,7 +187,7 @@ async def simulate_checkin(
             checked_in_names.append(result.name)
             background_tasks.add_task(
                 broadcast_personnel_update,
-                {"id": str(person.id), "name": person.name, "checked_in": True},
+                {"id": str(person.id), "name": person.name, "checked_in": True, "event_id": str(event_id)},
                 "checkin",
             )
 
@@ -196,8 +199,14 @@ async def simulate_checkin(
 
 
 @router.delete("/events/{event_id}/simulate/checkin", response_model=SimulateCheckinStopResponse)
-async def stop_simulated_checkin(event_id: UUID, current_user: CurrentEditor) -> SimulateCheckinStopResponse:
+async def stop_simulated_checkin(
+    event_id: UUID, current_user: CurrentEditor, db: AsyncSession = Depends(get_db)
+) -> SimulateCheckinStopResponse:
     """Stop a trickled check-in: whoever has not arrived yet stays away. 0 when none is running."""
+    # The trickle lives in memory. In the public demo it must still be the caller's Ereignis
+    # (app/demo_scope.py hides another visitor's); elsewhere a stop always stops.
+    if settings.demo_mode and await db.get(Event, event_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
     task = _trickle_tasks.pop(event_id, None)
     pending = _trickle_pending.pop(event_id, 0)
     if not task or task.done():
