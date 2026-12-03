@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import Select, and_, event, or_, select
+from sqlalchemy import Select, and_, event, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, ORMExecuteState, Session, UOWTransaction, with_loader_criteria
 from sqlalchemy.orm.attributes import get_history
@@ -43,6 +43,10 @@ LOGIN_KEY = "demo_login"
 
 #: `statement.execution_options(**UNSCOPED)`: this one statement sees the whole demo.
 UNSCOPED = {"demo_unscoped": True}
+
+#: How many Ereignisse one demo login may own: its Demo-Lage and a few of «Neues Ereignis».
+#: Archived ones count too – a visitor can archive but not delete.
+EVENTS_PER_LOGIN = 5
 
 #: The rows everything else belongs to.
 type OwnerModel = type[Event] | type[Incident] | type[IncidentGroup] | type[RekoReport]
@@ -87,6 +91,24 @@ def unscoped(db: AsyncSession) -> Iterator[None]:
     finally:
         if login is not None:
             db.info[LOGIN_KEY] = login
+
+
+async def refuse_past_login_cap(db: AsyncSession) -> None:
+    """Before a new Ereignis: 409 when the request's demo login owns `EVENTS_PER_LOGIN`.
+
+    Holds a lock per login until the commit, so two parallel requests cannot both pass.
+    Does nothing for a session without a login – outside the demo always.
+    """
+    login = db.info.get(LOGIN_KEY)
+    if login is None:
+        return
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"demo_events:{login}"})
+    owned = await db.scalar(select(func.count(Event.id)).where(Event.demo_session == login))
+    if (owned or 0) >= EVENTS_PER_LOGIN:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"In der Demo sind höchstens {EVENTS_PER_LOGIN} Ereignisse pro Besuch möglich.",
+        )
 
 
 def _owned_ids(login: str) -> dict[OwnerModel, Select[tuple[uuid.UUID]]]:

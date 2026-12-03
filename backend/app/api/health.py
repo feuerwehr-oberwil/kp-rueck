@@ -16,7 +16,7 @@ from .. import schemas
 from ..auth.dependencies import CurrentAdmin, CurrentUser
 from ..config import settings
 from ..database import audit_engine, engine, get_db
-from ..demo_scope import UNSCOPED
+from ..demo_scope import UNSCOPED, refuse_past_login_cap
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Event
@@ -252,7 +252,8 @@ async def create_demo_sandbox(
     Each demo visitor gets their own board, owned by their login session: they see and touch
     only that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay
     shared. At the cap the answer is 503: the login page then lands on an empty board, where the
-    visitor can still start an Ereignis of their own. Sandboxes are garbage-collected by the
+    visitor can still start an Ereignis of their own. A login that owns its few Ereignisse
+    already gets 409 (`demo_scope.EVENTS_PER_LOGIN`). Sandboxes are garbage-collected by the
     periodic demo reset.
 
     Any authenticated demo user may call this — viewers too — so viewers land
@@ -262,6 +263,8 @@ async def create_demo_sandbox(
     if not settings.demo_mode:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
 
+    # The same login asking again is no new visitor: its own cap holds here too, and says so first.
+    await refuse_past_login_cap(db)
     # One sandbox request at a time, from this count to the commit, so two cannot pass the cap.
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('demo_sandbox_cap'))"))
     # Every visitor's Ereignisse count, renamed or archived ones too: the owner is the marker.

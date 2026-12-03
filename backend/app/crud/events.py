@@ -4,11 +4,11 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import Request
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
-from ..models import Event, Incident, User
+from ..models import Event, Incident, PrintJob, User
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
 from . import auftrag_templates as auftrag_templates_crud
@@ -248,6 +248,13 @@ async def delete_event(
         },
         request=request,
     )
+
+    # Its print jobs go with it. The foreign keys only set NULL, which left a queued slip to
+    # print for an Ereignis that is gone, and kept its crew, Feld link and Feld-Code in the
+    # queue. A job not yet claimed is cancelled: the print agent takes a vanished job as «not
+    # ours» (404 on claim). One it claimed already still prints; its report then gets a 404.
+    doomed = select(Incident.id).where(Incident.event_id == event_id)
+    await db.execute(delete(PrintJob).where(or_(PrintJob.event_id == event_id, PrintJob.incident_id.in_(doomed))))
 
     # Cascade delete will handle all related incidents, assignments, etc.
     await db.delete(event)

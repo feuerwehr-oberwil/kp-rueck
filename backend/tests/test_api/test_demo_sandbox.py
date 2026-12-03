@@ -17,6 +17,7 @@ from app.api.health import DEMO_SANDBOX_MAX, DEMO_SANDBOX_PREFIX
 from app.auth.socket_sessions import SocketIdentity
 from app.config import settings as app_settings
 from app.crud.reko import get_or_create_reko_report
+from app.demo_scope import EVENTS_PER_LOGIN
 from app.main import app
 from app.models import (
     Event,
@@ -262,6 +263,23 @@ class TestDemoIsolation:
 
         # The owner still has the whole board
         assert (await other_visitor.get(f"/api/incidents/{foreign_incident}")).status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_visitor_owns_a_few_ereignisse_at_most(
+        self, editor_client: AsyncClient, other_visitor: AsyncClient, demo_mode
+    ):
+        for i in range(EVENTS_PER_LOGIN):
+            assert (await editor_client.post("/api/events/", json={"name": f"Lage {i}"})).status_code == 201
+
+        refused = await editor_client.post("/api/events/", json={"name": "Eine zu viel"})
+        assert refused.status_code == 409
+        assert (
+            refused.json()["detail"] == f"In der Demo sind höchstens {EVENTS_PER_LOGIN} Ereignisse pro Besuch möglich."
+        )
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 409
+        # Another visitor's own count starts at nothing.
+        assert (await other_visitor.post("/api/events/", json={"name": "Meine"})).status_code == 201
 
     @pytest.mark.asyncio
     @pytest.mark.api

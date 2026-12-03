@@ -14,6 +14,7 @@ from ..crud import events as crud
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
 from ..database import get_db
+from ..demo_scope import refuse_past_login_cap
 from ..environment import ROLE_STANDBY, deployment_role
 from ..models import EventLead
 from ..services import share_links
@@ -121,7 +122,10 @@ async def create_event(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,  # Only editors can create
 ) -> schemas.EventResponse:
-    """Create a new event (editor only), including the automatic Standard-Aufträge."""
+    """Create a new event (editor only), including the automatic Standard-Aufträge.
+
+    In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`)."""
+    await refuse_past_login_cap(db)
     event = await crud.create_event(db, event_data, created_by=current_user.id)
 
     event_dict = {

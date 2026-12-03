@@ -108,7 +108,7 @@
           "health"
         ],
         "summary": "Create Demo Sandbox",
-        "description": "Create a fresh per-visitor sandbox event with the demo scenario.\n\nEach demo visitor gets their own board, owned by their login session: they see and touch\nonly that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay\nshared. At the cap the answer is 503: the login page then lands on an empty board, where the\nvisitor can still start an Ereignis of their own. Sandboxes are garbage-collected by the\nperiodic demo reset.\n\nAny authenticated demo user may call this — viewers too — so viewers land\non their own Demo-Lage instead of a shared base event. This is safe because\nthe endpoint 404s outside demo mode.",
+        "description": "Create a fresh per-visitor sandbox event with the demo scenario.\n\nEach demo visitor gets their own board, owned by their login session: they see and touch\nonly that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay\nshared. At the cap the answer is 503: the login page then lands on an empty board, where the\nvisitor can still start an Ereignis of their own. A login that owns its few Ereignisse\nalready gets 409 (`demo_scope.EVENTS_PER_LOGIN`). Sandboxes are garbage-collected by the\nperiodic demo reset.\n\nAny authenticated demo user may call this — viewers too — so viewers land\non their own Demo-Lage instead of a shared base event. This is safe because\nthe endpoint 404s outside demo mode.",
         "operationId": "create_demo_sandbox_api_demo_sandbox_post",
         "parameters": [
           {
@@ -2677,7 +2677,7 @@
           "events"
         ],
         "summary": "Create Event",
-        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.",
+        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`).",
         "operationId": "create_event_api_events__post",
         "parameters": [
           {
