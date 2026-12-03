@@ -303,6 +303,7 @@ class RegieRun(BaseModel):
     """The Regie of one Übung, stored as JSON in the ``training_regie.state`` settings row.
 
     One per installation, like the Automatik run: a write for another Übung starts a fresh one.
+    The public demo keeps one per Ereignis (`services/settings.event_state_key`).
     ``autopilot_by`` is the trainer who switched the Autopilot on – it acts in their name.
     ``started_at`` is the first switch-on of the Autopilot or the Automatik.
     """

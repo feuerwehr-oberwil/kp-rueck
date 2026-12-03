@@ -35,7 +35,7 @@ from ..services.training import (
     generate_training_emergency,
 )
 from ..services.training_autogen_task import broadcast_autogen_state, read_autogen_state, switch_autogen
-from ..services.training_regie import mark_started, place, record_history
+from ..services.training_regie import lock_controls, mark_started, place, record_history
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
     broadcast_incident_update,
@@ -212,7 +212,8 @@ async def put_autogen(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Alarme können nur in Übungen erzeugt werden"
         )
 
-    before = await read_autogen_state(db)
+    await lock_controls(db, event_id)
+    before = await read_autogen_state(db, event_id)
     state = await switch_autogen(db, payload.enabled, event_id=event_id, user_id=current_user.id)
     if payload.enabled:
         await mark_started(db, event_id, current_user.id)
@@ -225,5 +226,5 @@ async def put_autogen(
         changes={"key": "training_autogen_enabled", "before": before.enabled, "after": state.enabled},
         request=request,
     )
-    background_tasks.add_task(broadcast_autogen_state, state)
+    background_tasks.add_task(broadcast_autogen_state, state, event_id)
     return state

@@ -1,7 +1,8 @@
 """The Regie of an Übung: Autopilot, tempo, pause, «Halten» and «Vorhin».
 
 One Regie per installation, stored as `RegieRun` JSON in the `training_regie.state` settings
-row (a write for another Übung starts a fresh one). The page reads `build_state` through
+row (a write for another Übung starts a fresh one). The public demo keeps one per Ereignis
+(`settings.event_state_key`), so a visitor's Regie, pause included, is their own. The page reads `build_state` through
 `GET /api/training/events/{id}/regie` and refetches on the `training_regie` broadcast.
 
 - The field lifecycle (which step is next, when it is due) is `services/training_lifecycle.py`.
@@ -15,7 +16,8 @@ row (a write for another Übung starts a fresh one). The page reads `build_state
   Automatik interval count only un-paused time, GPS drives stand still
   (`GpsSimulation.pause()`), and the check-in trickle waits (`sleep_unpaused`).
   `gps_simulation.paused_at` is this process's pause clock; the task re-applies the row's
-  pause after a restart.
+  pause after a restart. The demo has no drives (no GPS, `plan_steps`) and pauses each
+  Übung on its own (`is_paused`).
 """
 
 import asyncio
@@ -27,7 +29,7 @@ from uuid import UUID
 
 from fastapi import Request
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -47,7 +49,7 @@ from app.schemas.training import (
 )
 from app.services import incident_display
 from app.services.gps_simulation import SimulatedDrive, gps_simulation
-from app.services.settings import get_station_coordinates, update_setting
+from app.services.settings import event_state_key, get_station_coordinates, update_setting
 from app.services.training import file_simulated_rapport
 from app.services.training_autogen_task import automatik_next_at, read_autogen_state
 from app.services.training_lifecycle import (
@@ -106,8 +108,9 @@ def place(incident: Incident) -> str:
 # ── The state row ───────────────────────────────────────────────────────────
 
 
-async def _stored_run(db: AsyncSession) -> RegieRun | None:
-    raw = await db.scalar(select(Setting.value).where(Setting.key == STATE_KEY))
+async def _stored_run(db: AsyncSession, event_id: UUID | None) -> RegieRun | None:
+    """The stored Regie row: this Übung's in the public demo, else the installation's."""
+    raw = await db.scalar(select(Setting.value).where(Setting.key == event_state_key(STATE_KEY, event_id)))
     if not raw:
         return None
     with contextlib.suppress(ValidationError):
@@ -117,7 +120,7 @@ async def _stored_run(db: AsyncSession) -> RegieRun | None:
 
 async def read_regie_run(db: AsyncSession, event_id: UUID) -> RegieRun | None:
     """The stored Regie when it belongs to this Übung, else None."""
-    run = await _stored_run(db)
+    run = await _stored_run(db, event_id)
     return run if run and run.event_id == event_id else None
 
 
@@ -127,15 +130,30 @@ async def regie_run(db: AsyncSession, event_id: UUID) -> RegieRun:
 
 
 async def _save(db: AsyncSession, run: RegieRun, user_id: UUID | None) -> None:
-    stored = await _stored_run(db)
+    stored = await _stored_run(db, run.event_id)
     if stored and stored.event_id != run.event_id and stored.paused_at and not run.paused_at:
-        after_commit(db, gps_simulation.resume)  # the other Übung's ⏸ ends with its Regie
-    await update_setting(db, STATE_KEY, run.model_dump_json(), user_id)
+        after_commit(db, _resume, stored.event_id)  # the other Übung's ⏸ ends with its Regie
+    await update_setting(db, event_state_key(STATE_KEY, run.event_id), run.model_dump_json(), user_id)
 
 
 def _push_history(run: RegieRun, text: str, incident_id: UUID | None, by: RegieBy, at: datetime) -> None:
     item = RegieHistoryItem(at=at, incident_id=incident_id, text=text, by=by)
     run.history = [item, *run.history][:HISTORY_MAX]
+
+
+async def lock_controls(db: AsyncSession, event_id: UUID) -> None:
+    """Public demo: one write to this Übung's controls (Regie, Automatik) at a time, until the commit.
+
+    Its rows are new per sandbox (`event_state_key`), and two first writes would both insert
+    one; two later ones would lose one's change. A station keeps today's behaviour.
+    Always the last lock a request takes before the control rows: after the incidents and the
+    Ereignis a step or an inject writes – it flushes them first, so a pending row (a
+    notification's key on an incident) is not locked only after it. Two requests then never
+    wait on each other in turn.
+    """
+    if settings.demo_mode:
+        await db.flush()
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"uebung:{event_id}"})
 
 
 async def record_history(
@@ -146,7 +164,8 @@ async def record_history(
     Used by the injects and alarm endpoints. Skipped while the Regie belongs to another
     Übung – an inject elsewhere must not reset a running Autopilot.
     """
-    stored = await _stored_run(db)
+    await lock_controls(db, event_id)
+    stored = await _stored_run(db, event_id)
     if stored and stored.event_id != event_id:
         return
     run = stored or RegieRun(event_id=event_id)
@@ -270,7 +289,7 @@ async def build_state(db: AsyncSession, event_id: UUID, *, now: datetime | None 
         ]
         incidents.append(RegieIncident(incident_id=incident.id, held=held, mitspieler=is_mitspieler, steps=steps))
 
-    automatik = await read_autogen_state(db)
+    automatik = await read_autogen_state(db, event_id)
     return RegieStateResponse(
         event_id=event_id,
         autopilot=run.autopilot,
@@ -302,6 +321,7 @@ async def _repace_drives(factor: float) -> None:
 
 async def update_regie(db: AsyncSession, event_id: UUID, change: RegieUpdateRequest, user: User) -> RegieStateResponse:
     """Switch the Autopilot, set the tempo, pause or resume. Flushes; the in-memory effects run after the commit."""
+    await lock_controls(db, event_id)
     run = await regie_run(db, event_id)
     now = datetime.now(UTC)
     if change.autopilot is not None:
@@ -314,17 +334,18 @@ async def update_regie(db: AsyncSession, event_id: UUID, change: RegieUpdateRequ
         after_commit(db, _repace_drives, TEMPO_FACTOR[change.tempo])
     if change.paused is True and run.paused_at is None:
         run.paused_at = now
-        after_commit(db, gps_simulation.pause, now)
+        after_commit(db, _pause, event_id, now)
     elif change.paused is False and run.paused_at is not None:
         run.pauses.append((run.paused_at, now))
         run.paused_at = None
-        after_commit(db, gps_simulation.resume)
+        after_commit(db, _resume, event_id)
     await _save(db, run, user.id)
     return await _announce(db, event_id)
 
 
 async def set_held(db: AsyncSession, event_id: UUID, incident_id: UUID, held: bool, user: User) -> RegieStateResponse:
     """«Halten»: the Autopilot leaves this incident alone until released."""
+    await lock_controls(db, event_id)
     run = await regie_run(db, event_id)
     run.held = [i for i in run.held if i != incident_id] + ([incident_id] if held else [])
     await _save(db, run, user.id)
@@ -333,6 +354,7 @@ async def set_held(db: AsyncSession, event_id: UUID, incident_id: UUID, held: bo
 
 async def mark_started(db: AsyncSession, event_id: UUID, user_id: UUID) -> None:
     """The Automatik went on for this Übung: «Übung läuft» counts from its first switch-on."""
+    await lock_controls(db, event_id)
     run = await regie_run(db, event_id)
     if run.started_at is None:
         run.started_at = datetime.now(UTC)
@@ -410,6 +432,11 @@ async def _step_and_record(
 
     run = await regie_run(db, event_id)
     await run_step(db, incident, key, run=run, user=user, pickup_needed=pickup_needed, request=request)
+    if settings.demo_mode:
+        # Last, after the step's own row locks (the Ereignis's activity), like the injects that
+        # call `record_history`: the other order deadlocks. Then the Regie as it is now.
+        await lock_controls(db, event_id)
+        run = await regie_run(db, event_id)
     _push_history(run, f"{STEP_LABELS[key]} · {place(incident)}", incident.id, by, datetime.now(UTC))
     await _save(db, run, user.id)
     if key not in _DRIVE_STEPS:
@@ -434,13 +461,42 @@ async def step_now(
     return await _announce(db, event_id)
 
 
-async def sleep_unpaused(seconds: float) -> None:
-    """Sleep `seconds` of un-paused time: the check-in trickle waits while the Übung is paused."""
+#: The public demo's paused Übungen. In memory like the GPS clock: every boot resets the demo.
+_demo_paused: set[UUID] = set()
+
+
+async def _pause(event_id: UUID, at: datetime) -> None:
+    """The Regie's ⏸ after its commit: the demo pauses this Übung, a station everything."""
+    if settings.demo_mode:
+        _demo_paused.add(event_id)
+    else:
+        await gps_simulation.pause(at)
+
+
+async def _resume(event_id: UUID) -> None:
+    if settings.demo_mode:
+        _demo_paused.discard(event_id)
+    else:
+        await gps_simulation.resume()
+
+
+def forget_demo_pauses() -> None:
+    """The demo reset: its Übungen are gone, so a check-in trickle still waiting runs out."""
+    _demo_paused.clear()
+
+
+def is_paused(event_id: UUID) -> bool:
+    """Whether this Übung stands still: its own ⏸ in the public demo, the one ⏸ elsewhere."""
+    return event_id in _demo_paused if settings.demo_mode else gps_simulation.paused_at is not None
+
+
+async def sleep_unpaused(seconds: float, event_id: UUID) -> None:
+    """Sleep `seconds` of un-paused time: the check-in trickle waits while its Übung is paused."""
     remaining = seconds
     while remaining > 0:
         chunk = min(0.5, remaining)
         await asyncio.sleep(chunk)
-        if gps_simulation.paused_at is None:
+        if not is_paused(event_id):
             remaining -= chunk
 
 
@@ -453,7 +509,7 @@ async def autopilot_tick(db: AsyncSession) -> int:
     The task owns `db`: each step commits on its own (a failing one rolls back alone), and
     one `training_regie` broadcast follows the round.
     """
-    run = await _stored_run(db)
+    run = await _stored_run(db, None)
     if run is None or not run.autopilot or run.paused_at is not None or run.autopilot_by is None:
         return 0
     event = await db.get(Event, run.event_id)
@@ -498,7 +554,7 @@ class RegieAutopilotTask:
         # A restart forgets the in-memory pause clock; the row still knows.
         with contextlib.suppress(Exception):
             async with async_session_maker() as db:
-                run = await _stored_run(db)
+                run = await _stored_run(db, None)
             if run and run.paused_at:
                 await gps_simulation.pause(run.paused_at)
         self.task = asyncio.create_task(self._loop())

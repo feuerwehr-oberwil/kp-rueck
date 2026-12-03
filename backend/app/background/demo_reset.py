@@ -181,6 +181,9 @@ async def reset_demo() -> None:
 
     await _truncate_all_tables()
     _clear_photos()
+    from app.services.training_regie import forget_demo_pauses
+
+    forget_demo_pauses()
 
     from app.seeds.demo import seed_demo_database
 

@@ -2,16 +2,20 @@
 
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings as app_settings
+from app.main import app
 from app.models import Event, FeldDeviceClaim, Incident, IncidentAssignment, Personnel, User, Vehicle
+from app.services import training_regie
 from app.services.gps_simulation import SimulatedDrive, gps_simulation
 from app.services.training_regie import autopilot_tick
+from tests.conftest import TEST_PASSWORD
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.api]
 
@@ -30,6 +34,7 @@ async def clean_gps() -> AsyncGenerator[None, None]:
     yield
     await gps_simulation.stop()
     gps_simulation.paused_at = None
+    training_regie._demo_paused.clear()
 
 
 async def _reko_incident(db: AsyncSession, event: Event, title: str, minutes_ago: int = 10) -> Incident:
@@ -199,3 +204,41 @@ async def test_an_inject_writes_vorhin(editor_client: AsyncClient, db_session: A
     state = (await editor_client.get(f"/api/training/events/{training_event.id}/regie")).json()
     assert state["history"][0]["text"] == "Fahrzeug fällt aus · TLF 1 · Rebgasse 1"
     assert state["history"][0]["by"] == "trainer"
+
+
+@pytest_asyncio.fixture
+async def other_visitor(client: AsyncClient, test_editor: User) -> AsyncGenerator[AsyncClient, None]:
+    """A second browser on the public demo: the same shared account, its own login session."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as other:
+        response = await other.post(
+            "/api/auth/login", data={"username": test_editor.username, "password": TEST_PASSWORD}
+        )
+        assert response.status_code == 200
+        yield other
+
+
+async def test_in_the_demo_each_uebung_has_its_own_regie_and_automatik(
+    editor_client: AsyncClient, other_visitor: AsyncClient, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(app_settings, "demo_mode", True)
+    own = (await editor_client.post("/api/events/", json={"name": "Meine", "training_flag": True})).json()["id"]
+    other = (await other_visitor.post("/api/events/", json={"name": "Fremde", "training_flag": True})).json()["id"]
+    theirs = f"/api/training/events/{other}"
+    assert (await other_visitor.put(f"{theirs}/regie", json={"paused": True, "tempo": "sturm"})).status_code == 200
+    assert (await other_visitor.put(f"{theirs}/autogen", json={"enabled": True})).status_code == 200
+
+    mine = (await editor_client.get(f"/api/training/events/{own}/regie")).json()
+    assert mine["paused_at"] is None and mine["tempo"] == "normal"
+    assert mine["automatik"] == {"enabled": False, "run": None}
+    assert (await editor_client.put(f"/api/training/events/{own}/regie", json={"autopilot": True})).status_code == 200
+
+    # The other visitor's Übung is untouched, and only it stands still.
+    state = (await other_visitor.get(f"{theirs}/regie")).json()
+    assert state["paused_at"] is not None and state["tempo"] == "sturm" and state["autopilot"] is False
+    assert state["automatik"]["enabled"] is True
+    assert training_regie.is_paused(UUID(other)) and not training_regie.is_paused(UUID(own))
+    assert gps_simulation.paused_at is None
+
+    # Their rows are not settings anyone reads by key or in the list.
+    assert not any(":" in key for key in (await editor_client.get("/api/settings/")).json())
+    assert (await editor_client.get(f"/api/settings/training_regie.state:{other}")).status_code == 404

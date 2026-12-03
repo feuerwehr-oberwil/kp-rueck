@@ -9,6 +9,9 @@ itself off and says so (``stopped="max"``), so the page never shows «an» while
 nothing comes. A run-less ``enabled=true`` (from before the run row existed)
 feeds the newest active training event and boosts from its creation.
 
+The public demo keeps the switch and the run per Ereignis (`settings.event_state_key`), so a
+visitor's Automatik is their own. The task does not run there.
+
 Two intake modes (``training_autogen_mode``):
 - ``board``  — incidents materialize directly on the board (classic behaviour)
 - ``divera`` — simulated alarms drop into the Divera pool so trainees run the
@@ -25,6 +28,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import async_session_maker
 from app.models import DiveraEmergency, Event, Incident, Setting
 from app.schemas.training import AutogenRun, AutogenStateResponse, RegieRun
@@ -35,6 +39,7 @@ from app.services.settings import (
     TRAINING_AUTOGEN_MODE,
     TRAINING_BOOST_DURATION_MIN,
     TRAINING_BOOST_MULTIPLICATOR,
+    event_state_key,
     read,
     update_setting,
 )
@@ -48,16 +53,18 @@ ENABLED_KEY = TRAINING_AUTOGEN_ENABLED.key
 RUN_KEY = "training_autogen.run"
 
 
-async def read_autogen_state(db: AsyncSession) -> AutogenStateResponse:
-    """The switch and the current run. An unreadable run row counts as no run."""
+async def read_autogen_state(db: AsyncSession, event_id: uuid.UUID | None) -> AutogenStateResponse:
+    """The switch and the current run – of this Übung in the public demo, else the installation's
+    (`event_state_key`; the task passes None). An unreadable run row counts as no run."""
+    enabled_key, run_key = event_state_key(ENABLED_KEY, event_id), event_state_key(RUN_KEY, event_id)
     # One query, so a switch-on committed in between cannot pair the new switch with the old run.
-    result = await db.execute(select(Setting).where(Setting.key.in_([ENABLED_KEY, RUN_KEY])))
+    result = await db.execute(select(Setting).where(Setting.key.in_([enabled_key, run_key])))
     rows = {s.key: s.value for s in result.scalars().all()}
     run = None
-    if raw := rows.get(RUN_KEY):
+    if raw := rows.get(run_key):
         with contextlib.suppress(ValidationError):
             run = AutogenRun.model_validate_json(raw)
-    enabled = rows.get(ENABLED_KEY)
+    enabled = rows.get(enabled_key)
     return AutogenStateResponse(
         enabled=TRAINING_AUTOGEN_ENABLED.default if enabled is None else TRAINING_AUTOGEN_ENABLED.parse(enabled),
         run=run,
@@ -68,13 +75,13 @@ async def switch_autogen(
     db: AsyncSession, enabled: bool, *, event_id: uuid.UUID | None = None, user_id: uuid.UUID | None = None
 ) -> AutogenStateResponse:
     """Switch the Automatik. On = a new run for ``event_id``, starting now. Flushes, does not commit."""
-    await update_setting(db, ENABLED_KEY, "true" if enabled else "false", user_id)
+    await update_setting(db, event_state_key(ENABLED_KEY, event_id), "true" if enabled else "false", user_id)
     if enabled:
         if event_id is None:
             raise ValueError("switching the Automatik on needs the Übung it feeds")
         run = AutogenRun(event_id=event_id, started_at=datetime.now(UTC))
-        await update_setting(db, RUN_KEY, run.model_dump_json(), user_id)
-    return await read_autogen_state(db)
+        await update_setting(db, event_state_key(RUN_KEY, event_id), run.model_dump_json(), user_id)
+    return await read_autogen_state(db, event_id)
 
 
 async def next_alarm_at(
@@ -129,9 +136,14 @@ async def automatik_next_at(db: AsyncSession, state: AutogenStateResponse, regie
     return await next_alarm_at(db, event, state.run, regie, datetime.now(UTC))
 
 
-async def broadcast_autogen_state(state: AutogenStateResponse) -> None:
-    """Tell every open Übungssteuerung that the Automatik changed (switch, or stop at the max)."""
-    await broadcast_message("training_autogen", state.model_dump(mode="json"))
+async def broadcast_autogen_state(state: AutogenStateResponse, event_id: uuid.UUID) -> None:
+    """Tell every open Übungssteuerung that the Automatik of `event_id` changed (switch, or stop
+    at the max). The pages refetch. In the public demo the payload names the Ereignis, so it
+    reaches that visitor only (app/demo_scope.py)."""
+    payload = state.model_dump(mode="json")
+    if settings.demo_mode:
+        payload["event_id"] = str(event_id)
+    await broadcast_message("training_autogen", payload)
 
 
 class TrainingAutoGenTask:
@@ -176,7 +188,7 @@ class TrainingAutoGenTask:
         """Check if auto-gen is enabled and run generation if needed."""
         from app.services.training_regie import read_regie_run
 
-        state = await read_autogen_state(db)
+        state = await read_autogen_state(db, None)
         if not state.enabled:
             self.current_event_id = None
             return
@@ -218,7 +230,7 @@ class TrainingAutoGenTask:
                 stopped = state.run.model_copy(update={"stopped": "max"})
                 await update_setting(db, RUN_KEY, stopped.model_dump_json(), None)
             await db.commit()  # the task owns this session; the broadcast below must see the row
-            await broadcast_autogen_state(await read_autogen_state(db))
+            await broadcast_autogen_state(await read_autogen_state(db, None), event.id)
             return
 
         now = datetime.now(UTC)

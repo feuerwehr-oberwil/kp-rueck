@@ -105,7 +105,7 @@ async def _trickle_checkins(event_id: UUID, people: list[tuple[UUID, str]], wind
     offsets = sorted(random.uniform(window_seconds * 0.05, window_seconds) for _ in people)
     elapsed = 0.0
     for (person_id, name), offset in zip(people, offsets, strict=False):
-        await sleep_unpaused(max(0.0, offset - elapsed))  # the Regie's ⏸ holds the trickle
+        await sleep_unpaused(max(0.0, offset - elapsed), event_id)  # the Regie's ⏸ holds the trickle
         elapsed = offset
         _trickle_pending[event_id] -= 1
         try:
