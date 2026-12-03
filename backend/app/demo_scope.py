@@ -35,7 +35,7 @@ from sqlalchemy.sql.base import ExecutableOption
 
 from .config import settings
 from .database import Base, async_session_maker
-from .models import Event, Incident, IncidentGroup, RekoReport
+from .models import Event, Incident, IncidentGroup, Personnel, RekoReport
 from .utils.errors import ErrorMessages
 
 #: Where `scope_to_login` keeps the login in `Session.info`.
@@ -217,12 +217,26 @@ async def demo_owners(ws_event: str, payload: object) -> set[str | None] | None:
     if not isinstance(payload, dict):
         return None
     named = _named_rows(ws_event, payload)
-    if not any(named.values()):
-        return None
-    events = or_(
-        Event.id.in_(named[Event]),
-        Event.id.in_(select(Incident.event_id).where(Incident.id.in_(named[Incident]))),
-        Event.id.in_(select(IncidentGroup.event_id).where(IncidentGroup.id.in_(named[IncidentGroup]))),
-    )
     async with async_session_maker() as db:
+        named[Event].update(await _guest_events(db, ws_event, payload))
+        if not any(named.values()):
+            return None
+        events = or_(
+            Event.id.in_(named[Event]),
+            Event.id.in_(select(Incident.event_id).where(Incident.id.in_(named[Incident]))),
+            Event.id.in_(select(IncidentGroup.event_id).where(IncidentGroup.id.in_(named[IncidentGroup]))),
+        )
         return set((await db.scalars(select(Event.demo_session).where(events))).all())
+
+
+async def _guest_events(db: AsyncSession, ws_event: str, payload: dict[str, Any]) -> set[uuid.UUID]:
+    """The Ereignis of a guest a `personnel_update` is about (`Personnel.guest_event_id`).
+
+    A roster person names none: their push stays shared. A deleted guest is gone by now, so
+    its delete push names the Ereignis itself (`guest_event_id`, read by `_named_rows`).
+    """
+    data = payload.get("data")
+    if ws_event != "personnel_update" or not isinstance(data, dict) or not (ids := _uuids(data.get("id"))):
+        return set()
+    guests = select(Personnel.guest_event_id).where(Personnel.id.in_(ids), Personnel.guest_event_id.is_not(None))
+    return {event_id for event_id in await db.scalars(guests) if event_id is not None}

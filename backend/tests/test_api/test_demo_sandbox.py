@@ -190,6 +190,10 @@ class TestDemoSandbox:
         response = await editor_client.post("/api/demo/sandbox")
 
         assert response.status_code == 503
+        assert response.json() == {
+            "detail": "Die Demo ist gerade voll. Bitte später nochmals versuchen.",
+            "code": "demo_full",
+        }
         owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
         assert owned == DEMO_SANDBOX_MAX
 
@@ -364,6 +368,46 @@ class TestDemoIsolation:
 
         recipients = [set(call.kwargs["to"]) for call in emit.await_args_list]
         assert recipients == [{"foreign-board"}, {"own-board", "foreign-board"}, {"own-board"}]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_guest_push_reaches_only_its_visitor(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+    ):
+        own = UUID((await editor_client.post("/api/demo/sandbox")).json()["event_id"])
+        foreign = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        logins = dict((await db_session.execute(select(Event.id, Event.demo_session))).tuples().all())
+        manager = WebSocketManager()
+        for sid, event_id in (("own-board", own), ("foreign-board", foreign)):
+            manager.user_sessions[sid] = {"rooms": {"operations"}, "role": "editor"}
+            manager.session_identities[sid] = SocketIdentity(uuid4(), sid, sid, time.time() + 60, logins[event_id])
+            manager.active_connections["operations"].add(sid)
+        monkeypatch.setattr(manager, "revalidate_sessions", AsyncMock())
+        monkeypatch.setattr("app.websocket_manager.ws_manager", manager)
+        emit = AsyncMock()
+        monkeypatch.setattr("app.websocket_manager.sio.emit", emit)
+
+        walk_in = {"name": "Gast Muster", "status": "available", "guest_event_id": str(own)}
+        guest = await editor_client.post("/api/personnel/", json=walk_in)
+        guest_id = guest.json()["id"]
+        renamed = await editor_client.put(f"/api/personnel/{guest_id}", json={"name": "Gast Neu"})
+        deleted = await editor_client.delete(f"/api/personnel/{guest_id}")
+        roster = await editor_client.post("/api/personnel/", json={"name": "Roster Person", "status": "available"})
+
+        assert [guest.status_code, renamed.status_code, deleted.status_code, roster.status_code] == [201, 200, 204, 201]
+        pushes = [(call.args[1]["action"], set(call.kwargs["to"])) for call in emit.await_args_list]
+        assert pushes == [
+            ("create", {"own-board"}),
+            ("update", {"own-board"}),
+            ("delete", {"own-board"}),
+            ("create", {"own-board", "foreign-board"}),
+        ]
 
 
 class TestSeedDemoEventContent:
