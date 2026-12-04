@@ -30,6 +30,8 @@ const logoutFeld = vi.hoisted(() => vi.fn())
 const setFeldAttendancePlan = vi.hoisted(() => vi.fn())
 const setFeldAttendance = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
+// The door's proof-of-place fetch; null = render without the proof.
+const getFeldContext = vi.hoisted(() => vi.fn().mockResolvedValue(null))
 
 vi.mock('sonner', () => ({ toast: { error: toastError } }))
 
@@ -61,8 +63,7 @@ vi.mock('@/lib/api-client', () => ({
     logoutFeld,
     setFeldAttendancePlan,
     setFeldAttendance,
-    // The door's proof-of-place fetch; null = render without the proof.
-    getFeldContext: vi.fn().mockResolvedValue(null),
+    getFeldContext,
   },
 }))
 
@@ -258,7 +259,7 @@ describe('/feld handing the phone to someone else', () => {
     claimFeldPerson.mockRejectedValue(new ApiError('Ungültiger Zugriffscode', 401))
     const user = userEvent.setup()
     renderWithIntl(<FeldPage />)
-    await user.type(await screen.findByRole('textbox'), '4713')
+    await user.type(await screen.findByRole('textbox'), '471302')
     await user.click(await screen.findByText('Muster Hans'))
     expect(await screen.findByRole('heading', { name: 'Code eingeben' })).toBeInTheDocument()
     expect(screen.queryByText('Muster Hans')).not.toBeInTheDocument()
@@ -313,7 +314,7 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     const user = userEvent.setup()
     renderWithIntl(<FeldPage />)
 
-    await user.type(await screen.findByRole('textbox'), '4713')
+    await user.type(await screen.findByRole('textbox'), '471302')
 
     expect(await screen.findByRole('heading', { name: 'QR-Code neu öffnen' })).toBeInTheDocument()
     expect(screen.getByText('Bitte den QR-Code auf dem Plakat erneut scannen.')).toBeInTheDocument()
@@ -335,8 +336,8 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     const user = userEvent.setup()
     renderWithIntl(<FeldPage />)
 
-    // The fourth digit submits by itself — there is no button on the door.
-    await user.type(await screen.findByRole('textbox'), '4713')
+    // The sixth digit submits by itself — there is no button on the door.
+    await user.type(await screen.findByRole('textbox'), '471302')
 
     // The picker only appears after the code — it is what the code buys.
     await user.click(await screen.findByText('Muster Hans'))
@@ -348,6 +349,30 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     // serves these tests from "/", so asserting on it would only be testing
     // jsdom's path handling.)
     await waitFor(() => expect(getFeldAssignments).toHaveBeenCalledWith('p-1', 'bound-token'))
+  })
+
+  // Block 43 (04.12.2026): new codes have six digits, but an Ereignis keeps its four from
+  // before – its posters and slips stay valid. The door asks for as many as the code has.
+  it('asks for six digits in two groups, and for four where the code is from before', async () => {
+    forgetDevice()
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    setParams({ token: 'feld-token' })
+    const user = userEvent.setup()
+    const six = renderWithIntl(<FeldPage />)
+    const field = await screen.findByRole('textbox')
+    expect(field).toHaveAttribute('maxLength', '6')
+    await user.type(field, '47130')
+    expect(unlockFeld).not.toHaveBeenCalled()
+    await user.type(field, '2')
+    expect(unlockFeld).toHaveBeenCalledWith('feld-token', '471302')
+    six.unmount()
+
+    unlockFeld.mockClear()
+    getFeldContext.mockResolvedValueOnce({ event_name: 'Sturm', training_flag: false, station_name: '', code_length: 4 })
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.type(screen.getByRole('textbox'), '0471')
+    expect(unlockFeld).toHaveBeenCalledWith('feld-token', '0471')
   })
 
   // Owner, iPhone, 24.11.2026: the number pad and Safari's form bar covered the hint, and the
@@ -372,7 +397,7 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     setParams({ token: 'feld-token' })
     const user = userEvent.setup()
     renderWithIntl(<FeldPage />)
-    await user.type(await screen.findByRole('textbox'), '4713')
+    await user.type(await screen.findByRole('textbox'), '471302')
 
     const head = await screen.findByTestId('feld-picker-head')
     expect(head).toHaveClass('sticky')

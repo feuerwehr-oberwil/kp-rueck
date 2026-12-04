@@ -4,7 +4,7 @@
  * The Feld-Code, where the KP can read it out (plan 26, decisions 22 and 30).
  *
  * Without this the door shipped in the same plan is unusable: `/feld` asks every
- * phone for four digits that would exist only in the database. The code belongs
+ * phone for digits that would exist only in the database. The code belongs
  * next to the link actions because that is where the poster is produced — it has
  * to be printed *with* the QR, or somebody scans it and is stranded at a prompt
  * they cannot answer.
@@ -40,6 +40,15 @@ interface FeldAccessCardProps {
   /** Drop the card's own border/background so it can sit as a row inside a
    *  grouped container (the Links & QR sheet's Feld group). */
   bare?: boolean
+}
+
+/**
+ * The code as it is read out across the KP: six digits in two groups of three («482 913»),
+ * like the slip prints it and the door's boxes split it. An Ereignis's four digits from before
+ * the six-digit codes stay as they are.
+ */
+function formatFeldCode(code: string): string {
+  return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code
 }
 
 /**
@@ -182,7 +191,7 @@ export function FeldAccessCard({ eventId, bare = false }: FeldAccessCardProps) {
           className="group flex items-center gap-2 rounded-md text-left"
         >
           <span className="font-mono text-3xl font-semibold leading-none tracking-[0.28em] tabular-nums">
-            {state.code}
+            {formatFeldCode(state.code)}
           </span>
           {copied ? (
             <Check className="size-3.5 shrink-0 text-success" />

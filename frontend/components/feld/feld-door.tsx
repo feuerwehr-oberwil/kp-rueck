@@ -3,7 +3,7 @@
 /**
  * The door of `/feld` (plan 26): the Feld-Code screen and the device token it earns.
  *
- * `useFeldDoor` holds the token this device uses, the four digits, why the door
+ * `useFeldDoor` holds the token this device uses, the digits typed, why the door
  * said no, the proof of place and the lockout countdown, and talks to the unlock
  * and logout endpoints. The page keeps who and where (person, Schadenplätze,
  * view mode) and renders what the door yields: `codeScreen` while it is at the
@@ -54,6 +54,13 @@ function formatCountdown(seconds: number): string {
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`
 }
 
+/** The door's boxes by digit index, grouped as the code is read out: two groups of three for
+ *  six digits («482 913»), one group for an older code's four. */
+function codeGroups(length: number): number[][] {
+  const indexes = Array.from({ length }, (_, index) => index)
+  return length === 6 ? [indexes.slice(0, 3), indexes.slice(3)] : [indexes]
+}
+
 export function useFeldDoor({
   linkToken,
   atDoor,
@@ -94,8 +101,11 @@ export function useFeldDoor({
    *  token before the code. Null while loading or when the fetch failed — the
    *  door renders without the proof rather than blocking on it. */
   const [doorContext, setDoorContext] = useState<ApiFeldContextResponse | null>(null)
+  /** How many digits the door asks for: six, or four on an Ereignis whose code is from before
+   *  the six-digit codes (12.2026). Six until the proof of place says otherwise. */
+  const codeLength = doorContext?.code_length ?? 6
   /** Whether the (invisible) code input owns the focus — drives the active
-   *  cell's ring in the four-box rendering. */
+   *  cell's ring in the box rendering. */
   const [codeFocused, setCodeFocused] = useState(false)
   const codeInputRef = useRef<HTMLInputElement>(null)
   /** Seconds left on a lockout, counted down locally so «4:12» actually moves. */
@@ -134,7 +144,7 @@ export function useFeldDoor({
   }, [linkToken, onForget])
 
   /**
-   * Step 2 of the door: trade the link token plus the four digits for an
+   * Step 2 of the door: trade the link token plus the Feld-Code for an
    * unlocked one, and get the picker back in the same response.
    *
    * Every failure is named (`FeldUnlockFailure`), because the four of them ask
@@ -144,7 +154,7 @@ export function useFeldDoor({
    * the network's mistake.
    */
   const submitCode = useCallback(async () => {
-    if (!linkToken || codeInput.length < 4 || unlocking) return
+    if (!linkToken || codeInput.length < codeLength || unlocking) return
     setUnlocking(true)
     setCodeError(null)
     try {
@@ -165,7 +175,7 @@ export function useFeldDoor({
     } finally {
       setUnlocking(false)
     }
-  }, [linkToken, codeInput, unlocking, onUnlocked])
+  }, [linkToken, codeInput, codeLength, unlocking, onUnlocked])
 
   // The proof of place, as soon as the door is on screen: station + Ereignis
   // above the digits, so the person in the rain knows they reached the right
@@ -181,14 +191,14 @@ export function useFeldDoor({
     }
   }, [atDoor, linkToken, doorContext])
 
-  // The fourth digit submits by itself — no button that can look dead. Only in
+  // The last digit submits by itself — no button that can look dead. Only in
   // the clean state: after a lockout or a dropped connection the digits stay
   // put and the retry is a deliberate tap (see the offline block below).
   useEffect(() => {
-    if (atDoor && codeInput.length === 4 && !unlocking && !codeError) {
+    if (atDoor && codeInput.length === codeLength && !unlocking && !codeError) {
       void submitCode()
     }
-  }, [atDoor, codeInput, unlocking, codeError, submitCode])
+  }, [atDoor, codeInput, codeLength, unlocking, codeError, submitCode])
 
   // The lockout counts itself down and lets go on its own: a screen that says
   // «Wieder frei in 0:00» and stays dead is the same dead end one line later.
@@ -225,6 +235,7 @@ export function useFeldDoor({
         codeError={codeError}
         setCodeError={setCodeError}
         codeInput={codeInput}
+        codeLength={codeLength}
         setCodeInput={setCodeInput}
         codeInputRef={codeInputRef}
         codeFocused={codeFocused}
@@ -252,7 +263,8 @@ export function useFeldDoor({
  * The code screen, drawn from `useFeldDoor`'s state — the page renders it as
  * `codeScreen` and never builds one itself.
  *
- * Four boxes over one input, and one line saying where the code is, above them. On a
+ * One box per digit over one input – six as two groups of three, like the code reads on the
+ * slip («482 913»), or four – and one line saying where the code is, above them. On a
  * phone it all sits in the upper part of the screen so the number pad never covers it.
  * What appears when it goes wrong is the whole point of this block — each of the four
  * failures says what happened and what to do about it.
@@ -261,6 +273,7 @@ function FeldCodeScreen({
   codeError,
   setCodeError,
   codeInput,
+  codeLength,
   setCodeInput,
   codeInputRef,
   codeFocused,
@@ -273,6 +286,7 @@ function FeldCodeScreen({
   codeError: FeldUnlockFailure | null
   setCodeError: Dispatch<SetStateAction<FeldUnlockFailure | null>>
   codeInput: string
+  codeLength: number
   setCodeInput: Dispatch<SetStateAction<string>>
   codeInputRef: RefObject<HTMLInputElement | null>
   codeFocused: boolean
@@ -283,7 +297,7 @@ function FeldCodeScreen({
   submitCode: () => void
 }) {
   const t = useTranslations('feld')
-  // An expired link is its own screen: no field, no button. The four digits
+  // An expired link is its own screen: no field, no button. The digits
   // cannot fix a token that ran out, so asking for them again is the one
   // thing this page must stop doing.
   // Same for an address that is not the poster's link (`reopen`): scan again.
@@ -310,6 +324,7 @@ function FeldCodeScreen({
   const locked = codeError?.kind === 'locked'
   // This phone's lockout closes the boxes; the Ereignis-wide one leaves them open for a new code.
   const boxesClosed = locked && !codeError.wholeEvent
+  const six = codeLength === 6
   const countdown = formatCountdown(lockRemaining)
   // On a phone the content sits in the upper part, not centred: the number pad and Safari's
   // form bar take the lower half, and centred boxes ended under them with the hint hidden
@@ -343,7 +358,7 @@ function FeldCodeScreen({
           <p className="mt-3 text-sm text-muted-foreground">{t('code.whereHint')}</p>
         </div>
 
-        {/* Four cells over ONE invisible input: the input keeps the number
+        {/* The cells over ONE invisible input: the input keeps the number
             pad, paste and the accessible name; the cells are the rendering.
             Labelled BY the heading — one accessible name, not two. */}
         <div className="relative" onClick={() => codeInputRef.current?.focus()}>
@@ -356,14 +371,14 @@ function FeldCodeScreen({
             inputMode="numeric"
             autoComplete="off"
             pattern="[0-9]*"
-            maxLength={4}
+            maxLength={codeLength}
             value={codeInput}
             autoFocus
             disabled={boxesClosed}
             onFocus={() => setCodeFocused(true)}
             onBlur={() => setCodeFocused(false)}
             onChange={event => {
-              setCodeInput(event.target.value.replace(/\D/g, '').slice(0, 4))
+              setCodeInput(event.target.value.replace(/\D/g, '').slice(0, codeLength))
               // Typing clears a verdict about the digits, not one about the
               // network or this phone's lockout — those are still true. The
               // Ereignis-wide lockout goes too: new digits may be the KP's new code.
@@ -376,23 +391,29 @@ function FeldCodeScreen({
             }}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           />
-          <div aria-hidden className="pointer-events-none flex justify-between gap-3">
-            {[0, 1, 2, 3].map(index => (
-              <div
-                key={index}
-                className={`flex h-20 flex-1 items-center justify-center rounded-xl border-2 bg-muted text-4xl font-semibold tabular-nums transition-colors ${
-                  codeError?.kind === 'wrong'
-                    ? 'border-destructive'
-                    : codeFocused && Math.min(codeInput.length, 3) === index && !boxesClosed
-                      ? 'border-ring ring-2 ring-ring/25'
-                      : 'border-border'
-                } ${boxesClosed ? 'opacity-60' : ''}`}
-              >
-                {unlocking && index === 3 && codeInput.length === 4 ? (
-                  <ShellLoader className="size-6 text-muted-foreground" />
-                ) : (
-                  codeInput[index] ?? ''
-                )}
+          <div aria-hidden className="pointer-events-none flex justify-between gap-5">
+            {codeGroups(codeLength).map(group => (
+              <div key={group[0]} className={`flex flex-1 ${six ? 'gap-2' : 'gap-3'}`}>
+                {group.map(index => (
+                  <div
+                    key={index}
+                    className={`flex flex-1 items-center justify-center rounded-xl border-2 bg-muted font-semibold tabular-nums transition-colors ${
+                      six ? 'h-16 text-3xl' : 'h-20 text-4xl'
+                    } ${
+                      codeError?.kind === 'wrong'
+                        ? 'border-destructive'
+                        : codeFocused && Math.min(codeInput.length, codeLength - 1) === index && !boxesClosed
+                          ? 'border-ring ring-2 ring-ring/25'
+                          : 'border-border'
+                    } ${boxesClosed ? 'opacity-60' : ''}`}
+                  >
+                    {unlocking && index === codeLength - 1 && codeInput.length === codeLength ? (
+                      <ShellLoader className="size-6 text-muted-foreground" />
+                    ) : (
+                      codeInput[index] ?? ''
+                    )}
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -438,7 +459,7 @@ function FeldCodeScreen({
           </div>
         )}
 
-        {/* No standing submit button: the fourth digit submits by itself, so
+        {/* No standing submit button: the last digit submits by itself, so
             the happy path never shows a control that could look dead. The one
             deliberate tap left is the offline retry — the digits are kept and
             probably right, so retrying must not mean retyping. */}
