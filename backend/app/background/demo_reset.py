@@ -228,14 +228,15 @@ async def start(scheduler: AsyncIOScheduler) -> None:
     wake page's readiness probe – is answered only once the fresh demo is in place.
     This is the demo's one seed at boot. start.sh runs neither the boot seed nor the account
     script in demo mode, so the guard in `reset_demo` sees the database as the last boot left it.
+
+    Raises when the reset fails or refuses, and the job is `required`, so the boot stops there.
+    After a failed seed the tables are empty – no accounts, the setup page instead of a demo –
+    and after a refusal the database is not the demo's: neither may report healthy. Railway
+    starts the container again, and a release whose seed is broken never passes its
+    healthcheck, so it does not replace the running demo.
     """
     logger.info("Resetting the demo on boot...")
-    try:
-        await reset_demo()
-    except NotADisposableDatabaseError:
-        raise
-    except Exception:
-        logger.exception("Demo reset on boot failed")
+    await reset_demo()
     schedule(scheduler)
 
 

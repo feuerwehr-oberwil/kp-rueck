@@ -61,14 +61,18 @@ def test_the_demo_runs_only_jobs_that_let_it_sleep_and_generates_nothing_unatten
     assert _running(standby=False, demo=True) == DEMO_SAFE | {"demo_reset", "notification_watch"}
 
 
-@pytest.mark.asyncio
-async def test_a_job_that_fails_to_start_is_skipped_and_the_rest_stop_in_reverse():
-    calls: list[str] = []
+def test_only_the_demo_reset_ends_a_boot_that_cannot_start_it():
+    # Every other job is logged and skipped: a station must boot with a monitor or a feed down.
+    assert {job.name for job in lifespan_jobs(AsyncIOScheduler()) if job.required} == {"demo_reset"}
+
+
+def _three_jobs_the_second_broken(calls: list[str], *, required: bool) -> list[Job]:
+    """«first», «broken» (its start raises) and «last»; each start and stop is written to `calls`."""
 
     def step(name: str) -> AsyncMock:
         return AsyncMock(side_effect=lambda: calls.append(name))
 
-    jobs = [
+    return [
         Job(name="first", start=step("start first"), stop=step("stop first"), standby="also", demo="also"),
         Job(
             name="broken",
@@ -76,11 +80,27 @@ async def test_a_job_that_fails_to_start_is_skipped_and_the_rest_stop_in_reverse
             stop=step("stop broken"),
             standby="also",
             demo="also",
+            required=required,
         ),
         Job(name="last", start=step("start last"), stop=step("stop last"), standby="also", demo="also"),
     ]
 
-    started = await start_jobs(jobs, standby=False, demo=False)
+
+@pytest.mark.asyncio
+async def test_a_job_that_fails_to_start_is_skipped_and_the_rest_stop_in_reverse():
+    calls: list[str] = []
+
+    started = await start_jobs(_three_jobs_the_second_broken(calls, required=False), standby=False, demo=False)
     await stop_jobs(started)
 
     assert calls == ["start first", "start last", "stop last", "stop first"]
+
+
+@pytest.mark.asyncio
+async def test_a_required_job_that_fails_to_start_ends_the_boot_and_stops_what_ran():
+    calls: list[str] = []
+
+    with pytest.raises(RuntimeError, match="down"):
+        await start_jobs(_three_jobs_the_second_broken(calls, required=True), standby=False, demo=False)
+
+    assert calls == ["start first", "stop first"]

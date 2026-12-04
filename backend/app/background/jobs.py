@@ -21,7 +21,9 @@ and its database awake around the clock.
 The interval jobs share one APScheduler (``scheduler`` row, first in, last out); each of their
 modules adds its jobs with ``schedule(scheduler)`` and logs when its config switches it off. The
 other rows own an asyncio loop. A job that fails to start is logged and the boot goes on: a
-station whose board refuses to boot because a monitor or a feed is down is worse off.
+station whose board refuses to boot because a monitor or a feed is down is worse off. One row is
+``required`` and stops the boot instead – the demo's reset: a demo that came up without it
+would report healthy with an empty board, or serve a database that is not the demo's.
 """
 
 import inspect
@@ -70,6 +72,8 @@ class Job:
     stop: Step | None = None
     standby: Where
     demo: Where
+    #: A failed start ends the boot instead of being logged.
+    required: bool = False
 
     def runs(self, *, standby: bool, demo: bool) -> bool:
         """Whether this job runs on a box that is (or is not) a standby mirror / the demo."""
@@ -129,8 +133,15 @@ def lifespan_jobs(scheduler: AsyncIOScheduler) -> tuple[Job, ...]:
         Job(name="roster_snapshot", start=on(roster_snapshot.schedule), standby="skip", demo="skip"),
         # The demo's reset empties the audit log (background/demo_reset.py).
         Job(name="audit_cleanup", start=on(audit_cleanup.schedule), standby="skip", demo="skip"),
-        # A fresh demo on every boot, and at midnight while somebody uses it.
-        Job(name="demo_reset", start=lambda: demo_reset.start(scheduler), standby="also", demo="only"),
+        # A fresh demo on every boot, and at midnight while somebody uses it. Required: a boot
+        # whose reset fails or refuses stops there (background/demo_reset.py).
+        Job(
+            name="demo_reset",
+            start=lambda: demo_reset.start(scheduler),
+            standby="also",
+            demo="only",
+            required=True,
+        ),
         Job(
             name="websocket_cleanup",
             start=ws_manager.start_cleanup_task,
@@ -225,7 +236,10 @@ async def _run(step: Step) -> None:
 
 
 async def start_jobs(jobs: Sequence[Job], *, standby: bool, demo: bool) -> list[Job]:
-    """Start every job that runs here, in table order. Returns the started ones for `stop_jobs`."""
+    """Start every job that runs here, in table order. Returns the started ones for `stop_jobs`.
+
+    A `required` job that fails stops the ones started before it and raises: the boot ends there.
+    """
     started: list[Job] = []
     for job in jobs:
         if not job.runs(standby=standby, demo=demo):
@@ -233,6 +247,9 @@ async def start_jobs(jobs: Sequence[Job], *, standby: bool, demo: bool) -> list[
         try:
             await _run(job.start)
         except Exception:
+            if job.required:
+                await stop_jobs(started)
+                raise
             logger.exception("Background job %s failed to start", job.name)
             continue
         started.append(job)

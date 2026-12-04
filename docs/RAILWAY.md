@@ -482,7 +482,9 @@ version does not have. That includes "just to see if it builds".
   (`backend/app/demo_activity.py`, the `demo` column of `backend/app/background/jobs.py`). A
   hidden demo tab drops its socket after 10 minutes. Every boot resets the demo, so each wake is
   a fresh demo. That reset is the demo's only seed: in `DEMO_MODE`, `backend/start.sh` runs
-  neither the boot seed nor the account script. Visitors come in through `kp-rueck.ch/demo/`,
+  neither the boot seed nor the account script. A boot whose reset fails or refuses does not
+  start (the backend exits, and `ON_FAILURE` starts it again); a release with a broken seed
+  never passes its healthcheck, so the running demo stays. Visitors come in through `kp-rueck.ch/demo/`,
   which polls the frontend's `/ready` and opens `/login` once frontend, backend and database
   answer. Do not point an uptime monitor or `HEALTHCHECK_PING_URL` at the demo: either keeps it
   awake around the clock.
