@@ -6,8 +6,8 @@
     "kp/disable-reason": 2,
     "kp/no-effect-read": 66,
     "kp/no-literal-copy": 11,
-    "kp/no-raw-effect": 323,
-    "kp/no-raw-timer": 109
+    "kp/no-raw-effect": 322,
+    "kp/no-raw-timer": 108
   },
   "suppressed": {
     "@next/next/no-img-element": 2,

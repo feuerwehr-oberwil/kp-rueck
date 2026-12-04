@@ -64,6 +64,8 @@ export const queryKeys = {
   gpsSimulations: privateKind("gps-simulations"),
   /** Scoped to the viewer token (`/display?token=…`); a signed-in map has none. */
   weather: scoped("weather"),
+  /** Scoped to the Einsatz a sent /alarm names; the receipt token rides in the request. */
+  alarmReceipt: scoped("alarm-receipt"),
 
   incidentParticipants: scoped("incident-participants"),
   incidentTimeline: scoped("incident-timeline"),

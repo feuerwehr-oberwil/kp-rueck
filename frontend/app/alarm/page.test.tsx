@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
@@ -53,6 +53,12 @@ async function renderForm() {
   await screen.findByLabelText(/Meldung/)
 }
 
+/** A status read with no answer and no error until the page gives it up. */
+const neverAnswers = (_url: string, init?: RequestInit) =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+  })
+
 /** Fill in the minimum and send it, leaving the receipt on screen. The minimum
  *  includes an Einsatzort — the form refuses to review without one. */
 async function sendAlarm(user: ReturnType<typeof userEvent.setup>, message: string) {
@@ -62,6 +68,18 @@ async function sendAlarm(user: ReturnType<typeof userEvent.setup>, message: stri
   await user.click(screen.getByRole('button', { name: 'Weiter' }))
   await user.click(screen.getByRole('button', { name: 'Alarm absenden' }))
   await waitFor(() => expect(createIntakeAlarm).toHaveBeenCalled())
+}
+
+/** Take the 20 s status poll and the tab's visibility under control. `shouldAdvanceTime` keeps
+ *  the form and `waitFor` alive. Returns the switch: it flips the tab as a browser does. */
+function controlTab() {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  let visibility: DocumentVisibilityState = 'visible'
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+  return (next: DocumentVisibilityState) => {
+    visibility = next
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  }
 }
 
 describe('AlarmPage', () => {
@@ -75,6 +93,8 @@ describe('AlarmPage', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   it('sends nothing until the review step has been read', async () => {
@@ -318,7 +338,8 @@ describe('AlarmPage', () => {
   })
 
   it('goes terminal when the receipt poll answers 403 – no correction offer, honest wording', async () => {
-    const user = userEvent.setup()
+    const show = controlTab()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     // The token has expired or the alarm was archived; the old page swallowed
     // this and kept claiming «noch nicht disponiert» plus a correction button.
     fetchMock.mockImplementation(() =>
@@ -333,6 +354,93 @@ describe('AlarmPage', () => {
     // Only «Weiteren Alarm erfassen» is left — «Meldung korrigieren» is gone.
     expect(screen.getAllByRole('button')).toHaveLength(1)
     expect(screen.getByRole('button', { name: /Weiteren Alarm erfassen/ })).toBeInTheDocument()
+
+    // And it stays over: no further request on a later tick or on the return to the tab.
+    const asked = fetchMock.mock.calls.length
+    show('hidden')
+    show('visible')
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(fetchMock).toHaveBeenCalledTimes(asked)
+  })
+
+  it('does not ask for the status while the tab is hidden, and asks again on the return', async () => {
+    const show = controlTab()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    // Not editable is not the end: the vehicles and «Abgeschlossen» still come, so it keeps asking.
+    serveReceiptState({ status: 'dispatched', editable: false, vehicles: [] })
+    await renderForm()
+    await sendAlarm(user, 'Baum auf der Fahrbahn')
+    await screen.findByText('Disponiert')
+    const asked = fetchMock.mock.calls.length
+
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    expect(fetchMock).toHaveBeenCalledTimes(asked + 1)
+
+    show('hidden')
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(fetchMock).toHaveBeenCalledTimes(asked + 1)
+
+    show('visible')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(asked + 2))
+  })
+
+  it('gives up a status read that never answers, and asks again on the next tick', async () => {
+    controlTab()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    // The first read's time limit, in the test's hands.
+    const limit = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockImplementationOnce(() => limit.signal)
+    // A dead connection.
+    fetchMock.mockImplementationOnce(neverAnswers)
+    await renderForm()
+    await sendAlarm(user, 'Baum auf der Fahrbahn')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+
+    act(() => limit.abort(new DOMException('timed out', 'TimeoutError')))
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText('Beim KP – noch nicht disponiert')).toBeInTheDocument()
+  })
+
+  it('gives up a read that is out when the tab goes into the background, and asks afresh on the return', async () => {
+    const show = controlTab()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await renderForm()
+    await sendAlarm(user, 'Baum auf der Fahrbahn')
+    await screen.findByText('Beim KP – noch nicht disponiert')
+    const asked = fetchMock.mock.calls.length
+
+    // The next tick's read is still out when the phone goes into the pocket.
+    fetchMock.mockImplementationOnce(neverAnswers)
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    show('hidden')
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(fetchMock).toHaveBeenCalledTimes(asked + 1)
+
+    // Meanwhile the KP has dispatched it. The old read would answer with the status from before.
+    serveReceiptState({ status: 'dispatched', editable: false, vehicles: [] })
+    show('visible')
+    expect(await screen.findByText('Disponiert')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(asked + 2)
+  })
+
+  it('asks afresh back on the receipt – a read that was out when the reporter left does not answer', async () => {
+    controlTab()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await renderForm()
+    await sendAlarm(user, 'Baum auf der Fahrbahn')
+    await screen.findByText('Beim KP – noch nicht disponiert')
+
+    // A read is out when the reporter opens the correction, and the KP dispatches meanwhile.
+    fetchMock.mockImplementationOnce(neverAnswers)
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    await user.click(screen.getByRole('button', { name: 'Meldung korrigieren' }))
+    serveReceiptState({ status: 'dispatched', editable: false, vehicles: [] })
+    await user.click(await screen.findByRole('button', { name: 'Abbrechen' }))
+
+    // No offer from the answer before: the receipt asks again first.
+    expect(await screen.findByText('Disponiert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Meldung korrigieren' })).not.toBeInTheDocument()
   })
 
   it('shows a neutral checking state, not the optimistic one, when the first poll fails', async () => {
