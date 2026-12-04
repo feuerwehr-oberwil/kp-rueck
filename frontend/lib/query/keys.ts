@@ -59,6 +59,7 @@ export const queryKeys = {
   /** Deployment configuration: read once per page load. */
   deployment: publicKind("deployment"),
   integrations: privateKind("integrations"),
+  telemetry: privateKind("telemetry"),
 
   gpsSimulations: privateKind("gps-simulations"),
   /** Scoped to the viewer token (`/display?token=…`); a signed-in map has none. */
