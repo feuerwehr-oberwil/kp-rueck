@@ -42,6 +42,7 @@ class _PrivateProviderLog(logging.Filter):
 
 
 logging.getLogger("httpx").addFilter(_PrivateProviderLog())
+logger = logging.getLogger(__name__)
 
 
 class GeocodingBusyError(Exception):
@@ -360,11 +361,17 @@ class Geocoder:
                     hits += _swiss_hits(
                         await self._lookup(db, SWISS_BASE + "/SearchServer", parameters, wait_for_slot=bbox is not None)
                     )
-                except (GeocodingBusyError, GeocodingUnavailableError):
+                except GeocodingBusyError:
                     # The box's own hits stand without the wide ones; none of them is the typed
                     # address, so nothing is pinned unasked.
                     if not hits:
                         raise
+                except GeocodingUnavailableError:
+                    # The same fallback, but here the provider failed, not our own gate: say so,
+                    # or other towns vanish from the list without a trace. No query in the log.
+                    if not hits:
+                        raise
+                    logger.warning("Wide address search failed; answering with the station box's hits only")
             return _suggestions(query.q, hits, home_city, station_box, "swisstopo", "© Data: swisstopo")
         base = settings.geocoding_nominatim_url
         if not base:

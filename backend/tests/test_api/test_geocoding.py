@@ -433,7 +433,7 @@ async def test_swisstopo_without_a_swiss_box_stays_broad(editor_client, provider
 
 
 # swisstopo's own answers – see the file's `_comment`.
-RECORDED = json.loads((Path(__file__).parent / "geocoding_recorded.json").read_text())
+RECORDED = json.loads((Path(__file__).parent / "geocoding_recorded.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
