@@ -144,6 +144,13 @@ def _date_only(raw: object) -> str:
     return local.strftime("%d.%m.%Y")
 
 
+def _feld_code(code: str) -> str:
+    """The Feld-Code as it is read out: six digits in two groups of three («482 913»), like
+    the board shows them. An older Ereignis's four digits stay spaced out («4 7 1 2»), so
+    they are not read as a year."""
+    return f"{code[:3]} {code[3:]}" if len(code) == 6 else " ".join(code)
+
+
 def _sep(p: Network, char: str = "=") -> None:
     """Print a full-width separator using Font A."""
     p.set(font="a", bold=False, align="left")
@@ -365,10 +372,10 @@ def format_assignment_slip(p: Network, payload: dict) -> None:
         p.set(font="b", bold=False, align="center")
         _text(p, "Scannen: Angekommen / beendet / Rapport\n")
         p.qr(feld_qr, size=_qr_box_size(feld_qr), center=True)
-        feld_code = payload.get("feld_code", "")
+        feld_code = str(payload.get("feld_code") or "").strip()
         if feld_code:
             p.set(font="a", bold=True, align="center")
-            _text(p, f"Code: {feld_code}\n")
+            _text(p, f"Code: {_feld_code(feld_code)}\n")
 
     # --- Footer ---
     #
@@ -424,7 +431,7 @@ def format_qr_code_slip(p: Network, payload: dict) -> None:
     operator can hand someone a paper slip with a scannable link.
 
     The Feld slip carries two fields more — ``code`` and ``valid_until``. The
-    scanned page asks for four digits and says nothing about where they are
+    scanned page asks for the code and says nothing about where it is
     written, because the answer is "on this slip"; a slip without them leads to
     a prompt it cannot answer. Both are optional, so every other link, and an
     older backend, print exactly as before.
@@ -457,14 +464,13 @@ def format_qr_code_slip(p: Network, payload: dict) -> None:
         _text(p, "\nScannen zum Öffnen\n")
 
     if code:
-        # Font A, bold, spaced: four digits read once, at arm's length, with a
-        # torch and a wet glove. The spaces are what keep 4712 from being read
-        # as a year.
+        # Font A, bold, grouped: digits read once, at arm's length, with a
+        # torch and a wet glove (`_feld_code`).
         _sep(p, "-")
         p.set(font="b", bold=False, align="center")
         _text(p, "CODE EINGEBEN\n")
         p.set(font="a", bold=True, align="center")
-        _text(p, f"{' '.join(code)}\n")
+        _text(p, f"{_feld_code(code)}\n")
         # Only the date: a slip in the Magazin is compared against a calendar,
         # never against a clock. An unreadable date prints nothing at all — a
         # wrong expiry is worse than none.
