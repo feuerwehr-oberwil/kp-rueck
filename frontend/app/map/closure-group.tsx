@@ -171,9 +171,11 @@ export function ClosureGroup({
             }
             return (
               <div key={closure.id}>
-                <div
+                {/* A button, so a keyboard reaches «Text ändern» / «Entfernen» too. */}
+                <button
+                  type="button"
                   onClick={() => onSelect(closure.id)}
-                  className={`flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 transition-colors ${selected ? "bg-sel-wash" : "hover:bg-muted/50"}`}
+                  className={`flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left transition-colors ${selected ? "bg-sel-wash" : "hover:bg-muted/50"}`}
                   aria-current={selected ? "true" : undefined}
                 >
                   <ClosureGlyph size={16} />
@@ -181,7 +183,7 @@ export function ClosureGroup({
                     {closure.text}
                   </span>
                   <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{formatTime(closure.created_at)}</span>
-                </div>
+                </button>
                 {selected && canEdit && (
                   <div className="mb-1 ml-6 mt-0.5 flex flex-wrap gap-1.5">
                     <Button variant="outline" size="xs" onClick={() => setEditingId(closure.id)}>

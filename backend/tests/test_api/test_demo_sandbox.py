@@ -823,6 +823,7 @@ OTHER_MODULES = {
     "alarms",
     "assignments",
     "auth",
+    "closures",
     "diag",
     "divera",
     "events",
