@@ -401,7 +401,9 @@ export function BoardFooter({
                       <Button
                         size="xs"
                         variant="ghost"
-                        className="text-warning-foreground hover:text-warning-foreground hover:bg-warning/10"
+                        // A tool like its neighbours, in their ink: amber means «schau hin»,
+                        // and Übung has no hue (DESIGN.md → Colour roles).
+                        className="text-muted-foreground hover:text-foreground"
                         title={tDash('trainingControl')}
                         aria-label={tDash('trainingControl')}
                       >

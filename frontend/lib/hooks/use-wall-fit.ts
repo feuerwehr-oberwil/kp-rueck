@@ -20,7 +20,7 @@ export const WALL_FIT_MAX_PX = 20
 const STEP_PX = 0.25
 
 // At about 210px wide this gives a column 20px addresses: «Talstrasse 11» and
-// the «Im Einsatz» heading beside its overdue badge each fit on one line.
+// the «Im Einsatz» heading each fit on one line.
 // A 260px column has room for the full 25px addresses.
 const MIN_COLUMN_WIDTH_REM = 13
 

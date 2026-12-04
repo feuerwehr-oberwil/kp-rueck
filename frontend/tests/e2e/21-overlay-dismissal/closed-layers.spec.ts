@@ -96,9 +96,14 @@ test.describe('Dismissed modal layers', () => {
     expect(await page.locator('[data-slot="alert-dialog-overlay"]').count()).toBe(0);
     expect(await page.locator('[data-slot="alert-dialog-content"]').count()).toBe(0);
 
-    // The modal underneath survives the confirm being cancelled, and is usable
-    // straight away: one click on its close button, no retry.
+    // The modal underneath survives the confirm being cancelled. While a modal
+    // layer is above it, Radix holds it at an inline `pointer-events: none` and
+    // lifts that one render after the confirm has left; a click before then
+    // falls on the detail's own overlay. This wait reads only that style, so
+    // anything else in the way still swallows the click below. From there on the
+    // detail is usable: one click on its close button, no retry.
     await expect(detail).toBeVisible();
+    await expect(detail).toHaveCSS('pointer-events', 'auto');
     const closeBox = await detail.locator('[data-slot="dialog-close"]').first().boundingBox();
     expect(closeBox).not.toBeNull();
     await page.mouse.click(
