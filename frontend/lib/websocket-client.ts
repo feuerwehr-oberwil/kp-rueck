@@ -148,7 +148,7 @@ class WebSocketClient {
         return
       }
       // A socket exists and its io manager is still actively connecting or
-      // auto-reconnecting — let it finish. Anything else is dead weight: replace it.
+      // auto-reconnecting – let it finish. Anything else is dead weight: replace it.
       // That is a socket the server disconnected, which socket.io does NOT retry, and
       // one socket.io gave up on after its max attempts. ⚠️ The second still reads
       // `active` (socket.io: «subscribed to its manager», not «dialling»): only the

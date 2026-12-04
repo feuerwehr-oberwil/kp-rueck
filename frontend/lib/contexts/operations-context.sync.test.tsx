@@ -723,7 +723,7 @@ describe("OperationsProvider — demo reset", () => {
   })
 })
 
-describe("OperationsProvider — a tab that wakes, a tab that let go", () => {
+describe("OperationsProvider – a tab that wakes, a tab that let go", () => {
   it("a wake re-dials the socket and claims it no second time", async () => {
     await renderLoaded()
     act(() => {

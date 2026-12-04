@@ -225,7 +225,7 @@ async def count_incidents(
     """
     Total incidents matching the same filters `get_incidents` applies, ignoring skip/limit.
 
-    The paged list's `X-Total-Count`. Deliberately mirrors the filters of `get_incidents` — if
+    The paged list's `X-Total-Count`. Deliberately mirrors the filters of `get_incidents` – if
     a filter is added there it has to be added here too, or the count starts lying, which is
     worse than no count.
     """
