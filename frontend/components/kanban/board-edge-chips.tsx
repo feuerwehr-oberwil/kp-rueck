@@ -37,6 +37,12 @@ function measure(scroller: HTMLElement): BoardScrollGeometry {
   }
 }
 
+/** Column `id`'s own control: its fold handle, or the folded strip itself. */
+function columnButton(scroller: HTMLElement, id: string): HTMLElement | null {
+  const column = scroller.querySelector<HTMLElement>(`[data-column="${id}"]`)
+  return column?.matches('button') ? column : column?.querySelector<HTMLElement>('button') ?? null
+}
+
 /**
  * Watches the board scroller (`#kanban-main`, passed as the element once it is mounted) and
  * says which columns are hidden past each edge. Re-measures on scroll, on resize (sidebars,
@@ -80,10 +86,8 @@ export function useBoardEdgeOverflow(scroller: HTMLElement | null) {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     scroller.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' })
     // The chip is about to vanish under the keyboard user's focus: hand focus to the column
-    // it named (its fold handle, or the folded strip itself), without a second scroll.
-    const column = scroller.querySelector<HTMLElement>(`[data-column="${id}"]`)
-    const target = column?.matches('button') ? column : column?.querySelector<HTMLElement>('button')
-    target?.focus({ preventScroll: true })
+    // it named, without a second scroll.
+    columnButton(scroller, id)?.focus({ preventScroll: true })
   }, [scroller])
 
   const pageToward = useCallback((side: 'left' | 'right') => {
@@ -91,15 +95,23 @@ export function useBoardEdgeOverflow(scroller: HTMLElement | null) {
     const g = measure(scroller)
     const left = pageTargetFor(g, side)
     if (left === null) return
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    scroller.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' })
     // The chips are fitted anew for the new page, so the summary chip leaves a keyboard
-    // user's focus behind: hand it to the revealed column nearest the chip's edge, as above.
+    // user's focus behind: hand it to the revealed column nearest the chip's edge whose
+    // button the new page shows in full – a column can be revealed by its last 96px only.
+    // Measured before the scroll: without smooth motion the scroll moves everything at once.
     const after = computeEdgeOverflow({ ...g, scrollLeft: left })[side]
     const revealed = computeEdgeOverflow(g)[side].filter((id) => !after.includes(id))
-    const id = side === 'right' ? revealed[revealed.length - 1] : revealed[0]
-    const column = scroller.querySelector<HTMLElement>(`[data-column="${id}"]`)
-    const target = column?.matches('button') ? column : column?.querySelector<HTMLElement>('button')
+    const view = scroller.getBoundingClientRect().left + scroller.clientLeft
+    const shift = left - g.scrollLeft
+    const shown = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect()
+      return r.left - shift >= view && r.right - shift <= view + g.clientWidth
+    }
+    const target = (side === 'right' ? [...revealed].reverse() : revealed)
+      .map((id) => columnButton(scroller, id))
+      .find((el) => el !== null && shown(el))
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    scroller.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' })
     target?.focus({ preventScroll: true })
   }, [scroller])
 

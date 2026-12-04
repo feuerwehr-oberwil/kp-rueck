@@ -258,6 +258,9 @@ export function useBoardSelection({ layout, expandColumn, revealCard }: UseBoard
   const { broadcast } = useCrossWindowSync({
     onMessage: (msg) => {
       if (msg.type === "incident:selected" && msg.incidentId) {
+        // A Lagekarte window picked it: lift an Abschnitt filter that hides the card first.
+        const op = operationsRef.current.find((candidate) => candidate.id === msg.incidentId)
+        if (op) revealCardRef.current(op)
         setSelectedOperationId(msg.incidentId)
         setHighlightedOperationId(msg.incidentId)
       }
