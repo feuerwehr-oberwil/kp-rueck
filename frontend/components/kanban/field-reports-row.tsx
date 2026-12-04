@@ -328,29 +328,31 @@ function ReportTimeInput({
   label: string
   at: Date | null | undefined
   disabled: boolean
-  /** Saves the corrected instant; settles when the write and the board reload are done. */
-  onCommit: (next: Date) => Promise<unknown>
+  /** Saves the corrected instant: true when the server took it (the board is reloaded by then). */
+  onCommit: (next: Date) => Promise<boolean>
 }) {
   const saved = toTimeInput(at)
   // What the operator typed and the board does not say yet; null = show the saved time.
   const [draft, setDraft] = useState<string | null>(null)
-  // The clock on its way to the server: Enter and the blur after it send one save, and a
-  // commit during that save is compared with it – the row still shows the time before it.
-  const sending = useRef<string | null>(null)
-  // The saves, one after the other: the server takes the corrections in the order typed.
-  const saves = useRef<Promise<unknown>>(Promise.resolve())
+  // The commit on its way: its clock, and the timestamp the server has once it is through.
+  // The next commit goes after it and reads its clock against that timestamp – the row is
+  // one save behind while a save runs, and the day of a correction depends on it.
+  const last = useRef<{ clock: string; settled: Promise<Date | null | undefined> } | null>(null)
 
   const commit = async () => {
-    if (draft === null || draft === sending.current) return
-    const next = sending.current === null && draft === saved ? null : applyTimeEdit(at, draft)
-    if (!next) {
-      setDraft(null)
-      return
-    }
-    sending.current = draft
-    saves.current = saves.current.then(() => onCommit(next))
-    await saves.current
-    if (sending.current === draft) sending.current = null
+    // Enter and the blur after it are one commit.
+    if (draft === null || draft === last.current?.clock) return
+    const settled = (last.current?.settled ?? Promise.resolve(at)).then(async has => {
+      // Sent only when it says something else than the server has by then.
+      const next = draft === toTimeInput(has) ? null : applyTimeEdit(has, draft)
+      return next && (await onCommit(next)) ? next : has
+    })
+    const mine = { clock: draft, settled }
+    last.current = mine
+    await settled
+    // A later commit is on its way: the draft is its to clear.
+    if (last.current !== mine) return
+    last.current = null
     // The board says it now, or the save failed and said so: back to the saved time, unless
     // the operator typed on in the meantime.
     setDraft(current => (current === draft ? null : current))

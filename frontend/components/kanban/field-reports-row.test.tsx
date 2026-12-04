@@ -13,7 +13,9 @@ vi.mock('@/lib/contexts/operations-context', () => ({
 vi.mock('@/lib/contexts/personnel-context', () => ({
   usePersonnel: () => ({ personnel: [crew] }),
 }))
-vi.mock('@/lib/api-client', () => ({ apiClient: { setIncidentFieldReport: vi.fn() } }))
+// Loosely typed: the row does not read the answer, so a test can hold a save open with any promise.
+const setIncidentFieldReport = vi.hoisted(() => vi.fn<(incidentId: string, update: object) => Promise<unknown>>())
+vi.mock('@/lib/api-client', () => ({ apiClient: { setIncidentFieldReport } }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 import { FieldMessageThread, FieldReportsRow } from '@/components/kanban/field-reports-row'
@@ -191,16 +193,13 @@ describe('the time of a Funkmeldung', () => {
     })
   })
 
-  it('sends a correction typed during a save once that save has ended – also one back to the time the row still shows', async () => {
-    const { apiClient } = await import('@/lib/api-client')
-    // The first save stays open until the test ends it. It fails here: the answer is not read.
-    const first = Promise.withResolvers<never>()
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.mocked(apiClient.setIncidentFieldReport).mockClear()
-    vi.mocked(apiClient.setIncidentFieldReport).mockReturnValueOnce(first.promise)
+  it('sends a correction typed during a save after it, read against the time that save wrote', async () => {
+    const first = Promise.withResolvers<void>()
+    setIncidentFieldReport.mockClear()
+    setIncidentFieldReport.mockReturnValueOnce(first.promise)
     renderWithIntl(
       <FieldReportsRow
-        operation={operation({ pickupNeeded: true, pickupRequestedAt: new Date(2026, 7, 9, 8, 13) })}
+        operation={operation({ pickupNeeded: true, pickupRequestedAt: new Date(2026, 7, 9, 17, 0) })}
         only={['pickup']}
       />,
     )
@@ -210,17 +209,21 @@ describe('the time of a Funkmeldung', () => {
       fireEvent.keyDown(time, { key: 'Enter' })
     }
 
-    enter('09:15')
-    // The row still says 08:13 and the server may be about to say 09:15: 08:13 is a correction.
-    enter('08:13')
+    // 17:00 → 04:00 is the next morning. The row still says 17:00 while that save runs.
+    enter('04:00')
+    enter('06:00')
     await act(async () => {})
-    expect(apiClient.setIncidentFieldReport).toHaveBeenCalledTimes(1)
+    expect(setIncidentFieldReport.mock.calls).toEqual([
+      ['incident-1', { pickup_requested_at: new Date(2026, 7, 10, 4, 0).toISOString() }],
+    ])
 
-    first.reject(new Error('offline'))
-    await waitFor(() => expect(apiClient.setIncidentFieldReport).toHaveBeenCalledTimes(2))
-    expect(apiClient.setIncidentFieldReport).toHaveBeenLastCalledWith('incident-1', {
-      pickup_requested_at: new Date(2026, 7, 9, 8, 13).toISOString(),
-    })
-    logged.mockRestore()
+    first.resolve()
+    // 06:00 of that morning – read against the row's 17:00 it would be the morning before.
+    await waitFor(() =>
+      expect(setIncidentFieldReport).toHaveBeenLastCalledWith('incident-1', {
+        pickup_requested_at: new Date(2026, 7, 10, 6, 0).toISOString(),
+      }),
+    )
+    expect(setIncidentFieldReport).toHaveBeenCalledTimes(2)
   })
 })
