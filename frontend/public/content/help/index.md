@@ -901,7 +901,7 @@ Die Übungs-Steuerung hat dort jeder Besucher für sich, und gespielt wird von H
 
 ## Online vs. Offline
 
-### Online (Railway)
+### KP Rück Online (übers Internet)
 - QR-Code Check-in und Reko funktionieren
 - Automatische Synchronisation aller Geräte
 - Mobile Zugriffe von überall
@@ -926,10 +926,10 @@ Für Personen, die einen Alarm **erfassen** sollen, ohne Login und ohne Kenntnis
 
 > Der Link erlaubt nur das **Anlegen** von Alarmen (kein Lesen/Bearbeiten) und ist durch ein striktes Anfragelimit geschützt. Da er 30 Tage gültig ist: nur an vertrauenswürdige Stellen weitergeben.
 
-### Offline (Localhost/Docker)
+### KP Rück Offline (im Magazin, ohne Internet)
 - Vollständiges Kanban-Board verfügbar
 - QR-Codes funktionieren nur im lokalen Netzwerk
-- Backup bei Internetausfall
+- Rückfall bei Internetausfall. Ist der Rechner als Spiegel von KP Rück Online eingerichtet, hält er jedes Ereignis bereit; ihr übernehmt es dort mit einem Knopf – siehe [KP Rück Offline: das Band über der Seite](#kp-rück-offline-das-band-über-der-seite)
 - Wenn möglich via mobilem Hotspot
 - Ansonsten Kommunikation nur via Funk und alles manuell in einem anderen Tab eintragen (Check-in, Reko)
 
@@ -947,12 +947,23 @@ Im Benutzermenü (oben rechts) zeigt der Bereich «Verbindung» den Status aller
 
 ---
 
-## Ausfallsicherheit (Papier-Fallback)
+## Ausfallsicherheit (KP Rück Offline und Papier)
 
-Zwei Schalter, die den aktuellen Board-Stand ausserhalb des Systems bereithalten, bevor
-man ihn braucht – an zwei Orten, weil der eine für die ganze Station gilt und der andere
-nur für den Rechner, an dem du sitzt: der Thermodruck unter Einstellungen → Betrieb →
-**Ausfallsicherheit**, der Lageblatt-Download unter Einstellungen → **Dieses Gerät**.
+Zwei Rückfälle halten den Board-Stand bereit, bevor man ihn braucht:
+
+- **KP Rück Offline** – ein Rechner im Magazin, der KP Rück Online laufend spiegelt (die
+  Standby-Box). Fällt das Internet aus, übernehmt ihr dort das laufende Ereignis und arbeitet
+  am Bildschirm weiter. Es gibt ihn nur, wo er eingerichtet wurde (`docs/STANDBY.md`). Was
+  sein Band sagt und wann ihr was drückt, steht unter
+  [KP Rück Offline: das Band über der Seite](#kp-rück-offline-das-band-über-der-seite).
+- **Papier** – die zwei Schalter unten. Der Thermodruck braucht einen eingerichteten
+  [Thermodrucker](#thermodrucker), der Lageblatt-Download keinen Drucker. Ihr Papier bleibt,
+  wenn kein Bildschirm mehr läuft.
+
+Die zwei Schalter halten den aktuellen Board-Stand ausserhalb des Systems bereit – an zwei
+Orten, weil der eine für die ganze Station gilt und der andere nur für den Rechner, an dem
+du sitzt: der Thermodruck unter Einstellungen → Betrieb → **Ausfallsicherheit**, der
+Lageblatt-Download unter Einstellungen → **Dieses Gerät**.
 
 | Schalter | Was er tut | Reichweite |
 |----------|------------|------------|
@@ -964,7 +975,64 @@ keiner – darum druckt der automatische Schnappschuss bei Übungs-Ereignissen g
 Ein Übungs-Zettel trägt den Kopf **ÜBUNG** und ist damit nicht mit einem echten zu
 verwechseln.
 
+### KP Rück Offline: das Band über der Seite
+
+Wo KP Rück Offline eingerichtet ist, steht über jeder Seite ein Band, das sich nicht
+wegklicken lässt – auf der Box immer, auf KP Rück Online, solange die Box das offene Ereignis
+führt oder daraus noch Konflikte offen sind. Es sagt, **welches der beiden Systeme dieses
+Ereignis führt**: dort wird gearbeitet. Auf dem anderen lässt es sich ansehen, auf KP Rück
+Online zudem Neues erfassen (siehe unten). Die Führung wird nie übergeben, sondern **übernommen**: wer weiterarbeitet, drückt den Knopf im Band (Editoren und
+Admins, auf dem Desktop).
+
+| Band | Wo | Was es heisst |
+|------|----|---------------|
+| **Spiegel von KP Rück Online** – «Stand 19:30:12 · nur ansehen» (grau) | Box | Die Box zeigt den Stand von KP Rück Online, wenige Sekunden alt. Ändern lässt sich nichts. Steht «keine Verbindung zu KP Rück Online» dabei, ist es der letzte Stand vor dem Ausfall |
+| **Offline geführt** – «seit 19:42 · alles an KP Rück Online übertragen · Stand 19:58:10» (gelb) | Box | Die Box führt dieses Ereignis, du arbeitest wie gewohnt. Ohne Verbindung steht dort, wie viele Änderungen warten – sie gehen von selbst raus, sobald KP Rück Online wieder erreichbar ist |
+| **Geführt auf KP Rück Offline** – «Neues erfassen geht, Bestehendes ändern nicht» (grau) | KP Rück Online | Die Box führt dieses Ereignis. Neue Einsätze, Einträge im Verlauf und alles vom Feld kommen hier weiter herein; Bestehendes ändert nur die Box |
+| **Konflikte** – «bitte entscheiden» (grau) | KP Rück Online | KP Rück Online führt wieder, und aus der Zeit auf der Box sind Konflikte offen |
+
+**Wann du was drückst:**
+
+- **Das Internet im Magazin fällt aus.** Die Geräte öffnen die Adresse der Box im lokalen Netz.
+  Das laufende Ereignis öffnen, **«Dieses Ereignis offline übernehmen …»**, bestätigen. Ab jetzt
+  führt die Box dieses Ereignis; alle anderen bleiben gespiegelt. Gab es das Ereignis vor dem
+  Ausfall noch nicht: Ereignisse → **«Neues Ereignis offline anlegen …»**.
+- **Vor dem Übernehmen die Rückfrage lesen.** Sie startet auf «Abbrechen» und sagt, wenn KP Rück
+  Online noch erreichbar ist: «Wer dort weiterarbeitet, kann danach nur noch ansehen.»
+- **Nach dem Übernehmen wechseln alle im KP sofort auf das System, das führt.** Das andere
+  erfährt von der Übernahme erst mit der nächsten Übertragung – bei einem Ausfall also erst,
+  wenn das Internet zurück ist –, und sein Band zeigt bis dahin noch die alte Führung. Was dort
+  in dieser Zeit noch geändert wird, läuft durch die Zusammenführung unter «Konflikte» weiter
+  unten.
+- **Die Trupps arbeiten weiter wie bisher.** Ihre Handys bleiben bei KP Rück Online. Was sie
+  melden, und Alarme aus der Alarmierung, kommen auf der Box an, sobald das Internet zurück
+  ist – bis dahin gilt der Funk.
+- **Das Internet ist zurück.** Nichts von Hand nachtragen: die Box überträgt ihre Arbeit von
+  selbst, bis das Band «alles an KP Rück Online übertragen» sagt. Wer weiterarbeitet, übernimmt –
+  auf der Box bleiben, oder auf KP Rück Online **«Hier übernehmen …»**; die Box wird für dieses
+  Ereignis wieder zum Spiegel. Die Rückfrage nennt, wann die Box zuletzt gehört wurde und wie
+  viel sie damals noch nicht übertragen hatte.
+
+**Konflikte.** Was nur eines der beiden Systeme geändert hat, kommt ohne Rückfrage zusammen,
+Neues von beiden fast immer auch. Haben beide dasselbe Feld geändert, gilt die Fassung des
+führenden Systems, und die andere wartet in der Konfliktliste: **«n Konflikte ›»** im Band.
+Entschieden wird auf dem führenden System, pro Konflikt mit einer Wahl – diese Fassung oder
+die andere, und wenn nur Text betroffen ist, auch **«Beide zusammen – frei bearbeitbar»** –
+und «Übernehmen». Ist etwas auf der einen Seite gelöscht und auf der anderen geändert worden,
+heisst die Wahl «Gelöscht lassen» oder «Wiederherstellen» bzw. «Behalten (seither geändert)»
+oder «Löschen». Haben beide dasselbe erfasst – dieselbe Person eingecheckt, dieselbe Ressource
+demselben Einsatz zugewiesen, denselben Rapport geschrieben –, bleibt die Fassung des führenden
+Systems, und die andere wird nicht übernommen: der Konflikt heisst «doppelt erfasst» und hat
+nur diese eine Wahl, «Übernehmen» bestätigt sie. Was sich nicht zusammenführen lässt – zum
+Beispiel haben beide demselben Fahrzeug einen anderen Fahrer gegeben –, bleibt auf jeder
+Seite stehen, wie es ist: kein Konflikt in der Liste, sondern, solange die Box führt,
+wartende Änderungen in ihrem Band («… Änderungen warten auf KP Rück Online»), bis jemand
+eines der beiden ändert. Viewer sehen nur die Zahl der offenen Konflikte.
+
 ### Wenn das System ausfällt
+
+Mit KP Rück Offline arbeitet ihr am Bildschirm weiter: das laufende Ereignis auf der Box
+übernehmen, wie oben beschrieben. Ohne die Box – oder wenn auch sie ausfällt – führt das Papier:
 
 1. **Nicht neu anfangen.** Der zuletzt gedruckte Board-Schnappschuss ist der Stand –
    ab hier wird auf Papier weitergeführt: neue Einsätze, Zuweisungen und Statuswechsel

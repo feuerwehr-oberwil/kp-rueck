@@ -880,7 +880,7 @@ La commande d’exercice y est propre à chaque visiteur, et l’on y joue à la
 
 ## En ligne vs hors ligne
 
-### En ligne (Railway)
+### KP Rück en ligne (par Internet)
 - L’arrivée par code QR et la reconnaissance fonctionnent
 - Synchronisation automatique de tous les appareils
 - Accès mobile depuis partout
@@ -905,10 +905,10 @@ Pour les personnes qui doivent **saisir** une alarme, sans connexion et sans con
 
 > Le lien ne permet que la **création** d’alarmes (pas de lecture ni de modification) et est protégé par une limite de requêtes stricte. Comme il est valable 30 jours : ne le transmettre qu’à des endroits de confiance.
 
-### Hors ligne (localhost/Docker)
+### KP Rück hors ligne (à la caserne, sans Internet)
 - Tableau kanban complet disponible
 - Les codes QR ne fonctionnent que sur le réseau local
-- Sauvegarde en cas de panne d’Internet
+- Repli en cas de panne d’Internet. Si l’ordinateur est installé comme miroir de KP Rück en ligne, il tient chaque événement prêt ; vous le reprenez là-bas d’un bouton – voir [KP Rück hors ligne : le bandeau au-dessus de la page](#kp-rück-hors-ligne-le-bandeau-au-dessus-de-la-page)
 - Si possible via un point d’accès mobile
 - Sinon communication uniquement par radio et tout saisir à la main dans un autre onglet (arrivée, reconnaissance)
 
@@ -926,13 +926,23 @@ Dans le menu utilisateur (en haut à droite), la section « Liaison » montre l�
 
 ---
 
-## Résilience (repli papier)
+## Résilience (KP Rück hors ligne et papier)
 
-Deux commutateurs qui tiennent l’état actuel du tableau prêt en dehors du système, avant
-qu’on en ait besoin – à deux endroits, parce que l’un vaut pour toute la station et l’autre
-seulement pour l’ordinateur devant lequel tu es : l’impression thermique sous Réglages →
-Exploitation → **Résilience**, le téléchargement de la feuille de situation sous Réglages →
-**Cet appareil**.
+Deux replis tiennent l’état du tableau prêt avant qu’on en ait besoin :
+
+- **KP Rück hors ligne** – un ordinateur à la caserne qui reflète KP Rück en ligne en
+  continu (l’ordinateur de secours). Si Internet tombe, vous y reprenez l’événement en cours
+  et continuez à l’écran. Il n’existe que là où il a été installé (`docs/STANDBY.md`). Ce
+  que dit son bandeau et quand appuyer sur quoi :
+  [KP Rück hors ligne : le bandeau au-dessus de la page](#kp-rück-hors-ligne-le-bandeau-au-dessus-de-la-page).
+- **Papier** – les deux commutateurs ci-dessous. L’impression thermique demande une
+  [imprimante thermique](#imprimante-thermique) configurée, le téléchargement de la feuille de
+  situation aucune imprimante. Leur papier reste quand plus aucun écran ne tourne.
+
+Les deux commutateurs tiennent l’état actuel du tableau prêt en dehors du système – à deux
+endroits, parce que l’un vaut pour toute la station et l’autre seulement pour l’ordinateur
+devant lequel tu es : l’impression thermique sous Réglages → Exploitation → **Résilience**,
+le téléchargement de la feuille de situation sous Réglages → **Cet appareil**.
 
 | Commutateur | Ce qu’il fait | Portée |
 |----------|------------|------------|
@@ -944,7 +954,68 @@ peut exercer n’en est pas un – c’est pourquoi l’instantané automatique 
 autant pour les événements d’exercice. Une fiche d’exercice porte l’en-tête **ÜBUNG** et
 ne peut donc pas être confondue avec une vraie.
 
+### KP Rück hors ligne : le bandeau au-dessus de la page
+
+Là où KP Rück hors ligne est installé, un bandeau qui ne se ferme pas se tient au-dessus de
+chaque page – toujours sur l’ordinateur de secours, et sur KP Rück en ligne tant que
+l’ordinateur de secours conduit l’événement ouvert ou qu’il en reste des conflits ouverts.
+Il dit **lequel des deux systèmes conduit cet événement** : c’est là qu’on travaille. Sur
+l’autre, on peut le consulter, et sur KP Rück en ligne aussi ajouter du nouveau (voir
+ci-dessous). La conduite n’est jamais remise, elle est **reprise** : qui continue le
+travail appuie sur le bouton du bandeau (éditeurs et admins ; pas sur le téléphone).
+
+| Bandeau | Où | Ce qu’il veut dire |
+|---------|----|--------------------|
+| **Miroir de KP Rück en ligne** – « État 19:30:12 · consultation seulement » (gris) | Ordinateur de secours | Il montre l’état de KP Rück en ligne, vieux de quelques secondes. Rien ne se modifie. Avec « pas de liaison avec KP Rück en ligne », c’est le dernier état avant la panne |
+| **Conduit hors ligne** – « depuis 19:42 · tout est transmis à KP Rück en ligne · état 19:58:10 » (jaune) | Ordinateur de secours | Il conduit cet événement, tu travailles comme d’habitude. Sans liaison, le bandeau dit combien de modifications attendent – elles partent d’elles-mêmes dès que KP Rück en ligne est de nouveau joignable |
+| **Conduit sur KP Rück hors ligne** – « ajouter est possible, modifier ne l’est pas » (gris) | KP Rück en ligne | L’ordinateur de secours conduit cet événement. Les nouvelles interventions, les entrées du journal et tout ce qui vient du terrain continuent d’arriver ici ; l’existant ne se modifie que là-bas |
+| **Conflits** – « veuillez décider » (gris) | KP Rück en ligne | KP Rück en ligne conduit de nouveau, et des conflits restent ouverts depuis le temps passé sur l’ordinateur de secours |
+
+**Quand appuyer sur quoi :**
+
+- **Internet tombe à la caserne.** Les appareils ouvrent l’adresse de l’ordinateur de secours
+  sur le réseau local. Ouvrir l’événement en cours, **« Reprendre cet événement hors ligne … »**,
+  confirmer. Dès lors, il conduit cet événement ; tous les autres restent en miroir. Si
+  l’événement n’existait pas encore avant la panne : Événements → **« Créer un événement hors
+  ligne … »**.
+- **Lire la question avant de reprendre.** Elle démarre sur « Annuler » et dit, quand KP Rück
+  en ligne est encore joignable : « Qui continue d’y travailler ne pourra plus que consulter. »
+- **Après la reprise, tout le PC passe tout de suite sur le système qui conduit.** L’autre
+  n’apprend la reprise qu’à la prochaine transmission – lors d’une panne, donc seulement quand
+  Internet est revenu –, et son bandeau montre jusque-là encore l’ancienne conduite. Ce qui y
+  est encore modifié pendant ce temps passe par la réunion décrite sous « Conflits » plus bas.
+- **Les groupes continuent comme avant.** Leurs téléphones restent sur KP Rück en ligne. Ce
+  qu’ils annoncent, ainsi que les alarmes du système d’alarme, arrive sur l’ordinateur de
+  secours dès qu’Internet est revenu – d’ici là, c’est la radio qui fait foi.
+- **Internet est revenu.** Rien à reporter à la main : l’ordinateur de secours transmet son
+  travail de lui-même, jusqu’à ce que le bandeau dise « tout est transmis à KP Rück en ligne ».
+  Qui continue reprend la conduite – rester sur l’ordinateur de secours, ou sur KP Rück en ligne
+  **« Reprendre ici … »** ; l’ordinateur de secours redevient un miroir pour cet événement. La
+  question indique quand il a donné ses dernières nouvelles et combien il n’avait pas encore
+  transmis à ce moment-là.
+
+**Conflits.** Ce qu’un seul des deux systèmes a modifié se réunit sans question, et presque
+toujours aussi ce qui est nouveau des deux côtés. Si les deux ont modifié le même champ, la
+version du système qui conduit s’applique, et l’autre attend dans la liste des conflits :
+**« n conflits › »** dans le bandeau. On décide sur le système qui conduit, par un choix par
+conflit – cette version ou l’autre, et quand seul du texte est concerné, aussi **« Les deux
+ensemble – modifiable librement »** – puis « Appliquer ». Si quelque chose a été supprimé d’un
+côté et modifié de l’autre, le choix s’appelle « Laisser supprimé » ou « Restaurer »,
+respectivement « Conserver (modifié depuis) » ou « Supprimer ». Si les deux ont saisi la même
+chose – la même personne annoncée présente, la même ressource attribuée à la même
+intervention, le même rapport rédigé –, la version du système qui conduit reste, et l’autre
+n’est pas reprise : le conflit s’appelle « saisi deux fois » et n’a que ce seul choix,
+« Appliquer » le confirme. Ce qui ne peut pas se réunir – par exemple, les deux ont donné un
+conducteur différent au même véhicule – reste tel quel de chaque côté : pas de conflit dans la liste,
+mais, tant que l’ordinateur de secours conduit, des modifications en attente dans son bandeau
+(« … modifications attendent KP Rück en ligne »), jusqu’à ce que quelqu’un modifie l’un des
+deux. Les observateurs ne voient que le nombre de conflits ouverts.
+
 ### Quand le système tombe
+
+Avec KP Rück hors ligne, vous continuez à l’écran : reprendre l’événement en cours sur
+l’ordinateur de secours, comme décrit ci-dessus. Sans lui – ou s’il tombe aussi –, c’est le
+papier qui conduit :
 
 1. **Ne pas recommencer à zéro.** Le dernier instantané imprimé du tableau est l’état –
    à partir de là, on continue sur papier : reporter à la main les nouvelles
