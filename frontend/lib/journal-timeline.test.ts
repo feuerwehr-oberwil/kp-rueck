@@ -32,6 +32,12 @@ const status = (incident: string, at: number, from: string, to: string) =>
   row(incident, at, { data: { from_status: from, to_status: to } })
 
 describe("buildTimeline", () => {
+  it("keeps a row stamped after `now` on the axis", () => {
+    // the drawer's clock ticks every 30 s: a status row can be younger than its `now`
+    const { rows, to } = buildTimeline([created("a", T(8)), status("a", T(8, 1) + 20_000, "incoming", "reko")], T(8, 1))
+    expect(Math.max(...rows[0].segments.map((s) => s.to))).toBeLessThanOrEqual(to)
+  })
+
   it("draws each status from its row to the next, the last one running until now", () => {
     const { rows, statusRows } = buildTimeline(
       [created("a", T(8)), status("a", T(8, 10), "incoming", "reko"), status("a", T(8, 40), "reko", "active")],
@@ -84,5 +90,11 @@ describe("hourTicks", () => {
   it("puts a tick on every full hour inside a short span", () => {
     const ticks = hourTicks(new Date(2026, 11, 4, 6, 40).getTime(), new Date(2026, 11, 4, 10, 30).getTime())
     expect(ticks.map((t) => new Date(t).getHours())).toEqual([7, 8, 9, 10])
+  })
+
+  it("steps whole days on a long Ereignis, still at most ~8 ticks", () => {
+    const ticks = hourTicks(new Date(2026, 10, 1, 9).getTime(), new Date(2026, 11, 1, 9).getTime())
+    expect(ticks.length).toBeLessThanOrEqual(8)
+    expect(ticks.every((t) => new Date(t).getHours() === 0)).toBe(true)
   })
 })

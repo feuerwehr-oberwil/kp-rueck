@@ -323,6 +323,14 @@ async def test_the_bell_warns_when_a_pendenz_is_due_and_the_tick_dismisses_it(
     assert warning.params["text"] == "Melderin zurückrufen"
     assert not warning.dismissed
 
+    # the Einsatz moves: the place is only in `params`, and the open warning follows it
+    test_incident.location_address = "Rebbergstrasse 31"
+    await db_session.commit()
+    await evaluate_notifications(db_session, event_id)
+    await db_session.commit()
+    (warning,) = await warnings()
+    assert warning.params["place"] == "Rebbergstrasse 31"
+
     done = await editor_client.post(f"/api/events/{event_id}/journal/{due_id}/done", json={"client_id": _cid()})
     assert done.status_code == 201, done.text
     (warning,) = await warnings()

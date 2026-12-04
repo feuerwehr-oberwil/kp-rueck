@@ -179,12 +179,11 @@ export function dueFrom(choice: { minutes: number } | { clock: string }, now: nu
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null
   // Built on its calendar day, never by moving a time a day on: across a clock change that
   // would carry the shifted hour along (02:59 on the spring night is 03:59).
-  const at = (dayOffset: number) => {
-    const d = new Date(now)
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + dayOffset, Number(m[1]), Number(m[2]))
-  }
-  const today = at(0)
-  return today.getTime() > now ? today : at(1)
+  // Today or tomorrow is read off the clock, not off the built time: 02:59 chosen at 03:30 on
+  // the spring night is tomorrow, though today's 02:59 (which does not exist) would be 03:59.
+  const d = new Date(now)
+  const later = Number(m[1]) * 60 + Number(m[2]) > d.getHours() * 60 + d.getMinutes()
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (later ? 0 : 1), Number(m[1]), Number(m[2]))
 }
 
 /** Whether `at` is after `now` on another calendar day (local) – «morgen, 05.12.». */

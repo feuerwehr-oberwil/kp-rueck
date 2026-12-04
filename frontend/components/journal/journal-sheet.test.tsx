@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import type { ApiJournalEntry } from "@/lib/api/types"
@@ -377,7 +377,8 @@ describe("JournalSheet – Pendenzen and Zeitachse (block 27, 36)", () => {
     api.tickOffPendenz.mockImplementation(async () => row({ text: "Melderin zurückrufen", resolves_id: overdue.id }))
     renderSheet()
     const block = await screen.findByTestId("journal-pendenzen")
-    expect(within(block).getByText(/seit 1[12]' offen/)).toBeInTheDocument()
+    // the board's short duration on screen, the full one as its tooltip
+    expect(within(block).getByText(/seit 1[12]' offen/)).toHaveAttribute("title", expect.stringMatching(/seit 1[12] Minuten offen/))
     await user.click(within(block).getByRole("button", { name: "Erledigt: Melderin zurückrufen" }))
     expect(api.tickOffPendenz).toHaveBeenCalledWith("e1", overdue.id, expect.any(String))
     await waitFor(() => expect(screen.queryByTestId("journal-pendenzen")).not.toBeInTheDocument())
@@ -402,6 +403,21 @@ describe("JournalSheet – Pendenzen and Zeitachse (block 27, 36)", () => {
     expect(Math.abs(sent - (Date.now() + 30 * 60_000))).toBeLessThan(60_000)
     expect(screen.queryByTestId("journal-due-chip")).not.toBeInTheDocument()
     expect(await screen.findByTestId("journal-pendenzen")).toHaveTextContent("Netzbetreiber fragen")
+  })
+
+  it("holds the chosen due time while the line is being sent", async () => {
+    const user = userEvent.setup()
+    let release!: (entry: ApiJournalEntry) => void
+    api.appendJournal.mockImplementation(() => new Promise<ApiJournalEntry>((resolve) => (release = resolve)))
+    renderSheet()
+    await screen.findAllByTestId("journal-row")
+    await user.click(screen.getByRole("button", { name: "Fällig-Zeit setzen" }))
+    await user.click(await screen.findByRole("button", { name: "in 30'" }))
+    await user.type(screen.getByRole("textbox", { name: "Neuer Eintrag im Verlauf" }), "Netzbetreiber fragen{Enter}")
+    const chip = screen.getByTestId("journal-due-chip")
+    expect(within(chip).getByRole("button", { name: "Fällig-Zeit setzen" })).toBeDisabled()
+    expect(within(chip).getByRole("button", { name: "Fällig-Zeit entfernen" })).toBeDisabled()
+    await act(async () => release(row({ text: "Netzbetreiber fragen" })))
   })
 
   it("switches to the Zeitachse and hatches a change the Verlauf has no row for", async () => {

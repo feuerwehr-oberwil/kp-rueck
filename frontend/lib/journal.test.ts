@@ -179,5 +179,8 @@ describe("Pendenzen", () => {
     const now = new Date(2026, 2, 29, 12, 0).getTime()
     const due = dueFrom({ clock: "02:59" }, now)
     expect([due?.getDate(), due?.getHours(), due?.getMinutes()]).toEqual([30, 2, 59])
+    // after the change that night: today's 02:59 was skipped, so it is tomorrow's
+    const late = dueFrom({ clock: "02:59" }, new Date(2026, 2, 29, 3, 30).getTime())
+    expect([late?.getDate(), late?.getHours(), late?.getMinutes()]).toEqual([30, 2, 59])
   })
 })

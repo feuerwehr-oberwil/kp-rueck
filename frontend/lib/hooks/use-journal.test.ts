@@ -57,4 +57,16 @@ describe("useJournal", () => {
     act(() => result.current.reload())
     await waitFor(() => expect(api.getJournal).toHaveBeenLastCalledWith("B", 5))
   })
+
+  it("drops a confirmed row of the Ereignis it has already left", async () => {
+    api.getJournal.mockResolvedValue({ entries: [], latest_seq: 0 })
+    const { result, rerender } = renderHook(({ id }) => useJournal(id, true), { initialProps: { id: "A" } })
+    // the «Erledigt» POST started on A answers after the switch, through A's render
+    const acceptOnA = result.current.accept
+    rerender({ id: "B" })
+    await waitFor(() => expect(api.getJournal).toHaveBeenCalledWith("B", 0))
+    act(() => acceptOnA(row("a-done", 7, "A")))
+    act(() => acceptOnA(row("b-done", 8, "B")))
+    expect(result.current.entries.map((e) => e.id)).toEqual(["b-done"])
+  })
 })

@@ -47,7 +47,7 @@ import {
   type JournalLine,
   type OpenPendenz,
 } from "@/lib/journal"
-import { formatDuration } from "@/lib/duration"
+import { formatDuration, formatDurationLong } from "@/lib/duration"
 import { useCurrentTime } from "@/lib/hooks/use-current-time"
 import { JournalTimeline } from "@/components/journal/journal-timeline"
 import { restoreDeletedIncident } from "@/lib/restore-incident"
@@ -542,11 +542,23 @@ function DueChip({ due, now, tick }: { due: number; now: number; tick?: ApiJourn
       {" · "}
       {tick ? (
         <span className="text-success">✓ {t("doneAt", { time: formatClock(tick.occurred_at) })}</span>
-      ) : overdue ? (
-        t("overdue", { duration: formatDuration(now - due) })
       ) : (
-        t("in", { duration: formatDuration(due - now) })
+        <DueWait due={due} now={now} />
       )}
+    </span>
+  )
+}
+
+/** «seit 11' offen» / «in 34'» – the board's short duration; the full one («seit 11 Minuten
+ *  offen») is the tooltip. */
+function DueWait({ due, now, className }: { due: number; now: number; className?: string }) {
+  const t = useTranslations("journal.pendenzen")
+  const tDuration = useTranslations("common.duration")
+  const key = due <= now ? "overdue" : "in"
+  const ms = Math.abs(now - due)
+  return (
+    <span className={className} title={t(key, { duration: formatDurationLong(ms, tDuration) })}>
+      {t(key, { duration: formatDuration(ms) })}
     </span>
   )
 }
@@ -589,10 +601,10 @@ function PendenzRow({
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {overdue ? (
-            <span className="font-medium text-destructive">{t("overdue", { duration: formatDuration(now - due) })}</span>
+            <DueWait due={due} now={now} className="font-medium text-destructive" />
           ) : (
             <span>
-              {t("in", { duration: formatDuration(due - now) })}
+              <DueWait due={due} now={now} />
               {isLaterDay(due, now) && ` · ${t("tomorrow", { date: formatDay(due) })}`}
             </span>
           )}
@@ -1011,6 +1023,7 @@ function DueKey({
   due: Date | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** A line is being sent: its due time stays as it is (a retry reuses the same write). */
   disabled: boolean
   onChange: (due: Date | null) => void
   /** A choice was made and the popover closed: the caret goes back into the text. */
@@ -1037,7 +1050,12 @@ function DueKey({
           data-testid="journal-due-chip"
         >
           <PopoverTrigger asChild>
-            <button type="button" className="inline-flex h-full cursor-pointer items-center gap-1 whitespace-nowrap" aria-label={t("dueKey")}>
+            <button
+              type="button"
+              className="inline-flex h-full cursor-pointer items-center gap-1 whitespace-nowrap disabled:cursor-default disabled:opacity-60"
+              disabled={disabled}
+              aria-label={t("dueKey")}
+            >
               <AlarmClock className="size-3.5 shrink-0" aria-hidden="true" />
               {t(later ? "dueChipTomorrow" : "dueChip", { time: formatClock(due.getTime()) })}
             </button>
@@ -1045,7 +1063,8 @@ function DueKey({
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="inline-flex h-full min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-r-md hover:bg-sel-edge/30"
+            disabled={disabled}
+            className="inline-flex h-full min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-r-md hover:bg-sel-edge/30 disabled:cursor-default disabled:opacity-60"
             aria-label={t("dueClear")}
             title={t("dueClear")}
           >

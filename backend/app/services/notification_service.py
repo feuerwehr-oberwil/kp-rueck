@@ -476,7 +476,8 @@ async def _sync_due_pendenzen(db: AsyncSession, event_id: UUID) -> None:
                         event_id=event_id,
                     )
                 )
-            elif not open_row.dismissed and open_row.message != message:
+            elif not open_row.dismissed and (open_row.message, open_row.params) != (message, params):
+                # a new wording, or the Einsatz moved (the place is only in `params`)
                 open_row.message, open_row.params = message, params
     await db.flush()
 

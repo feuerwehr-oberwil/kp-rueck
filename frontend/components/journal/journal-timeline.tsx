@@ -6,8 +6,8 @@
  * a thin line while it waits, violet for Reko, fuchsia for «Im Einsatz» – the app's two status
  * colours (`STATUS_ACCENT`) – and grey for the drives. The bar's height repeats the status,
  * because violet and fuchsia are close for colour-blind readers. Hatched where the Verlauf holds
- * no row for a change: the chart says so and does not guess. A pointer on a bar names
- * Einsatz, status, from – to and duration.
+ * no row for a change: the chart says so and does not guess. A pointer on a bar, or the
+ * keyboard's focus, names Einsatz, status, from – to and duration.
  */
 
 import { useMemo, useState } from "react"
@@ -162,11 +162,17 @@ export function JournalTimeline({
                     <span
                       key={segment.from}
                       role="img"
+                      tabIndex={0}
                       aria-label={`${label}: ${describe(segment)}`}
-                      className={cn("absolute top-1/2 -translate-y-1/2 rounded-[1px]", LOOK[segment.state])}
+                      className={cn(
+                        "absolute top-1/2 -translate-y-1/2 rounded-[1px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        LOOK[segment.state],
+                      )}
                       style={{ left: `${x(segment.from)}%`, width: `max(2px, ${x(segment.to) - x(segment.from)}%)` }}
                       onPointerEnter={() => setHover({ row: i, segment, label })}
                       onPointerLeave={() => setHover(null)}
+                      onFocus={() => setHover({ row: i, segment, label })}
+                      onBlur={() => setHover(null)}
                       data-state={segment.state}
                     />
                   ))}

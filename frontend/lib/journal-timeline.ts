@@ -96,7 +96,8 @@ function incidentRow(
   }
 
   for (const e of own) {
-    const t = at(e)
+    // a row stamped after `now` (the clock ticks every 30 s) stays on the axis, at its right edge
+    const t = Math.min(at(e), now)
     if (e.kind === "incident") {
       const action = str(e, "action") ?? "created"
       if (action === "created" && status === null) {
@@ -145,10 +146,11 @@ function incidentRow(
   }
 }
 
-/** Hour ticks for an axis from `from` to `to`: every 1, 2, 3, 6 or 12 hours, at most ~8. */
+/** Hour ticks for an axis from `from` to `to`: every 1, 2, 3, 6 or 12 hours, else whole days
+ *  (at midnight) – at most ~8. */
 export function hourTicks(from: number, to: number): number[] {
   const hours = (to - from) / 3_600_000
-  const step = [1, 2, 3, 6, 12].find((s) => hours / s <= 8) ?? 24
+  const step = [1, 2, 3, 6, 12].find((s) => hours / s <= 8) ?? 24 * Math.max(1, Math.ceil(hours / 24 / 8))
   const first = new Date(from)
   first.setMinutes(0, 0, 0)
   first.setHours(first.getHours() + 1)
