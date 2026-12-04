@@ -854,7 +854,16 @@
       "createButton": "Nouvel événement",
       "allEvents": "Tous les événements",
       "viewButton": "Afficher les événements",
-      "loading": "Chargement des événements …"
+      "loading": "Chargement des événements …",
+      "offer": {
+        "title": "Préparer un événement ?",
+        "validFromTo": "valable {from} – {to}",
+        "validFrom": "valable dès {from}",
+        "body": "Aucun événement ouvert. Un clic crée <b>« {name} »</b> et ouvre la liste de contrôle de mise en place – d’abord le message de mise en attente. Rien n’est envoyé.",
+        "prepare": "Préparer l’événement",
+        "notNow": "Pas maintenant",
+        "failed": "L’événement n’a pas pu être créé"
+      }
     },
     "restliste": {
       "missingRapport": "{count} sinistres sur {total} sans rapport",

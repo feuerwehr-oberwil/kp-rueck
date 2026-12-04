@@ -28,7 +28,8 @@ import {
 } from "@/lib/weather"
 import { cn } from "@/lib/utils"
 
-function LevelDot({ level, stale }: { level: number; stale?: boolean }) {
+/** A warning's awareness-colour dot – the map chip's, and the start card's offer (block 32 C). */
+export function LevelDot({ level, stale }: { level: number; stale?: boolean }) {
   return (
     <span
       aria-hidden
@@ -38,7 +39,8 @@ function LevelDot({ level, stale }: { level: number; stale?: boolean }) {
   )
 }
 
-function useValidity() {
+/** «ab 18:00» / «bis Sa 06:00» / «bis auf Widerruf» – how long a warning holds, as the chip says it. */
+export function useWarningValidity() {
   const t = useTranslations("map.weather")
   const intlLocale = useIntlLocale()
   return (warning: WeatherWarning, now: number) => {
@@ -63,7 +65,7 @@ export function WeatherWarningChip({
   const t = useTranslations("map.weather")
   const locale = useLocale()
   const intlLocale = useIntlLocale()
-  const validity = useValidity()
+  const validity = useWarningValidity()
   if (warnings.length === 0) return null
 
   const top = warnings[0]

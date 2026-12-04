@@ -2919,7 +2919,16 @@
       "createButton": "Neues Ereignis",
       "allEvents": "Alle Ereignisse",
       "viewButton": "Ereignisse anzeigen",
-      "loading": "Ereignisse werden geladen …"
+      "loading": "Ereignisse werden geladen …",
+      "offer": {
+        "title": "Ereignis vorbereiten?",
+        "validFromTo": "gültig {from} – {to}",
+        "validFrom": "gültig ab {from}",
+        "body": "Kein Ereignis offen. Ein Klick erstellt <b>«{name}»</b> und öffnet die Setup-Checkliste – zuerst die Standby-Nachricht. Gesendet wird nichts.",
+        "prepare": "Ereignis vorbereiten",
+        "notNow": "Nicht jetzt",
+        "failed": "Ereignis konnte nicht erstellt werden"
+      }
     },
     "restliste": {
       "missingRapport": "{count} von {total} Schadenplätzen ohne Rapport",
