@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { useEvent, apiEventToEvent } from '@/lib/contexts/event-context';
 import { apiClient } from '@/lib/api-client';
+import { ApiError } from '@/lib/api/types/common';
 import { getMicrosoftAuthConfig, startMicrosoftLogin, MicrosoftAuthConfig } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +32,7 @@ import {
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader';
 import { launchCover, useBootGate } from '@/lib/boot-cover';
 import { useStationName } from '@/lib/station-name';
+import { useSpentSearchParam } from '@/lib/hooks/use-spent-search-param';
 import { homeFor } from '@/lib/role-home';
 import { isMobileViewport } from '@/components/ui/use-mobile';
 
@@ -56,11 +58,16 @@ export default function LoginPage() {
   // switcher can only be rendered after mount – otherwise the server marks DE
   // active and the client disagrees.
   const [mounted, setMounted] = useState(false);
-  const { login, user, loading: authLoading } = useAuth();
+  const { login, logout, user, loading: authLoading } = useAuth();
   const { setSelectedEvent } = useEvent();
   const router = useRouter();
 
   useEffect(() => setMounted(true), []);
+
+  // A link from the site names the language (`/login?lang=fr`, middleware.ts). It has done its
+  // work once this page runs; left on the URL, the language switcher's reload would be
+  // answered in the link's language again.
+  useSpentSearchParam('lang');
 
   // Decided once, the first time the session probe settles – after that this page belongs to
   // whoever is typing in it.
@@ -125,20 +132,27 @@ export default function LoginPage() {
 
     try {
       await login(demoUsername, 'demo123');
-      launchCover.arm(window.location.pathname);
 
       // Every demo visitor — editor and viewer — gets their own sandbox event
       // so simultaneous visitors don't share a board and nobody lands on a
-      // generic base event. Best-effort: any failure falls back to the normal
-      // post-login flow.
+      // generic base event. Best-effort: any other failure falls back to the
+      // normal post-login flow.
       try {
         const sandbox = await apiClient.createDemoSandbox();
         const apiEvent = await apiClient.getEvent(sandbox.event_id, { skipToast: true });
         setSelectedEvent(apiEventToEvent(apiEvent));
       } catch (sandboxErr) {
+        // The demo is full: no Demo-Lage, so the board would be empty. The visitor stays
+        // here and reads why – signed out again, so a reload does not land there either.
+        if (sandboxErr instanceof ApiError && sandboxErr.code === 'demo_full') {
+          await logout().catch(() => undefined);
+          throw sandboxErr;
+        }
         console.warn('Demo-Sandbox konnte nicht erstellt werden:', sandboxErr);
       }
 
+      // Only now: the cover waits for the workspace the app moves on to.
+      launchCover.arm(window.location.pathname);
       router.push(homeFor(role, isMobileViewport()));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('demoLoginFailed'));

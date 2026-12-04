@@ -70,6 +70,7 @@ from .auth.local_autologin import verify_account_on_boot as verify_local_autolog
 from .background.jobs import lifespan_jobs, start_jobs, stop_jobs
 from .config import settings
 from .database import async_session_maker, commit_request, engine
+from .demo_station import refuse_station_writes
 from .ensure_accounts import ensure_dev_bypass_user
 from .environment import ROLE_STANDBY, blocked_domains, deployment_role
 from .middleware.audit import AuditMiddleware
@@ -291,13 +292,17 @@ app.add_middleware(RequestIDMiddleware)
 # Rate limiting is handled by @limiter.limit() decorators on routes
 # + rate_limit_exceeded_handler for 429 responses. No middleware needed.
 
+# On the routers of the station's own data: a visitor of the public demo only reads there
+# (app/demo_station.py). A new router of such data takes it too.
+STATION_DATA = [Depends(refuse_station_writes)]
+
 # Include routers
 app.include_router(health_router)  # No prefix - available at /health
 app.include_router(admin_router, prefix=settings.api_v1_prefix)
 app.include_router(alarms_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(audit_router, prefix=settings.api_v1_prefix)
-app.include_router(auftrag_templates_router, prefix=settings.api_v1_prefix)
+app.include_router(auftrag_templates_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(diag_router, prefix=settings.api_v1_prefix)
 app.include_router(divera_router, prefix=settings.api_v1_prefix)
 app.include_router(events_router, prefix=settings.api_v1_prefix)
@@ -311,22 +316,22 @@ app.include_router(integrations_router, prefix=settings.api_v1_prefix)
 app.include_router(assignments_router, prefix=settings.api_v1_prefix)
 app.include_router(assignments_bulk_router, prefix=settings.api_v1_prefix)  # Bulk assignments endpoint
 app.include_router(planned_assignments_router, prefix=settings.api_v1_prefix)
-app.include_router(personnel_router, prefix=settings.api_v1_prefix)
+app.include_router(personnel_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(personnel_checkin_router, prefix=settings.api_v1_prefix)
 app.include_router(print_router, prefix=settings.api_v1_prefix)
-app.include_router(vehicles_router, prefix=settings.api_v1_prefix)
-app.include_router(materials_router, prefix=settings.api_v1_prefix)
-app.include_router(material_groups_router, prefix=settings.api_v1_prefix)
+app.include_router(vehicles_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
+app.include_router(materials_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
+app.include_router(material_groups_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(reko_router, prefix=settings.api_v1_prefix)
 app.include_router(feld_router, prefix=settings.api_v1_prefix)
 app.include_router(photos_router, prefix=settings.api_v1_prefix)
-app.include_router(settings_router, prefix=settings.api_v1_prefix)
+app.include_router(settings_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(setup_router, prefix=settings.api_v1_prefix)  # Unauthenticated by design: first-run claim
 app.include_router(special_functions_router, prefix=settings.api_v1_prefix)
 app.include_router(standby_router, prefix=settings.api_v1_prefix)
 app.include_router(stats_router, prefix=settings.api_v1_prefix)
 app.include_router(traccar_router, prefix=settings.api_v1_prefix)
-app.include_router(notifications_router, prefix=settings.api_v1_prefix)
+app.include_router(notifications_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(training_router, prefix=settings.api_v1_prefix)
 app.include_router(training_simulate_router, prefix=settings.api_v1_prefix)
 app.include_router(training_gps_sim_router, prefix=settings.api_v1_prefix)

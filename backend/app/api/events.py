@@ -10,12 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentAdmin, CurrentEditor, CurrentUser
+from ..config import settings
 from ..crud import events as crud
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
 from ..database import get_db
 from ..demo_scope import refuse_past_login_cap
 from ..environment import ROLE_STANDBY, deployment_role
+from ..middleware.rate_limit import RateLimits, limiter
 from ..models import EventLead
 from ..services import share_links
 from ..services.audit import log_action
@@ -117,14 +119,18 @@ async def get_event_restliste(
 
 
 @router.post("/", response_model=schemas.EventResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit(RateLimits.DEMO_EVENT, exempt_when=lambda: not settings.demo_mode)
 async def create_event(
+    request: Request,
     event_data: schemas.EventCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,  # Only editors can create
 ) -> schemas.EventResponse:
     """Create a new event (editor only), including the automatic Standard-Aufträge.
 
-    In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`)."""
+    In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an
+    address makes only so many per hour: every login is a new visitor, so the count per login
+    alone would let one caller fill the demo."""
     await refuse_past_login_cap(db)
     event = await crud.create_event(db, event_data, created_by=current_user.id)
 

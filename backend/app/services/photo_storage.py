@@ -6,6 +6,7 @@ import logging
 import os
 import shutil
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -473,6 +474,12 @@ class PhotoStorageService:
             return True
 
         return False
+
+    def delete_incident_photos(self, incident_ids: Iterable[uuid.UUID]) -> None:
+        """Remove the photo directories of Einsätze that are gone (the demo frees the Ereignisse
+        of a visitor who is away, api/health.py). Best effort: a missing directory is fine."""
+        for incident_id in incident_ids:
+            shutil.rmtree(self._inside_photos_dir(str(incident_id)), ignore_errors=True)
 
 
 # Singleton instance

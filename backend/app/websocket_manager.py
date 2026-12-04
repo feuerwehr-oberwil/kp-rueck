@@ -16,6 +16,7 @@ from app.environment import is_production_environment
 
 from .auth.socket_sessions import SocketIdentity, cookie_identity, current_socket_roles, socket_identity
 from .config import settings
+from .demo_activity import visitor_seen
 from .demo_scope import demo_owners
 
 #: Every event the boards hear (`frontend/lib/websocket-client.ts` `WsEvents` holds the
@@ -169,6 +170,9 @@ class WebSocketManager:
     async def disconnect(self, sid: str) -> None:
         """Handle WebSocket disconnection."""
         logger.info(f"Client {sid} disconnected")
+        # The public demo: a visitor is away from the moment their board closes.
+        if (login := self._login_of(sid)) is not None:
+            visitor_seen(login)
         # Remove from all rooms
         for _room, sids in self.active_connections.items():
             sids.discard(sid)

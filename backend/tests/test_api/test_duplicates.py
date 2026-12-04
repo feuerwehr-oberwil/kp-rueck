@@ -663,7 +663,7 @@ class TestWhatAMergeMustNotDo:
         # In the demo every Ereignis belongs to the visitor's login (app/demo_scope.py).
         test_event.demo_session = decode_token(editor_client.cookies["access_token"])["family_jti"]
         await db_session.commit()
-        monkeypatch.setattr("app.api.incidents.settings.demo_mode", True)
+        monkeypatch.setattr("app.config.settings.demo_mode", True)
         assert (await _merge_new(editor_client, test_event, target)).status_code == 403
 
 
