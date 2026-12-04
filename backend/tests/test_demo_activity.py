@@ -132,11 +132,29 @@ async def test_a_visitor_is_here_until_the_grace_after_their_board_closed(monkey
     board = SocketIdentity(uuid4(), "jti", "jti", time.time() + 60, "login-a")
     monkeypatch.setattr(ws_manager, "session_identities", {"sid": board})
     monkeypatch.setattr(demo_activity, "_last_seen", {})
-    assert demo_activity.visitors_here() == {"login-a"}
+    assert demo_activity.visitor_here("login-a")
 
     await ws_manager.disconnect("sid")
-    assert demo_activity.visitors_here() == {"login-a"}
+    assert demo_activity.visitor_here("login-a")
 
     closed = datetime.now(UTC)
     monkeypatch.setattr(demo_activity, "_now", lambda: closed + demo_activity.AWAY_GRACE)
-    assert demo_activity.visitors_here() == set()
+    assert not demo_activity.visitor_here("login-a")
+
+
+@pytest.mark.usefixtures("demo")
+def test_the_signs_of_visitors_who_left_are_forgotten_by_the_next_sign(monkeypatch: pytest.MonkeyPatch):
+    """Nobody has to ask who is here: the map holds the signs of the last `AWAY_GRACE` only."""
+    monkeypatch.setattr(demo_activity, "_last_seen", {})
+    start = datetime.now(UTC)
+
+    def at(share_of_the_grace: float, sign: str) -> None:
+        monkeypatch.setattr(demo_activity, "_now", lambda: start + demo_activity.AWAY_GRACE * share_of_the_grace)
+        demo_activity.visitor_seen(sign)
+
+    at(0, "login-a")
+    at(0, "login-b")
+    at(0.5, "login-a")  # seen again
+    at(1, "login-c")
+
+    assert list(demo_activity._last_seen) == ["login-a", "login-c"]

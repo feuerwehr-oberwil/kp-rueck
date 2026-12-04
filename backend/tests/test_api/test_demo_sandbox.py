@@ -508,6 +508,33 @@ class TestDemoSlotReclaim:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_a_board_that_connects_while_another_visit_is_tried_keeps_its_lage(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """«Away» is asked again under the rows of each visit, not once for all of them."""
+        longest_gone, *others = await self._full_of_old_visits(db_session)
+        boards = {
+            f"board-{i}": SocketIdentity(uuid4(), f"jti-{i}", f"jti-{i}", time.time() + 60, str(event.demo_session))
+            for i, event in enumerate(others)
+        }
+        really_lock = health.lock_events_for_delete
+
+        async def in_use_while_the_others_connect(db: AsyncSession, event_ids: list[UUID]) -> bool:
+            if list(event_ids) != [longest_gone.id]:
+                return await really_lock(db, event_ids)
+            monkeypatch.setattr(ws_manager, "session_identities", boards)
+            return False
+
+        monkeypatch.setattr(health, "lock_events_for_delete", in_use_while_the_others_connect)
+
+        response = await editor_client.post("/api/demo/sandbox")
+
+        assert response.status_code == 503
+        owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
+        assert owned == DEMO_SANDBOX_MAX
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_a_visitor_who_comes_back_in_time_keeps_their_lage(
         self,
         editor_client: AsyncClient,

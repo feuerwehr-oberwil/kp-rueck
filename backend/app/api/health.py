@@ -20,7 +20,7 @@ from ..config import settings
 from ..crud import events as events_crud
 from ..crud.locking import lock_events_for_delete
 from ..database import after_commit, audit_engine, engine, get_db
-from ..demo_activity import away_since, visitors_here
+from ..demo_activity import away_since, visitor_here
 from ..demo_scope import refuse_past_login_cap, unscoped
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
@@ -263,8 +263,9 @@ async def _owned(db: AsyncSession) -> int:
         return await db.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None))) or 0
 
 
-async def _visits_away(db: AsyncSession) -> list[Sequence[uuid.UUID]]:
-    """The Ereignisse of each visitor who is away, the one who has been gone the longest first.
+async def _visits_away(db: AsyncSession) -> list[tuple[str, Sequence[uuid.UUID]]]:
+    """Each visitor who is away – their login and their Ereignisse –, the one who has been gone
+    the longest first.
 
     A visitor is away when no board of theirs is connected, nothing was seen of them for
     `AWAY_GRACE` – no request of their login, none through a link of their Ereignisse
@@ -281,8 +282,7 @@ async def _visits_away(db: AsyncSession) -> list[Sequence[uuid.UUID]]:
     )
     with unscoped(db):
         visits = (await db.execute(quiet)).tuples().all()
-    here = visitors_here()
-    return [events for login, events in visits if login not in here and here.isdisjoint(events)]
+    return [(login, events) for login, events in visits if login is not None and not visitor_here(login, *events)]
 
 
 async def _make_room(db: AsyncSession) -> None:
@@ -301,9 +301,10 @@ async def _make_room(db: AsyncSession) -> None:
     as late as somebody who comes back after it.
     """
     freed: list[uuid.UUID] = []
-    for event_ids in await _visits_away(db):
+    for login, event_ids in await _visits_away(db):
         with unscoped(db):
-            if not await lock_events_for_delete(db, event_ids):
+            # Asked again under their rows: a board may have connected while another visit was tried.
+            if not await lock_events_for_delete(db, event_ids) or visitor_here(login, *event_ids):
                 continue
             freed += (await db.scalars(select(Incident.id).where(Incident.event_id.in_(event_ids)))).all()
             await events_crud.purge_events(db, event_ids)
