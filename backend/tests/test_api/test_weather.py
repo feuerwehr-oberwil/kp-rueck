@@ -62,5 +62,6 @@ async def test_weather_disabled_by_the_deployment(editor_client: AsyncClient, on
         "generated_at": None,
         "radar": None,
         "warnings": None,
+        "gauge": None,
     }
     assert (await editor_client.get(f"/api/weather/radar/{one_frame.key}.png")).status_code == 404
