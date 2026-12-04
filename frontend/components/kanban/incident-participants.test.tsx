@@ -49,4 +49,14 @@ describe('IncidentParticipants', () => {
     expect(screen.getByText('Brunner')).toBeInTheDocument()
     expect(screen.queryByText('Ammann')).not.toBeInTheDocument()
   })
+
+  it('draws a Reko with the binoculars, the Reko glyph on every surface', async () => {
+    const { participants } = crew('Keller')
+    mocks.getIncidentParticipants.mockResolvedValue({ participants: [{ ...participants[0], is_reko: true }] })
+
+    renderWithIntl(<IncidentParticipants incidentId="a" />)
+
+    const row = (await screen.findByText('Keller')).closest('li')
+    expect(row?.querySelector('svg.lucide-binoculars')).not.toBeNull()
+  })
 })

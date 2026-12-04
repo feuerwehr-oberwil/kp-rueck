@@ -46,7 +46,7 @@ import { IncidentNumber } from "@/components/ui/incident-number"
 import { useTranslations } from "next-intl"
 import {
   AlertTriangle, Axe, Binoculars, Building2, FileCheck, FileText, Footprints,
-  Clock, Layers, MapPin, Package, Phone, Search, Siren, Timer, Truck, Users, Waypoints,
+  Clock, Layers, MapPin, Package, Phone, Siren, Timer, Truck, Users, Waypoints,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -468,7 +468,7 @@ export function DisplayIncidentCard({
           <div className={cn(SECTION_RULE, "space-y-1", WALL_CAPTION)}>
             {showRekoPerson && operation.assignedReko && (
               <div className="flex items-start gap-1.5">
-                <Search className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                <Binoculars className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
                 <div className="flex flex-wrap items-center gap-1 min-w-0">
                   {/* `WALL_CHIP` + `CHIP_TEXT`: a lone over-long chip shrinks
                       to the card and wraps, it never shoves the row past the
