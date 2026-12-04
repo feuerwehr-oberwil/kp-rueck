@@ -147,11 +147,13 @@ def _covers(typed: list[str], hit: _Hit) -> bool:
 
 def _spelling(words: list[str]) -> list[str]:
     """Street and house number in the one spelling they are compared in: «Basler Strasse» is
-    «Baslerstrasse», «40 a» is «40a». Every other word boundary stays – «Im Hof» is not
-    «Imhof», and «1 2» is not «12»."""
+    «Baslerstrasse», and a letter that ends the address belongs to the house number («40 a» is
+    «40a»). Every other word boundary stays – «Im Hof» is not «Imhof», «1 2» is not «12», and
+    the «1 A» of a «Route 1 A 30» is not a «1A»."""
     spelled: list[str] = []
-    for word in words:
-        if spelled and (word == "strasse" or (len(word) == 1 and word.isalpha() and spelled[-1].isdigit())):
+    for index, word in enumerate(words):
+        number_letter = index == len(words) - 1 and len(word) == 1 and word.isalpha()
+        if spelled and (word == "strasse" or (number_letter and spelled[-1].isdigit())):
             spelled[-1] += word
         else:
             spelled.append(word)
@@ -554,13 +556,14 @@ def _nominatim_hit(entry: object) -> _Hit | None:
     address = entry.get("address")
     if not isinstance(address, dict):
         address = {}
-    number = _label(address.get("house_number"))
-    head = " ".join(filter(None, (_label(address.get("road")), number)))
+    road, number = _label(address.get("road")), _label(address.get("house_number"))
+    head = " ".join(filter(None, (road, number)))
     city = next(
         (_label(address.get(key)) for key in ("city", "town", "village", "municipality") if address.get(key)), ""
     )
     locality = " ".join(filter(None, (_label(address.get("postcode")), city)))
-    return _Hit(head, locality, bool(number), label, tuple(_words(label)), lat, lon)
+    # A house number without a street is no address to pin typed text on.
+    return _Hit(head, locality, bool(road and number), label, tuple(_words(label)), lat, lon)
 
 
 geocoder = Geocoder()

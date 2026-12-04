@@ -297,6 +297,25 @@ async def test_nominatim_adapter_preserves_viewbox_bias(editor_client, provider,
     ]
 
 
+async def test_a_nominatim_hit_without_a_street_is_never_exact(editor_client, db_session, provider, monkeypatch):
+    """A house number alone is no address: the bare text «123» is not pinned on it."""
+    instance, _, _ = provider
+    db_session.add(Setting(key="home_city", value="Test City"))
+    await db_session.commit()
+
+    async def fetch(url, parameters):
+        address = {"house_number": "123", "postcode": "1000", "city": "Test City"}
+        return [{"lat": "47", "lon": "7", "display_name": "123, Test City", "address": address}]
+
+    monkeypatch.setattr(settings, "geocoding_provider", "nominatim")
+    monkeypatch.setattr(settings, "geocoding_nominatim_url", "http://geocoder.test/nominatim")
+    monkeypatch.setattr(instance, "_fetch", fetch)
+    hits = (await editor_client.get("/api/geocoding/search", params={"q": "123"})).json()
+    assert [(hit["formattedAddress"], hit["exact"], hit["outside_area"]) for hit in hits] == [
+        ("123, 1000 Test City", False, False)
+    ]
+
+
 # Around Oberwil BL: the box the board sends when the station's coordinates are set.
 OBERWIL_VIEWBOX = "7.5074,47.4643,7.6074,47.5643"
 
@@ -527,6 +546,17 @@ async def test_text_that_only_resembles_the_address_is_not_exact(recorded_search
     hits, calls = await recorded_search(typed, {"local": RECORDED[answered_as]["local"], "broad": []})
     assert calls == ["local", "broad"]
     assert hits and not any(hit["exact"] for hit in hits)
+
+
+async def test_a_letter_joins_the_house_number_and_no_number_in_the_street_name(recorded_search):
+    """«30 a» is the house number «30a». A number inside the street name keeps its own word:
+    «Route 1 A» is not the Route 1A. No recording holds such a street – the row is hand-made in
+    swisstopo's shape."""
+    answers = {"local": [_swiss_hit("Route 1A 30a <b>4104 Oberwil BL</b>", 47.5139, 7.555)["attrs"]], "broad": []}
+    hits, _ = await recorded_search("Route 1A 30 a", answers)
+    assert [hit["exact"] for hit in hits] == [True]
+    hits, _ = await recorded_search("Route 1 A 30a", answers)
+    assert [hit["exact"] for hit in hits] == [False]
 
 
 async def test_the_typed_address_leads_and_another_town_is_marked(recorded_search):
