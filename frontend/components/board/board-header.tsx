@@ -28,6 +28,10 @@ interface BoardHeaderProps {
 /**
  * The desktop board's top bar: the Ereignis title as an Ereignis switcher, the
  * chips for columns out of view, the board search, the clock and the page tabs.
+ * While the edge chips are on their summary step (`data-edge-room`, board-edge-chips.tsx) the header keeps
+ * its room: the title side takes its natural width and the search gives way first, down to
+ * 10rem; only then does the title truncate, down to 6rem. Below that the header overflows and
+ * the chip bar gives up (board-edge-chips.tsx).
  * Desktop-only – on a phone everything routes through the bottom navbar (event
  * switching lives in its "Mehr" sheet).
  */
@@ -39,12 +43,12 @@ export function BoardHeader({ isMobile, boardEdge, filteredOperations, searchQue
   const tDash = useTranslations('kanban.dashboard')
 
   return (
-    <header className="hidden md:flex items-center justify-between gap-4 border-b border-border bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
-      <div className="flex items-center gap-3 min-w-0 flex-1">
+    <header className="group/header hidden md:flex items-center justify-between gap-4 border-b border-border bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
+      <div className="flex items-center gap-3 min-w-0 flex-1 has-[[data-edge-room]]:flex-auto">
         {/* Event title doubles as an event switcher: switch events or create a
             new one without first hunting through the user menu → Ereignisse. */}
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2 min-w-0 -ml-2 rounded-lg px-2 py-1 hover:bg-secondary/60 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+          <DropdownMenuTrigger className="flex items-center gap-2 min-w-0 group-has-[[data-edge-room]]/header:min-w-24 -ml-2 rounded-lg px-2 py-1 hover:bg-secondary/60 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
             <h1 className={`text-xl md:text-2xl font-bold tracking-tight truncate ${selectedEvent ? "" : "text-muted-foreground"}`}>
               {selectedEvent ? selectedEvent.name : tDash('noEventSelected')}
             </h1>
@@ -93,20 +97,27 @@ export function BoardHeader({ isMobile, boardEdge, filteredOperations, searchQue
             columns={columns}
             operations={filteredOperations}
             onShow={boardEdge.scrollToColumn}
+            onPage={boardEdge.pageToward}
           />
         )}
       </div>
 
       {/* Desktop Navigation */}
       {!isMobile && (
-        <div className="flex items-center gap-4">
+        // With a summary chip this side takes a shortfall first (`shrink-[1000]` against the
+        // title side's 1 – flex shares it out by factor × width), down to its own minimum: the
+        // search at 10rem, clock and tabs at their content width. The title truncates after that.
+        <div className="flex items-center gap-4 group-has-[[data-edge-room]]/header:shrink-[1000]">
           <SearchInput
             id="search-input"
             placeholder={tCommon('search')}
             value={searchQuery}
             onValueChange={setSearchQuery}
-            // narrower below lg: at 768px the header (with the Alarmeingang icon) ran 20px over
-            className="w-56 lg:w-72"
+            // narrower below lg: at 768px the header (with the Alarmeingang icon) ran 20px over.
+            // Beside a summary chip a flex basis instead of the width, so the field can shrink
+            // to 10rem (a width would count in full toward this side's minimum).
+            containerClassName="w-56 lg:w-72 group-has-[[data-edge-room]]/header:w-auto group-has-[[data-edge-room]]/header:min-w-40 group-has-[[data-edge-room]]/header:basis-56 lg:group-has-[[data-edge-room]]/header:basis-72"
+            className="w-full"
             hint={<Kbd>S</Kbd>}
           />
 
