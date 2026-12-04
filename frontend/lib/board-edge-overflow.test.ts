@@ -80,8 +80,11 @@ describe('pageTargetFor', () => {
     const right = pageTargetFor(laptop(0), 'right')!
     expect(right).toBe(columns[3].left - 16)
     expect(computeEdgeOverflow(laptop(right))).toEqual({ left: ['incoming', 'reko', 'reko_done'], right: ['complete'] })
-    // Back: Reko abgeschlossen comes to the right edge, so the first screen shows again.
-    expect(pageTargetFor(laptop(right), 'left')).toBe(columns[2].right - 928 + 16)
+    // Back: nothing stays hidden on the left, so the page goes all the way to the start.
+    expect(pageTargetFor(laptop(right), 'left')).toBe(0)
+    // From further right a page back brings Reko abgeschlossen to the right edge.
+    const far = pageTargetFor(laptop(right + 400), 'left')!
+    expect(far).toBe(columns[3].right - 928 + 16)
   })
 
   it('stops at the end of the board, and is null with nothing hidden on that side', () => {

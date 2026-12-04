@@ -75,7 +75,9 @@ export function scrollTargetFor(g: BoardScrollGeometry, id: string): number | nu
  * The `scrollLeft` one screen on toward `side` – what the summary chip does when the named
  * columns did not fit the header one by one. Right: the nearest hidden column comes to the
  * board's left edge, so it and what follows fill the view. Left: the nearest hidden column
- * comes to the right edge. Null when nothing is hidden on that side.
+ * comes to the right edge. When that leaves nothing hidden on the side, the page goes on to
+ * the board's end, so «back» returns to the start and not to a few pixels short of it.
+ * Null when nothing is hidden on that side.
  */
 export function pageTargetFor(g: BoardScrollGeometry, side: 'left' | 'right'): number | null {
   const hidden = computeEdgeOverflow(g)[side]
@@ -83,5 +85,7 @@ export function pageTargetFor(g: BoardScrollGeometry, side: 'left' | 'right'): n
   if (!nearest) return null
   const max = Math.max(0, g.scrollWidth - g.clientWidth)
   const target = side === 'right' ? nearest.left - g.padLeft : nearest.right - g.clientWidth + g.padRight
-  return Math.min(Math.max(0, target), max)
+  const page = Math.min(Math.max(0, target), max)
+  if (computeEdgeOverflow({ ...g, scrollLeft: page })[side].length > 0) return page
+  return side === 'right' ? max : 0
 }

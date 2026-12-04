@@ -93,11 +93,12 @@ export function useBoardEdgeOverflow(scroller: HTMLElement | null) {
     if (left === null) return
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     scroller.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' })
-    // When this page shows the last hidden column of that side, the chip vanishes under a
-    // keyboard user's focus: hand it to the column nearest the chip's edge, as above.
-    if (computeEdgeOverflow({ ...g, scrollLeft: left })[side].length > 0) return
-    const ids = computeEdgeOverflow(g)[side]
-    const id = side === 'right' ? ids[ids.length - 1] : ids[0]
+    // With one column or none left on that side the summary chip vanishes under a keyboard
+    // user's focus: hand it to the revealed column nearest the chip's edge, as above.
+    const after = computeEdgeOverflow({ ...g, scrollLeft: left })[side]
+    if (after.length > 1) return
+    const revealed = computeEdgeOverflow(g)[side].filter((id) => !after.includes(id))
+    const id = side === 'right' ? revealed[revealed.length - 1] : revealed[0]
     const column = scroller.querySelector<HTMLElement>(`[data-column="${id}"]`)
     const target = column?.matches('button') ? column : column?.querySelector<HTMLElement>('button')
     target?.focus({ preventScroll: true })
@@ -274,7 +275,7 @@ interface BoardEdgeChipBarProps {
 export function BoardEdgeChipBar({ left, right, columns, operations, onShow, onPage }: BoardEdgeChipBarProps) {
   const t = useTranslations('kanban')
   const ref = useRef<HTMLDivElement | null>(null)
-  const [width, setWidth] = useState(0)
+  const [room, setRoom] = useState(0)
   const [fit, setFit] = useState<'full' | 'compact' | 'summary' | 'none'>('full')
 
   const chips = { left: chipFacts(columns, left, operations), right: chipFacts(columns, right, operations) }
@@ -283,20 +284,26 @@ export function BoardEdgeChipBar({ left, right, columns, operations, onShow, onP
   // a digit or a new «1 Hoch» widens a chip (state reset during render, so the check below
   // always sees the full chips first).
   const shown = (facts: ChipFacts[]) => facts.map((f) => `${f.column.id}:${f.count}:${f.high}`).join()
-  const fitKey = `${shown(chips.left)}|${shown(chips.right)}|${width}`
+  const fitKey = `${shown(chips.left)}|${shown(chips.right)}|${room}`
   const [fittedFor, setFittedFor] = useState(fitKey)
   if (fittedFor !== fitKey) {
     setFittedFor(fitKey)
     setFit('full')
   }
 
-  // The room is the whole header's width, not the bar's: the summary step changes how the
-  // header shares out its width, and must not count as a change of room.
+  // The room, from what the summary step does not move: the header's width less the clock
+  // and tabs (`data-header-fixed`) and the title's full text (`data-header-title`, its
+  // scrollWidth whether cut or not) – board-header.tsx. The bar's own width will not do:
+  // the summary step changes how the header shares out its width.
   useEffect(() => {
-    const el = ref.current?.closest('header') ?? ref.current
-    if (!el) return
-    const resize = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)))
-    resize.observe(el)
+    const header = ref.current?.closest('header')
+    if (!header) return
+    const fixed = header.querySelector<HTMLElement>('[data-header-fixed]')
+    const title = header.querySelector<HTMLElement>('[data-header-title]')
+    const measure = () =>
+      setRoom(Math.round(header.clientWidth - (fixed?.offsetWidth ?? 0) - (title?.scrollWidth ?? 0)))
+    const resize = new ResizeObserver(measure)
+    for (const el of [header, fixed, title]) if (el) resize.observe(el)
     return () => resize.disconnect()
   }, [])
 

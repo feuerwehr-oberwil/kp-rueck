@@ -49,7 +49,7 @@ export function BoardHeader({ isMobile, boardEdge, filteredOperations, searchQue
             new one without first hunting through the user menu → Ereignisse. */}
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2 min-w-0 group-has-[[data-edge-room]]/header:min-w-24 -ml-2 rounded-lg px-2 py-1 hover:bg-secondary/60 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            <h1 className={`text-xl md:text-2xl font-bold tracking-tight truncate ${selectedEvent ? "" : "text-muted-foreground"}`}>
+            <h1 data-header-title className={`text-xl md:text-2xl font-bold tracking-tight truncate ${selectedEvent ? "" : "text-muted-foreground"}`}>
               {selectedEvent ? selectedEvent.name : tDash('noEventSelected')}
             </h1>
             {/* Warning-coloured, always visible: the wall display, /alarm and
@@ -121,13 +121,16 @@ export function BoardHeader({ isMobile, boardEdge, filteredOperations, searchQue
             hint={<Kbd>S</Kbd>}
           />
 
-          <EventClock />
+          {/* What never gives way to the edge chips – they measure the room around it. */}
+          <div data-header-fixed className="flex items-center gap-4">
+            <EventClock />
 
-          <PageNavigation
-            currentPage="kanban"
-            hasSelectedEvent={!!selectedEvent}
-            selectedIncidentId={selectedOperationId}
-          />
+            <PageNavigation
+              currentPage="kanban"
+              hasSelectedEvent={!!selectedEvent}
+              selectedIncidentId={selectedOperationId}
+            />
+          </div>
         </div>
       )}
     </header>
