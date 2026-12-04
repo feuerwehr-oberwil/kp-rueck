@@ -244,10 +244,13 @@ Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs
 it, so an external monitor (healthchecks.io or any cron monitor) alerts when the pings *stop*.
-That covers the failure an uptime probe of `/health` misses – a container stopped with nothing
-replacing it, or a wedged event loop. Point it at a check with a 1 min period and a few minutes
+A ping means «the board works», not only «the process runs»: before each one the backend asks
+its database the `SELECT 1` of `/health`, with 3 s to answer, and sends nothing when that fails
+(one line in the log, another when the database is back). So the pings stop for a container
+that was stopped with nothing replacing it, for a wedged event loop, and for a backend whose
+Postgres is down or does not answer. Point it at a check with a 1 min period and a few minutes
 of grace. Empty = no job; a failed ping is logged and swallowed, so a monitoring outage can
-never take the board down with it. Same variable and cadence in KP Front.
+never take the board down with it. Same variable, cadence and rule in KP Front.
 
 ### Frontend
 

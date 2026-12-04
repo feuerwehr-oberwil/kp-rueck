@@ -8,21 +8,33 @@ and the first thing that noticed was a person opening the app 25 minutes later.
 The check is deliberately *outward*: a watchdog living inside the thing it watches dies with
 it, which is exactly what makes the silence meaningful here. Absence of a ping is the signal.
 
-Fail-open in every direction. No URL configured → the job is never scheduled. A failed ping is
+A ping says «the board works», not «the process lives»: it goes out only when the database
+answers the check `GET /health` runs. A live process on a dead Postgres serves no board, so its
+pings stop too and the monitor alerts.
+
+Fail-open towards the monitor. No URL configured → the job is never scheduled. A failed ping is
 logged and swallowed: a monitoring outage must never disturb an operational deployment, and a
 station whose board stops working because healthchecks.io is down would be a worse bug than
 the one this exists to catch.
 
-Mirrors kp-front's `scheduler.py::_heartbeat` — same env var name, same 60 s cadence — so the
-two deployments can be configured and reasoned about identically.
+Mirrors kp-front's `scheduler.py::_heartbeat` — same env var name, same 60 s cadence, the ping
+withheld when the data layer fails — so the two deployments can be configured and reasoned
+about identically.
 """
+
+import asyncio
+from collections.abc import Callable
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
+from app.database import async_session_maker
 from app.logging_config import get_logger
+from app.utils.failure_latch import FailureLatch
 
 logger = get_logger(__name__)
 
@@ -30,11 +42,38 @@ logger = get_logger(__name__)
 #: container surfaces in roughly the time it takes to walk to the tablet and find it dead.
 PING_INTERVAL_SECONDS = 60
 
+#: How long the database has to answer. Short on purpose: a Postgres that hangs and a pool with
+#: no free connection are «down» for the operator too, and the pool alone would wait 30 s.
+DB_CHECK_TIMEOUT_SECONDS = 3.0
 
-async def ping() -> bool:
-    """GET the configured ping URL. Returns whether it landed. Never raises."""
+_database_failures = FailureLatch(logger, "Heartbeat withheld: database check")
+
+
+async def _database_answers(session_maker: Callable[[], AsyncSession]) -> bool:
+    """The check of `GET /health` (api/health.py) – `SELECT 1` through the app's pool – bounded
+    by `DB_CHECK_TIMEOUT_SECONDS`. A failure is logged once until the database answers again."""
+    try:
+        async with asyncio.timeout(DB_CHECK_TIMEOUT_SECONDS):
+            async with session_maker() as db:
+                await db.execute(text("SELECT 1"))
+    except Exception as exc:
+        _database_failures.failed(exc)
+        return False
+    _database_failures.ok()
+    return True
+
+
+async def ping(session_maker: async_sessionmaker[AsyncSession] | None = None) -> bool:
+    """One tick: GET the configured ping URL if the database answers. Returns whether the ping
+    landed. Never raises.
+
+    `session_maker` is for tests; the job uses the app's own.
+    """
     if not settings.healthcheck_ping_url:
         return False
+    if not await _database_answers(async_session_maker if session_maker is None else session_maker):
+        return False
+    # The session is closed again here: a monitor that answers slowly holds no pooled connection.
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             await client.get(settings.healthcheck_ping_url)
