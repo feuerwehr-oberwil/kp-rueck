@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { DisplayIncidentCard } from '@/components/display/incident-card'
 import { makeOperation } from '@/test-utils/operation-fixtures'
 
-/** A keyboard reaches an open-able wall card: its address is a button (hunt 2026-11-24). */
+/** A keyboard reaches an open-able wall card: its address is a button. */
 const operation = makeOperation({
   id: 'op-2',
   location: 'Mühlemattstrasse 12, 4104 Oberwil',
@@ -32,10 +32,11 @@ describe('DisplayIncidentCard — keyboard', () => {
   })
 
   // A button is one box on its line: beside a number outside it, an address that wraps
-  // starts on the line below and the number stands alone.
-  it('keeps the number inside the button, so a wrapping address starts beside it', () => {
+  // starts on the line below and the number stands alone. So the number is part of the
+  // button's text, and a space parts it from the address: a browser reads the button's name
+  // from that text.
+  it('keeps the number inside the button, a space before the address', () => {
     renderWithIntl(<DisplayIncidentCard operation={{ ...operation, number: 7 }} onClick={vi.fn()} />)
-    const title = screen.getByRole('button', { name: /Mühlemattstrasse 12/ })
-    expect(within(title).getByText('7')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Mühlemattstrasse 12/ })).toHaveTextContent('7 Mühlemattstrasse 12')
   })
 })

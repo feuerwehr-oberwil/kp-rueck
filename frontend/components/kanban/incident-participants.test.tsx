@@ -57,6 +57,6 @@ describe('IncidentParticipants', () => {
     renderWithIntl(<IncidentParticipants incidentId="a" />)
 
     const row = (await screen.findByText('Keller')).closest('li')
-    expect(row?.querySelector('svg.lucide-binoculars')).not.toBeNull()
+    expect(row?.querySelector('svg.lucide-binoculars')).toBeInTheDocument()
   })
 })

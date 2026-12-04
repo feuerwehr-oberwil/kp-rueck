@@ -255,11 +255,13 @@ export function DisplayIncidentCard({
     : ""
 
   // The card's title: the number the radio says, then the address, as one run of text.
-  // `<wbr>`: a narrow card may break after the number rather than inside the street name.
+  // The space between them is real: a screen reader says «7 Talstrasse 11», and a narrow card
+  // may break there rather than inside the street name. It has no width – the number's margin
+  // is the gap.
   const title = (
     <>
       <IncidentNumber number={operation.number} className="mr-1.5 text-[0.8rem]" />
-      <wbr />
+      <span className="text-[0px]">{" "}</span>
       {getIncidentLocationLabel(operation)}
     </>
   )

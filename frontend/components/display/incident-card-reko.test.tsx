@@ -15,7 +15,7 @@ describe('the wall card’s Reko person', () => {
     const { container } = renderWithIntl(<DisplayIncidentCard operation={operation} />)
 
     const row = screen.getByText('Keller Marco').closest('div.flex.items-start')
-    expect(row?.querySelector(':scope > svg.lucide-binoculars')).not.toBeNull()
+    expect(row?.querySelector(':scope > svg.lucide-binoculars')).toBeInTheDocument()
     expect(container.querySelector('svg.lucide-search')).toBeNull()
   })
 })

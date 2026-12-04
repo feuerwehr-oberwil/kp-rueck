@@ -7,7 +7,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
  * card's address is a button, and a button's box starts 1px above its text – two
  * tops for one line. Text of two sizes on one line starts at two heights too, so
  * a box opens a new line only when it starts below the middle of the line's
- * first box.
+ * first box. A box with no height is no line: the space after a card's number
+ * has no size.
  */
 function textLineCount(heading: Locator) {
   return heading.evaluate(element => {
@@ -22,7 +23,7 @@ function textLineCount(heading: Locator) {
     let lines = 0
     let lineMiddle = -Infinity
     for (const box of boxes) {
-      if (box.top < lineMiddle) continue
+      if (box.height === 0 || box.top < lineMiddle) continue
       lines += 1
       lineMiddle = box.top + box.height / 2
     }
