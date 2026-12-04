@@ -20,6 +20,7 @@ import { RESOURCE_STATE_BADGE_CLASSES } from "@/lib/resource-status"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { usePersonMatcher } from "@/lib/hooks/use-person-matcher"
 import { cn } from "@/lib/utils"
+import { formatDistance } from "@/lib/utils/route-geo"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 import { ShellLoader, LoadingStatus } from "@/components/ui/shell-loader"
@@ -150,13 +151,6 @@ export function MarkRekoRow({ onClick }: { onClick: () => void }) {
       <span>{t("markExisting")}</span>
     </button>
   )
-}
-
-/** "≈ 400 m" below ~1 km, "≈ 1,2 km" above — rounded so it reads as an
- *  estimate, not a measurement (it's straight-line, not driving distance). */
-function formatDistance(meters: number): string {
-  if (meters < 950) return `${Math.max(50, Math.round(meters / 50) * 50)} m`
-  return `${(meters / 1000).toFixed(1).replace(".", ",")} km`
 }
 
 interface AssignRekoDialogProps {

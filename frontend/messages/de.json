@@ -1154,6 +1154,7 @@
       "legendOtherRoute": "farbig = schon in einem anderen Auftrag (wird verschoben)",
       "legendUnassigned": "grau = in keinem Auftrag",
       "hiddenCount": "{count} ausgeblendet",
+      "nearestFirst": "Nächste zuerst · Luftlinie ab {stop}",
       "moveConfirm": "{count, plural, one {Dieser Einsatz gehört schon zu einem anderen Auftrag und wird} other {Diese # Einsätze gehören schon zu anderen Aufträgen und werden}} in Auftrag «{to}» verschoben: {names}. Das lässt sich nicht rückgängig machen.",
       "showCompleted": "Abgeschlossene"
     },
@@ -2834,6 +2835,7 @@
       "attendeesPresent": "{count, plural, one {# Person noch anwesend} other {# Personen noch anwesend}}",
       "attendeesDetail": "nie ausgecheckt – zählen sonst weiter als anwesend",
       "autoCheckout": "Alle Anwesenden beim Archivieren automatisch auschecken (gegangen = Ereignisende)",
+      "checkoutStays": "«Wiederherstellen» macht das Auschecken nicht rückgängig.",
       "showOnBoard": "Auf dem Board zeigen",
       "moreItems": "+{count} weitere",
       "confirmAnyway": "Trotzdem archivieren",

@@ -48,8 +48,10 @@ type ConfirmDialogProps = ConfirmDialogClosing & {
   cancelText?: string
   /** `destructive` tints the confirm button red – for what cannot be taken back: delete,
    *  purge, revoke, rotate. A reversible answer (archive, release, deactivate, remove a
-   *  driver or a function) stays ink: red means danger, not «this changes something». */
-  variant?: 'default' | 'destructive'
+   *  driver or a function) stays ink: red means danger, not «this changes something».
+   *  `outline` draws it as quiet as Abbrechen – for a «yes» the dialog itself warns of
+   *  (archiving with Einsätze still open); use it with `initialFocus="cancel"`. */
+  variant?: 'default' | 'destructive' | 'outline'
   /** Which answer holds the focus when the dialog opens – so Enter gives that answer.
    *  Default: the main answer (the operator came here to do it, KP Front's ConfirmCard);
    *  `destructive` defaults to Abbrechen, so an Enter pressed to «get it away» never

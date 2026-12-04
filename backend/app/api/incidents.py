@@ -691,6 +691,10 @@ async def set_field_report(
         # Editing only the note of an open pickup. The waiting time is the
         # operationally decisive fact at 02:00, so `pickup_requested_at` stays.
         await feld_crud.record_pickup(db, incident, actor=actor, needed=True, note=payload.pickup_note, request=request)
+    elif payload.pickup_requested_at is not None:
+        # Only the time of the open Abholung (the detail's time field). It comes alone: a note
+        # sent with it would be that board's copy, maybe older than another operator's edit.
+        await feld_crud.correct_pickup_time(db, incident, actor=actor, at=payload.pickup_requested_at, request=request)
 
     return schemas.FieldReportState(**await feld_crud.field_report_state(db, incident))
 

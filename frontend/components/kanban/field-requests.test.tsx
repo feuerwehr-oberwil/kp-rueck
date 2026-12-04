@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { makeOperation } from '@/test-utils/operation-fixtures'
 import type { ApiFieldRequest } from '@/lib/api/types'
-import { FieldRequestCardRows, FieldRequestItem } from './field-requests'
+
+// Only the detail's list reads the server and the board: the rows and the item take props.
+vi.mock('@/lib/api-client', () => ({ apiClient: { getFieldRequests: vi.fn(async () => []) } }))
+vi.mock('@/lib/hooks/use-field-requests', () => ({
+  useFieldRequestActions: () => ({ setStatus: vi.fn(), markSeen: vi.fn(), canMarkSeen: false, busyId: null }),
+}))
+
+import { apiClient } from '@/lib/api-client'
+import { FieldRequestCardRows, FieldRequestItem, FieldRequestList } from './field-requests'
 
 function request(overrides: Partial<ApiFieldRequest> = {}): ApiFieldRequest {
   return {
@@ -164,5 +173,17 @@ describe('«Gesehen» (R13 review)', () => {
     )
     expect(screen.getByRole('button', { name: 'Gesehen' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Erledigt' })).not.toBeInTheDocument()
+  })
+})
+
+describe('FieldRequestList', () => {
+  it('loads again when the KP corrects the time of the open Abholung', async () => {
+    const withPickupAt = (createdAt: string) =>
+      makeOperation({ id: 'inc-1', fieldRequests: [request({ kind: 'pickup', created_at: createdAt })] })
+    const { rerender } = renderWithIntl(<FieldRequestList operation={withPickupAt('2026-10-08T20:00:00Z')} canEdit />)
+    await waitFor(() => expect(apiClient.getFieldRequests).toHaveBeenCalledTimes(1))
+
+    rerender(<FieldRequestList operation={withPickupAt('2026-10-08T19:55:00Z')} canEdit />)
+    await waitFor(() => expect(apiClient.getFieldRequests).toHaveBeenCalledTimes(2))
   })
 })
