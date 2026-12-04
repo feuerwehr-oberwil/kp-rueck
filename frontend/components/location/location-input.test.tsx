@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { act, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 
@@ -52,6 +52,30 @@ describe("LocationInput", () => {
     await user.clear(field)
     await user.type(field, "Hinter dem Schulhaus{Enter}")
 
+    expect(onAddressChange).toHaveBeenCalledWith("Hinter dem Schulhaus")
+  })
+
+  // Enter that confirms an IME candidate ends the composition. It is not «take this address».
+  it("leaves an Enter that confirms an IME candidate to the text entry", async () => {
+    const onAddressChange = vi.fn()
+    const user = userEvent.setup()
+
+    renderWithIntl(
+      <LocationInput
+        address=""
+        latitude={null}
+        longitude={null}
+        onAddressChange={onAddressChange}
+        onCoordinatesChange={vi.fn()}
+      />,
+    )
+
+    const field = screen.getByRole("combobox")
+    await user.type(field, "Hinter dem Schulhaus")
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true })
+    expect(onAddressChange).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(field, { key: "Enter" })
     expect(onAddressChange).toHaveBeenCalledWith("Hinter dem Schulhaus")
   })
 

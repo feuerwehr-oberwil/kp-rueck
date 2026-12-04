@@ -348,6 +348,8 @@ export function LocationInput({
       return
     }
     if (event.key === "Enter") {
+      // An Enter that confirms an IME candidate belongs to the text entry, not to the address.
+      if (event.nativeEvent.isComposing) return
       // Inside a form, Enter must pick the address rather than submit it. With no row
       // highlighted it commits the typed text — never «the first hit», which for a street
       // the geocoder ranks nationwide was the same name 130 km away.
@@ -749,7 +751,12 @@ export function LocationInput({
                   >
                     <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
                     <div className="flex-1 min-w-0">
-                      <div className="truncate text-sm font-medium">{t('locationInput.useFreetext', { query: typedText })}</div>
+                      <div
+                        className="truncate text-sm font-medium"
+                        title={t('locationInput.useFreetext', { query: typedText })}
+                      >
+                        {t('locationInput.useFreetext', { query: typedText })}
+                      </div>
                       {/* «ohne Koordinaten» only where it is true: a pin that outlives this
                           text (`pinOutlives`) stays. */}
                       {!pinOutlives(typedText) && (
