@@ -24,9 +24,12 @@ import pytest_asyncio
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.config import settings as app_settings
 from app.crud import events as events_crud
 from app.crud.locking import lock_events_for_delete
+from app.demo_scope import INCIDENTS_PER_EVENT
 from app.models import AuditLog, Event, Incident
+from app.utils.error_codes import DomainError, ErrorCode
 
 # The lock wait / task completion below is polled, never slept on, but a hung test must still
 # fail rather than hang the suite.
@@ -248,3 +251,35 @@ async def test_the_locks_of_a_delete_never_wait_for_an_ereignis_in_use(
 
         assert await lock_events_for_delete(reclaim, [event_id]) is True
         await reclaim.rollback()
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_two_creates_of_the_last_einsatz_of_a_demo_ereignis_do_not_both_pass(
+    sessions: async_sessionmaker[AsyncSession],
+    make_event: Callable[..., Coroutine[Any, Any, UUID]],
+    test_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The demo's cap of Einsätze per Ereignis (`demo_scope`) counts under the numbering lock:
+    the second create waits for the first one's commit and is refused.
+
+    Without the lock both count the same rows, and the Ereignis ends one past the cap.
+    """
+    event_id = await make_event(archived=False, incident_titles=("Keller",) * (INCIDENTS_PER_EVENT - 1))
+    monkeypatch.setattr(app_settings, "demo_mode", True)
+
+    async def create(session: AsyncSession) -> None:
+        session.add(Incident(event_id=event_id, title="Neu", type="elementarereignis", priority="low"))
+        await session.flush()
+
+    async with sessions() as first, sessions() as second:
+        await create(first)
+        late = asyncio.create_task(create(second))
+        await asyncio.wait_for(_wait_until_blocked_or_done(test_engine, late), timeout=TIMEOUT_SECONDS)
+        await first.commit()
+
+        with pytest.raises(DomainError) as refused:
+            await asyncio.wait_for(late, timeout=TIMEOUT_SECONDS)
+        assert refused.value.code == ErrorCode.DEMO_INCIDENT_LIMIT
+        await second.rollback()

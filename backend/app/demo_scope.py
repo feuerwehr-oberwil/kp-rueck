@@ -184,12 +184,20 @@ def _keep_to_own_events(session: Session, login: str) -> None:
 
 
 def _refuse_past_incident_cap(session: Session) -> None:
-    """403 when the new Einsätze of this flush take their Ereignis past `INCIDENTS_PER_EVENT`."""
+    """403 when the new Einsätze of this flush take their Ereignis past `INCIDENTS_PER_EVENT`.
+
+    It counts under the lock that the numbering trigger takes for the insert anyway
+    (`models.INCIDENT_NUMBER_TRIGGER_SQL`): of two creates of the last free Einsatz, the second
+    waits for the first one's commit and then counts its row.
+    """
     adding = Counter(row.event_id for row in session.new if isinstance(row, Incident))
-    for event_id, count in adding.items():
-        held = select(func.count(Incident.id)).where(Incident.event_id == event_id).execution_options(**UNSCOPED)
-        with session.no_autoflush:
-            if (session.scalar(held) or 0) + count > INCIDENTS_PER_EVENT:
+    with session.no_autoflush:
+        for event_id in sorted(adding, key=str):
+            session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"incident_number:{event_id}"}
+            )
+            held = select(func.count(Incident.id)).where(Incident.event_id == event_id).execution_options(**UNSCOPED)
+            if (session.scalar(held) or 0) + adding[event_id] > INCIDENTS_PER_EVENT:
                 raise DomainError(
                     ErrorCode.DEMO_INCIDENT_LIMIT,
                     f"Demo-Modus: Maximale Anzahl Einsätze ({INCIDENTS_PER_EVENT}) erreicht. "
