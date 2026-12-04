@@ -13,7 +13,9 @@ import pytest_asyncio
 from fastapi import HTTPException, UploadFile
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
+from sqlalchemy.event import listen, remove
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import ORMExecuteState, Session
 
 from app import demo_activity
 from app.api import health
@@ -551,6 +553,41 @@ class TestDemoSlotReclaim:
         monkeypatch.setattr(health, "lock_events_for_delete", in_use_while_the_others_connect)
 
         response = await editor_client.post("/api/demo/sandbox")
+
+        assert response.status_code == 503
+        owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
+        assert owned == DEMO_SANDBOX_MAX
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_board_that_connects_while_the_einsaetze_of_its_visit_are_read_keeps_its_lage(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """«Away» is asked as the last thing before the delete: after all that the delete reads."""
+        events = await self._full_of_old_visits(db_session)
+        boards = {
+            f"board-{i}": SocketIdentity(uuid4(), f"jti-{i}", f"jti-{i}", time.time() + 60, str(event.demo_session))
+            for i, event in enumerate(events)
+        }
+
+        really_lock = health.lock_events_for_delete
+        held: list[bool] = []
+
+        async def lock(db: AsyncSession, event_ids: list[UUID]) -> bool:
+            held.append(await really_lock(db, event_ids))
+            return held[-1]
+
+        def the_boards_connect_at_the_read(state: ORMExecuteState) -> None:
+            statement = str(state.statement)
+            if held and statement.startswith("SELECT incidents.id") and "FOR UPDATE" not in statement:
+                monkeypatch.setattr(ws_manager, "session_identities", boards)
+
+        monkeypatch.setattr(health, "lock_events_for_delete", lock)
+        listen(Session, "do_orm_execute", the_boards_connect_at_the_read)
+        try:
+            response = await editor_client.post("/api/demo/sandbox")
+        finally:
+            remove(Session, "do_orm_execute", the_boards_connect_at_the_read)
 
         assert response.status_code == 503
         owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))

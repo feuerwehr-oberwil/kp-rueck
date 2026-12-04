@@ -296,17 +296,21 @@ async def _make_room(db: AsyncSession) -> None:
     Call it after the seed of the new Demo-Lage, as the last thing before the commit. The seed
     key-shares the roster rows it assigns, and resource rows come before Ereignis rows
     (crud/locking.py): under the rows of a visit this request must only delete. It also
-    judges «away» as late as it can. Somebody who comes back between this and the commit is
-    as late as somebody who comes back after it.
+    judges «away» as late as it can: once more for each visit, as the last thing before its
+    delete. Somebody who comes back between that question and the commit is as late as somebody
+    who comes back after it – both find their Lage gone.
     """
     freed: list[uuid.UUID] = []
     for login, event_ids in await _visits_away(db):
         with unscoped(db):
-            # Asked again under their rows: a board may have connected while another visit was tried.
-            if not await lock_events_for_delete(db, event_ids) or visitor_here(login, *event_ids):
+            if not await lock_events_for_delete(db, event_ids):
                 continue
-            freed += (await db.scalars(select(Incident.id).where(Incident.event_id.in_(event_ids)))).all()
+            incident_ids = (await db.scalars(select(Incident.id).where(Incident.event_id.in_(event_ids)))).all()
+            # Asked again, with nothing left to read before the delete: a board may have connected.
+            if visitor_here(login, *event_ids):
+                continue
             await events_crud.purge_events(db, event_ids)
+        freed += incident_ids
         logger.info("Demo at its cap: freed %d Ereignisse of a visitor who is away", len(event_ids))
         if await _owned(db) <= DEMO_SANDBOX_MAX:
             break
