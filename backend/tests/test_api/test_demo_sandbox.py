@@ -402,6 +402,7 @@ class TestDemoSlotReclaim:
     @pytest.fixture(autouse=True)
     def nobody_seen_yet(self, monkeypatch):
         monkeypatch.setattr(demo_activity, "_last_seen", {})
+        monkeypatch.setattr(demo_activity, "_began", {})
 
     @pytest.fixture
     def after(self, monkeypatch) -> Callable[[int], None]:
@@ -415,10 +416,11 @@ class TestDemoSlotReclaim:
 
     @staticmethod
     async def _full_of_old_visits(db_session: AsyncSession) -> list[Event]:
-        """The demo at its cap: one Ereignis per login, all left hours ago, the first the longest.
+        """The demo at its cap: one Ereignis per login, all left hours ago. Their visits began
+        in this order.
 
-        The last one is a Demo-Lage, which the seed dates 185 minutes back: by `created_at`
-        it would be the oldest.
+        Nothing else says so. The first one changed last. The last one is a Demo-Lage, which
+        the seed dates 185 minutes back: by `created_at` it would be the oldest.
         """
         left = datetime.now(UTC) - timedelta(hours=3)
         events = [
@@ -428,11 +430,12 @@ class TestDemoSlotReclaim:
                 training_flag=True,
                 demo_session=f"visitor-{i}",
                 created_at=left + timedelta(minutes=i),
-                last_activity_at=left + timedelta(minutes=i),
+                last_activity_at=left + timedelta(minutes=DEMO_SANDBOX_MAX - i),
             )
             for i in range(DEMO_SANDBOX_MAX)
         ]
         events[-1].created_at -= timedelta(minutes=185)
+        demo_activity._began.update({f"visitor-{i}": left + timedelta(minutes=i) for i in range(DEMO_SANDBOX_MAX)})
         db_session.add_all(events)
         await db_session.commit()
         return events
@@ -463,6 +466,26 @@ class TestDemoSlotReclaim:
         assert await db_session.scalar(select(func.count(Personnel.id)).where(Personnel.id == guest.id)) == 0
         assert await db_session.scalar(select(func.count(PrintJob.id)).where(PrintJob.id == job.id)) == 0
         assert not photo.parent.exists()
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("door", ["sandbox", "neues_ereignis"])
+    async def test_a_visit_begins_with_the_first_ereignis_of_its_login(
+        self, door: str, editor_client: AsyncClient, demo_mode, shared_resources
+    ):
+        """Whichever door makes it. The later Ereignisse of the login do not move the start."""
+
+        async def make() -> None:
+            if door == "sandbox":
+                response = await editor_client.post("/api/demo/sandbox")
+            else:
+                response = await editor_client.post("/api/events/", json={"name": "Eigenes"})
+            assert response.is_success, response.text
+
+        await make()
+        ((login, start),) = demo_activity._began.items()
+        await make()
+        assert demo_activity._began == {login: start}
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -512,7 +535,7 @@ class TestDemoSlotReclaim:
         self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
     ):
         """«Away» is asked again under the rows of each visit, not once for all of them."""
-        longest_gone, *others = await self._full_of_old_visits(db_session)
+        oldest, *others = await self._full_of_old_visits(db_session)
         boards = {
             f"board-{i}": SocketIdentity(uuid4(), f"jti-{i}", f"jti-{i}", time.time() + 60, str(event.demo_session))
             for i, event in enumerate(others)
@@ -520,7 +543,7 @@ class TestDemoSlotReclaim:
         really_lock = health.lock_events_for_delete
 
         async def in_use_while_the_others_connect(db: AsyncSession, event_ids: list[UUID]) -> bool:
-            if list(event_ids) != [longest_gone.id]:
+            if list(event_ids) != [oldest.id]:
                 return await really_lock(db, event_ids)
             monkeypatch.setattr(ws_manager, "session_identities", boards)
             return False

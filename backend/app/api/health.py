@@ -20,7 +20,7 @@ from ..config import settings
 from ..crud import events as events_crud
 from ..crud.locking import lock_events_for_delete
 from ..database import after_commit, audit_engine, engine, get_db
-from ..demo_activity import away_since, visitor_here
+from ..demo_activity import away_since, began, visitor_here
 from ..demo_scope import refuse_past_login_cap, unscoped
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
@@ -264,25 +264,24 @@ async def _owned(db: AsyncSession) -> int:
 
 
 async def _visits_away(db: AsyncSession) -> list[tuple[str, Sequence[uuid.UUID]]]:
-    """Each visitor who is away – their login and their Ereignisse –, the one who has been gone
-    the longest first.
+    """Each visitor who is away – their login and their Ereignisse –, the oldest visit first.
 
     A visitor is away when no board of theirs is connected, nothing was seen of them for
     `AWAY_GRACE` – no request of their login, none through a link of their Ereignisse
-    (app/demo_activity.py) – and none of their Ereignisse changed in that time. The last change
-    orders them: `created_at` does not say who came first, the seed dates a Demo-Lage hours back.
+    (app/demo_activity.py) – and none of their Ereignisse changed in that time. The oldest
+    visit is the one that began first (`demo_activity.began`): `created_at` does not say that,
+    the seed dates a Demo-Lage hours back.
     """
-    last_change = func.max(Event.last_activity_at)
     quiet = (
         select(Event.demo_session, func.array_agg(Event.id))
         .where(Event.demo_session.is_not(None))
         .group_by(Event.demo_session)
-        .having(last_change <= away_since())
-        .order_by(last_change)
+        .having(func.max(Event.last_activity_at) <= away_since())
     )
     with unscoped(db):
         visits = (await db.execute(quiet)).tuples().all()
-    return [(login, events) for login, events in visits if login is not None and not visitor_here(login, *events)]
+    away = [(login, events) for login, events in visits if login is not None and not visitor_here(login, *events)]
+    return sorted(away, key=lambda visit: began(visit[0]))
 
 
 async def _make_room(db: AsyncSession) -> None:

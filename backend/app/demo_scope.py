@@ -39,7 +39,7 @@ from sqlalchemy.sql.base import ExecutableOption
 
 from .config import settings
 from .database import Base, async_session_maker
-from .demo_activity import visitor_seen
+from .demo_activity import visit_began, visitor_seen
 from .models import Event, Incident, IncidentGroup, Personnel, RekoReport
 from .utils.error_codes import DomainError, ErrorCode
 from .utils.errors import ErrorMessages
@@ -164,10 +164,12 @@ def _guard_writes(session: Session, _flush: UOWTransaction, _instances: object) 
 
 
 def _keep_to_own_events(session: Session, login: str) -> None:
-    """A new Ereignis becomes the login's; a row that points into a foreign one is not found."""
+    """A new Ereignis becomes the login's, and the first one starts its visit
+    (app/demo_activity.py); a row that points into a foreign one is not found."""
     for row in session.new:
         if isinstance(row, Event) and row.demo_session is None:
             row.demo_session = login
+            visit_began(login)
     # A row created in this same flush is the login's own (its owners are checked here too).
     pending = {(type(row), row.id) for row in session.new if isinstance(row, _OWNER_MODELS)}
     for row in (*session.new, *session.dirty):

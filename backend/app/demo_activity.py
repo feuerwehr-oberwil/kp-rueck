@@ -17,7 +17,8 @@ It also knows which visitor is here (`visitor_here`): at the demo's cap of Ereig
 visitor gets the room of one who is away (api/health.py). A visitor is here while a board of
 theirs is connected, and for `AWAY_GRACE` after their last request or their board closing –
 somebody who comes back in that time keeps their Demo-Lage. A phone on /feld and a share link
-have no login: there the Ereignis they open is the sign of its visitor.
+have no login: there the Ereignis they open is the sign of its visitor. Of the visitors who
+are away, the one whose visit began first makes room (`began`).
 """
 
 import time
@@ -39,6 +40,14 @@ type Sign = str | uuid.UUID
 #: every boot resets the demo. It holds the signs of the last `AWAY_GRACE` only
 #: (`_forget_the_away`), so one it does not hold has been away for that long.
 _last_seen: dict[Sign, datetime] = {}
+
+#: How many visits `_began` holds.
+VISITS_KEPT = 1000
+
+#: Per login, when its visit began – with its first Ereignis –, the oldest first. In memory
+#: like `_last_seen`. It holds the newest `VISITS_KEPT`: a login it does not hold began
+#: before all of them.
+_began: dict[str, datetime] = {}
 
 
 def _now() -> datetime:
@@ -83,6 +92,21 @@ def visitor_seen(sign: Sign) -> None:
         _forget_the_away()
         _last_seen.pop(sign, None)
         _last_seen[sign] = _now()
+
+
+def visit_began(login: str) -> None:
+    """On the demo: this login makes an Ereignis (app/demo_scope.py). Its first one is the start
+    of its visit; the later ones change nothing."""
+    if settings.demo_mode and login not in _began:
+        _began[login] = _now()
+        if len(_began) > VISITS_KEPT:
+            del _began[next(iter(_began))]
+
+
+def began(login: str) -> datetime:
+    """When the visit of this login began. The earliest time there is for one `_began` no
+    longer holds."""
+    return _began.get(login, datetime.min.replace(tzinfo=UTC))
 
 
 def visitor_here(*signs: Sign) -> bool:

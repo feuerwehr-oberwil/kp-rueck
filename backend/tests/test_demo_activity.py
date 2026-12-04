@@ -7,7 +7,7 @@ all day, or stops the work a connected visitor is looking at.
 
 import asyncio
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -158,3 +158,20 @@ def test_the_signs_of_visitors_who_left_are_forgotten_by_the_next_sign(monkeypat
     at(1, "login-c")
 
     assert list(demo_activity._last_seen) == ["login-a", "login-c"]
+
+
+@pytest.mark.usefixtures("demo")
+def test_a_visit_begins_once_and_only_the_newest_visits_are_held(monkeypatch: pytest.MonkeyPatch):
+    """At the demo's cap the visit that began first makes room (api/health.py)."""
+    monkeypatch.setattr(demo_activity, "_began", {})
+    monkeypatch.setattr(demo_activity, "VISITS_KEPT", 2)
+    start = datetime.now(UTC)
+    minutes = iter(range(4))
+    monkeypatch.setattr(demo_activity, "_now", lambda: start + timedelta(minutes=next(minutes)))
+
+    for login in ("login-a", "login-b", "login-a", "login-c"):
+        demo_activity.visit_began(login)
+
+    # login-a is no longer held: it began before the ones that are.
+    assert demo_activity._began == {"login-b": start + timedelta(minutes=1), "login-c": start + timedelta(minutes=2)}
+    assert demo_activity.began("login-a") < demo_activity.began("login-b") < demo_activity.began("login-c")
