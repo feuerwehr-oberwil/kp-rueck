@@ -130,14 +130,23 @@ def _covers(typed: list[str], hit: _Hit) -> bool:
     return all(any(word.startswith(part) for word in hit.words) for part in typed)
 
 
+def _run(words: list[str]) -> str:
+    """The words as one string, so that spacing does not count («Haupt strasse 40 a») – but two
+    numbers stay two: «1 2» is not «12»."""
+    run = ""
+    for word in words:
+        run += (" " if run[-1:].isdigit() and word[:1].isdigit() else "") + word
+    return run
+
+
 def _names(typed: list[str], hit: _Hit) -> bool:
     """The typed text IS this address: street and house number equal (spacing aside), and
     whatever follows them – postcode, town, canton – belongs to the hit."""
     if not hit.numbered or not hit.locality:
         return False
-    street = "".join(_words(hit.head))
+    street = _run(_words(hit.head))
     return any(
-        "".join(typed[:count]) == street and hit.words.issuperset(typed[count:]) for count in range(1, len(typed) + 1)
+        _run(typed[:count]) == street and hit.words.issuperset(typed[count:]) for count in range(1, len(typed) + 1)
     )
 
 
@@ -475,7 +484,10 @@ def _swiss_hit(entry: object) -> _Hit | None:
         municipality = parts.plain.partition(" - ")[2]
         if parts.bold and municipality:
             head, locality = parts.bold, municipality
-    words = frozenset(_words(f"{parts.text} {_label(attrs.get('detail'))}"))
+    # `detail` adds the municipality and the canton in words. Its numbers are not the address's:
+    # beside the label's own it holds the municipality's BFS number, which reads like a postcode.
+    named_in_detail = [word for word in _words(_label(attrs.get("detail"))) if not word.isdigit()]
+    words = frozenset(_words(parts.text) + named_in_detail)
     return _Hit(head, locality, numbered, parts.text, words, lat, lon)
 
 

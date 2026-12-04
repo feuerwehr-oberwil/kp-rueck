@@ -420,7 +420,9 @@ RECORDED = json.loads((Path(__file__).parent / "geocoding_recorded.json").read_t
 @pytest.fixture
 async def recorded_search(editor_client, db_session, provider, monkeypatch):
     """Search a station in Oberwil BL (Magazin and home city set) against swisstopo's recorded
-    answers. Answers the suggestions and which calls the search made – no test calls swisstopo."""
+    answers. Answers the suggestions and which calls the search made – no test calls swisstopo.
+    `answers` stands in for the recording of the typed text: what the box and the wide call
+    answer, a list of recorded rows or the error the call ends in."""
     instance, _, _ = provider
     db_session.add_all(
         [
@@ -432,12 +434,15 @@ async def recorded_search(editor_client, db_session, provider, monkeypatch):
     await db_session.commit()
     monkeypatch.setattr(geocoding, "DISPATCH_INTERVAL", timedelta(0))
 
-    async def search(typed: str) -> tuple[list[dict], list[str]]:
+    async def search(typed: str, answers: dict | None = None) -> tuple[list[dict], list[str]]:
         calls: list[str] = []
 
         async def fetch(url, parameters):
             calls.append("local" if "bbox" in parameters else "broad")
-            return {"results": [{"attrs": attrs} for attrs in RECORDED[parameters["searchText"]][calls[-1]]]}
+            answer = (answers or RECORDED[parameters["searchText"]])[calls[-1]]
+            if isinstance(answer, Exception):
+                raise answer
+            return {"results": [{"attrs": attrs} for attrs in answer]}
 
         monkeypatch.setattr(instance, "_fetch", fetch)
         response = await editor_client.get("/api/geocoding/search", params={"q": typed})
@@ -486,6 +491,21 @@ async def test_the_one_typed_address_in_the_stations_area_is_exact(recorded_sear
 async def test_typed_text_that_is_no_address_of_the_area_is_never_exact(recorded_search, typed):
     """The nearest hit used to be pinned for any of these: a card in the wrong street or town."""
     hits, _ = await recorded_search(typed)
+    assert hits and not any(hit["exact"] for hit in hits)
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "Hauptstrasse 4 0",  # two numbers are not the house number 40
+        "Hauptstrasse 40 2771",  # 2771 is Oberwil's BFS number in the hit's `detail`, not a postcode
+    ],
+)
+async def test_text_that_only_resembles_the_address_is_not_exact(recorded_search, typed):
+    """Whatever the provider makes of such a text – here it answers with «Hauptstrasse 40» itself,
+    the one exact address of the area."""
+    hits, calls = await recorded_search(typed, {"local": RECORDED["Hauptstrasse 40"]["local"], "broad": []})
+    assert calls == ["local", "broad"]
     assert hits and not any(hit["exact"] for hit in hits)
 
 
