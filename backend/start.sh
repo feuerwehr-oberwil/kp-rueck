@@ -158,21 +158,31 @@ uv run alembic upgrade head
 # an empty demo database it would make the reset refuse (it finds a user and no marker).
 #
 # The app says whether this is the demo. It reads DEMO_MODE in any spelling and from a .env
-# file, so a second reading in this script could differ from it – and then the seed below would
-# run on a demo. Settings the app refuses give no answer: the seed below then stops the boot
-# with that error.
-if uv run python -c 'from app.config import settings; raise SystemExit(0 if settings.demo_mode else 1)' 2>/dev/null; then
-    echo "Demo: the boot reset seeds the data - no seed and no service accounts here"
-else
-    # Seed the database (will skip if already seeded)
-    echo "Seeding database..."
-    uv run python -m app.seeds
+# file, so a second reading in this script could differ from it. The answer is the exit
+# status: 10 the demo, 20 a station – two numbers no failure produces. Anything else (settings
+# the app refuses, a process that was killed) stops the boot: on a guess, the seed below could
+# run on a demo and mark its database as disposable.
+mode=0
+uv run python -c 'from app.config import settings; raise SystemExit(10 if settings.demo_mode else 20)' || mode=$?
+case "$mode" in
+    10)
+        echo "Demo: the boot reset seeds the data - no seed and no service accounts here"
+        ;;
+    20)
+        # Seed the database (will skip if already seeded)
+        echo "Seeding database..."
+        uv run python -m app.seeds
 
-    # Ensure shared accounts exist even on an already-seeded DB (no-op unless the
-    # corresponding env vars are set). Creates/rotates the read-only viewer login.
-    echo "Ensuring service accounts..."
-    uv run python -m app.ensure_accounts
-fi
+        # Ensure shared accounts exist even on an already-seeded DB (no-op unless the
+        # corresponding env vars are set). Creates/rotates the read-only viewer login.
+        echo "Ensuring service accounts..."
+        uv run python -m app.ensure_accounts
+        ;;
+    *)
+        echo "ERROR: the app did not say whether this is the demo (exit status $mode). Not started." >&2
+        exit 1
+        ;;
+esac
 
 # Start the application
 echo "Starting Uvicorn server on 0.0.0.0:${PORT:-8000}..."
