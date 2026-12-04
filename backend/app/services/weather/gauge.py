@@ -74,7 +74,10 @@ def station_query(station: str) -> str:
 
 
 def parse_reading(payload: dict[str, Any]) -> Reading | None:
-    """The first binding of a SPARQL JSON answer; None when the station is unknown."""
+    """The first binding of a SPARQL JSON answer; None when the station is unknown.
+
+    Raises ValueError for a time without an offset: compared with our aware clock it would
+    break the whole weather snapshot, so the poll records it as a failure instead."""
     bindings = payload.get("results", {}).get("bindings", [])
     if not bindings:
         return None
@@ -86,12 +89,15 @@ def parse_reading(payload: dict[str, Any]) -> Reading | None:
     if point:
         longitude, latitude = float(point.group(1)), float(point.group(2))
     time, level = row.get("time"), row.get("level")
+    measured_at = datetime.fromisoformat(time) if time else None
+    if measured_at is not None and measured_at.utcoffset() is None:
+        raise ValueError(f"gauge time without offset: {time!r}")
     return Reading(
         name=row.get("name", ""),
         water=row.get("water") or None,
         latitude=latitude,
         longitude=longitude,
-        measured_at=datetime.fromisoformat(time) if time else None,
+        measured_at=measured_at,
         level_m=float(level) if level else None,
     )
 

@@ -102,13 +102,14 @@ export function WarningOfferCard({
           </Button>
         </div>
 
-        {/* Today's two actions, quiet: the loudest button must not open a second Ereignis by hand. */}
+        {/* Today's two actions, quiet: the loudest button must not open a second Ereignis by hand.
+            They wait while the preparation runs – it ends by opening the board. */}
         <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="ghost" onClick={onCreateByHand}>
+          <Button variant="ghost" onClick={onCreateByHand} disabled={preparing}>
             <Plus className="size-4" />
             {t('createButton')}
           </Button>
-          <Button variant="ghost" onClick={onShowEvents}>
+          <Button variant="ghost" onClick={onShowEvents} disabled={preparing}>
             {t('viewButton')}
             <ChevronRight className="size-4" />
           </Button>

@@ -473,6 +473,18 @@ async def test_gauge_is_off_until_configured_and_forgets_a_replaced_station():
     assert service.snapshot(GAUGE_TIME)["gauge"] is None
 
 
+async def test_a_gauge_time_without_offset_is_a_failed_poll_not_a_broken_snapshot():
+    service = WeatherService()
+    async with _router({gauge.LINDAS_QUERY_URL: _gauge_answer(GAUGE_TIME, 267.345)}) as c:
+        await service.poll_gauge("2106", client=c, now=GAUGE_TIME)
+    async with _router({gauge.LINDAS_QUERY_URL: _gauge_answer(GAUGE_TIME.replace(tzinfo=None), 267.5)}) as c:
+        await service.poll_gauge("2106", client=c, now=GAUGE_TIME + timedelta(minutes=10))
+    # The whole snapshot (radar, warnings) still answers; the gauge keeps its last good reading.
+    snapshot = service.snapshot(GAUGE_TIME + timedelta(minutes=10))["gauge"]
+    assert snapshot["level_m"] == 267.345
+    assert snapshot["status"]["last_error"]
+
+
 def test_gauge_query_takes_only_a_station_number():
     assert "station/2106>" in gauge.station_query("2106")
     with pytest.raises(ValueError):
