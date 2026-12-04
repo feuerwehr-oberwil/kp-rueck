@@ -19,7 +19,7 @@ from ..auth.dependencies import CurrentAdmin, CurrentUser
 from ..config import settings
 from ..crud import events as events_crud
 from ..crud.locking import lock_events_for_delete
-from ..database import after_commit, audit_engine, engine, get_db
+from ..database import after_commit, after_rollback, audit_engine, engine, get_db
 from ..demo_activity import away_since, session_end, visitor_here
 from ..demo_scope import refuse_past_login_cap, unscoped
 from ..environment import blocked_domains, deployment_role, deployment_role_label
@@ -364,6 +364,9 @@ async def create_demo_sandbox(
     db.add(event)
     await db.flush()
     await seed_demo_event_content(db, event)
+    # The seed wrote photo files. They go again when this Lage does not commit – no room made.
+    seeded = (await db.scalars(select(Incident.id).where(Incident.event_id == event.id))).all()
+    after_rollback(db, photo_storage.delete_incident_photos, seeded)
     if full:
         await _make_room(db)
 

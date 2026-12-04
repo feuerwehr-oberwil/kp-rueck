@@ -626,6 +626,21 @@ class TestDemoSlotReclaim:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_a_lage_that_gets_no_room_leaves_no_photo_files(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """The seed writes its illustrations before the reclaim knows whether it makes room."""
+        await self._full_of_old_visits(db_session)
+        monkeypatch.setattr(health, "lock_events_for_delete", AsyncMock(return_value=False))
+
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+        # The request's own session rolls back on the refusal (`database.get_db`).
+        await db_session.rollback()
+
+        assert not list(photo_storage.photos_dir.iterdir())
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_a_visitor_who_comes_back_in_time_keeps_their_lage(
         self,
         editor_client: AsyncClient,
