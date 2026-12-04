@@ -28,6 +28,7 @@ import { AlarmInboxSheet } from '@/components/alarm-inbox/alarm-inbox-sheet'
 import { ErrorReporter } from '@/components/error-reporter'
 import { RuntimeBackendOrigin } from '@/components/runtime-backend-origin'
 import { publicBackendOrigin } from '@/lib/env'
+import { resolveClipsUrl } from '@/lib/help-clips'
 import { TopLoadingBar } from '@/components/ui/top-loading-bar'
 import { ViewportInsets } from '@/components/viewport-insets'
 import { ThemeColorSync } from '@/components/theme-color-sync'
@@ -125,6 +126,7 @@ export default async function RootLayout({
         <RuntimeBackendOrigin
           origin={publicBackendOrigin(process.env.API_URL)}
           cartoApiKey={process.env.CARTO_API_KEY?.trim() || null}
+          clipsUrl={resolveClipsUrl(process.env.CLIPS_URL)}
         />
         <TopLoadingBar />
         {/* --kb-inset / --vv-height on <html>: the on-screen keyboard, for the phone sheets. */}
