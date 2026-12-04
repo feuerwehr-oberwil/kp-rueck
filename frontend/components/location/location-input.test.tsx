@@ -19,8 +19,8 @@ import { LocationInput } from "@/components/location/location-input"
 
 describe("LocationInput", () => {
   // The review step of /alarm and /feld unmounts the field; back on the form it arrives with the
-  // text the operator committed. Looking that up again pinned an address taken «ohne Koordinaten».
-  it("never looks up an address the form arrives with, or one the host changes", () => {
+  // text the operator committed. A lookup there would pin an address taken «ohne Koordinaten».
+  it("never asks for the pin of an address the form arrives with, or of one the host changes", () => {
     const props = { latitude: null, longitude: null, onAddressChange: vi.fn(), onCoordinatesChange: vi.fn() }
     const { rerender } = renderWithIntl(<LocationInput {...props} address="Hauptstrasse 40" />)
     rerender(<LocationInput {...props} address="Nebenstrasse 2" />)

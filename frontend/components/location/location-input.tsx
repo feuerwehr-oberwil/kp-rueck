@@ -7,8 +7,9 @@
  * Where the coordinates come from: a hit picked in the list, the map, typed coordinates, «Hier» –
  * or, for text taken by Enter or by leaving the field, the server's one `exact` hit
  * (lib/geocoding.ts `geocodeAddress`). Any other typed text stays free text without coordinates;
- * the list always ends with the row that takes it that way. An address the form arrives with is
- * never looked up: it is what an operator committed, pinned or deliberately not.
+ * the list always ends with the row that takes it that way. No lookup pins an address the form
+ * arrives with: it is what an operator committed, pinned or deliberately not. The field still
+ * lists the hits for it when it takes the focus.
  *
  * «Hier» (`locateHere`): one GPS fix → reverse geocode → address + coordinates, said under the
  * field as «aus GPS · ±8 m». Phone or touch only, where the operator is standing at the place
