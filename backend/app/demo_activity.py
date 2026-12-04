@@ -43,8 +43,9 @@ _last_seen: dict[Sign, datetime] = {}
 
 #: Per login that made an Ereignis, when its session ends (`auth.security.SessionFamily`): a
 #: fact of the login that nothing changes. Every login lives equally long, so the one that
-#: ends first is the oldest. In memory like `_last_seen`. A login whose session has ended is
-#: dropped: it is older than all that live.
+#: ends first is the oldest – to the second, as the token says it: two logins of one second
+#: are equally old. In memory like `_last_seen`. A login whose session has ended is dropped:
+#: it is older than all that live.
 _session_end: dict[str, float] = {}
 
 
