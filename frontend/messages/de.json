@@ -921,6 +921,7 @@
       "sourceIncident": "Nur dieser Einsatz",
       "sourceIncidentHint": "Wird beim Abschluss freigegeben",
       "rekoLinksLabel": "Links",
+      "rekoDirectLinkValidity": "Wer den Direkt-Link öffnet, ist 72 h als {name} angemeldet. Zurückziehen: «Abmelden» in «Links & QR» – das meldet alle Geräte ab.",
       "rekoEventWideLabel": "Ereignisweit"
     },
     "sidePanel": {
@@ -3453,7 +3454,7 @@
     "rekoLinks": {
       "noRekoAssigned": "Keine Reko-Person zugewiesen",
       "directCopiedTitle": "Direkt-Link kopiert",
-      "directCopiedDescription": "Formular-Link für {name}",
+      "directCopiedDescription": "Für {name} · gilt 72 h",
       "copyFailed": "Nicht kopiert",
       "noEventSelected": "Kein Ereignis ausgewählt",
       "dashboardCopiedTitle": "Dashboard-Link kopiert",

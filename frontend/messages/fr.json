@@ -2338,6 +2338,7 @@
       "sourceIncident": "Uniquement cette intervention",
       "sourceIncidentHint": "Libéré à la clôture",
       "rekoLinksLabel": "Liens",
+      "rekoDirectLinkValidity": "Qui ouvre le lien direct est connecté 72 h en tant que {name}. Pour le retirer : « Déconnecter » dans « Liens & QR » – cela déconnecte tous les appareils.",
       "rekoEventWideLabel": "Tout l’événement"
     },
     "sidePanel": {
@@ -3259,7 +3260,7 @@
     "rekoLinks": {
       "noRekoAssigned": "Aucune personne de reconnaissance attribuée",
       "directCopiedTitle": "Lien direct copié",
-      "directCopiedDescription": "Lien du formulaire pour {name}",
+      "directCopiedDescription": "Pour {name} · valable 72 h",
       "copyFailed": "Non copié",
       "noEventSelected": "Aucun événement sélectionné",
       "dashboardCopiedTitle": "Lien du tableau copié",
