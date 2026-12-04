@@ -146,13 +146,15 @@ describe('wsClient reconnect behaviour', () => {
     wsClient.ensureConnected() // alive: nothing to do
     expect(io).toHaveBeenCalledTimes(1)
 
-    // Reaped while the tab slept, and socket.io gave up on it.
+    // The server was away for too long and socket.io gave up. Its socket still reads
+    // «active»: only the status says that nothing dials any more.
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     fakeSocket.connected = false
-    fakeSocket.active = false
+    for (let attempt = 0; attempt < 10; attempt++) fire('connect_error', new Error('offline'))
+    expect(wsClient.getStatus()).toBe('error')
     wsClient.ensureConnected()
     expect(io).toHaveBeenCalledTimes(2)
-    fakeSocket.active = true // the new socket is dialling
-    wsClient.ensureConnected() // a second wake meanwhile
+    wsClient.ensureConnected() // a second wake while the new socket dials
     expect(io).toHaveBeenCalledTimes(2)
 
     // Still exactly one consumer, so a single disconnect must close it.

@@ -148,16 +148,17 @@ class WebSocketClient {
         return
       }
       // A socket exists and its io manager is still actively connecting or
-      // auto-reconnecting — let it finish. Anything else (gave up after max
-      // attempts, or a server-initiated disconnect that socket.io does NOT
-      // retry) is dead weight: replace it. The old guard (`status !== 'error'`)
-      // kept permanently-dead sockets around forever, so no later connect()
-      // call could ever restore realtime updates.
-      if (this.socket.active) {
+      // auto-reconnecting — let it finish. Anything else is dead weight: replace it.
+      // That is a socket the server disconnected, which socket.io does NOT retry, and
+      // one socket.io gave up on after its max attempts. ⚠️ The second still reads
+      // `active` (socket.io: «subscribed to its manager», not «dialling»): only the
+      // 'error' status tells that nothing dials any more.
+      if (this.socket.active && this.status !== 'error') {
         return
       }
       this.socket.disconnect()
       this.socket = null
+      this.reconnectAttempts = 0
     }
 
     const wsUrl = getWsUrl()
@@ -234,8 +235,9 @@ class WebSocketClient {
    * Drop a dead socket and dial again, keeping the current consumer count.
    *
    * socket.io stops retrying after `maxReconnectAttempts`, which latches the
-   * status at 'error' with no way back. Used by the stale-data banner's
-   * "Neu verbinden" action so operators aren't left reloading the page.
+   * status at 'error' until something dials again: this, a tab wake or a new
+   * consumer. Used by the stale-data banner's "Neu verbinden" action so
+   * operators aren't left reloading the page.
    */
   reconnect() {
     if (this.socket) {
