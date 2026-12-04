@@ -758,8 +758,8 @@ et les formulaires mobiles (terrain, reko, check-in), ils n’existent volontair
 | `O` | Ouvrir/fermer les rapports |
 | `R` / `F5` | Actualiser |
 | `F` | État des véhicules |
-| `J` | Ouvrir/fermer le journal d’intervention |
-| `E` | Nouvelle entrée au journal (liée à la carte sélectionnée) |
+| `J` | Ouvrir/fermer le journal |
+| `E` | Nouvelle entrée du journal (liée à la carte sélectionnée) |
 | `⌘Z` / `Ctrl Z` | « Annuler » de la notification la plus récente encore affichée (partout, sauf en tapant dans un champ) |
 | `Z` | Ouvrir/fermer les indicateurs (situation, temps de réaction) |
 

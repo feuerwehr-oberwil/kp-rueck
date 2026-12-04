@@ -292,9 +292,9 @@ Vorher fragt die Karte nach und nennt, was mitkommt.
 - **Nummer:** die zusammengeführte Karte behält ihre Nummer (sie wird nicht neu vergeben) und kommt
   mit **Trennen** mit ihr zurück.
 
-Abgeschlossene Einsätze werden nie zusammengeführt, weder als Ziel noch als zweite Karte. Das
-Einsatztagebuch hält fest, was übernommen wurde («Übernommen von …»). Rückgängig machen:
-«Rückgängig» im Hinweis unten rechts oder **Trennen** im Verlauf des Einsatzes – alles geht dabei
+Abgeschlossene Einsätze werden nie zusammengeführt, weder als Ziel noch als zweite Karte. Der
+Verlauf hält fest, was übernommen wurde («Übernommen von …»). Rückgängig machen:
+«Rückgängig» im Hinweis unten rechts oder **Trennen** in der Chronik des Einsatzes – alles geht dabei
 zurück, ausser was seither von Hand geändert wurde. Trennen geht nicht mehr, wenn der verbleibende
 Einsatz abgeschlossen oder selbst zusammengeführt ist. Ein Reko-Link der zusammengeführten Karte
 funktioniert weiter und landet auf der verbleibenden Karte, ein Trupp auf `/feld` findet die
@@ -779,8 +779,8 @@ Handy-Formularen (Feld, Reko, Check-in) gibt es sie bewusst nicht.
 | `O` | Rapporte öffnen/schliessen |
 | `R` / `F5` | Aktualisieren |
 | `F` | Fahrzeugstatus |
-| `J` | Einsatztagebuch öffnen/schliessen |
-| `E` | Neuer Tagebuch-Eintrag (mit der ausgewählten Karte verknüpft) |
+| `J` | Verlauf öffnen/schliessen |
+| `E` | Neuer Eintrag im Verlauf (mit der ausgewählten Karte verknüpft) |
 | `⌘Z` / `Ctrl Z` | «Rückgängig» der neuesten Meldung, die noch steht (überall, ausser beim Tippen in einem Feld) |
 | `Z` | Kennzahlen (Lage, Reaktionszeiten) öffnen/schliessen |
 
