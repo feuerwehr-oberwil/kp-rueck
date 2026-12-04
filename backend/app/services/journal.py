@@ -637,6 +637,8 @@ def entry_out(entry: JournalEntry, incident_title: str | None, incident_deleted:
         created_at=entry.created_at,
         author_name=entry.author_name,
         corrects_id=entry.corrects_id,
+        due_at=entry.due_at,
+        resolves_id=entry.resolves_id,
     )
 
 

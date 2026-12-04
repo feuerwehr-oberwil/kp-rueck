@@ -1805,6 +1805,16 @@ class JournalEntry(Base):
     # Manual rows: the client's id for the line, so a retried POST after a lost answer
     # does not write it twice. Derived rows: NULL.
     client_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # A Pendenz (sweep 04.12.2026, block 27): a manual line with a time by which somebody must
+    # have done it. Only on the original line – a correction keeps the original's due time. It
+    # is open until a row with ``resolves_id`` pointing here is written («Erledigt»); the bell
+    # rings when it is due (`services/notification_service._sync_due_pendenzen`).
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The «Erledigt» row of a Pendenz: a new manual row – the log stays append-only – whose
+    # text is the Pendenz's wording at the tick. Unique: a Pendenz is done once.
+    resolves_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("journal_entries.id", ondelete="CASCADE"), nullable=True, unique=True
+    )
     # Derived rows: where the fact came from (`status:<transition id>` …). The boot-time
     # backfill writes only keys the log does not hold yet. Deliberately NOT unique, so a
     # journal hiccup can never fail a board write.
@@ -1821,6 +1831,12 @@ class JournalEntry(Base):
             name="valid_journal_kind",
         ),
         CheckConstraint("kind = 'manual' OR corrects_id IS NULL", name="journal_only_manual_corrects"),
+        # A due time and an «Erledigt» sit on an original manual line, never both on one row.
+        CheckConstraint(
+            "(due_at IS NULL AND resolves_id IS NULL)"
+            " OR (kind = 'manual' AND corrects_id IS NULL AND (due_at IS NULL OR resolves_id IS NULL))",
+            name="journal_pendenz_manual",
+        ),
         UniqueConstraint("event_id", "client_id", name="uq_journal_event_client_id"),
         Index("idx_journal_event_occurred", "event_id", "occurred_at"),
         Index("idx_journal_incident", "incident_id"),
@@ -2079,7 +2095,9 @@ class Notification(Base):
             # 15' before a checked-in person's planned «geht um» (`planned_until`).
             "'personnel_leaving', "
             # «Zu erledigen» (24.11.2026): GPS questions as bell to-dos, not popups.
-            "'gps_arrival', 'gps_release'"
+            "'gps_arrival', 'gps_release', "
+            # A Pendenz in the Verlauf is due (`JournalEntry.due_at`) and nobody ticked it yet.
+            "'journal_due'"
             ")",
             name="valid_notification_type",
         ),

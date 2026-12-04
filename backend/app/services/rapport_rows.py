@@ -117,6 +117,9 @@ LABELS: dict[str, str] = {
     "journal_ref_merged": "{ref} (zusammengeführt in «{target}»)",
     # A corrected manual line: newest wording, and the paper says it was corrected.
     "journal_corrected": "{text} (korrigiert {time}; ursprünglich: «{original}»)",
+    # A Pendenz (block 27): its due time after the line; ticked off by a row of its own.
+    "journal_due": "{text} (fällig {time})",
+    "journal_done": "Erledigt: {text}",
     # Resource overviews (field test 07.09.): who/what was where, first to
     # last, without opening every incident block. One row per assignment.
     "vehicle_overview_title": "Fahrzeug-Übersicht",

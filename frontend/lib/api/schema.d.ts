@@ -1356,6 +1356,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/{event_id}/journal/{entry_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick Off Pendenz
+         * @description «Erledigt» on a Pendenz, from the Verlauf or the bell: a new manual row with the
+         *     Pendenz's newest wording. A Pendenz is done once – a second tick (another board, a retry)
+         *     answers with the row the first one wrote. Its bell warning is dismissed with it.
+         */
+        post: operations["tick_off_pendenz_api_events__event_id__journal__entry_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firehub/webhook": {
         parameters: {
             query?: never;
@@ -9928,8 +9950,16 @@ export interface components {
             text: string;
         };
         /**
+         * JournalDoneCreate
+         * @description Tick a Pendenz off. The server writes the «Erledigt» row with the Pendenz's wording.
+         */
+        JournalDoneCreate: {
+            /** Client Id */
+            client_id: string;
+        };
+        /**
          * JournalEntryCreate
-         * @description A manual line. `client_id` makes a retried POST harmless.
+         * @description A manual line. `client_id` makes a retried POST harmless. `due_at` makes it a Pendenz.
          */
         JournalEntryCreate: {
             /** Client Id */
@@ -9938,6 +9968,8 @@ export interface components {
             text: string;
             /** Incident Id */
             incident_id?: string | null;
+            /** Due At */
+            due_at?: string | null;
         };
         /**
          * JournalEntryOut
@@ -9996,6 +10028,10 @@ export interface components {
             author_name: string | null;
             /** Corrects Id */
             corrects_id: string | null;
+            /** Due At */
+            due_at?: string | null;
+            /** Resolves Id */
+            resolves_id?: string | null;
         };
         /**
          * JournalPage
@@ -10731,7 +10767,7 @@ export interface components {
          *     ``/feld`` types (plan 25) went missing.
          * @enum {string}
          */
-        NotificationType: "time_overdue" | "no_personnel" | "no_materials" | "personnel_fatigue" | "missing_location" | "event_size_limit" | "reko_submitted" | "reko_arrived" | "training_emergency" | "vehicle_arrived" | "gps_arrival" | "gps_release" | "rapport_submitted" | "field_arrived" | "field_complete" | "field_message" | "field_pickup" | "field_report" | "feld_code_rotated" | "feld_code_budget_spent" | "personnel_leaving";
+        NotificationType: "time_overdue" | "no_personnel" | "no_materials" | "personnel_fatigue" | "missing_location" | "event_size_limit" | "reko_submitted" | "reko_arrived" | "training_emergency" | "vehicle_arrived" | "gps_arrival" | "gps_release" | "rapport_submitted" | "field_arrived" | "field_complete" | "field_message" | "field_pickup" | "field_report" | "feld_code_rotated" | "feld_code_budget_spent" | "personnel_leaving" | "journal_due";
         /** OldestWaitingFigure */
         OldestWaitingFigure: {
             /**
@@ -15974,6 +16010,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["JournalCorrectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_off_pendenz_api_events__event_id__journal__entry_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalDoneCreate"];
             };
         };
         responses: {

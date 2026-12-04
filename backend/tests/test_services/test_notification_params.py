@@ -58,6 +58,19 @@ CASES = [
         {"name": "Baumann Michael", "until": "2026-11-19T21:00:00+00:00"},
     ),
     (
+        # A Pendenz is due: the line, the station's clock, the card's place, the line's id.
+        texts.journal_due(
+            "Melderin zurückrufen", datetime(2026, 12, 4, 22, 30, tzinfo=UTC), "Mühlemattstrasse 12", "e1"
+        ),
+        "Pendenz fällig 23:30: Melderin zurückrufen",
+        {
+            "text": "Melderin zurückrufen",
+            "due": "2026-12-04T22:30:00+00:00",
+            "entry_id": "e1",
+            "place": "Mühlemattstrasse 12",
+        },
+    ),
+    (
         texts.missing_location("Kellerbrand"),
         "Einsatz 'Kellerbrand' hat keine geokodierte Position",
         {"title": "Kellerbrand"},
