@@ -486,7 +486,11 @@ export function IncidentPickerDialog({
             {t("showCompleted")}
           </button>
         )}
-        {sortedFrom && <span className="ml-auto min-w-0 truncate text-muted-foreground">{sortedFrom}</span>}
+        {sortedFrom && (
+          <span className="ml-auto min-w-0 truncate text-muted-foreground" title={sortedFrom}>
+            {sortedFrom}
+          </span>
+        )}
       </div>
     )}
 
