@@ -135,6 +135,11 @@ export default function MapPage() {
     setSelectedClosureId((current) => (current === closureId ? null : closureId))
     setSelectedIncidentId(null)
   }
+  // «+ Sperrung» drops the picked row: its «Text ändern» / «Entfernen» are not the step now.
+  const changeClosureDraft = (draft: ClosureDraft) => {
+    if (draft.kind === "placing") setSelectedClosureId(null)
+    setClosureDraft(draft)
+  }
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   // Which tab (and block inside it) the modal should land on when something
   // pointed at more than "this incident" — the completion gate's «Reko-Details
@@ -694,7 +699,7 @@ export default function MapPage() {
                     selectedId={selectedClosureId}
                     onSelect={selectClosure}
                     draft={closureDraft}
-                    onDraftChange={setClosureDraft}
+                    onDraftChange={changeClosureDraft}
                     canEdit={isEditor}
                     onCreate={closureList.create}
                     onRename={closureList.rename}

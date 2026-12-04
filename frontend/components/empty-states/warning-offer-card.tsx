@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ArrowRight, ChevronRight, CloudRain, Plus } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { LevelDot, useWarningValidity } from '@/components/map/weather-warning-chip'
+import { LevelDot } from '@/components/map/weather-warning-chip'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ShellLoader } from '@/components/ui/shell-loader'
@@ -40,7 +40,6 @@ export function WarningOfferCard({
   const tWeather = useTranslations('map.weather')
   const locale = useLocale()
   const intlLocale = useIntlLocale()
-  const validity = useWarningValidity()
   const [preparing, setPreparing] = useState(false)
   const text = warningText(warning, locale)
   const name = preparedEventName(warning, new Date(now))
@@ -72,11 +71,11 @@ export function WarningOfferCard({
 
         <div className="space-y-3">
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t('offer.title')}</h1>
-          {/* The warning in the map chip's form: dot, the source's own word, when it starts. */}
+          {/* The warning in the map chip's form: dot and the source's own word. Its validity
+              stands once, in full, on the line below. */}
           <p className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium">
             <LevelDot level={warning.level} />
             <span className="min-w-0 truncate">{text.event || text.headline}</span>
-            <span className="shrink-0 text-muted-foreground">· {validity(warning, now)}</span>
           </p>
           <p className="text-sm text-muted-foreground">
             {[warning.level >= 4 ? tWeather('level4') : tWeather('level3'), valid, tWeather('sourceMeteoswiss')]
@@ -86,7 +85,8 @@ export function WarningOfferCard({
           <p className="mx-auto max-w-lg text-base text-muted-foreground">
             {t.rich('offer.body', {
               name,
-              b: (chunks) => <span className="font-semibold text-foreground">{chunks}</span>,
+              // The name never breaks inside its date.
+              b: (chunks) => <span className="whitespace-nowrap font-semibold text-foreground">{chunks}</span>,
             })}
           </p>
         </div>

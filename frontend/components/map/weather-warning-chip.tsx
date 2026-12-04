@@ -39,8 +39,7 @@ export function LevelDot({ level, stale }: { level: number; stale?: boolean }) {
   )
 }
 
-/** «ab 18:00» / «bis Sa 06:00» / «bis auf Widerruf» – how long a warning holds, as the chip says it. */
-export function useWarningValidity() {
+function useValidity() {
   const t = useTranslations("map.weather")
   const intlLocale = useIntlLocale()
   return (warning: WeatherWarning, now: number) => {
@@ -65,7 +64,7 @@ export function WeatherWarningChip({
   const t = useTranslations("map.weather")
   const locale = useLocale()
   const intlLocale = useIntlLocale()
-  const validity = useWarningValidity()
+  const validity = useValidity()
   if (warnings.length === 0) return null
 
   const top = warnings[0]
