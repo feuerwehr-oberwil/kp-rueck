@@ -79,7 +79,8 @@ export function JournalTimeline({
     return <EmptyState compact title={t("timeline.emptyTitle")} description={t("timeline.emptyText")} />
   }
 
-  const span = Math.max(to - from, 60_000)
+  // a minute only when there is no span at all (one Einsatz, created this very moment)
+  const span = to > from ? to - from : 60_000
   const x = (at: number) => ((at - from) / span) * 100
   const ticks = hourTicks(from, to)
   const stateLabel = (state: TimelineState) =>
@@ -179,8 +180,8 @@ export function JournalTimeline({
                   {hover?.row === i && (
                     <div
                       role="tooltip"
-                      className="pointer-events-none absolute bottom-full z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-xs shadow-md"
-                      style={{ left: `${Math.min(85, Math.max(15, x((hover.segment.from + hover.segment.to) / 2)))}%` }}
+                      className="pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-[50%] rounded-md border bg-popover px-2 py-1 text-xs shadow-md"
+                      style={tooltipAt(x((hover.segment.from + hover.segment.to) / 2))}
                     >
                       <p className="font-medium">{hover.label}</p>
                       <p className="text-muted-foreground">{describe(hover.segment)}</p>
@@ -196,4 +197,11 @@ export function JournalTimeline({
       <p className="mt-3 text-xs text-muted-foreground">{t("timeline.note", { count: statusRows })}</p>
     </div>
   )
+}
+
+/** Where the tooltip sits over a bar whose middle is at `mid` %: it starts there on the left
+ *  half and ends there on the right half, so it always has half the plot to grow into (and
+ *  wraps within it) and is never cut off at an edge. */
+function tooltipAt(mid: number) {
+  return mid <= 50 ? { left: `${Math.max(0, mid)}%` } : { right: `${Math.max(0, 100 - mid)}%` }
 }

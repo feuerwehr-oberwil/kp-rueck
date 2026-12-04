@@ -289,12 +289,13 @@ async def test_the_bell_warns_when_a_pendenz_is_due_and_the_tick_dismisses_it(
     from app.services.notification_service import evaluate_notifications
 
     now = datetime.now(UTC)
+    due_time = now - timedelta(minutes=11)
     due = JournalEntry(
         event_id=test_incident.event_id,
         incident_id=test_incident.id,
         kind="manual",
         text="Melderin zurückrufen",
-        due_at=now - timedelta(minutes=11),
+        due_at=due_time,
     )
     later = JournalEntry(
         event_id=test_incident.event_id, kind="manual", text="Gemeindepräsident", due_at=now + timedelta(minutes=34)
@@ -318,6 +319,7 @@ async def test_the_bell_warns_when_a_pendenz_is_due_and_the_tick_dismisses_it(
     assert warning.params["entry_id"] == str(due_id)
     # the same id on a standby box that saw it fall due too: the sync merges one row
     assert warning.id == uuid.uuid5(uuid.NAMESPACE_URL, f"kp-journal-due:{due_id}")
+    assert warning.created_at == due_time
     assert warning.params["text"] == "Melderin zurückrufen"
     assert not warning.dismissed
 

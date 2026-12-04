@@ -419,4 +419,16 @@ describe("JournalSheet – Pendenzen and Zeitachse (block 27, 36)", () => {
     expect([...chart.querySelectorAll("[data-state]")].map((bar) => bar.getAttribute("data-state"))).toEqual(["unknown", "active"])
     expect(within(chart).getByRole("img", { name: /Gartenweg 4: Nicht erfasst/ })).toBeInTheDocument()
   })
+
+  it("runs a seconds-old Einsatz's bar up to «jetzt»", async () => {
+    const user = userEvent.setup()
+    const created = row({ kind: "incident", category: "status", incident_id: "i1", data: { action: "created" }, occurred_at: new Date(Date.now() - 15_000).toISOString() })
+    api.getJournal.mockResolvedValue({ entries: [created], latest_seq: created.seq })
+    renderSheet()
+    await screen.findAllByTestId("journal-row")
+    await user.click(screen.getByRole("button", { name: "Zeitachse" }))
+    const bar = screen.getByTestId("journal-timeline").querySelector<HTMLElement>("[data-state]")
+    expect(bar?.style.left).toBe("0%")
+    expect(bar?.style.width).toBe("max(2px, 100%)")
+  })
 })

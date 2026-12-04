@@ -463,9 +463,11 @@ async def _sync_due_pendenzen(db: AsyncSession, event_id: UUID) -> None:
             if open_row is None:
                 db.add(
                     Notification(
-                        # One id per Pendenz on every system: a hosted board and a standby box
-                        # that both saw it fall due write the SAME row, which the sync merges.
+                        # One id and one creation time per Pendenz on every system: a hosted
+                        # board and a standby box that both saw it fall due write the SAME row,
+                        # which the sync merges without a clash.
                         id=uuid5(NAMESPACE_URL, f"kp-journal-due:{row.id}"),
+                        created_at=row.due_at,
                         type="journal_due",
                         severity="warning",
                         message=message,
