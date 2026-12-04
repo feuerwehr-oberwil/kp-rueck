@@ -284,7 +284,7 @@ pied. La carte demande d’abord et nomme ce qui suit.
 
 Les interventions terminées ne sont jamais fusionnées, ni comme cible ni comme seconde carte. Le
 journal note ce qui a été repris (« Repris de … »). Pour annuler : « Annuler » dans le message en bas
-à droite, ou **Séparer** dans l’historique de l’intervention – tout revient, sauf ce qui a été modifié
+à droite, ou **Séparer** dans la chronologie de l’intervention – tout revient, sauf ce qui a été modifié
 à la main entre-temps. Séparer n’est plus possible si l’intervention qui reste est terminée ou a
 elle-même été fusionnée. Un lien de reconnaissance de la carte fusionnée continue de fonctionner et
 aboutit sur la carte qui reste, une équipe sur `/feld` trouve la carte qui reste, et les photos sont
@@ -651,7 +651,7 @@ Ouvrir avec la touche `A` ou via la barre **Missions** en bas de l’écran.
 
 1. **Nouvelle mission** dans la barre des missions (choisir un nom et une couleur – la couleur identifie la mission sur le tableau et sur la carte).
 2. **Ajouter des étapes (interventions)** – trois chemins :
-   - **Sélection d’interventions** (« + étape ») : choisir des interventions existantes dans une liste. Basculer sur **Carte** les montre géographiquement – cliquer sur un marqueur les sélectionne.
+   - **Sélection d’interventions** (« Ajouter une étape ») : choisir des interventions existantes dans une liste. Basculer sur **Carte** les montre géographiquement – cliquer sur un marqueur les sélectionne.
    - **Carte** (`/map` → éditeur de mission) : cliquer sur un marqueur d’intervention ou sur un endroit libre.
    - **Glisser-déposer** : faire glisser une carte d’intervention directement sur la mission.
 
