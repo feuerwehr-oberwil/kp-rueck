@@ -173,12 +173,9 @@ export function FieldReportsRow({ operation, canEdit = true, only }: FieldReport
           }
         : {}),
       onToggle: checked => void save('pickup', { pickup_needed: checked, pickup_note: checked ? note || null : null }),
-      onTimeCommit: next =>
-        writes.saveFieldReport(operation.id, {
-          pickup_needed: true,
-          pickup_note: note || null,
-          pickup_requested_at: next.toISOString(),
-        }),
+      // The time alone: the note here is this mount's copy, and the request may have been
+      // answered meanwhile – the server corrects the clock of an open Abholung and nothing else.
+      onTimeCommit: next => writes.saveFieldReport(operation.id, { pickup_requested_at: next.toISOString() }),
     },
   ] as ReportRow[]).filter(row => !only || only.includes(row.key))
 
@@ -337,18 +334,22 @@ function ReportTimeInput({
   const saved = toTimeInput(at)
   // What the operator typed and the board does not say yet; null = show the saved time.
   const [draft, setDraft] = useState<string | null>(null)
-  // The draft a save is under way for, so Enter and the blur after it send one save.
+  // The clock on its way to the server: Enter and the blur after it send one save, and a
+  // commit during that save is compared with it – the row still shows the time before it.
   const sending = useRef<string | null>(null)
+  // The saves, one after the other: the server takes the corrections in the order typed.
+  const saves = useRef<Promise<unknown>>(Promise.resolve())
 
   const commit = async () => {
-    if (draft === null || sending.current === draft) return
-    const next = draft === saved ? null : applyTimeEdit(at, draft)
+    if (draft === null || draft === sending.current) return
+    const next = sending.current === null && draft === saved ? null : applyTimeEdit(at, draft)
     if (!next) {
       setDraft(null)
       return
     }
     sending.current = draft
-    await onCommit(next)
+    saves.current = saves.current.then(() => onCommit(next))
+    await saves.current
     if (sending.current === draft) sending.current = null
     // The board says it now, or the save failed and said so: back to the saved time, unless
     // the operator typed on in the meantime.

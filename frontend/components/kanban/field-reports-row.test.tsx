@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { Operation } from '@/lib/contexts/operations-context'
 import type { Person } from '@/lib/contexts/personnel-context'
@@ -185,10 +185,42 @@ describe('the time of a Funkmeldung', () => {
     expect(time).toBeEnabled()
     await act(async () => {})
     expect(apiClient.setIncidentFieldReport).toHaveBeenCalledTimes(1)
+    // The time alone – not the note, which is this mount's copy.
     expect(apiClient.setIncidentFieldReport).toHaveBeenCalledWith('incident-1', {
-      pickup_needed: true,
-      pickup_note: null,
       pickup_requested_at: new Date(2026, 7, 9, 9, 15).toISOString(),
     })
+  })
+
+  it('sends a correction typed during a save once that save has ended – also one back to the time the row still shows', async () => {
+    const { apiClient } = await import('@/lib/api-client')
+    // The first save stays open until the test ends it. It fails here: the answer is not read.
+    const first = Promise.withResolvers<never>()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(apiClient.setIncidentFieldReport).mockClear()
+    vi.mocked(apiClient.setIncidentFieldReport).mockReturnValueOnce(first.promise)
+    renderWithIntl(
+      <FieldReportsRow
+        operation={operation({ pickupNeeded: true, pickupRequestedAt: new Date(2026, 7, 9, 8, 13) })}
+        only={['pickup']}
+      />,
+    )
+    const time = screen.getByLabelText('Zeit für «Abholung nötig»')
+    const enter = (value: string) => {
+      fireEvent.change(time, { target: { value } })
+      fireEvent.keyDown(time, { key: 'Enter' })
+    }
+
+    enter('09:15')
+    // The row still says 08:13 and the server may be about to say 09:15: 08:13 is a correction.
+    enter('08:13')
+    await act(async () => {})
+    expect(apiClient.setIncidentFieldReport).toHaveBeenCalledTimes(1)
+
+    first.reject(new Error('offline'))
+    await waitFor(() => expect(apiClient.setIncidentFieldReport).toHaveBeenCalledTimes(2))
+    expect(apiClient.setIncidentFieldReport).toHaveBeenLastCalledWith('incident-1', {
+      pickup_requested_at: new Date(2026, 7, 9, 8, 13).toISOString(),
+    })
+    logged.mockRestore()
   })
 })

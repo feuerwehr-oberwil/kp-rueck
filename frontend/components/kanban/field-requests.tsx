@@ -282,9 +282,12 @@ export function FieldRequestList({
   const [failed, setFailed] = useState(false)
 
   // A signature of the open set: a new request, a state change from another
-  // board or the sidebar all change it, and the list follows.
+  // board or the sidebar, a corrected Abholung time all change it, and the list follows.
   const openKey = useMemo(
-    () => (operation.fieldRequests ?? []).map(request => `${request.id}:${request.status}:${request.seen_at ?? ''}`).join('|'),
+    () =>
+      (operation.fieldRequests ?? [])
+        .map(request => `${request.id}:${request.status}:${request.seen_at ?? ''}:${request.created_at}`)
+        .join('|'),
     [operation.fieldRequests],
   )
 
