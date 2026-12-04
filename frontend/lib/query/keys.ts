@@ -73,4 +73,6 @@ export const queryKeys = {
   eventDiveraResponses: scoped("event-divera-responses"),
   eventRestliste: scoped("event-restliste"),
   standbyConflicts: scoped("standby-conflicts"),
+  /** The Feld door's proof of place and code length, scoped to the link token. */
+  feldContext: scoped("feld-context"),
 }

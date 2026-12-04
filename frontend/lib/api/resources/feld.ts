@@ -90,16 +90,23 @@ export class FeldApi {
     )
   }
 
-  /** The door's proof of place: station + Ereignis, with the LINK token alone.
-   *  Plain fetch, silent failure — the code screen renders without the proof
-   *  rather than blocking the door on a cosmetic fetch. */
+  /** The door's proof of place and code length: station + Ereignis, with the LINK token alone.
+   *  Plain fetch; null when it cannot be asked (no network, a server error) — the code screen
+   *  renders without the proof rather than blocking the door on it. A link the server no
+   *  longer takes (401/404) throws `FeldUnlockError` «expired», as the unlock would. */
   async getFeldContext(token: string): Promise<ApiFeldContextResponse | null> {
+    let response: Response
     try {
-      const response = await fetch(
-        `${getApiUrl()}/api/feld/context?token=${encodeURIComponent(token)}`,
-        { credentials: 'include', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
-      )
-      if (!response.ok) return null
+      response = await fetch(`${getApiUrl()}/api/feld/context?token=${encodeURIComponent(token)}`, {
+        credentials: 'include',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      })
+    } catch {
+      return null
+    }
+    if (response.status === 401 || response.status === 404) throw new FeldUnlockError({ kind: 'expired' })
+    if (!response.ok) return null
+    try {
       const context: unknown = await response.json()
       return context as ApiFeldContextResponse
     } catch {

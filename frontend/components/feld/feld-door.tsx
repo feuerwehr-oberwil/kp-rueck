@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
@@ -29,6 +30,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { clearCookie, readCookie, writeCookie } from '@/lib/cookie'
 import { decodeFeldCredential } from '@/lib/feld-assignment'
+import { queryKeys } from '@/lib/query/keys'
+import { useReader } from '@/lib/query/reader'
 import { TrainingBadge } from '@/components/training-mode-chrome'
 
 /** Where every `/feld` cookie lives: path-scoped to `/feld`, seven days — the
@@ -107,19 +110,22 @@ export function useFeldDoor({
    * by typing more carefully, and the screen said nothing else.
    */
   const [codeError, setCodeError] = useState<FeldUnlockFailure | null>(null)
-  /** The door's proof of place (station + Ereignis), fetched with the LINK
-   *  token before the code. Null while loading or when the fetch failed — the
-   *  door renders without the proof rather than blocking on it. */
-  const [doorContext, setDoorContext] = useState<ApiFeldContextResponse | null>(null)
+  /** The door's proof of place (station + Ereignis), asked with the LINK token once the door
+   *  is on screen: above the digits, so the person in the rain knows they reached the right
+   *  brigade before typing anything. It also says how many digits to ask for. Null while loading or when the ask failed — the door renders without the
+   *  proof rather than blocking on it. Keyed by the link: another link is another Ereignis.
+   *  `submitCode` asks again before it sends anything but six digits. */
+  const contextQuery = useQuery({
+    queryKey: queryKeys.feldContext.of(useReader(), linkToken),
+    queryFn: linkToken ? () => apiClient.getFeldContext(linkToken) : skipToken,
+    enabled: atDoor,
+    staleTime: Infinity,
+  })
+  const doorContext = contextQuery.data ?? null
+  const refetchContext = contextQuery.refetch
   /** How many digits the door asks for: six, or four on an Ereignis whose code is from before
    *  the six-digit codes (12.2026). Six until the proof of place says otherwise. */
   const codeLength = doorContext?.code_length ?? MAX_CODE_DIGITS
-  // A new link on the mounted page is another Ereignis: its proof of place and length are asked anew.
-  const [contextToken, setContextToken] = useState(linkToken)
-  if (contextToken !== linkToken) {
-    setContextToken(linkToken)
-    setDoorContext(null)
-  }
   /** Whether the (invisible) code input owns the focus — drives the active
    *  cell's ring in the box rendering. */
   const [codeFocused, setCodeFocused] = useState(false)
@@ -180,12 +186,13 @@ export function useFeldDoor({
       // may be that new code too. Ask the length first, so no try is spent on half a code;
       // the digits stay (typing goes on meanwhile), and the boxes follow the answer.
       if (code.length !== MAX_CODE_DIGITS || codeLength !== MAX_CODE_DIGITS) {
-        const context = await apiClient.getFeldContext(linkToken)
+        const { data: context, error } = await refetchContext()
+        // A poster that expired while the door was open: no code fixes that, say so (catch below).
+        if (error instanceof FeldUnlockError) throw error
         if (!context) {
           setCodeError({ kind: 'offline' })
           return
         }
-        setDoorContext(context)
         if (context.code_length > code.length) return
         // Six digits for a code of four: the poster's four are the first four.
         code = code.slice(0, context.code_length)
@@ -207,22 +214,7 @@ export function useFeldDoor({
     } finally {
       setUnlocking(false)
     }
-  }, [linkToken, codeInput, codeLength, unlocking, onUnlocked])
-
-  // The proof of place, as soon as the door is on screen: station + Ereignis
-  // above the digits, so the person in the rain knows they reached the right
-  // brigade before typing anything. It also says how many digits to ask for;
-  // `submitCode` asks again before it sends four.
-  useEffect(() => {
-    if (!atDoor || !linkToken || doorContext) return
-    let alive = true
-    void apiClient.getFeldContext(linkToken).then((ctx) => {
-      if (alive && ctx) setDoorContext(ctx)
-    })
-    return () => {
-      alive = false
-    }
-  }, [atDoor, linkToken, doorContext])
+  }, [linkToken, codeInput, codeLength, unlocking, onUnlocked, refetchContext])
 
   // The last digit submits by itself — no button that can look dead. Only in
   // the clean state: after a lockout or a dropped connection the digits stay

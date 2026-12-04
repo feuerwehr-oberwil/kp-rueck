@@ -93,7 +93,7 @@ describe('DemoBanner', () => {
 
     const dialog = await screen.findByRole('dialog', { name: /Deine eigene Demo-Lage/ })
     expect(dialog).toHaveTextContent('Andere Besucher sehen sie nicht.')
-    expect(dialog).toHaveTextContent('um 00:00 Uhr (Schweizer Zeit), wenn dann jemand darin arbeitet')
+    expect(dialog).toHaveTextContent('um 00:00 Uhr (Schweizer Zeit), wenn dann jemand verbunden ist')
     expect(screen.getByRole('link', { name: /Übung durchspielen/ })).toHaveAttribute('href', '/training')
     expect(screen.getByRole('link', { name: /Wandanzeige öffnen/ })).toHaveAttribute('href', '/display')
     expect(screen.getByRole('link', { name: /selbst betreiben/ })).toHaveAttribute('href', 'https://kp-rueck.ch/#betrieb')

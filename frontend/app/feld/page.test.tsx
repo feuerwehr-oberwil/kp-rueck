@@ -363,7 +363,7 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
 
   // Block 43 (04.12.2026): new codes have six digits, but an Ereignis keeps its four from
   // before – its posters and slips stay valid. The door asks for as many as the code has.
-  it('asks for six digits in two groups, and for four where the code is from before', async () => {
+  it('sends at the sixth digit, and at the fourth where the code is from before', async () => {
     forgetDevice()
     unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
     setParams({ token: 'feld-token' })
@@ -460,6 +460,21 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     renderWithIntl(<FeldPage />)
     await user.type(await screen.findByRole('textbox'), '0471')
     expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeEnabled()
+    expect(unlockFeld).not.toHaveBeenCalled()
+  })
+
+  // The poster expired while the door was open: asking the length says so, not «offline» with
+  // a retry that can never work.
+  it('says the link expired when asking the length finds it gone', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValueOnce({ ...SIX_DIGIT_DOOR, code_length: 4 })
+    getFeldContext.mockRejectedValue(new FeldUnlockError({ kind: 'expired' }))
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.type(screen.getByRole('textbox'), '0471')
+    expect(await screen.findByRole('heading', { name: 'Link abgelaufen' })).toBeInTheDocument()
     expect(unlockFeld).not.toHaveBeenCalled()
   })
 
