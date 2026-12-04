@@ -25,6 +25,8 @@ function row(id: string, seq: number, event: string): ApiJournalEntry {
     created_at: "2026-10-08T10:00:00Z",
     author_name: null,
     corrects_id: null,
+    due_at: null,
+    resolves_id: null,
   }
 }
 

@@ -57,6 +57,7 @@ const SOURCE_BY_TYPE: Partial<Record<NotificationType, NotificationSource>> = {
   vehicle_arrived: 'vehicle',
   time_overdue: 'time',
   personnel_leaving: 'time',
+  journal_due: 'time',
   training_emergency: 'alarm',
   gps_arrival: 'vehicle',
   gps_release: 'vehicle',
@@ -268,6 +269,13 @@ function build(type: string, p: Params, t: NotificationTranslator): Built | unde
       const time = formatTime(str(p, 'until'))
       if (!time) throw new MissingParam('until')
       return { what: t(`${M}.leavingAt`, { time }), who: str(p, 'name') }
+    }
+
+    // A Pendenz from the Verlauf is due: the line itself is what is asked (block 27).
+    case 'journal_due': {
+      const time = formatTime(str(p, 'due'))
+      if (!time) throw new MissingParam('due')
+      return { what: str(p, 'text'), where: optStr(p, 'place'), who: t(`${M}.pendenzDue`, { time }) }
     }
 
     // The rest is one sentence about no Schadenplatz — it stays one line.

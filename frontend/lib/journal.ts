@@ -139,9 +139,7 @@ export function suggestIncidents(query: string, choices: readonly IncidentChoice
 /** «dd.mm. HH:MM», always — the date too on today's lines, so every row's time is
  *  the same width and the text column starts at one edge (owner, 10.10.2026). */
 export function formatJournalTime(iso: string): string {
-  const d = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}. ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return `${formatDay(iso)} ${formatClock(iso)}`
 }
 
 /** A fresh id for one line being written — kept until the server confirmed it, so a retry
@@ -149,4 +147,57 @@ export function formatJournalTime(iso: string): string {
 export function newClientId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID()
   return `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+}
+
+// --- Pendenzen (sweep 04.12.2026, block 27) -----------------------------------------------
+
+/** An open Pendenz: a line with a due time that no «Erledigt» row ticks off yet. */
+export interface OpenPendenz {
+  line: JournalLine
+  due: number
+}
+
+/** «Erledigt» rows by the Pendenz they tick off. */
+export function ticksByPendenz(entries: readonly ApiJournalEntry[]): Map<string, ApiJournalEntry> {
+  const out = new Map<string, ApiJournalEntry>()
+  for (const e of entries) if (e.resolves_id) out.set(e.resolves_id, e)
+  return out
+}
+
+/** The Pendenzen nobody ticked off, the one due first on top – the block over the Verlauf. */
+export function openPendenzen(lines: readonly JournalLine[], ticks: ReadonlyMap<string, ApiJournalEntry>): OpenPendenz[] {
+  return lines
+    .flatMap((line) => (line.entry.due_at && !ticks.has(line.entry.id) ? [{ line, due: Date.parse(line.entry.due_at) }] : []))
+    .sort((a, b) => a.due - b.due)
+}
+
+/** A due time from the entry line's popover: «in 15'» etc., or a clock time «01:00» – a time
+ *  not later than now means tomorrow. Null for a clock time that is not one. */
+export function dueFrom(choice: { minutes: number } | { clock: string }, now: number): Date | null {
+  if ("minutes" in choice) return new Date(now + choice.minutes * 60_000)
+  const m = /^(\d{1,2}):(\d{2})$/.exec(choice.clock)
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null
+  const due = new Date(now)
+  due.setHours(Number(m[1]), Number(m[2]), 0, 0)
+  if (due.getTime() <= now) due.setDate(due.getDate() + 1)
+  return due
+}
+
+/** Whether `at` is after `now` on another calendar day (local) – «morgen, 05.12.». */
+export function isLaterDay(at: number, now: number): boolean {
+  return at > now && new Date(at).toDateString() !== new Date(now).toDateString()
+}
+
+/** «HH:MM» on the local clock. */
+export function formatClock(at: number | string): string {
+  const d = new Date(at)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** «dd.mm.» on the local calendar. */
+export function formatDay(at: number | string): string {
+  const d = new Date(at)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`
 }
