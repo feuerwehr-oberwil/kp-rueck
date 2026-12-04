@@ -70,7 +70,11 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.f
 vi.mock('@/components/protected-route', () => ({
   ProtectedRoute: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
-vi.mock('@/components/events/event-restliste', () => ({ EventRestliste: () => null }))
+// The list is not drawn; its naming helper is the real one (the archive dialog names with it).
+vi.mock('@/components/events/event-restliste', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/events/event-restliste')>()),
+  EventRestliste: () => null,
+}))
 // Desktop layout by default (jsdom has no matchMedia); the phone block flips it.
 const phone = vi.hoisted(() => ({ current: false }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => phone.current }))
@@ -296,6 +300,40 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
 
     expect(within(dialog).getByText('Offene Einsätze, Abholungen und Anwesenheit werden geprüft …')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Archivieren' })).toBeDisabled()
+  })
+
+  it('with open Einsätze: the focus is on «Abbrechen», Enter does not archive, and the rows name them as the board does', async () => {
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({
+      ...EMPTY_RESTLISTE,
+      incident_total: 1,
+      attendees_present: 3,
+      open_incidents: [
+        {
+          incident_id: 'i-7',
+          title: 'Überflutete Unterführung',
+          number: 7,
+          location_address: 'Bahnhofstrasse 22, 4104 Oberwil',
+          location_display: 'Bahnhofstrasse 22',
+          status: 'reko',
+          rapport_state: 'none',
+          pickup_note: null,
+          since: null,
+        },
+      ],
+    })
+    const { user, dialog } = await openDialog('Archivieren')
+
+    const confirm = await within(dialog).findByRole('button', { name: 'Trotzdem archivieren' })
+    await waitFor(() => expect(confirm).toBeEnabled())
+    expect(within(dialog).getByText('7 · Bahnhofstrasse 22')).toBeInTheDocument()
+    expect(within(dialog).getByText('«Wiederherstellen» macht das Auschecken nicht rückgängig.')).toBeInTheDocument()
+    // The check-out tick keeps its default.
+    expect(within(dialog).getByRole('checkbox')).toBeChecked()
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(archiveEvent).not.toHaveBeenCalled()
   })
 
   it('sagt, wenn die Prüfung fehlschlägt, und archiviert dann nur ausdrücklich ohne sie', async () => {

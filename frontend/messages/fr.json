@@ -819,6 +819,7 @@
       "attendeesPresent": "{count, plural, one {# personne encore présente} other {# personnes encore présentes}}",
       "attendeesDetail": "départ jamais annoncé – sinon elles comptent toujours comme présentes",
       "autoCheckout": "Annoncer partantes toutes les personnes présentes lors de l’archivage (heure de départ = fin de l’événement)",
+      "checkoutStays": "« Restaurer » n’annule pas ces départs.",
       "showOnBoard": "Afficher sur le tableau",
       "moreItems": "+{count} autres",
       "confirmAnyway": "Archiver quand même",
