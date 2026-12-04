@@ -102,8 +102,8 @@ const ws = vi.hoisted(() => {
 })
 vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
 // A demo tab that was hidden for ten minutes lets go of the server (lib/tab-release.ts).
-const tab = vi.hoisted(() => ({ released: false }))
-vi.mock("@/lib/tab-release", () => ({ isTabReleased: () => tab.released }))
+const tab = vi.hoisted(() => ({ released: false, reloadWhenSeen: vi.fn() }))
+vi.mock("@/lib/tab-release", () => ({ isTabReleased: () => tab.released, reloadWhenSeen: tab.reloadWhenSeen }))
 vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {}, done: () => {} } }))
 
 const api = vi.hoisted(() => ({
@@ -146,6 +146,7 @@ beforeEach(() => {
   eventState.selectedEvent = { id: EVENT_A }
   ws.reset()
   tab.released = false
+  tab.reloadWhenSeen.mockClear()
   visibility = "visible"
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
   incidentCalls = []
@@ -714,17 +715,11 @@ describe("OperationsProvider — column order", () => {
 })
 
 describe("OperationsProvider — demo reset", () => {
-  it("reloads the page: the reset gave every Einsatz and the Ereignis new ids", async () => {
-    const reload = vi.fn()
-    const location = window.location
-    Object.defineProperty(window, "location", { configurable: true, value: { ...location, reload } })
-    try {
-      await renderLoaded()
-      act(() => ws.emit("demo_reset"))
-      expect(reload).toHaveBeenCalledOnce()
-    } finally {
-      Object.defineProperty(window, "location", { configurable: true, value: location })
-    }
+  it("asks for a new page where somebody sees it: the reset gave every Einsatz and the Ereignis new ids", async () => {
+    await renderLoaded()
+    act(() => ws.emit("demo_reset"))
+    // In front it loads the page, hidden it lets go and loads later: lib/tab-release.test.ts.
+    expect(tab.reloadWhenSeen).toHaveBeenCalledOnce()
   })
 })
 
@@ -758,6 +753,26 @@ describe("OperationsProvider — a tab that wakes, a tab that let go", () => {
     api.getSyncVersion.mockClear()
     await pass(120_000)
     expect(api.getSyncVersion).not.toHaveBeenCalled()
+  })
+
+  it("a version check that was under way at the release loads no board", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    visibility = "hidden"
+    await renderLoaded()
+    act(() => ws.setStatus("disconnected"))
+
+    // The poll asks; the tab is released before the answer – and another desk changed something.
+    let answerVersion = (_: { version: string }) => {}
+    api.getSyncVersion.mockClear().mockResolvedValue({ version: "v2" })
+    api.getSyncVersion.mockImplementationOnce(() => new Promise((resolve) => { answerVersion = resolve }))
+    await pass(6_500)
+    expect(api.getSyncVersion).toHaveBeenCalledOnce()
+    tab.released = true
+    await act(async () => answerVersion({ version: "v2" }))
+    await pass(60_000)
+
+    expect(incidentCalls).toHaveLength(0) // no board load
+    expect(api.getSyncVersion).toHaveBeenCalledOnce() // and no further check
   })
 })
 

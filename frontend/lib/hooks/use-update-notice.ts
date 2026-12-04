@@ -97,7 +97,11 @@ export function useUpdateNotice(
       if (isDisplay && readReloadedFor() !== serverId && (await confirmLoads(serverId))) {
         if (cancelled) return
         if (writeReloadedFor(serverId)) {
-          reloadTimer = setTimeout(() => window.location.reload(), DISPLAY_RELOAD_DELAY_MS)
+          // Not in a demo tab that was released meanwhile: it loads the new build when it is
+          // in front again.
+          reloadTimer = setTimeout(() => {
+            if (!isTabReleased()) window.location.reload()
+          }, DISPLAY_RELOAD_DELAY_MS)
           return
         }
       }

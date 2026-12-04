@@ -11,7 +11,7 @@ import { isValidUUID } from "@/lib/utils/validation"
 import type { Person } from "../personnel-context"
 import type { Material } from "../materials-context"
 import { wsClient, type WebSocketStatus } from "@/lib/websocket-client"
-import { isTabReleased } from "@/lib/tab-release"
+import { isTabReleased, reloadWhenSeen } from "@/lib/tab-release"
 import { topLoading } from "@/components/ui/top-loading-bar"
 import { decideCooldownClearAction, decidePollTickAction, decideRemoteUpdateAction, shouldStartPollingOnMount } from "@/lib/sync-cooldown"
 import { ReloadScheduler } from "@/lib/reload-scheduler"
@@ -437,9 +437,12 @@ export function useBoardSync(input: BoardSyncInput) {
     // scheduler holds them back during a mutation cooldown and we queue a
     // replay instead — the same queue-don't-drop rule as before, now also
     // applied when a queued follow-up load finally gets its turn.
+    // None of them in a released tab (lib/tab-release.ts): a version check or a debounce that
+    // was under way at the release would bring one more board load.
     const reloadScheduler = new ReloadScheduler({
       load: loadData,
-      mayAutoLoad: () => decideRemoteUpdateAction({ inCooldown: inCooldown() }) === "fetch",
+      mayAutoLoad: () =>
+        !isTabReleased() && decideRemoteUpdateAction({ inCooldown: inCooldown() }) === "fetch",
       onAutoLoadHeld: () => {
         pendingReplayRef.current = true
       },
@@ -520,8 +523,9 @@ export function useBoardSync(input: BoardSyncInput) {
     // An Auftrag changed (stops, route crew, name, Funkdurchsage): the routes are part of the snapshot.
     const unsubscribeGroupUpdate = wsClient.on('group_update', handleRemoteUpdate)
     // The demo was wiped and seeded again (nightly, or «Demo zurücksetzen»): every id on screen,
-    // the selected Ereignis's too, is gone. Only a fresh page picks the new ones up.
-    const unsubscribeDemoReset = wsClient.on('demo_reset', () => window.location.reload())
+    // the selected Ereignis's too, is gone. Only a fresh page picks the new ones up – where
+    // somebody sees it: a hidden tab lets go and loads it when it is in front.
+    const unsubscribeDemoReset = wsClient.on('demo_reset', reloadWhenSeen)
 
     // Fallback polling
     let pollTimeout: NodeJS.Timeout | undefined

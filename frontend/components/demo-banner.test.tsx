@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   isAuthenticated: false,
   getDemoStatus: vi.fn(),
   releaseTab: vi.fn(),
+  reloadWhenSeen: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -23,7 +24,7 @@ vi.mock('@/lib/api-client', () => ({
   apiClient: { getDemoStatus: mocks.getDemoStatus },
 }))
 
-vi.mock('@/lib/tab-release', () => ({ releaseTab: mocks.releaseTab }))
+vi.mock('@/lib/tab-release', () => ({ releaseTab: mocks.releaseTab, reloadWhenSeen: mocks.reloadWhenSeen }))
 
 import { DemoBanner } from '@/components/demo-banner'
 
@@ -49,6 +50,7 @@ beforeEach(() => {
   reload.mockReset()
   vi.stubGlobal('location', { ...window.location, reload })
   mocks.releaseTab.mockReset()
+  mocks.reloadWhenSeen.mockReset()
   mocks.pathname = '/login'
   mocks.isAuthenticated = false
   Object.defineProperty(globalThis, 'localStorage', {
@@ -116,50 +118,21 @@ describe('DemoBanner – a hidden tab', () => {
     act(() => { vi.advanceTimersByTime(10 * 60_000) })
     expect(mocks.releaseTab).toHaveBeenCalledOnce()
     expect(mocks.getDemoStatus).toHaveBeenCalledOnce() // the one at load; no refresh while hidden
-
-    show('visible')
-    expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('does not load the new demo at the reset time; it does the moment it is in front again', async () => {
-    vi.useFakeTimers()
-    mocks.getDemoStatus.mockResolvedValue({ ...DEMO_STATUS, seconds_until_reset: 30 })
-    renderWithIntl(<DemoBanner />)
-    await statusLands()
-
-    show('hidden')
-    act(() => { vi.advanceTimersByTime(120_000) })
-    expect(reload).not.toHaveBeenCalled()
-
-    show('visible')
-    expect(reload).toHaveBeenCalledOnce()
-  })
-
-  it('loads the page once when the release and the reset time both ask for it', async () => {
-    vi.useFakeTimers()
-    mocks.getDemoStatus.mockResolvedValue({ ...DEMO_STATUS, seconds_until_reset: 30 })
-    renderWithIntl(<DemoBanner />)
-    await statusLands()
-
-    show('hidden')
-    act(() => { vi.advanceTimersByTime(10 * 60_000) })
-    expect(mocks.releaseTab).toHaveBeenCalledOnce()
-    expect(reload).not.toHaveBeenCalled()
-
-    show('visible')
-    expect(reload).toHaveBeenCalledOnce() // a second reload() cancels the first: two page loads
-  })
-
-  it('a tab that is looked at says so at the reset time and loads the new demo', async () => {
+  it('at the reset time it loads no page itself: it asks for the new demo where somebody sees it', async () => {
     vi.useFakeTimers()
     mocks.getDemoStatus.mockResolvedValue({ ...DEMO_STATUS, seconds_until_reset: 3 })
     renderWithIntl(<DemoBanner />)
     await statusLands()
 
+    show('hidden')
     act(() => { vi.advanceTimersByTime(3_000) })
     expect(screen.getByRole('status')).toHaveTextContent('Demo wird zurückgesetzt')
-    expect(reload).not.toHaveBeenCalled()
+    expect(mocks.reloadWhenSeen).not.toHaveBeenCalled()
     act(() => { vi.advanceTimersByTime(5_000) })
-    expect(reload).toHaveBeenCalledOnce()
+    // In front it loads the page, hidden it lets go and loads later: lib/tab-release.test.ts.
+    expect(mocks.reloadWhenSeen).toHaveBeenCalledOnce()
+    expect(reload).not.toHaveBeenCalled()
   })
 })

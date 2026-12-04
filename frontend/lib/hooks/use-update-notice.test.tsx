@@ -83,6 +83,18 @@ describe("useUpdateNotice", () => {
     vi.unstubAllGlobals()
   })
 
+  it("a display that was released while its reload waited loads nothing", async () => {
+    nav.pathname = "/display/board"
+    const reload = vi.fn()
+    vi.stubGlobal("location", { ...window.location, reload })
+    renderHook(() => useUpdateNotice(async () => "other@build", async () => true))
+    await flush()
+    tab.released = true
+    await act(async () => { vi.advanceTimersByTime(60_000) })
+    expect(reload).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
   it("no loop: after reloading for a build, a display still served another one shows the notice", async () => {
     nav.pathname = "/display/board"
     localStorage.setItem(RELOADED_FOR_KEY, "other@build") // the reload already happened
