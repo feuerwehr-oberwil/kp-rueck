@@ -1,15 +1,13 @@
 "use client"
 
 /**
- * LocationInput Component
+ * LocationInput – the one address field: «Neuer Einsatz», the Einsatz detail, /alarm, the /feld
+ * «Neue Meldung» sheet and the station setup (`forStation`).
  *
- * IMPORTANT: This component is used in multiple places:
- * - IncidentForm (components/incidents/incident-form.tsx) - Edit incident details
- * - NewEmergencyModal (components/kanban/new-emergency-modal.tsx) - Create new incident from Kanban
- * - Any other forms that need location input
- *
- * Changes to this component automatically apply everywhere it's used.
- * Ensure backward compatibility when modifying props or behavior.
+ * Where the coordinates come from: a hit picked in the list, the map, typed coordinates, «Hier» –
+ * or, for text nobody picked, the server's one `exact` hit (lib/geocoding.ts `geocodeAddress`).
+ * Any other typed text stays free text without coordinates; the list always ends with the row
+ * that takes it that way.
  *
  * «Hier» (`locateHere`): one GPS fix → reverse geocode → address + coordinates, said under the
  * field as «aus GPS · ±8 m». Phone or touch only, where the operator is standing at the place
@@ -33,7 +31,7 @@ import { getDevicePosition, type PositionFailure } from "@/lib/device-position"
 import { useMediaQuery } from "@/lib/hooks/use-media-query"
 import { FormMessage } from "@/components/ui/form-message"
 import { ShellLoader } from "@/components/ui/shell-loader"
-import { parseCoordinates, checkRegion, EXPECTED_REGION, type RegionWarning } from "@/lib/coordinate-parser"
+import { parseCoordinates, checkRegion } from "@/lib/coordinate-parser"
 import type { SearchResult } from "@/lib/geocoding"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { stationPoint } from "@/lib/station-point"
@@ -83,6 +81,9 @@ interface LocationInputProps {
   /** Offer «Hier» (a GPS fix) at the field's right end – shown only on a phone or touch device
    *  whose browser has geolocation. «Neuer Einsatz» opts in; /feld has its own button. */
   locateHere?: boolean
+  /** The field sets the Magazin itself (station setup). There is no station yet to be outside
+   *  of: no «ausserhalb» mark on the hits, no distance warning for typed coordinates. */
+  forStation?: boolean
 }
 
 /** Phone width or a finger: where the operator may be standing at the Einsatzort. */
@@ -111,6 +112,7 @@ export function LocationInput({
   required = false,
   label,
   locateHere = false,
+  forStation = false,
 }: LocationInputProps) {
   const t = useTranslations('map')
   const stackedOnPhone = useStackedFields()
@@ -127,7 +129,6 @@ export function LocationInput({
 
   const [coordinateInput, setCoordinateInput] = useState("")
   const [coordinateError, setCoordinateError] = useState<string | null>(null)
-  const [coordinateWarning, setCoordinateWarning] = useState<RegionWarning | null>(null)
   const [parseSuccess, setParseSuccess] = useState<string | null>(null)
   const phoneOrTouch = useMediaQuery(PHONE_OR_TOUCH_QUERY, false)
   // The media query answers false on the server and while hydrating, so this never mismatches.
@@ -135,9 +136,9 @@ export function LocationInput({
   const [locating, setLocating] = useState(false)
   const [locateNote, setLocateNote] = useState<LocateNote | null>(null)
 
-  // Which result the keyboard is on. -1 = none, and Enter then commits the typed
-  // text as freetext — the board is operated at speed, and reaching for the mouse
-  // to confirm an address the geocoder does not know is the slow path.
+  // Which row the keyboard is on: a hit, or – one past the hits – the freetext row. -1 = none,
+  // and Enter then commits the typed text as freetext — the board is operated at speed, and
+  // reaching for the mouse to confirm an address the geocoder does not know is the slow path.
   const [activeIndex, setActiveIndex] = useState(-1)
 
   const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
@@ -151,15 +152,16 @@ export function LocationInput({
   const addressChangedRef = useRef(false)
   const geocodeInputsRef = useRef({ address, latitude, longitude, onCoordinatesChange })
   geocodeInputsRef.current = { address, latitude, longitude, onCoordinatesChange }
+  // The text taken by the freetext row. That row says «ohne Koordinaten», so the lookup for an
+  // exact hit leaves this text alone.
+  const unpinnedRef = useRef<string | null>(null)
 
-  // Search results near the station come first: its point off the board's settings, as
-  // [lon, lat] for the geocoder. (A home_city match against a hardcoded list of sixteen
-  // municipalities biased a station outside it towards a region it is nowhere near.)
+  // The station's point off the board's settings: the search asks around it ([lon, lat] for the
+  // geocoder), and typed coordinates are measured from it. /alarm and /feld cannot read the
+  // settings – there the server puts the search around the station.
   const { settings } = useOperations()
-  const stationCenter = useMemo<[number, number] | null>(() => {
-    const point = stationPoint(settings)
-    return point ? [point[1], point[0]] : null
-  }, [settings])
+  const station = useMemo(() => stationPoint(settings), [settings])
+  const stationCenter = useMemo<[number, number] | null>(() => (station ? [station[1], station[0]] : null), [station])
 
   // Only render map picker on client side
   useEffect(() => {
@@ -174,6 +176,9 @@ export function LocationInput({
   useEffect(() => {
     if (!editing) setAddressSearchQuery(address ?? "")
   }, [address, editing])
+
+  /** What stands in the field, as the freetext row would take it. */
+  const typedText = addressSearchQuery.trim()
 
   // The host EMPTIED the address (a form reset): the field empties too, even while it has
   // the focus. «Erstellen und nächsten erfassen» by Ctrl ↵ focuses the Ort in the same batch
@@ -208,14 +213,9 @@ export function LocationInput({
       setCoordinateInput(`${latitude.toFixed(8)}, ${longitude.toFixed(8)}`)
       setCoordinateError(null)
       setParseSuccess(null)
-
-      // Check region
-      const regionCheck = checkRegion(latitude, longitude)
-      setCoordinateWarning(regionCheck.warning || null)
     } else {
       setCoordinateInput("")
       setCoordinateError(null)
-      setCoordinateWarning(null)
       setParseSuccess(null)
     }
   }, [latitude, longitude])
@@ -238,14 +238,16 @@ export function LocationInput({
     setAddressResults([])
     setActiveIndex(-1)
     searchTimeoutRef.current = setTimeout(() => {
-      // Pass the station's coordinates to prioritize results near it. Never rejects: a
-      // failed search is `null`.
+      // Never rejects: a failed search is `null`.
       void searchAddress(addressSearchQuery, {
         stationCenter: stationCenter || undefined,
         signal: controller.signal,
       }).then((results) => {
         if (controller.signal.aborted) return
         setAddressResults(results ?? [])
+        // The rows are new: a highlight set while searching sat on the freetext row, whose
+        // index is now a hit's.
+        setActiveIndex(-1)
         setSearchFailed(results === null)
         setIsSearching(false)
       })
@@ -259,13 +261,14 @@ export function LocationInput({
     }
   }, [addressSearchQuery, stationCenter, editing, disabled])
 
-  // Geocode address when it changes (if no coordinates set yet)
+  // An address without coordinates: ask whether it is the one exact hit, and pin only that.
   useEffect(() => {
     if (disabled) return
     if (address !== initialAddressRef.current) addressChangedRef.current = true
     if (!geocodeInitialAddress && !addressChangedRef.current) return
 
     const current = geocodeInputsRef.current
+    if (current.address === unpinnedRef.current) return
     if (current.address && current.address.trim().length > 0 && (current.latitude === null || current.longitude === null)) {
       const controller = new AbortController()
       void geocodeAddress(current.address, {
@@ -291,19 +294,21 @@ export function LocationInput({
     setActiveIndex(-1)
   }
 
-  /** Take the typed text as the address, without coordinates. The geocoder does
-   *  not know every Flurname, every Baustellenzufahrt or every "hinter dem
-   *  Schulhaus", and an operator must never be blocked by that. */
-  const commitFreetext = (value: string) => {
+  /** Take the typed text as the address. The geocoder does not know every Flurname, every
+   *  Baustellenzufahrt or every "hinter dem Schulhaus", and an operator must never be blocked by
+   *  that. `unpinned`: the freetext row was picked – it says «ohne Koordinaten», so not even an
+   *  exact hit pins this text. Enter and leaving the field let the exact hit pin it. */
+  const commitFreetext = (value: string, unpinned = false) => {
     const text = value.trim()
     if (!text) return
+    unpinnedRef.current = unpinned ? text : null
     // A CHANGED freetext is a new answer to "where", so a pin that belonged to
     // the previous address must not survive it: the map — and everything that
     // trusts the pin over the text, like the /alarm correction — would keep
     // pointing at the old spot. Cleared only when the text actually changed;
     // re-committing the same address (a blur, a stray Enter) must not throw
-    // away a pin that was picked on the map. If the geocoder does know the new
-    // text after all, the geocode effect above sets a fresh pin. A pin set while the field
+    // away a pin that was picked on the map. If the new text is the one exact hit, the
+    // geocode effect above sets a fresh pin. A pin set while the field
     // was EMPTY («Hier», or the map with no address found) belonged to no address: the
     // street typed now names it, and the pin stays.
     const previous = (address ?? "").trim()
@@ -330,13 +335,15 @@ export function LocationInput({
       return
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (addressResults.length === 0) return
+      // The hits, then the freetext row.
+      const rows = addressResults.length + (typedText ? 1 : 0)
+      if (rows === 0) return
       event.preventDefault()
       setAddressSearchOpen(true)
       setActiveIndex((current) => {
         const next = event.key === "ArrowDown" ? current + 1 : current - 1
-        if (next < 0) return addressResults.length - 1
-        if (next >= addressResults.length) return 0
+        if (next < 0) return rows - 1
+        if (next >= rows) return 0
         return next
       })
       return
@@ -348,7 +355,7 @@ export function LocationInput({
       event.preventDefault()
       const picked = activeIndex >= 0 ? addressResults[activeIndex] : undefined
       if (picked) handleAddressSelect(picked)
-      else commitFreetext(addressSearchQuery)
+      else commitFreetext(addressSearchQuery, activeIndex === addressResults.length)
     }
   }
 
@@ -362,13 +369,8 @@ export function LocationInput({
       onCoordinatesChange(parsed.lat, parsed.lon)
       setCoordinateError(null)
       setParseSuccess(parsed.error || t('locationInput.formatDetected', { format: parsed.format }))
-
-      // Check region
-      const regionCheck = checkRegion(parsed.lat, parsed.lon)
-      setCoordinateWarning(regionCheck.warning || null)
     } else {
       setCoordinateError(parsed.error || t('locationInput.invalidFormat'))
-      setCoordinateWarning(null)
       setParseSuccess(null)
     }
   }
@@ -386,7 +388,6 @@ export function LocationInput({
     onCoordinatesChange(null, null)
     setCoordinateInput("")
     setCoordinateError(null)
-    setCoordinateWarning(null)
     setParseSuccess(null)
   }
 
@@ -450,6 +451,9 @@ export function LocationInput({
     latitude <= 90 &&
     longitude >= -180 &&
     longitude <= 180
+
+  // Coordinates far from the Magazin are a slip of the keyboard far more often than an Einsatz.
+  const coordinateWarning = hasValidCoordinates ? checkRegion(latitude, longitude, forStation ? null : station) : null
 
   // The map picker and the coordinate toggle. Beside the field normally; INSIDE
   // its right edge when `boxed`, so the input ends where every other control of
@@ -656,11 +660,11 @@ export function LocationInput({
                 if (anchorRef.current?.contains(e.target as Node)) e.preventDefault()
               }}
             >
-              <div className="flex flex-col">
-                {/* data-testid is the contract for the E2E page object: an option is
-                    either a geocoded result row or the «…» übernehmen freetext
-                    fallback, and clicking either commits the address. */}
-                <div id="location-options" ref={optionsRef} data-testid="location-options" className="overflow-y-auto overscroll-contain max-h-[260px]">
+              {/* data-testid is the contract for the E2E page object: an option is either a
+                  geocoded result row or the «…» übernehmen freetext row, and clicking either
+                  commits the address. */}
+              <div id="location-options" ref={optionsRef} data-testid="location-options" className="flex flex-col">
+                <div className="overflow-y-auto overscroll-contain max-h-[260px]">
                   {/* One type scale for the whole dropdown: an option title is
                       text-sm, everything secondary (coordinates, hints, status
                       lines) is text-xs. The popover itself sets no font size,
@@ -672,32 +676,11 @@ export function LocationInput({
                       {t('locationInput.searching')}
                     </div>
                   )}
-                  {!isSearching && addressResults.length === 0 && addressSearchQuery.length >= 3 && (
-                    <div className="py-1">
-                      <div className="px-3 py-2 text-xs text-muted-foreground text-center">
-                        {searchFailed ? t('locationInput.searchUnavailable') : t('locationInput.noResults')}
-                      </div>
-                      <button
-                        type="button"
-                        // Picking must not blur the input first — see the note on
-                        // the result rows below.
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => commitFreetext(addressSearchQuery)}
-                        className="w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-muted transition-colors cursor-pointer border-t"
-                      >
-                        <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
-                        <div className="flex-1 min-w-0">
-                          <div className="truncate text-sm font-medium">{t('locationInput.useFreetext', { query: addressSearchQuery.trim() })}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {t('locationInput.freetextNote')}
-                          </div>
-                        </div>
-                      </button>
-                    </div>
-                  )}
-                  {!isSearching && addressResults.length === 0 && addressSearchQuery.length < 3 && (
+                  {!isSearching && addressResults.length === 0 && (
                     <div className="px-3 py-2.5 text-xs text-muted-foreground text-center">
-                      {t('locationInput.minChars')}
+                      {typedText.length < 3
+                        ? t('locationInput.minChars')
+                        : searchFailed ? t('locationInput.searchUnavailable') : t('locationInput.noResults')}
                     </div>
                   )}
                   {!isSearching && addressResults.length > 0 && (
@@ -731,6 +714,11 @@ export function LocationInput({
                           <div className="flex-1 min-w-0">
                             <div className="truncate text-sm font-medium">{result.formattedAddress}</div>
                             <div className="text-xs text-muted-foreground truncate">
+                              {/* In words and in ink, in front of the coordinates: a hit in another
+                                  town must not read as the station's own («4410 Liestal»). */}
+                              {result.outside_area && !forStation && (
+                                <><span className="font-medium text-foreground">{t('locationInput.outsideArea')}</span> · </>
+                              )}
                               {result.lat.toFixed(6)}, {result.lon.toFixed(6)}
                             </div>
                           </div>
@@ -744,6 +732,31 @@ export function LocationInput({
                     </div>
                   )}
                 </div>
+                {/* Always the last row, under the scrolling hits and never scrolled away: the
+                    typed text as it stands, without coordinates. With loose hits on screen it is
+                    the visible way past an address nobody meant. */}
+                {typedText && (
+                  <button
+                    type="button"
+                    // Picking must not blur the input first — see the note on the result rows.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => commitFreetext(addressSearchQuery, true)}
+                    onMouseEnter={() => setActiveIndex(addressResults.length)}
+                    aria-selected={activeIndex === addressResults.length}
+                    className={cn(
+                      "w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-muted transition-colors cursor-pointer border-t",
+                      activeIndex === addressResults.length && "bg-muted",
+                    )}
+                  >
+                    <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+                    <div className="flex-1 min-w-0">
+                      <div className="truncate text-sm font-medium">{t('locationInput.useFreetext', { query: typedText })}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {t('locationInput.freetextNote')}
+                      </div>
+                    </div>
+                  </button>
+                )}
               </div>
             </PopoverContent>
           </Popover>
@@ -856,8 +869,8 @@ export function LocationInput({
               <div className="flex items-start gap-2 text-sm text-warning-foreground">
                 <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
                 <span>
-                  {coordinateWarning === 'outsideRegion'
-                    ? t('locationInput.outsideRegion', { region: EXPECTED_REGION })
+                  {coordinateWarning.kind === 'farFromStation'
+                    ? t('locationInput.farFromStation', { km: coordinateWarning.km })
                     : t('locationInput.outsideSwitzerland')}
                 </span>
               </div>

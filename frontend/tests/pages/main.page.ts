@@ -64,22 +64,18 @@ export class MainPage extends BasePage {
    * Enter the address in the modal's LocationInput.
    *
    * Typing is NOT enough: LocationInput is a combobox, and its search box only holds a local
-   * query. The value reaches the form only when the address is *committed*, either by picking
-   * a geocoder result or via the "«…» übernehmen" freetext option that appears when the
-   * geocoder returns nothing. Until then a submit is refused for a missing address, so a
-   * create that times out points here first.
+   * query. The value reaches the form only when the address is *committed*. Until then a submit
+   * is refused for a missing address, so a create that times out points here first.
    *
-   * Both paths are handled because CI's network to the geocoder is not something a test
-   * should depend on: whichever of the two appears first is taken.
+   * The address is committed by the "«…» übernehmen" freetext row. It ends the list from the
+   * first typed character, whatever the geocoder answers – CI's network to the geocoder is not
+   * something a test should depend on.
    */
   async setLocation(address: string) {
     await this.modalLocationInput.fill(address);
 
     // Options live in the combobox popover — which Radix also gives role="dialog", hence the
-    // data-slot discriminator. An option is either a geocoded result row or the "«…» übernehmen"
-    // freetext fallback shown when the geocoder returns nothing; clicking either commits the
-    // address. Which one appears depends on whether CI could reach the geocoder, so this does
-    // not assume either way.
+    // data-slot discriminator.
     //
     // ⚠️ Only the option list, not "any button in the popover": the search box's clear («X»)
     // button sits above the results and exists as soon as there is text, so clicking it would
@@ -87,14 +83,9 @@ export class MainPage extends BasePage {
     const popover = this.page.locator(
       '[role="dialog"][data-slot="popover-content"][data-state="open"]'
     );
-    const options = popover.getByTestId('location-options').getByRole('button');
-    await options.first().waitFor({ state: 'visible', timeout: 15000 });
-
-    const freetext = options.filter({ hasText: /übernehmen/ });
-    if ((await freetext.count()) > 0) {
-      await freetext.first().click();
-    } else {
-      await options.first().click();
-    }
+    await popover
+      .getByTestId('location-options')
+      .getByRole('button', { name: /übernehmen/ })
+      .click({ timeout: 15000 });
   }
 }

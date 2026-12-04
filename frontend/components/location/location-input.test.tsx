@@ -8,9 +8,11 @@ const geocodeAddress = vi.hoisted(() => vi.fn().mockResolvedValue(null))
 const searchAddress = vi.hoisted(() => vi.fn().mockResolvedValue([]))
 const reverseGeocode = vi.hoisted(() => vi.fn().mockResolvedValue(null))
 
+// The board's settings. Empty: no station point, so no geocoder bias and no distance to measure.
+const board = vi.hoisted((): { settings: Record<string, string> } => ({ settings: {} }))
+
 vi.mock("@/lib/geocoding", () => ({ geocodeAddress, searchAddress, reverseGeocode }))
-// The board's settings hold no station point: no geocoder bias.
-vi.mock("@/lib/contexts/operations-context", () => ({ useOperations: () => ({ settings: {} }) }))
+vi.mock("@/lib/contexts/operations-context", () => ({ useOperations: () => ({ settings: board.settings }) }))
 vi.mock("next/dynamic", () => ({ default: () => () => null }))
 
 import { LocationInput } from "@/components/location/location-input"
@@ -276,6 +278,132 @@ it("preserves a manually selected pin while an earlier address lookup completes"
   await act(async () => { complete?.({ lat: 46, lon: 7 }) })
   expect(onCoordinatesChange).not.toHaveBeenCalled()
   geocodeAddress.mockResolvedValue(null)
+})
+
+// Sweep UX.1 (04.12.2026): «Hauptstrase 4» and «Hinter dem Schulhaus» got a pin in a street
+// nobody named, and with loose hits on screen the freetext row was gone.
+describe("LocationInput: typed text nobody picked", () => {
+  /** What the field told its form, in order. */
+  type Told = { address: (string | null)[]; coords: [number | null, number | null][] }
+
+  /** A form that keeps what the field reports, and notes it in `said`. */
+  function Form({ said }: { said: Told }) {
+    const [address, setAddress] = useState<string | null>(null)
+    const [coords, setCoords] = useState<[number | null, number | null]>([null, null])
+    return (
+      <LocationInput
+        address={address}
+        latitude={coords[0]}
+        longitude={coords[1]}
+        onAddressChange={(value) => { said.address.push(value); setAddress(value) }}
+        onCoordinatesChange={(lat, lon) => { said.coords.push([lat, lon]); setCoords([lat, lon]) }}
+      />
+    )
+  }
+  const allschwil = { id: "1", formattedAddress: "Hinter dem Pfandgraben 1, 4123 Allschwil", lat: 47.5417, lon: 7.5381, exact: false, outside_area: true }
+  const oberwil = { id: "2", formattedAddress: "Hauptstrasse 40, 4104 Oberwil BL", lat: 47.5139, lon: 7.555, exact: true, outside_area: false }
+
+  afterEach(() => {
+    searchAddress.mockReset().mockResolvedValue([])
+    geocodeAddress.mockReset().mockResolvedValue(null)
+  })
+
+  it("ends the list with the freetext row while hits are on screen, and that row pins nothing", async () => {
+    searchAddress.mockResolvedValue([allschwil])
+    // Even an address the lookup would call exact: the row says «ohne Koordinaten».
+    geocodeAddress.mockResolvedValue({ lat: 47.5, lon: 7.5 })
+    const said: Told = { address: [], coords: [] }
+    const user = userEvent.setup()
+    renderWithIntl(<Form said={said} />)
+
+    await user.type(screen.getByRole("combobox"), "Hinter dem Schulhaus")
+    await screen.findByText(allschwil.formattedAddress)
+    const rows = screen.getByTestId("location-options").querySelectorAll("button")
+    expect(rows[rows.length - 1]).toHaveTextContent("«Hinter dem Schulhaus» übernehmenAls Freitext ohne Koordinaten")
+    await user.click(rows[rows.length - 1])
+
+    expect(said.address).toEqual(["Hinter dem Schulhaus"])
+    expect(screen.getByRole("combobox")).toHaveValue("Hinter dem Schulhaus")
+    expect(geocodeAddress).not.toHaveBeenCalled()
+    expect(said.coords).toEqual([])
+  })
+
+  it("reaches the freetext row with the arrow keys, past the last hit", async () => {
+    searchAddress.mockResolvedValue([allschwil])
+    const said: Told = { address: [], coords: [] }
+    const user = userEvent.setup()
+    renderWithIntl(<Form said={said} />)
+
+    await user.type(screen.getByRole("combobox"), "Hinter dem Schulhaus")
+    await screen.findByText(allschwil.formattedAddress)
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}")
+
+    expect(said.address).toEqual(["Hinter dem Schulhaus"])
+    expect(geocodeAddress).not.toHaveBeenCalled()
+  })
+
+  it("pins Enter's text only where the lookup answers the exact hit", async () => {
+    searchAddress.mockResolvedValue([oberwil])
+    const said: Told = { address: [], coords: [] }
+    const user = userEvent.setup()
+    renderWithIntl(<Form said={said} />)
+
+    // No exact hit for this text: free text, no coordinates.
+    await user.type(screen.getByRole("combobox"), "Hauptstrase 4{Enter}")
+    await waitFor(() => expect(geocodeAddress).toHaveBeenCalledWith("Hauptstrase 4", expect.anything()))
+    expect(said.coords).toEqual([])
+
+    // The one address in the station's area that the text names.
+    geocodeAddress.mockResolvedValue({ lat: oberwil.lat, lon: oberwil.lon })
+    await user.clear(screen.getByRole("combobox"))
+    await user.type(screen.getByRole("combobox"), "Hauptstrasse 40{Enter}")
+    await waitFor(() => expect(said.coords.at(-1)).toEqual([oberwil.lat, oberwil.lon]))
+    expect(said.address.at(-1)).toBe("Hauptstrasse 40")
+  })
+
+  it("marks a hit outside the station's area – not where the field sets the station itself", async () => {
+    searchAddress.mockResolvedValue([oberwil, allschwil])
+    const user = userEvent.setup()
+    const props = { address: null, latitude: null, longitude: null, onAddressChange: vi.fn(), onCoordinatesChange: vi.fn() }
+    const { unmount } = renderWithIntl(<LocationInput {...props} />)
+    await user.type(screen.getByRole("combobox"), "Haupt")
+    const outside = (await screen.findByText(allschwil.formattedAddress)).closest("button")
+    expect(outside).toHaveTextContent("ausserhalb Einsatzgebiet · 47.541700, 7.538100")
+    expect(screen.getByText(oberwil.formattedAddress).closest("button")).not.toHaveTextContent("ausserhalb")
+    unmount()
+
+    renderWithIntl(<LocationInput {...props} forStation />)
+    await user.type(screen.getByRole("combobox"), "Haupt")
+    await screen.findByText(allschwil.formattedAddress)
+    expect(screen.queryByText("ausserhalb Einsatzgebiet")).not.toBeInTheDocument()
+  })
+})
+
+// The warning measured against a fixed box around Basel-Landschaft, whoever ran the board.
+describe("LocationInput: coordinates far from the station", () => {
+  const props = { address: null, onAddressChange: vi.fn(), onCoordinatesChange: vi.fn() }
+  afterEach(() => { board.settings = {} })
+
+  it("measures from the station's own point", () => {
+    board.settings = { firestation_latitude: "47.4245", firestation_longitude: "9.3767" }
+    const { rerender } = renderWithIntl(<LocationInput {...props} latitude={47.43} longitude={9.38} />)
+    expect(screen.queryByText(/vom Magazin entfernt/)).not.toBeInTheDocument()
+
+    rerender(<LocationInput {...props} latitude={47.5143} longitude={7.5574} />)
+    expect(screen.getByText("Diese Koordinaten liegen 137 km vom Magazin entfernt")).toBeInTheDocument()
+
+    // The station setup has no Magazin yet to be far from.
+    rerender(<LocationInput {...props} latitude={47.5143} longitude={7.5574} forStation />)
+    expect(screen.queryByText(/vom Magazin entfernt/)).not.toBeInTheDocument()
+  })
+
+  it("only knows «not in Switzerland» where the page has no station point", () => {
+    const { rerender } = renderWithIntl(<LocationInput {...props} latitude={47.5143} longitude={7.5574} />)
+    expect(screen.queryByText(/Diese Koordinaten liegen/)).not.toBeInTheDocument()
+
+    rerender(<LocationInput {...props} latitude={52.52} longitude={13.405} />)
+    expect(screen.getByText("Diese Koordinaten liegen ausserhalb der Schweiz")).toBeInTheDocument()
+  })
 })
 
 describe("LocationInput «Hier» (locateHere)", () => {

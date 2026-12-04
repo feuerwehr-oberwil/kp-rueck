@@ -8,7 +8,6 @@
  */
 import { z } from 'zod'
 import { getApiUrl } from './env'
-import { haversineKm } from './utils/route-geo'
 
 const suggestionSchema = z.object({
   id: z.string(),
@@ -17,6 +16,12 @@ const suggestionSchema = z.object({
   lon: z.number().finite().min(-180).max(180),
   formattedAddress: z.string(),
   attribution: z.string().optional(),
+  // The server's two marks (backend services/geocoding.py). `false` when a backend from before
+  // them answers during a deploy: nothing is pinned unasked, nothing is marked.
+  /** The one address in the station's area that the typed text names – see `geocodeAddress`. */
+  exact: z.boolean().default(false),
+  /** Not in the station's own town around the Magazin. */
+  outside_area: z.boolean().default(false),
 })
 export type SearchResult = z.infer<typeof suggestionSchema>
 
@@ -108,8 +113,9 @@ function getViewboxForCenter([lon, lat]: [number, number]): string {
   ].join(',')
 }
 
-/** Search results retain the configured station's distance ordering. Null: the lookup failed
- *  (refused, unavailable, timed out, cancelled or malformed) – not the same as no address. */
+/** The hits in the server's order: what names the typed address first, the station's area before
+ *  the rest. Null: the lookup failed (refused, unavailable, timed out, cancelled or malformed) –
+ *  not the same as no address. */
 export async function searchAddress(query: string, options?: SearchOptions): Promise<SearchResult[] | null> {
   const trimmed = query.trim()
   if (trimmed.length < 3 || trimmed.length > 200) return []
@@ -118,21 +124,18 @@ export async function searchAddress(query: string, options?: SearchOptions): Pro
   if (viewbox) params.set('viewbox', viewbox)
   try {
     const parsed = suggestionSchema.array().max(10).safeParse(await lookup('search', params, options?.signal))
-    if (!parsed.success) return null
-    if (options?.stationCenter) {
-      const [lon, lat] = options.stationCenter
-      parsed.data.sort((a, b) => haversineKm([a.lat, a.lon], [lat, lon]) - haversineKm([b.lat, b.lon], [lat, lon]))
-    }
-    return parsed.data
+    return parsed.success ? parsed.data : null
   } catch {
     // Unavailable providers and cancelled searches leave manual location entry usable.
     return null
   }
 }
 
+/** Coordinates for text nobody picked from the list: only those of the server's `exact` hit.
+ *  Anything else stays without coordinates – the nearest hit was a pin in a street nobody named. */
 export async function geocodeAddress(address: string, options?: SearchOptions): Promise<{ lat: number; lon: number } | null> {
-  const [first] = (await searchAddress(address, options)) ?? []
-  return first ? { lat: first.lat, lon: first.lon } : null
+  const exact = (await searchAddress(address, options))?.find((hit) => hit.exact)
+  return exact ? { lat: exact.lat, lon: exact.lon } : null
 }
 
 export async function reverseGeocode(lat: number, lon: number, signal?: AbortSignal): Promise<string | null> {

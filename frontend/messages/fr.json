@@ -2924,6 +2924,7 @@
       "searchUnavailable": "Recherche d'adresse indisponible.",
       "useFreetext": "Reprendre « {query} »",
       "freetextNote": "Comme texte libre, sans coordonnées",
+      "outsideArea": "hors secteur",
       "minChars": "Saisis au moins 3 caractères",
       "pickOnMap": "Choisir sur la carte",
       "enterCoordinates": "Saisir des coordonnées",
@@ -2943,7 +2944,7 @@
       "locateUnavailable": "Aucune position GPS disponible – saisis l’adresse ou choisis sur la carte.",
       "locateTimeout": "Aucune position GPS en 10 secondes – réessaie ou saisis l’adresse.",
       "locateNoAddress": "Position reprise, mais aucune adresse trouvée – saisis l’adresse.",
-      "outsideRegion": "Ces coordonnées se trouvent hors de la région {region}",
+      "farFromStation": "Ces coordonnées se trouvent à {km} km du dépôt",
       "outsideSwitzerland": "Ces coordonnées se trouvent hors de Suisse"
     },
     "mapPicker": {
