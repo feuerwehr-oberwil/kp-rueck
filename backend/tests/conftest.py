@@ -357,9 +357,9 @@ def _emits_follow_commits(db_session, monkeypatch):
 
     real_broadcast = WebSocketManager.broadcast_update
 
-    async def broadcast_update(self, event_name, data, room=None):
+    async def broadcast_update(self, event_name, data, room=None, **to):
         _check(f"broadcast {event_name!r}")
-        await real_broadcast(self, event_name, data, room)
+        await real_broadcast(self, event_name, data, room, **to)
 
     real_notify = print_signal.notify_job_queued
 

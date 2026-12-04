@@ -299,7 +299,9 @@ async def _make_room(db: AsyncSession) -> None:
     (crud/locking.py): under the rows of a visit this request must only delete. It also
     judges «away» as late as it can: once more for each visit, as the last thing before its
     delete. Somebody who comes back between that question and the commit is as late as somebody
-    who comes back after it – both find their Lage gone.
+    who comes back after it – both find their Lage gone. A board of theirs that connected in
+    between has loaded the old cards, so it is told once the delete stands (`demo_reset`, as
+    after the demo's own reset) and loads anew.
     """
     freed: list[uuid.UUID] = []
     for login, event_ids in await _visits_away(db):
@@ -313,6 +315,7 @@ async def _make_room(db: AsyncSession) -> None:
             await db.execute(delete(DiveraEmergency).where(DiveraEmergency.attached_to_event_id.in_(event_ids)))
             await events_crud.purge_events(db, event_ids)
         freed += incident_ids
+        after_commit(db, ws_manager.broadcast_update, "demo_reset", {}, login=login)
         logger.info("Demo at its cap: freed %d Ereignisse of a visitor who is away", len(event_ids))
         if await _owned(db) <= DEMO_SANDBOX_MAX:
             break

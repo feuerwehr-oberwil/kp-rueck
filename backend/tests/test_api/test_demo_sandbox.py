@@ -599,6 +599,33 @@ class TestDemoSlotReclaim:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_a_board_that_connects_during_the_delete_is_told_that_its_lage_is_gone(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """It loaded the old cards before the commit. Without a push it would show them for good."""
+        oldest, *_ = await self._full_of_old_visits(db_session)
+        really_purge = health.events_crud.purge_events
+
+        async def a_board_connects_first(db: AsyncSession, event_ids: list[UUID]) -> None:
+            late = SocketIdentity(uuid4(), "jti", "jti", time.time() + 60, str(oldest.demo_session))
+            ws_manager.user_sessions["late-board"] = {"rooms": set(), "role": "editor"}
+            ws_manager.session_identities["late-board"] = late
+            await really_purge(db, event_ids)
+
+        monkeypatch.setattr(ws_manager, "user_sessions", {})
+        monkeypatch.setattr(ws_manager, "session_identities", {})
+        monkeypatch.setattr(ws_manager, "revalidate_sessions", AsyncMock())
+        monkeypatch.setattr(health.events_crud, "purge_events", a_board_connects_first)
+        emit = AsyncMock()
+        monkeypatch.setattr("app.websocket_manager.sio.emit", emit)
+
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 200
+
+        told = [call.kwargs["to"] for call in emit.await_args_list if call.args[0] == "demo_reset"]
+        assert told == [["late-board"]]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_a_visitor_who_comes_back_in_time_keeps_their_lage(
         self,
         editor_client: AsyncClient,
