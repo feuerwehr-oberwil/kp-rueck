@@ -1424,7 +1424,7 @@
       "loading": "Chargement …",
       "loadError": "# Erreur\n\nLe contenu de l’aide n’a pas pu être chargé.",
       "searchPlaceholder": "Chercher dans l’aide …",
-      "clipLink": "Vidéo (en allemand) : {title} ({length})"
+      "clipLink": "Vidéo (en allemand) : {title} · {length}"
     }
   },
   "incidents": {

@@ -3630,7 +3630,7 @@
       "loading": "Wird geladen …",
       "loadError": "# Fehler\n\nDer Hilfeinhalt konnte nicht geladen werden.",
       "searchPlaceholder": "Hilfe suchen …",
-      "clipLink": "Video: {title} ({length})"
+      "clipLink": "Video: {title} · {length}"
     }
   },
   "errors": {
