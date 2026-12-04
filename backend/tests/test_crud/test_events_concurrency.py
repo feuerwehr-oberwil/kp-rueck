@@ -28,7 +28,7 @@ from app.config import settings as app_settings
 from app.crud import events as events_crud
 from app.crud.locking import lock_events_for_delete
 from app.demo_scope import INCIDENTS_PER_EVENT
-from app.models import AuditLog, Event, Incident
+from app.models import AuditLog, DiveraEmergency, Event, Incident
 from app.utils.error_codes import DomainError, ErrorCode
 
 # The lock wait / task completion below is polled, never slept on, but a hung test must still
@@ -227,15 +227,26 @@ async def test_the_locks_of_a_delete_never_wait_for_an_ereignis_in_use(
     make_event: Callable[..., Coroutine[Any, Any, UUID]],
 ) -> None:
     """The public demo frees the Ereignisse of a visitor who is away (`api/health.py`). Its
-    locks do not wait: while a writer holds an Einsatz of the Ereignis – or has added one and
-    not committed – the answer is False at once and no lock is kept; afterwards it is True.
+    locks do not wait: while a writer holds an Einsatz of the Ereignis or an alarm attached to
+    it – or has added an Einsatz and not committed – the answer is False at once and no lock is
+    kept; afterwards it is True.
 
     With a waiting lock the first call below hangs until the timeout.
     """
     event_id = await make_event(archived=False, incident_titles=("Keller",))
     new_incident = Incident(event_id=event_id, title="Neu", type="elementarereignis", priority="low")
+    async with sessions() as session:
+        session.add(DiveraEmergency(title="Keller", attached_to_event_id=event_id))
+        await session.commit()
 
     async with sessions() as writer, sessions() as reclaim:
+        # An alarm row comes before every other row (crud/locking.py): a detach holds it first.
+        await writer.execute(
+            select(DiveraEmergency.id).where(DiveraEmergency.attached_to_event_id == event_id).with_for_update()
+        )
+        assert await asyncio.wait_for(lock_events_for_delete(reclaim, [event_id]), TIMEOUT_SECONDS) is False
+        await writer.commit()
+
         await writer.execute(select(Incident.id).where(Incident.event_id == event_id).with_for_update())
         assert await asyncio.wait_for(lock_events_for_delete(reclaim, [event_id]), TIMEOUT_SECONDS) is False
         # Nothing kept: the writer goes on to the Ereignis row without waiting for the reclaim.

@@ -43,7 +43,7 @@ which locks the reporter's Auftrag before its insert key-shares the reporter) an
 resource lifecycle (archive / purge / personnel delete, which first locks the
 incidents its ``ON DELETE SET NULL`` will write), and the board's Reko draft (its
 first save ``reko.get_or_create_kp_reko_report`` and its PATCH take the card before
-the report). The public demo's delete of an away visitor's Ereignisse takes steps 1 to 4
+the report). The public demo's delete of an away visitor's Ereignisse takes steps 0 to 4
 without waiting (``lock_events_for_delete``) and then only deletes: its request seeds the new
 Demo-Lage, which key-shares resource rows, before that. A Reko person's order
 (``reko_assignment.reorder_reko_assignments``) takes
@@ -62,7 +62,16 @@ from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..demo_scope import unscoped
-from ..models import Event, Incident, IncidentAssignment, IncidentGroup, Material, Personnel, Vehicle
+from ..models import (
+    DiveraEmergency,
+    Event,
+    Incident,
+    IncidentAssignment,
+    IncidentGroup,
+    Material,
+    Personnel,
+    Vehicle,
+)
 
 AssignableResource = Personnel | Vehicle | Material
 
@@ -277,19 +286,21 @@ async def lock_personnel_for_delete(db: AsyncSession, personnel_id: uuid.UUID) -
 
 
 async def lock_events_for_delete(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> bool:
-    """Take what deleting these Ereignisse writes, in order and without waiting: their Aufträge,
-    their Einsätze, their guests (``Personnel.guest_event_id``), then the Ereignis rows.
+    """Take what deleting these Ereignisse writes, in order and without waiting: the alarms
+    attached to them (the delete empties their links), their Aufträge, their Einsätze, their
+    guests (``Personnel.guest_event_id``), then the Ereignis rows.
 
     False – with none of the locks kept – when somebody else holds one of the rows, added one
     meanwhile or an Ereignis is gone: they are in use, and the caller leaves them alone. It
     never waits, so taking these rows cannot be part of a deadlock. What the caller does under
     them can: it deletes them and waits for no other row – a resource row would be out of
     order. The rows are counted only once the Ereignis rows are held: a new Einsatz, Auftrag
-    or guest key-shares its Ereignis, so none can appear after that. Everything else under an
-    Ereignis is a leaf of these rows.
+    or guest and an alarm that is attached key-share their Ereignis, so none can appear after
+    that. Everything else under an Ereignis is a leaf of these rows.
     """
     ids = set(event_ids)
-    owned: list[tuple[type[IncidentGroup | Incident | Personnel | Event], ColumnElement[bool]]] = [
+    owned: list[tuple[type[DiveraEmergency | IncidentGroup | Incident | Personnel | Event], ColumnElement[bool]]] = [
+        (DiveraEmergency, DiveraEmergency.attached_to_event_id.in_(ids)),
         (IncidentGroup, IncidentGroup.event_id.in_(ids)),
         (Incident, Incident.event_id.in_(ids)),
         (Personnel, Personnel.guest_event_id.in_(ids)),
