@@ -92,7 +92,8 @@ Bewusst entschieden und nicht aus Versehen so:
   (`config.json`, → `SoftwareApplication.inLanguage`). Wer der App eine Sprache gibt, zieht
   beide nach, in allen fünf Texten. Die Website-Sprachen stehen auf `WebSite`/`WebPage`.
 - **Die Warteseite gibt der Demo ihre Sprache mit, wenn die App sie vollständig hat**
-  (`product.inLanguage`): `/fr/demo/` öffnet `login?lang=fr`. Die deutsche Seite und die Seiten
+  (`product.inLanguage`): `/fr/demo/` öffnet `login?lang=fr`. Das Skript der Seite hängt die
+  Sprache an; die Links für Browser ohne Skript führen auf `login` ohne Sprache. Die deutsche Seite und die Seiten
   einer Sprache, die die App nicht hat, nennen keine: dort zeigt die App, was zuletzt in ihr
   gewählt wurde, beim ersten Besuch Deutsch. Bekommt die App eine Sprache, ändert sich auch die
   Tabelle in `demo.test.mjs`.
