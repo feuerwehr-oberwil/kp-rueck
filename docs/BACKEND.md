@@ -46,6 +46,18 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   Reko is covered by itself. A query that must see the whole demo adds
   `.execution_options(**UNSCOPED)`: a demo-wide cap, and every guard or cleanup about a shared
   resource (a person, vehicle or material stands on every visitor's board – `crud/materials.py`).
+- **The demo's station data is read-only for a visitor** (`backend/app/demo_station.py`): the
+  roster, the vehicles, the material, the Standard-Aufträge and the settings are under no
+  Ereignis, so every visitor shares them. Their routers take `STATION_DATA` in
+  `backend/app/main.py`: in demo mode a write there answers 403 `demo_station_data`, apart from
+  the few in `_VISITOR_WRITES` (a guest of the own Ereignis, «Nicht einsatzbereit», the settings
+  of the Übung's Automatik). A new router of station data takes the dependency too, and its
+  module goes into `STATION_MODULES` of `tests/test_api/test_demo_sandbox.py`: that test calls
+  every write route.
+- **The demo's limits**: 5 Ereignisse per login and 50 Einsätze per Ereignis
+  (`demo_scope.py` – the flush hook holds the second for every door), 30 Ereignisse in all
+  (`api/health.py`). At that cap the Ereignisse of a visitor who has been away for 30 minutes
+  make room for a new one (`demo_activity.py`).
 
 
 ## API endpoints

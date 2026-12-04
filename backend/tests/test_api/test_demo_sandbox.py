@@ -1,5 +1,6 @@
 """Tests for the per-session demo sandbox endpoint (POST /api/demo/sandbox)."""
 
+import re
 import time
 from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, datetime, timedelta
@@ -30,18 +31,21 @@ from app.models import (
     IncidentAssignment,
     IncidentGroup,
     IncidentGroupAssignment,
+    Material,
     Personnel,
     PrintJob,
     RekoReport,
     StatusTransition,
     TrainingLocation,
     User,
+    Vehicle,
 )
 from app.seeds.demo import seed_demo_database, seed_demo_shared_resources
 from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits, photo_storage
 from app.services.tokens import generate_feld_token, generate_form_token, generate_link_token
 from app.websocket_manager import WebSocketManager, ws_manager
 from tests.conftest import TEST_PASSWORD, feld_device_token
+from tests.route_table import served_routes
 
 # The storm scenario: 1 featured fire + 16 loose storm/water incidents +
 # 4 Auftrag stops ("Sturmholz Oberwil").
@@ -296,38 +300,6 @@ class TestDemoIsolation:
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    async def test_a_shared_person_on_another_board_is_not_deleted(
-        self,
-        editor_client: AsyncClient,
-        other_visitor: AsyncClient,
-        db_session: AsyncSession,
-        demo_mode,
-        shared_resources,
-    ):
-        own = UUID((await editor_client.post("/api/demo/sandbox")).json()["event_id"])
-        foreign = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
-        open_on = (
-            select(IncidentAssignment.resource_id)
-            .join(Incident, Incident.id == IncidentAssignment.incident_id)
-            .where(IncidentAssignment.resource_type == "personnel", IncidentAssignment.unassigned_at.is_(None))
-        )
-        person = (await db_session.scalars(open_on.where(Incident.event_id == foreign))).first()
-        # Off the caller's own board: only the other visitor's Einsatz still holds them.
-        own_rows = (
-            await db_session.scalars(
-                select(IncidentAssignment)
-                .join(Incident, Incident.id == IncidentAssignment.incident_id)
-                .where(IncidentAssignment.resource_id == person, Incident.event_id == own)
-            )
-        ).all()
-        for row in own_rows:
-            row.unassigned_at = func.now()
-        await db_session.commit()
-
-        assert (await editor_client.delete(f"/api/personnel/{person}")).status_code == 409
-
-    @pytest.mark.asyncio
-    @pytest.mark.api
     async def test_a_foreign_feld_door_still_opens_with_its_code(
         self,
         editor_client: AsyncClient,
@@ -407,26 +379,19 @@ class TestDemoIsolation:
         guest_id = guest.json()["id"]
         renamed = await editor_client.put(f"/api/personnel/{guest_id}", json={"name": "Gast Neu"})
         deleted = await editor_client.delete(f"/api/personnel/{guest_id}")
-        roster = await editor_client.post("/api/personnel/", json={"name": "Roster Person", "status": "available"})
-        retired = await editor_client.delete(f"/api/personnel/{roster.json()['id']}")
 
-        statuses = [
-            guest.status_code,
-            renamed.status_code,
-            deleted.status_code,
-            roster.status_code,
-            retired.status_code,
-        ]
-        assert statuses == [201, 200, 204, 201, 204]
+        assert [guest.status_code, renamed.status_code, deleted.status_code] == [201, 200, 204]
         # An update whose person is gone before its push goes out: it may have been a guest.
         await manager.broadcast_update("personnel_update", {"action": "update", "data": {"id": guest_id}})
+        # A roster person is everybody's.
+        roster = await db_session.scalar(select(Personnel.id).where(Personnel.guest_event_id.is_(None)).limit(1))
+        await manager.broadcast_update("personnel_update", {"action": "update", "data": {"id": str(roster)}})
         pushes = [(call.args[1]["action"], set(call.kwargs["to"])) for call in emit.await_args_list]
         assert pushes == [
             ("create", {"own-board"}),
             ("update", {"own-board"}),
             ("delete", {"own-board"}),
-            ("create", {"own-board", "foreign-board"}),
-            ("delete", {"own-board", "foreign-board"}),
+            ("update", {"own-board", "foreign-board"}),
         ]
 
 
@@ -651,6 +616,137 @@ class TestDemoIncidentCap:
         assert response.json()["params"] == {"max": INCIDENTS_PER_EVENT}
         held = await db_session.scalar(select(func.count(Incident.id)).where(Incident.event_id == full_event))
         assert held == INCIDENTS_PER_EVENT
+
+
+#: The API modules of the station's own data: in the demo a visitor only reads there
+#: (`app/demo_station.py`).
+STATION_MODULES = {"auftrag_templates", "materials", "notifications", "personnel", "settings", "vehicles"}
+#: The API modules that write for an Ereignis, a login or the server itself. A new module with a
+#: write route goes here or above: decide whether every visitor of the demo shares what it writes.
+OTHER_MODULES = {
+    "admin",
+    "alarms",
+    "assignments",
+    "auth",
+    "diag",
+    "divera",
+    "events",
+    "exports",
+    "feld",
+    "firehub",
+    "groups",
+    "health",
+    "incidents",
+    "intake",
+    "integrations",
+    "journal",
+    "personnel_checkin",
+    "planned_assignments",
+    "print",
+    "reko",
+    "setup",
+    "special_functions",
+    "standby",
+    "training",
+    "training_gps_sim",
+    "training_regie",
+    "training_simulate",
+    "users",
+    "viewer",
+}
+STATION_DATA_REFUSAL = {
+    "detail": "Im Demo-Modus nicht änderbar: Personal, Fahrzeuge, Material und Einstellungen teilen sich alle Besucher.",
+    "code": "demo_station_data",
+}
+
+
+class TestDemoStationData:
+    """The roster, the vehicles, the material and the settings are one copy for every visitor of
+    the demo: a visitor reads them and writes only what `demo_station` names."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_no_write_route_of_the_station_data_is_open_to_a_visitor(self, editor_client: AsyncClient, demo_mode):
+        walked = 0
+        for route in served_routes():
+            methods = (route.methods or set()) - {"GET", "HEAD", "OPTIONS"}
+            if not methods or route.endpoint is None or not (route.path or "").startswith("/api/"):
+                continue
+            module = route.endpoint.__module__.rsplit(".", 1)[-1]
+            assert module in STATION_MODULES | OTHER_MODULES, f"app.api.{module}: station data or not?"
+            if module not in STATION_MODULES:
+                continue
+            # No row behind the id and a body that is no exception: only the guard can answer.
+            url = re.sub(r"\{[^}]+\}", str(uuid4()), route.path)
+            for method in methods:
+                response = await editor_client.request(method, url, json={"name": "Für alle"})
+                if route.endpoint.__name__ == "dismiss_notification":
+                    # A notification is its Ereignis's, not the station's.
+                    assert response.status_code == 404, f"{method} {route.path}"
+                    continue
+                assert response.status_code == 403, f"{method} {route.path}: {response.text}"
+                assert response.json() == STATION_DATA_REFUSAL, f"{method} {route.path}"
+                walked += 1
+        assert walked > 25
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_visitor_changes_no_roster_person_and_no_foreign_guest(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+    ):
+        foreign = (await other_visitor.post("/api/events/", json={"name": "Drüben"})).json()["id"]
+        walk_in = {"name": "Gast drüben", "status": "available", "guest_event_id": foreign}
+        foreign_guest = UUID((await other_visitor.post("/api/personnel/", json=walk_in)).json()["id"])
+        person = (await db_session.scalars(select(Personnel).where(Personnel.guest_event_id.is_(None)))).first()
+        before = {person.id: person.name, foreign_guest: "Gast drüben"}
+
+        refused = [
+            await editor_client.post("/api/personnel/", json={"name": "Neu im Korps", "status": "available"}),
+            await editor_client.put(f"/api/personnel/{person.id}", json={"name": "Für alle"}),
+            await editor_client.delete(f"/api/personnel/{person.id}"),
+            await editor_client.put(f"/api/personnel/{foreign_guest}", json={"name": "Für alle"}),
+            await editor_client.delete(f"/api/personnel/{foreign_guest}"),
+        ]
+        into_foreign = await editor_client.post("/api/personnel/", json={**walk_in, "name": "Hinein"})
+
+        assert [response.status_code for response in refused] == [403] * 5
+        assert all(response.json() == STATION_DATA_REFUSAL for response in refused)
+        assert into_foreign.status_code == 404
+        rows = await db_session.execute(select(Personnel.id, Personnel.name).where(Personnel.id.in_(before)))
+        assert dict(rows.tuples().all()) == before
+        assert await db_session.scalar(select(func.count(Personnel.id)).where(Personnel.name == "Neu im Korps")) == 0
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize(("kind", "model"), [("vehicles", Vehicle), ("materials", Material)])
+    async def test_readiness_is_all_a_visitor_sets_on_a_vehicle_or_material(
+        self, kind: str, model, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources
+    ):
+        row = (await db_session.scalars(select(model))).first()
+        name = row.name
+
+        # The board's «Nicht einsatzbereit» – also the way back from the Übung's «Fahrzeug fällt aus».
+        flagged = await editor_client.put(f"/api/{kind}/{row.id}", json={"out_of_service": True})
+        renamed = await editor_client.put(f"/api/{kind}/{row.id}", json={"out_of_service": False, "name": "Für alle"})
+
+        assert (flagged.status_code, flagged.json()["out_of_service"]) == (200, True)
+        assert (renamed.status_code, renamed.json()) == (403, STATION_DATA_REFUSAL)
+        await db_session.refresh(row)
+        assert (row.name, row.out_of_service) == (name, True)
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_automatik_of_the_uebung_stays_a_visitors_to_set(self, editor_client: AsyncClient, demo_mode):
+        automatik = await editor_client.patch("/api/settings/training_autogen_interval_min", json={"value": "3"})
+        station = await editor_client.patch("/api/settings/firestation_name", json={"value": "Für alle"})
+
+        assert (automatik.status_code, automatik.json()["value"]) == (200, "3")
+        assert (station.status_code, station.json()) == (403, STATION_DATA_REFUSAL)
 
 
 class TestSeedDemoEventContent:

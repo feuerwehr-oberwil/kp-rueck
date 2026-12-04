@@ -146,6 +146,8 @@ class ErrorCode(StrEnum):
     DEMO_EVENT_LIMIT = "demo_event_limit"
     # Demo mode: every visitor sandbox is taken (503, `api/health.py` DEMO_SANDBOX_MAX).
     DEMO_FULL = "demo_full"
+    # Demo mode: a write to the station's data, which every visitor shares (403, `demo_station.py`).
+    DEMO_STATION_DATA = "demo_station_data"
     # An Einsatz put into an Auftrag that is gone or belongs to another Ereignis (400).
     AUFTRAG_NOT_FOUND = "auftrag_not_found"
     AUFTRAG_OTHER_EVENT = "auftrag_other_event"
