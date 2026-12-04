@@ -1,9 +1,10 @@
 """The rules are evaluated on a clock, and only there: a board reads what the loop stored."""
 
 import asyncio
+import logging
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import DEFAULT, AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.background import notification_watch
 from app.models import Event, Incident, Notification
+from app.utils.failure_latch import FailureLatch
 
 
 def _einsatz(event: Event, created_by: UUID, *, age: timedelta = timedelta(0)) -> Incident:
@@ -124,6 +126,49 @@ async def test_between_the_minutes_only_a_new_ereignis_is_evaluated(db_session: 
     assert await notification_watch.evaluate_open_events(maker, new_only=True) == [new.id]
     # The known one waits for its minute.
     assert await notification_watch.evaluate_open_events(maker) == [known.id]
+
+
+@pytest.mark.asyncio
+async def test_a_first_look_that_fails_is_tried_again_on_the_next_turn(
+    db_session: AsyncSession, test_editor, told, monkeypatch
+):
+    event = Event(id=uuid4(), name="Eben eröffnet", training_flag=False)
+    db_session.add_all([event, _einsatz(event, test_editor.id, age=timedelta(hours=2))])
+    await db_session.commit()
+    maker = async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    evaluate = notification_watch.notification_service.evaluate_notifications
+    monkeypatch.setattr(
+        notification_watch.notification_service,
+        "evaluate_notifications",
+        AsyncMock(side_effect=[ConnectionError("a moment without the database"), DEFAULT], wraps=evaluate),
+    )
+
+    assert await notification_watch.evaluate_open_events(maker, new_only=True) == []
+    assert await notification_watch.evaluate_open_events(maker, new_only=True) == [event.id]
+
+
+@pytest.mark.asyncio
+async def test_an_outage_is_logged_once_not_on_every_turn(monkeypatch, caplog):
+    turns = 0
+
+    async def no_database(*, new_only: bool) -> list[UUID]:
+        nonlocal turns
+        turns += 1
+        raise ConnectionError("the database is gone")
+
+    monkeypatch.setattr(notification_watch, "evaluate_open_events", no_database)
+    monkeypatch.setattr(notification_watch, "NEW_EVENT_SECONDS", 0)
+    monkeypatch.setattr(notification_watch, "_failures", FailureLatch(notification_watch.logger, "Notification watch"))
+
+    with caplog.at_level(logging.ERROR, logger=notification_watch.logger.name):
+        notification_watch.start_notification_watch()
+        await asyncio.sleep(0.05)
+        await notification_watch.stop_notification_watch()
+
+    assert turns > 1
+    assert [record.getMessage() for record in caplog.records] == [
+        "Notification watch failed (logged once until it recovers)"
+    ]
 
 
 @pytest.mark.asyncio

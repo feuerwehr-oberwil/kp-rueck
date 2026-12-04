@@ -26,9 +26,12 @@ from ..demo_activity import demo_idle
 from ..logging_config import get_logger
 from ..models import Event
 from ..services import notification_service
+from ..utils.failure_latch import FailureLatch
 from ..websocket_manager import broadcast_notification_update
 
 logger = get_logger(__name__)
+#: A turn that cannot list the open Ereignisse (no database): logged once, not every five seconds.
+_failures = FailureLatch(logger, "Notification watch")
 
 #: Every open Ereignis is evaluated this often.
 INTERVAL_SECONDS = 60.0
@@ -44,7 +47,7 @@ _task: asyncio.Task[None] | None = None
 #: version), so a new row, a resolved one and a text kept up to date in place (Dienstzeit) all
 #: count. `version` is what the bell sends with a dismissal: a grouped row can name other people
 #: under the same text, and a board that was not told would have its dismissal refused.
-#: No entry: not evaluated yet.
+#: No entry: no evaluation of it has worked yet.
 Fingerprint = frozenset[tuple[UUID, bool, str, str]]
 _seen: dict[UUID, Fingerprint] = {}
 
@@ -54,8 +57,9 @@ async def evaluate_open_events(
 ) -> list[UUID]:
     """One tick. Returns the Ereignisse whose list changed since their last evaluation (and were told).
 
-    `new_only` leaves out the Ereignisse evaluated before. `session_maker` is for tests; the
-    loop uses the app's own.
+    `new_only` leaves out the Ereignisse evaluated before; one whose first evaluation failed
+    is not among them, so the next turn tries it again. `session_maker` is for tests; the loop
+    uses the app's own.
     """
     maker = async_session_maker if session_maker is None else session_maker
     async with maker() as db:
@@ -68,9 +72,8 @@ async def evaluate_open_events(
         if new_only and event_id in _seen:
             continue
         # A first look compares with an empty list: the boards only read, so every row it finds
-        # is sent. The entry is set before the evaluation, so one that fails waits for the next
-        # minute like every other Ereignis.
-        before = _seen.setdefault(event_id, frozenset())
+        # is sent.
+        before = _seen.get(event_id, frozenset())
         try:
             # One session and one commit per Ereignis: a failure in one leaves the others alone.
             async with maker() as db:
@@ -97,8 +100,10 @@ async def _watch() -> None:
                 next_full = started + INTERVAL_SECONDS
             try:
                 await evaluate_open_events(new_only=not full)
-            except Exception:  # a failed tick must never end the loop
-                logger.exception("Notification watch tick failed")
+            except Exception as exc:  # a failed turn must never end the loop
+                _failures.failed(exc)
+            else:
+                _failures.ok()
         # Counted from the start of the turn: the time the evaluations took is not added on top.
         await asyncio.sleep(max(0.0, started + NEW_EVENT_SECONDS - time.monotonic()))
 
