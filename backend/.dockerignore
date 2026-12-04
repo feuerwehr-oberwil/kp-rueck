@@ -1,6 +1,7 @@
-# Python
-__pycache__/
-*.py[cod]
+# Python. `**/`: a pattern without it matches at the top level only, and the bytecode of a
+# checkout that ran its tests lies in every package directory.
+**/__pycache__/
+**/*.py[cod]
 *$py.class
 *.so
 .Python
