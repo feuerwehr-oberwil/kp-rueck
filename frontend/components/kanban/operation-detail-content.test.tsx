@@ -71,7 +71,7 @@ const getIncidentParticipants = vi.hoisted(() => vi.fn().mockResolvedValue({ par
 
 vi.mock("@/lib/api-client", () => ({
   apiClient: {
-    getIncidents: vi.fn().mockResolvedValue([]),
+    getBoardIncidents: vi.fn().mockResolvedValue([]),
     updateAssignment: vi.fn(),
     getIncidentTimeline,
     getIncidentParticipants,

@@ -101,7 +101,7 @@ vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {
 
 const api = vi.hoisted(() => ({
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllSettings: vi.fn(),
   getVehicles: vi.fn(),
   getEventRestliste: vi.fn(),
@@ -139,7 +139,7 @@ beforeEach(() => {
   incidentCalls = []
   maxConcurrentIncidentFetches = 0
   openIncidentFetches = 0
-  api.getIncidentsWithTotal.mockReset().mockImplementation(
+  api.getBoardIncidents.mockReset().mockImplementation(
     (eventId: string) =>
       new Promise((resolve, reject) => {
         openIncidentFetches++
@@ -148,7 +148,7 @@ beforeEach(() => {
           eventId,
           resolve: (incidents) => {
             openIncidentFetches--
-            resolve({ incidents, total: incidents.length })
+            resolve(incidents)
           },
           reject: (error) => {
             openIncidentFetches--
@@ -202,7 +202,7 @@ describe("OperationsProvider — reload scheduling", () => {
   it("turns a burst of socket events into one reload", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await renderLoaded()
-    expect(api.getIncidentsWithTotal).toHaveBeenCalledTimes(1)
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(1)
 
     // A Reko submit: incident + assignment + personnel within milliseconds.
     act(() => {
@@ -212,10 +212,10 @@ describe("OperationsProvider — reload scheduling", () => {
       ws.emit("incident_update")
     })
 
-    await waitFor(() => expect(api.getIncidentsWithTotal).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.getBoardIncidents).toHaveBeenCalledTimes(2))
     await answer([incident("1")])
     await pass(REMOTE_UPDATE_MAX_WAIT_MS) // the longest a second reload could be held back
-    expect(api.getIncidentsWithTotal).toHaveBeenCalledTimes(2)
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(2)
   })
 
   it("never overlaps two reloads, and the NEWEST fetch is what the board shows", async () => {

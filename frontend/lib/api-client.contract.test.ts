@@ -90,7 +90,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'feldReportComplete', 'feldReportPickup', 'feldSendMessage', 'generateAlarmLink', 'generateCheckInLink',
     'generateFeldLink', 'generateRekoLink', 'generateTrainingEmergency', 'generateViewerLink',
     'getAlarmWebhookSecret', 'getAllMaterials', 'getAllPersonnel', 'getAllSettings', 'getAssignmentsByEvent',
-    'getAuditLogs', 'getAuftragTemplates', 'getAvailableRekoPersonnel', 'getCheckInList',
+    'getAuditLogs', 'getAuftragTemplates', 'getAvailableRekoPersonnel', 'getBoardIncidents', 'getCheckInList',
     'getDemoStatus', 'getDeployment', 'getDiveraEmergencies', 'getDiveraGroups',
     'getDiveraMembers', 'getDiveraPollingStatus', 'getDiveraSyncPreview', 'getDuplicateCandidates',
     'getEmergencyTemplates', 'getEvent', 'getEventCheckInList', 'getEventCheckInStats',
@@ -100,7 +100,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'getFeldRapport', 'getFieldRequests', 'getGpsSimulations',
     'getIncident', 'getIncidentGroups', 'getIncidentParticipants',
     'getIncidentRapport', 'getIncidentRekoReports', 'getIncidentTimeline',
-    'getIncidents', 'getIncidentsWithTotal', 'getIntakeContext', 'getIntegrations', 'getJournal',
+    'getIntakeContext', 'getIntegrations', 'getJournal',
     'getMaterialGroups', 'getNotificationSettings', 'getNotifications',
     'getPlannedAssignments', 'getPrintJob', 'getPrinterStatus', 'getRapportMaterialReturn',
     'getRegie', 'getRekoForm', 'getReportLogoUrl', 'getRosterSnapshot', 'getSetupStatus', 'getStandby',
@@ -149,7 +149,7 @@ const rows: Row[] = [
   ['archiveEvent', () => apiClient.archiveEvent('e1', { checkoutAttendees: true }), 'POST', '/api/events/e1/archive?checkout_attendees=true'],
   ['unassignSpecialFunction', () => apiClient.unassignSpecialFunction('e1', { personnel_id: 'p1', function_type: 'driver' }), 'DELETE', '/api/events/e1/special-functions/', { personnel_id: 'p1', function_type: 'driver' }],
   // Incidents
-  ['getIncidents', () => apiClient.getIncidents('e1', { status: 'active', skip: 0, limit: 50 }), 'GET', '/api/incidents/?event_id=e1&status=active&skip=0&limit=50'],
+  ['getBoardIncidents', () => apiClient.getBoardIncidents('e 1'), 'GET', '/api/incidents/board?event_id=e%201'],
   ['updateIncident', () => apiClient.updateIncident('i1', { priority: 'high' }, '2026-09-23T08:00:00+00:00'), 'PATCH', '/api/incidents/i1?expected_updated_at=2026-09-23T08%3A00%3A00%2B00%3A00', { priority: 'high' }],
   ['reorderIncidents', () => apiClient.reorderIncidents('e1', ['a', 'b']), 'POST', '/api/incidents/reorder', { event_id: 'e1', ordered_ids: ['a', 'b'] }],
   ['updateIncidentStatus', () => apiClient.updateIncidentStatus('i1', 'incoming', 'enroute', 'Funk'), 'POST', '/api/incidents/i1/status', { from_status: 'incoming', to_status: 'enroute', notes: 'Funk' }],
@@ -296,11 +296,6 @@ describe('apiClient — what each method sends', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('reads the total the board needs off X-Total-Count', async () => {
-    fetchMock.mockResolvedValueOnce(json([], { headers: { 'X-Total-Count': '42' } }))
-    await expect(apiClient.getIncidentsWithTotal('e1')).resolves.toEqual({ incidents: [], total: 42 })
-    expect(sent().path).toBe('/api/incidents/?event_id=e1')
-  })
 })
 
 describe('apiClient — the transport rules every method inherits', () => {

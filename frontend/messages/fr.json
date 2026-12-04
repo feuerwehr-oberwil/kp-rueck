@@ -168,9 +168,6 @@
       "checklist": "Chargement de la check-list …",
       "templates": "Chargement des modèles …"
     },
-    "incidentTruncation": {
-      "message": "{shown} interventions sur {total} sont affichées – la liste est incomplète."
-    },
     "emptyState": {
       "noHits": "Aucun résultat",
       "noHitsFor": "Aucun résultat pour « {query} »",

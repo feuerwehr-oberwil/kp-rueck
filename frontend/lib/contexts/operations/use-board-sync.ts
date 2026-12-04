@@ -106,7 +106,6 @@ export function useBoardSync(input: BoardSyncInput) {
   const liveSinceRef = useRef<Date | null>(null)
   const lastSyncAtRef = useRef<Date | null>(null)
   lastSyncAtRef.current = lastSyncAt
-  const [incidentTotal, setIncidentTotal] = useState<number | null>(null)
   const [materialOnSite, setMaterialOnSite] = useState<OperationsContextType["materialOnSite"]>(new Map())
   const [outOfServiceVehicleIds, setOutOfServiceVehicleIds] = useState<Set<string>>(new Set())
   const [specialFunctions, setSpecialFunctions] = useState<ApiEventSpecialFunctionResponse[]>([])
@@ -234,7 +233,6 @@ export function useBoardSync(input: BoardSyncInput) {
       setMaterials([])
       setMaterialOnSite(new Map())
       setSpecialFunctions([])
-      setIncidentTotal(null)
       setLastSyncAt(null)
       setPainted(false)
       setLoadError(null)
@@ -287,7 +285,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // them failing fails the reload, and the board keeps its last good state. They depend
         // on nothing but the Ereignis, so they go out with the rest instead of a round trip later.
         const [
-          incidentPage,
+          apiIncidents,
           personnelList,
           materialsList,
           settings,
@@ -298,7 +296,8 @@ export function useBoardSync(input: BoardSyncInput) {
           rekoSummaries,
           apiGroups,
         ] = await Promise.all([
-          apiClient.getIncidentsWithTotal(eventId),
+          // Every Einsatz of the Ereignis in one answer – the board has no second page.
+          apiClient.getBoardIncidents(eventId),
           refreshPersonnel({ skipStateUpdate: true }),
           refreshMaterials({ skipStateUpdate: true }),
           apiClient.getAllSettings().catch(() => undefined),
@@ -311,7 +310,6 @@ export function useBoardSync(input: BoardSyncInput) {
           apiClient.getEventRekoSummaries(eventId),
           apiClient.getIncidentGroups(eventId),
         ])
-        const apiIncidents = incidentPage.incidents
 
         // Cards, roster and depot for THIS Ereignis — see ./operations/reconcile.
         const { ops, eventScopedPersonnel, eventScopedMaterials, groups } = buildEventState({
@@ -378,7 +376,6 @@ export function useBoardSync(input: BoardSyncInput) {
         setOutOfServiceVehicleIds(new Set(vehiclesList.filter(v => v.out_of_service).map(v => v.id)))
         setSpecialFunctions(specialFunctions)
         setVehicles((prev) => keepIfSame(prev, vehiclesList))
-        setIncidentTotal(incidentPage.total)
         if (settings) {
           setSettings((prev) => keepIfSame(prev, settings))
           // Sync the module-level mirror BEFORE the state batch renders: the
@@ -690,7 +687,6 @@ export function useBoardSync(input: BoardSyncInput) {
     lastSyncAt,
     loadError,
     liveSince,
-    incidentTotal,
     materialOnSite,
     outOfServiceVehicleIds,
     specialFunctions,

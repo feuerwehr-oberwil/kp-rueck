@@ -50,7 +50,7 @@ describe('apiClient network failures', () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('Load failed'))
     vi.stubGlobal('fetch', fetchMock)
 
-    const promise = apiClient.getIncidents('event-id')
+    const promise = apiClient.getBoardIncidents('event-id')
     const assertion = expect(promise).rejects.toBeInstanceOf(NetworkError)
     await vi.runAllTimersAsync()
     await assertion
@@ -70,7 +70,7 @@ describe('apiClient network failures', () => {
     const seen: boolean[] = []
     const unsubscribe = onRestReachableChange((reachable) => seen.push(reachable))
 
-    const promise = apiClient.getIncidents('event-id')
+    const promise = apiClient.getBoardIncidents('event-id')
     const assertion = expect(promise).rejects.toBeInstanceOf(NetworkError)
     await vi.runAllTimersAsync()
     await assertion

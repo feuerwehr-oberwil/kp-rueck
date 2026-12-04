@@ -59,9 +59,6 @@
       "checklist": "Checkliste wird geladen …",
       "templates": "Vorlagen werden geladen …"
     },
-    "incidentTruncation": {
-      "message": "Es werden {shown} von {total} Einsätzen angezeigt – die Liste ist unvollständig."
-    },
     "emptyState": {
       "noHits": "Keine Treffer",
       "noHitsFor": "Keine Treffer für «{query}»",

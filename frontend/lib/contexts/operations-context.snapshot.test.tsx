@@ -54,7 +54,7 @@ vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {
 
 const api = vi.hoisted(() => ({
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllSettings: vi.fn(),
   getVehicles: vi.fn(),
   getEventRestliste: vi.fn(),
@@ -289,7 +289,7 @@ const RESTLISTE = {
 
 beforeEach(() => {
   api.getSyncVersion.mockReset().mockResolvedValue({ version: "v1" })
-  api.getIncidentsWithTotal.mockReset().mockResolvedValue({ incidents: [FULL, BARE], total: 7 })
+  api.getBoardIncidents.mockReset().mockResolvedValue([FULL, BARE])
   api.getAllSettings.mockReset().mockResolvedValue({ home_city: "Oberwil" })
   api.getVehicles.mockReset().mockResolvedValue(VEHICLES)
   api.getEventRestliste.mockReset().mockResolvedValue(RESTLISTE)
@@ -490,7 +490,6 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       ]),
     )
     expect(board.outOfServiceVehicleIds).toEqual(new Set(["v-dlk"]))
-    expect(board.incidentTotal).toBe(7)
     expect(board.homeCity).toBe("Oberwil")
     expect(board.settings).toEqual({ home_city: "Oberwil" })
     expect(board.vehicles).toBe(VEHICLES)
