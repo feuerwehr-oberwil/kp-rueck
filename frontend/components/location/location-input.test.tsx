@@ -362,7 +362,7 @@ describe("LocationInput: typed text nobody picked", () => {
   })
 
   it("pins Enter's text only where the lookup answers the exact hit", async () => {
-    searchAddress.mockResolvedValue([oberwil])
+    searchAddress.mockResolvedValue([allschwil])
     const said: Told = { address: [], coords: [] }
     const user = userEvent.setup()
     renderWithIntl(<Form said={said} />)
@@ -373,11 +373,27 @@ describe("LocationInput: typed text nobody picked", () => {
     expect(said.coords).toEqual([])
 
     // The one address in the station's area that the text names.
+    searchAddress.mockResolvedValue([oberwil])
     geocodeAddress.mockResolvedValue({ lat: oberwil.lat, lon: oberwil.lon })
     await user.clear(screen.getByRole("combobox"))
     await user.type(screen.getByRole("combobox"), "Hauptstrasse 40{Enter}")
     await waitFor(() => expect(said.coords.at(-1)).toEqual([oberwil.lat, oberwil.lon]))
     expect(said.address.at(-1)).toBe("Hauptstrasse 40")
+  })
+
+  // /alarm and /feld: «Weiter» unmounts the field, and a lookup still on its way is lost.
+  it("pins the exact hit of the list at once – nothing to wait for before «Weiter»", async () => {
+    searchAddress.mockResolvedValue([oberwil, allschwil])
+    const said: Told = { address: [], coords: [] }
+    const user = userEvent.setup()
+    renderWithIntl(<Form said={said} />)
+
+    await user.type(screen.getByRole("combobox"), "Hauptstrasse 40")
+    await screen.findByText(oberwil.formattedAddress)
+    await user.keyboard("{Enter}")
+
+    expect(said).toEqual({ address: ["Hauptstrasse 40"], coords: [[oberwil.lat, oberwil.lon]] })
+    expect(geocodeAddress).not.toHaveBeenCalled()
   })
 
   it("marks a hit outside the station's area – not where the field sets the station itself", async () => {

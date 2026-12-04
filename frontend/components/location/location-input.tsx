@@ -296,8 +296,8 @@ export function LocationInput({
 
   /** Take the typed text as the address. The geocoder does not know every Flurname, every
    *  Baustellenzufahrt or every "hinter dem Schulhaus", and an operator must never be blocked by
-   *  that. `pinExact`: Enter and leaving the field ask for the exact hit (`pinIfExact`); the
-   *  freetext row does not – it says «ohne Koordinaten». */
+   *  that. `pinExact`: Enter and leaving the field pin the exact hit – the one in the list, or
+   *  the one a lookup answers (`pinIfExact`); the freetext row does not. */
   const commitFreetext = (value: string, pinExact: boolean) => {
     const text = value.trim()
     if (!text) return
@@ -309,7 +309,13 @@ export function LocationInput({
     setAddressSearchOpen(false)
     setAddressSearchQuery(text)
     setActiveIndex(-1)
-    if (pinExact && !keepsPin) pinIfExact(text)
+    if (!pinExact || keepsPin) return
+    // The hits on screen are the search's answer to this very text (a keystroke empties them):
+    // its exact hit pins now. Only text taken before the search answered has to ask – and that
+    // answer is lost when «Weiter» unmounts the field first.
+    const exact = addressResults.find((hit) => hit.exact)
+    if (exact) onCoordinatesChange(exact.lat, exact.lon)
+    else pinIfExact(text)
   }
 
   const handleAddressKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
