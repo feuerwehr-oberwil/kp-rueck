@@ -41,7 +41,7 @@ function figures(overrides: Partial<ApiEventFigures> = {}): ApiEventFigures {
 describe("EventFiguresView", () => {
   it("shows the four counts and the waiting split by priority", () => {
     renderWithIntl(<EventFiguresView figures={figures()} />)
-    const counts = screen.getByText("Meldungen").closest("dl")!
+    const counts = screen.getByText("Einsätze").closest("dl")!
     expect(within(counts).getByText("6")).toBeTruthy()
     expect(within(counts).getByText("Offen")).toBeTruthy()
     expect(within(counts).getByText("2 hoch · 0 mittel · 1 niedrig")).toBeTruthy()
@@ -62,7 +62,7 @@ describe("EventFiguresView", () => {
     expect(within(table).getByRole("rowheader", { name: /Alle/ })).toBeTruthy()
   })
 
-  it("names the oldest waiting «hoch» Meldung with its age and opens it", () => {
+  it("names the oldest waiting «hoch» Einsatz with its age and opens it", () => {
     const onOpen = vi.fn()
     renderWithIntl(
       <EventFiguresView figures={figures()} incidentLabel={() => "Hauptstrasse 5"} onOpenIncident={onOpen} />,
@@ -73,9 +73,9 @@ describe("EventFiguresView", () => {
     expect(onOpen).toHaveBeenCalledWith("inc-1")
   })
 
-  it("says so when no «hoch» Meldung is waiting", () => {
+  it("says so when no «hoch» Einsatz is waiting", () => {
     renderWithIntl(<EventFiguresView figures={figures({ oldest_waiting_high: null })} />)
-    expect(screen.getByText("Keine «Hoch»-Meldung wartet.")).toBeTruthy()
+    expect(screen.getByText("Kein «Hoch»-Einsatz wartet.")).toBeTruthy()
   })
 
   it("draws one bar per priority, «noch keine» without a dispatch", () => {

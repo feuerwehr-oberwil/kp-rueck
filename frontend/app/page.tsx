@@ -550,7 +550,7 @@ export default function FireStationDashboard() {
         {/* Übung: the same warning strip the wall display, the Karte and the
             Übungs-Steuerung carry, at the top edge of the WINDOW. Chrome, not
             content — it is fixed and out of flow, so it stays put while the board
-            scrolls, lies over the Benachrichtigungen sidebar instead of pushing
+            scrolls, lies over the bell's «Meldungen» rail instead of pushing
             the board 3px below it, and never competes with a card's priority
             colour. */}
         {selectedEvent?.training_flag && <TrainingBand />}

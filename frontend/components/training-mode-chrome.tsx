@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils"
  *
  * It is FIXED to the top of the viewport and takes NO layout height. In flow it
  * only pushed down the siblings of whichever surface rendered it: with the
- * Benachrichtigungen sidebar open, the board header sat below the sidebar
+ * bell's «Meldungen» rail open, the board header sat below the rail
  * header beside it, because that panel is a flex sibling of <main> and never saw
  * the strip. Out of flow there is nothing to push out of alignment, at any
  * viewport width, and the strip lies over sidebars and overlays instead of

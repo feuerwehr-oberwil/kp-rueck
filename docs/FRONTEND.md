@@ -210,6 +210,13 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
   (sidebar, settings, check-in). The verb is **zuweisen** (never zuteilen). Releasing a resource
   is «freigeben». A confirm button names the consequence («Ohne Mannschaft disponieren»,
   «Angekommen melden»), never «Ja, …» (KP Front WORD.7).
+- **Einsatz, Meldung, Meldungen**: an **Einsatz** is a card, and it is what Kennzahlen count
+  («Einsätze 21», «3 Einsätze»). A **Meldung** is an Einsatz's text (the field «Meldung»);
+  **Meldungen vom Feld** are the crew's messages. **Meldungen** is also the one name of the
+  bell: phone tile and sheet, desk rail, tooltip, command list. An entry in it is a «Meldung».
+  The bell is never «Benachrichtigungen» (that word stays with the settings section). French, in
+  the same order: **intervention**, **annonce**, **annonces du terrain**, **Annonces**.
+  `lib/words.test.ts` holds the bell's name and the Kennzahlen word in both catalogues.
 - **Wall text (`/display/*`) wraps, it does not truncate** – nobody at a wall can hover a
   tooltip. Addresses, column heads and labels use `WALL_TEXT_WRAP` (`lib/kanban-utils.ts`:
   hyphenate, `break-words` only as last resort, never `break-all`). If a fact still must fit one
