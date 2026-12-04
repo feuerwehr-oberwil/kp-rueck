@@ -41,7 +41,7 @@ function figures(overrides: Partial<ApiEventFigures> = {}): ApiEventFigures {
 describe("EventFiguresView", () => {
   it("shows the four counts and the waiting split by priority", () => {
     renderWithIntl(<EventFiguresView figures={figures()} />)
-    const counts = screen.getByText("Einsätze").closest("dl")!
+    const counts = screen.getByText("Total").closest("dl")!
     expect(within(counts).getByText("6")).toBeTruthy()
     expect(within(counts).getByText("Offen")).toBeTruthy()
     expect(within(counts).getByText("2 hoch · 0 mittel · 1 niedrig")).toBeTruthy()

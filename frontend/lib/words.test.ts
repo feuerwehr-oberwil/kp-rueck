@@ -1,7 +1,9 @@
 /**
  * The words of docs/FRONTEND.md › «Words and wall text», held for each catalogue:
  * - the bell has ONE name – on the phone tile, the desk rail, its tooltip and the command list;
- * - Kennzahlen count Einsätze: «Meldung» is an Einsatz's text, never the count.
+ * - Kennzahlen count Einsätze: «Meldung» is an Einsatz's text, never the count;
+ * - the tile that counts every Einsatz says «Total»: the wall's column head «Einsätze» counts
+ *   only the ones not yet done.
  */
 import { describe, expect, it } from 'vitest'
 import de from '@/messages/de.json'
@@ -32,6 +34,10 @@ describe.each([
     const { sidebar, todo, toasts } = messages.notifications
     const second = [...leaves({ sidebar, todo, toasts }, 'notifications')].filter(([, text]) => oldBell.test(text))
     expect(second).toEqual([])
+  })
+
+  it('calls the count of every Einsatz «Total», not the word of the column head', () => {
+    expect(messages.events.figures.total).toBe('Total')
   })
 
   it('counts Einsätze in Kennzahlen, not their texts', () => {

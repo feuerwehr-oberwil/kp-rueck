@@ -863,7 +863,7 @@
     "figures": {
       "title": "Indicateurs",
       "titleTraining": "Évaluation de l’exercice",
-      "total": "Interventions",
+      "total": "Total",
       "waiting": "En attente",
       "waitingByPriority": "{high} haute · {medium} moyenne · {low} basse",
       "inProgress": "En cours",

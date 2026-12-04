@@ -2877,7 +2877,7 @@
     "figures": {
       "title": "Kennzahlen",
       "titleTraining": "Übungsauswertung",
-      "total": "Einsätze",
+      "total": "Total",
       "waiting": "Offen",
       "waitingByPriority": "{high} hoch · {medium} mittel · {low} niedrig",
       "inProgress": "In Arbeit",
