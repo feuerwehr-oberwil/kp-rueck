@@ -46,6 +46,16 @@ const SYNTAX = [
     selector: `${scope} CallExpression[callee.object.property.name='message'][callee.property.name=/^(includes|startsWith|endsWith|match|indexOf)$/]`,
     message: CAUGHT_MESSAGE,
   })),
+  // Sweep 04.12.2026 (FE.3): no client chunk carries a catalogue, so the text outside React has
+  // its messages from the page's first render on (lib/i18n-messages.ts) – not while a module
+  // loads. Three zod schemas read their messages there and would have shown key paths.
+  // The selector sees a direct call only. A callback that runs while the module loads
+  // (`KEYS.map((key) => translateOutsideReact(key))`) passes it; its test then gets the key path,
+  // because vitest.setup.ts sets the language per test and not at import.
+  {
+    selector: "CallExpression[callee.name='translateOutsideReact']:not(:function *)",
+    message: "translateOutsideReact while the module loads returns the key path: the messages come with the page's first render. Call it inside the function that needs the text – for a zod message `{ error: () => translateOutsideReact(…) }`.",
+  },
 ];
 // Every map goes through components/map/base-map.tsx: its `isolate` wrapper keeps markers and
 // controls below the page's overlays, and it sets MapLibre's worker URL (docs/FRONTEND.md › Maps).
