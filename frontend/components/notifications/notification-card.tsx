@@ -138,7 +138,8 @@ export function NotificationCard({
   const nudge = operation ? fieldNudgeForNotification(notification.type, operation) : null
   const showAction = !!incidentId && !!nudge && !!fieldAction && isEditor && !readOnly && !notification.dismissed
 
-  // A due Pendenz: «Erledigt» ticks it off in the Verlauf; the server closes this card with it.
+  // A due Pendenz: «Erledigt» ticks it off in the Verlauf; the server closes this card with it
+  // and tells every board – no dismiss of our own, which a reworded card would refuse.
   const pendenzId = notification.type === 'journal_due' ? notification.params?.entry_id : undefined
   const eventId = notification.event_id
   const canTick =
@@ -148,7 +149,6 @@ export function NotificationCard({
     setTicking(true)
     try {
       await apiClient.tickOffPendenz(event, entryId, newClientId())
-      onDismiss?.(notification.id)
     } catch (e) {
       console.error('pendenz tick failed', e)
       toast.error(tJournal('doneFailed'))

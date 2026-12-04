@@ -78,9 +78,10 @@ def _same_write(existing: JournalEntry, entry: JournalEntry) -> bool:
 
 
 #: How far ahead a Pendenz may be due: the entry line offers «in 1h» or a clock time, and a
-#: time earlier than now means tomorrow – so at most a day. A little slack for clock skew.
-DUE_AHEAD = timedelta(hours=24, minutes=5)
-DUE_SKEW = timedelta(minutes=5)
+#: time not later than now means tomorrow – so at most a day; 25 hours on the night the clocks
+#: go back, and a little slack for clock skew. No lower bound: a retry of a line whose answer
+#: was lost must still find its row, however late.
+DUE_AHEAD = timedelta(hours=25, minutes=5)
 
 
 def _checked_due(due_at: datetime | None) -> datetime | None:
@@ -89,8 +90,7 @@ def _checked_due(due_at: datetime | None) -> datetime | None:
         return None
     if due_at.tzinfo is None:
         raise HTTPException(status_code=422, detail="Fällig-Zeit ohne Zeitzone")
-    now = datetime.now(UTC)
-    if not now - DUE_SKEW <= due_at <= now + DUE_AHEAD:
+    if due_at > datetime.now(UTC) + DUE_AHEAD:
         raise HTTPException(status_code=422, detail="Fällig-Zeit muss in den nächsten 24 Stunden liegen")
     return due_at
 

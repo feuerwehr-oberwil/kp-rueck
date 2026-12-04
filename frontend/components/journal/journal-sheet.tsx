@@ -165,6 +165,7 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
 
   const labels = useMemo(() => new Map(operations.map((op) => [op.id, operationLabel(op)])), [operations])
   const priorities = useMemo(() => new Map(operations.map((op) => [op.id, op.priority])), [operations])
+  const boardStatus = useMemo(() => new Map(operations.map((op) => [op.id, op.status])), [operations])
   const merged = useMemo(() => mergedInto(entries), [entries])
   const [correcting, setCorrecting] = useState<JournalLine | null>(null)
   // A correction under way ends when the box takes the Ereignis over: adding stays, correcting not.
@@ -312,20 +313,21 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
       )}
 
       <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2" data-testid="journal-list">
-        {timeline && now !== null && !(isLoading && entries.length === 0) ? (
-          <JournalTimeline
-            entries={entries}
-            now={now}
-            labels={labels}
-            priorities={priorities}
-            onOpenIncident={onOpenIncident ? (id) => onOpenIncident(id, undefined) : undefined}
-          />
-        ) : isLoading && entries.length === 0 ? (
+        {isLoading && entries.length === 0 ? (
           <div className="flex justify-center py-8">
             <LoadingStatus size="surface">{t("loading")}</LoadingStatus>
           </div>
         ) : failed && entries.length === 0 ? (
           <EmptyState compact title={t("loadFailed")} action={{ label: t("retry"), onClick: reload }} />
+        ) : timeline && now !== null ? (
+          <JournalTimeline
+            entries={entries}
+            now={now}
+            labels={labels}
+            priorities={priorities}
+            boardStatus={boardStatus}
+            onOpenIncident={onOpenIncident ? (id) => onOpenIncident(id, undefined) : undefined}
+          />
         ) : lines.length === 0 ? (
           <EmptyState compact title={t("emptyTitle")} description={t(canWrite ? "emptyEditor" : "emptyViewer")} />
         ) : shown.length === 0 ? (

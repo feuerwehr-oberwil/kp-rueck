@@ -4,9 +4,11 @@
  *
  * Never a guess: where a status row starts from another status than the one the Einsatz was
  * last seen in, a change between them was not recorded, and that stretch is `unknown` (drawn
- * hatched). The creation row does not say the first status; an Einsatz is created as
- * «Eingegangen», so a first status row from anything else is a gap too. Pure – the drawer
- * (`components/journal/journal-timeline.tsx`) draws it.
+ * hatched). The creation row does not say the first status; the board creates an Einsatz as
+ * «Eingegangen», so a first status row from anything else is a gap too. The same holds for
+ * the stretch running now: when the board's status is not the last one the Verlauf recorded
+ * (a crew that takes over its own report moves it without a status row), it is `unknown`.
+ * Pure – the drawer (`components/journal/journal-timeline.tsx`) draws it.
  */
 
 import type { ApiJournalEntry } from "@/lib/api/types"
@@ -46,8 +48,13 @@ export interface Timeline {
 const at = (e: ApiJournalEntry) => Date.parse(e.occurred_at)
 const str = (e: ApiJournalEntry, key: string) => (typeof e.data?.[key] === "string" ? e.data[key] : null)
 
-/** The Zeitachse of an Ereignis from its Verlauf rows, at `now`. Rows by first appearance. */
-export function buildTimeline(entries: readonly ApiJournalEntry[], now: number): Timeline {
+/** The Zeitachse of an Ereignis from its Verlauf rows, at `now`. Rows by first appearance.
+ *  `boardStatus`: each Einsatz's status on the board now – the check for the running stretch. */
+export function buildTimeline(
+  entries: readonly ApiJournalEntry[],
+  now: number,
+  boardStatus: ReadonlyMap<string, IncidentStatus> = new Map(),
+): Timeline {
   const byIncident = new Map<string, ApiJournalEntry[]>()
   let statusRows = 0
   for (const e of entries) {
@@ -59,14 +66,19 @@ export function buildTimeline(entries: readonly ApiJournalEntry[], now: number):
   const rows: TimelineRow[] = []
   for (const [incidentId, own] of byIncident) {
     own.sort((a, b) => at(a) - at(b) || a.seq - b.seq)
-    const row = incidentRow(incidentId, own, now)
+    const row = incidentRow(incidentId, own, now, boardStatus.get(incidentId))
     if (row) rows.push(row)
   }
   rows.sort((a, b) => a.start - b.start)
   return { rows, from: rows.length ? rows[0].start : now, to: now, statusRows }
 }
 
-function incidentRow(incidentId: string, own: readonly ApiJournalEntry[], now: number): TimelineRow | null {
+function incidentRow(
+  incidentId: string,
+  own: readonly ApiJournalEntry[],
+  now: number,
+  onBoard: IncidentStatus | undefined,
+): TimelineRow | null {
   const segments: TimelineSegment[] = []
   let status: IncidentStatus | null = null
   let since = 0
@@ -110,7 +122,12 @@ function incidentRow(incidentId: string, own: readonly ApiJournalEntry[], now: n
   }
 
   if (status === null || start === null) return null
-  if (!paused && status !== "complete" && now > since) segments.push({ state: status, from: since, to: now, running: true })
+  if (!paused && now > since) {
+    // the board moved on without a row: from here on the Verlauf does not know
+    const state = onBoard !== undefined && onBoard !== status ? "unknown" : status
+    if (state !== "complete") segments.push({ state, from: since, to: now, running: true })
+    if (state === "unknown") completedAt = null
+  }
   return {
     incidentId,
     title: own.find((e) => e.incident_title)?.incident_title ?? null,

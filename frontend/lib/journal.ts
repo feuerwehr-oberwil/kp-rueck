@@ -177,10 +177,14 @@ export function dueFrom(choice: { minutes: number } | { clock: string }, now: nu
   if ("minutes" in choice) return new Date(now + choice.minutes * 60_000)
   const m = /^(\d{1,2}):(\d{2})$/.exec(choice.clock)
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null
-  const due = new Date(now)
-  due.setHours(Number(m[1]), Number(m[2]), 0, 0)
-  if (due.getTime() <= now) due.setDate(due.getDate() + 1)
-  return due
+  // Built on its calendar day, never by moving a time a day on: across a clock change that
+  // would carry the shifted hour along (02:59 on the spring night is 03:59).
+  const at = (dayOffset: number) => {
+    const d = new Date(now)
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + dayOffset, Number(m[1]), Number(m[2]))
+  }
+  const today = at(0)
+  return today.getTime() > now ? today : at(1)
 }
 
 /** Whether `at` is after `now` on another calendar day (local) – «morgen, 05.12.». */

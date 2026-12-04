@@ -173,4 +173,11 @@ describe("Pendenzen", () => {
     expect(dueFrom({ minutes: 30 }, now)).toEqual(new Date(2026, 11, 5, 0, 11))
     expect(dueFrom({ clock: "25:00" }, now)).toBeNull()
   })
+
+  it("keep the clock time across a clock change", () => {
+    // noon on a spring-forward day (in zones with one): 02:59 tomorrow is 02:59, not 03:59
+    const now = new Date(2026, 2, 29, 12, 0).getTime()
+    const due = dueFrom({ clock: "02:59" }, now)
+    expect([due?.getDate(), due?.getHours(), due?.getMinutes()]).toEqual([30, 2, 59])
+  })
 })

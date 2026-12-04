@@ -121,7 +121,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'simulateEscalation', 'simulateFieldArrived', 'simulateFieldMessage',
     'simulateFieldReport', 'simulatePickup', 'simulateRapport', 'simulateRapportsBulk',
     'simulateReinforcement', 'simulateVehicleBreakdown',
-    'stopGpsSimulation', 'stopSimulatedCheckin', 'submitRekoReport', 'takeBackEvent', 'takeOverEvent', 'transferAssignments',
+    'stopGpsSimulation', 'stopSimulatedCheckin', 'submitRekoReport', 'takeBackEvent', 'takeOverEvent', 'tickOffPendenz', 'transferAssignments',
     'transferRekoAssignments', 'transferToAuftrag',
     'unarchiveEvent', 'unassignGroupResource', 'unassignRekoPersonnel', 'unassignResource',
     'unassignSpecialFunction', 'undoCollectMaterial', 'undoTransferToAuftrag', 'unlockFeld', 'unlockFeldWithSession', 'unmergeIncident', 'updateAssignment',
@@ -162,6 +162,7 @@ const rows: Row[] = [
   ['getJournal', () => apiClient.getJournal('e1', 7), 'GET', '/api/events/e1/journal?since_seq=7'],
   ['appendJournal', () => apiClient.appendJournal('e1', { client_id: 'c1', text: 'x', incident_id: 'i1' }), 'POST', '/api/events/e1/journal', { client_id: 'c1', text: 'x', incident_id: 'i1' }],
   ['correctJournal', () => apiClient.correctJournal('e1', 'j1', { client_id: 'c2', text: 'y' }), 'POST', '/api/events/e1/journal/j1/corrections', { client_id: 'c2', text: 'y' }],
+  ['tickOffPendenz', () => apiClient.tickOffPendenz('e1', 'j1', 'c3'), 'POST', '/api/events/e1/journal/j1/done', { client_id: 'c3' }],
   // Aufträge
   ['getIncidentGroups', () => apiClient.getIncidentGroups('e 1'), 'GET', '/api/incident-groups/?event_id=e%201'],
   ['reorderIncidentGroups', () => apiClient.reorderIncidentGroups('e1', ['g2', 'g1']), 'POST', '/api/incident-groups/reorder', { event_id: 'e1', ordered_ids: ['g2', 'g1'] }],

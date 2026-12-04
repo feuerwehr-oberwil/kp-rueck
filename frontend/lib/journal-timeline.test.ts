@@ -52,6 +52,12 @@ describe("buildTimeline", () => {
     expect(rows[0].completedAt).toBe(T(9))
   })
 
+  it("hatches the running stretch when the board moved on without a status row", () => {
+    // a crew took its own report over: «Disponiert / Anfahrt» on the board, no row for it
+    const { rows } = buildTimeline([created("a", T(8))], T(9), new Map([["a", "enroute"]]))
+    expect(rows[0].segments).toEqual([{ state: "unknown", from: T(8), to: T(9), running: true }])
+  })
+
   it("orders the Einsätze by when they appear and stops a deleted one", () => {
     const { rows } = buildTimeline(
       [

@@ -323,3 +323,13 @@ async def test_the_bell_warns_when_a_pendenz_is_due_and_the_tick_dismisses_it(
     assert done.status_code == 201, done.text
     (warning,) = await warnings()
     assert warning.dismissed
+
+
+async def test_a_retried_pendenz_finds_its_row_after_the_due_time(editor_client: AsyncClient, test_event: Event):
+    """The answer to the first POST was lost; the retry comes after the Pendenz fell due."""
+    url = f"/api/events/{test_event.id}/journal"
+    body = {"client_id": _cid(), "text": "Melderin zurückrufen", "due_at": _in(-10)}
+    first = await editor_client.post(url, json=body)
+    again = await editor_client.post(url, json=body)
+    assert first.status_code == again.status_code == 201, again.text
+    assert again.json()["id"] == first.json()["id"]

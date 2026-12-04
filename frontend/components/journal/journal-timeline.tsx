@@ -20,6 +20,7 @@ import { formatClock } from "@/lib/journal"
 import { buildTimeline, hourTicks, type TimelineSegment, type TimelineState } from "@/lib/journal-timeline"
 import { STATUS_ACCENT } from "@/lib/kanban-utils"
 import { PRIORITY_EDGE_CLASSES, type Priority } from "@/lib/priority"
+import type { IncidentStatus } from "@/lib/types/incidents"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/ui/empty-state"
 
@@ -55,6 +56,7 @@ export function JournalTimeline({
   now,
   labels,
   priorities,
+  boardStatus,
   onOpenIncident,
 }: {
   entries: readonly ApiJournalEntry[]
@@ -64,11 +66,13 @@ export function JournalTimeline({
    *  the board fall back to the title the rows carry. */
   labels: ReadonlyMap<string, string>
   priorities: ReadonlyMap<string, Priority>
+  /** Each Einsatz's status on the board now: a stretch the Verlauf did not record is hatched. */
+  boardStatus: ReadonlyMap<string, IncidentStatus>
   onOpenIncident?: (incidentId: string) => void
 }) {
   const t = useTranslations("journal")
   const tStatus = useTranslations("kanban.columns")
-  const { rows, from, to, statusRows } = useMemo(() => buildTimeline(entries, now), [entries, now])
+  const { rows, from, to, statusRows } = useMemo(() => buildTimeline(entries, now, boardStatus), [entries, now, boardStatus])
   const [hover, setHover] = useState<Hover | null>(null)
 
   if (rows.length === 0) {
