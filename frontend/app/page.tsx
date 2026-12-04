@@ -402,6 +402,11 @@ export default function FireStationDashboard() {
   // edge chips that count them – after the search, like a second filter.
   const abschnitte = useMemo(() => abschnittCounts(operations), [operations])
   const abschnitt = useAbschnittFilter(selectedEvent?.id ?? null, abschnitte)
+  const { setFilter: setAbschnittFilter } = abschnitt
+  const showAllCards = useCallback(() => {
+    setSearchQuery('')
+    setAbschnittFilter(null)
+  }, [setSearchQuery, setAbschnittFilter])
   const boardOperations = useMemo(
     () => abschnitt.filter === null
       ? filteredOperations
@@ -436,8 +441,8 @@ export default function FireStationDashboard() {
   const resourceBindings = useResourceBindings({
     selection,
     sheets,
-    filteredOperations,
-    setSearchQuery,
+    boardOperations,
+    showAllCards,
     setBindingsPopover,
   })
   const { collectPersonPlaces, followBinding, followPersonNow, handlePersonClick } = resourceBindings

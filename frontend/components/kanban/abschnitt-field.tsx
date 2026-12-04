@@ -28,12 +28,15 @@ export function AbschnittField({
   const saved = operation.abschnitt ?? ""
   const known = useMemo(() => abschnittCounts(operations).labels.map((l) => l.label), [operations])
 
-  // The draft follows the saved label whenever that changes (another board, a reload).
+  // The draft follows the saved label whenever that changes (another board, a reload) –
+  // unless the operator is typing: their text stays, and Enter or leaving saves it.
   const [draft, setDraft] = useState({ base: saved, text: saved })
-  if (draft.base !== saved) setDraft({ base: saved, text: saved })
+  if (draft.base !== saved) setDraft({ base: saved, text: draft.text === draft.base ? saved : draft.text })
 
+  // Saves the trimmed text; the draft then counts as clean against it.
   const commit = () => {
     const next = draft.text.trim()
+    setDraft({ base: next, text: next })
     if (next !== saved) onUpdate({ abschnitt: next || null })
   }
 

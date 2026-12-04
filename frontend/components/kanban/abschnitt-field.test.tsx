@@ -25,4 +25,15 @@ describe("AbschnittField", () => {
     fireEvent.blur(input)
     expect(onUpdate).toHaveBeenLastCalledWith({ abschnitt: null })
   })
+
+  it("keeps what the operator is typing when another board saves a label meanwhile", () => {
+    const onUpdate = vi.fn()
+    const { rerender } = renderWithIntl(<AbschnittField operation={makeOperation()} canEdit onUpdate={onUpdate} />)
+    const input = screen.getByLabelText("Abschnitt")
+    fireEvent.change(input, { target: { value: "Dorf" } })
+    rerender(<AbschnittField operation={makeOperation({ abschnitt: "Süd" })} canEdit onUpdate={onUpdate} />)
+    expect(input).toHaveValue("Dorf")
+    fireEvent.keyDown(input, { key: "Escape" })
+    expect(input).toHaveValue("Süd")
+  })
 })
