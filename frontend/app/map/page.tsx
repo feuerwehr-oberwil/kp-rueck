@@ -52,6 +52,8 @@ import { LoadingStatus } from "@/components/ui/shell-loader"
 import { AUFTRAGS_EDITOR_CLOSED, changeAuftragsEditor } from "./auftrags-editor"
 import { PlanningAddConfirm, RekoOverwriteConfirm, type PlanningAddQuestion, type RekoOverwriteQuestion } from "./editor-confirms"
 import { MapIncidentRail } from "./incident-rail"
+import { ClosureGroup, type ClosureDraft } from "./closure-group"
+import { useClosures } from "@/lib/hooks/use-closures"
 import { MapPageHeader } from "./map-page-header"
 import { useMapViewOptions } from "./map-view-options"
 import { PhoneMapCountChip, PhoneMapSearch } from "./phone-map-chrome"
@@ -116,6 +118,23 @@ export default function MapPage() {
     highlightParam
   )
   const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null)
+  // Sperrungen (block 31 C): the list, the one picked in the rail, «+ Sperrung»'s step, and
+  // whether the group (and its marks) is folded away.
+  const closureList = useClosures(selectedEvent?.id)
+  const [selectedClosureId, setSelectedClosureId] = useState<string | null>(null)
+  const [closureDraft, setClosureDraft] = useState<ClosureDraft>({ kind: "idle" })
+  const [closuresShown, setClosuresShown] = useState(true)
+  // Another Ereignis: a point picked (or a mark selected) for the previous one goes with it.
+  const [closureEventId, setClosureEventId] = useState(selectedEvent?.id)
+  if (closureEventId !== selectedEvent?.id) {
+    setClosureEventId(selectedEvent?.id)
+    setClosureDraft({ kind: "idle" })
+    setSelectedClosureId(null)
+  }
+  const selectClosure = (closureId: string) => {
+    setSelectedClosureId((current) => (current === closureId ? null : closureId))
+    setSelectedIncidentId(null)
+  }
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   // Which tab (and block inside it) the modal should land on when something
   // pointed at more than "this incident" — the completion gate's «Reko-Details
@@ -249,8 +268,9 @@ export default function MapPage() {
       // detail card on the marker.
       setSelectedIncidentId(null)
     } else {
-      // Different incident - update selection
+      // Different incident - update selection (one selection on the map: a Sperrung lets go)
       setSelectedIncidentId(incidentId)
+      setSelectedClosureId(null)
       broadcast("incident:selected", incidentId)
     }
   }
@@ -260,6 +280,7 @@ export default function MapPage() {
   // with the mode's own map emphasis.
   const enterPlanning = () => {
     exitRekoMode()
+    setClosureDraft({ kind: "idle" })
     setSelectedIncidentId(null)
     changeEditor({ type: 'open', firstGroupId: groups[0]?.id ?? null })
   }
@@ -270,6 +291,7 @@ export default function MapPage() {
   // work reads apart on the map; exit restores the previous dimension.
   const enterRekoMode = () => {
     exitPlanning()
+    setClosureDraft({ kind: "idle" })
     setSelectedIncidentId(null)
     changeView({ type: 'rekoColors', on: true })
     setRekoModeActive(true)
@@ -583,8 +605,15 @@ export default function MapPage() {
                       setSelectedIncidentId(null)
                       setSearchHitsOpen(false)
                     }
-                  : route?.addMode ? handleMapAddStop : undefined
+                  : closureDraft.kind === "placing"
+                    ? (latitude, longitude) => setClosureDraft({ kind: "naming", latitude, longitude })
+                    : route?.addMode ? handleMapAddStop : undefined
               }
+              pickingPoint={closureDraft.kind === "placing"}
+              closures={closuresShown ? closureList.closures : undefined}
+              selectedClosureId={selectedClosureId}
+              onClosureClick={isMobile || planningActive || rekoModeActive ? undefined : selectClosure}
+              draftClosure={closureDraft.kind === "naming" ? closureDraft : null}
               topRightControls={isMobile ? phoneCountChip : undefined}
               floating={isMobile ? { top: phoneSearchRow, foot: phonePeek } : undefined}
             />
@@ -657,6 +686,21 @@ export default function MapPage() {
                 formatLocation={formatLocation}
                 onIncidentClick={handleIncidentClick}
                 onOpenDetail={openIncidentDetail}
+                closureGroup={
+                  <ClosureGroup
+                    closures={closureList.closures}
+                    shown={closuresShown}
+                    onToggleShown={() => setClosuresShown((shown) => !shown)}
+                    selectedId={selectedClosureId}
+                    onSelect={selectClosure}
+                    draft={closureDraft}
+                    onDraftChange={setClosureDraft}
+                    canEdit={isEditor}
+                    onCreate={closureList.create}
+                    onRename={closureList.rename}
+                    onRemove={closureList.remove}
+                  />
+                }
               />
               )}
             </div>

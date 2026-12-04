@@ -23,6 +23,7 @@ import { isLocatedIncident, shortAddressOf, type MapIncident } from "@/lib/map-i
 import type { GroupResources, IncidentGroup } from "@/lib/types/groups"
 import { STATUS_TO_GROUP } from "@/lib/types/incidents"
 import type { ApiVehiclePosition, ApiVehicle } from "@/lib/api-client"
+import type { ApiClosure } from "@/lib/api/types"
 import { MapLegend } from "@/components/map-legend"
 import { GpsSimBanner } from "@/components/gps-sim-banner"
 import { colorAccent, type ColorByDimension, type ColorGroup } from "@/lib/kanban-utils"
@@ -35,6 +36,7 @@ import { PILL_HEIGHT, vehicleStackScale } from "@/lib/map-vehicles"
 import { isDisplayPath } from "@/lib/utils/display-retry"
 import { useTranslations } from "next-intl"
 import { useInitialStationView } from "@/lib/hooks/use-initial-station-view"
+import { useEaseIntoView } from "@/lib/hooks/use-ease-into-view"
 import { useCompactMap } from "@/lib/hooks/use-compact-map"
 import { labelMode, pickVisibleLabels, placeLabelSides } from "@/lib/map-labels"
 import { useWeather } from "@/lib/hooks/use-weather"
@@ -42,6 +44,7 @@ import { activeWarnings, radarIsStale } from "@/lib/weather"
 import { stationPoint } from "@/lib/station-point"
 import { AssignmentLines } from "./assignment-lines"
 import { BaseMap } from "./base-map"
+import { ClosureMarker, DraftClosureMarker } from "./closure-marker"
 import { ClusterMarker } from "./cluster-marker"
 import { FIRESTATION_STYLE, GlyphMarker, MAGAZIN_STYLE } from "./glyph-marker"
 import { IncidentSpotMarker } from "./incident-spot-marker"
@@ -59,6 +62,7 @@ import { VehicleTrails } from "./vehicle-trails"
 import { WeatherRadarLayer } from "./weather-radar"
 import { WeatherRadarControls, useRadarPlayback } from "./weather-radar-controls"
 import { WeatherWarningChip } from "./weather-warning-chip"
+import { GaugeMarker } from "./weather-gauge"
 
 // Grace period before an abandoned card closes — long enough to cross the seam
 // into the next label, short enough that a card never lingers on its own.
@@ -143,6 +147,15 @@ interface MapViewProps {
   hoverCardsDisabled?: boolean
   onGroupStopMarkerClick?: (incidentId: string) => void // click a numbered stop marker
   onMapClick?: (lat: number, lng: number) => void // empty-map click (add-stop mode)
+  /** The empty-map click places a point (a new Sperrung): the crosshair cursor says so. */
+  pickingPoint?: boolean
+  /** The Sperrungen to draw (block 31 C) – the page reads them, the map only shows them. */
+  closures?: readonly ApiClosure[]
+  /** The Sperrung selected in the side list: it wears the selection ring and its label. */
+  selectedClosureId?: string | null
+  onClosureClick?: (closureId: string) => void
+  /** The point of a new Sperrung whose text is still being typed. */
+  draftClosure?: { latitude: number; longitude: number } | null
   // Token/read-only display: feed data directly instead of auth-only contexts
   // and API fetches. When incidentsOverride is set, the map runs in token mode
   // (no getVehicles/getVehiclePositions/getAllSettings/WS).
@@ -166,6 +179,7 @@ interface MapViewProps {
 }
 
 const NO_SETTINGS: Record<string, string> = {}
+const NO_CLOSURES: readonly ApiClosure[] = []
 const NO_VEHICLES: ApiVehicle[] = []
 
 export default function MapView({
@@ -194,6 +208,11 @@ export default function MapView({
   hoverCardsDisabled = false,
   onGroupStopMarkerClick,
   onMapClick,
+  pickingPoint = false,
+  closures = NO_CLOSURES,
+  selectedClosureId = null,
+  onClosureClick,
+  draftClosure = null,
   incidentsOverride,
   vehiclesOverride,
   positionsOverride,
@@ -466,6 +485,10 @@ export default function MapView({
   usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding)
   usePanToVehicle(map, focusVehicleName, focusVehicleTrigger, mappedVehiclePositions)
   useResetZoom(map, resetZoomTrigger, mappableIncidents, fitPadding)
+  // A Sperrung picked in the side list that lies off screen comes into view; one on screen stays put.
+  // Only on a new pick: the list refetching the same Sperrung must not pull the map back.
+  const selectedClosure = closures.find((closure) => closure.id === selectedClosureId)
+  useEaseIntoView(map, selectedClosureId, selectedClosure ? [selectedClosure.longitude, selectedClosure.latitude] : null)
 
   // Auftrags-Editor: an empty-map click adds a stop. Every marker stops its own click from
   // reaching the canvas, so only genuinely empty map arrives here.
@@ -505,6 +528,7 @@ export default function MapView({
   const radar = weatherAvailable ? weather?.radar ?? null : null
   const radarStale = radar ? radarIsStale(radar, now) : false
   const radarOn = showWeather && weatherAvailable
+  const gauge = weatherAvailable ? weather?.gauge ?? null : null
   const playback = useRadarPlayback(radar)
   const [radarOpacity, setRadarOpacity] = useState(0.7)
   const warnings = useMemo(() => (weatherAvailable ? activeWarnings(weather, now) : []), [weatherAvailable, weather, now])
@@ -528,6 +552,7 @@ export default function MapView({
         initialViewState={initialViewState}
         onLoad={setMap}
         onClick={onMapClick ? handleMapClick : undefined}
+        cursor={pickingPoint ? "crosshair" : undefined}
       >
         {/* Leaflet's `zoomControl` — <BaseMap> deliberately ships none of its own. */}
         <NavigationControl position={floating ? "top-right" : "top-left"} showCompass={false} />
@@ -573,6 +598,9 @@ export default function MapView({
         {/* Vehicle breadcrumb trails */}
         <VehicleTrails enabled={traccarConfigured} pauseWhenHidden={!unattended} />
 
+        {/* The river gauge's place, with the Wetter layer (its reading is in the panel). */}
+        {radarOn && gauge && <GaugeMarker gauge={gauge} />}
+
         {/* Firestation marker (no label — operators know where they are) */}
         <GlyphMarker
           coordinates={firestationCoords}
@@ -611,6 +639,18 @@ export default function MapView({
             short={compactMap}
           />
         ))}
+
+        {/* Sperrungen (block 31 C): ink diamonds, under the incident pins. */}
+        {closures.map((closure) => (
+          <ClosureMarker
+            key={closure.id}
+            closure={closure}
+            selected={closure.id === selectedClosureId}
+            showLabel={!compactMap}
+            onClick={onClosureClick}
+          />
+        ))}
+        {draftClosure && <DraftClosureMarker latitude={draftClosure.latitude} longitude={draftClosure.longitude} />}
 
         {/* Overlapping pins as count bubbles (their pins are left out below) */}
         {clusters.map((cluster) => (
@@ -691,6 +731,7 @@ export default function MapView({
         colorGroups={legendShowsRoutes ? routeColorGroups : colorGroups}
         showVehicles={mappedVehiclePositions.length > 0}
         showAssignments={showAssignmentLines && mappedVehiclePositions.length > 0}
+        showClosures={closures.length > 0}
         staleMinutes={staleMinutes}
         // Both live on the map's right edge: while the «ohne Koordinaten» list is open the legend
         // folds to its pill, and comes back as it was when the list closes. Its pill closes the list.
@@ -725,6 +766,7 @@ export default function MapView({
           onOpacityChange={setRadarOpacity}
           stale={radarStale}
           now={now}
+          gauge={gauge}
         />
       )}
 

@@ -1738,7 +1738,9 @@
       "pillOnline": "online",
       "pillStale": "offline · zuletzt (ab {minutes}')",
       "pillSpot": "am selben Ort · offline",
-      "onlineOnly": "(nur online)"
+      "onlineOnly": "(nur online)",
+      "closures": "Sperrungen",
+      "closure": "Sperrung / Gefahr"
     },
     "assignmentLines": {
       "incidentFallback": "Einsatz"
@@ -1895,7 +1897,13 @@
       "level2": "Gelb – potenziell gefährlich",
       "level3": "Orange – gefährlich",
       "level4": "Rot – sehr gefährlich",
-      "authorityNotice": "Behördliche Meldung"
+      "authorityNotice": "Behördliche Meldung",
+      "gaugeTitle": "Pegel {water}",
+      "gaugeLevel": "{level} m ü. M.",
+      "gaugeTrend": "{trend} cm/h",
+      "gaugeTrendAria": "Trend {trend} cm pro Stunde",
+      "gaugeNoData": "Station {station}: zurzeit keine Messwerte.",
+      "gaugeSource": "Pegel – Quelle: BAFU"
     },
     "vehicles": {
       "online": "online",
@@ -1909,6 +1917,20 @@
       "yesterday": "gestern {time}",
       "assignedTo": "→ {target}",
       "scrollMore": "↓ scrollen · {count} weitere"
+    },
+    "closures": {
+      "heading": "Sperrungen",
+      "add": "Sperrung",
+      "placeHint": "Ort auf der Karte anklicken",
+      "placeholder": "z. B. Hauptstrasse gesperrt – Baum",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "rename": "Text ändern",
+      "remove": "Entfernen",
+      "removed": "Sperrung «{text}» entfernt",
+      "removeFailed": "Sperrung konnte nicht entfernt werden",
+      "saveFailed": "Sperrung konnte nicht gespeichert werden",
+      "textMissing": "Ein kurzer Text fehlt noch."
     }
   },
   "settings": {
@@ -2106,6 +2128,10 @@
           "firestation_longitude": {
             "label": "Magazin – Längengrad",
             "description": "Dezimalgrad, z. B. 7.561800. Bestimmt den Kartenmittelpunkt und gewichtet die Adresssuche – der voreingestellte Platzhalter reiht ortsfremde Treffer zuoberst ein."
+          },
+          "weather_gauge_station": {
+            "label": "Pegel (BAFU-Station)",
+            "description": "Nummer der BAFU-Messstation, deren Pegel das Wetter-Panel der Lagekarte zeigt, z. B. 2106 (Birs, Münchenstein). Die Nummern stehen auf hydrodaten.admin.ch. Leer = kein Pegel."
           }
         },
         "logo": {

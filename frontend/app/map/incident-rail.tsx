@@ -23,7 +23,8 @@ import { RAIL_TOOL } from "./view-menu"
  * The desk rail's Einsätze list – what the rail shows while neither editor mode has it: a fixed
  * header (title, «Ansicht», the two editor modes, the search) outside the scroller, so it never
  * moves – no sticky, no overscroll spring – and the one-line rows in status sections below.
- * A section heading toggles its status group, for the list AND the map markers.
+ * A section heading toggles its status group, for the list AND the map markers. The Sperrungen
+ * group (block 31 C) stands on top of them.
  */
 export function MapIncidentRail({
   viewMenu,
@@ -42,6 +43,7 @@ export function MapIncidentRail({
   formatLocation,
   onIncidentClick,
   onOpenDetail,
+  closureGroup,
 }: {
   viewMenu: ReactNode
   isEditor: boolean
@@ -61,6 +63,8 @@ export function MapIncidentRail({
   formatLocation: (fullAddress: string) => string
   onIncidentClick: (incidentId: string) => void
   onOpenDetail: (incidentId: string) => void
+  /** The «Sperrungen» group (`closure-group.tsx`), on top of the status sections. */
+  closureGroup?: ReactNode
 }) {
   const t = useTranslations('map')
   return (
@@ -119,6 +123,7 @@ export function MapIncidentRail({
           behind «Details anzeigen» (double-click, or the icon that
           appears on hover). */}
       <div className="space-y-3">
+        {closureGroup}
         {(['open', 'active', 'completed'] as StatusGroup[]).map((group) => {
           const rows = sections[group]
           const enabled = statusFilters[group]
