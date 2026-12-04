@@ -8316,6 +8316,9 @@ export interface components {
          *     the right brigade and the right Ereignis; the code gates the roster and the
          *     work, never the name of the drill. `station_name` is the Allgemein setting
          *     and may be empty on an unconfigured station.
+         *
+         *     `code_length` is how many digits the door asks for: six, or four for a code made before
+         *     the six-digit codes (`models.FELD_CODE_DIGITS`), so its posters and slips stay valid.
          */
         FeldContextResponse: {
             /** Event Name */
@@ -8324,6 +8327,8 @@ export interface components {
             training_flag: boolean;
             /** Station Name */
             station_name: string;
+            /** Code Length */
+            code_length: number;
         };
         /**
          * FeldDuplicateCandidate
@@ -8733,7 +8738,7 @@ export interface components {
         };
         /**
          * FeldUnlockRequest
-         * @description The four digits from under the QR poster — or none at all from a phone that is logged in.
+         * @description The digits from under the QR poster — or none at all from a phone that is logged in.
          *
          *     ``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person
          *     who has a login on this station is not who the code keeps out. Without a valid session that
@@ -11236,7 +11241,7 @@ export interface components {
          * @description Request to print a QR-code slip (shareable link as QR + text).
          *
          *     ``code`` and ``valid_until`` are the Feld slip's two extra fields. The
-         *     scanned `/feld` page asks for four digits and says nothing about where they
+         *     scanned `/feld` page asks for the code and says nothing about where they
          *     are written, because the answer is "on this slip" — so a slip that carries
          *     the QR without the code strands whoever scans it at a prompt they cannot
          *     answer, and one without an expiry looks exactly like a working slip long

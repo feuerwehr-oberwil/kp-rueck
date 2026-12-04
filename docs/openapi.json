@@ -22497,16 +22497,21 @@
           "station_name": {
             "type": "string",
             "title": "Station Name"
+          },
+          "code_length": {
+            "type": "integer",
+            "title": "Code Length"
           }
         },
         "type": "object",
         "required": [
           "event_name",
           "training_flag",
-          "station_name"
+          "station_name",
+          "code_length"
         ],
         "title": "FeldContextResponse",
-        "description": "The door's proof of place — readable with the LINK token, before the code.\n\nSomeone who scanned a poster in the rain must be able to tell they reached\nthe right brigade and the right Ereignis; the code gates the roster and the\nwork, never the name of the drill. `station_name` is the Allgemein setting\nand may be empty on an unconfigured station."
+        "description": "The door's proof of place — readable with the LINK token, before the code.\n\nSomeone who scanned a poster in the rain must be able to tell they reached\nthe right brigade and the right Ereignis; the code gates the roster and the\nwork, never the name of the drill. `station_name` is the Allgemein setting\nand may be empty on an unconfigured station.\n\n`code_length` is how many digits the door asks for: six, or four for a code made before\nthe six-digit codes (`models.FELD_CODE_DIGITS`), so its posters and slips stay valid."
       },
       "FeldDuplicateCandidate": {
         "properties": {
@@ -23526,7 +23531,7 @@
         },
         "type": "object",
         "title": "FeldUnlockRequest",
-        "description": "The four digits from under the QR poster — or none at all from a phone that is logged in.\n\n``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person\nwho has a login on this station is not who the code keeps out. Without a valid session that\nis refused as ``code_required`` and counts as no attempt."
+        "description": "The digits from under the QR poster — or none at all from a phone that is logged in.\n\n``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person\nwho has a login on this station is not who the code keeps out. Without a valid session that\nis refused as ``code_required`` and counts as no attempt."
       },
       "FeldUnlockResponse": {
         "properties": {
@@ -29427,7 +29432,7 @@
           "title"
         ],
         "title": "PrintQRCodeRequest",
-        "description": "Request to print a QR-code slip (shareable link as QR + text).\n\n``code`` and ``valid_until`` are the Feld slip's two extra fields. The\nscanned `/feld` page asks for four digits and says nothing about where they\nare written, because the answer is \"on this slip\" — so a slip that carries\nthe QR without the code strands whoever scans it at a prompt they cannot\nanswer, and one without an expiry looks exactly like a working slip long\nafter it stopped. Both optional: every other link (Check-In, Reko, Viewer)\nsends neither and prints exactly as before."
+        "description": "Request to print a QR-code slip (shareable link as QR + text).\n\n``code`` and ``valid_until`` are the Feld slip's two extra fields. The\nscanned `/feld` page asks for the code and says nothing about where they\nare written, because the answer is \"on this slip\" — so a slip that carries\nthe QR without the code strands whoever scans it at a prompt they cannot\nanswer, and one without an expiry looks exactly like a working slip long\nafter it stopped. Both optional: every other link (Check-In, Reko, Viewer)\nsends neither and prints exactly as before."
       },
       "PrinterConfigResponse": {
         "properties": {

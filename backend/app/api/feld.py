@@ -26,7 +26,7 @@ optional:
 
 **Step 0, since plan 26: the Feld-Code.** The poster QR and the Einsatzzettel
 carry a *link* token, which opens nothing at all. `POST /unlock` trades it plus
-the four digits for an *unlocked* token (good only for the picker), and
+the Feld-Code for an *unlocked* token (good only for the picker), and
 `POST /claim` trades that for a *bound* one when somebody names themselves. From
 there the token carries a ``personnel_id`` the server enforces, so a device
 cannot act as a colleague, and a ``claim_id`` so it can be logged out again —
@@ -280,6 +280,7 @@ async def get_feld_context(
         event_name=event.name,
         training_flag=event.training_flag,
         station_name=await read(db, FIRESTATION_NAME),
+        code_length=len(event.feld_code),
     )
 
 

@@ -72,15 +72,19 @@ class FeldContextResponse(BaseModel):
     the right brigade and the right Ereignis; the code gates the roster and the
     work, never the name of the drill. `station_name` is the Allgemein setting
     and may be empty on an unconfigured station.
+
+    `code_length` is how many digits the door asks for: six, or four for a code made before
+    the six-digit codes (`models.FELD_CODE_DIGITS`), so its posters and slips stay valid.
     """
 
     event_name: str
     training_flag: bool
     station_name: str
+    code_length: int
 
 
 class FeldUnlockRequest(BaseModel):
-    """The four digits from under the QR poster — or none at all from a phone that is logged in.
+    """The digits from under the QR poster — or none at all from a phone that is logged in.
 
     ``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person
     who has a login on this station is not who the code keeps out. Without a valid session that

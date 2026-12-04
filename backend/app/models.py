@@ -391,6 +391,22 @@ class Material(Base):
 # ============================================
 
 
+#: How many digits a new Feld-Code has. Six (12.2026): a guesser within the hourly budget of
+#: wrong codes (`crud/feld/access.py`) needs about a year instead of days. An Ereignis whose
+#: code is older keeps its four digits until the KP makes a new one, so the door asks for as
+#: many digits as the Ereignis's code has (`FeldContextResponse.code_length`).
+FELD_CODE_DIGITS = 6
+
+
+def new_feld_code() -> str:
+    """A new Feld-Code: `FELD_CODE_DIGITS` uniformly random digits, leading zeros kept.
+
+    ``secrets`` rather than ``random`` – this is a credential, however short. Used as the
+    column default of a new Ereignis and by «Neu» (`crud/feld/access.py`).
+    """
+    return f"{secrets.randbelow(10**FELD_CODE_DIGITS):0{FELD_CODE_DIGITS}d}"
+
+
 class Event(Base):
     """Event (Ereignis) - High-level container for emergency scenarios."""
 
@@ -400,7 +416,8 @@ class Event(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     training_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     auto_attach_divera: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    # The four digits under the QR poster (plan 26, decision 22). It does not
+    # The digits under the QR poster (plan 26, decision 22): six since 12.2026 (`new_feld_code`).
+    # A code from before keeps its four until «Neu» – its posters and slips stay valid. It does not
     # prove who somebody is — it proves they are at THIS Ereignis right now,
     # which is the whole threat model: the brigade is trusted, a link that has
     # been forwarded or left on a dashboard for three weeks is not.
@@ -409,7 +426,7 @@ class Event(Base):
     # already in the field: devices hold their own bound token and keep working
     # (decision 30). Throwing people out is the separate, deliberate act of
     # revoking the claims below.
-    feld_code: Mapped[str] = mapped_column(String(4), nullable=False, default=lambda: f"{secrets.randbelow(10000):04d}")
+    feld_code: Mapped[str] = mapped_column(String(FELD_CODE_DIGITS), nullable=False, default=new_feld_code)
     # The generation of each share link (services/share_links.py). A link carries the number
     # it was issued with and opens the Ereignis only while the two are equal. «Link neu erzeugen»
     # moves it on: every link of that kind issued before stops working, and the next one issued
