@@ -58,9 +58,9 @@ Of the records below, the app deletes nothing by age unless the line says so.
   ([`docs/STANDBY.md`](docs/STANDBY.md)). Your hosting and proxy logs have their own retention.
 
 On the public demo a reset empties the database and the photos: at every start, and at midnight
-(Swiss time) while it is in use. Between two resets the demo keeps what visitors enter. A reset
-that fails is logged and not retried: the demo then keeps the earlier data until the next
-reset.
+(Swiss time) while it is in use. Between two resets the demo keeps what visitors enter. A boot
+whose reset fails does not start, and the next start resets again. A midnight reset that fails
+is logged and not retried: the demo then keeps the earlier data until the next reset.
 
 ## Online services and integrations
 
