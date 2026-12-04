@@ -268,6 +268,9 @@ export function useBoardSync(input: BoardSyncInput) {
         // reload — the old trailing fetch could store a version NEWER than the
         // data it was paired with, blinding the polling fallback to a change.
         const versionSnapshot = await apiClient.getSyncVersion(eventId).catch(() => null)
+        // Released while the version was read (lib/tab-release.ts): the reads below would go
+        // out after the tab let go.
+        if (isTabReleased()) return
 
         // Fetch all data in parallel. skipStateUpdate keeps the raw personnel/material
         // list off the UI — we write reconciled, event-scoped state below in one go,

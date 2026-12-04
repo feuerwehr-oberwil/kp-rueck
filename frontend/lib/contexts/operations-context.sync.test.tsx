@@ -774,6 +774,23 @@ describe("OperationsProvider — a tab that wakes, a tab that let go", () => {
     expect(incidentCalls).toHaveLength(0) // no board load
     expect(api.getSyncVersion).toHaveBeenCalledOnce() // and no further check
   })
+
+  it("a board load that was under way at the release sends none of its reads", async () => {
+    await renderLoaded()
+
+    // Another desk changes something: the load starts with its version read, and the tab is
+    // released before the answer.
+    let answerVersion = (_: { version: string }) => {}
+    api.getSyncVersion.mockClear().mockImplementationOnce(() => new Promise((resolve) => { answerVersion = resolve }))
+    api.getAssignmentsByEvent.mockClear()
+    act(() => ws.emit("incident_update"))
+    await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledOnce())
+    tab.released = true
+    await act(async () => answerVersion({ version: "v2" }))
+
+    expect(incidentCalls).toHaveLength(0)
+    expect(api.getAssignmentsByEvent).not.toHaveBeenCalled()
+  })
 })
 
 describe("OperationsProvider — Reko summaries", () => {
