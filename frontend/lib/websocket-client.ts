@@ -130,6 +130,16 @@ class WebSocketClient {
     this.dial()
   }
 
+  /**
+   * Dial again if the socket died while somebody still holds it. For a tab that wakes up: its
+   * socket may have been reaped while its timers were throttled. Registers no consumer – a
+   * `connect()` per wake is a claim nobody releases – and opens nothing that nobody holds
+   * (a released demo tab, a signed-out page).
+   */
+  ensureConnected() {
+    if (this.consumers > 0) this.dial()
+  }
+
   /** Open a socket if one isn't already alive. Does not touch the refcount. */
   private dial() {
     if (this.socket) {

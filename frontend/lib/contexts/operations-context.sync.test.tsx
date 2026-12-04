@@ -65,11 +65,15 @@ const ws = vi.hoisted(() => {
   const handlers = new Map<string, Set<(payload?: unknown) => void>>()
   const statusListeners = new Set<(status: string) => void>()
   const state = { status: "connected" }
+  // Who claims the socket and who only re-dials it: see «a tab that wakes».
+  const claims = { connect: vi.fn(), ensureConnected: vi.fn() }
   return {
     reset: () => {
       handlers.clear()
       statusListeners.clear()
       state.status = "connected"
+      claims.connect.mockClear()
+      claims.ensureConnected.mockClear()
     },
     /** The socket goes up or down: every `onStatusChange` subscriber hears it. */
     setStatus(status: string) {
@@ -91,7 +95,7 @@ const ws = vi.hoisted(() => {
         return () => statusListeners.delete(cb)
       },
       getStatus: () => state.status,
-      connect: () => {},
+      ...claims,
       disconnect: () => {},
     },
   }
@@ -133,9 +137,13 @@ let incidentCalls: Array<{
 let maxConcurrentIncidentFetches: number
 let openIncidentFetches: number
 
+let visibility: DocumentVisibilityState
+
 beforeEach(() => {
   eventState.selectedEvent = { id: EVENT_A }
   ws.reset()
+  visibility = "visible"
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
   incidentCalls = []
   maxConcurrentIncidentFetches = 0
   openIncidentFetches = 0
@@ -713,6 +721,19 @@ describe("OperationsProvider — demo reset", () => {
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: location })
     }
+  })
+})
+
+describe("OperationsProvider — a tab that wakes", () => {
+  it("a wake re-dials the socket and claims it no second time", async () => {
+    await renderLoaded()
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    // One claim for one release at unmount: a claim per wake kept the socket open for good.
+    expect(ws.client.connect).toHaveBeenCalledOnce()
+    expect(ws.client.ensureConnected).toHaveBeenCalledTimes(2)
   })
 })
 

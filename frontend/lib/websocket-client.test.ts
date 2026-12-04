@@ -5,6 +5,8 @@ type Handler = (...args: unknown[]) => void
 const handlers = new Map<string, Handler[]>()
 const fakeSocket = {
   connected: false,
+  /** socket.io's «still connecting or reconnecting by itself». */
+  active: true,
   on: vi.fn((event: string, cb: Handler) => {
     if (!handlers.has(event)) handlers.set(event, [])
     handlers.get(event)!.push(cb)
@@ -45,6 +47,8 @@ describe('wsClient reconnect behaviour', () => {
     vi.useFakeTimers()
     handlers.clear()
     fakeSocket.connected = false
+    fakeSocket.active = true
+    vi.mocked(io).mockClear()
     fakeSocket.on.mockClear()
     fakeSocket.emit.mockClear()
     fakeSocket.disconnect.mockClear()
@@ -130,6 +134,35 @@ describe('wsClient reconnect behaviour', () => {
     // Still exactly one consumer, so a single disconnect must close it.
     wsClient.disconnect()
     expect(wsClient.getStatus()).toBe('disconnected')
+  })
+
+  it('a tab wake dials a dead socket again and registers no consumer', () => {
+    // The board called connect() on every wake: each one a consumer nobody released, so the
+    // last disconnect() no longer closed the socket.
+    wsClient.connect() // the board
+    fakeSocket.connected = true
+    fire('connect')
+
+    wsClient.ensureConnected() // alive: nothing to do
+    expect(io).toHaveBeenCalledTimes(1)
+
+    // Reaped while the tab slept, and socket.io gave up on it.
+    fakeSocket.connected = false
+    fakeSocket.active = false
+    wsClient.ensureConnected()
+    expect(io).toHaveBeenCalledTimes(2)
+    fakeSocket.active = true // the new socket is dialling
+    wsClient.ensureConnected() // a second wake meanwhile
+    expect(io).toHaveBeenCalledTimes(2)
+
+    // Still exactly one consumer, so a single disconnect must close it.
+    wsClient.disconnect()
+    expect(wsClient.getStatus()).toBe('disconnected')
+  })
+
+  it('a wake opens no socket that nobody holds', () => {
+    wsClient.ensureConnected()
+    expect(io).not.toHaveBeenCalled()
   })
 
   it('fetches a fresh ws token per connection attempt and passes it in the auth payload', async () => {

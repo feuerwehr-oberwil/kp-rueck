@@ -451,10 +451,10 @@ export function useBoardSync(input: BoardSyncInput) {
     wsClient.connect()
 
     // Waking from a background/suspended tab: the socket may have been reaped
-    // server-side while timers were throttled. connect() is a no-op when the
-    // socket is alive or still auto-reconnecting.
+    // server-side while timers were throttled. A re-dial, not a second claim: this
+    // effect holds one claim, and its cleanup releases one.
     const handleWake = () => {
-      if (document.visibilityState === 'visible') wsClient.connect()
+      if (document.visibilityState === 'visible') wsClient.ensureConnected()
     }
     document.addEventListener('visibilitychange', handleWake)
 
