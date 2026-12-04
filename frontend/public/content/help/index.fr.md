@@ -23,7 +23,7 @@ Vue principale au chargement de l’application. Affiche toutes les intervention
 
 **« Journal » dans la barre du bas (`J`).** Le journal de l’événement (le « Verlauf » de KP Front), le plus récent en haut. Changements de statut, attributions et retraits, messages du terrain et vers l’équipe, rapports de reconnaissance, alarmes Divera, « sur place », « terminé » et récupérations s’y inscrivent d’eux-mêmes ; une intervention supprimée ou fusionnée garde ses lignes, marquées ; une intervention supprimée s’y [restaure](#restaurer-une-intervention-supprimée). En bas, une ligne pour tout ce qui n’appartient à aucune carte (« Syndic informé », « Courant coupé quartier nord ») – `#` suivi des premières lettres de l’adresse, ou le symbole de chaîne devant la ligne, lie une intervention ; elle s’affiche alors en tête de ligne, `⌫` dans la ligne vide la retire. **`E`** (« entrée », comme dans KP Front) ouvre le journal avec le curseur déjà dans la ligne, et si une carte est sélectionnée, elle est déjà liée (dans la palette de commandes : « Écrire dans le journal »). Chaque ligne porte la date et l’heure. Rien n’est effacé : une entrée erronée se corrige avec le crayon, la ligne indique alors « corrigé hh:mm » et, sur clic, l’ancien libellé. Filtres : Info (écrit à la main), Terrain, Statut, Ressources. Le journal PDF imprime exactement ces entrées. Ce qui est arrivé à une seule intervention se trouve dans son détail, onglet **Chronologie**. Sur le téléphone sous « Plus ».
 
-**« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – annonces, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne annonce « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » du rapport d’intervention (PDF) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
+**« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – interventions, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne intervention « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » du rapport d’intervention (PDF) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
 
 ### Vue carte (`G M`)
 Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs indiquent la priorité (gris/jaune/rouge).
@@ -61,7 +61,7 @@ Gérer, changer, archiver et exporter les événements.
 
 **Sans événement choisi** (nouveau navigateur, après une déconnexion), le tableau montre les événements ouverts au cours des dernières 24 heures – le dernier actif en premier, « Ouvrir » ou `Entrée` y mène. On peut aussi y créer un nouvel événement, mais pas avec le bouton principal : à 3 h du matin, personne ne doit couper la soirée d’intempéries en cours en deux événements. Si aucun n’a été ouvert en 24 heures, « Choisir un événement » ne montre que deux boutons : « Nouvel événement » en crée un, « Afficher les événements » ouvre la liste de tous les événements. Sur le téléphone, il n’y a que « Afficher les événements ».
 
-**L’archivage dit ce qui est encore ouvert.** La fenêtre liste ce que l’archivage couperait : les interventions non clôturées (avec « Afficher sur le tableau »), les récupérations ouvertes, le matériel encore sur une place sinistrée et les personnes encore présentes. La case « annoncer partantes automatiquement », cochée par défaut, annonce le départ de tout le monde à l’archivage – heure de départ = fin de l’événement. Tant que quelque chose est ouvert, le bouton s’appelle « Archiver quand même ».
+**L’archivage dit ce qui est encore ouvert.** La fenêtre liste ce que l’archivage couperait : les interventions non clôturées (avec « Afficher sur le tableau »), les récupérations ouvertes, le matériel encore sur une place sinistrée et les personnes encore présentes. La case « annoncer partantes automatiquement », cochée par défaut, annonce le départ de tout le monde à l’archivage – heure de départ = fin de l’événement. Tant que quelque chose est ouvert, le bouton s’appelle « Archiver quand même ». Si des interventions sont encore ouvertes, la fenêtre démarre sur « Annuler » : Entrée n’archive alors pas.
 
 ### Réglages (`G S`)
 Configuration du système : utilisateurs, imprimante, style de carte et plus encore. Les utilisateurs et le journal d’audit ne sont visibles que pour les admins. Les coordonnées de la caserne (Général) s’affichent et s’enregistrent avec 6 décimales (≈ 10 cm) ; au-delà, elles sont arrondies en quittant le champ.
@@ -101,7 +101,7 @@ Le mur ne suit **pas** la « Vue » de l’opérateur : *Compact* existe pour ca
 **Sur le téléphone** (les comptes lecteur arrivent ici), les colonnes sont empilées au lieu d’être côte à côte : les mêmes cartes, on fait défiler vers le bas, pas sur le côté. De même pour les quatre colonnes d’« État ».
 
 ### État (`/display/status`)
-Vue à quatre colonnes : véhicules, interventions (groupées par statut), personnel (groupé par grade) et matériel (groupé par emplacement). Pour les ressources attribuées, le lieu d’intervention est indiqué. S’agrandit automatiquement sur les grands écrans. Au-dessus des interventions figurent, repliables, les [indicateurs](#tableau-board-g-b) – les quatre chiffres et le plus ancien message « haute » en attente ; les temps de réaction (tableau et diagramme) forment une section à part, repliée par défaut, pour laisser plus de place aux interventions.
+Vue à quatre colonnes : véhicules, interventions (groupées par statut), personnel (groupé par grade) et matériel (groupé par emplacement). Pour les ressources attribuées, le lieu d’intervention est indiqué. S’agrandit automatiquement sur les grands écrans. Au-dessus des interventions figurent, repliables, les [indicateurs](#tableau-board-g-b) – les quatre chiffres et la plus ancienne intervention « haute » en attente ; les temps de réaction (tableau et diagramme) forment une section à part, repliée par défaut, pour laisser plus de place aux interventions.
 
 ### Piquet (`/display/bereitschaft`)
 Pour l’équipe qui attend une intervention au local – pensée pour une tablette partagée tenue en main, pas pour un mur. De haut en bas : où se trouvent les véhicules, ce qui est **prêt à partir** (reconnaissance terminée, avec l’effectif, la durée et les dangers du rapport de reconnaissance), ce qui est encore **en attente** et qui est **sur le terrain**. Chaque liste est triée par priorité, puis par la plus longue attente. Un appui ouvre le détail de l’intervention ; rien ne peut être modifié.
@@ -421,7 +421,7 @@ choisir « +1 h » / « +2 h » (à partir de maintenant, arrondi à la demi-heu
 puis « Valider » ; « Effacer l’heure » l’enlève.
 
 Ce que **« Part à »** produit, la fenêtre le dit elle-même : « Les listes de sélection
-affichent « jusqu’à … ». 15 minutes avant, une notification arrive dans la cloche. »
+affichent « jusqu’à … ». 15 minutes avant, une annonce arrive dans la cloche. »
 **« Arrive à »** figure comme « dès 20:00 » chez la personne et n’envoie rien dans la cloche.
 
 - **Dans l’appel**, l’heure figure dans la ligne : « 18:47 – 22:00 » veut dire présent depuis
@@ -548,12 +548,12 @@ avec qui et quand. « Matériel nécessaire » et « Renfort nécessaire » arri
 d’une phrase.
 
 - **Où :** comme ligne courte sur la carte d’intervention, dans le détail de
-  l’intervention sous l’onglet **Terrain** et tout en haut des notifications (`B`) sous
-  **« Du terrain – ouvert »**.
+  l’intervention sous l’onglet **Terrain** et tout en haut sous « Annonces » (`B`, la
+  cloche), dans **« Du terrain – ouvert »**.
 - **En cours · Réglé · Rouvrir.** L’équipe voit l’état sur son téléphone (« PC : en
   cours », « réglé · 14:32 · nom »). Seul **Réglé** retire la demande de la carte et de
-  la barre latérale, et ferme aussi sa notification.
-- **Fermer une notification ne règle rien :** la demande est alors « vue » (l’équipe lit
+  la barre latérale, et ferme aussi son annonce dans la cloche.
+- **Fermer une annonce dans la cloche ne règle rien :** la demande est alors « vue » (l’équipe lit
   « Vu par le PC ») et reste ouverte. **Vu**, directement sur la demande, fait la même
   chose. « Tout fermer » laisse les demandes en place ; la cloche compte celles qui sont
   ouvertes.
@@ -651,7 +651,7 @@ Ouvrir avec la touche `A` ou via la barre **Missions** en bas de l’écran.
 
 1. **Nouvelle mission** dans la barre des missions (choisir un nom et une couleur – la couleur identifie la mission sur le tableau et sur la carte).
 2. **Ajouter des étapes (interventions)** – trois chemins :
-   - **Sélection d’interventions** (« Ajouter une étape ») : choisir des interventions existantes. La fenêtre s’ouvre sur la **Carte** – un clic sur un marqueur sélectionne l’intervention ; **Liste** les montre à cocher, avec en plus les interventions sans coordonnées, absentes de la carte.
+   - **Sélection d’interventions** (« Ajouter une étape ») : choisir des interventions existantes. La fenêtre s’ouvre sur la **Carte** – un clic sur un marqueur sélectionne l’intervention ; **Liste** les montre à cocher, avec en plus les interventions sans coordonnées, absentes de la carte. Si la mission a déjà une étape avec des coordonnées, la liste porte « Les plus proches d’abord · à vol d’oiseau depuis … » : d’abord les interventions les plus proches de la dernière de ces étapes, chacune avec sa distance (« ≈ 400 m ») ; puis les interventions sans coordonnées ; enfin, cochées, les étapes que la mission a déjà – ces deux groupes sans distance.
    - **Carte** (`/map` → éditeur de mission) : cliquer sur un marqueur d’intervention ou sur un endroit libre.
    - **Glisser-déposer** : faire glisser une carte d’intervention directement sur la mission.
 
@@ -852,7 +852,7 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 | `W` / `]` | Barre latérale du matériel afficher/masquer |
 | `I` / `\` | Panneau latéral afficher/masquer |
 | `K` | Ouvrir l’intervention sélectionnée sur la page carte |
-| `B` | Notifications |
+| `B` | Annonces |
 | `P` | Rechercher du personnel |
 | `M` | Rechercher du matériel |
 

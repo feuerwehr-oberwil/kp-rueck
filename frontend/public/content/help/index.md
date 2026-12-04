@@ -23,7 +23,7 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 
 **«Verlauf» in der Fusszeile (`J`).** Das Journal des Ereignisses, wie in KP Front «Verlauf» genannt, das Neueste zuoberst. Statuswechsel, Zuweisungen und Abzüge, Meldungen vom Feld und an den Trupp, Reko-Berichte, Divera-Alarme, «vor Ort», «beendet» und Abholungen stehen von selbst darin; ein gelöschter oder zusammengeführter Einsatz bleibt mit seinen Zeilen stehen und ist so markiert; ein gelöschter lässt sich dort [wiederherstellen](#gelöschten-einsatz-wiederherstellen). Unten eine Zeile für alles, was zu keiner Karte gehört («Gemeindepräsident informiert», «Strom Quartier Nord aus») – mit `#` und den ersten Buchstaben der Adresse oder mit dem Kettensymbol vor der Zeile wird ein Einsatz verknüpft; er steht dann vorne in der Zeile, `⌫` in der leeren Zeile nimmt ihn wieder weg. **`E`** («Eintrag», wie in KP Front) öffnet den Verlauf gleich mit dem Cursor in der Zeile, und ist eine Karte ausgewählt, ist sie schon verknüpft (in der Befehlspalette: «Eintrag in den Verlauf schreiben»). Jede Zeile trägt Datum und Uhrzeit. Gelöscht wird nichts: ein falscher Eintrag wird mit dem Stift korrigiert, die Zeile zeigt dann «korrigiert hh:mm» und auf Klick den alten Wortlaut. Filter: Info (von Hand geschrieben), Feld, Status, Ressourcen. Das PDF-Einsatztagebuch druckt genau diese Einträge. Was mit einem einzelnen Einsatz geschah, zeigt sein Detail im Reiter **Chronik**. Auf dem Handy unter «Mehr».
 
-**«Kennzahlen» im Benutzermenü (`Z`).** Oben rechts im Personen-Menü, auch über `Cmd/Ctrl+K` und auf dem Handy unter «Mehr» – nicht mehr in der Fusszeile. Ein Fenster über der Seite mit der Lage in Zahlen – Meldungen, offen (je Priorität), in Arbeit, erledigt – und die Reaktionszeiten ab Eingang bis **Disponiert**, **Vor Ort** und **Abschluss**, als Median und P90 je Priorität, dazu die älteste noch wartende «Hoch»-Meldung (ein Klick öffnet sie). Dieselben Werte wie die Tabelle «Reaktionszeiten» im Einsatzbericht (PDF); wie gerechnet wird, steht hinter dem ⓘ. Bei einer Übung heisst die Ansicht **Übungsauswertung**; für ein vergangenes Ereignis steht sie unter **Ereignisse → ⋯ → Kennzahlen**, und an der Wand im Status-Display (`/display/status`) über den Einsätzen.
+**«Kennzahlen» im Benutzermenü (`Z`).** Oben rechts im Personen-Menü, auch über `Cmd/Ctrl+K` und auf dem Handy unter «Mehr» – nicht mehr in der Fusszeile. Ein Fenster über der Seite mit der Lage in Zahlen – Einsätze, offen (je Priorität), in Arbeit, erledigt – und die Reaktionszeiten ab Eingang bis **Disponiert**, **Vor Ort** und **Abschluss**, als Median und P90 je Priorität, dazu der älteste noch wartende «Hoch»-Einsatz (ein Klick öffnet ihn). Dieselben Werte wie die Tabelle «Reaktionszeiten» im Einsatzbericht (PDF); wie gerechnet wird, steht hinter dem ⓘ. Bei einer Übung heisst die Ansicht **Übungsauswertung**; für ein vergangenes Ereignis steht sie unter **Ereignisse → ⋯ → Kennzahlen**, und an der Wand im Status-Display (`/display/status`) über den Einsätzen.
 
 ### Kartenansicht (`G M`)
 Geografische Übersicht aller Einsatzorte. Die Marker zeigen die Priorität (Grau/Gelb/Rot).
@@ -61,7 +61,7 @@ Ereignisse verwalten, wechseln, archivieren, exportieren.
 
 **Ohne gewähltes Ereignis** (neuer Browser, nach dem Abmelden) zeigt das Board die offenen Ereignisse der letzten 24 Stunden – das zuletzt aktive zuoberst, «Öffnen» oder `Enter` führt hinein. Ein neues Ereignis gibt es dort auch, aber nicht als Hauptknopf: um 3 Uhr nachts soll niemand den laufenden Unwetterabend in zwei Ereignisse teilen. Wurde in den letzten 24 Stunden keines eröffnet, zeigt «Ereignis wählen» nur zwei Knöpfe: «Neues Ereignis» legt eines an, «Ereignisse anzeigen» öffnet die Liste aller Ereignisse. Auf dem Handy gibt es nur «Ereignisse anzeigen».
 
-**Archivieren sagt, was noch offen ist.** Der Dialog listet, was das Archivieren abschneiden würde: nicht abgeschlossene Einsätze (mit «Auf dem Board zeigen»), offene Abholungen, Material noch am Schadenplatz und Personen, die noch anwesend sind. Das vorab angekreuzte «automatisch auschecken» checkt beim Archivieren alle aus – gegangen = Ereignisende. Solange etwas offen ist, heisst der Knopf «Trotzdem archivieren».
+**Archivieren sagt, was noch offen ist.** Der Dialog listet, was das Archivieren abschneiden würde: nicht abgeschlossene Einsätze (mit «Auf dem Board zeigen»), offene Abholungen, Material noch am Schadenplatz und Personen, die noch anwesend sind. Das vorab angekreuzte «automatisch auschecken» checkt beim Archivieren alle aus – gegangen = Ereignisende. Solange etwas offen ist, heisst der Knopf «Trotzdem archivieren». Sind noch Einsätze offen, startet der Dialog auf «Abbrechen»: Enter archiviert dann nicht.
 
 ### Einstellungen (`G S`)
 System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das Audit-Protokoll sehen nur Admins. Die Koordinaten der Feuerwehr (Allgemein) stehen und speichern mit 6 Nachkommastellen (≈ 10 cm); mehr wird beim Verlassen des Felds gerundet.
@@ -101,7 +101,7 @@ Die Wand folgt dabei **nicht** der «Ansicht» des Bedieners: *Kompakt* gibt es,
 **Auf dem Handy** (Viewer-Konten landen hier) stehen die Spalten untereinander statt nebeneinander: dieselben Karten, man scrollt nach unten, nicht zur Seite. Ebenso die vier Spalten von «Status».
 
 ### Status (`/display/status`)
-Vier-Spalten-Übersicht: Fahrzeuge, Einsätze (gruppiert nach Status), Personal (gruppiert nach Grad) und Material (gruppiert nach Standort). Zeigt bei zugewiesenen Ressourcen den Einsatzort an. Skaliert auf grösseren Bildschirmen automatisch hoch. Über den Einsätzen stehen, zuklappbar, die [Kennzahlen](#board-g-b) – die vier Zahlen und die älteste wartende «Hoch»-Meldung; die Reaktionszeiten (Tabelle und Diagramm) sind ein eigener Abschnitt und standardmässig zugeklappt, damit mehr Einsätze Platz haben.
+Vier-Spalten-Übersicht: Fahrzeuge, Einsätze (gruppiert nach Status), Personal (gruppiert nach Grad) und Material (gruppiert nach Standort). Zeigt bei zugewiesenen Ressourcen den Einsatzort an. Skaliert auf grösseren Bildschirmen automatisch hoch. Über den Einsätzen stehen, zuklappbar, die [Kennzahlen](#board-g-b) – die vier Zahlen und der älteste wartende «Hoch»-Einsatz; die Reaktionszeiten (Tabelle und Diagramm) sind ein eigener Abschnitt und standardmässig zugeklappt, damit mehr Einsätze Platz haben.
 
 ### Bereitschaft (`/display/bereitschaft`)
 Für die Mannschaft, die im Magazin auf einen Einsatz wartet – gedacht für ein gemeinsames Tablet in der Hand, nicht für eine Wand. Von oben nach unten: wo die Fahrzeuge sind, was **bereit zum Ausrücken** ist (Reko abgeschlossen, mit Personalbedarf, Dauer und Gefahren aus dem Reko-Bericht), was noch **wartet** und wer **draussen** ist. Jede Liste ist nach Priorität und dann nach der längsten Wartezeit geordnet. Antippen öffnet das Einsatz-Detail; ändern lässt sich nichts.
@@ -563,13 +563,13 @@ strukturiert an (Gerät aus dem Inventar, Anzahl, Notiz), also «Material: Tauch
 Gr. ×2» statt Prosa.
 
 - **Wo:** als kurze Zeile auf der Einsatzkarte, im Einsatz-Detail im Reiter **Feld**
-  und zuoberst in den Benachrichtigungen (`B`) unter **«Vom Feld – offen»**.
+  und zuoberst unter «Meldungen» (`B`, die Glocke) bei **«Vom Feld – offen»**.
 - **In Arbeit · Erledigt · Wieder öffnen.** Der Trupp sieht den Stand auf dem Handy
   («KP: in Arbeit», «erledigt · 14:32 · Name»). **Erledigt** hält die Uhrzeit und den
   Namen der bearbeitenden Person fest, nimmt die Anforderung von Karte und Seitenleiste
-  und schliesst ihre Benachrichtigung. Im Reiter **Feld** bleibt sie gedämpft stehen,
+  und schliesst ihre Meldung in der Glocke. Im Reiter **Feld** bleibt sie gedämpft stehen,
   mit «Wieder öffnen».
-- **Eine Benachrichtigung schliessen erledigt nichts:** die Anforderung gilt dann als
+- **Eine Meldung in der Glocke schliessen erledigt nichts:** die Anforderung gilt dann als
   «gesehen» (der Trupp liest «Vom KP gesehen») und bleibt offen. Dasselbe macht
   **Gesehen** direkt an der Anforderung. «Alle schliessen» lässt Anforderungen
   stehen. Die Glocke zählt weiterhin alle offenen Anforderungen.
@@ -667,7 +667,7 @@ Bei einer **Flächenlage** (z. B. Sturm- oder Hochwasserschäden mit vielen klei
 
 1. **Neuer Auftrag** in der Aufträge-Leiste (Name + Farbe wählen – die Farbe kennzeichnet den Auftrag auf Board und Karte).
 2. **Stopps (Einsätze) hinzufügen** – drei Wege:
-   - **Einsatz-Auswahl** («Stopp hinzufügen»): bestehende Einsätze auswählen. Das Fenster öffnet auf der **Karte** – ein Klick auf einen Marker wählt den Einsatz aus; **Liste** zeigt sie zum Ankreuzen, dazu die Einsätze ohne Koordinaten, die auf der Karte fehlen.
+   - **Einsatz-Auswahl** («Stopp hinzufügen»): bestehende Einsätze auswählen. Das Fenster öffnet auf der **Karte** – ein Klick auf einen Marker wählt den Einsatz aus; **Liste** zeigt sie zum Ankreuzen, dazu die Einsätze ohne Koordinaten, die auf der Karte fehlen. Hat der Auftrag schon einen Stopp mit Koordinaten, steht über der Liste «Nächste zuerst · Luftlinie ab …»: zuerst die Einsätze, die dem letzten solchen Stopp am nächsten liegen, jeder mit seiner Distanz («≈ 400 m»); dann die Einsätze ohne Koordinaten; zuletzt, angekreuzt, die Stopps, die der Auftrag schon hat – die beiden letzten Gruppen ohne Distanz.
    - **Karte** (`/map` → Auftrags-Editor): auf einen Einsatz-Marker oder eine freie Stelle klicken.
    - **Drag & Drop**: eine Einsatzkarte direkt auf den Auftrag ziehen.
 
@@ -871,7 +871,7 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 | `W` / `]` | Material-Seitenleiste ein/aus |
 | `I` / `\` | Seitenpanel ein/aus |
 | `K` | Ausgewählten Einsatz auf der Kartenseite öffnen |
-| `B` | Benachrichtigungen |
+| `B` | Meldungen |
 | `P` | Personal suchen |
 | `M` | Material suchen |
 
