@@ -194,7 +194,7 @@ def test_no_value_can_ever_unlock_anything(monkeypatch, value):
         blocked = None  # refused to start: nothing is unlocked because nothing runs
 
     # Never negative: empty, a known non-empty set, or no process at all.
-    assert blocked in (None, set(), {"alerting"})
+    assert blocked in (None, set(), {"alerting"}, {"alerting", "handoff"})
     # And the hardening switch is a separate axis this variable cannot reach.
     assert is_production_environment() is True
 
@@ -204,7 +204,7 @@ def test_every_known_role_answers_consistently(monkeypatch, role):
     """Whatever a role blocks, it must give a reason for — and only for — exactly that."""
     monkeypatch.setenv("DEPLOYMENT_ROLE", role)
     blocked = blocked_domains()
-    for domain in ("alerting", "printing"):
+    for domain in ("alerting", "handoff", "printing"):
         if domain in blocked:
             reason = blocked_reason(domain)
             assert reason and reason.endswith(".")

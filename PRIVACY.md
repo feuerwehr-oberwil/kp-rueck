@@ -44,6 +44,11 @@ That is a website, not the app — see [The project website](#the-project-websit
   address and normal HTTP metadata. The station coordinates are used on the backend only, to pick
   the warnings that apply. Browsers load the radar images from your own backend, not from
   MeteoSwiss.
+- **KP Front hand-over:** only when `KP_FRONT_ALARM_URL` and `KP_FRONT_ALARM_SECRET` are set,
+  and only when an editor confirms «An KP Front übergeben» on one Einsatz. The backend then sends
+  that Einsatz's place with coordinates, Meldung, Einsatzart, Priorität, the time it came in and
+  its number to the configured KP Front. The caller's name and phone number, the notes and the
+  crew are not sent. KP Front keeps what it receives under its own retention.
 - **Configured integrations:** Microsoft sign-in, dispatch, tracking, synchronization and
   printing exchange the information needed for their functions with the configured systems.
   Their recipients and retention depend on the station's configuration.

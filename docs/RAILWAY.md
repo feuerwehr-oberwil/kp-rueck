@@ -239,8 +239,10 @@ almost always one of these refusing a weak or missing value, and the message nam
 | `CLIENT_ADDRESS_SECRET` | 32-byte hex | The **same value on the frontend**. Lets the backend tell callers apart: the frontend's `/backend-api` proxy reaches it through the backend's public domain, whose edge rewrites X-Forwarded-For to «frontend, edge node»; with the secret the proxy names the caller from the `X-Real-IP` its own edge set – without this every browser shares one rate-limit, login-throttle and Feld-Code bucket. Check with `GET /backend-api/api/diag/client-address` as admin: `source` `frontend-proxy` and your own address |
 | `STANDBY_SYNC_TOKEN` | 32-byte hex | Only with a standby box ([`STANDBY.md`](STANDBY.md)): its key to `POST /api/standby/sync`, the same value on the box. Unset = the board accepts no standby writes |
 
-Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`. See
-[`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md) and [`PRINT_AGENT.md`](PRINT_AGENT.md).
+Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`,
+`KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (a secret; «An KP Front übergeben», never on
+staging). See [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md), [`PRINT_AGENT.md`](PRINT_AGENT.md)
+and [`DEPLOYMENT.md`](DEPLOYMENT.md#kp-front-hand-over).
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs
 it, so an external monitor (healthchecks.io or any cron monitor) alerts when the pings *stop*.

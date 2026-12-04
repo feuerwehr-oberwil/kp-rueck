@@ -9,7 +9,7 @@ depends on every one of them remembering a second write is a journal with holes.
 
 What counts as a fact (and what deliberately does not — the log must stay readable):
 
-* an Einsatz created / deleted / restored / merged / unmerged (`incident`)
+* an Einsatz created / deleted / restored / merged / unmerged / handed to KP Front (`incident`)
 * every status transition (`status`)
 * a resource assigned to / released from an Einsatz (`assignment`) — the Einsatz's own
   crew, vehicles, material; an Auftrag's shared resources are not (same as the PDF always did)
@@ -124,6 +124,8 @@ INCIDENT_AUDIT_ACTIONS: dict[str, str] = {
     "merge": "merge",
     "merged_into": "merged_into",
     "unmerge": "unmerge",
+    # «An KP Front übergeben», once KP Front confirmed it (services/kp_front_handoff)
+    "kp_front_handoff": "kp_front_handoff",
 }
 
 #: Every audit action that is a journal fact (incident-scoped only).

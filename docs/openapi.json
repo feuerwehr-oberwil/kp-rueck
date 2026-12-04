@@ -5951,6 +5951,66 @@
         }
       }
     },
+    "/api/incidents/{incident_id}/kp-front": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Hand Over To Kp Front",
+        "description": "«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).\n\nAnswers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on\na marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a\nrole that refuses it, 409 `kp_front_not_leading` where the other system leads the\nEreignis, 502 when KP Front did not take it (nothing marked then).",
+        "operationId": "hand_over_to_kp_front_api_incidents__incident_id__kp_front_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/incidents/{incident_id}/transfer": {
       "post": {
         "tags": [
@@ -25494,6 +25554,18 @@
             ],
             "title": "Pickup Requested By"
           },
+          "kp_front_handoff_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Handoff At"
+          },
           "field_requests": {
             "items": {
               "$ref": "#/components/schemas/FieldRequestResponse"
@@ -26381,6 +26453,9 @@
             "type": "array",
             "title": "Known Providers"
           },
+          "kp_front": {
+            "$ref": "#/components/schemas/KpFrontHandoff"
+          },
           "deployment": {
             "$ref": "#/components/schemas/DeploymentRole"
           }
@@ -26728,6 +26803,35 @@
         ],
         "title": "KpFieldMessageCreate",
         "description": "The KP's payload: one sentence, same length cap as the field's own."
+      },
+      "KpFrontHandoff": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "demo",
+              "blocked",
+              "ready"
+            ],
+            "title": "State",
+            "default": "off"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          }
+        },
+        "type": "object",
+        "title": "KpFrontHandoff",
+        "description": "«An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).\n\n``off``: not configured, the board shows no button. ``demo`` and ``blocked``: the button is\nshown switched off, with ``blocked_reason`` for a role that refuses it. ``ready``: it sends –\nexcept in an Übung and where the other system leads the Ereignis, both checked per send."
       },
       "LogoutResponse": {
         "properties": {

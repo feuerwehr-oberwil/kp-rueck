@@ -1356,6 +1356,27 @@
       "emptyFilteredTitle": "Niemand passt zu diesem Filter",
       "resetFilter": "Filter zurücksetzen",
       "searchScope": "Gesucht wird in Name und Ort."
+    },
+    "kpFront": {
+      "action": "An KP Front übergeben",
+      "panelLabel": "KP Front",
+      "title": "An KP Front übergeben?",
+      "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",
+      "place": "Einsatzort",
+      "withCoordinates": "mit Koordinaten",
+      "meldung": "Meldung",
+      "type": "Einsatzart",
+      "priority": "Priorität",
+      "received": "Eingang",
+      "reference": "Referenz",
+      "referenceValue": "KP Rück · Einsatz {number}",
+      "staysHere": "Bleibt hier: Kontakt und Telefonnummer, Notizen, Kräfte. Die Telefonnummer per Funk weitergeben.",
+      "confirm": "An KP Front senden",
+      "offDemo": "Im Demo aus – hier wird nichts an KP Front gesendet.",
+      "offTraining": "In einer Übung aus.",
+      "offBlocked": "Auf diesem System gesperrt.",
+      "done": "Übergeben um {time}.",
+      "chip": "an KP Front {time}"
     }
   },
   "incidents": {
@@ -3786,7 +3807,13 @@
       "printer_address_missing": "Keine Druckeradresse gesetzt (Einstellungen → Drucker → Adresse)",
       "print_job_not_found": "Druckauftrag nicht gefunden",
       "print_job_not_pending": "Druckauftrag wartet nicht (Status: {status})",
-      "print_job_not_completable": "Druckauftrag kann nicht abgeschlossen werden (Status: {status})"
+      "print_job_not_completable": "Druckauftrag kann nicht abgeschlossen werden (Status: {status})",
+      "kp_front_not_configured": "Keine KP-Front-Anbindung konfiguriert",
+      "kp_front_off": "Übergabe an KP Front ist hier aus",
+      "kp_front_not_leading": "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben",
+      "kp_front_unreachable": "KP Front antwortet nicht. Nichts übergeben – nochmals senden",
+      "kp_front_refused": "KP Front lehnt das Secret ab. Nichts übergeben",
+      "kp_front_rejected": "KP Front hat den Einsatz nicht angenommen"
     }
   },
   "training": {
@@ -4953,7 +4980,8 @@
         "material_collected_cleared": "«Abgeholt» zurückgenommen"
       },
       "itemsMoved": "Übernommen von {other}",
-      "itemsReturned": "Zurück von {other}"
+      "itemsReturned": "Zurück von {other}",
+      "kpFrontHandoff": "An KP Front übergeben"
     },
     "restoreIncident": "Einsatz wiederherstellen",
     "refDeleted": "{ref} (gelöscht)",

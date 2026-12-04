@@ -755,6 +755,10 @@ class Incident(Base):
         PG_UUID(as_uuid=True), ForeignKey("personnel.id", ondelete="SET NULL"), nullable=True
     )
 
+    # «An KP Front übergeben» (services/kp_front_handoff.py): when KP Front confirmed that it
+    # has this Einsatz. Set once, on its first answer; the card shows «an KP Front hh:mm».
+    kp_front_handoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     # "Abholung nötig": the crew is finished and cannot get back on its own —
     # zu Fuss, or the vehicle drove on. Shaped after am_warten / nachbarhilfe
     # (bool + note), with provenance added because at 02:00 the operationally

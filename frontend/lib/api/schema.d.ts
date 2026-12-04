@@ -2241,6 +2241,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/kp-front": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Over To Kp Front
+         * @description «An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).
+         *
+         *     Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
+         *     a marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a
+         *     role that refuses it, 409 `kp_front_not_leading` where the other system leads the
+         *     Ereignis, 502 when KP Front did not take it (nothing marked then).
+         */
+        post: operations["hand_over_to_kp_front_api_incidents__incident_id__kp_front_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/incidents/{incident_id}/transfer": {
         parameters: {
             query?: never;
@@ -9631,6 +9656,8 @@ export interface components {
             pickup_requested_at?: string | null;
             /** Pickup Requested By */
             pickup_requested_by?: string | null;
+            /** Kp Front Handoff At */
+            kp_front_handoff_at?: string | null;
             /**
              * Field Requests
              * @default []
@@ -9915,6 +9942,7 @@ export interface components {
             builtin_alarm_paths?: ("generic-webhook" | "manual-intake" | "operator")[];
             /** Known Providers */
             known_providers?: components["schemas"]["KnownProvider"][];
+            kp_front?: components["schemas"]["KpFrontHandoff"];
             deployment?: components["schemas"]["DeploymentRole"];
         };
         /**
@@ -10079,6 +10107,24 @@ export interface components {
         KpFieldMessageCreate: {
             /** Message */
             message: string;
+        };
+        /**
+         * KpFrontHandoff
+         * @description «An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).
+         *
+         *     ``off``: not configured, the board shows no button. ``demo`` and ``blocked``: the button is
+         *     shown switched off, with ``blocked_reason`` for a role that refuses it. ``ready``: it sends –
+         *     except in an Übung and where the other system leads the Ereignis, both checked per send.
+         */
+        KpFrontHandoff: {
+            /**
+             * State
+             * @default off
+             * @enum {string}
+             */
+            state?: "off" | "demo" | "blocked" | "ready";
+            /** Blocked Reason */
+            blocked_reason?: string | null;
         };
         /** LogoutResponse */
         LogoutResponse: {
@@ -17292,6 +17338,39 @@ export interface operations {
         };
     };
     dismiss_duplicate_api_incidents__incident_id__not_duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_to_kp_front_api_incidents__incident_id__kp_front_post: {
         parameters: {
             query?: never;
             header?: never;

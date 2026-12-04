@@ -198,7 +198,7 @@ SELECTS: tuple[str, ...] = (
     WHERE l.resource_type = 'incident' AND l.action_type = 'field_request_status'
       AND l.changes_json->>'to' IN ('open', 'in_progress', 'done')
     """,
-    # Einsatz gelöscht / wiederhergestellt / zusammengeführt / getrennt
+    # Einsatz gelöscht / wiederhergestellt / zusammengeführt / getrennt / an KP Front übergeben
     f"""
     SELECT i.event_id, i.id, 'incident', NULL,
            jsonb_build_object('action', CASE l.action_type WHEN 'archive' THEN 'deleted'
@@ -222,7 +222,7 @@ SELECTS: tuple[str, ...] = (
         END AS other_id) x
     LEFT JOIN incidents o ON o.id::text = x.other_id
     WHERE l.resource_type = 'incident'
-      AND l.action_type IN ('archive', 'delete', 'restore', 'merge', 'merged_into', 'unmerge')
+      AND l.action_type IN ('archive', 'delete', 'restore', 'merge', 'merged_into', 'unmerge', 'kp_front_handoff')
     """,
 )
 

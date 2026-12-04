@@ -344,6 +344,8 @@ class IncidentResponse(IncidentBase):
     pickup_note: str | None = None
     pickup_requested_at: datetime | None = None
     pickup_requested_by: UUID | None = None
+    # When KP Front confirmed it has this Einsatz («an KP Front hh:mm», services/kp_front_handoff).
+    kp_front_handoff_at: datetime | None = None
     # The field's requests that are still to be worked (R13): open and «in
     # Arbeit», oldest first. Done ones live in the detail's list
     # (`GET /incidents/{id}/field-requests`) — the card shows only what is owed.

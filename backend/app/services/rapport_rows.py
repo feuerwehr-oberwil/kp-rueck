@@ -106,6 +106,7 @@ LABELS: dict[str, str] = {
     "journal_divera_alarm_plain": "Divera-Alarm ausgelöst",
     "journal_incident_deleted": "Einsatz gelöscht",
     "journal_incident_restored": "Einsatz wiederhergestellt",
+    "journal_incident_kp_front_handoff": "An KP Front übergeben",
     "journal_message_from_field": "Meldung vom Feld ({name}): {text}",
     "journal_message_to_field": "Meldung an den Trupp ({name}): {text}",
     "journal_unknown_author": "unbekannt",

@@ -890,6 +890,8 @@ def journal_row_text(row: JournalEntryOut) -> str:
             return LABELS["journal_incident_deleted"]
         if action == "restored":
             return LABELS["journal_incident_restored"]
+        if action == "kp_front_handoff":
+            return LABELS["journal_incident_kp_front_handoff"]
         if action in ("merge", "merged_into", "unmerge"):
             other = data.get("other_title") or LABELS["none"]
             return LABELS[f"journal_incident_{action}"].format(other=_truncate(str(other), 60))

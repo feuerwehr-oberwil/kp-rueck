@@ -350,6 +350,46 @@ class Settings(BaseSettings):
     # through a public edge (Railway); empty = the header is never trusted.
     client_address_secret: str = ""
 
+    # «An KP Front übergeben» (services/kp_front_handoff.py): an Einsatz is POSTed to KP Front's
+    # generic alarm intake. The URL is that endpoint in full (https://<kp-front>/api/alarms), the
+    # secret is KP Front's alarm webhook secret (sent as X-Webhook-Secret). Both empty = the action
+    # does not exist; one without the other stops the boot.
+    kp_front_alarm_url: str = ""
+    kp_front_alarm_secret: str = ""
+
+    @property
+    def kp_front_handoff_configured(self) -> bool:
+        """Both halves of the KP Front hand-over are set (the validator refuses one alone)."""
+        return bool(self.kp_front_alarm_url.strip() and self.kp_front_alarm_secret.strip())
+
+    @model_validator(mode="after")
+    def validate_kp_front_handoff(self) -> "Settings":
+        """Refuse one half of the KP Front pair, or a URL that is no http(s) address.
+
+        Plain http is allowed, because KP Front in the same compose network answers on
+        http://<service>:8000. Anywhere else the secret would cross the network readable, so
+        that is a warning in the log.
+        """
+        url = self.kp_front_alarm_url.strip()
+        secret = self.kp_front_alarm_secret.strip()
+        if bool(url) != bool(secret):
+            missing = "KP_FRONT_ALARM_SECRET" if url else "KP_FRONT_ALARM_URL"
+            raise ValueError(
+                f"KP_FRONT_ALARM_URL and KP_FRONT_ALARM_SECRET belong together – {missing} is empty. "
+                "Set both to switch «An KP Front übergeben» on, or clear both to switch it off."
+            )
+        if not url:
+            return self
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError(
+                f"KP_FRONT_ALARM_URL must be an http(s) address, e.g. https://front.example.org/api/alarms (got {url!r})"
+            )
+        local = parts.hostname in ("localhost", "127.0.0.1", "::1") or "." not in parts.hostname
+        if parts.scheme == "http" and not local:
+            logger.warning("KP_FRONT_ALARM_URL is plain http to %s: the secret travels unencrypted", parts.hostname)
+        return self
+
     # Traccar GPS Integration
     traccar_url: str = ""  # Traccar server URL (e.g., https://gps.example.com)
     traccar_email: str = ""  # Traccar account email for authentication
@@ -412,6 +452,8 @@ class Settings(BaseSettings):
             ("STANDBY_SYNC_TOKEN", self.standby_sync_token),
             ("PRINT_AGENT_TOKEN", self.print_agent_token),
             ("ALARM_WEBHOOK_SECRET", self.alarm_webhook_secret),
+            # KP Front's value, not ours to lengthen – a warning only.
+            ("KP_FRONT_ALARM_SECRET", self.kp_front_alarm_secret),
         ):
             # The value counts as it is stored, like SECRET_KEY. Set it without spaces around it.
             if value and len(value) < 32 and name in REFUSED_WHEN_SHORT and is_production_environment():

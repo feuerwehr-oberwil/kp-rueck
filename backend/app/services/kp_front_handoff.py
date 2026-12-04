@@ -1,0 +1,209 @@
+"""«An KP Front übergeben»: one Einsatz goes to KP Front, which opens an Einsatz of its own.
+
+KP Front takes alarms from any sender at `POST /api/alarms` (its docs/ALARM-INTEGRATIONS.md):
+the generic alarm payload both apps accept, authenticated with its alarm webhook secret in
+`X-Webhook-Secret`, answered `201 {"incident_id", "created": true}` – or `200` with
+`"created": false` when the same `(source, source_id)` came before. This module is the one
+sender: `KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (config.py) switch it on.
+
+What goes: place with coordinates, Meldung, Einsatzart, Priorität, the time the Einsatz came
+in here, and a reference back – `source` «kp-rueck» with this Einsatz's id as `source_id`, and
+«Übergeben von KP Rück · Einsatz 14» under the Meldung. What stays: the caller and the phone
+number (the payload has no field for them – they go by radio), the notes, the crew.
+
+Idempotent by that reference: KP Front makes one Einsatz per `(source, source_id)`, so a
+second click, a retry after a timeout or a send from the standby box as well never makes a
+second one. Here the mark is set once (`incidents.kp_front_handoff_at`), with one audit row
+that the journal hook turns into the Verlauf line.
+
+Off in the demo, in an Übung, on a deployment role that refuses `handoff` (staging), and on
+the system that does not lead the Ereignis (app/services/event_lead.py): while a standby box
+leads it, the box hands over, and the hosted board does not.
+"""
+
+import uuid
+from datetime import UTC, datetime
+from typing import Literal
+
+import httpx
+from fastapi import Request
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..config import settings
+from ..crud.locking import lock_incident
+from ..environment import blocked_reason
+from ..models import Event, Incident, User
+from ..utils.error_codes import DomainError, ErrorCode
+from .audit import log_action
+from .event_lead import system_leads
+from .rapport_rows import TYPE_LABELS
+
+#: KP Front's `source` slug for us: ≤16 characters, `^[a-z0-9][a-z0-9_-]*$`, none of its reserved ones.
+SOURCE = "kp-rueck"
+#: The audit action whose row is the Verlauf line (services/journal.py, INCIDENT_AUDIT_ACTIONS).
+AUDIT_ACTION = "kp_front_handoff"
+#: One try per click. A request that hangs longer is answered «KP Front antwortet nicht»; the
+#: operator clicks again, and the reference keeps that from making a second Einsatz.
+TIMEOUT_SECONDS = 10.0
+
+# The portable limits (KP Front's docs/ALARM-INTEGRATIONS.md, «Talking to both»): KP Front
+# refuses an address over 255 characters with 422, KP Rück a text over 5000.
+_ADDRESS_MAX = 255
+_TEXT_MAX = 5_000
+
+HandoffState = Literal["off", "demo", "blocked", "ready"]
+
+
+def handoff_state() -> HandoffState:
+    """Whether this deployment can hand over at all – the board's button reads it.
+
+    ``demo``: the public demo shows the button switched off. ``off``: not configured, no button.
+    ``blocked``: configured, but the deployment role refuses it. An Übung and a standby lead are
+    per Ereignis and checked at the send.
+    """
+    if settings.demo_mode:
+        return "demo"
+    if not settings.kp_front_handoff_configured:
+        return "off"
+    if blocked_reason("handoff"):
+        return "blocked"
+    return "ready"
+
+
+def alarm_payload(incident: Incident) -> dict[str, object]:
+    """The alarm KP Front gets for this Einsatz – plain values, read while the session is open."""
+    reference = f"Übergeben von KP Rück · Einsatz {incident.number}" if incident.number else "Übergeben von KP Rück"
+    meldung = (incident.description or "").strip()
+    text = f"{meldung}\n\n{reference}" if meldung else reference
+    if len(text) > _TEXT_MAX:
+        # The reference survives; the Meldung is cut.
+        text = f"{meldung[: _TEXT_MAX - len(reference) - 3]}…\n\n{reference}"
+    address = (incident.location_address or "").strip()
+    lat, lng = incident.location_lat, incident.location_lng
+    # Both or neither: KP Front places the Einsatz on its map only with a full pair.
+    coordinates = (float(lat), float(lng)) if lat is not None and lng is not None else (None, None)
+    return {
+        "source": SOURCE,
+        "source_id": str(incident.id),
+        "title": (incident.title or "").strip() or address or reference,
+        "text": text,
+        "address": address[:_ADDRESS_MAX] or None,
+        "lat": coordinates[0],
+        "lng": coordinates[1],
+        # KP Front keeps the Einsatzart as its German label, and knows only HIGH and LOW.
+        "type": TYPE_LABELS.get(incident.type, incident.type),
+        "priority": "HIGH" if incident.priority == "high" else "LOW",
+        "started_at": incident.created_at.isoformat() if incident.created_at else None,
+        "number": str(incident.number) if incident.number else None,
+    }
+
+
+class KpFrontAnswer(BaseModel):
+    """KP Front's confirmation (its schemas.py · AlarmOut)."""
+
+    incident_id: uuid.UUID
+    created: bool
+
+
+def _client() -> httpx.AsyncClient:
+    """The HTTP client for one send. Tests replace it with a MockTransport client.
+
+    No redirects: a redirected POST loses its body, and a 3xx is no confirmation.
+    """
+    return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, follow_redirects=False)
+
+
+async def post_alarm(payload: dict[str, object]) -> KpFrontAnswer:
+    """POST the alarm to KP Front and return its confirmation, or raise the coded 502."""
+    try:
+        async with _client() as client:
+            response = await client.post(
+                settings.kp_front_alarm_url.strip(),
+                json=payload,
+                headers={"X-Webhook-Secret": settings.kp_front_alarm_secret.strip()},
+            )
+    except httpx.HTTPError as exc:
+        raise DomainError(
+            ErrorCode.KP_FRONT_UNREACHABLE, "KP Front antwortet nicht. Nichts übergeben.", status_code=502
+        ) from exc
+    if response.status_code in (401, 403):
+        raise DomainError(
+            ErrorCode.KP_FRONT_REFUSED,
+            "KP Front lehnt das Secret ab (KP_FRONT_ALARM_SECRET). Nichts übergeben.",
+            status_code=502,
+        )
+    if response.status_code >= 500:
+        raise DomainError(
+            ErrorCode.KP_FRONT_UNREACHABLE, "KP Front antwortet nicht. Nichts übergeben.", status_code=502
+        )
+    try:
+        if response.status_code not in (200, 201):
+            raise ValueError(response.status_code)
+        return KpFrontAnswer.model_validate_json(response.content)
+    except (ValueError, ValidationError) as exc:
+        raise DomainError(
+            ErrorCode.KP_FRONT_REJECTED,
+            f"KP Front hat den Einsatz nicht angenommen (HTTP {response.status_code}).",
+            status_code=502,
+        ) from exc
+
+
+async def hand_over(db: AsyncSession, incident_id: uuid.UUID, user: User, request: Request) -> Incident | None:
+    """Hand the Einsatz to KP Front: refuse where it is off, send, then mark it once.
+
+    Returns the Einsatz (marked), or None when it does not exist. An Einsatz already marked is
+    returned without a send. Commits the request's transaction before the send, so no pooled
+    connection waits for KP Front.
+    """
+    state = handoff_state()
+    if state == "demo":
+        raise DomainError(ErrorCode.KP_FRONT_OFF, "Im Demo wird nichts an KP Front übergeben.", status_code=403)
+    if state == "off":
+        raise DomainError(
+            ErrorCode.KP_FRONT_NOT_CONFIGURED,
+            "Keine KP-Front-Anbindung konfiguriert (KP_FRONT_ALARM_URL, KP_FRONT_ALARM_SECRET).",
+            status_code=400,
+        )
+    if state == "blocked":
+        raise DomainError(ErrorCode.KP_FRONT_OFF, blocked_reason("handoff") or "", status_code=403)
+
+    incident = await db.scalar(select(Incident).where(Incident.id == incident_id, Incident.deleted_at.is_(None)))
+    if incident is None:
+        return None
+    if incident.kp_front_handoff_at is not None:
+        return incident
+    event = await db.get(Event, incident.event_id)
+    if event is not None and event.training_flag:
+        raise DomainError(ErrorCode.KP_FRONT_OFF, "In einer Übung wird nichts an KP Front übergeben.", status_code=403)
+    if not (await system_leads(db))(incident.event_id):
+        raise DomainError(
+            ErrorCode.KP_FRONT_NOT_LEADING,
+            "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben.",
+        )
+    payload = alarm_payload(incident)
+
+    # Hand the pooled connection back before talking to KP Front (up to TIMEOUT_SECONDS): a slow
+    # front post must not leave the board without connections. Nothing is pending – this request
+    # has only read – and `expire_on_commit=False` keeps the loaded rows usable.
+    await db.commit()
+
+    answer = await post_alarm(payload)
+
+    locked = await lock_incident(db, incident_id)
+    if locked is None:
+        return None
+    if locked.kp_front_handoff_at is None:
+        locked.kp_front_handoff_at = datetime.now(UTC)
+        # Flushes the mark with it; the journal hook writes the Verlauf line from this row.
+        await log_action(
+            db=db,
+            action_type=AUDIT_ACTION,
+            resource_type="incident",
+            resource_id=incident_id,
+            user=user,
+            changes={"kp_front_incident_id": str(answer.incident_id), "created": answer.created},
+            request=request,
+        )
+    return locked

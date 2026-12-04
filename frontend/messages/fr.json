@@ -764,7 +764,13 @@
       "printer_address_missing": "Aucune adresse d’imprimante définie (Paramètres → Imprimante → Adresse)",
       "print_job_not_found": "Travail d’impression introuvable",
       "print_job_not_pending": "Le travail d’impression n’est pas en attente (statut : {status})",
-      "print_job_not_completable": "Le travail d’impression ne peut pas être terminé (statut : {status})"
+      "print_job_not_completable": "Le travail d’impression ne peut pas être terminé (statut : {status})",
+      "kp_front_not_configured": "Aucune liaison KP Front configurée",
+      "kp_front_off": "La transmission à KP Front est désactivée ici",
+      "kp_front_not_leading": "Cet événement est conduit sur l’autre système – transmettre à KP Front depuis là-bas",
+      "kp_front_unreachable": "KP Front ne répond pas. Rien n’a été transmis – renvoyer",
+      "kp_front_refused": "KP Front refuse le secret. Rien n’a été transmis",
+      "kp_front_rejected": "KP Front n’a pas accepté l’intervention"
     }
   },
   "events": {
@@ -2773,6 +2779,27 @@
       "emptyFilteredTitle": "Personne ne correspond à ce filtre",
       "resetFilter": "Réinitialiser le filtre",
       "searchScope": "Recherche dans le nom et le lieu."
+    },
+    "kpFront": {
+      "action": "Transmettre à KP Front",
+      "panelLabel": "KP Front",
+      "title": "Transmettre à KP Front ?",
+      "description": "KP Front en crée une intervention. L’intervention reste ici sur le tableau.",
+      "place": "Lieu",
+      "withCoordinates": "avec coordonnées",
+      "meldung": "Message",
+      "type": "Type d’intervention",
+      "priority": "Priorité",
+      "received": "Réception",
+      "reference": "Référence",
+      "referenceValue": "KP Rück · intervention {number}",
+      "staysHere": "Reste ici : contact et numéro de téléphone, notes, forces. Transmettre le numéro par radio.",
+      "confirm": "Envoyer à KP Front",
+      "offDemo": "Désactivé dans la démo – rien n’est envoyé à KP Front.",
+      "offTraining": "Désactivé pendant un exercice.",
+      "offBlocked": "Bloqué sur ce système.",
+      "done": "Transmis à {time}.",
+      "chip": "à KP Front {time}"
     }
   },
   "login": {
@@ -4953,7 +4980,8 @@
         "material_collected_cleared": "« Récupéré » annulé"
       },
       "itemsMoved": "Repris de {other}",
-      "itemsReturned": "Revenu de {other}"
+      "itemsReturned": "Revenu de {other}",
+      "kpFrontHandoff": "Transmis à KP Front"
     },
     "restoreIncident": "Restaurer l’intervention",
     "refDeleted": "{ref} (supprimée)",
