@@ -1423,7 +1423,8 @@
       "toc": "Sommaire",
       "loading": "Chargement …",
       "loadError": "# Erreur\n\nLe contenu de l’aide n’a pas pu être chargé.",
-      "searchPlaceholder": "Chercher dans l’aide …"
+      "searchPlaceholder": "Chercher dans l’aide …",
+      "clipLink": "Vidéo (en allemand) : {title} · {length}"
     }
   },
   "incidents": {
@@ -3118,7 +3119,8 @@
       "commands": "Commandes et raccourcis",
       "help": "Aide",
       "openMenu": "Ouvrir le menu utilisateur",
-      "figures": "Indicateurs"
+      "figures": "Indicateurs",
+      "videoGuides": "Tutoriels vidéo"
     },
     "mobileBottomNav": {
       "incidents": "Interventions",

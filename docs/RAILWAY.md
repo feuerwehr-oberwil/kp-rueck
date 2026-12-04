@@ -259,6 +259,7 @@ never take the board down with it. Same variable, cadence and rule in KP Front.
 | `API_URL` | `https://<backend>` | Read at **runtime** – by the `/backend-api` proxy *and* as the WebSocket origin handed to the browser (§1.1). **Required** |
 | `CLIENT_ADDRESS_SECRET` | 32-byte hex | The same value as on the backend (§5 Backend). The proxy sends the caller's address with it |
 | `CARTO_API_KEY` | CARTO browser API key | Read at **runtime** and added only to CARTO raster tile requests. Required when the station selects Voyager or Dark Matter |
+| `CLIPS_URL` | *(unset)* | Read at **runtime**. The clip site the help and the user menu link to. Unset = `https://lernen.kp-front.ch`, `off` = no clip links |
 | `NEXT_PUBLIC_WS_URL` | `wss://<backend>` | Optional override, needed by almost nobody since `API_URL` supersedes it (§1.2). Inlined at build time – changing it needs a redeploy |
 | `PORT` | `3000` | Railway sets this automatically |
 

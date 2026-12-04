@@ -115,6 +115,7 @@ services:
       # Server-side API URL (for Next.js server)
       INTERNAL_API_URL: http://backend:8000
       CARTO_API_KEY: ${CARTO_API_KEY:-}
+      CLIPS_URL: ${CLIPS_URL:-}
     depends_on:
       - backend
     healthcheck:

@@ -286,7 +286,8 @@
       "commands": "Befehle & Kürzel",
       "help": "Hilfe",
       "openMenu": "Benutzermenü öffnen",
-      "figures": "Kennzahlen"
+      "figures": "Kennzahlen",
+      "videoGuides": "Videoanleitungen"
     },
     "mobileBottomNav": {
       "incidents": "Einsätze",
@@ -3627,7 +3628,8 @@
       "toc": "Inhalt",
       "loading": "Wird geladen …",
       "loadError": "# Fehler\n\nDer Hilfeinhalt konnte nicht geladen werden.",
-      "searchPlaceholder": "Hilfe suchen …"
+      "searchPlaceholder": "Hilfe suchen …",
+      "clipLink": "Video: {title} · {length}"
     }
   },
   "errors": {

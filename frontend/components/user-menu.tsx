@@ -21,6 +21,7 @@ import type { ApiDiveraPollingStatus } from '@/lib/api/types';
 import { wsClient, type WebSocketStatus } from '@/lib/websocket-client';
 import { AccountBlock } from '@/components/auth/account-block';
 import { VersionLabel } from '@/components/version-label';
+import { VideoGuidesMenuItem } from '@/components/clip-links';
 import { useLogout } from '@/lib/hooks/use-logout';
 import { usePolling } from '@/lib/hooks/use-polling';
 import { openCommandPalette } from '@/components/ui/command-palette';
@@ -457,6 +458,8 @@ export function UserMenu({
               <span>{t('help')}</span>
             </Link>
           </DropdownMenuItem>
+          {/* The clip site, in a new tab – absent when this deployment switched it off. */}
+          <VideoGuidesMenuItem />
 
           <DropdownMenuSeparator />
 
