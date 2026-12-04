@@ -18,7 +18,7 @@ visitor gets the room of one who is away (api/health.py). A visitor is here whil
 theirs is connected, and for `AWAY_GRACE` after their last request or their board closing –
 somebody who comes back in that time keeps their Demo-Lage. A phone on /feld and a share link
 have no login: there the Ereignis they open is the sign of its visitor. Of the visitors who
-are away, the one whose visit began first makes room (`began`).
+are away, the oldest login makes room first (`session_end`).
 """
 
 import time
@@ -41,13 +41,11 @@ type Sign = str | uuid.UUID
 #: (`_forget_the_away`), so one it does not hold has been away for that long.
 _last_seen: dict[Sign, datetime] = {}
 
-#: How many visits `_began` holds.
-VISITS_KEPT = 1000
-
-#: Per login, when its visit began – with its first Ereignis –, the oldest first. In memory
-#: like `_last_seen`. It holds the newest `VISITS_KEPT`: a login it does not hold began
-#: before all of them.
-_began: dict[str, datetime] = {}
+#: Per login that made an Ereignis, when its session ends (`auth.security.SessionFamily`): a
+#: fact of the login that nothing changes. Every login lives equally long, so the one that
+#: ends first is the oldest. In memory like `_last_seen`. A login whose session has ended is
+#: dropped: it is older than all that live.
+_session_end: dict[str, float] = {}
 
 
 def _now() -> datetime:
@@ -94,19 +92,20 @@ def visitor_seen(sign: Sign) -> None:
         _last_seen[sign] = _now()
 
 
-def visit_began(login: str) -> None:
-    """On the demo: this login makes an Ereignis (app/demo_scope.py). Its first one is the start
-    of its visit; the later ones change nothing."""
-    if settings.demo_mode and login not in _began:
-        _began[login] = _now()
-        if len(_began) > VISITS_KEPT:
-            del _began[next(iter(_began))]
+def visit_began(login: str, ends: float) -> None:
+    """On the demo: this login, whose session ends at `ends`, makes an Ereignis
+    (app/demo_scope.py) – from now on its visit holds room."""
+    if settings.demo_mode and login not in _session_end:
+        now = _now().timestamp()
+        for ended in [known for known, end in _session_end.items() if end <= now]:
+            del _session_end[ended]
+        _session_end[login] = ends
 
 
-def began(login: str) -> datetime:
-    """When the visit of this login began. The earliest time there is for one `_began` no
-    longer holds."""
-    return _began.get(login, datetime.min.replace(tzinfo=UTC))
+def session_end(login: str) -> float:
+    """Sorts logins by age, the oldest first: when the session of this login ends. 0 – older
+    than all – for a login whose session has ended."""
+    return _session_end.get(login, 0.0)
 
 
 def visitor_here(*signs: Sign) -> bool:

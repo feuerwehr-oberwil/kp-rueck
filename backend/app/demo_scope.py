@@ -46,6 +46,8 @@ from .utils.errors import ErrorMessages
 
 #: Where `scope_to_login` keeps the login in `Session.info`.
 LOGIN_KEY = "demo_login"
+#: And when that login's session ends, on the session of a request of the login.
+LOGIN_ENDS_KEY = "demo_login_ends"
 
 #: `statement.execution_options(**UNSCOPED)`: this one statement sees the whole demo.
 UNSCOPED = {"demo_unscoped": True}
@@ -80,11 +82,14 @@ def _owner_columns() -> dict[type[Base], list[tuple[InstrumentedAttribute[Any], 
 _OWNERS = _owner_columns()
 
 
-def scope_to_login(db: AsyncSession, login: str) -> None:
+def scope_to_login(db: AsyncSession, login: str, session_ends: float | None = None) -> None:
     """Scope the request's session to one demo login, and note that the login is here
-    (app/demo_activity.py). Does nothing outside demo mode."""
+    (app/demo_activity.py). A request of the login also says when its session ends
+    (`auth.security.SessionFamily`): the age of the login, for an Ereignis it makes
+    (`_keep_to_own_events`). Does nothing outside demo mode."""
     if settings.demo_mode:
         db.info[LOGIN_KEY] = login
+        db.info[LOGIN_ENDS_KEY] = session_ends
         visitor_seen(login)
 
 
@@ -164,12 +169,13 @@ def _guard_writes(session: Session, _flush: UOWTransaction, _instances: object) 
 
 
 def _keep_to_own_events(session: Session, login: str) -> None:
-    """A new Ereignis becomes the login's, and the first one starts its visit
+    """A new Ereignis becomes the login's, whose visit holds room from then on
     (app/demo_activity.py); a row that points into a foreign one is not found."""
     for row in session.new:
         if isinstance(row, Event) and row.demo_session is None:
             row.demo_session = login
-            visit_began(login)
+            if (session_ends := session.info.get(LOGIN_ENDS_KEY)) is not None:
+                visit_began(login, session_ends)
     # A row created in this same flush is the login's own (its owners are checked here too).
     pending = {(type(row), row.id) for row in session.new if isinstance(row, _OWNER_MODELS)}
     for row in (*session.new, *session.dirty):

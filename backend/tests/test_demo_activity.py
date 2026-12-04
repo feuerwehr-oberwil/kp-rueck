@@ -161,17 +161,22 @@ def test_the_signs_of_visitors_who_left_are_forgotten_by_the_next_sign(monkeypat
 
 
 @pytest.mark.usefixtures("demo")
-def test_a_visit_begins_once_and_only_the_newest_visits_are_held(monkeypatch: pytest.MonkeyPatch):
-    """At the demo's cap the visit that began first makes room (api/health.py)."""
-    monkeypatch.setattr(demo_activity, "_began", {})
-    monkeypatch.setattr(demo_activity, "VISITS_KEPT", 2)
+def test_a_login_is_known_by_the_end_of_its_session_until_that_end(monkeypatch: pytest.MonkeyPatch):
+    """At the demo's cap the oldest login that is away makes room first (api/health.py)."""
+    monkeypatch.setattr(demo_activity, "_session_end", {})
     start = datetime.now(UTC)
-    minutes = iter(range(4))
-    monkeypatch.setattr(demo_activity, "_now", lambda: start + timedelta(minutes=next(minutes)))
+    monkeypatch.setattr(demo_activity, "_now", lambda: start)
 
-    for login in ("login-a", "login-b", "login-a", "login-c"):
-        demo_activity.visit_began(login)
+    def ends_in(minutes: int) -> float:
+        return (start + timedelta(minutes=minutes)).timestamp()
 
-    # login-a is no longer held: it began before the ones that are.
-    assert demo_activity._began == {"login-b": start + timedelta(minutes=1), "login-c": start + timedelta(minutes=2)}
-    assert demo_activity.began("login-a") < demo_activity.began("login-b") < demo_activity.began("login-c")
+    demo_activity.visit_began("login-a", ends_in(10))
+    demo_activity.visit_began("login-b", ends_in(20))
+    demo_activity.visit_began("login-a", ends_in(99))  # its next Ereignis: nothing changes
+    assert demo_activity.session_end("login-a") < demo_activity.session_end("login-b")
+
+    # The session of login-a has ended when the next login makes an Ereignis.
+    monkeypatch.setattr(demo_activity, "_now", lambda: start + timedelta(minutes=15))
+    demo_activity.visit_began("login-c", ends_in(30))
+    assert demo_activity._session_end == {"login-b": ends_in(20), "login-c": ends_in(30)}
+    assert demo_activity.session_end("login-a") < demo_activity.session_end("login-b")

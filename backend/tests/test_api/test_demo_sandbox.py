@@ -20,6 +20,7 @@ from sqlalchemy.orm import ORMExecuteState, Session
 from app import demo_activity
 from app.api import health
 from app.api.health import DEMO_SANDBOX_MAX, DEMO_SANDBOX_PREFIX
+from app.auth.security import decode_token, session_family
 from app.auth.socket_sessions import SocketIdentity
 from app.config import settings as app_settings
 from app.crud.reko import get_or_create_reko_report
@@ -404,7 +405,7 @@ class TestDemoSlotReclaim:
     @pytest.fixture(autouse=True)
     def nobody_seen_yet(self, monkeypatch):
         monkeypatch.setattr(demo_activity, "_last_seen", {})
-        monkeypatch.setattr(demo_activity, "_began", {})
+        monkeypatch.setattr(demo_activity, "_session_end", {})
 
     @pytest.fixture
     def after(self, monkeypatch) -> Callable[[int], None]:
@@ -418,8 +419,8 @@ class TestDemoSlotReclaim:
 
     @staticmethod
     async def _full_of_old_visits(db_session: AsyncSession) -> list[Event]:
-        """The demo at its cap: one Ereignis per login, all left hours ago. Their visits began
-        in this order.
+        """The demo at its cap: one Ereignis per login, all left hours ago. The logins are in
+        the order of their age, the oldest first.
 
         Nothing else says so. The first one changed last. The last one is a Demo-Lage, which
         the seed dates 185 minutes back: by `created_at` it would be the oldest.
@@ -437,7 +438,8 @@ class TestDemoSlotReclaim:
             for i in range(DEMO_SANDBOX_MAX)
         ]
         events[-1].created_at -= timedelta(minutes=185)
-        demo_activity._began.update({f"visitor-{i}": left + timedelta(minutes=i) for i in range(DEMO_SANDBOX_MAX)})
+        in_a_week = time.time() + 7 * 24 * 3600
+        demo_activity._session_end.update({f"visitor-{i}": in_a_week + i for i in range(DEMO_SANDBOX_MAX)})
         db_session.add_all(events)
         await db_session.commit()
         return events
@@ -472,22 +474,19 @@ class TestDemoSlotReclaim:
     @pytest.mark.asyncio
     @pytest.mark.api
     @pytest.mark.parametrize("door", ["sandbox", "neues_ereignis"])
-    async def test_a_visit_begins_with_the_first_ereignis_of_its_login(
+    async def test_a_login_that_makes_an_ereignis_is_known_with_the_end_of_its_session(
         self, door: str, editor_client: AsyncClient, demo_mode, shared_resources
     ):
-        """Whichever door makes it. The later Ereignisse of the login do not move the start."""
+        """Whichever door makes it: the age of the login orders the visits that make room."""
+        if door == "sandbox":
+            response = await editor_client.post("/api/demo/sandbox")
+        else:
+            response = await editor_client.post("/api/events/", json={"name": "Eigenes"})
+        assert response.is_success, response.text
 
-        async def make() -> None:
-            if door == "sandbox":
-                response = await editor_client.post("/api/demo/sandbox")
-            else:
-                response = await editor_client.post("/api/events/", json={"name": "Eigenes"})
-            assert response.is_success, response.text
-
-        await make()
-        ((login, start),) = demo_activity._began.items()
-        await make()
-        assert demo_activity._began == {login: start}
+        family = session_family(decode_token(editor_client.cookies["access_token"]))
+        assert family is not None
+        assert demo_activity._session_end == {family.jti: family.expires_at}
 
     @pytest.mark.asyncio
     @pytest.mark.api
