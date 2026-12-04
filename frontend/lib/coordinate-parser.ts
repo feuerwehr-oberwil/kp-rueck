@@ -187,8 +187,8 @@ function isValidCoordinate(lat: number, lon: number): boolean {
   )
 }
 
-/** Typed coordinates further than this from the Magazin get a warning: about the reach of the
- *  fixed Basel box this replaced, now around whichever station runs the board. */
+/** Typed coordinates further than this from the Magazin get a warning: an Einsatz that far
+ *  out is rare, a mistyped digit is not. */
 const NEAR_STATION_KM = 20
 
 /** What to say about typed coordinates; the words are `map.locationInput.farFromStation` ({km})

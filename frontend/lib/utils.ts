@@ -285,10 +285,10 @@ function renderStreetFirst(kept: string[], streetIdx: number): string {
  * If outside the home city, show "Street HouseNumber, City".
  *
  * Shapes that reach this function, all of them real:
- * - `"Bahnhofstrasse 12, 4133 Pratteln"` — what the address search stores for a
+ * - `"Bahnhofstrasse 12, 4133 Pratteln"` – what the address search stores for a
  *   picked hit: the provider's own parts (swisstopo's label, Nominatim's structured
  *   `address` object), street first, a comma, postcode and town.
- * - `"Langegasse 105 4104 Oberwil BL"` — a swisstopo hit picked before the search
+ * - `"Langegasse 105 4104 Oberwil BL"` – a swisstopo hit picked before the search
  *   wrote that comma; `"Hauptstrasse # 4104 Oberwil BL"` when the hit was the street
  *   without a house number. Read as the shape above (`UNSEPARATED_RE`).
  * - `"12, Bahnhofstrasse, Pratteln, Bezirk Liestal, Basel-Landschaft, 4133,

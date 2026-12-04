@@ -132,7 +132,7 @@ export async function searchAddress(query: string, options?: SearchOptions): Pro
 }
 
 /** Coordinates for text nobody picked from the list: only those of the server's `exact` hit.
- *  Anything else stays without coordinates – the nearest hit was a pin in a street nobody named. */
+ *  Anything else stays without coordinates – the nearest hit is a pin in a street nobody named. */
 export async function geocodeAddress(address: string, options?: SearchOptions): Promise<{ lat: number; lon: number } | null> {
   const exact = (await searchAddress(address, options))?.find((hit) => hit.exact)
   return exact ? { lat: exact.lat, lon: exact.lon } : null

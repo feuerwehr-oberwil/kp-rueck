@@ -137,7 +137,7 @@ export function LocationInput({
   const [locateNote, setLocateNote] = useState<LocateNote | null>(null)
 
   // Which row the keyboard is on: a hit, or – one past the hits – the freetext row. -1 = none,
-  // and Enter then commits the typed text as freetext — the board is operated at speed, and
+  // and Enter then commits the typed text as freetext – the board is operated at speed, and
   // reaching for the mouse to confirm an address the geocoder does not know is the slow path.
   const [activeIndex, setActiveIndex] = useState(-1)
 
@@ -737,7 +737,7 @@ export function LocationInput({
                 {typedText && (
                   <button
                     type="button"
-                    // Picking must not blur the input first — see the note on the result rows.
+                    // Picking must not blur the input first – see the note on the result rows.
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => commitFreetext(addressSearchQuery, false)}
                     onMouseEnter={() => setActiveIndex(addressResults.length)}

@@ -193,7 +193,7 @@ def _suggestions(
 
     `exact` goes to the ONE hit a client may pin without the operator picking it: the only
     address in the area that the typed text names. Two of them, or none, and typed text stays
-    without coordinates – a loose hit pinned by distance was a card in the wrong town.
+    without coordinates – a loose hit pinned by distance is a card in the wrong town.
     """
     words = _words(typed)
     # One row per address and spot (to about ten metres): the local and the broad call answer
