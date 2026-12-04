@@ -497,14 +497,34 @@ async def test_typed_text_that_is_no_address_of_the_area_is_never_exact(recorded
 @pytest.mark.parametrize(
     "typed",
     [
-        "Hauptstrasse 4 0",  # two numbers are not the house number 40
-        "Hauptstrasse 40 2771",  # 2771 is Oberwil's BFS number in the hit's `detail`, not a postcode
+        "Haupt Strasse 40",  # «Strasse» written apart
+        "Hauptstrasse 40, 4104 Oberwil BL",  # with the words that say where it is
     ],
 )
-async def test_text_that_only_resembles_the_address_is_not_exact(recorded_search, typed):
-    """Whatever the provider makes of such a text – here it answers with «Hauptstrasse 40» itself,
-    the one exact address of the area."""
-    hits, calls = await recorded_search(typed, {"local": RECORDED["Hauptstrasse 40"]["local"], "broad": []})
+async def test_the_typed_address_is_exact_in_another_spelling_of_it(recorded_search, typed):
+    """The provider answers both texts with the recorded hits of «Hauptstrasse 40»."""
+    hits, calls = await recorded_search(typed, RECORDED["Hauptstrasse 40"])
+    assert calls == ["local"]
+    assert _rows(hits)[0] == ("Hauptstrasse 40, 4104 Oberwil BL", True, False)
+    assert [hit["exact"] for hit in hits].count(True) == 1
+
+
+@pytest.mark.parametrize(
+    ("typed", "answered_as"),
+    [
+        ("Hauptstrasse 4 0", "Hauptstrasse 40"),  # two numbers are not the house number 40
+        # 2771 is Oberwil's BFS number in the hit's `detail`, not a postcode
+        ("Hauptstrasse 40 2771", "Hauptstrasse 40"),
+        # a word of the street does not say where: «Rue de Genève 7 Genève» is not Lausanne's
+        ("Hauptstrasse 40 Hauptstrasse", "Hauptstrasse 40"),
+        ("Lange Gasse 105", "Langegasse 10"),  # another street name: «Im Hof» is not «Imhof»
+    ],
+)
+async def test_text_that_only_resembles_the_address_is_not_exact(recorded_search, typed, answered_as):
+    """Whatever the provider makes of such a text – here it answers with the recorded hits of the
+    address the text resembles, the one exact address of the area among them. No hit holds the
+    text, so the search also asks wide."""
+    hits, calls = await recorded_search(typed, {"local": RECORDED[answered_as]["local"], "broad": []})
     assert calls == ["local", "broad"]
     assert hits and not any(hit["exact"] for hit in hits)
 

@@ -7,7 +7,7 @@ import math
 import re
 import time
 import unicodedata
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from contextvars import ContextVar
 from datetime import timedelta
 from html.parser import HTMLParser
@@ -103,7 +103,7 @@ class _Hit(NamedTuple):
     locality: str  # «4104 Oberwil BL»: postcode and town; "" when the provider names none
     numbered: bool  # the provider calls it an address with a house number
     label: str  # the whole label as plain text: the address when the parts are not known
-    words: frozenset[str]  # every word the provider gives for the hit, in `_words` spelling
+    words: tuple[str, ...]  # the provider's words for the hit in `_words` spelling, repeats kept
     lat: float
     lon: float
 
@@ -112,6 +112,13 @@ class _Hit(NamedTuple):
         """«Hauptstrasse 40, 4104 Oberwil BL» – what a pick stores. The display formatter
         (`address_display`) splits at the comma and leaves the station's own town out."""
         return ", ".join(filter(None, (self.head, self.locality))) or self.label
+
+    @property
+    def place(self) -> frozenset[str]:
+        """The words that say where the hit is: all but its street and house number. A town the
+        street is named after is among them only when the hit lies there – the «Genève» of a
+        Rue de Genève in Lausanne is the street's."""
+        return frozenset(Counter(self.words) - Counter(_words(self.head)))
 
 
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
@@ -126,27 +133,40 @@ def _words(text: str) -> list[str]:
 
 
 def _covers(typed: list[str], hit: _Hit) -> bool:
-    """Every typed word starts a word of the hit: the provider matched all of the text."""
-    return all(any(word.startswith(part) for word in hit.words) for part in typed)
+    """The hit holds all of the typed text: every typed word starts a word of the hit, each a
+    word of its own. «Rue de Genève 7 Genève» is not held by a Rue de Genève in Lausanne."""
+    free = list(hit.words)
+    # The longest first: «zürich» must not take the «zürichbergstrasse» the next word needs.
+    for part in sorted(typed, key=len, reverse=True):
+        match = next((word for word in free if word.startswith(part)), None)
+        if match is None:
+            return False
+        free.remove(match)
+    return True
 
 
-def _run(words: list[str]) -> str:
-    """The words as one string, so that spacing does not count («Haupt strasse 40 a») – but two
-    numbers stay two: «1 2» is not «12»."""
-    run = ""
+def _spelling(words: list[str]) -> list[str]:
+    """Street and house number in the one spelling they are compared in: «Basler Strasse» is
+    «Baslerstrasse», «40 a» is «40a». Every other word boundary stays – «Im Hof» is not
+    «Imhof», and «1 2» is not «12»."""
+    spelled: list[str] = []
     for word in words:
-        run += (" " if run[-1:].isdigit() and word[:1].isdigit() else "") + word
-    return run
+        if spelled and (word == "strasse" or (len(word) == 1 and word.isalpha() and spelled[-1].isdigit())):
+            spelled[-1] += word
+        else:
+            spelled.append(word)
+    return spelled
 
 
 def _names(typed: list[str], hit: _Hit) -> bool:
-    """The typed text IS this address: street and house number equal (spacing aside), and
-    whatever follows them – postcode, town, canton – belongs to the hit."""
+    """The typed text IS this address: it begins with the hit's street and house number, and
+    whatever follows them – postcode, town, canton – says where the hit is (`_Hit.place`)."""
     if not hit.numbered or not hit.locality:
         return False
-    street = _run(_words(hit.head))
+    address = _spelling(_words(hit.head))
     return any(
-        _run(typed[:count]) == street and hit.words.issuperset(typed[count:]) for count in range(1, len(typed) + 1)
+        _spelling(typed[:count]) == address and hit.place.issuperset(typed[count:])
+        for count in range(1, len(typed) + 1)
     )
 
 
@@ -492,9 +512,11 @@ def _swiss_hit(entry: object) -> _Hit | None:
             head, locality = parts.bold, municipality
     # `detail` adds the municipality and the canton in words. Its numbers are not the address's:
     # beside the label's own it holds the municipality's BFS number, which reads like a postcode.
-    named_in_detail = [word for word in _words(_label(attrs.get("detail"))) if not word.isdigit()]
-    words = frozenset(_words(parts.text) + named_in_detail)
-    return _Hit(head, locality, numbered, parts.text, words, lat, lon)
+    words = _words(parts.text)
+    words += [
+        word for word in dict.fromkeys(_words(_label(attrs.get("detail")))) if not (word.isdigit() or word in words)
+    ]
+    return _Hit(head, locality, numbered, parts.text, tuple(words), lat, lon)
 
 
 def _lv95(lat: float, lon: float) -> tuple[float, float]:
@@ -538,7 +560,7 @@ def _nominatim_hit(entry: object) -> _Hit | None:
         (_label(address.get(key)) for key in ("city", "town", "village", "municipality") if address.get(key)), ""
     )
     locality = " ".join(filter(None, (_label(address.get("postcode")), city)))
-    return _Hit(head, locality, bool(number), label, frozenset(_words(label)), lat, lon)
+    return _Hit(head, locality, bool(number), label, tuple(_words(label)), lat, lon)
 
 
 geocoder = Geocoder()
