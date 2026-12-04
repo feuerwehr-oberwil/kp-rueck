@@ -49,10 +49,17 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   An admin password reset or account deactivation revokes that account's existing access,
   refresh and socket sessions. Rotating `VIEWER_PASSWORD` through a redeploy does the same
   for the viewer account; restarting with the same password preserves its sessions.
-- **Brute-force protection:** login failures are counted **per username**, not per IP, so
-  several operators behind one command-post NAT cannot exhaust each other's budget while an
-  attacker still faces a lockout. Tunable via `LOGIN_MAX_FAILED_ATTEMPTS`,
-  `LOGIN_FAILED_LOCKOUT_SECONDS`, `LOGIN_FAILED_WINDOW_SECONDS` and `LOGIN_RATE_LIMIT_PER_IP`.
+- **Brute-force protection:** failed password logins are counted **per client address and
+  username**. By default, 5 failures lock that pair for 5 minutes. A failure more than 15
+  minutes after the one before starts the count again, and a correct login clears it. Only
+  failures count and each username has its own count, so several operators behind one
+  command-post NAT do not lock each other out. The counts live in the backend's memory: a
+  restart clears them. The lockout slows guessing from one address. It does not stop guessing
+  from many addresses: there the 12-character password minimum is the protection. A separate,
+  loose limit per address (30 login requests per minute by default, correct ones included,
+  shared by everybody behind that address) only slows username spraying. Tunable via
+  `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_FAILED_LOCKOUT_SECONDS`, `LOGIN_FAILED_WINDOW_SECONDS`
+  and `LOGIN_RATE_LIMIT_PER_IP`.
 - **Roles:** `admin`, `editor` (full CRUD) and `viewer` (read-only), enforced in the database by
   a check constraint. Under Entra ID sign-in, editor is an **explicit grant** via
   `SSO_EDITOR_ALLOWLIST` – any tenant member can reach the login, so membership alone provisions
@@ -94,6 +101,15 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   revoked them, and no session or other link is touched. With a standby box, revoke on the
   system that leads the Ereignis: the other one follows at the next sync, not before. Links
   issued before this existed keep working until they expire or are revoked.
+- **Reko links: one kind can be taken back, one cannot.** The board's «Direkt-Link» for a Reko
+  person is that person's Feld link: valid 72 hours and bound to a device claim. It is taken
+  back like a Feld device: «Nicht ich», then «Abmelden» on the phone, or «Abmelden» beside the
+  Feld-Code under «Links & QR», which signs out all devices of the Ereignis. A bare Reko form
+  link without a person (24 hours) reads and writes one Reko report and its photos, shows the
+  Einsatz's address, description and Melder, and filing it can change the Einsatz's status and
+  priority. It exists only through the API (`POST /api/reko/generate-link` without
+  `personnel_id`). It has no revoke action: it works until it expires, unless `SECRET_KEY` is
+  changed, which ends every link.
 - **Field credentials** have separate poster, five-minute single-use person-picker and
   person-bound device stages. Device logout revokes newly issued Reko child credentials too.
   The upgrade migration revokes existing device and person-picker claims once. Printed
@@ -170,7 +186,8 @@ KP Rück holds operational incident data and a personnel roster. **Self-hosters 
 controllers** for their deployment:
 
 - Each station runs its own instance and database. Review the external data flows in
-  [`PRIVACY.md`](PRIVACY.md) when configuring online features and integrations.
+  [`PRIVACY.md`](PRIVACY.md) when configuring online features and integrations. It also says
+  what stays on your server, and for how long.
 - Keep the secrets and the database/photo volume secure and backed up (see
   [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) §6).
 - **Per-station data is not in this repo** – rosters, branding and credentials live outside it
