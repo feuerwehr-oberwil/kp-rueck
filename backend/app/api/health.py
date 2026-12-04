@@ -264,18 +264,20 @@ async def _owned(db: AsyncSession) -> int:
 
 
 async def _visits_away(db: AsyncSession) -> list[Sequence[uuid.UUID]]:
-    """The Ereignisse of each visitor who is away, the oldest visit first.
+    """The Ereignisse of each visitor who is away, the one who has been gone the longest first.
 
     A visitor is away when no board of theirs is connected, nothing was seen of them for
     `AWAY_GRACE` – no request of their login, none through a link of their Ereignisse
-    (app/demo_activity.py) – and none of their Ereignisse changed in that time.
+    (app/demo_activity.py) – and none of their Ereignisse changed in that time. The last change
+    orders them: `created_at` does not say who came first, the seed dates a Demo-Lage hours back.
     """
+    last_change = func.max(Event.last_activity_at)
     quiet = (
         select(Event.demo_session, func.array_agg(Event.id))
         .where(Event.demo_session.is_not(None))
         .group_by(Event.demo_session)
-        .having(func.max(Event.last_activity_at) <= away_since())
-        .order_by(func.min(Event.created_at))
+        .having(last_change <= away_since())
+        .order_by(last_change)
     )
     with unscoped(db):
         visits = (await db.execute(quiet)).tuples().all()

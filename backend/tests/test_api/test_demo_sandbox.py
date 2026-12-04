@@ -415,7 +415,11 @@ class TestDemoSlotReclaim:
 
     @staticmethod
     async def _full_of_old_visits(db_session: AsyncSession) -> list[Event]:
-        """The demo at its cap: one Ereignis per login, the first the oldest, all left hours ago."""
+        """The demo at its cap: one Ereignis per login, all left hours ago, the first the longest.
+
+        The last one is a Demo-Lage, which the seed dates 185 minutes back: by `created_at`
+        it would be the oldest.
+        """
         left = datetime.now(UTC) - timedelta(hours=3)
         events = [
             Event(
@@ -428,6 +432,7 @@ class TestDemoSlotReclaim:
             )
             for i in range(DEMO_SANDBOX_MAX)
         ]
+        events[-1].created_at -= timedelta(minutes=185)
         db_session.add_all(events)
         await db_session.commit()
         return events
