@@ -1359,7 +1359,6 @@
     },
     "kpFront": {
       "action": "An KP Front übergeben",
-      "panelLabel": "KP Front",
       "title": "An KP Front übergeben?",
       "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",
       "place": "Einsatzort",

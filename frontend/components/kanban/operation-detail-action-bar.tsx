@@ -99,6 +99,11 @@ function ActionBarButton({
  * pushed to the far end by `ml-auto`, away from the things that are merely
  * useful. «An KP Front übergeben» opens its confirm even where it cannot send (the demo,
  * an Übung, a card KP Front already has): the confirm says why, a grey button would not.
+ *
+ * Room in the 480px panel (447px for the bar, measured 05.12.2026): the three worded buttons
+ * take 107 + 111 + 98px, a bare icon 34–36px, a gap 8px. So KP Front – once per Einsatz, the
+ * rarest action – stays a bare icon there (418px), and when Divera ALSO shows (462px) the panel drops
+ * every word: a clipped «Löschen» is worse than icons with their hover label.
  */
 export function OperationDetailActionBar({
   operation,
@@ -131,13 +136,15 @@ export function OperationDetailActionBar({
     useWhatsAppCopy({ operation, materials, vehicleDrivers })
   const kpFront = useKpFrontHandoffOffer(operation, canEdit)
   const [kpFrontOpen, setKpFrontOpen] = useState(false)
+  const diveraShown = canEdit && diveraEnabled && onSendDivera !== undefined
+  const panelWord = (word: string) => (kpFront.shown && diveraShown ? undefined : word)
 
   return (
     <div className="@container flex-shrink-0 flex items-center gap-2 pt-3 mt-auto border-t">
       <ActionBarButton
         icon={MessageCircle}
         label={t('detail.copyWhatsapp')}
-        panelLabel={t('sidePanel.whatsapp')}
+        panelLabel={panelWord(t('sidePanel.whatsapp'))}
         visibleLabel={isCopyingWhatsApp ? t('common.copying') : undefined}
         dense={dense}
         disabled={isCopyingWhatsApp}
@@ -151,7 +158,7 @@ export function OperationDetailActionBar({
         <ActionBarButton
           icon={ArrowRightLeft}
           label={t('common.transferResources')}
-          panelLabel={t('sidePanel.transfer')}
+          panelLabel={panelWord(t('sidePanel.transfer'))}
           dense={dense}
           onClick={() => onTransferResources(operation.id)}
         />
@@ -162,7 +169,7 @@ export function OperationDetailActionBar({
         <ActionBarButton
           icon={Waypoints}
           label={t('common.distributeToAuftrag')}
-          panelLabel={t('sidePanel.distribute')}
+          panelLabel={panelWord(t('sidePanel.distribute'))}
           dense={dense}
           onClick={() => onDistributeToAuftrag(operation.id)}
         />
@@ -172,7 +179,6 @@ export function OperationDetailActionBar({
         <ActionBarButton
           icon={Forward}
           label={t('kpFront.action')}
-          panelLabel={t('kpFront.panelLabel')}
           dense={dense}
           onClick={() => setKpFrontOpen(true)}
         />
@@ -186,7 +192,7 @@ export function OperationDetailActionBar({
         />
       )}
 
-      {canEdit && diveraEnabled && onSendDivera && operation && (
+      {diveraShown && onSendDivera && (
         <ActionBarButton
           icon={Siren}
           label={t('detail.diveraAlarm')}

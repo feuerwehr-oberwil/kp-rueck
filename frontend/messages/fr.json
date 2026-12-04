@@ -2782,7 +2782,6 @@
     },
     "kpFront": {
       "action": "Transmettre à KP Front",
-      "panelLabel": "KP Front",
       "title": "Transmettre à KP Front ?",
       "description": "KP Front en crée une intervention. L’intervention reste ici sur le tableau.",
       "place": "Lieu",
