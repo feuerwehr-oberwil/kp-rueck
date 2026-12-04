@@ -139,6 +139,19 @@ describe("LoginPage demo sandbox flow", () => {
   });
 });
 
+describe("LoginPage opened by a link with a language", () => {
+  it("takes `lang` off the URL, so the language switcher's reload is not overruled", async () => {
+    window.history.replaceState(null, "", "/login?lang=fr&from=site");
+    try {
+      renderWithIntl(<LoginPage />);
+
+      await waitFor(() => expect(window.location.search).toBe("?from=site"));
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+});
+
 describe("LoginPage first-run gating", () => {
   it("redirects to /setup while the board is unclaimed", async () => {
     mockGetSetupStatus.mockResolvedValue({ claimed: false });

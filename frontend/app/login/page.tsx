@@ -32,6 +32,7 @@ import {
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader';
 import { launchCover, useBootGate } from '@/lib/boot-cover';
 import { useStationName } from '@/lib/station-name';
+import { useSpentSearchParam } from '@/lib/hooks/use-spent-search-param';
 import { homeFor } from '@/lib/role-home';
 import { isMobileViewport } from '@/components/ui/use-mobile';
 
@@ -62,6 +63,11 @@ export default function LoginPage() {
   const router = useRouter();
 
   useEffect(() => setMounted(true), []);
+
+  // A link from the site names the language (`/login?lang=fr`, middleware.ts). It has done its
+  // work once this page runs; left on the URL, the language switcher's reload would be
+  // answered in the link's language again.
+  useSpentSearchParam('lang');
 
   // Decided once, the first time the session probe settles – after that this page belongs to
   // whoever is typing in it.

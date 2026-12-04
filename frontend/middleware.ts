@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 
 import { buildContentSecurityPolicy } from '@/lib/env'
+import { LOCALE_COOKIE, linkLocale } from '@/lib/link-locale'
 
 /**
  * The Content-Security-Policy, composed per request.
@@ -17,7 +18,7 @@ import { buildContentSecurityPolicy } from '@/lib/env'
  * keeps them on *every* response — including `_next/static`, which this matcher skips.
  *
  * Edge runtime: everything imported here must be Edge-safe. `lib/env.ts` has no imports at all
- * and uses only `URL`.
+ * and uses only `URL`; `lib/link-locale.ts` has none either.
  *
  * The `/backend-api` proxy route deliberately keeps its Node runtime and is excluded below —
  * see `app/backend-api/[...path]/route.ts`.
@@ -33,8 +34,8 @@ export const config = {
   ],
 }
 
-export function middleware() {
-  const response = NextResponse.next()
+export function middleware(request: NextRequest) {
+  const response = withLinkLocale(request)
 
   response.headers.set(
     'Content-Security-Policy',
@@ -48,5 +49,23 @@ export function middleware() {
     }),
   )
 
+  return response
+}
+
+/**
+ * `/login?lang=fr`: a link from the site in the visitor's language. This same request is
+ * rendered in it – `i18n/request.ts` reads the cookie, which the request now carries – and the
+ * browser keeps it like a choice in the language switcher (`setActiveLocale`). An explicit
+ * `lang` wins over the cookie the browser sent. A language without a complete catalogue is
+ * ignored. The login page takes `lang` off the URL once it runs.
+ */
+function withLinkLocale(request: NextRequest): NextResponse {
+  const locale =
+    request.nextUrl.pathname === '/login' ? linkLocale(request.nextUrl.searchParams.get('lang')) : null
+  if (locale === null) return NextResponse.next()
+
+  request.cookies.set(LOCALE_COOKIE, locale)
+  const response = NextResponse.next({ request: { headers: request.headers } })
+  response.cookies.set(LOCALE_COOKIE, locale, { path: '/', maxAge: 31536000, sameSite: 'lax' })
   return response
 }
