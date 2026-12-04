@@ -28,6 +28,7 @@ from .api.assignments import router as assignments_router
 from .api.audit import router as audit_router
 from .api.auftrag_templates import router as auftrag_templates_router
 from .api.auth import router as auth_router
+from .api.closures import router as closures_router
 from .api.diag import router as diag_router
 from .api.divera import router as divera_router
 from .api.events import router as events_router
@@ -316,6 +317,7 @@ app.include_router(integrations_router, prefix=settings.api_v1_prefix)
 app.include_router(assignments_router, prefix=settings.api_v1_prefix)
 app.include_router(assignments_bulk_router, prefix=settings.api_v1_prefix)  # Bulk assignments endpoint
 app.include_router(planned_assignments_router, prefix=settings.api_v1_prefix)
+app.include_router(closures_router, prefix=settings.api_v1_prefix)
 app.include_router(personnel_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(personnel_checkin_router, prefix=settings.api_v1_prefix)
 app.include_router(print_router, prefix=settings.api_v1_prefix)

@@ -9,6 +9,7 @@ from .alarms import *  # noqa: F403
 from .assignments import *  # noqa: F403
 from .audit import *  # noqa: F403
 from .auftrag_templates import *  # noqa: F403
+from .closures import *  # noqa: F403
 from .common import *  # noqa: F403
 from .divera import *  # noqa: F403
 from .events import *  # noqa: F403

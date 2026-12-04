@@ -29,6 +29,7 @@ WsEvent = Literal[
     "material_update",
     "assignment_update",
     "planned_assignment_update",
+    "closure_update",
     "special_function_update",
     "reko_update",
     "notification_update",
@@ -462,6 +463,11 @@ async def broadcast_planned_assignment_update(event_id: str) -> None:
     """A Danach changed in this Ereignis (planned, removed, promoted, dismissed): boards refetch
     ``/planned-assignments/`` (Jetzt / Danach, 24.11.2026)."""
     await ws_manager.broadcast_update("planned_assignment_update", {"event_id": event_id}, room="operations")
+
+
+async def broadcast_closure_update(event_id: str) -> None:
+    """A Sperrung changed in this Ereignis (set, re-worded, removed): maps refetch ``/closures/``."""
+    await ws_manager.broadcast_update("closure_update", {"event_id": event_id}, room="operations")
 
 
 async def broadcast_print_job_update(job_data: dict[str, Any], action: str = "update") -> None:
