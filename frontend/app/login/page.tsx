@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { useEvent, apiEventToEvent } from '@/lib/contexts/event-context';
 import { apiClient } from '@/lib/api-client';
+import { ApiError } from '@/lib/api/types/common';
 import { getMicrosoftAuthConfig, startMicrosoftLogin, MicrosoftAuthConfig } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,7 +57,7 @@ export default function LoginPage() {
   // switcher can only be rendered after mount – otherwise the server marks DE
   // active and the client disagrees.
   const [mounted, setMounted] = useState(false);
-  const { login, user, loading: authLoading } = useAuth();
+  const { login, logout, user, loading: authLoading } = useAuth();
   const { setSelectedEvent } = useEvent();
   const router = useRouter();
 
@@ -125,20 +126,27 @@ export default function LoginPage() {
 
     try {
       await login(demoUsername, 'demo123');
-      launchCover.arm(window.location.pathname);
 
       // Every demo visitor — editor and viewer — gets their own sandbox event
       // so simultaneous visitors don't share a board and nobody lands on a
-      // generic base event. Best-effort: any failure falls back to the normal
-      // post-login flow.
+      // generic base event. Best-effort: any other failure falls back to the
+      // normal post-login flow.
       try {
         const sandbox = await apiClient.createDemoSandbox();
         const apiEvent = await apiClient.getEvent(sandbox.event_id, { skipToast: true });
         setSelectedEvent(apiEventToEvent(apiEvent));
       } catch (sandboxErr) {
+        // The demo is full: no Demo-Lage, so the board would be empty. The visitor stays
+        // here and reads why – signed out again, so a reload does not land there either.
+        if (sandboxErr instanceof ApiError && sandboxErr.code === 'demo_full') {
+          await logout().catch(() => undefined);
+          throw sandboxErr;
+        }
         console.warn('Demo-Sandbox konnte nicht erstellt werden:', sandboxErr);
       }
 
+      // Only now: the cover waits for the workspace the app moves on to.
+      launchCover.arm(window.location.pathname);
       router.push(homeFor(role, isMobileViewport()));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('demoLoginFailed'));

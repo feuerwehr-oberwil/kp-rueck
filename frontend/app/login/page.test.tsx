@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
 const mockLogin = vi.fn();
+const mockLogout = vi.fn();
 const mockSetSelectedEvent = vi.fn();
 const mockCreateDemoSandbox = vi.fn();
 const mockGetEvent = vi.fn();
@@ -20,7 +21,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/contexts/auth-context", () => ({
-  useAuth: () => ({ login: mockLogin }),
+  useAuth: () => ({ login: mockLogin, logout: mockLogout }),
 }));
 
 vi.mock("@/lib/contexts/event-context", () => ({
@@ -44,6 +45,7 @@ vi.mock("@/lib/api-client", () => ({
   },
 }));
 
+import { ApiError } from "@/lib/api/types/common";
 import LoginPage from "./page";
 
 const SANDBOX_EVENT_ID = "11111111-2222-3333-4444-555555555555";
@@ -59,6 +61,7 @@ beforeEach(() => {
   });
   mockGetMicrosoftAuthConfig.mockResolvedValue(null);
   mockLogin.mockResolvedValue(undefined);
+  mockLogout.mockResolvedValue(undefined);
   mockCreateDemoSandbox.mockResolvedValue({
     event_id: SANDBOX_EVENT_ID,
     name: "Demo-Lage #ab12",
@@ -101,6 +104,22 @@ describe("LoginPage demo sandbox flow", () => {
     expect(mockSetSelectedEvent).not.toHaveBeenCalled();
     // No error message shown — sandbox is best-effort
     expect(screen.queryByText(/fehlgeschlagen/i)).not.toBeInTheDocument();
+  });
+
+  it("says that the demo is full and stays on the login page, signed out", async () => {
+    // The API client has put the coded sentence into the visitor's language already.
+    const full = "Die Demo ist gerade voll. Bitte später nochmals versuchen.";
+    mockCreateDemoSandbox.mockRejectedValue(new ApiError(full, 503, false, "demo_full"));
+    const user = userEvent.setup();
+    renderWithIntl(<LoginPage />);
+
+    await user.click(await screen.findByRole("button", { name: /Anmelden als Bearbeiter/i }));
+
+    expect(await screen.findByText(full)).toBeInTheDocument();
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    // It used to land on an empty board.
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeEnabled();
   });
 
   it("creates its own sandbox on demo-viewer login", async () => {
