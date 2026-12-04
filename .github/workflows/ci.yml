@@ -643,6 +643,12 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: node site/build.mjs --check
 
+      # Runs the script of every built wake page (site/<language>/demo/) and holds where it
+      # leads: the demo's login, in the page's language when the app has that language in full.
+      - name: Wake pages open the demo's login
+        working-directory: ${{ github.workspace }}
+        run: node --test site/demo.test.mjs
+
   # ============================================
   # Static analysis: dead code, unused dependencies, duplicates (`just lint-dead` locally).
   # Today's findings are the baseline, so this fails only on new ones: frontend/knip.jsonc,

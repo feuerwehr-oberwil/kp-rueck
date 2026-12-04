@@ -6,6 +6,8 @@ Statische Seite, kein Framework – aber **generiert**, in fünf Sprachen (DE, F
 site/
   index.template.html   ← Struktur und Markup (Text steht hier NICHT)
   404.template.html     ← die eine Fehlerseite für alle Sprachen
+  demo.template.html    ← die Warteseite vor der Demo (weckt sie und öffnet ihr Login)
+  demo.test.mjs         ← prüft, wohin jede gebaute Warteseite führt
   content/config.json   ← welche Sprachen es gibt, unter welcher URL, und die Adresse von kp-front.ch
   content/de.json       ← der deutsche Text – die Grundlage
   content/fr.json       ← die Übersetzungen, je über de.json gelegt
@@ -27,6 +29,7 @@ site/
 
   index.html            ← gebaut, eingecheckt, wird ausgeliefert
   fr/ it/ rm/ en/index.html  ← dito, je Sprache
+  demo/index.html       ← die gebaute Warteseite; fr/demo/, it/demo/, rm/demo/, en/demo/ dito
   404.html              ← gebaut, eingecheckt
   sitemap.xml           ← gebaut, eingecheckt
   robots.txt            ← gebaut, eingecheckt
@@ -39,6 +42,7 @@ site/
 node site/build.mjs            # fragt GitHub nach dem neusten Release, schreibt index.html, die Sprachseiten, 404.html, sitemap.xml, robots.txt und dist/
 node site/build.mjs --offline  # dasselbe aus content/release.json, ohne GitHub zu fragen
 node site/build.mjs --check    # schreibt nichts, meldet nur Abweichungen (das macht die CI – offline)
+node --test site/demo.test.mjs # führt jede gebaute Warteseite aus: wohin öffnet sie die Demo? (CI)
 ```
 
 **Nach einem Release neu bauen und committen.** Die Footer-Zeile («Aktuelle Version v… · Datum ·
@@ -87,6 +91,11 @@ Bewusst entschieden und nicht aus Versehen so:
   der FAQ «In welchen Sprachen ist KP Rück verfügbar?» und in `product.inLanguage`
   (`config.json`, → `SoftwareApplication.inLanguage`). Wer der App eine Sprache gibt, zieht
   beide nach, in allen fünf Texten. Die Website-Sprachen stehen auf `WebSite`/`WebPage`.
+- **Die Warteseite gibt der Demo ihre Sprache mit, wenn die App sie vollständig hat**
+  (`product.inLanguage`): `/fr/demo/` öffnet `login?lang=fr`. Die deutsche Seite und die Seiten
+  einer Sprache, die die App nicht hat, nennen keine: dort zeigt die App, was zuletzt in ihr
+  gewählt wurde, beim ersten Besuch Deutsch. Bekommt die App eine Sprache, ändert sich auch die
+  Tabelle in `demo.test.mjs`.
 - **Eine Übersetzung, die keine Feuerwehr-Person dieser Sprache gelesen hat, sagt das oben auf
   der Seite** (`notice` in `fr.json`, `it.json` und `rm.json`). Diese Zeile verschwindet, wenn
   jemand gegengelesen hat – sie ist kein Dekor. Es ist dieselbe Freigabe-Person, die Plan 06 braucht.
