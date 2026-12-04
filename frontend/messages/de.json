@@ -15,7 +15,7 @@
       "welcome": {
         "title": "Deine eigene Demo-Lage",
         "own": "Du arbeitest in einer eigenen Lage mit erfundenen Daten. Andere Besucher sehen sie nicht.",
-        "reset": "Die Demo startet frisch, wenn sie eine Weile niemand nutzt, und um 00:00 Uhr (Schweizer Zeit), solange ein Board offen ist. Dann sind deine Änderungen weg.",
+        "reset": "Die Demo startet frisch, wenn sie eine Weile niemand nutzt, und um 00:00 Uhr (Schweizer Zeit), wenn dann jemand darin arbeitet. Dann sind deine Änderungen weg.",
         "tryTitle": "Das lohnt sich",
         "feldTitle": "Feld-Ansicht aufs Handy holen",
         "feldHint": "QR-Code in «Links & QR» scannen und den Feld-Code eingeben",

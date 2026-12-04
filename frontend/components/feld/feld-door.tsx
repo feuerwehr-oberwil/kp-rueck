@@ -54,10 +54,14 @@ function formatCountdown(seconds: number): string {
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`
 }
 
-/** Whether `code` can be sent: all the digits the door asks for, or four – an older Ereignis's
- *  code, whose length `submitCode` asks before it sends. */
-function sendable(code: string, length: number): boolean {
-  return code.length === length || code.length === 4
+/** The most digits a Feld-Code has (six since 12.2026; an older Ereignis's code has four). */
+const MAX_CODE_DIGITS = 6
+
+/** Whether `code` can be sent: six digits, or four – an older Ereignis's code, or the first
+ *  four of a new one. `submitCode` asks the length before it sends anything but six to a
+ *  six-digit door. */
+function sendable(code: string): boolean {
+  return code.length === MAX_CODE_DIGITS || code.length === 4
 }
 
 /** The door's boxes by digit index, grouped as the code is read out: two groups of three for
@@ -109,7 +113,13 @@ export function useFeldDoor({
   const [doorContext, setDoorContext] = useState<ApiFeldContextResponse | null>(null)
   /** How many digits the door asks for: six, or four on an Ereignis whose code is from before
    *  the six-digit codes (12.2026). Six until the proof of place says otherwise. */
-  const codeLength = doorContext?.code_length ?? 6
+  const codeLength = doorContext?.code_length ?? MAX_CODE_DIGITS
+  // A new link on the mounted page is another Ereignis: its proof of place and length are asked anew.
+  const [contextToken, setContextToken] = useState(linkToken)
+  if (contextToken !== linkToken) {
+    setContextToken(linkToken)
+    setDoorContext(null)
+  }
   /** Whether the (invisible) code input owns the focus — drives the active
    *  cell's ring in the box rendering. */
   const [codeFocused, setCodeFocused] = useState(false)
@@ -160,23 +170,27 @@ export function useFeldDoor({
    * the network's mistake.
    */
   const submitCode = useCallback(async () => {
-    if (!linkToken || !sendable(codeInput, codeLength) || unlocking) return
+    if (!linkToken || !sendable(codeInput) || unlocking) return
     setUnlocking(true)
     setCodeError(null)
     try {
+      let code = codeInput
       // Four digits are an older Ereignis's code – or the first four of a new one: «Neu»
-      // turns four into six, also while a phone waits at the door. Ask the length first, so
-      // the new code's first four cost no try; the digits stay, and the boxes become six.
-      if (codeInput.length === 4) {
+      // turns four into six, also while a phone waits at the door. Six at a four-digit door
+      // may be that new code too. Ask the length first, so no try is spent on half a code;
+      // the digits stay (typing goes on meanwhile), and the boxes follow the answer.
+      if (code.length !== MAX_CODE_DIGITS || codeLength !== MAX_CODE_DIGITS) {
         const context = await apiClient.getFeldContext(linkToken)
         if (!context) {
           setCodeError({ kind: 'offline' })
           return
         }
         setDoorContext(context)
-        if (context.code_length !== 4) return
+        if (context.code_length > code.length) return
+        // Six digits for a code of four: the poster's four are the first four.
+        code = code.slice(0, context.code_length)
       }
-      const data = await apiClient.unlockFeld(linkToken, codeInput)
+      const data = await apiClient.unlockFeld(linkToken, code)
       setDeviceToken(data.token)
       onUnlocked(data)
       setCodeInput('')
@@ -215,11 +229,12 @@ export function useFeldDoor({
   // put and the retry is a deliberate tap (see the offline block below). Four
   // digits go too while the length is not known to be six (`submitCode` asks it).
   useEffect(() => {
-    const complete = codeInput.length === codeLength || (codeInput.length === 4 && doorContext?.code_length !== 6)
+    const complete =
+      codeInput.length === MAX_CODE_DIGITS || (codeInput.length === 4 && doorContext?.code_length !== MAX_CODE_DIGITS)
     if (atDoor && complete && !unlocking && !codeError) {
       void submitCode()
     }
-  }, [atDoor, codeInput, codeLength, doorContext, unlocking, codeError, submitCode])
+  }, [atDoor, codeInput, doorContext, unlocking, codeError, submitCode])
 
   // The lockout counts itself down and lets go on its own: a screen that says
   // «Wieder frei in 0:00» and stays dead is the same dead end one line later.
@@ -256,7 +271,8 @@ export function useFeldDoor({
         codeError={codeError}
         setCodeError={setCodeError}
         codeInput={codeInput}
-        codeLength={codeLength}
+        // More digits than the door asks for are a new code being checked: show them all.
+        codeLength={codeInput.length > codeLength ? MAX_CODE_DIGITS : codeLength}
         setCodeInput={setCodeInput}
         codeInputRef={codeInputRef}
         codeFocused={codeFocused}
@@ -307,6 +323,7 @@ function FeldCodeScreen({
   codeError: FeldUnlockFailure | null
   setCodeError: Dispatch<SetStateAction<FeldUnlockFailure | null>>
   codeInput: string
+  /** How many boxes to draw. */
   codeLength: number
   setCodeInput: Dispatch<SetStateAction<string>>
   codeInputRef: RefObject<HTMLInputElement | null>
@@ -398,8 +415,9 @@ function FeldCodeScreen({
             onFocus={() => setCodeFocused(true)}
             onBlur={() => setCodeFocused(false)}
             onChange={event => {
-              // No maxLength: it would cut a pasted «482 913» before the space is gone.
-              setCodeInput(event.target.value.replace(/\D/g, '').slice(0, codeLength))
+              // No maxLength: it would cut a pasted «482 913» before the space is gone. Up to six
+              // also at a four-digit door: the KP may have made a new code (`submitCode`).
+              setCodeInput(event.target.value.replace(/\D/g, '').slice(0, MAX_CODE_DIGITS))
               // Typing clears a verdict about the digits, not one about the
               // network or this phone's lockout — those are still true. The
               // Ereignis-wide lockout goes too: new digits may be the KP's new code.
@@ -488,7 +506,7 @@ function FeldCodeScreen({
           <Button
             size="lg"
             className="mt-6 w-full"
-            disabled={!sendable(codeInput, codeLength) || unlocking}
+            disabled={!sendable(codeInput) || unlocking}
             onClick={submitCode}
           >
             {t('code.retry')}

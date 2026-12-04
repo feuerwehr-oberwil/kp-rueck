@@ -420,6 +420,38 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913')
   })
 
+  // The same «Neu», but the new code arrives whole – pasted, or typed faster than the length
+  // answers: none of the six digits may fall off a four-box door.
+  it('keeps all six digits at a four-box door while it asks the length', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    const user = userEvent.setup()
+
+    getFeldContext.mockResolvedValueOnce({ ...SIX_DIGIT_DOOR, code_length: 4 })
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
+    const pasted = renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.click(screen.getByRole('textbox'))
+    await user.paste('482 913')
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913'))
+    expect(unlockFeld).toHaveBeenCalledOnce()
+    pasted.unmount()
+
+    unlockFeld.mockClear()
+    let answer: (context: typeof SIX_DIGIT_DOOR) => void = () => {}
+    getFeldContext.mockResolvedValueOnce({ ...SIX_DIGIT_DOOR, code_length: 4 })
+    getFeldContext.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.type(screen.getByRole('textbox'), '4829')
+    await user.type(screen.getByRole('textbox'), '13')
+    expect(screen.getByRole('textbox')).toHaveValue('482913')
+    answer(SIX_DIGIT_DOOR)
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913'))
+    expect(unlockFeld).toHaveBeenCalledOnce()
+  })
+
   // Nobody answers the length: the digits stay and the crew gets the retry, not silence.
   it('offers the retry when the length of a four-digit code cannot be asked', async () => {
     forgetDevice()
