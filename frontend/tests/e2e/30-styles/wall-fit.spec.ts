@@ -30,6 +30,21 @@ function textLineCount(heading: Locator) {
   })
 }
 
+/** The words of `heading` that are drawn on more than one line. */
+function wordsBrokenInside(heading: Locator) {
+  return heading.evaluate(element => {
+    const text = element.firstChild
+    if (!text) throw new Error('the heading has no text')
+    const range = document.createRange()
+    return Array.from((text.textContent ?? '').matchAll(/\S+/g)).flatMap(word => {
+      const start = word.index ?? 0
+      range.setStart(text, start)
+      range.setEnd(text, start + word[0].length)
+      return range.getClientRects().length > 1 ? [word[0]] : []
+    })
+  })
+}
+
 const since = '2026-11-17T10:00:00Z'
 
 /**
@@ -69,6 +84,18 @@ test('the shared wall sizes the address and status to the open columns', async (
     await page.getByRole('heading', { name, exact: true }).click()
   }
   await expect(address).toHaveCSS('font-size', '25px')
+})
+
+test('a wall column head gives its name the whole line before it breaks a word', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openSharedWall(page, { location_address: 'Rebbergstrasse 5', status: 'reko_done' })
+  const name = page.getByRole('heading', { name: 'Reko abgeschlossen', exact: true })
+  await expect(page.getByLabel(/überfällig/)).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await expect(page.getByRole('heading', { name: 'Rebbergstrasse 5' })).toHaveCSS('font-size', '20px')
+
+  // Beside the overdue mark the name would have a third of the column: «REKO ABGESCHLOSSE / N».
+  await expect.poll(() => wordsBrokenInside(name)).toEqual([])
 })
 
 test('a wall address no dictionary splits breaks inside its card', async ({ page }) => {
