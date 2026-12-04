@@ -13,13 +13,15 @@ whose board is still loading, and the jobs' first runs (weather, notifications) 
 
 Never idle outside demo mode: a station's board does its work whether or not a tab is open.
 
-It also knows which visitor is here (`logins_here`): at the demo's cap of Ereignisse a new
+It also knows which visitor is here (`visitors_here`): at the demo's cap of Ereignisse a new
 visitor gets the room of one who is away (api/health.py). A visitor is here while a board of
 theirs is connected, and for `AWAY_GRACE` after their last request or their board closing –
-somebody who comes back in that time keeps their Demo-Lage.
+somebody who comes back in that time keeps their Demo-Lage. A phone on /feld and a share link
+have no login: there the Ereignis they open is the sign of its visitor.
 """
 
 import time
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from .config import settings
@@ -30,9 +32,12 @@ _booted_at = time.monotonic()
 #: How long a visitor without a connected board still counts as here.
 AWAY_GRACE = timedelta(minutes=30)
 
-#: Per demo login, when it was last here. In memory like the sockets: every boot resets the
-#: demo. A login it does not hold has been away for `AWAY_GRACE` – `logins_here` drops those.
-_last_seen: dict[str, datetime] = {}
+#: A sign of a visitor: their demo login, or – from a request without a login – their Ereignis.
+type Sign = str | uuid.UUID
+
+#: Per sign, when it was last here. In memory like the sockets: every boot resets the demo.
+#: A sign it does not hold has been away for `AWAY_GRACE` – `visitors_here` drops those.
+_last_seen: dict[Sign, datetime] = {}
 
 
 def _now() -> datetime:
@@ -53,11 +58,12 @@ def demo_idle() -> bool:
     return demo_unwatched() and time.monotonic() - _booted_at > BOOT_GRACE_SECONDS
 
 
-def login_seen(login: str) -> None:
-    """On the demo: this login is here now. Called for each of its requests and when its board
-    closes, so «away» starts with the last sign of them."""
+def visitor_seen(sign: Sign) -> None:
+    """On the demo: this visitor is here now. Called with the login for each of its requests
+    and when its board closes, and with the Ereignis for each request through a link of it
+    (/feld, `services/share_links.py`) – so «away» starts with the last sign of them."""
     if settings.demo_mode:
-        _last_seen[login] = _now()
+        _last_seen[sign] = _now()
 
 
 def away_since() -> datetime:
@@ -65,11 +71,12 @@ def away_since() -> datetime:
     return _now() - AWAY_GRACE
 
 
-def logins_here() -> set[str]:
-    """The demo logins that are not away: a board connected now, or seen within `AWAY_GRACE`."""
+def visitors_here() -> set[Sign]:
+    """The signs of the visitors who are not away: a login with a board connected now, and
+    every login and Ereignis seen within `AWAY_GRACE`."""
     from .websocket_manager import ws_manager  # websocket_manager imports half the app
 
     limit = away_since()
-    for login in [login for login, seen in _last_seen.items() if seen <= limit]:
-        del _last_seen[login]
+    for sign in [sign for sign, seen in _last_seen.items() if seen <= limit]:
+        del _last_seen[sign]
     return ws_manager.connected_logins() | _last_seen.keys()

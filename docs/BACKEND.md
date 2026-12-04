@@ -57,7 +57,8 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
 - **The demo's limits**: 5 Ereignisse per login and 50 Einsätze per Ereignis
   (`demo_scope.py` – the flush hook holds the second for every door), 30 Ereignisse in all
   (`api/health.py`). At that cap the Ereignisse of a visitor who has been away for 30 minutes
-  make room for a new one (`demo_activity.py`).
+  make room for a new one. A request of their login is a sign of them, and so is one through
+  /feld or a share link of their Ereignis (`demo_activity.py`).
 
 
 ## API endpoints

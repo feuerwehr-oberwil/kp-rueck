@@ -528,6 +528,36 @@ class TestDemoSlotReclaim:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    @pytest.mark.parametrize("door", ["feld", "viewer"])
+    async def test_a_phone_or_a_link_on_the_lage_keeps_its_visitor_here(
+        self,
+        door: str,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+        after: Callable[[int], None],
+    ):
+        """/feld and the share links have no login: a request through one is a sign of the visitor."""
+        monkeypatch.setattr(health, "DEMO_SANDBOX_MAX", 1)
+        lage = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        doors = {
+            "feld": f"/api/feld/context?token={generate_feld_token(lage)}",
+            "viewer": f"/api/viewer/data?token={generate_link_token('viewer', lage)}",
+        }
+
+        after(29)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as phone:
+            assert (await phone.get(doors[door])).status_code == 200
+        after(29 + 29)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+
+        after(29 + 31)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_ereignisse_from_neues_ereignis_fill_the_demo_and_go_with_their_visit(
         self,
         editor_client: AsyncClient,

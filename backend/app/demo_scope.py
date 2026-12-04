@@ -39,7 +39,7 @@ from sqlalchemy.sql.base import ExecutableOption
 
 from .config import settings
 from .database import Base, async_session_maker
-from .demo_activity import login_seen
+from .demo_activity import visitor_seen
 from .models import Event, Incident, IncidentGroup, Personnel, RekoReport
 from .utils.error_codes import DomainError, ErrorCode
 from .utils.errors import ErrorMessages
@@ -85,7 +85,7 @@ def scope_to_login(db: AsyncSession, login: str) -> None:
     (app/demo_activity.py). Does nothing outside demo mode."""
     if settings.demo_mode:
         db.info[LOGIN_KEY] = login
-        login_seen(login)
+        visitor_seen(login)
 
 
 def release_scope(db: AsyncSession) -> str | None:

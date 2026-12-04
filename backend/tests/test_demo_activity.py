@@ -132,11 +132,11 @@ async def test_a_visitor_is_here_until_the_grace_after_their_board_closed(monkey
     board = SocketIdentity(uuid4(), "jti", "jti", time.time() + 60, "login-a")
     monkeypatch.setattr(ws_manager, "session_identities", {"sid": board})
     monkeypatch.setattr(demo_activity, "_last_seen", {})
-    assert demo_activity.logins_here() == {"login-a"}
+    assert demo_activity.visitors_here() == {"login-a"}
 
     await ws_manager.disconnect("sid")
-    assert demo_activity.logins_here() == {"login-a"}
+    assert demo_activity.visitors_here() == {"login-a"}
 
     closed = datetime.now(UTC)
     monkeypatch.setattr(demo_activity, "_now", lambda: closed + demo_activity.AWAY_GRACE)
-    assert demo_activity.logins_here() == set()
+    assert demo_activity.visitors_here() == set()

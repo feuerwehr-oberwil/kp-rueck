@@ -62,6 +62,7 @@ from ..crud import planned_assignments as planned_crud
 from ..crud.feld.melden import never_left_the_window
 from ..crud.locking import lock_incident
 from ..database import after_commit, get_db
+from ..demo_activity import visitor_seen
 from ..demo_scope import release_scope
 from ..middleware.rate_limit import RateLimits, get_client_identifier, limiter
 from ..models import Event, Incident, IncidentGroup, Personnel, SchadenplatzReport
@@ -117,6 +118,8 @@ async def require_feld_claims(
         )
     if claims.unlock_id is not None and not await crud.unlock_is_live(db, claims.unlock_id, claims.event_id):
         raise CodedHTTPException(401, ErrorCode.FELD_CODE_REENTER, "Bitte den Code neu eingeben.")
+    # The public demo: a phone on /feld is its visitor being here (app/demo_activity.py).
+    visitor_seen(claims.event_id)
     return claims
 
 
