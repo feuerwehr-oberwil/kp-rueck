@@ -519,7 +519,9 @@ async def record_pickup(
     await lock_incident_with_group(db, incident.id)
     await db.refresh(incident)
     self_drive = not needed and (actor.is_field if self_drive is None else self_drive)
-    if incident.pickup_needed == needed and (not needed or (incident.pickup_note or None) == (note or None)):
+    # Open already with this note and no corrected time (``at``, the KP's time field): no write.
+    unchanged = (incident.pickup_note or None) == (note or None) and at in (None, incident.pickup_requested_at)
+    if incident.pickup_needed == needed and (not needed or unchanged):
         if self_drive:
             await _log_pickup(db, incident, actor, needed=False, self_drive=True, note=note, request=request)
         await db.flush()
@@ -548,6 +550,8 @@ async def record_pickup(
             )
             db.add(work_item)
         work_item.text = note or None
+        # One clock for the request and its work item, also after a corrected time.
+        work_item.created_at = incident.pickup_requested_at
     else:
         incident.pickup_note = None
         incident.pickup_requested_at = None

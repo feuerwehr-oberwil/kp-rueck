@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import (
     AuditLog,
     Event,
+    FieldRequest,
     Incident,
     IncidentAssignment,
     Material,
@@ -243,6 +244,34 @@ class TestFieldReportParity:
         await db_session.refresh(incident)
         assert incident.pickup_needed is False
         assert incident.pickup_requested_at is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_pickup_time_is_corrected_with_the_note_unchanged(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+    ):
+        # The KP's time field sends the open request again, with only the time changed.
+        incident = await _make_incident(db_session, test_event, test_user)
+        request = {"pickup_needed": True, "pickup_note": "3 Personen zu Fuss"}
+        await editor_client.post(f"/api/incidents/{incident.id}/field-report", json=request)
+
+        at = datetime(2026, 8, 13, 21, 14, tzinfo=UTC)
+        corrected = await editor_client.post(
+            f"/api/incidents/{incident.id}/field-report",
+            json={**request, "pickup_requested_at": at.isoformat()},
+        )
+        assert corrected.status_code == 200
+
+        await db_session.refresh(incident)
+        assert incident.pickup_requested_at == at
+        # The work item in «Anforderungen vom Feld» says the same clock.
+        work_item = await db_session.scalar(select(FieldRequest).where(FieldRequest.incident_id == incident.id))
+        assert work_item is not None
+        assert work_item.created_at == at
 
     @pytest.mark.asyncio
     @pytest.mark.api
