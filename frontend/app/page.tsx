@@ -437,6 +437,7 @@ export default function FireStationDashboard() {
   const dispatchRef = useBoardDispatch({
     drops,
     holdStatusMove: statusWorkflow.holdStatusMove,
+    isMoveQuestionOpen: statusWorkflow.isMoveQuestionOpen,
     resourceBindings,
     layout,
     sheets,
