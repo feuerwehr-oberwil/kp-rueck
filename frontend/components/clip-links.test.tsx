@@ -41,7 +41,7 @@ describe('HelpClipLink', () => {
   it('links a heading with a clip to that clip, in a new tab', () => {
     setRuntimeClipsUrl(DEFAULT_CLIPS_URL)
     renderWithIntl(<HelpClipLink headingId="aufträge-mehrere-stopps" />)
-    const link = screen.getByRole('link', { name: 'Video: Wozu Aufträge · 1:12' })
+    const link = screen.getByRole('link', { name: 'Video: Wozu Aufträge · 1:11' })
     expect(link).toHaveAttribute('href', 'https://lernen.kp-front.ch/?app=rueck&clip=auftrage-ueberblick')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener')
