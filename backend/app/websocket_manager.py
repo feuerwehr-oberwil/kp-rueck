@@ -465,8 +465,10 @@ async def broadcast_planned_assignment_update(event_id: str) -> None:
     await ws_manager.broadcast_update("planned_assignment_update", {"event_id": event_id}, room="operations")
 
 
-async def broadcast_closure_update(event_id: str) -> None:
-    """A Sperrung changed in this Ereignis (set, re-worded, removed): maps refetch ``/closures/``."""
+async def broadcast_closure_update(event_id: str | None = None) -> None:
+    """A Sperrung changed in this Ereignis (set, re-worded, removed): maps refetch ``/closures/``.
+
+    ``None`` = every Ereignis: the standby sync wrote rows without going through the routes."""
     await ws_manager.broadcast_update("closure_update", {"event_id": event_id}, room="operations")
 
 

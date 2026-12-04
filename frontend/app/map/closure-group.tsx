@@ -261,7 +261,8 @@ function ClosureTextForm({
             setMissing(false)
           }}
           onKeyDown={(event) => {
-            if (event.key === "Escape") {
+            // Not while saving: the answer of the save would land on a draft it did not submit.
+            if (event.key === "Escape" && !saving) {
               event.stopPropagation()
               onCancel()
             }
@@ -280,7 +281,7 @@ function ClosureTextForm({
           {saving && <ShellLoader className="size-3" />}
           {submitLabel}
         </Button>
-        <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
+        <Button type="button" variant="ghost" size="xs" onClick={onCancel} disabled={saving}>
           {cancelLabel}
         </Button>
       </div>

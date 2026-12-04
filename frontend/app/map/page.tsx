@@ -617,7 +617,9 @@ export default function MapPage() {
               pickingPoint={closureDraft.kind === "placing"}
               closures={closuresShown ? closureList.closures : undefined}
               selectedClosureId={selectedClosureId}
-              onClosureClick={isMobile || planningActive || rekoModeActive ? undefined : selectClosure}
+              // A tap picks the mark on a phone too: there, with no rail and no permanent labels,
+              // the picked mark's label is the only way to read its text.
+              onClosureClick={planningActive || rekoModeActive ? undefined : selectClosure}
               draftClosure={closureDraft.kind === "naming" ? closureDraft : null}
               topRightControls={isMobile ? phoneCountChip : undefined}
               floating={isMobile ? { top: phoneSearchRow, foot: phonePeek } : undefined}

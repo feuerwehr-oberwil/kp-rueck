@@ -5,7 +5,15 @@ import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { Event } from '@/lib/types/incidents'
 import type { ApiWeather, WeatherWarning } from '@/lib/weather'
 
-const ctx = vi.hoisted(() => ({ events: [] as Event[], setSelectedEvent: vi.fn(), createEvent: vi.fn() }))
+const ctx = vi.hoisted(() => ({
+  events: [] as Event[],
+  error: null as string | null,
+  setSelectedEvent: vi.fn(),
+  createEvent: vi.fn(),
+  refreshEvents: vi.fn(),
+}))
+// What the server lists when «Ereignis vorbereiten» re-reads (another desk may have opened one).
+const server = vi.hoisted(() => ({ events: [] as Event[] }))
 const auth = vi.hoisted(() => ({ isEditor: true }))
 const wx = vi.hoisted(() => ({ weather: null as ApiWeather | null, now: Date.parse('2026-12-04T15:00:00Z') }))
 const push = vi.hoisted(() => vi.fn())
@@ -17,8 +25,10 @@ vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => phone.current 
 // The admin's «Station einrichten» strip has its own test; here it would need auth and the API.
 vi.mock('@/components/station-setup-strip', () => ({ StationSetupStrip: () => null }))
 vi.mock('@/lib/contexts/event-context', () => ({
-  useEvent: () => ({ events: ctx.events, isLoading: false, setSelectedEvent: ctx.setSelectedEvent, createEvent: ctx.createEvent }),
+  useEvent: () => ({ ...ctx, isLoading: false }),
+  apiEventToEvent: (event: Event) => event,
 }))
+vi.mock('@/lib/api-client', () => ({ apiClient: { getEvents: async () => ({ events: server.events }) } }))
 vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => auth }))
 vi.mock('@/lib/hooks/use-weather', () => ({ useWeather: () => wx }))
 
@@ -45,6 +55,8 @@ afterEach(() => {
   auth.isEditor = true
   wx.weather = null
   ctx.events = []
+  ctx.error = null
+  server.events = []
   localStorage.clear()
 })
 
@@ -135,6 +147,23 @@ describe('EventSelectionEmptyState with an orange MeteoSchweiz warning and no Er
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/'))
     expect(ctx.createEvent).toHaveBeenCalledWith('Starker Regen 2026-12-04', false, true)
     expect(ctx.setSelectedEvent).toHaveBeenCalledWith(created)
+  })
+
+  it('opens the Ereignis another desk opened meanwhile instead of a second one', async () => {
+    wx.weather = stormy
+    const other = ev('Unwetter', 0.1, 0.1)
+    server.events = [other]
+    renderWithIntl(<EventSelectionEmptyState />)
+    fireEvent.click(screen.getByRole('button', { name: /^Ereignis vorbereiten/ }))
+    await vi.waitFor(() => expect(ctx.setSelectedEvent).toHaveBeenCalledWith(other))
+    expect(ctx.createEvent).not.toHaveBeenCalled()
+  })
+
+  it('makes no offer on an event list that failed to load', () => {
+    wx.weather = stormy
+    ctx.error = 'Failed to load events'
+    renderWithIntl(<EventSelectionEmptyState />)
+    expect(screen.queryByText('Ereignis vorbereiten?')).toBeNull()
   })
 
   it('«Nicht jetzt» brings back today’s card for this warning', () => {

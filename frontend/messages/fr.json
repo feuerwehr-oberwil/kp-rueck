@@ -862,7 +862,8 @@
         "body": "Aucun événement ouvert. Un clic crée <b>« {name} »</b> et ouvre la liste de contrôle de mise en place – d’abord le message de mise en attente. Rien n’est envoyé.",
         "prepare": "Préparer l’événement",
         "notNow": "Pas maintenant",
-        "failed": "L’événement n’a pas pu être créé"
+        "failed": "L’événement n’a pas pu être créé",
+        "alreadyOpen": "« {name} » est déjà ouvert – aucun deuxième événement créé."
       }
     },
     "restliste": {

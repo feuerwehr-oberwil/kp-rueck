@@ -2927,7 +2927,8 @@
         "body": "Kein Ereignis offen. Ein Klick erstellt <b>«{name}»</b> und öffnet die Setup-Checkliste – zuerst die Standby-Nachricht. Gesendet wird nichts.",
         "prepare": "Ereignis vorbereiten",
         "notNow": "Nicht jetzt",
-        "failed": "Ereignis konnte nicht erstellt werden"
+        "failed": "Ereignis konnte nicht erstellt werden",
+        "alreadyOpen": "«{name}» ist schon offen – kein zweites Ereignis erstellt."
       }
     },
     "restliste": {

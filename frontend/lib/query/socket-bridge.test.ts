@@ -75,4 +75,24 @@ describe('bridgeSocketToQueries', () => {
     expect(read).toHaveBeenCalledTimes(2)
     stop()
   })
+
+  it('a Sperrung names its Ereignis; the standby sync (no Ereignis) re-reads every list', async () => {
+    const client = makeQueryClient()
+    const stop = bridgeSocketToQueries(client)
+    const reads = ['ev-a', 'ev-b'].map((eventId) => {
+      const fetch = vi.fn(async () => [])
+      new QueryObserver(client, { queryKey: queryKeys.eventClosures.of({ userId: 'u-1' }, eventId), queryFn: fetch }).subscribe(() => {})
+      return fetch
+    })
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+
+    socket.emit('closure_update', { event_id: 'ev-a' })
+    await vi.waitFor(() => expect(reads[0]).toHaveBeenCalledTimes(2))
+    expect(reads[1]).toHaveBeenCalledTimes(1)
+
+    socket.emit('closure_update', { event_id: null })
+    await vi.waitFor(() => expect(reads[1]).toHaveBeenCalledTimes(2))
+    expect(reads[0]).toHaveBeenCalledTimes(3)
+    stop()
+  })
 })

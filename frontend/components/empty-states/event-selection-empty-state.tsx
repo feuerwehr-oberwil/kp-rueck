@@ -11,7 +11,9 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Kbd } from '@/components/ui/kbd'
 import { LoadingStatus } from '@/components/ui/shell-loader'
 import { TrainingBadge } from '@/components/training-mode-chrome'
-import { useEvent } from '@/lib/contexts/event-context'
+import { apiEventToEvent, useEvent } from '@/lib/contexts/event-context'
+import { apiClient } from '@/lib/api-client'
+import { toast } from 'sonner'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { recentOpenEvents } from '@/lib/recent-events'
 import type { Event } from '@/lib/types/incidents'
@@ -47,15 +49,16 @@ export function EventSelectionEmptyState() {
   const now = useNow({ updateInterval: 60_000 })
   const tDuration = useTranslations('common.duration')
   const router = useRouter()
-  const { events, isLoading, setSelectedEvent, createEvent } = useEvent()
+  const { events, isLoading, error, setSelectedEvent, createEvent, refreshEvents } = useEvent()
   const canCreate = !useIsMobile()
   const { isEditor } = useAuth()
 
   const recent = useMemo(() => recentOpenEvents(events, now), [events, now])
   const first = recent[0]
 
-  // The storm-warning offer: only where the fallback card would stand, for an editor at a desk.
-  const offerPossible = canCreate && isEditor && !isLoading && !first
+  // The storm-warning offer: only where the fallback card would stand, for an editor at a desk –
+  // and only on a list that was read: a failed read is no proof that nothing is open.
+  const offerPossible = canCreate && isEditor && !isLoading && !error && !first
   const { weather, now: weatherNow } = useWeather({ active: offerPossible })
   const [declined, setDeclined] = usePersistedState(DECLINED_WARNINGS_KEY, NO_DECLINED, isDeclinedWarningList)
   const offer = offerPossible ? warningToOffer(weather, weatherNow, declined) : null
@@ -104,6 +107,15 @@ export function EventSelectionEmptyState() {
           warning={offer}
           now={weatherNow}
           onPrepare={async (name) => {
+            // The list is from when this card came up; another desk may have opened one since.
+            // Then that one opens – one storm, one Ereignis.
+            const fresh = recentOpenEvents((await apiClient.getEvents(true)).events.map(apiEventToEvent), new Date())
+            if (fresh[0]) {
+              toast.info(t('emptyState.offer.alreadyOpen', { name: fresh[0].name }))
+              void refreshEvents()
+              open(fresh[0])
+              return
+            }
             // Opened like «Neues Ereignis» does: real, Divera alarms attached. The board then
             // opens the new Ereignis's Setup-Checkliste by itself, the Standby-Nachricht first.
             open(await createEvent(name, false, true))
