@@ -3852,7 +3852,7 @@
           "incidents"
         ],
         "summary": "List Incidents",
-        "description": "List incidents for a specific event.\n\nSets `X-Total-Count` to the number of incidents matching the filters before\nskip/limit, so the client can tell a complete board from a truncated one. Without it\na truncated board is indistinguishable from a small one — the client sees a plain\narray either way and has nothing to warn the operator with.\n\nArgs:\n    event_id: Event ID to filter incidents (required)\n    status: Optional status filter\n    skip: Pagination offset\n    limit: Max number of results (default 500, max 500)",
+        "description": "List incidents for a specific event, one page of at most 500.\n\nSets `X-Total-Count` to the number of incidents matching the filters before\nskip/limit, so a caller can tell a full list from one page of it: the body is a\nplain array either way.\n\nArgs:\n    event_id: Event ID to filter incidents (required)\n    status: Optional status filter\n    skip: Pagination offset\n    limit: Max number of results (default 500, max 500)",
         "operationId": "list_incidents_api_incidents__get",
         "parameters": [
           {
@@ -3990,6 +3990,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/board": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "List Board Incidents",
+        "description": "Every Einsatz of an Ereignis in one read, the closed ones too: what the board draws.\n\nNo page and no limit. A board has no «next page», so a card that is not in the answer\ncannot be reached. One statement selects the rows: a card that another desk moves\nmeanwhile is neither left out nor returned twice, which pages over `position` could not\npromise. The token wall reads the same way (`api/viewer.py`). `GET /` is the paged list.",
+        "operationId": "list_board_incidents_api_incidents_board_get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentResponse"
+                  },
+                  "title": "Response List Board Incidents Api Incidents Board Get"
                 }
               }
             }

@@ -211,7 +211,7 @@ function DisplayChrome({
   return (
     // `h-full`, NOT `h-dvh`. This mounts inside `AppShell`'s <main>, which is a
     // flex child of an `h-dvh` column that the banners above it have already
-    // taken a slice out of (DemoBanner, StaleDataBanner, IncidentTruncation…).
+    // taken a slice out of (DemoBanner, StaleDataBanner, …).
     // Asking for the full viewport height there pushed the whole display chrome
     // down by exactly the banner height — with a 37px banner the board's bottom
     // landed at 1117 against a 1080 viewport. The banner that matters most is

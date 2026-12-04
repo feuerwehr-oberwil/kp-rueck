@@ -3,6 +3,9 @@ import { act, renderHook } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({ getWeather: vi.fn() }))
 vi.mock('@/lib/api-client', () => ({ apiClient: { getWeather: mocks.getWeather } }))
+// A demo tab that was hidden for ten minutes lets go of the server (lib/tab-release.ts).
+const tab = vi.hoisted(() => ({ released: false }))
+vi.mock('@/lib/tab-release', () => ({ useTabReleased: () => tab.released }))
 
 import { queryWrapper } from '@/test-utils/query-wrapper'
 import { useWeather } from './use-weather'
@@ -12,6 +15,7 @@ const DEVICE_NOW = Date.parse('2026-10-08T17:20:00Z')
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   vi.setSystemTime(DEVICE_NOW)
+  tab.released = false
   mocks.getWeather.mockReset()
 })
 afterEach(() => vi.useRealTimers())
@@ -52,5 +56,16 @@ describe('useWeather', () => {
     await act(async () => { vi.advanceTimersByTime(60_000) })
     await flush()
     expect(mocks.getWeather).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops polling in a released tab', async () => {
+    mocks.getWeather.mockResolvedValue({ enabled: true, generated_at: '2026-10-08T17:20:00Z', radar: null, warnings: null })
+    const { rerender } = renderHook(() => useWeather(), { wrapper: queryWrapper() })
+    await flush()
+    tab.released = true
+    rerender() // the real store renders its readers again
+    await act(async () => { vi.advanceTimersByTime(5 * 60_000) })
+    await flush()
+    expect(mocks.getWeather).toHaveBeenCalledTimes(1)
   })
 })

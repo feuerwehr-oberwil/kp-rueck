@@ -88,7 +88,7 @@ vi.mock("sonner", () => ({ toast: toastMock }))
 
 const api = vi.hoisted(() => ({
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllSettings: vi.fn(),
   getVehicles: vi.fn(),
   getEventRestliste: vi.fn(),
@@ -125,9 +125,7 @@ beforeEach(() => {
   ws.reset()
   serverIncidents = [incident("1", { description: "Keller unter Wasser" })]
   patches = []
-  api.getIncidentsWithTotal
-    .mockReset()
-    .mockImplementation(async () => ({ incidents: serverIncidents, total: serverIncidents.length }))
+  api.getBoardIncidents.mockReset().mockImplementation(async () => serverIncidents)
   api.getSyncVersion.mockReset().mockResolvedValue({ version: "v1" })
   api.getAllSettings.mockReset().mockResolvedValue({ home_city: "" })
   api.getVehicles.mockReset().mockResolvedValue([])
@@ -235,10 +233,10 @@ describe("text field save state", () => {
 
     // Somebody else's change arrives; the board reloads.
     serverIncidents = [incident("1", { description: "Keller unter Wasser (Nachtrag KP)" })]
-    const loadsBefore = api.getIncidentsWithTotal.mock.calls.length
+    const loadsBefore = api.getBoardIncidents.mock.calls.length
     await pass(MUTATION_COOLDOWN_GRACE_MS) // past the failed write's cooldown
     act(() => ws.emit("incident_update"))
-    await waitFor(() => expect(api.getIncidentsWithTotal.mock.calls.length).toBeGreaterThan(loadsBefore))
+    await waitFor(() => expect(api.getBoardIncidents.mock.calls.length).toBeGreaterThan(loadsBefore))
     await waitFor(() => expect(result.current.operations[0].notes).toBe("Keller unter Wasser (Nachtrag KP)"))
 
     // The board shows the server; the draft is still held for the field.

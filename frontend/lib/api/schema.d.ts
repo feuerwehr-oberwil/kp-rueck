@@ -1565,12 +1565,11 @@ export interface paths {
         };
         /**
          * List Incidents
-         * @description List incidents for a specific event.
+         * @description List incidents for a specific event, one page of at most 500.
          *
          *     Sets `X-Total-Count` to the number of incidents matching the filters before
-         *     skip/limit, so the client can tell a complete board from a truncated one. Without it
-         *     a truncated board is indistinguishable from a small one — the client sees a plain
-         *     array either way and has nothing to warn the operator with.
+         *     skip/limit, so a caller can tell a full list from one page of it: the body is a
+         *     plain array either way.
          *
          *     Args:
          *         event_id: Event ID to filter incidents (required)
@@ -1588,6 +1587,31 @@ export interface paths {
          *     Triggers immediate sync (event-based) after creation.
          */
         post: operations["create_incident_api_incidents__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/incidents/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Board Incidents
+         * @description Every Einsatz of an Ereignis in one read, the closed ones too: what the board draws.
+         *
+         *     No page and no limit. A board has no «next page», so a card that is not in the answer
+         *     cannot be reached. One statement selects the rows: a card that another desk moves
+         *     meanwhile is neither left out nor returned twice, which pages over `position` could not
+         *     promise. The token wall reads the same way (`api/viewer.py`). `GET /` is the paged list.
+         */
+        get: operations["list_board_incidents_api_incidents_board_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16274,6 +16298,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_board_incidents_api_incidents_board_get: {
+        parameters: {
+            query: {
+                event_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentResponse"][];
                 };
             };
             /** @description Validation Error */

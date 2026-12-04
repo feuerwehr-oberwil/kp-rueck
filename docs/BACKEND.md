@@ -54,7 +54,8 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
 answers **307** to `/api/personnel/`. A redirected POST does not carry its body, so a scripted
 write silently does nothing and looks like a success. Write the slash:
 
-Incidents: `/api/incidents/` (GET, POST, PUT, DELETE)
+Incidents: `/api/incidents/` (GET, POST, PUT, DELETE) – the GET is a paged list of at most 500;
+the board reads the whole Ereignis in one answer from `/api/incidents/board`
 Personnel: `/api/personnel/` (GET, POST, PUT)
 Vehicles: `/api/vehicles/` (GET, POST, PUT)
 Materials: `/api/materials/` (GET, POST, PUT)

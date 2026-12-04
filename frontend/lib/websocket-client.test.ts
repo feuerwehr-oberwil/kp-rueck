@@ -5,6 +5,8 @@ type Handler = (...args: unknown[]) => void
 const handlers = new Map<string, Handler[]>()
 const fakeSocket = {
   connected: false,
+  /** socket.io's «still connecting or reconnecting by itself». */
+  active: true,
   on: vi.fn((event: string, cb: Handler) => {
     if (!handlers.has(event)) handlers.set(event, [])
     handlers.get(event)!.push(cb)
@@ -45,6 +47,8 @@ describe('wsClient reconnect behaviour', () => {
     vi.useFakeTimers()
     handlers.clear()
     fakeSocket.connected = false
+    fakeSocket.active = true
+    vi.mocked(io).mockClear()
     fakeSocket.on.mockClear()
     fakeSocket.emit.mockClear()
     fakeSocket.disconnect.mockClear()
@@ -130,6 +134,37 @@ describe('wsClient reconnect behaviour', () => {
     // Still exactly one consumer, so a single disconnect must close it.
     wsClient.disconnect()
     expect(wsClient.getStatus()).toBe('disconnected')
+  })
+
+  it('a tab wake dials a dead socket again and registers no consumer', () => {
+    // The board called connect() on every wake: each one a consumer nobody released, so the
+    // last disconnect() no longer closed the socket.
+    wsClient.connect() // the board
+    fakeSocket.connected = true
+    fire('connect')
+
+    wsClient.ensureConnected() // alive: nothing to do
+    expect(io).toHaveBeenCalledTimes(1)
+
+    // The server was away for too long and socket.io gave up. Its socket still reads
+    // «active»: only the status says that nothing dials any more.
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fakeSocket.connected = false
+    for (let attempt = 0; attempt < 10; attempt++) fire('connect_error', new Error('offline'))
+    expect(wsClient.getStatus()).toBe('error')
+    wsClient.ensureConnected()
+    expect(io).toHaveBeenCalledTimes(2)
+    wsClient.ensureConnected() // a second wake while the new socket dials
+    expect(io).toHaveBeenCalledTimes(2)
+
+    // Still exactly one consumer, so a single disconnect must close it.
+    wsClient.disconnect()
+    expect(wsClient.getStatus()).toBe('disconnected')
+  })
+
+  it('a wake opens no socket that nobody holds', () => {
+    wsClient.ensureConnected()
+    expect(io).not.toHaveBeenCalled()
   })
 
   it('fetches a fresh ws token per connection attempt and passes it in the auth payload', async () => {

@@ -94,6 +94,37 @@ async def test_list_incidents_viewer_can_read(viewer_client: AsyncClient, test_e
     assert len(response.json()) == 1
 
 
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_board_read_has_every_incident_past_the_list_page(
+    viewer_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """504 Einsätze, the `large` storm preset (docs/FAT_EVENT_PERF.md): the board's read returns
+    each one once, the closed ones too. The list route beside it keeps its page of 500."""
+    db_session.add_all(
+        Incident(
+            event_id=test_event.id,
+            title=f"Einsatz {number}",
+            type="elementarereignis",
+            priority="medium",
+            status="complete" if number % 2 else "incoming",
+            position=number,
+        )
+        for number in range(504)
+    )
+    await db_session.commit()
+
+    board = await viewer_client.get(f"/api/incidents/board?event_id={test_event.id}")
+    assert board.status_code == 200
+    cards = board.json()
+    assert len(cards) == len({card["id"] for card in cards}) == 504
+    assert sum(card["status"] == "complete" for card in cards) == 252
+
+    page = await viewer_client.get(f"/api/incidents/?event_id={test_event.id}")
+    assert len(page.json()) == 500
+    assert page.headers["X-Total-Count"] == "504"
+
+
 # ============================================
 # Get Single Incident Tests
 # ============================================

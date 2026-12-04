@@ -255,12 +255,6 @@ export interface OperationsContextType {
    * the board page must not re-render on every tick to learn a boolean.
    */
   boardNeverLoaded: boolean
-  /**
-   * Total incidents for the selected event, before the server's limit. Null when unknown
-   * (older backend, or header stripped by a proxy) — never treat null as zero. Compare
-   * against `operations.length` to tell whether the board is showing everything.
-   */
-  incidentTotal: number | null
   formatLocation: (fullAddress: string) => string
   /** Resolves true once the board is the server's, false when the load failed. */
   refreshOperations: () => Promise<boolean>

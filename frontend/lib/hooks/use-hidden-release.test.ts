@@ -21,27 +21,24 @@ afterEach(() => {
 })
 
 describe('useHiddenRelease', () => {
-  it('releases after the hidden time and calls back once the tab returns', () => {
+  it('releases once the tab has been hidden for the whole time', () => {
     const release = vi.fn()
-    const onReturn = vi.fn()
-    renderHook(() => useHiddenRelease({ enabled: true, afterMs: 600_000, release, onReturn }))
+    renderHook(() => useHiddenRelease({ enabled: true, afterMs: 600_000, release }))
 
     show('hidden')
     act(() => { vi.advanceTimersByTime(540_000) })
     show('visible')
-    expect(release).not.toHaveBeenCalled() // a short look away changes nothing
-    expect(onReturn).not.toHaveBeenCalled()
-
     show('hidden')
-    act(() => { vi.advanceTimersByTime(600_000) })
+    act(() => { vi.advanceTimersByTime(540_000) })
+    expect(release).not.toHaveBeenCalled() // two short looks away do not add up
+
+    act(() => { vi.advanceTimersByTime(60_000) })
     expect(release).toHaveBeenCalledOnce()
-    show('visible')
-    expect(onReturn).toHaveBeenCalledOnce()
   })
 
   it('does nothing while disabled', () => {
     const release = vi.fn()
-    renderHook(() => useHiddenRelease({ enabled: false, afterMs: 1000, release, onReturn: vi.fn() }))
+    renderHook(() => useHiddenRelease({ enabled: false, afterMs: 1000, release }))
     show('hidden')
     act(() => { vi.advanceTimersByTime(5000) })
     expect(release).not.toHaveBeenCalled()

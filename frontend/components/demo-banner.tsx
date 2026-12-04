@@ -7,7 +7,7 @@ import { apiClient } from '@/lib/api-client'
 import type { ApiDemoOn } from '@/lib/api/types'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useHiddenRelease } from '@/lib/hooks/use-hidden-release'
-import { wsClient } from '@/lib/websocket-client'
+import { releaseTab, reloadWhenSeen } from '@/lib/tab-release'
 import { Button } from '@/components/ui/button'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import {
@@ -23,9 +23,9 @@ import { Check, Info, Users } from 'lucide-react'
 const DEMO_WELCOME_KEY = 'kp-rueck.demo-welcome.v1'
 const WELCOME_EXCLUDED_ROUTES = ['/login', '/auth', '/reko', '/alarm', '/check-in', '/feld']
 // The demo sleeps when nobody uses it (Railway Serverless, backend/app/demo_activity.py). A
-// hidden tab's socket would keep it awake as long as the browser keeps the tab, so after this
-// long hidden the tab lets go of it. Back in front it reloads: the demo may have slept since,
-// and every wake resets it.
+// hidden tab's socket and polls would keep it awake as long as the browser keeps the tab, so
+// after this long hidden the tab lets go of the server (lib/tab-release.ts). Back in front it
+// loads the page again: the demo may have slept since, and every wake resets it.
 const DEMO_HIDDEN_RELEASE_MS = 10 * 60_000
 
 
@@ -49,7 +49,9 @@ export function DemoBanner() {
     }
   }, [])
 
-  // Initial fetch + periodic refresh, but only while the tab is actually being looked at.
+  // The status once at load, whatever the tab's state: a tab that was loaded in the background
+  // must still learn that it is a demo, or it would hold its socket for good (`useHiddenRelease`
+  // below is off until then). The periodic refresh runs only while the tab is being looked at.
   // A demo tab left open in the background used to poll every 30s indefinitely, which was
   // enough traffic on its own to stop the demo backend and its database from ever going to
   // sleep. On returning to the tab we fetch immediately, so the countdown is never stale.
@@ -73,7 +75,8 @@ export function DemoBanner() {
       }
     }
 
-    onVisibilityChange()
+    void fetchStatus()
+    if (document.visibilityState === 'visible') start()
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -81,14 +84,11 @@ export function DemoBanner() {
     }
   }, [fetchStatus])
 
-  useHiddenRelease({
-    enabled: demoStatus !== null,
-    afterMs: DEMO_HIDDEN_RELEASE_MS,
-    release: () => wsClient.forceDisconnect(),
-    onReturn: () => window.location.reload(),
-  })
+  useHiddenRelease({ enabled: demoStatus !== null, afterMs: DEMO_HIDDEN_RELEASE_MS, release: releaseTab })
 
-  // Client-side countdown
+  // Client-side countdown. At the reset time the page loads the new demo – where somebody
+  // looks at it (`reloadWhenSeen`): a hidden tab lets go instead, and loads the new demo the
+  // moment it is in front.
   useEffect(() => {
     if (!demoStatus) return
 
@@ -97,7 +97,7 @@ export function DemoBanner() {
         if (intervalRef.current) clearInterval(intervalRef.current)
         secondsLeftRef.current = 0
         setShowResetOverlay(true)
-        reloadTimeoutRef.current = setTimeout(() => window.location.reload(), 5000)
+        reloadTimeoutRef.current = setTimeout(reloadWhenSeen, 5000)
         return
       }
       secondsLeftRef.current -= 1

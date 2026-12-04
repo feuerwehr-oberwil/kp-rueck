@@ -87,7 +87,7 @@ vi.mock("sonner", () => ({ toast: toastMock }))
 
 const api = vi.hoisted(() => ({
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllSettings: vi.fn(),
   getVehicles: vi.fn(),
   getEventRestliste: vi.fn(),
@@ -123,9 +123,7 @@ beforeEach(() => {
   ws.reset()
   serverIncidents = [incident("1", { status: "reko_done" })]
   patches = []
-  api.getIncidentsWithTotal
-    .mockReset()
-    .mockImplementation(async () => ({ incidents: serverIncidents, total: serverIncidents.length }))
+  api.getBoardIncidents.mockReset().mockImplementation(async () => serverIncidents)
   api.getSyncVersion.mockReset().mockResolvedValue({ version: "v1" })
   api.getAllSettings.mockReset().mockResolvedValue({ home_city: "" })
   api.getVehicles.mockReset().mockResolvedValue([])
