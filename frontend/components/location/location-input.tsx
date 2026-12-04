@@ -120,8 +120,8 @@ export function LocationInput({
   const [addressSearchOpen, setAddressSearchOpen] = useState(false)
   const [addressSearchQuery, setAddressSearchQuery] = useState("")
   const [addressResults, setAddressResults] = useState<SearchResult[]>([])
-  // The text `addressResults` answers: until the search effect runs, a keystroke's render still
-  // holds the hits of the text before it.
+  // The text `addressResults` answers, null while unknown (searching, failed): until the search
+  // effect runs, a keystroke's render still holds the hits of the text before it.
   const [resultsQuery, setResultsQuery] = useState<string | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   // The last lookup failed (refused, unavailable): say so – «Keine Adressen gefunden.» there
@@ -238,6 +238,7 @@ export function LocationInput({
     if (!editing || disabled || addressSearchQuery.trim().length < 3) {
       setIsSearching(false)
       setAddressResults([])
+      setResultsQuery(null)
       setActiveIndex(-1)
       return
     }
@@ -245,6 +246,7 @@ export function LocationInput({
     const controller = new AbortController()
     setIsSearching(true)
     setAddressResults([])
+    setResultsQuery(null)
     setActiveIndex(-1)
     searchTimeoutRef.current = setTimeout(() => {
       // Never rejects: a failed search is `null`.
@@ -254,7 +256,7 @@ export function LocationInput({
       }).then((results) => {
         if (controller.signal.aborted) return
         setAddressResults(results ?? [])
-        setResultsQuery(addressSearchQuery)
+        setResultsQuery(results === null ? null : addressSearchQuery)
         // While the search ran the freetext row was the only row: a highlight is on it, and
         // stays on it – its index is now one past the hits.
         setActiveIndex((current) => (current < 0 ? -1 : (results ?? []).length))
@@ -314,7 +316,8 @@ export function LocationInput({
     const text = value.trim()
     if (!text) return
     lookupRef.current?.abort()
-    setUnpinnedText(null)
+    // The same text again (a second Enter) stays what it was while its lookup runs.
+    if (text !== unpinnedText) setUnpinnedText(null)
     const keepsPin = pinOutlives(text)
     if (!keepsPin && latitude !== null && longitude !== null) onCoordinatesChange(null, null)
     onAddressChange(text)
@@ -326,10 +329,10 @@ export function LocationInput({
       setUnpinnedText(text)
       return
     }
-    // Hits that answer this very text: their exact hit pins now, and without one there is none.
-    // Only text taken before the search answered has to ask – and that answer is lost when
-    // «Weiter» unmounts the field first.
-    const answered = resultsQuery === value && addressResults.length > 0 ? addressResults : null
+    // Hits that answer this very text – none is an answer too: their exact hit pins now, and
+    // without one there is none. Only text taken before the search answered (or after it failed)
+    // has to ask – and that answer is lost when «Weiter» unmounts the field first.
+    const answered = resultsQuery === value ? addressResults : null
     const exact = answered?.find((hit) => hit.exact)
     if (exact) onCoordinatesChange(exact.lat, exact.lon)
     else if (answered) setUnpinnedText(text)

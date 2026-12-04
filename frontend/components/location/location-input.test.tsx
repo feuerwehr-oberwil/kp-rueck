@@ -453,6 +453,25 @@ describe("LocationInput: typed text nobody picked", () => {
     expect(screen.queryByText(hint)).not.toBeInTheDocument()
   })
 
+  it("says it at once after «keine Adressen gefunden», and keeps it through a second Enter", async () => {
+    geocodeAddress.mockImplementation(() => new Promise(() => {}))
+    const user = userEvent.setup()
+    renderWithIntl(<Form said={{ address: [], coords: [] }} />)
+    const hint = "Freitext – keine Koordinaten, Pin auf der Karte setzen"
+
+    await user.type(screen.getByRole("combobox"), "Hinter dem Schulhaus")
+    await waitFor(() => expect(searchAddress).toHaveBeenCalledWith("Hinter dem Schulhaus", expect.anything()))
+    await screen.findByText(/keine Adresse/i)
+    await user.keyboard("{Enter}")
+    expect(geocodeAddress).not.toHaveBeenCalled()
+    expect(screen.getByText(hint)).toBeInTheDocument()
+
+    // Enter again on the same text: its lookup never answers here, and the hint stays.
+    await user.keyboard("{Enter}")
+    await waitFor(() => expect(geocodeAddress).toHaveBeenCalled())
+    expect(screen.getByText(hint)).toBeInTheDocument()
+  })
+
   // /alarm and /feld: «Weiter» unmounts the field, and a lookup still on its way is lost.
   it("pins the exact hit of the list at once – nothing to wait for before «Weiter»", async () => {
     searchAddress.mockResolvedValue([oberwil, allschwil])
