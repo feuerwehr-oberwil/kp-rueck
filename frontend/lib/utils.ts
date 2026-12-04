@@ -187,10 +187,11 @@ const STREET_WITH_NUMBER_RE = /^.*[^\s\d]\s+\d{1,3}[A-Za-z]?(?:\s*[-/]\s*\d{1,3}
 /**
  * «Langegasse 105 4104 Oberwil BL» – a swisstopo search hit as the rows hold it that were
  * picked before the search wrote the comma: street, postcode and town in ONE component. Read
- * as two only when what stands before the postcode is a street with its house number, so free
+ * as two only when what stands before the postcode is a street with its house number – or a
+ * street the provider marked as having none («Hauptstrasse # 4104 Oberwil BL») – so free
  * text that merely contains a four-digit number («Halle 4000 Stück») stays one component.
  */
-const UNSEPARATED_RE = /^(.+?)\s+(\d{4}\s+[^\d,]+)$/
+const UNSEPARATED_RE = /^(.+?)(\s+#)?\s+(\d{4}\s+[^\d,]+)$/
 
 /** A component that is nothing but a canton abbreviation ("Oberwil, BL"). */
 function isCantonAbbrev(part: string): boolean {
@@ -266,7 +267,9 @@ function addressComponents(fullAddress: string): string[] {
   return fullAddress.split(',').flatMap((raw) => {
     const part = raw.trim()
     const unseparated = UNSEPARATED_RE.exec(part)
-    if (unseparated && STREET_WITH_NUMBER_RE.test(unseparated[1])) return [unseparated[1], unseparated[2].trim()]
+    if (unseparated && (unseparated[2] || STREET_WITH_NUMBER_RE.test(unseparated[1]))) {
+      return [unseparated[1], unseparated[3].trim()]
+    }
     return part ? [part] : []
   })
 }
@@ -286,7 +289,8 @@ function renderStreetFirst(kept: string[], streetIdx: number): string {
  *   picked hit: the provider's own parts (swisstopo's label, Nominatim's structured
  *   `address` object), street first, a comma, postcode and town.
  * - `"Langegasse 105 4104 Oberwil BL"` — a swisstopo hit picked before the search
- *   wrote that comma. Read as the shape above (`UNSEPARATED_RE`).
+ *   wrote that comma; `"Hauptstrasse # 4104 Oberwil BL"` when the hit was the street
+ *   without a house number. Read as the shape above (`UNSEPARATED_RE`).
  * - `"12, Bahnhofstrasse, Pratteln, Bezirk Liestal, Basel-Landschaft, 4133,
  *   Schweiz/Suisse/Svizzera/Svizra"` — a raw Nominatim `display_name`, i.e.
  *   house number FIRST, pasted by an operator or held by an older row.

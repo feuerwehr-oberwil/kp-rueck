@@ -346,6 +346,20 @@
       "expected": "Mühlemattstrasse 30a, 4410 Liestal"
     },
     {
+      "name": "swisstopo_unseparated_street_only_home",
+      "why": "The older label of a street without a house number: swisstopo marks it with «#». The mark is the provider's, not part of the address.",
+      "address": "Hauptstrasse # 4104 Oberwil BL",
+      "home_city": "Oberwil, BL",
+      "expected": "Hauptstrasse"
+    },
+    {
+      "name": "swisstopo_unseparated_street_only_other_town",
+      "why": "The same in another town: the mark goes, the town stays.",
+      "address": "Wetterchrüzstrasse # 4410 Liestal",
+      "home_city": "Oberwil, BL",
+      "expected": "Wetterchrüzstrasse, 4410 Liestal"
+    },
+    {
       "name": "free_text_with_a_four_digit_number",
       "why": "Only a street WITH its house number in front of the postcode is read as an unseparated label. Free text that merely holds a four-digit number is one component and stays as typed.",
       "address": "Lagerhalle 4104 Oberwil",
