@@ -535,6 +535,17 @@ async def test_text_the_station_box_does_not_hold_is_searched_wide(recorded_sear
     assert not any(hit["outside_area"] for hit in hits)
 
 
+async def test_the_hits_of_the_box_stand_when_the_wide_search_fails(recorded_search):
+    """The wide call is the second provider request of one search: when it is refused or fails,
+    the operator still gets what the box holds – and none of that is pinned unasked."""
+    local = RECORDED["Hauptstrase 4"]["local"]
+    hits, calls = await recorded_search(
+        "Hauptstrase 4", {"local": local, "broad": geocoding.GeocodingUnavailableError()}
+    )
+    assert calls == ["local", "broad"]
+    assert len(hits) == len(local) and not any(hit["exact"] for hit in hits)
+
+
 @pytest.mark.parametrize(
     ("typed", "stored"),
     [

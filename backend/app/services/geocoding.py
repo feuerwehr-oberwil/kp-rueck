@@ -315,9 +315,9 @@ class Geocoder:
             # SearchServer ranks nationwide and its bbox is a HARD filter, unlike Nominatim's
             # viewbox bias: «Bahnhofstrasse 22» broad gives ten hits in GR and VS, none near the
             # station. So ask inside the station's box first. Go broad as well when no hit there
-            # holds every typed word: the text names something the box does not have – another
-            # town or postcode («Bahnhofstrasse 1 Zürich» is not Oberwil's Bahnhofstrasse), a
-            # Nachbarhilfe address, a place further away.
+            # is the typed address or holds every typed word: the text names something the box
+            # does not have – another town or postcode («Bahnhofstrasse 1 Zürich» is not Oberwil's
+            # Bahnhofstrasse), a Nachbarhilfe address, a place further away.
             parameters = {
                 "searchText": query.q,
                 "type": "locations",
@@ -333,10 +333,16 @@ class Geocoder:
                 local = {**parameters, "sr": "2056", "bbox": bbox}
                 hits = _swiss_hits(await self._lookup(db, SWISS_BASE + "/SearchServer", local))
             typed = _words(query.q)
-            if not any(_covers(typed, hit) for hit in hits):
-                hits += _swiss_hits(
-                    await self._lookup(db, SWISS_BASE + "/SearchServer", parameters, wait_for_slot=bbox is not None)
-                )
+            if not any(_names(typed, hit) or _covers(typed, hit) for hit in hits):
+                try:
+                    hits += _swiss_hits(
+                        await self._lookup(db, SWISS_BASE + "/SearchServer", parameters, wait_for_slot=bbox is not None)
+                    )
+                except (GeocodingBusyError, GeocodingUnavailableError):
+                    # The box's own hits stand without the wide ones; none of them is the typed
+                    # address, so nothing is pinned unasked.
+                    if not hits:
+                        raise
             return _suggestions(query.q, hits, home_city, station_box, "swisstopo", "© Data: swisstopo")
         base = settings.geocoding_nominatim_url
         if not base:
