@@ -9,6 +9,9 @@
  * badge of their current route. Incidents already in the target route are shown
  * pre-selected; unchecking one detaches it from the route on confirm.
  *
+ * The Liste view puts what lies nearest to the route's last stop first and says the
+ * straight-line distance on each row (`listRows`).
+ *
  * The Karte view works like the Routen-Editor's map (the shared rule in
  * `components/map/route-stop-pick.tsx`): the route's stops are numbered with the
  * route line, a grey (free) pin clicked becomes the next number, another Auftrag's
@@ -34,12 +37,12 @@ import { SurfaceStep, useOpenSurface } from "@/components/ui/surface-step"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { cn, formatLocationForDisplay, getGlobalHomeCity } from "@/lib/utils"
-import { getIncidentTypeLabel } from "@/lib/incident-types"
+import { getIncidentLocationLabel, getIncidentTypeLabel } from "@/lib/incident-types"
 import { BaseMap } from "@/components/map/base-map"
 import { GroupRoutes } from "@/components/map/group-routes"
 import { RouteContextPin, stopSequence } from "@/components/map/route-stop-pick"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { isLocated } from "@/lib/utils/route-geo"
+import { formatDistance, haversineKm, isLocated } from "@/lib/utils/route-geo"
 import { DEFAULT_CENTER_LATLNG, fitTo, type LatLngPoint } from "@/lib/map-view"
 import { MAP_NONE } from "@/lib/map-colors"
 import { colorAccent } from "@/lib/kanban-utils"
@@ -187,6 +190,32 @@ export function IncidentPickerDialog({
 
   const operationsById = useMemo(() => new Map(operations.map((op) => [op.id, op] as const)), [operations])
   const targetGroup = targetGroupId ? groupById.get(targetGroupId) : undefined
+
+  // The end of the route as the board has it – not as the ticks would make it, so the list
+  // below does not re-sort under the pointer while the operator picks.
+  const lastStop = useMemo(
+    () => (targetGroup?.stopIds ?? []).map((id) => operationsById.get(id)).filter(isLocated).at(-1),
+    [targetGroup, operationsById],
+  )
+
+  /**
+   * The list's rows. With a located last stop: the candidates nearest to it first, each with
+   * its straight-line distance; then the candidates without coordinates; then the route's own
+   * stops – no candidates, they stay to be unticked. Without one: the board's order.
+   */
+  const listRows = useMemo(() => {
+    const rows = candidates.map((op) => ({
+      op,
+      distanceM:
+        lastStop && isLocated(op) && !memberIds.has(op.id)
+          ? haversineKm(lastStop.coordinates, op.coordinates) * 1000
+          : null,
+    }))
+    if (!lastStop) return rows
+    const section = (row: (typeof rows)[number]) => (memberIds.has(row.op.id) ? 2 : row.distanceM === null ? 1 : 0)
+    // `sort` is stable: within a section, rows without a distance keep the board's order.
+    return rows.sort((a, b) => section(a) - section(b) || (a.distanceM ?? 0) - (b.distanceM ?? 0))
+  }, [candidates, lastStop, memberIds])
 
   /** The other Auftrag an incident is on, if any (the target route is not «other»). */
   const otherRouteOf = useCallback(
@@ -388,6 +417,9 @@ export function IncidentPickerDialog({
   // In a step the body fills the surface; in its own window both views share one fixed
   // height, so toggling Liste ⇄ Karte never resizes it.
   const bodyHeight = surface ? "min-h-0 flex-1" : "h-[440px]"
+  // The Liste view says where its order and distances start.
+  const sortedFrom =
+    view === "list" && lastStop ? t("nearestFirst", { stop: getIncidentLocationLabel(lastStop) }) : null
   const content = (
     <>
     <div className="flex items-center gap-2">
@@ -432,25 +464,29 @@ export function IncidentPickerDialog({
     </div>
 
     {/* What the list is not showing (completed only), and the way to see it.
-        Nothing is dropped silently: the count is the point of the row. */}
-    {(hiddenCount > 0 || showCompleted) && (
+        Nothing is dropped silently: the count is the point of the row. Beside it, what the
+        list's order and its distances are measured from. */}
+    {(hiddenCount > 0 || showCompleted || sortedFrom) && (
       <div className="-mt-1 flex flex-wrap items-center gap-2 text-xs">
         {hiddenCount > 0 && (
           <span className="text-muted-foreground">{t("hiddenCount", { count: hiddenCount })}</span>
         )}
-        <button
-          type="button"
-          onClick={() => setShowCompleted((v) => !v)}
-          aria-pressed={showCompleted}
-          className={cn(
-            "rounded-full border px-2.5 py-0.5 font-medium transition-colors",
-            showCompleted
-              ? "border-sel-edge bg-sel-wash text-sel-foreground"
-              : "border-border text-muted-foreground hover:bg-muted",
-          )}
-        >
-          {t("showCompleted")}
-        </button>
+        {(hiddenCount > 0 || showCompleted) && (
+          <button
+            type="button"
+            onClick={() => setShowCompleted((v) => !v)}
+            aria-pressed={showCompleted}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 font-medium transition-colors",
+              showCompleted
+                ? "border-sel-edge bg-sel-wash text-sel-foreground"
+                : "border-border text-muted-foreground hover:bg-muted",
+            )}
+          >
+            {t("showCompleted")}
+          </button>
+        )}
+        {sortedFrom && <span className="ml-auto min-w-0 truncate text-muted-foreground">{sortedFrom}</span>}
       </div>
     )}
 
@@ -507,13 +543,13 @@ export function IncidentPickerDialog({
       </div>
     ) : (
     <div className={cn("-mx-1 space-y-0.5 overflow-y-auto px-1", bodyHeight)}>
-      {candidates.length === 0 ? (
+      {listRows.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-10 text-center">
           <RouteIcon className="mb-2 h-8 w-8 text-muted-foreground/40" />
           <p className="text-sm text-muted-foreground">{t("empty")}</p>
         </div>
       ) : (
-        candidates.map((op) => {
+        listRows.map(({ op, distanceM }) => {
           const otherGroup = op.groupId && op.groupId !== targetGroupId ? groupById.get(op.groupId) : undefined
           const isChecked = selected.has(op.id)
           const label = (op.locationDisplay ?? formatLocationForDisplay(op.location, getGlobalHomeCity())) || getIncidentTypeLabel(op.incidentType)
@@ -548,6 +584,11 @@ export function IncidentPickerDialog({
                   {getIncidentTypeLabel(op.incidentType)} · {tColumn(op.status)}
                 </p>
               </div>
+              {distanceM !== null && (
+                <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                  ≈ {formatDistance(distanceM)}
+                </span>
+              )}
             </label>
           )
         })
