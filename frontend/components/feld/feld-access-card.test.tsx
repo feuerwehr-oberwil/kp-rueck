@@ -66,7 +66,8 @@ describe('FeldAccessCard', () => {
   it('shows a six-digit code as two groups of three, and four digits from before as they are', async () => {
     getFeldAccess.mockResolvedValue({ code: '482913', device_count: 0 })
     const six = renderWithIntl(<FeldAccessCard eventId="event-6" />)
-    expect(await screen.findByText('482 913')).toBeInTheDocument()
+    expect(await screen.findByText('482')).toBeInTheDocument()
+    expect(screen.getByText('913')).toBeInTheDocument()
     six.unmount()
 
     getFeldAccess.mockResolvedValue({ code: '0471', device_count: 0 })

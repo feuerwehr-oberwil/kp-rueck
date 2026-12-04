@@ -93,7 +93,7 @@ describe('DemoBanner', () => {
 
     const dialog = await screen.findByRole('dialog', { name: /Deine eigene Demo-Lage/ })
     expect(dialog).toHaveTextContent('Andere Besucher sehen sie nicht.')
-    expect(dialog).toHaveTextContent('um 00:00 Uhr, solange ein Board offen ist')
+    expect(dialog).toHaveTextContent('um 00:00 Uhr (Schweizer Zeit), solange ein Board offen ist')
     expect(screen.getByRole('link', { name: /Übung durchspielen/ })).toHaveAttribute('href', '/training')
     expect(screen.getByRole('link', { name: /Wandanzeige öffnen/ })).toHaveAttribute('href', '/display')
     expect(screen.getByRole('link', { name: /selbst betreiben/ })).toHaveAttribute('href', 'https://kp-rueck.ch/#betrieb')
@@ -102,6 +102,18 @@ describe('DemoBanner', () => {
     expect(opened).toHaveBeenCalledOnce()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     window.removeEventListener('kp:open-links', opened)
+  })
+
+  // The shell stays mounted: Back to the login must not carry the open welcome along.
+  it('closes the welcome when the visitor leaves the board', async () => {
+    mocks.pathname = '/'
+    mocks.isAuthenticated = true
+    const view = renderWithIntl(<DemoBanner />)
+    await screen.findByRole('dialog')
+
+    mocks.pathname = '/login'
+    view.rerender(<DemoBanner />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   // Nothing opens over the wall: a Betrachter lands there, and the ways in are a Bearbeiter's.

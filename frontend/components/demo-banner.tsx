@@ -167,7 +167,12 @@ export function DemoBanner() {
         {t('ribbon')}
       </div>
 
-      <Dialog open={showWelcome} onOpenChange={(open) => { if (!open) closeWelcome() }}>
+      {/* Open only where it was asked for: the shell stays mounted, so Back to the login or a
+          logout must not carry it along. */}
+      <Dialog
+        open={showWelcome && isAuthenticated && isEditor && pathname === '/'}
+        onOpenChange={(open) => { if (!open) closeWelcome() }}
+      >
         {/* The one dialog that leaves the overlay rung: it explains the ribbon above, so it
             has to cover it. Content AND overlay, or the ribbon shows through the scrim. */}
         <DialogContent

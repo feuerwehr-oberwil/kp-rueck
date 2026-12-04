@@ -124,7 +124,7 @@
       "welcome": {
         "title": "Ta propre situation de démo",
         "own": "Tu travailles dans ta propre situation avec des données inventées. Les autres visiteurs ne la voient pas.",
-        "reset": "La démo redémarre à neuf quand personne ne l’utilise, et à 00h00 tant qu’un tableau est ouvert. Tes modifications sont alors perdues.",
+        "reset": "La démo redémarre à neuf quand personne ne l’utilise pendant un moment, et à 00h00 (heure suisse) tant qu’un tableau est ouvert. Tes modifications sont alors perdues.",
         "tryTitle": "Ça vaut le détour",
         "feldTitle": "Ouvrir la vue terrain sur le téléphone",
         "feldHint": "Scanner le QR dans « Liens & QR » et saisir le code terrain",

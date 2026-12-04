@@ -45,10 +45,10 @@ interface FeldAccessCardProps {
 /**
  * The code as it is read out across the KP: six digits in two groups of three («482 913»),
  * like the slip prints it and the door's boxes split it. An Ereignis's four digits from before
- * the six-digit codes stay as they are.
+ * the six-digit codes stay one group.
  */
-function formatFeldCode(code: string): string {
-  return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code
+function feldCodeGroups(code: string): string[] {
+  return code.length === 6 ? [code.slice(0, 3), code.slice(3)] : [code]
 }
 
 /**
@@ -190,8 +190,11 @@ export function FeldAccessCard({ eventId, bare = false }: FeldAccessCardProps) {
           title={t('copyCode')}
           className="group flex items-center gap-2 rounded-md text-left"
         >
-          <span className="font-mono text-3xl font-semibold leading-none tracking-[0.28em] tabular-nums">
-            {formatFeldCode(state.code)}
+          {/* The groups as two spans: a space in the mono font, tracked, read as a gap of three. */}
+          <span className="flex gap-[0.4em] font-mono text-3xl font-semibold leading-none tracking-[0.28em] tabular-nums">
+            {feldCodeGroups(state.code).map((group, index) => (
+              <span key={index}>{group}</span>
+            ))}
           </span>
           {copied ? (
             <Check className="size-3.5 shrink-0 text-success" />
