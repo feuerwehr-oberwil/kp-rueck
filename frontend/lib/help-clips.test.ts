@@ -46,6 +46,8 @@ describe('resolveClipsUrl', () => {
 
   it('reads a value that is not an http(s) URL as unset', () => {
     expect(resolveClipsUrl('lernen.example.ch')).toBe(DEFAULT_CLIPS_URL)
+    expect(resolveClipsUrl('javascript:alert(1)')).toBe(DEFAULT_CLIPS_URL)
+    expect(resolveClipsUrl('https://example.ch:99999')).toBe(DEFAULT_CLIPS_URL)
   })
 })
 
@@ -54,6 +56,12 @@ describe('clipSiteHref', () => {
     expect(clipSiteHref(DEFAULT_CLIPS_URL)).toBe('https://lernen.kp-front.ch/?app=rueck')
     expect(clipSiteHref(DEFAULT_CLIPS_URL, 'auftrage-ueberblick')).toBe(
       'https://lernen.kp-front.ch/?app=rueck&clip=auftrage-ueberblick',
+    )
+  })
+
+  it('keeps a station URL\'s own path and query', () => {
+    expect(clipSiteHref('https://clips.example.ch/kp?v=2', 'auftrage-ueberblick')).toBe(
+      'https://clips.example.ch/kp/?v=2&app=rueck&clip=auftrage-ueberblick',
     )
   })
 })

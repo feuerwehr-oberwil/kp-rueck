@@ -23,8 +23,13 @@ export const DEFAULT_CLIPS_URL = 'https://lernen.kp-front.ch'
 export function resolveClipsUrl(raw: string | null | undefined): string | null {
   const value = raw?.trim() ?? ''
   if (value.toLowerCase() === 'off') return null
-  if (!/^https?:\/\/[^\s/]+\S*$/i.test(value)) return DEFAULT_CLIPS_URL
-  return value.replace(/\/+$/, '')
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href.replace(/\/+$/, '')
+  } catch {
+    // not a URL (a typo, a bad port) – reads as unset
+  }
+  return DEFAULT_CLIPS_URL
 }
 
 // Module-level and only written on the client, like the runtime values in lib/env.ts: during
@@ -43,11 +48,14 @@ export function getClipsUrl(): string | null {
   return runtimeClipsUrl
 }
 
-/** The player opens on KP Rück's catalogue – on one clip when `clip` is given. */
+/** The player opens on KP Rück's catalogue – on one clip when `clip` is given. Built on the
+ *  parsed URL, so a station URL with its own path or query keeps it. */
 export function clipSiteHref(base: string, clip?: string): string {
-  const params = new URLSearchParams({ app: 'rueck' })
-  if (clip) params.set('clip', clip)
-  return `${base}/?${params.toString()}`
+  const url = new URL(base)
+  if (!url.pathname.endsWith('/')) url.pathname += '/'
+  url.searchParams.set('app', 'rueck')
+  if (clip) url.searchParams.set('clip', clip)
+  return url.href
 }
 
 /**
@@ -85,6 +93,7 @@ export const HELP_CLIPS: readonly ({ de: string; fr: string } & HelpClip)[] = [
   { de: 'seitenpanel-kanban', fr: 'panneau-latéral-kanban', clip: 'das-board-auswahl', title: 'Auswählen und Details', seconds: 84 },
   { de: 'ereignisse-g-e', fr: 'événements-g-e', clip: 'aufstarten-ereignis', title: 'Das Ereignis', seconds: 74 },
   { de: 'einsatzkarten', fr: 'cartes-dintervention', clip: 'das-board-karte', title: 'Eine Einsatzkarte lesen', seconds: 81 },
+  { de: 'karten-icon', fr: 'icône-de-carte', clip: 'die-lagekarte-vomboard', title: 'Vom Board auf die Karte', seconds: 47 },
   { de: 'prioritäten', fr: 'priorités', clip: 'neuer-einsatz-prioritaet', title: 'Die Priorität ändern', seconds: 58 },
   { de: 'nachbarhilfe', fr: 'entraide', clip: 'reko-und-status-merkmale', title: 'Am Warten, Nachbarhilfe, Zu Fuss', seconds: 132 },
   { de: 'rechtsklick-menü-kontextmenü', fr: 'menu-contextuel-clic-droit', clip: 'zuweisen-dialog', title: 'Zuweisen über das Menü', seconds: 68 },
