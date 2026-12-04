@@ -481,9 +481,11 @@ version does not have. That includes "just to see if it builds".
   sweeps, and the weather, notification, telemetry and demo-position jobs skip their ticks
   (`backend/app/demo_activity.py`, the `demo` column of `backend/app/background/jobs.py`). A
   hidden demo tab drops its socket after 10 minutes. Every boot resets the demo, so each wake is
-  a fresh demo. Visitors come in through `kp-rueck.ch/demo/`, which polls the frontend's
-  `/ready` and opens `/login` once frontend, backend and database answer. Do not point an
-  uptime monitor or `HEALTHCHECK_PING_URL` at the demo: either keeps it awake around the clock.
+  a fresh demo. That reset is the demo's only seed: in `DEMO_MODE`, `backend/start.sh` runs
+  neither the boot seed nor the account script. Visitors come in through `kp-rueck.ch/demo/`,
+  which polls the frontend's `/ready` and opens `/login` once frontend, backend and database
+  answer. Do not point an uptime monitor or `HEALTHCHECK_PING_URL` at the demo: either keeps it
+  awake around the clock.
 
 - **The deploy branch is per environment – but only the dashboard can set it.** Two
   environments of the same project can genuinely watch different branches (verified: staging on

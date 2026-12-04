@@ -150,14 +150,30 @@ snapshot_before_migrate
 echo "Running database migrations..."
 uv run alembic upgrade head
 
-# Seed the database (will skip if already seeded)
-echo "Seeding database..."
-uv run python -m app.seeds
+# The public demo seeds itself: the app's boot reset (app/background/demo_reset.py) truncates
+# every table and seeds anew before the first request is answered. A seed here would be done
+# twice on every wake. It would also defeat the reset's guard: the demo seeder marks the
+# database it runs on as disposable, and the reset truncates a marked database – a station's
+# too, if DEMO_MODE is set there by mistake. The viewer account would be wiped again, and on
+# an empty demo database it would make the reset refuse (it finds a user and no marker).
+# The spellings are the ones the app reads as true (tests/test_startup_demo.py compares them).
+case "$(printf '%s' "${DEMO_MODE:-}" | tr '[:upper:]' '[:lower:]')" in
+    1|on|t|true|y|yes) DEMO=true ;;
+    *) DEMO=false ;;
+esac
 
-# Ensure shared accounts exist even on an already-seeded DB (no-op unless the
-# corresponding env vars are set). Creates/rotates the read-only viewer login.
-echo "Ensuring service accounts..."
-uv run python -m app.ensure_accounts
+if [ "$DEMO" = true ]; then
+    echo "Demo: the boot reset seeds the data - no seed and no service accounts here"
+else
+    # Seed the database (will skip if already seeded)
+    echo "Seeding database..."
+    uv run python -m app.seeds
+
+    # Ensure shared accounts exist even on an already-seeded DB (no-op unless the
+    # corresponding env vars are set). Creates/rotates the read-only viewer login.
+    echo "Ensuring service accounts..."
+    uv run python -m app.ensure_accounts
+fi
 
 # Start the application
 echo "Starting Uvicorn server on 0.0.0.0:${PORT:-8000}..."

@@ -226,6 +226,8 @@ async def start(scheduler: AsyncIOScheduler) -> None:
 
     Runs inside the lifespan, so the boot waits for it: the first request after a wake – the
     wake page's readiness probe – is answered only once the fresh demo is in place.
+    This is the demo's one seed at boot. start.sh runs neither the boot seed nor the account
+    script in demo mode, so the guard in `reset_demo` sees the database as the last boot left it.
     """
     logger.info("Resetting the demo on boot...")
     try:

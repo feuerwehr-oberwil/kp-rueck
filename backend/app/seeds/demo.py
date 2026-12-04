@@ -967,11 +967,13 @@ async def seed_demo_event_content(db: AsyncSession, event: models.Event, *, now:
 async def _ensure_disposable_marker() -> None:
     """Write the "this database is disposable" marker, idempotently.
 
-    The nightly reset refuses to truncate a database that does not carry it
-    (background/demo_reset.assert_disposable_database). Writing it here, OUTSIDE the
-    "already seeded" guard, means an existing demo deployment installs the marker on its
-    next boot instead of needing a hand-run INSERT — and a station that is not in demo
-    mode never gets here at all, because nothing calls the demo seeder.
+    The reset refuses to truncate a database that does not carry it
+    (background/demo_reset.assert_disposable_database), and truncates one that does. The
+    write is OUTSIDE the "already seeded" guard, because a reset truncates `settings` too –
+    so whatever database this seeder runs on is marked, seeded by it or not. That is why
+    start.sh runs no seed on the demo: there the reset checks first and seeds afterwards.
+    A station that is not in demo mode never gets here at all, because nothing calls the
+    demo seeder.
     """
     async with async_session_maker() as db:
         existing = await db.execute(select(models.Setting).where(models.Setting.key == DISPOSABLE_MARKER_KEY))
@@ -986,8 +988,8 @@ async def _ensure_disposable_marker() -> None:
 async def seed_demo_database() -> None:
     """Seed the database with demo data for public demo deployment."""
     # Training controls depend on these global template/location pools. Keep
-    # this outside the "already seeded" guard so existing demo deployments are
-    # repaired on startup as well as after a full demo reset.
+    # this outside the "already seeded" guard so a database that `python -m app.seeds`
+    # finds already seeded is repaired as well as one after a full demo reset.
     await seed_training_data(skip_geocoding=True)
 
     await _ensure_disposable_marker()
