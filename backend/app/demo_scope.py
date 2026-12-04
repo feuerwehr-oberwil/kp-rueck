@@ -12,6 +12,10 @@ hooks on every ORM session then hold the line:
 - Every flush gives a new Ereignis to the login and refuses a row that points into a foreign
   one.
 
+The same flush hook holds the demo's cap of Einsätze per Ereignis (`INCIDENTS_PER_EVENT`), for
+every session: the board, the intake form, /feld and the training generator all write their new
+row through it.
+
 The live updates follow the same line: `demo_owners` tells the WebSocket broadcast which
 logins own the Ereignis a payload is about (`websocket_manager.broadcast_update`).
 
@@ -21,7 +25,7 @@ own capability. A demo-wide count (the sandbox and photo caps) opts out with `UN
 """
 
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -36,6 +40,7 @@ from sqlalchemy.sql.base import ExecutableOption
 from .config import settings
 from .database import Base, async_session_maker
 from .models import Event, Incident, IncidentGroup, Personnel, RekoReport
+from .utils.error_codes import DomainError, ErrorCode
 from .utils.errors import ErrorMessages
 
 #: Where `scope_to_login` keeps the login in `Session.info`.
@@ -47,6 +52,10 @@ UNSCOPED = {"demo_unscoped": True}
 #: How many Ereignisse one demo login may own: its Demo-Lage and a few of «Neues Ereignis».
 #: Archived ones count too – a visitor can archive but not delete.
 EVENTS_PER_LOGIN = 5
+
+#: How many Einsätze one Ereignis of the demo holds (its Demo-Lage starts with about 21).
+#: Every row counts – a merged report is a row too, so «Zusammenführen» cannot write past it.
+INCIDENTS_PER_EVENT = 50
 
 #: The rows everything else belongs to.
 type OwnerModel = type[Event] | type[Incident] | type[IncidentGroup] | type[RekoReport]
@@ -94,7 +103,7 @@ def unscoped(db: AsyncSession) -> Iterator[None]:
 
 
 async def refuse_past_login_cap(db: AsyncSession) -> None:
-    """Before a new Ereignis: 409 when the request's demo login owns `EVENTS_PER_LOGIN`.
+    """Before a new Ereignis: a coded 409 when the request's demo login owns `EVENTS_PER_LOGIN`.
 
     Holds a lock per login until the commit, so two parallel requests cannot both pass.
     Does nothing for a session without a login – outside the demo always.
@@ -105,9 +114,10 @@ async def refuse_past_login_cap(db: AsyncSession) -> None:
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"demo_events:{login}"})
     owned = await db.scalar(select(func.count(Event.id)).where(Event.demo_session == login))
     if (owned or 0) >= EVENTS_PER_LOGIN:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"In der Demo sind höchstens {EVENTS_PER_LOGIN} Ereignisse pro Besuch möglich.",
+        raise DomainError(
+            ErrorCode.DEMO_EVENT_LIMIT,
+            f"In der Demo sind höchstens {EVENTS_PER_LOGIN} Ereignisse pro Besuch möglich.",
+            params={"max": EVENTS_PER_LOGIN},
         )
 
 
@@ -144,8 +154,14 @@ def _scope_statement(state: ORMExecuteState) -> None:
 @event.listens_for(Session, "before_flush")
 def _guard_writes(session: Session, _flush: UOWTransaction, _instances: object) -> None:
     login = session.info.get(LOGIN_KEY)
-    if login is None:
-        return
+    if login is not None:
+        _keep_to_own_events(session, login)
+    if settings.demo_mode:
+        _refuse_past_incident_cap(session)
+
+
+def _keep_to_own_events(session: Session, login: str) -> None:
+    """A new Ereignis becomes the login's; a row that points into a foreign one is not found."""
     for row in session.new:
         if isinstance(row, Event) and row.demo_session is None:
             row.demo_session = login
@@ -162,6 +178,22 @@ def _guard_writes(session: Session, _flush: UOWTransaction, _instances: object) 
                 visible = session.execute(select(owner.id).where(owner.id == target)).first()
             if visible is None:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.NOT_FOUND)
+
+
+def _refuse_past_incident_cap(session: Session) -> None:
+    """403 when the new Einsätze of this flush take their Ereignis past `INCIDENTS_PER_EVENT`."""
+    adding = Counter(row.event_id for row in session.new if isinstance(row, Incident))
+    for event_id, count in adding.items():
+        held = select(func.count(Incident.id)).where(Incident.event_id == event_id).execution_options(**UNSCOPED)
+        with session.no_autoflush:
+            if (session.scalar(held) or 0) + count > INCIDENTS_PER_EVENT:
+                raise DomainError(
+                    ErrorCode.DEMO_INCIDENT_LIMIT,
+                    f"Demo-Modus: Maximale Anzahl Einsätze ({INCIDENTS_PER_EVENT}) erreicht. "
+                    "Die Demo wird regelmässig zurückgesetzt.",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    params={"max": INCIDENTS_PER_EVENT},
+                )
 
 
 #: A payload key ending in one of these names a row of that owner model (`source_incident_id`,

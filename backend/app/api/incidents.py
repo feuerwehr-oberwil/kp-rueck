@@ -28,7 +28,6 @@ from sqlalchemy.sql.selectable import ScalarSelect
 
 from .. import models, schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
-from ..config import settings
 from ..crud import events as events_crud
 from ..crud import feld as feld_crud
 from ..crud import incidents as crud
@@ -370,30 +369,6 @@ async def merge_and_broadcast(
     return schemas.MergeResponse(target=target_response, merged_incident_id=report_id)
 
 
-DEMO_INCIDENT_CAP = 50
-
-
-async def enforce_demo_cap(db: AsyncSession, event_id: uuid.UUID) -> None:
-    """Demo mode: at most 50 incidents per Ereignis (the demo seed makes ~21 per sandbox).
-
-    Counts every row of the Ereignis — a merged report is a row too, so
-    «Zusammenführen» cannot be used to write past the cap.
-    """
-    if not settings.demo_mode:
-        return
-    count_result = await db.execute(
-        select(sa_func.count()).select_from(models.Incident).where(models.Incident.event_id == event_id)
-    )
-    if (count_result.scalar() or 0) >= DEMO_INCIDENT_CAP:
-        raise CodedHTTPException(
-            status.HTTP_403_FORBIDDEN,
-            ErrorCode.DEMO_INCIDENT_LIMIT,
-            f"Demo-Modus: Maximale Anzahl Einsätze ({DEMO_INCIDENT_CAP}) erreicht. "
-            "Die Demo wird regelmässig zurückgesetzt.",
-            params={"max": DEMO_INCIDENT_CAP},
-        )
-
-
 @router.post("/merge-report", response_model=schemas.MergeResponse)
 async def merge_new_report(
     payload: schemas.MergeReportRequest,
@@ -409,7 +384,6 @@ async def merge_new_report(
     because that row is what «Trennen» brings back. Audited on both rows and in
     the target's Verlauf.
     """
-    await enforce_demo_cap(db, payload.incident.event_id)
     target = await lock_incident(db, payload.target_id)
     if target is None or target.deleted_at is not None or target.event_id != payload.incident.event_id:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
@@ -458,10 +432,6 @@ async def create_incident(
     event = await events_crud.get_event_by_id(db, incident.event_id)
     if not event:
         raise CodedHTTPException(status.HTTP_404_NOT_FOUND, ErrorCode.EVENT_NOT_FOUND, ErrorMessages.EVENT_NOT_FOUND)
-
-    # Demo mode: cap incidents per event at 50 (the demo seed itself creates
-    # ~21 per sandbox, so a global cap would make manual creation impossible).
-    await enforce_demo_cap(db, incident.event_id)
 
     new_incident = await crud.create_incident(
         db=db,

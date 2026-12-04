@@ -22,13 +22,11 @@ from decimal import Decimal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from pydantic import field_validator
-from sqlalchemy import func as sa_func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..auth.dependencies import CurrentEditor
-from ..config import settings
 from ..crud import events as events_crud
 from ..crud import feld as feld_crud
 from ..crud import incidents as crud
@@ -116,8 +114,8 @@ async def create_intake_alarm(
     """
     Create an alarm from the public intake form (no authentication, token only).
 
-    Validates the token, enforces the demo cap, creates the incident flagged as
-    intake, then broadcasts and syncs exactly like the authenticated create path.
+    Validates the token, creates the incident flagged as intake, then broadcasts
+    and syncs exactly like the authenticated create path.
     """
     event_id = await share_links.event_of(db, "alarm", token)
     if not event_id:
@@ -127,18 +125,6 @@ async def create_intake_alarm(
     event = await events_crud.get_event_by_id(db, event_id)
     if not event or event.archived_at is not None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
-
-    # Demo mode: cap incidents per event at 50 (same as the authenticated create path)
-    if settings.demo_mode:
-        count_result = await db.execute(
-            select(sa_func.count()).select_from(models.Incident).where(models.Incident.event_id == event_id)
-        )
-        event_incidents = count_result.scalar() or 0
-        if event_incidents >= 50:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Demo-Modus: Maximale Anzahl Einsätze (50) erreicht. Die Demo wird regelmässig zurückgesetzt.",
-            )
 
     new_incident = await crud.create_public_incident(
         db=db,

@@ -17,9 +17,10 @@ from app.api.health import DEMO_SANDBOX_MAX, DEMO_SANDBOX_PREFIX
 from app.auth.socket_sessions import SocketIdentity
 from app.config import settings as app_settings
 from app.crud.reko import get_or_create_reko_report
-from app.demo_scope import EVENTS_PER_LOGIN
+from app.demo_scope import EVENTS_PER_LOGIN, INCIDENTS_PER_EVENT
 from app.main import app
 from app.models import (
+    EmergencyTemplate,
     Event,
     Incident,
     IncidentAssignment,
@@ -28,13 +29,14 @@ from app.models import (
     Personnel,
     RekoReport,
     StatusTransition,
+    TrainingLocation,
     User,
 )
 from app.seeds.demo import seed_demo_database, seed_demo_shared_resources
 from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits
-from app.services.tokens import generate_feld_token, generate_form_token
+from app.services.tokens import generate_feld_token, generate_form_token, generate_link_token
 from app.websocket_manager import WebSocketManager
-from tests.conftest import TEST_PASSWORD
+from tests.conftest import TEST_PASSWORD, feld_device_token
 
 # The storm scenario: 1 featured fire + 16 loose storm/water incidents +
 # 4 Auftrag stops ("Sturmholz Oberwil").
@@ -278,9 +280,11 @@ class TestDemoIsolation:
 
         refused = await editor_client.post("/api/events/", json={"name": "Eine zu viel"})
         assert refused.status_code == 409
-        assert (
-            refused.json()["detail"] == f"In der Demo sind höchstens {EVENTS_PER_LOGIN} Ereignisse pro Besuch möglich."
-        )
+        assert refused.json() == {
+            "detail": f"In der Demo sind höchstens {EVENTS_PER_LOGIN} Ereignisse pro Besuch möglich.",
+            "code": "demo_event_limit",
+            "params": {"max": EVENTS_PER_LOGIN},
+        }
         assert (await editor_client.post("/api/demo/sandbox")).status_code == 409
         # Another visitor's own count starts at nothing.
         assert (await other_visitor.post("/api/events/", json={"name": "Meine"})).status_code == 201
@@ -419,6 +423,74 @@ class TestDemoIsolation:
             ("create", {"own-board", "foreign-board"}),
             ("delete", {"own-board", "foreign-board"}),
         ]
+
+
+class TestDemoIncidentCap:
+    """An Ereignis of the demo holds `INCIDENTS_PER_EVENT` Einsätze at most, whichever door makes one."""
+
+    @pytest_asyncio.fixture
+    async def full_event(self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode) -> UUID:
+        """A visitor's Übung at the cap, with what the training generator needs to make an alarm."""
+        created = await editor_client.post("/api/events/", json={"name": "Voll", "training_flag": True})
+        event_id = UUID(created.json()["id"])
+        db_session.add_all(
+            Incident(event_id=event_id, title=f"Einsatz {i}", type="elementarereignis", priority="low")
+            for i in range(INCIDENTS_PER_EVENT)
+        )
+        db_session.add(
+            EmergencyTemplate(
+                title_pattern="Wasser im Keller",
+                message_pattern="Keller unter Wasser",
+                category="normal",
+                incident_type="elementarereignis",
+            )
+        )
+        db_session.add(
+            TrainingLocation(
+                street="Hauptstrasse",
+                house_number="1",
+                postal_code="4104",
+                city="Oberwil",
+                latitude=47.51,
+                longitude=7.55,
+            )
+        )
+        await db_session.commit()
+        return event_id
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("door", ["board", "training", "feld", "intake"])
+    async def test_no_door_makes_an_einsatz_past_the_cap(
+        self, door: str, editor_client: AsyncClient, client: AsyncClient, db_session: AsyncSession, full_event: UUID
+    ):
+        report = {"title": "Ast über Zufahrt", "type": "elementarereignis", "priority": "medium"}
+        match door:
+            case "board":
+                response = await editor_client.post("/api/incidents/", json={**report, "event_id": str(full_event)})
+            case "training":
+                response = await editor_client.post(f"/api/training/events/{full_event}/generate/", json={"count": 1})
+            case "feld":
+                person = Personnel(name="Brunner Marco", role="Feuerwehrmann", status="available")
+                db_session.add(person)
+                await db_session.commit()
+                token = await feld_device_token(db_session, full_event, person.id)
+                response = await client.post(
+                    f"/api/feld/incidents?token={token}&personnel_id={person.id}",
+                    json={**report, "location_address": "Rebbergweg 14, Oberwil"},
+                )
+            case _:
+                token = generate_link_token("alarm", full_event)
+                response = await client.post(
+                    f"/api/intake/alarm?token={token}",
+                    json={**report, "location_address": "Rebbergweg 14, Oberwil", "contact": "Hans Muster"},
+                )
+
+        assert response.status_code == 403, response.text
+        assert response.json()["code"] == "demo_incident_limit"
+        assert response.json()["params"] == {"max": INCIDENTS_PER_EVENT}
+        held = await db_session.scalar(select(func.count(Incident.id)).where(Incident.event_id == full_event))
+        assert held == INCIDENTS_PER_EVENT
 
 
 class TestSeedDemoEventContent:
