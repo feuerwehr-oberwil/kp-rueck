@@ -2338,7 +2338,7 @@
       "sourceIncident": "Uniquement cette intervention",
       "sourceIncidentHint": "Libéré à la clôture",
       "rekoLinksLabel": "Liens",
-      "rekoDirectLinkValidity": "Qui ouvre le lien direct est connecté en tant que {name} – jusqu’à 72 h après la copie. Pour le retirer : « Déconnecter » dans « Liens & QR » – cela déconnecte tous les appareils.",
+      "rekoDirectLinkValidity": "Qui ouvre le lien direct est connecté en tant que {name}. Le lien s’ouvre jusqu’à 72 h après la copie. Pour le retirer : « Déconnecter » dans « Liens & QR » – cela déconnecte tous les appareils.",
       "rekoEventWideLabel": "Tout l’événement"
     },
     "sidePanel": {

@@ -172,7 +172,8 @@ export function FeldAccessCard({ eventId, bare = false }: FeldAccessCardProps) {
           {t('devices', { count: state.device_count })}
         </span>
       </div>
-      <div className="mt-1 flex items-end justify-between gap-3">
+      {/* Wraps: on a phone six digits and both buttons do not fit one line – the buttons go under. */}
+      <div className="mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
         {/* Tabular figures and wide tracking: read out across a command post,
             typed on a phone in the rain. Clicking the code copies it — for the
             recurring case of pasting it into a chat next to the link. */}

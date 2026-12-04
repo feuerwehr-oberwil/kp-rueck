@@ -61,8 +61,7 @@ function formatCountdown(seconds: number): string {
 const MAX_CODE_DIGITS = 6
 
 /** Whether `code` can be sent: six digits, or four – an older Ereignis's code, or the first
- *  four of a new one. `submitCode` asks the length before it sends anything but six to a
- *  six-digit door. */
+ *  four of a new one (the server answers a code of another length with its length, no try). */
 function sendable(code: string): boolean {
   return code.length === MAX_CODE_DIGITS || code.length === 4
 }
@@ -112,9 +111,9 @@ export function useFeldDoor({
   const [codeError, setCodeError] = useState<FeldUnlockFailure | null>(null)
   /** The door's proof of place (station + Ereignis), asked with the LINK token once the door
    *  is on screen: above the digits, so the person in the rain knows they reached the right
-   *  brigade before typing anything. It also says how many digits to ask for. Null while loading or when the ask failed — the door renders without the
-   *  proof rather than blocking on it. Keyed by the link: another link is another Ereignis.
-   *  `submitCode` asks again before it sends anything but six digits. */
+   *  brigade before typing anything. It also says how many digits to ask for. Null while
+   *  loading or when the ask failed — the door renders without the proof rather than blocking
+   *  on it. Keyed by the link: another link is another Ereignis. */
   const contextQuery = useQuery({
     queryKey: queryKeys.feldContext.of(useReader(), linkToken),
     queryFn: linkToken ? () => apiClient.getFeldContext(linkToken) : skipToken,
@@ -122,10 +121,14 @@ export function useFeldDoor({
     staleTime: Infinity,
   })
   const doorContext = contextQuery.data ?? null
-  const refetchContext = contextQuery.refetch
+  /** The length `/unlock` answered for a code of another length (409 `code_length`): newer than
+   *  the proof of place – «Neu» while the phone waited – and there when the proof never came. */
+  const [heard, setHeard] = useState<{ link: string; length: number } | null>(null)
+  /** How many digits the code has, when the server said so for this link. */
+  const knownLength = (heard?.link === linkToken ? heard.length : null) ?? doorContext?.code_length
   /** How many digits the door asks for: six, or four on an Ereignis whose code is from before
-   *  the six-digit codes (12.2026). Six until the proof of place says otherwise. */
-  const codeLength = doorContext?.code_length ?? MAX_CODE_DIGITS
+   *  the six-digit codes (12.2026). Six until the server says otherwise. */
+  const codeLength = knownLength ?? MAX_CODE_DIGITS
   /** Whether the (invisible) code input owns the focus — drives the active
    *  cell's ring in the box rendering. */
   const [codeFocused, setCodeFocused] = useState(false)
@@ -180,24 +183,7 @@ export function useFeldDoor({
     setUnlocking(true)
     setCodeError(null)
     try {
-      let code = codeInput
-      // Four digits are an older Ereignis's code – or the first four of a new one: «Neu»
-      // turns four into six, also while a phone waits at the door. Six at a four-digit door
-      // may be that new code too. Ask the length first, so no try is spent on half a code;
-      // the digits stay (typing goes on meanwhile), and the boxes follow the answer.
-      if (code.length !== MAX_CODE_DIGITS || codeLength !== MAX_CODE_DIGITS) {
-        const { data: context, error } = await refetchContext()
-        // A poster that expired while the door was open: no code fixes that, say so (catch below).
-        if (error instanceof FeldUnlockError) throw error
-        if (!context) {
-          setCodeError({ kind: 'offline' })
-          return
-        }
-        if (context.code_length > code.length) return
-        // Six digits for a code of four: the poster's four are the first four.
-        code = code.slice(0, context.code_length)
-      }
-      const data = await apiClient.unlockFeld(linkToken, code)
+      const data = await apiClient.unlockFeld(linkToken, codeInput)
       setDeviceToken(data.token)
       onUnlocked(data)
       setCodeInput('')
@@ -205,6 +191,14 @@ export function useFeldDoor({
       console.error('Feld unlock failed:', err)
       const failure: FeldUnlockFailure =
         err instanceof FeldUnlockError ? err.failure : { kind: 'wrong', attemptsLeft: null }
+      // Four digits for a code of six: «Neu» while this phone waited at the door. No try was
+      // spent; the boxes become six and keep the digits (typing went on meanwhile). Six for a
+      // code of four is not the poster's code: the boxes empty for its four.
+      if (failure.kind === 'length') {
+        setHeard({ link: linkToken, length: failure.codeLength })
+        if (failure.codeLength < codeInput.length) setCodeInput('')
+        return
+      }
       setCodeError(failure)
       if (failure.kind === 'locked') setLockRemaining(failure.retryAfterSeconds)
       // The whole Ereignis is shut: the KP may hand out a new code any moment, so the boxes
@@ -214,19 +208,19 @@ export function useFeldDoor({
     } finally {
       setUnlocking(false)
     }
-  }, [linkToken, codeInput, codeLength, unlocking, onUnlocked, refetchContext])
+  }, [linkToken, codeInput, unlocking, onUnlocked])
 
   // The last digit submits by itself — no button that can look dead. Only in
   // the clean state: after a lockout or a dropped connection the digits stay
   // put and the retry is a deliberate tap (see the offline block below). Four
-  // digits go too while the length is not known to be six (`submitCode` asks it).
+  // digits go too while the length is not known to be six (the server says it).
   useEffect(() => {
     const complete =
-      codeInput.length === MAX_CODE_DIGITS || (codeInput.length === 4 && doorContext?.code_length !== MAX_CODE_DIGITS)
+      codeInput.length === MAX_CODE_DIGITS || (codeInput.length === 4 && knownLength !== MAX_CODE_DIGITS)
     if (atDoor && complete && !unlocking && !codeError) {
       void submitCode()
     }
-  }, [atDoor, codeInput, doorContext, unlocking, codeError, submitCode])
+  }, [atDoor, codeInput, knownLength, unlocking, codeError, submitCode])
 
   // The lockout counts itself down and lets go on its own: a screen that says
   // «Wieder frei in 0:00» and stays dead is the same dead end one line later.

@@ -316,7 +316,8 @@ async def unlock_feld(
     per Ereignis, so the ceiling only ever bites on repeated guessing.
 
     **The refusals are told apart in the body**, because the phone screen has to
-    say something different for each: 403 carries how many tries are left, 429
+    say something different for each: 409 ``code_length`` carries how many digits the code
+    has (a code of another length is no try), 403 carries how many tries are left, 429
     carries the seconds to wait (`Retry-After` says the same, but a browser is
     only allowed to read that header cross-origin when CORS exposes it, and the
     split-origin deployments do not). A 429 with ``error: event_locked`` is the
@@ -377,6 +378,20 @@ async def unlock_feld(
     wait = await crud.code_wait_seconds(db, event.id, subjects)
     if wait:
         raise locked(wait)
+
+    # A code of another length is no guess: it cannot match, and the length is no secret (GET
+    # /context says it). It is a phone that waited at the door while the KP made a new code
+    # («Neu» turns an older four into six). Answered with the length and not counted, so the
+    # door redraws its boxes and the crew loses no try.
+    if len(payload.code.strip()) != len(event.feld_code):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "code_length",
+                "code_length": len(event.feld_code),
+                "message": f"Der Feld-Code hat {len(event.feld_code)} Ziffern",
+            },
+        )
 
     if not crud.code_matches(event, payload.code):
         wait, left = await crud.record_code_failure(db, event.id, subjects)

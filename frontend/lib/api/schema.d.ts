@@ -4311,7 +4311,8 @@ export interface paths {
          *     per Ereignis, so the ceiling only ever bites on repeated guessing.
          *
          *     **The refusals are told apart in the body**, because the phone screen has to
-         *     say something different for each: 403 carries how many tries are left, 429
+         *     say something different for each: 409 ``code_length`` carries how many digits the code
+         *     has (a code of another length is no try), 403 carries how many tries are left, 429
          *     carries the seconds to wait (`Retry-After` says the same, but a browser is
          *     only allowed to read that header cross-origin when CORS exposes it, and the
          *     split-origin deployments do not). A 429 with ``error: event_locked`` is the

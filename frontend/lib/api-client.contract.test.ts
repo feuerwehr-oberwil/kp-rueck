@@ -284,19 +284,12 @@ describe('apiClient — what each method sends', () => {
     expect(request.init.credentials).toBe('include')
   })
 
-  // The door asks the code length before it sends four digits: a link the server no longer
-  // takes is «expired» (no code fixes it), anything else it cannot answer is «no answer».
-  it('the door context says «expired» for a dead link and null when it cannot answer', async () => {
-    fetchMock.mockImplementation(async () => json({ detail: 'weg' }, { status: 401 }))
-    await expect(apiClient.getFeldContext('t')).rejects.toMatchObject({ failure: { kind: 'expired' } })
-    fetchMock.mockImplementation(async () => json({ detail: 'weg' }, { status: 404 }))
-    await expect(apiClient.getFeldContext('t')).rejects.toMatchObject({ failure: { kind: 'expired' } })
-    fetchMock.mockImplementation(async () => json({ detail: 'kaputt' }, { status: 503 }))
-    await expect(apiClient.getFeldContext('t')).resolves.toBeNull()
-    fetchMock.mockImplementation(async () => {
-      throw new TypeError('Failed to fetch')
-    })
-    await expect(apiClient.getFeldContext('t')).resolves.toBeNull()
+  // «Neu» while a phone waited at the door: a code of another length comes back with the length.
+  it('a Feld-Code of another length rejects with the length, not as wrong', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ detail: { error: 'code_length', code_length: 6, message: 'x' } }, { status: 409 }),
+    )
+    await expect(apiClient.unlockFeld('t', '4829')).rejects.toMatchObject({ failure: { kind: 'length', codeLength: 6 } })
   })
 
   it('the Excel preview posts the file and the mode as multipart', async () => {

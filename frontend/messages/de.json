@@ -921,7 +921,7 @@
       "sourceIncident": "Nur dieser Einsatz",
       "sourceIncidentHint": "Wird beim Abschluss freigegeben",
       "rekoLinksLabel": "Links",
-      "rekoDirectLinkValidity": "Wer den Direkt-Link öffnet, ist als {name} angemeldet – bis 72 h nach dem Kopieren. Zurückziehen: «Abmelden» in «Links & QR» – das meldet alle Geräte ab.",
+      "rekoDirectLinkValidity": "Wer den Direkt-Link öffnet, ist als {name} angemeldet. Der Link öffnet bis 72 h nach dem Kopieren. Zurückziehen: «Abmelden» in «Links & QR» – das meldet alle Geräte ab.",
       "rekoEventWideLabel": "Ereignisweit"
     },
     "sidePanel": {
