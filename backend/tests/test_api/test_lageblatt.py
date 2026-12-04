@@ -222,6 +222,11 @@ class TestLageblattRapportRows:
         assert "3 Mann Kreuzung" in text
 
     @pytest.mark.asyncio
+    async def test_abschnitt_is_on_the_sheet(self, db_session, test_event: Event, test_incident: Incident):
+        test_incident.abschnitt = "Nord"
+        assert "Abschnitt" in self._pdf_text(test_event, test_incident)
+
+    @pytest.mark.asyncio
     async def test_incident_without_a_rapport_stays_quiet(self, db_session, test_event: Event, test_incident: Incident):
         text = self._pdf_text(test_event, test_incident)
         assert "Übergeben an" not in text

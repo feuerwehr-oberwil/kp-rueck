@@ -378,6 +378,8 @@ def _detail_rows(data: EventReportData, inc: Incident, home_city: str) -> list[t
         stops = sorted((i for i in data.incidents if i.group_id == inc.group_id), key=lambda i: i.group_position)
         pos = next((n for n, stop in enumerate(stops, start=1) if stop.id == inc.id), None)
         rows.append(("Auftrag", group.name if pos is None else f"{group.name} – Stopp {pos} von {len(stops)}"))
+    if inc.abschnitt:
+        rows.append(("Abschnitt", inc.abschnitt))
 
     rows += [
         (

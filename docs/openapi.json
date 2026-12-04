@@ -24949,6 +24949,18 @@
             "title": "Zu Fuss",
             "default": false
           },
+          "abschnitt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abschnitt"
+          },
           "group_id": {
             "anyOf": [
               {
@@ -25475,6 +25487,18 @@
             "type": "boolean",
             "title": "Zu Fuss",
             "default": false
+          },
+          "abschnitt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abschnitt"
           },
           "group_id": {
             "anyOf": [
@@ -26308,6 +26332,18 @@
               }
             ],
             "title": "Zu Fuss"
+          },
+          "abschnitt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abschnitt"
           },
           "group_id": {
             "anyOf": [

@@ -9364,6 +9364,8 @@ export interface components {
              * @default false
              */
             zu_fuss?: boolean;
+            /** Abschnitt */
+            abschnitt?: string | null;
             /** Group Id */
             group_id?: string | null;
             /**
@@ -9599,6 +9601,8 @@ export interface components {
              * @default false
              */
             zu_fuss?: boolean;
+            /** Abschnitt */
+            abschnitt?: string | null;
             /** Group Id */
             group_id?: string | null;
             /**
@@ -9852,6 +9856,8 @@ export interface components {
             am_warten_note?: string | null;
             /** Zu Fuss */
             zu_fuss?: boolean | null;
+            /** Abschnitt */
+            abschnitt?: string | null;
             /** Group Id */
             group_id?: string | null;
             /**

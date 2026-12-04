@@ -788,6 +788,7 @@ async def update_incident(
         # "Telefonisch gemeldet" is a claim, not evidence (plan 26 §11), so a
         # correction of one has to be readable in the audit trail.
         "source": incident.source,
+        "abschnitt": incident.abschnitt,
         **{field: getattr(incident, field) for field in _TEXT_FIELDS},
     }
 
@@ -903,6 +904,7 @@ async def update_incident(
         "location_address": incident.location_address,
         "group_id": str(incident.group_id) if incident.group_id else None,
         "source": incident.source,
+        "abschnitt": incident.abschnitt,
         **{field: getattr(incident, field) for field in _TEXT_FIELDS},
     }
 
