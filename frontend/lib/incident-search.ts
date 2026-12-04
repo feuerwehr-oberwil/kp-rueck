@@ -1,10 +1,10 @@
 import type { Material, Operation } from "@/lib/contexts/operations-context"
-import { getActiveLocale, loadMessages, type SupportedLocale } from "@/lib/i18n-messages"
+import { pageMessages, type Messages } from "@/lib/i18n-messages"
 import { getIncidentTypeLabel } from "@/lib/incident-types"
 
 /**
  * The words a card shows for its priority and status, lower-cased, in the
- * device's language — «hoch», «im einsatz», «haute», «en intervention». The
+ * page's language — «hoch», «im einsatz», «haute», «en intervention». The
  * operator searches for what they read; the API codes (`high`, `active`) never
  * appear on a card, so a substring match on them only made «hoch» find nothing
  * and «in» find every incoming card.
@@ -30,12 +30,21 @@ interface SearchLabels {
 /** Where a vehicle is expected: dispatched (Anfahrt) or on site. */
 const NEEDS_VEHICLE: ReadonlySet<string> = new Set(["enroute", "active"])
 
-const labelCache = new Map<SupportedLocale, SearchLabels>()
+/** Before the page has its messages: the codes and the two German keywords still find their cards. */
+const NO_LABELS: SearchLabels = {
+  priority: {},
+  status: {},
+  rekoKeywords: new Set(["reko"]),
+  noVehicleKeywords: new Set(["ohne fahrzeug"]),
+}
 
-function searchLabels(locale: SupportedLocale = getActiveLocale()): SearchLabels {
-  const cached = labelCache.get(locale)
+const labelCache = new WeakMap<Messages, SearchLabels>()
+
+function searchLabels(): SearchLabels {
+  const messages = pageMessages()
+  if (!messages) return NO_LABELS
+  const cached = labelCache.get(messages)
   if (cached) return cached
-  const messages = loadMessages(locale)
   const lower = (table: Record<string, string>) =>
     Object.fromEntries(Object.entries(table).map(([code, label]) => [code, label.toLowerCase()]))
   const labels: SearchLabels = {
@@ -44,7 +53,7 @@ function searchLabels(locale: SupportedLocale = getActiveLocale()): SearchLabels
     rekoKeywords: new Set(["reko", messages.kanban.columns.reko.toLowerCase()]),
     noVehicleKeywords: new Set(["ohne fahrzeug", messages.kanban.search.noVehicleKeyword.toLowerCase()]),
   }
-  labelCache.set(locale, labels)
+  labelCache.set(messages, labels)
   return labels
 }
 
@@ -78,11 +87,10 @@ export function matchesIncidentQuery(
   query: string,
   materials: Material[],
   groupName?: string,
-  locale?: SupportedLocale,
 ): boolean {
   const needle = query.trim().toLowerCase()
   if (!needle) return true
-  const labels = searchLabels(locale)
+  const labels = searchLabels()
 
   // A keyword is the whole query, and it answers only its own question.
   if (labels.noVehicleKeywords.has(needle.replace(/\s+/g, " "))) {
@@ -129,7 +137,6 @@ export function filterIncidents(
   query: string,
   materials: Material[],
   groupNames?: ReadonlyMap<string, string>,
-  locale?: SupportedLocale,
 ): Operation[] {
   if (!query.trim()) return operations
   return operations.filter((operation) =>
@@ -138,7 +145,6 @@ export function filterIncidents(
       query,
       materials,
       operation.groupId ? groupNames?.get(operation.groupId) : undefined,
-      locale,
     ),
   )
 }

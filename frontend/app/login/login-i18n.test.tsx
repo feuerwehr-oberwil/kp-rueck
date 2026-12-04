@@ -2,7 +2,7 @@
  * The login page in French.
  *
  * Two things are worth a test here, and neither is covered by the catalogue
- * checks in `lib/i18n-messages.test.ts` — those prove the STRINGS exist, not
+ * checks in `lib/i18n-catalogues.test.ts` — those prove the STRINGS exist, not
  * that this screen reaches them:
  *
  *   1. The page renders French end to end with no raw `login.page.*` key
@@ -18,7 +18,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NextIntlClientProvider } from 'next-intl'
 import de from '@/messages/de.json'
-import { loadMessages } from '@/lib/i18n-messages'
+import { loadMessages } from '@/lib/i18n-catalogues'
 
 // The expected strings come through loadMessages(), NOT from importing fr.json
 // directly. That import types the assertions against whatever shape the file

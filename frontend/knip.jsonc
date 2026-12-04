@@ -10,8 +10,10 @@
   "playwright": {
     "config": ["playwright.config.ts", "playwright.*.config.ts"]
   },
-  // Only a JSDoc type in postcss.config.mjs; it comes in with @tailwindcss/postcss.
-  "ignoreDependencies": ["postcss-load-config"],
+  // postcss-load-config: only a JSDoc type in postcss.config.mjs; it comes in with
+  // @tailwindcss/postcss. server-only: Next's compiler resolves that import to its own module
+  // (lib/i18n-catalogues.ts), so there is no package to list.
+  "ignoreDependencies": ["postcss-load-config", "server-only"],
   "ignoreIssues": {
     // shadcn/ui primitives keep the full part set of their Radix component.
     "components/ui/alert-dialog.tsx": ["exports"],

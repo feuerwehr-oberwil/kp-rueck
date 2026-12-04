@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { materialFormDefaults, materialFormSchema } from "./material";
+import { setTestLanguage } from "@/test-utils/page-language";
 
 describe("materialFormSchema", () => {
   it("accepts a fully populated valid material", () => {
@@ -43,6 +44,16 @@ describe("materialFormSchema", () => {
     if (!result.success) {
       expect(result.error.issues[0]?.path).toEqual(["name"]);
     }
+  });
+
+  // The page has its messages only from its first render on, so a message read while this
+  // module loads would be a key path – and it would not follow a change of language.
+  it("says what is wrong in the page's language, asked when the value fails", () => {
+    const said = () => materialFormSchema.safeParse(materialFormDefaults).error?.issues[0]?.message;
+
+    expect(said()).toBe("Name ist erforderlich");
+    setTestLanguage("fr");
+    expect(said()).toBe("Le nom est obligatoire");
   });
 
   it("rejects a non-boolean consumable", () => {

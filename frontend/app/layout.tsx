@@ -6,6 +6,8 @@ import { cookies } from 'next/headers'
 import { BootCover } from '@/components/boot-cover'
 import { SNAIL_STANDING_COOKIE } from '@/lib/snail-clock'
 import { manifestLocale } from '@/lib/web-manifest'
+import { AVAILABLE_LOCALES } from '@/lib/i18n-catalogues'
+import { MessagesOutsideReact } from '@/components/messages-outside-react'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
 import { AuthProvider } from '@/lib/contexts/auth-context'
@@ -135,7 +137,10 @@ export default async function RootLayout({
             it to this station's OWN server log. Opt-in forwarding is a separate decision
             made server-side — see lib/report-error.ts. */}
         <ErrorReporter />
+        {/* The page's ONE copy of its catalogue. <MessagesOutsideReact> hands the same object to
+            the code outside React before anything under it renders (lib/i18n-messages.ts). */}
         <NextIntlClientProvider locale={locale} messages={messages}>
+        <MessagesOutsideReact availableLocales={AVAILABLE_LOCALES}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -177,6 +182,7 @@ export default async function RootLayout({
             </QueryProvider>
           </AuthProvider>
         </ThemeProvider>
+        </MessagesOutsideReact>
         </NextIntlClientProvider>
       </body>
     </html>

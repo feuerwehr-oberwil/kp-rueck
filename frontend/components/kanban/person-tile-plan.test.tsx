@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { PersonPickTile } from '@/components/kanban/assignment-list-section'
 import { tilePlan } from '@/components/kanban/person-tile-facts'
-import { loadMessages } from '@/lib/i18n-messages'
+import { loadMessages } from '@/lib/i18n-catalogues'
 import { createTranslator } from 'next-intl'
 
 /**

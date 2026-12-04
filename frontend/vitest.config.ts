@@ -7,6 +7,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(__dirname, "."),
+      // lib/i18n-catalogues.ts is server-only. Next resolves that import itself (an empty module
+      // on the server, a build error in client code); tests read the catalogues like the server.
+      "server-only": "next/dist/compiled/server-only/empty",
     },
   },
   test: {
