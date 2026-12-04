@@ -648,7 +648,10 @@ class TestDemoIncidentCap:
             case "board":
                 response = await editor_client.post("/api/incidents/", json={**report, "event_id": str(full_event)})
             case "training":
-                response = await editor_client.post(f"/api/training/events/{full_event}/generate/", json={"count": 1})
+                # The category by name: left open, the generator draws one, and the pool has no critical alarm.
+                response = await editor_client.post(
+                    f"/api/training/events/{full_event}/generate/", json={"count": 1, "category": "normal"}
+                )
             case "feld":
                 person = Personnel(name="Brunner Marco", role="Feuerwehrmann", status="available")
                 db_session.add(person)
