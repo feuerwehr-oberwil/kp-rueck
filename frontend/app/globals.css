@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* While the public demo's corner ribbon shows (components/demo-banner.tsx). A head in the top-left
+   corner moves its start 40px right with `demo:pl-…`, so the ribbon covers no Ereignis name. */
+@custom-variant demo (body:has([data-demo-ribbon]) &);
 
 /* Light mode - Professional emergency services theme */
 /* Refactoring UI: Use slightly warm grays, not pure gray. Desaturate primary slightly. */

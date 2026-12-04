@@ -13,20 +13,20 @@
       "ribbon": "DEMO",
       "ariaLabel": "Demo-Instanz mit synthetischen Daten",
       "welcome": {
-        "title": "Willkommen bei KP Rück",
-        "intro": "Dies ist eine öffentliche Demo mit erfundenen Daten. Du kannst das Einsatz-Dashboard frei ausprobieren.",
-        "sharedTitle": "Gemeinsam genutzte Demo",
-        "sharedDescription": "Beim Start wird für dich eine Übungslage angelegt. Sie ist jedoch nicht privat: Andere Besucher können sie finden, ansehen und bearbeiten. Bitte verändere oder lösche nur Einträge, die du selbst erstellt hast.",
-        "resetDescription": "Die Demo schläft, wenn niemand sie nutzt, und startet danach frisch – spätestens um 00:00 Uhr wird sie zurückgesetzt. Dabei werden alle Änderungen gelöscht.",
-        "canTitle": "Das kannst du ausprobieren",
-        "canIncidents": "Einsätze erfassen, priorisieren und durch die Einsatzphasen bewegen",
-        "canResources": "Personal, Fahrzeuge und Material disponieren",
-        "canMap": "Standorte und Aufträge auf der Karte planen",
-        "canWorkflows": "Reko-Berichte und weitere Einsatzabläufe testen",
-        "knowTitle": "Gut zu wissen",
-        "knowDescription": "Alle Daten sind synthetisch und haben keinen Bezug zu echten Einsätzen. Externe Alarmierung und angebundene Systeme sind in der Demo deaktiviert.",
+        "title": "Deine eigene Demo-Lage",
+        "own": "Du arbeitest in einer eigenen Lage mit erfundenen Daten. Andere Besucher sehen sie nicht.",
+        "reset": "Die Demo startet frisch, wenn niemand sie nutzt, spätestens um 00:00 Uhr. Dann sind deine Änderungen weg.",
+        "tryTitle": "Das lohnt sich",
+        "feldTitle": "Feld-Ansicht aufs Handy holen",
+        "feldHint": "QR-Code in «Links & QR» scannen und den Feld-Code eingeben",
+        "trainingTitle": "Übung durchspielen",
+        "trainingHint": "Die Übungs-Steuerung spielt Meldungen und Rapporte auf Knopfdruck ein",
+        "wallTitle": "Wandanzeige öffnen",
+        "wallHint": "Board, Karte und Status für die Wand",
         "cta": "Los geht’s"
-      }
+      },
+      "site": "kp-rueck.ch – selbst betreiben",
+      "siteUrl": "https://kp-rueck.ch/#betrieb"
     },
     "staleDataBanner": {
       "connectionLost": "Verbindung verloren – Daten sind möglicherweise veraltet.",
@@ -2710,6 +2710,8 @@
   "login": {
     "page": {
       "demoBadge": "Demo-Modus",
+      "demoRoles": "Bearbeiter: Board · Betrachter: Wandanzeige",
+      "demoRolesPhone": "Bearbeiter: Board · Betrachter: nur ansehen",
       "loginFailed": "Anmeldung fehlgeschlagen. Bitte überprüfe Benutzername und Passwort.",
       "demoLoginFailed": "Demo-Anmeldung fehlgeschlagen.",
       "loginAsEditor": "Anmelden als Bearbeiter",

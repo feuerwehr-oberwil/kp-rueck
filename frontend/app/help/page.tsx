@@ -344,7 +344,7 @@ export default function HelpPage() {
     <div className="h-full flex flex-col">
       {/* Header – no Ereignis pill on a phone: nothing here belongs to the open Ereignis
           (owner, sign-off 24.11.2026). */}
-      <header className="flex items-center justify-between border-b border-border/50 bg-header px-4 md:px-6 py-2 min-h-14">
+      <header className="flex items-center justify-between border-b border-border/50 bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
         <div className="flex items-center gap-3">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('title')}</h1>
         </div>

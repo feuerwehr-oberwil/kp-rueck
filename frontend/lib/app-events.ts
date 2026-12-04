@@ -14,6 +14,8 @@ export interface AppEvents {
   'kp:session-expired': void
   /** Open the Aufträge sheet on this route (board chips → `components/board/use-board-sheets.ts`). */
   'kp:open-auftraege': { groupId: string }
+  /** Open «Links & QR» on the board (the demo's welcome → `components/board/use-board-sheets.ts`). */
+  'kp:open-links': void
   /** Open the Auftrags-Editor on this route, optionally with one stop focused. */
   'kp:open-routen-editor': { groupId: string; focusIncidentId?: string }
   /** Scroll to this card, ring it and open its detail (`lib/notification-highlight.ts`). */

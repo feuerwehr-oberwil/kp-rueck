@@ -235,7 +235,7 @@ function DisplayChrome({
           bar of their own at the bottom, with their words (`PhoneDisplayTabs`); below
           `sm` the name keeps one line (phone sweep 24.11.2026, field.8 – it wrapped to
           three). */}
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-header px-3 py-1 min-h-11 sm:min-h-[44px] shrink-0">
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-header px-3 demo:pl-13 py-1 min-h-11 sm:min-h-[44px] shrink-0">
         <div className="flex flex-1 items-center gap-2 min-w-0">
           {/* No arrow on the overview for a viewer: it leads «Zurück zum Editor», and «/»
               sends that role straight back (hunt 2026-11-24). */}
