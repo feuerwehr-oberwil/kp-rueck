@@ -230,11 +230,12 @@ async def start(scheduler: AsyncIOScheduler) -> None:
     script in demo mode, so the guard in `reset_demo` sees the database as the last boot left it.
 
     Raises when the reset fails or refuses, and the job is `required`, so the boot stops there.
-    After a failed seed the tables are empty – no accounts, the setup page instead of a demo –
-    and after a refusal the database is not the demo's: neither may report healthy. Railway
-    starts the container again. A release whose seed is broken never passes its healthcheck
-    and does not go live; its attempts empty the shared database all the same, and the running
-    demo seeds it again on its next wake or at midnight.
+    After a failed seed the old data is gone and the new is there in part at most – no
+    accounts, the setup page instead of a demo – and after a refusal the database is not the
+    demo's: neither may report healthy. Railway starts the container again. A release whose
+    seed is broken never passes its healthcheck and does not go live; its attempts remove the
+    data of the shared database all the same, and the running demo seeds it again on its next
+    wake or at midnight.
     """
     logger.info("Resetting the demo on boot...")
     await reset_demo()
