@@ -254,6 +254,16 @@ export function DisplayIncidentCard({
         .join(" · ")
     : ""
 
+  // The card's title: the number the radio says, then the address, as one run of text.
+  // `<wbr>`: a narrow card may break after the number rather than inside the street name.
+  const title = (
+    <>
+      <IncidentNumber number={operation.number} className="mr-1.5 text-[0.8rem]" />
+      <wbr />
+      {getIncidentLocationLabel(operation)}
+    </>
+  )
+
   // Resolved up front for the same reason the kanban card does it: the resource
   // block owns a rule and a gap, so a block whose every row is switched off has
   // to take both with it.
@@ -298,10 +308,13 @@ export function DisplayIncidentCard({
               {/* 1.25rem (VISUAL-07 C): the address is what the room reads
                   first. It hyphenates rather than truncating (WALL_TEXT_WRAP). */}
               <h3 className={cn("font-bold text-xl text-foreground leading-[1.15]", WALL_TEXT_WRAP)}>
-                <IncidentNumber number={operation.number} className="mr-1.5 text-[0.8rem]" />
-                {/* An open-able card's address is a real button: Tab reaches it and Enter or
-                    Space opens the detail (hunt 2026-11-24). The whole card stays the pointer
-                    target; the button only adds the keyboard's way in. */}
+                {/* An open-able card's title is a real button: Tab reaches it and Enter or
+                    Space opens the detail. The whole card stays the pointer target; the
+                    button only adds the keyboard's way in. The number is inside it: a button
+                    is one box on its line, so an address that wraps would start on the line
+                    below a number that stands before the button. `max-w-full`: that box
+                    otherwise grows to its longest unbreakable piece and runs past the card
+                    instead of breaking the piece. */}
                 {onClick ? (
                   <button
                     type="button"
@@ -309,12 +322,12 @@ export function DisplayIncidentCard({
                       event.stopPropagation()
                       onClick()
                     }}
-                    className="rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="max-w-full rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    {getIncidentLocationLabel(operation)}
+                    {title}
                   </button>
                 ) : (
-                  getIncidentLocationLabel(operation)
+                  title
                 )}
               </h3>
               {/* A crew standing at the kerb is the last thing a wall display

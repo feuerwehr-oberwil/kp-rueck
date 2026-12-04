@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { DisplayIncidentCard } from '@/components/display/incident-card'
@@ -29,5 +29,13 @@ describe('DisplayIncidentCard — keyboard', () => {
   it('stays plain text on a card that opens nothing', () => {
     renderWithIntl(<DisplayIncidentCard operation={operation} />)
     expect(screen.queryByRole('button', { name: /Mühlemattstrasse 12/ })).toBeNull()
+  })
+
+  // A button is one box on its line: beside a number outside it, an address that wraps
+  // starts on the line below and the number stands alone.
+  it('keeps the number inside the button, so a wrapping address starts beside it', () => {
+    renderWithIntl(<DisplayIncidentCard operation={{ ...operation, number: 7 }} onClick={vi.fn()} />)
+    const title = screen.getByRole('button', { name: /Mühlemattstrasse 12/ })
+    expect(within(title).getByText('7')).toBeInTheDocument()
   })
 })

@@ -70,3 +70,15 @@ test('the shared wall sizes the address and status to the open columns', async (
   }
   await expect(address).toHaveCSS('font-size', '25px')
 })
+
+test('a wall address no dictionary splits breaks inside its card', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  // Coordinates typed as the address: one piece, wider than a 1280 column.
+  await openSharedWall(page, { location_address: '2611234/1264321', status: 'active' })
+  const address = page.getByRole('heading', { name: '2611234/1264321' })
+  await expect(address).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+
+  await expect.poll(() => textLineCount(address)).toBeGreaterThan(1)
+  expect(await address.evaluate(heading => heading.scrollWidth - heading.clientWidth)).toBe(0)
+})
