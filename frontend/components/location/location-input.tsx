@@ -27,7 +27,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { SHEET_LAYER_ATTR } from "@/components/ui/footer-sheet"
 import { MapPin, Check, AlertCircle, ArrowUpDown, X, Map, Navigation, LocateFixed } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { DENSE_CONTROL } from "@/components/kanban/detail-field"
+import { DENSE_CONTROL, DETAIL_CONTROL_INDENT } from "@/components/kanban/detail-field"
 import { useStackedFields } from "@/components/ui/use-stacked-fields"
 import { searchAddress, geocodeAddress, reverseGeocode } from "@/lib/geocoding"
 import { getDevicePosition, type PositionFailure } from "@/lib/device-position"
@@ -120,6 +120,9 @@ export function LocationInput({
   const [addressSearchOpen, setAddressSearchOpen] = useState(false)
   const [addressSearchQuery, setAddressSearchQuery] = useState("")
   const [addressResults, setAddressResults] = useState<SearchResult[]>([])
+  // The text `addressResults` answers: until the search effect runs, a keystroke's render still
+  // holds the hits of the text before it.
+  const [resultsQuery, setResultsQuery] = useState<string | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   // The last lookup failed (refused, unavailable): say so – «Keine Adressen gefunden.» there
   // hid a 401 on /alarm for weeks (owner, 24.11.2026).
@@ -251,6 +254,7 @@ export function LocationInput({
       }).then((results) => {
         if (controller.signal.aborted) return
         setAddressResults(results ?? [])
+        setResultsQuery(addressSearchQuery)
         // While the search ran the freetext row was the only row: a highlight is on it, and
         // stays on it – its index is now one past the hits.
         setActiveIndex((current) => (current < 0 ? -1 : (results ?? []).length))
@@ -322,12 +326,13 @@ export function LocationInput({
       setUnpinnedText(text)
       return
     }
-    // The hits on screen are the search's answer to this very text (a keystroke empties them):
-    // its exact hit pins now, and without one there is none. Only text taken before the search
-    // answered has to ask – and that answer is lost when «Weiter» unmounts the field first.
-    const exact = addressResults.find((hit) => hit.exact)
+    // Hits that answer this very text: their exact hit pins now, and without one there is none.
+    // Only text taken before the search answered has to ask – and that answer is lost when
+    // «Weiter» unmounts the field first.
+    const answered = resultsQuery === value && addressResults.length > 0 ? addressResults : null
+    const exact = answered?.find((hit) => hit.exact)
     if (exact) onCoordinatesChange(exact.lat, exact.lon)
-    else if (addressResults.length > 0) setUnpinnedText(text)
+    else if (answered) setUnpinnedText(text)
     else pinIfExact(text)
   }
 
@@ -802,7 +807,11 @@ export function LocationInput({
       {/* Why typed text has no pin: no exact hit. Gone once a hit, the map or «Hier» sets one, or
           the operator types something else. A live region: it appears after Enter. */}
       <div id={freetextHintId} aria-live="polite">
-        {showFreetextHint && <p className="mt-1 text-xs text-muted-foreground">{t('locationInput.freetextHint')}</p>}
+        {showFreetextHint && (
+          <p className={cn("mt-1 text-xs text-muted-foreground", denseRow && DETAIL_CONTROL_INDENT)}>
+            {t('locationInput.freetextHint')}
+          </p>
+        )}
       </div>
       {currentNote?.kind === "problem" && (
         <FormMessage tone="advice" className="mt-1">

@@ -408,7 +408,7 @@ describe("LocationInput: typed text nobody picked", () => {
   })
 
   // Sign-off 04.12.2026: Enter on «Hinter dem Schulhaus» kept the text with no pin and no word why.
-  it("says under the field why typed text has no pin, until a hit sets one", async () => {
+  it("says under the field why typed text has no pin, until a pin is set", async () => {
     let answer: ((coords: null) => void) | undefined
     geocodeAddress.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
     const said: Told = { address: [], coords: [] }
@@ -423,11 +423,12 @@ describe("LocationInput: typed text nobody picked", () => {
     await act(async () => { answer?.(null) })
     expect(screen.getByText(hint)).toBeInTheDocument()
 
-    searchAddress.mockResolvedValue([oberwil])
-    await user.clear(screen.getByRole("combobox"))
-    await user.type(screen.getByRole("combobox"), "Hauptstrasse 40")
-    await user.click(await screen.findByText(oberwil.formattedAddress))
-    expect(said.coords).toEqual([[oberwil.lat, oberwil.lon]])
+    // A pin for the same text – here typed coordinates – takes it away.
+    await user.click(screen.getByTitle("Koordinaten eingeben"))
+    await user.click(screen.getByPlaceholderText("47.5164, 7.5618"))
+    await user.paste("47.5139, 7.555")
+    await waitFor(() => expect(said.coords.at(-1)).toEqual([47.5139, 7.555]))
+    expect(said.address).toEqual(["Hinter dem Schulhaus"])
     expect(screen.queryByText(hint)).not.toBeInTheDocument()
   })
 
@@ -443,7 +444,9 @@ describe("LocationInput: typed text nobody picked", () => {
 
     expect(geocodeAddress).not.toHaveBeenCalled()
     expect(screen.getByRole("combobox")).toHaveAccessibleDescription(hint)
-    // Back in the field, nothing typed yet: still true, still said.
+    // Away and back in the field, nothing typed yet: still true, still said.
+    await user.tab()
+    expect(screen.getByRole("combobox")).not.toHaveFocus()
     await user.click(screen.getByRole("combobox"))
     expect(screen.getByRole("combobox")).toHaveAccessibleDescription(hint)
     await user.type(screen.getByRole("combobox"), "x")
