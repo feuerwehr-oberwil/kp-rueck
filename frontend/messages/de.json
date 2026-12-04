@@ -1726,6 +1726,8 @@
       "searchUnavailable": "Adresssuche nicht erreichbar.",
       "useFreetext": "«{query}» übernehmen",
       "freetextNote": "Als Freitext ohne Koordinaten",
+      "freetextKeepsPin": "Als Freitext, Position bleibt",
+      "freetextHint": "Freitext – keine Koordinaten, Pin auf der Karte setzen",
       "outsideArea": "ausserhalb Einsatzgebiet",
       "minChars": "Mindestens 3 Zeichen eingeben",
       "pickOnMap": "Auf Karte wählen",

@@ -2924,6 +2924,8 @@
       "searchUnavailable": "Recherche d'adresse indisponible.",
       "useFreetext": "Reprendre « {query} »",
       "freetextNote": "Comme texte libre, sans coordonnées",
+      "freetextKeepsPin": "Comme texte libre, la position reste",
+      "freetextHint": "Texte libre – sans coordonnées, placer un repère sur la carte",
       "outsideArea": "hors secteur",
       "minChars": "Saisis au moins 3 caractères",
       "pickOnMap": "Choisir sur la carte",

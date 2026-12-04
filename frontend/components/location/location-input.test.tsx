@@ -369,7 +369,8 @@ describe("LocationInput: typed text nobody picked", () => {
     expect(geocodeAddress).not.toHaveBeenCalled()
   })
 
-  it("says «ohne Koordinaten» on the freetext row only where no pin stays", async () => {
+  // Sign-off 04.12.2026, pick A: the row keeps such a pin, and says so.
+  it("says on the freetext row whether the pin stays", async () => {
     // A pin without an address («Hier» or the map found none): the typed street names it.
     const onCoordinatesChange = vi.fn()
     const user = userEvent.setup()
@@ -379,6 +380,7 @@ describe("LocationInput: typed text nobody picked", () => {
 
     await user.type(screen.getByRole("combobox"), "Waldweg beim Reservoir")
     const row = await screen.findByRole("button", { name: /Waldweg beim Reservoir.*übernehmen/ })
+    expect(row).toHaveTextContent("Als Freitext, Position bleibt")
     expect(row).not.toHaveTextContent("ohne Koordinaten")
     await user.click(row)
 
@@ -403,6 +405,30 @@ describe("LocationInput: typed text nobody picked", () => {
     await user.type(screen.getByRole("combobox"), "Hauptstrasse 40{Enter}")
     await waitFor(() => expect(said.coords.at(-1)).toEqual([oberwil.lat, oberwil.lon]))
     expect(said.address.at(-1)).toBe("Hauptstrasse 40")
+  })
+
+  // Sign-off 04.12.2026: Enter on «Hinter dem Schulhaus» kept the text with no pin and no word why.
+  it("says under the field why typed text has no pin, until a hit sets one", async () => {
+    let answer: ((coords: null) => void) | undefined
+    geocodeAddress.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    const said: Told = { address: [], coords: [] }
+    const user = userEvent.setup()
+    renderWithIntl(<Form said={said} />)
+    const hint = "Freitext – keine Koordinaten, Pin auf der Karte setzen"
+
+    await user.type(screen.getByRole("combobox"), "Hinter dem Schulhaus{Enter}")
+    // Not while the lookup may still find the exact hit.
+    await waitFor(() => expect(answer).toBeDefined())
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    await act(async () => { answer?.(null) })
+    expect(screen.getByText(hint)).toBeInTheDocument()
+
+    searchAddress.mockResolvedValue([oberwil])
+    await user.clear(screen.getByRole("combobox"))
+    await user.type(screen.getByRole("combobox"), "Hauptstrasse 40")
+    await user.click(await screen.findByText(oberwil.formattedAddress))
+    expect(said.coords).toEqual([[oberwil.lat, oberwil.lon]])
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
   })
 
   // /alarm and /feld: «Weiter» unmounts the field, and a lookup still on its way is lost.

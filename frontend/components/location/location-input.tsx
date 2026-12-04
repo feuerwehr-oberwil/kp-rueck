@@ -7,7 +7,8 @@
  * Where the coordinates come from: a hit picked in the list, the map, typed coordinates, «Hier» –
  * or, for text taken by Enter or by leaving the field, the server's one `exact` hit
  * (lib/geocoding.ts `geocodeAddress`). Any other typed text stays free text without coordinates;
- * the list always ends with the row that takes it that way. No lookup pins an address the form
+ * the list always ends with the row that takes it that way, and a line under the field says why
+ * it has no pin. No lookup pins an address the form
  * arrives with: it is what an operator committed, pinned or deliberately not. The field still
  * lists the hits for it when it takes the focus.
  *
@@ -135,6 +136,9 @@ export function LocationInput({
   const canLocate = locateHere && phoneOrTouch && typeof navigator !== "undefined" && !!navigator.geolocation
   const [locating, setLocating] = useState(false)
   const [locateNote, setLocateNote] = useState<LocateNote | null>(null)
+  // Text the operator took as free text once it is known to have no exact hit: said under the
+  // field while the field still holds it without coordinates (`freetextHint`).
+  const [unpinnedText, setUnpinnedText] = useState<string | null>(null)
 
   // Which row the keyboard is on: a hit, or – one past the hits – the freetext row. -1 = none,
   // and Enter then commits the typed text as freetext – the board is operated at speed, and
@@ -288,9 +292,11 @@ export function LocationInput({
     lookupRef.current = controller
     void geocodeAddress(text, { stationCenter: stationCenter || undefined, signal: controller.signal }).then((coords) => {
       const latest = geocodeInputsRef.current
-      if (!controller.signal.aborted && coords && !latest.disabled && latest.address === text &&
-        latest.latitude === null && latest.longitude === null) {
+      if (controller.signal.aborted) return
+      if (coords && !latest.disabled && latest.address === text && latest.latitude === null && latest.longitude === null) {
         latest.onCoordinatesChange(coords.lat, coords.lon)
+      } else if (!coords) {
+        setUnpinnedText(text)
       }
     })
   }
@@ -303,6 +309,7 @@ export function LocationInput({
     const text = value.trim()
     if (!text) return
     lookupRef.current?.abort()
+    setUnpinnedText(null)
     const keepsPin = pinOutlives(text)
     if (!keepsPin && latitude !== null && longitude !== null) onCoordinatesChange(null, null)
     onAddressChange(text)
@@ -310,7 +317,10 @@ export function LocationInput({
     setAddressSearchOpen(false)
     setAddressSearchQuery(text)
     setActiveIndex(-1)
-    if (!pinExact || keepsPin) return
+    if (!pinExact || keepsPin) {
+      setUnpinnedText(text)
+      return
+    }
     // The hits on screen are the search's answer to this very text (a keystroke empties them):
     // its exact hit pins now. Only text taken before the search answered has to ask – and that
     // answer is lost when «Weiter» unmounts the field first.
@@ -758,12 +768,10 @@ export function LocationInput({
                         {t('locationInput.useFreetext', { query: typedText })}
                       </div>
                       {/* «ohne Koordinaten» only where it is true: a pin that outlives this
-                          text (`pinOutlives`) stays. */}
-                      {!pinOutlives(typedText) && (
-                        <div className="text-xs text-muted-foreground">
-                          {t('locationInput.freetextNote')}
-                        </div>
-                      )}
+                          text (`pinOutlives`) stays, and the row says so. */}
+                      <div className="text-xs text-muted-foreground">
+                        {pinOutlives(typedText) ? t('locationInput.freetextKeepsPin') : t('locationInput.freetextNote')}
+                      </div>
                     </div>
                   </button>
                 )}
@@ -784,6 +792,10 @@ export function LocationInput({
         <p className="mt-1 text-xs text-muted-foreground">
           {t('locationInput.fromGps', { meters: Math.max(1, Math.round(currentNote.accuracy)) })}
         </p>
+      )}
+      {/* Why typed text has no pin: no exact hit. Gone once a hit, the map or «Hier» sets one. */}
+      {!editing && unpinnedText !== null && unpinnedText === address && latitude === null && longitude === null && (
+        <p className="mt-1 text-xs text-muted-foreground">{t('locationInput.freetextHint')}</p>
       )}
       {currentNote?.kind === "problem" && (
         <FormMessage tone="advice" className="mt-1">
