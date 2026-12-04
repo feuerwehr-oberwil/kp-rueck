@@ -206,6 +206,9 @@ INCIDENT_TIME_DISPLAY = TextSetting("incident_time_display", "column")  # start 
 FIRESTATION_NAME = TextSetting("firestation_name")
 FIRESTATION_LATITUDE = CoordinateSetting("firestation_latitude")
 FIRESTATION_LONGITUDE = CoordinateSetting("firestation_longitude")
+# The one BAFU river gauge the Wetter panel shows (block 35 B): the station number from
+# hydrodaten.admin.ch, e.g. «2106» (Birs, Münchenstein). Empty = no gauge, nothing is fetched.
+WEATHER_GAUGE_STATION = TextSetting("weather_gauge_station")
 # Station logo for printed exports (base64 PNG). Written and read through
 # /api/settings/branding/logo only – see BLOB_SETTING_KEYS below for why it is a known key
 # that the generic settings endpoints refuse to touch.

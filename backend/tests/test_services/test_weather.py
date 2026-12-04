@@ -7,6 +7,8 @@ Fixtures in `weather_fixtures/` are real payloads fetched 08.10.2026, trimmed:
   for Luzern-Alpnach and a green (= lifted) update.
 - `alertswiss_{de,fr}.json` – the BL fire-danger alert (covers Oberwil), a Uri alert and the
   technical test message.
+- `lindas_gauge_2106.json` – LINDAS's answer for BAFU station 2106 (Birs, Münchenstein),
+  fetched 04.12.2026 (Open-Use, «Quelle: BAFU»).
 
 Nothing here touches the network: the pollers get an httpx MockTransport.
 """
@@ -23,7 +25,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from app.services.weather import radar, warnings
+from app.services.weather import gauge, radar, warnings
 from app.services.weather.geo import (
     lat_to_mercator_y,
     lon_to_mercator_x,
@@ -32,6 +34,7 @@ from app.services.weather.geo import (
 )
 from app.services.weather.service import (
     ALERTSWISS_JSON,
+    GAUGE_STALE_AFTER,
     METEOALARM_ATOM,
     METEOALARM_JSON,
     RADAR_STALE_AFTER,
@@ -420,3 +423,57 @@ async def test_a_dead_feed_warns_once_and_says_when_it_is_back(caplog):
     async with _router(_published("rzc262811700rl.001.h5")) as c:
         await service.poll_radar(client=c, now=now)
     assert any("recovered" in r.getMessage() for r in caplog.records)
+
+
+# --- River gauge (BAFU via LINDAS, block 35 B) --------------------------------------------------
+
+GAUGE_TIME = datetime(2026, 12, 4, 22, 10, tzinfo=UTC)  # the fixture's 23:10+01:00
+
+
+def _gauge_answer(time: datetime, level: float) -> httpx.Response:
+    payload = _json("lindas_gauge_2106.json")
+    row = payload["results"]["bindings"][0]
+    row["time"]["value"] = time.isoformat()
+    row["level"]["value"] = str(level)
+    return httpx.Response(200, json=payload)
+
+
+async def test_gauge_reads_the_station_and_derives_the_trend_from_its_own_readings():
+    service = WeatherService()
+    earlier = GAUGE_TIME - timedelta(hours=1)
+    async with _router({gauge.LINDAS_QUERY_URL: _gauge_answer(earlier, 267.200)}) as c:
+        await service.poll_gauge("2106", client=c, now=earlier + timedelta(minutes=8))
+    first = service.snapshot(earlier + timedelta(minutes=8))["gauge"]
+    # One reading: no trend yet – LINDAS publishes only the latest value.
+    assert (first["water"], first["level_m"], first["trend_cm_per_h"]) == ("Birs", 267.2, None)
+    assert (first["latitude"], first["longitude"]) == pytest.approx((47.5183, 7.6188), abs=1e-4)
+
+    async with _router({gauge.LINDAS_QUERY_URL: _gauge_answer(GAUGE_TIME, 267.345)}) as c:
+        await service.poll_gauge("2106", client=c, now=GAUGE_TIME + timedelta(minutes=8))
+    snapshot = service.snapshot(GAUGE_TIME + timedelta(minutes=8))["gauge"]
+    assert snapshot["trend_cm_per_h"] == 14.5
+    assert snapshot["stale"] is False
+    assert snapshot["source_url"].endswith("/2106")
+    # Two missed rounds later the same reading is old, not current.
+    assert service.snapshot(GAUGE_TIME + GAUGE_STALE_AFTER + timedelta(minutes=1))["gauge"]["stale"] is True
+
+
+async def test_gauge_is_off_until_configured_and_forgets_a_replaced_station():
+    service = WeatherService()
+    assert service.snapshot(NOW)["gauge"] is None
+    async with _router({gauge.LINDAS_QUERY_URL: _gauge_answer(GAUGE_TIME, 267.345)}) as c:
+        await service.poll_gauge("2106", client=c, now=GAUGE_TIME)
+    unknown = httpx.Response(200, json={"head": {"vars": []}, "results": {"bindings": []}})
+    async with _router({gauge.LINDAS_QUERY_URL: unknown}) as c:
+        await service.poll_gauge("9999", client=c, now=GAUGE_TIME)
+    snapshot = service.snapshot(GAUGE_TIME)["gauge"]
+    assert (snapshot["station_id"], snapshot["level_m"]) == ("9999", None)
+    assert snapshot["status"]["last_error"] == "Station unbekannt"
+    await service.poll_gauge(None, now=GAUGE_TIME)
+    assert service.snapshot(GAUGE_TIME)["gauge"] is None
+
+
+def test_gauge_query_takes_only_a_station_number():
+    assert "station/2106>" in gauge.station_query("2106")
+    with pytest.raises(ValueError):
+        gauge.station_query("2106> } DROP")

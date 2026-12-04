@@ -1,11 +1,11 @@
-"""The weather layer's state and its pollers: radar every 5 min, warnings every 10 min.
+"""The weather layer's state and its pollers: radar every 5 min, warnings and the gauge every 10 min.
 
 Rules this file keeps, in order of importance:
 
 1. **Nothing waits on it.** It runs on its own scheduler, never in a request path; a request only
    reads the last state. A dead feed costs the board nothing but the layer.
-2. **Each source fails on its own.** Radar, MeteoSwiss warnings and Alertswiss are three
-   independent try-blocks with three independent status records. One being down never empties
+2. **Each source fails on its own.** Radar, MeteoSwiss warnings, Alertswiss and the BAFU gauge
+   are independent try-blocks with independent status records. One being down never empties
    another.
 3. **Old data is never shown as current.** Every source reports when it last succeeded and when
    its data is from; the board greys a source out once it is older than `stale_after_seconds`
@@ -36,7 +36,7 @@ import numpy as np
 from app.config import settings
 from app.logging_config import get_logger
 
-from . import radar, warnings
+from . import gauge, radar, warnings
 from .geo import wgs84_to_lv95
 
 logger = get_logger(__name__)
@@ -56,6 +56,8 @@ RADAR_GIVE_UP_AFTER = timedelta(minutes=20)
 RADAR_STALE_AFTER = timedelta(minutes=15)
 #: Two missed warning rounds, plus slack for the round itself.
 WARNINGS_STALE_AFTER = timedelta(minutes=25)
+#: BAFU publishes a reading every 10 minutes, ~10 minutes late: past 40 minutes two have been missed.
+GAUGE_STALE_AFTER = timedelta(minutes=40)
 #: Re-fetch the full MeteoAlarm JSON at least this often even if the Atom feed looks unchanged.
 METEOALARM_FULL_REFRESH = timedelta(hours=1)
 
@@ -119,6 +121,11 @@ class WeatherState:
     )
     meteoalarm_atom_hash: str | None = None
     meteoalarm_full_at: datetime | None = None
+    #: The configured BAFU station (None = off), its last reading and the levels the trend reads.
+    gauge_station: str | None = None
+    gauge_reading: gauge.Reading | None = None
+    gauge_history: dict[datetime, float] = field(default_factory=dict)
+    gauge_status: SourceStatus = field(default_factory=SourceStatus)
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -161,6 +168,7 @@ class WeatherService:
         self.state = WeatherState()
         self._radar_lock = asyncio.Lock()
         self._warnings_lock = asyncio.Lock()
+        self._gauge_lock = asyncio.Lock()
 
     def reset(self) -> None:
         self.state = WeatherState()
@@ -305,6 +313,73 @@ class WeatherService:
             payloads[lang] = body
         return await asyncio.to_thread(warnings.alertswiss_candidates, payloads)
 
+    # --- Gauge ------------------------------------------------------------------------------
+
+    async def poll_gauge(
+        self, station: str | None, client: httpx.AsyncClient | None = None, now: datetime | None = None
+    ) -> None:
+        """Read the configured station's latest level. `None` switches the gauge off. Never raises."""
+        async with self._gauge_lock:
+            now = now or datetime.now(UTC)
+            state = self.state
+            if station != state.gauge_station:
+                # Another station (or none): nothing of the old one may show under the new name.
+                state.gauge_station = station
+                state.gauge_reading = None
+                state.gauge_history = {}
+                state.gauge_status = SourceStatus()
+            if station is None:
+                return
+            own_client = client is None
+            client = client or self._client()
+            try:
+                response = await client.post(
+                    gauge.LINDAS_QUERY_URL,
+                    data={"query": gauge.station_query(station)},
+                    headers={"Accept": "application/sparql-results+json"},
+                )
+                response.raise_for_status()
+                reading = gauge.parse_reading(response.json())
+                if reading is None:
+                    state.gauge_status.failed(now, "Station unbekannt")
+                    return
+                state.gauge_reading = reading
+                if reading.measured_at is not None and reading.level_m is not None:
+                    state.gauge_history[reading.measured_at] = reading.level_m
+                    newest = max(state.gauge_history)
+                    state.gauge_history = {
+                        t: v for t, v in state.gauge_history.items() if newest - t <= gauge.KEEP_READINGS
+                    }
+                if state.gauge_status.ok(now):
+                    logger.info("Weather gauge recovered")
+            except Exception as exc:
+                _log_failure(state.gauge_status.failed(now, _short_error(exc)), "gauge", exc)
+            finally:
+                if own_client:
+                    await client.aclose()
+
+    def _gauge_snapshot(self, now: datetime) -> dict[str, Any] | None:
+        state = self.state
+        if state.gauge_station is None:
+            return None
+        reading = state.gauge_reading
+        measured = reading.measured_at if reading else None
+        return {
+            "station_id": state.gauge_station,
+            "name": reading.name if reading else None,
+            "water": reading.water if reading else None,
+            "latitude": reading.latitude if reading else None,
+            "longitude": reading.longitude if reading else None,
+            "level_m": reading.level_m if reading else None,
+            "measured_at": _iso(measured),
+            "trend_cm_per_h": gauge.trend_cm_per_hour(state.gauge_history),
+            "stale": measured is None or now - measured > GAUGE_STALE_AFTER,
+            "stale_after_seconds": int(GAUGE_STALE_AFTER.total_seconds()),
+            "status": state.gauge_status.as_dict(),
+            "attribution": "BAFU",
+            "source_url": gauge.HYDRODATEN_STATION_URL.format(station=state.gauge_station),
+        }
+
     # --- What the board reads ---------------------------------------------------------------
 
     def snapshot(self, now: datetime | None = None) -> dict[str, Any]:
@@ -343,6 +418,7 @@ class WeatherService:
             "station_configured": state.station is not None,
             "generated_at": now.isoformat(),
             "radar": radar_data,
+            "gauge": self._gauge_snapshot(now),
             "warnings": {
                 "items": items,
                 "sources": sources,
