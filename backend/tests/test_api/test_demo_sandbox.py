@@ -22,6 +22,7 @@ from app.config import settings as app_settings
 from app.crud.reko import get_or_create_reko_report
 from app.demo_scope import EVENTS_PER_LOGIN, INCIDENTS_PER_EVENT
 from app.main import app
+from app.middleware.rate_limit import RateLimits, limiter
 from app.models import (
     EmergencyTemplate,
     Event,
@@ -559,6 +560,29 @@ class TestDemoSlotReclaim:
         assert created.status_code == 200
         names = set((await db_session.scalars(select(Event.name))).all())
         assert names == {created.json()["name"]}
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_neues_ereignis_has_a_limit_per_address_in_the_demo_only(
+        self, editor_client: AsyncClient, other_visitor: AsyncClient, monkeypatch
+    ):
+        limit = int(RateLimits.DEMO_EVENT.split("/")[0])
+        limiter.reset()
+        monkeypatch.setattr(limiter, "enabled", True)
+        try:
+            # A station is not limited …
+            for i in range(limit + 1):
+                assert (await editor_client.post("/api/events/", json={"name": f"Station {i}"})).status_code == 201
+
+            # … the demo is, and a second login from the same address shares the count.
+            monkeypatch.setattr(app_settings, "demo_mode", True)
+            for i in range(limit):
+                visitor = editor_client if i % 2 else other_visitor
+                assert (await visitor.post("/api/events/", json={"name": f"Demo {i}"})).status_code != 429
+            refused = await other_visitor.post("/api/events/", json={"name": "Eine zu viel"})
+            assert refused.status_code == 429
+        finally:
+            limiter.reset()
 
 
 class TestDemoIncidentCap:
