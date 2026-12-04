@@ -1,0 +1,63 @@
+"use client"
+
+import { useId, useMemo, useState } from "react"
+import { useTranslations } from "next-intl"
+import { Input } from "@/components/ui/input"
+import { DetailField, DENSE_CONTROL } from "@/components/kanban/detail-field"
+import { useOperations, type Operation } from "@/lib/contexts/operations-context"
+import { ABSCHNITT_MAX, abschnittCounts } from "@/lib/abschnitt"
+
+/**
+ * The Einsatz detail's «Abschnitt» row (block 34 A): a short label, offered from the
+ * Abschnitte the Ereignis already has (a native suggestion list) or typed new. It is saved
+ * as a whole – on Enter or when the field is left – so another board never filters by a
+ * half-typed «No». Esc puts the saved label back. Rendered by `OverviewFields`.
+ */
+export function AbschnittField({
+  operation,
+  canEdit,
+  onUpdate,
+}: {
+  operation: Operation
+  canEdit: boolean
+  onUpdate: (updates: Partial<Operation>) => void
+}) {
+  const t = useTranslations("kanban.abschnitt")
+  const { operations } = useOperations()
+  const listId = useId()
+  const saved = operation.abschnitt ?? ""
+  const known = useMemo(() => abschnittCounts(operations).labels.map((l) => l.label), [operations])
+
+  // The draft follows the saved label whenever that changes (another board, a reload).
+  const [draft, setDraft] = useState({ base: saved, text: saved })
+  if (draft.base !== saved) setDraft({ base: saved, text: saved })
+
+  const commit = () => {
+    const next = draft.text.trim()
+    if (next !== saved) onUpdate({ abschnitt: next || null })
+  }
+
+  return (
+    <DetailField label={t("label")} htmlFor="edit-abschnitt">
+      <Input
+        id="edit-abschnitt"
+        list={listId}
+        placeholder={t("placeholder")}
+        value={draft.text}
+        maxLength={ABSCHNITT_MAX}
+        disabled={!canEdit}
+        autoComplete="off"
+        onChange={(e) => setDraft({ base: saved, text: e.target.value })}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit()
+          if (e.key === "Escape") setDraft({ base: saved, text: saved })
+        }}
+        className={DENSE_CONTROL}
+      />
+      <datalist id={listId}>
+        {known.map((label) => <option key={label} value={label} />)}
+      </datalist>
+    </DetailField>
+  )
+}

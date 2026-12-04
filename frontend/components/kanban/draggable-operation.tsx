@@ -758,6 +758,17 @@ function DraggableOperationBase({
           {/* Always rendered: the map link is on every card, so the row has
               something in it even with «Zeiten» and the type row off. */}
           <div className="flex items-center gap-3">
+            {/* The Einsatzabschnitt (block 34 A): an ink chip like the card's other facts, no
+                colour of its own, first in the row so a column reads «Nord, Nord, Dorf» down
+                one line. Truncates before the Einsatzart does; the full label is its title. */}
+            {operation.abschnitt && (
+              <span
+                className="min-w-0 max-w-32 shrink truncate rounded-sm border border-border bg-muted/60 px-1.5 text-xs leading-5 text-foreground"
+                title={t('abschnitt.chipTitle', { label: operation.abschnitt })}
+              >
+                {operation.abschnitt}
+              </span>
+            )}
             {showEinsatzartRow && (
               <div className="flex min-w-0 items-center gap-1.5">
                 <Siren className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
@@ -1167,6 +1178,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.zuFuss === nextProps.operation.zuFuss &&
     // The «an KP Front hh:mm» chip.
     prevProps.operation.kpFrontHandoffAt?.getTime() === nextProps.operation.kpFrontHandoffAt?.getTime() &&
+    prevProps.operation.abschnitt === nextProps.operation.abschnitt &&
     prevProps.operation.source === nextProps.operation.source &&
     // Server-derived and fixed at creation today, but it draws a badge — so it
     // is compared like every other thing the card draws rather than trusted to

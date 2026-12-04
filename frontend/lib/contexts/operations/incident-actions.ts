@@ -243,6 +243,7 @@ export function createIncidentActions(board: BoardMutationContext) {
         if (batchedUpdates.amWarten !== undefined) apiUpdates.am_warten = batchedUpdates.amWarten
         if (batchedUpdates.amWartenNote !== undefined) apiUpdates.am_warten_note = batchedUpdates.amWartenNote
         if (batchedUpdates.zuFuss !== undefined) apiUpdates.zu_fuss = batchedUpdates.zuFuss
+        if (batchedUpdates.abschnitt !== undefined) apiUpdates.abschnitt = batchedUpdates.abschnitt
         // Provenance correction (plan 26 decision 8). Only the values an editor
         // may claim travel — operator, intake ("Telefonisch gemeldet") and feld
         // ("Vom Feld gemeldet"): a card that arrived from Divera keeps its own

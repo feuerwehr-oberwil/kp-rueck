@@ -171,6 +171,8 @@ Auf den Anzeige-Seiten [Board](#board-displayboard) und [Status](#status-display
 
 Jede Einsatzkarte zeigt die Nummer (klein vor der Adresse), die Adresse, die Einsatzart, die zugewiesenen Ressourcen, die Priorität und eine Zeit. Die Einsatzart steht nur, wenn sie von der des Ereignisses abweicht. Welche Zeit, wählst du mit einem Klick auf die Zeit, für alle Karten auf diesem Gerät: «In diesem Status» (Standard), «Seit Alarmierung» oder «Startzeit». Die Nummer zählt pro Ereignis, wird nie neu vergeben und steht überall, wo ein Einsatz genannt wird – auf der Wand, der Lagekarte und im A4-Statusdruck.
 
+**Abschnitte bei einer grossen Lage.** Im Einsatz-Detail steht unter der Priorität das Feld **Abschnitt** – ein kurzer Name wie «Nord» oder «Dorf», frei getippt oder aus den Abschnitten gewählt, die das Ereignis schon hat. Gespeichert wird mit `Enter` oder beim Verlassen des Felds; `Esc` nimmt die Änderung zurück, ein leeres Feld nimmt den Abschnitt weg. Die Karte zeigt ihn als kleines Schild links in der Zeile mit der Zeit. Sobald ein Einsatz einen Abschnitt hat, steht über den Spalten die Zeile **Abschnitt**: «Alle», jeder Abschnitt mit seiner Zahl und «ohne» für die Einsätze ohne Abschnitt. Ein Klick zeigt nur diesen Abschnitt; die Reihenfolge in den Spalten bleibt. Die Auswahl gilt nur in diesem Fenster; ein anderes Ereignis oder ein Neuladen zeigt wieder alle. Auf dem Lageblatt steht der Abschnitt als eigene Zeile.
+
 ### Prioritäten
 
 | Stufe | Badge (Karte) | Marker (Karte) | Shortcut |

@@ -74,6 +74,8 @@ import { SlideRail } from "@/components/ui/slide-rail"
 import { useResizableWidth } from "@/lib/hooks/use-resizable-width"
 import { BoardFooter } from "@/components/board/board-footer"
 import { BoardHeader } from "@/components/board/board-header"
+import { AbschnittFilterRow, useAbschnittFilter } from "@/components/board/abschnitt-filter-row"
+import { abschnittCounts, matchesAbschnitt } from "@/lib/abschnitt"
 import { BoardDialogs } from "@/components/board/board-dialogs"
 import { useBoardDialogActions } from "@/components/board/use-board-dialog-actions"
 import { useBoardDispatch } from "@/components/board/use-board-dispatch"
@@ -395,6 +397,18 @@ export default function FireStationDashboard() {
     [operations, searchQuery, materials, groupNames],
   )
 
+  // The Abschnitt row (block 34 A): shown while any Einsatz of the Ereignis carries an
+  // Abschnitt, counted over all of them. Its choice narrows the desktop columns and the
+  // edge chips that count them – after the search, like a second filter.
+  const abschnitte = useMemo(() => abschnittCounts(operations), [operations])
+  const abschnitt = useAbschnittFilter(selectedEvent?.id ?? null, abschnitte)
+  const boardOperations = useMemo(
+    () => abschnitt.filter === null
+      ? filteredOperations
+      : filteredOperations.filter((op) => matchesAbschnitt(op, abschnitt.filter)),
+    [filteredOperations, abschnitt.filter],
+  )
+
   /**
    * The event's normal case: the Einsatzart that a clear majority of the
    * board's incidents share. Cards suppress their type row when it matches —
@@ -557,7 +571,7 @@ export default function FireStationDashboard() {
         <BoardHeader
           isMobile={isMobile}
           boardEdge={boardEdge}
-          filteredOperations={filteredOperations}
+          filteredOperations={boardOperations}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           selectedOperationId={selectedOperationId}
@@ -639,8 +653,22 @@ export default function FireStationDashboard() {
               tab is what it looks like — a control pinned to the edge, opaque
               (`bg-card`) and shadowed so scrolled cards pass behind it. */}
           {/* `min-w-64`: the room the board keeps when the rails beside it were dragged wide –
-              they yield first (SlideRail), down to their own minimum. */}
-          <div className="relative flex min-w-64 flex-1">
+              they yield first (SlideRail), down to their own minimum. A column: the Abschnitt
+              row, when there is one, stands above the scroller and does not scroll with it. */}
+          <div className="relative flex min-w-64 flex-1 flex-col">
+          {isLoaded && !boardNeverLoaded && abschnitte.labels.length > 0 && (
+            <div className={cn(
+              "shrink-0 bg-muted/30 pt-3 pr-4 dark:bg-background",
+              showLeftSidebar ? "pl-4" : "pl-8",
+            )}>
+              <AbschnittFilterRow
+                counts={abschnitte}
+                total={operations.length}
+                filter={abschnitt.filter}
+                onFilter={abschnitt.setFilter}
+              />
+            </div>
+          )}
           {/* Main Kanban Board */}
           <main
             id="kanban-main"
@@ -658,7 +686,7 @@ export default function FireStationDashboard() {
             // `@container` + `--board-pr`: the columns size themselves from this box and
             // its right padding (droppable-column.tsx, «five open columns»).
             className={cn(
-              "@container flex-1 overflow-x-auto overscroll-contain pt-4 pb-0 pr-(--board-pr) bg-muted/30 dark:bg-background",
+              "@container min-h-0 flex-1 overflow-x-auto overscroll-contain pt-4 pb-0 pr-(--board-pr) bg-muted/30 dark:bg-background",
               showLeftSidebar ? "pl-4" : "pl-8",
               showRightSidebar ? "[--board-pr:1rem]" : "[--board-pr:2rem]",
             )}
@@ -670,7 +698,7 @@ export default function FireStationDashboard() {
             ) : (
               <div className="flex h-full gap-3 animate-in fade-in duration-300">
                 {columns.map((column) => {
-                  const columnOps = filteredOperations.filter((op) => column.id === op.status)
+                  const columnOps = boardOperations.filter((op) => column.id === op.status)
                   return (
                     <DroppableColumn
                       key={column.id}

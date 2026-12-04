@@ -171,6 +171,8 @@ Sur les pages d’affichage [Tableau](#tableau-displayboard) et [État](#état-d
 
 Chaque carte montre : numéro (en petit devant l’adresse), adresse, genre, ressources attribuées, priorité et un temps. Le genre n’apparaît que s’il diffère de celui de l’événement. Un clic sur le temps choisit lequel, pour toutes les cartes de cet appareil : « Dans ce statut » (par défaut), « Depuis l’alarme » ou « Heure de début ». Le numéro est compté par événement, n’est jamais réattribué et figure partout où une intervention est nommée – au mur, sur la carte de situation et sur l’impression d’état A4.
 
+**Secteurs lors d’un grand événement.** Dans le détail de l’intervention, le champ **Secteur** suit la priorité – un nom court comme « Nord » ou « Village », tapé librement ou choisi parmi les secteurs que l’événement a déjà. Il est enregistré avec `Entrée` ou en quittant le champ ; `Échap` annule la modification, un champ vide retire le secteur. La carte l’affiche comme une petite étiquette à gauche dans la ligne du temps. Dès qu’une intervention a un secteur, la ligne **Secteur** apparaît au-dessus des colonnes : « Tous », chaque secteur avec son nombre et « sans » pour les interventions sans secteur. Un clic n’affiche que ce secteur ; l’ordre dans les colonnes reste le même. Le choix ne vaut que dans cette fenêtre ; un autre événement ou un rechargement affiche à nouveau tout. Sur la feuille de situation (Lageblatt), le secteur figure sur sa propre ligne.
+
 ### Priorités
 
 | Niveau | Badge (carte) | Marqueur (carte) | Raccourci |

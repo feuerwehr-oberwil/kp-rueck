@@ -340,7 +340,9 @@
       "label": "{title}: {count, plural, one {# Einsatz} other {# Einsätze}}{high, plural, =0 {} other {, # Hoch}} – Spalte zeigen",
       "high": "{count} Hoch",
       "navLeft": "Spalten links ausserhalb der Ansicht",
-      "navRight": "Spalten rechts ausserhalb der Ansicht"
+      "navRight": "Spalten rechts ausserhalb der Ansicht",
+      "summary": "{count, plural, one {# Spalte} other {# Spalten}}",
+      "summaryLabel": "{columns}: {count, plural, one {# Einsatz} other {# Einsätze}}{high, plural, =0 {} other {, # Hoch}} – {side, select, left {eine Seite zurück} other {eine Seite weiter}}"
     },
     "columns": {
       "incoming": "Eingegangen",
@@ -1382,6 +1384,16 @@
       "alreadySentUntimed": "Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "reloadList": "Nochmals laden",
       "chip": "an KP Front {time}"
+    },
+    "abschnitt": {
+      "label": "Abschnitt",
+      "placeholder": "z. B. Nord",
+      "chipTitle": "Abschnitt {label}",
+      "filterLabel": "Board nach Abschnitt filtern",
+      "all": "Alle",
+      "without": "ohne",
+      "withoutFull": "Ohne Abschnitt",
+      "option": "{label}: {count, plural, one {# Einsatz} other {# Einsätze}}"
     }
   },
   "incidents": {

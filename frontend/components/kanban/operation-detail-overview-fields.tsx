@@ -9,6 +9,7 @@ import { PrioritySelect } from "@/components/kanban/priority-select"
 import { DetailField, DetailFlags, DENSE_CONTROL } from "@/components/kanban/detail-field"
 import { FieldSaveStatus, fieldSaveEdgeClass, useFieldSave } from "@/components/kanban/field-save-status"
 import { FieldReportFlags } from "@/components/kanban/field-report-flags"
+import { AbschnittField } from "@/components/kanban/abschnitt-field"
 import { LocationInput } from "@/components/location/location-input"
 import { type Operation, type OperationStatus } from "@/lib/contexts/operations-context"
 import { columns } from "@/lib/kanban-utils"
@@ -178,6 +179,8 @@ export function OverviewFields({
           onValueChange={(priority) => onUpdate({ priority })}
         />
       </DetailField>
+
+      <AbschnittField operation={operation} canEdit={canEdit} onUpdate={onUpdate} />
     </>
     </div>
     </div>

@@ -93,6 +93,7 @@ export function apiIncidentToOperation(incident: ApiIncident): Operation {
     amWarten: incident.am_warten || false,
     amWartenNote: incident.am_warten_note || "",
     zuFuss: incident.zu_fuss || false,
+    abschnitt: incident.abschnitt ?? null,
     groupId: incident.group_id ?? null,
     groupPosition: incident.group_position ?? 0,
     auftragResources: null,
