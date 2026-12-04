@@ -18077,6 +18077,16 @@
           "attribution": {
             "type": "string",
             "title": "Attribution"
+          },
+          "exact": {
+            "type": "boolean",
+            "title": "Exact",
+            "description": "The one hit a client may pin without the operator picking it: the only address in the station's area whose street and house number are the typed text."
+          },
+          "outside_area": {
+            "type": "boolean",
+            "title": "Outside Area",
+            "description": "Not in the station's area – its own town (home_city) around the Magazin. Always false while no home city is set."
           }
         },
         "type": "object",
@@ -18086,7 +18096,9 @@
           "lat",
           "lon",
           "formattedAddress",
-          "attribution"
+          "attribution",
+          "exact",
+          "outside_area"
         ],
         "title": "AddressSuggestion"
       },

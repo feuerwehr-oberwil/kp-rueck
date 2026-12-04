@@ -133,12 +133,18 @@ def _is_home_part(part: str, home_names: list[str], home_canton: str | None) -> 
     return not parsed.canton or not home_canton or parsed.canton == home_canton
 
 
+def has_home_city(home_city: str) -> bool:
+    """Whether the setting names a town. Blank, or a canton alone, names none – and then
+    `format_location_for_display` leaves every address as it is."""
+    return bool(_parse_home_city(home_city)[0])
+
+
 def is_home_city(locality: str, home_city: str) -> bool:
     """Whether a locality («4104 Oberwil BL», «Oberwil (BL)») is the station's own town.
 
     The same rule `format_location_for_display` leaves the town out by, for callers that
     hold the locality on its own – the address search marks every other hit as outside
-    the Einsatzgebiet. False while no home city is set.
+    the Einsatzgebiet. False while the setting names no town (`has_home_city`).
     """
     return _is_home_part(locality, *_parse_home_city(home_city))
 
