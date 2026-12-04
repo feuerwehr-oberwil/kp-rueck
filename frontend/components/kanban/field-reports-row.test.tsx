@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { Operation } from '@/lib/contexts/operations-context'
 import type { Person } from '@/lib/contexts/personnel-context'
@@ -159,5 +159,36 @@ describe('the whole labelled row toggles (§P2.9)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Abholung nötig/ }))
     expect(apiClient.setIncidentFieldReport).not.toHaveBeenCalled()
+  })
+})
+
+describe('the time of a Funkmeldung', () => {
+  it('keeps typed digits in a draft and saves once, on Enter or blur', async () => {
+    const { apiClient } = await import('@/lib/api-client')
+    vi.mocked(apiClient.setIncidentFieldReport).mockClear()
+    renderWithIntl(
+      <FieldReportsRow
+        operation={operation({ pickupNeeded: true, pickupRequestedAt: new Date(2026, 7, 9, 8, 13) })}
+        only={['pickup']}
+      />,
+    )
+    const time = screen.getByLabelText('Zeit für «Abholung nötig»')
+
+    // «0915» as the browser reports it: a change per digit, the first one a wrong time.
+    for (const value of ['00:13', '09:13', '09:01', '09:15']) fireEvent.change(time, { target: { value } })
+    expect(apiClient.setIncidentFieldReport).not.toHaveBeenCalled()
+    expect(time).toHaveValue('09:15')
+
+    fireEvent.keyDown(time, { key: 'Enter' })
+    fireEvent.blur(time)
+    // Still usable while the save runs: a disabled field would hand the keys to the detail.
+    expect(time).toBeEnabled()
+    await act(async () => {})
+    expect(apiClient.setIncidentFieldReport).toHaveBeenCalledTimes(1)
+    expect(apiClient.setIncidentFieldReport).toHaveBeenCalledWith('incident-1', {
+      pickup_needed: true,
+      pickup_note: null,
+      pickup_requested_at: new Date(2026, 7, 9, 9, 15).toISOString(),
+    })
   })
 })
