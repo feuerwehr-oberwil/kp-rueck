@@ -7,11 +7,14 @@ all day, or stops the work a connected visitor is looking at.
 
 import asyncio
 import time
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
+from uuid import uuid4
 
 import pytest
 
 from app import demo_activity
+from app.auth.socket_sessions import SocketIdentity
 from app.background import demo_reset
 from app.websocket_manager import ws_manager
 
@@ -120,3 +123,20 @@ async def test_on_an_idle_demo_the_timed_jobs_touch_neither_database_nor_network
     await asyncio.sleep(0.05)
     await notification_watch.stop_notification_watch()
     assert reached == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("demo")
+async def test_a_visitor_is_here_until_the_grace_after_their_board_closed(monkeypatch: pytest.MonkeyPatch):
+    """At the demo's cap only a visitor who is away makes room (api/health.py)."""
+    board = SocketIdentity(uuid4(), "jti", "jti", time.time() + 60, "login-a")
+    monkeypatch.setattr(ws_manager, "session_identities", {"sid": board})
+    monkeypatch.setattr(demo_activity, "_last_seen", {})
+    assert demo_activity.logins_here() == {"login-a"}
+
+    await ws_manager.disconnect("sid")
+    assert demo_activity.logins_here() == {"login-a"}
+
+    closed = datetime.now(UTC)
+    monkeypatch.setattr(demo_activity, "_now", lambda: closed + demo_activity.AWAY_GRACE)
+    assert demo_activity.logins_here() == set()

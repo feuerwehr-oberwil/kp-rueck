@@ -25,6 +25,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.crud import events as events_crud
+from app.crud.locking import lock_events_for_delete
 from app.models import AuditLog, Event, Incident
 
 # The lock wait / task completion below is polled, never slept on, but a hung test must still
@@ -214,3 +215,36 @@ async def test_concurrent_archives_keep_one_timestamp(
 
     assert stored is not None
     assert set(stamps) == {stored}, f"concurrent archives disagreed on archived_at: {stamps!r} vs stored {stored!r}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_the_locks_of_a_delete_never_wait_for_an_ereignis_in_use(
+    sessions: async_sessionmaker[AsyncSession],
+    make_event: Callable[..., Coroutine[Any, Any, UUID]],
+) -> None:
+    """The public demo frees the Ereignisse of a visitor who is away (`api/health.py`). Its
+    locks do not wait: while a writer holds an Einsatz of the Ereignis – or has added one and
+    not committed – the answer is False at once and no lock is kept; afterwards it is True.
+
+    With a waiting lock the first call below hangs until the timeout.
+    """
+    event_id = await make_event(archived=False, incident_titles=("Keller",))
+    new_incident = Incident(event_id=event_id, title="Neu", type="elementarereignis", priority="low")
+
+    async with sessions() as writer, sessions() as reclaim:
+        await writer.execute(select(Incident.id).where(Incident.event_id == event_id).with_for_update())
+        assert await asyncio.wait_for(lock_events_for_delete(reclaim, [event_id]), TIMEOUT_SECONDS) is False
+        # Nothing kept: the writer goes on to the Ereignis row without waiting for the reclaim.
+        await asyncio.wait_for(
+            writer.execute(select(Event.id).where(Event.id == event_id).with_for_update()), TIMEOUT_SECONDS
+        )
+        await writer.commit()
+
+        writer.add(new_incident)
+        await writer.flush()
+        assert await asyncio.wait_for(lock_events_for_delete(reclaim, [event_id]), TIMEOUT_SECONDS) is False
+        await writer.commit()
+
+        assert await lock_events_for_delete(reclaim, [event_id]) is True
+        await reclaim.rollback()

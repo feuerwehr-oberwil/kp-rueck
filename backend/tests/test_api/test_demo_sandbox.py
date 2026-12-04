@@ -1,7 +1,8 @@
 """Tests for the per-session demo sandbox endpoint (POST /api/demo/sandbox)."""
 
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
@@ -13,6 +14,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import demo_activity
+from app.api import health
 from app.api.health import DEMO_SANDBOX_MAX, DEMO_SANDBOX_PREFIX
 from app.auth.socket_sessions import SocketIdentity
 from app.config import settings as app_settings
@@ -27,15 +30,16 @@ from app.models import (
     IncidentGroup,
     IncidentGroupAssignment,
     Personnel,
+    PrintJob,
     RekoReport,
     StatusTransition,
     TrainingLocation,
     User,
 )
 from app.seeds.demo import seed_demo_database, seed_demo_shared_resources
-from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits
+from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits, photo_storage
 from app.services.tokens import generate_feld_token, generate_form_token, generate_link_token
-from app.websocket_manager import WebSocketManager
+from app.websocket_manager import WebSocketManager, ws_manager
 from tests.conftest import TEST_PASSWORD, feld_device_token
 
 # The storm scenario: 1 featured fire + 16 loose storm/water incidents +
@@ -423,6 +427,138 @@ class TestDemoIsolation:
             ("create", {"own-board", "foreign-board"}),
             ("delete", {"own-board", "foreign-board"}),
         ]
+
+
+class TestDemoSlotReclaim:
+    """At the cap, the Ereignisse of a visitor who is away make room for a new one."""
+
+    @pytest.fixture(autouse=True)
+    def nobody_seen_yet(self, monkeypatch):
+        monkeypatch.setattr(demo_activity, "_last_seen", {})
+
+    @pytest.fixture
+    def after(self, monkeypatch) -> Callable[[int], None]:
+        """`after(31)`: the demo's clock stands 31 minutes after the start of the test."""
+        start = datetime.now(UTC)
+
+        def move(minutes: int) -> None:
+            monkeypatch.setattr(demo_activity, "_now", lambda: start + timedelta(minutes=minutes))
+
+        return move
+
+    @staticmethod
+    async def _full_of_old_visits(db_session: AsyncSession) -> list[Event]:
+        """The demo at its cap: one Ereignis per login, the first the oldest, all left hours ago."""
+        left = datetime.now(UTC) - timedelta(hours=3)
+        events = [
+            Event(
+                id=uuid4(),
+                name=f"Lage {i}",
+                training_flag=True,
+                demo_session=f"visitor-{i}",
+                created_at=left + timedelta(minutes=i),
+                last_activity_at=left + timedelta(minutes=i),
+            )
+            for i in range(DEMO_SANDBOX_MAX)
+        ]
+        db_session.add_all(events)
+        await db_session.commit()
+        return events
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_oldest_visit_that_is_away_makes_room(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources
+    ):
+        oldest, *others = await self._full_of_old_visits(db_session)
+        # What a visit leaves under its Ereignis: an Einsatz with its photo, a guest, a queued print.
+        incident = Incident(event_id=oldest.id, title="Keller", type="elementarereignis", priority="low")
+        guest = Personnel(name="Gast Anna", role="Gast", status="available", guest_event_id=oldest.id)
+        db_session.add_all([incident, guest])
+        await db_session.flush()
+        job = PrintJob(job_type="assignment", payload={}, incident_id=incident.id)
+        db_session.add(job)
+        await db_session.commit()
+        photo = photo_storage.photos_dir / str(incident.id) / "foto.jpg"
+        photo.parent.mkdir(parents=True)
+        photo.write_bytes(b"jpg")
+
+        response = await editor_client.post("/api/demo/sandbox")
+
+        assert response.status_code == 200, response.text
+        left = set((await db_session.scalars(select(Event.id).where(Event.demo_session.like("visitor-%")))).all())
+        assert left == {event.id for event in others}
+        assert await db_session.scalar(select(func.count(Personnel.id)).where(Personnel.id == guest.id)) == 0
+        assert await db_session.scalar(select(func.count(PrintJob.id)).where(PrintJob.id == job.id)) == 0
+        assert not photo.parent.exists()
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_connected_visitor_is_never_reclaimed(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        events = await self._full_of_old_visits(db_session)
+        boards = {
+            f"board-{i}": SocketIdentity(uuid4(), f"jti-{i}", f"jti-{i}", time.time() + 60, str(event.demo_session))
+            for i, event in enumerate(events)
+        }
+        monkeypatch.setattr(ws_manager, "session_identities", boards)
+
+        response = await editor_client.post("/api/demo/sandbox")
+
+        assert response.status_code == 503
+        assert response.json()["code"] == "demo_full"
+        owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
+        assert owned == DEMO_SANDBOX_MAX
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_visitor_who_comes_back_in_time_keeps_their_lage(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+        after: Callable[[int], None],
+    ):
+        monkeypatch.setattr(health, "DEMO_SANDBOX_MAX", 1)
+        lage = (await other_visitor.post("/api/demo/sandbox")).json()["event_id"]
+
+        after(29)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+        # They come back: every request counts as being here.
+        assert (await other_visitor.get(f"/api/events/{lage}")).status_code == 200
+        after(29 + 29)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+
+        after(29 + 31)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 200
+        assert (await other_visitor.get(f"/api/events/{lage}")).status_code == 404
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_ereignisse_from_neues_ereignis_fill_the_demo_and_go_with_their_visit(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+        after: Callable[[int], None],
+    ):
+        monkeypatch.setattr(health, "DEMO_SANDBOX_MAX", 3)
+        for name in ("Eigenes 1", "Eigenes 2", "Eigenes 3"):
+            assert (await other_visitor.post("/api/events/", json={"name": name})).status_code == 201
+
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+
+        after(31)
+        created = await editor_client.post("/api/demo/sandbox")
+        assert created.status_code == 200
+        names = set((await db_session.scalars(select(Event.name))).all())
+        assert names == {created.json()["name"]}
 
 
 class TestDemoIncidentCap:

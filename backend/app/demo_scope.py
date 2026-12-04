@@ -39,6 +39,7 @@ from sqlalchemy.sql.base import ExecutableOption
 
 from .config import settings
 from .database import Base, async_session_maker
+from .demo_activity import login_seen
 from .models import Event, Incident, IncidentGroup, Personnel, RekoReport
 from .utils.error_codes import DomainError, ErrorCode
 from .utils.errors import ErrorMessages
@@ -80,9 +81,11 @@ _OWNERS = _owner_columns()
 
 
 def scope_to_login(db: AsyncSession, login: str) -> None:
-    """Scope the request's session to one demo login. Does nothing outside demo mode."""
+    """Scope the request's session to one demo login, and note that the login is here
+    (app/demo_activity.py). Does nothing outside demo mode."""
     if settings.demo_mode:
         db.info[LOGIN_KEY] = login
+        login_seen(login)
 
 
 def release_scope(db: AsyncSession) -> str | None:
