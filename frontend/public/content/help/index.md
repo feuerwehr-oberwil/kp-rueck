@@ -21,7 +21,7 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 
 **«Rapporte» in der Fusszeile (`O`).** Zählt die abgeschlossenen Schadenplätze, zu denen noch kein Schadenplatz-Rapport erfasst ist, und öffnet die Liste – **Offen** (das Älteste zuoberst, denn daran erinnert sich am Ende niemand mehr) und **Erfasst**. Ein Klick auf eine Zeile springt zum Einsatz.
 
-**«Verlauf» in der Fusszeile (`J`).** Das Journal des Ereignisses, wie in KP Front «Verlauf» genannt, das Neueste zuoberst. Statuswechsel, Zuweisungen und Abzüge, Meldungen vom Feld und an den Trupp, Reko-Berichte, Divera-Alarme, «vor Ort», «beendet» und Abholungen stehen von selbst darin; ein gelöschter oder zusammengeführter Einsatz bleibt mit seinen Zeilen stehen und ist so markiert. Unten eine Zeile für alles, was zu keiner Karte gehört («Gemeindepräsident informiert», «Strom Quartier Nord aus») – mit `#` und den ersten Buchstaben der Adresse oder mit dem Kettensymbol vor der Zeile wird ein Einsatz verknüpft; er steht dann vorne in der Zeile, `⌫` in der leeren Zeile nimmt ihn wieder weg. **`E`** («Eintrag», wie in KP Front) öffnet den Verlauf gleich mit dem Cursor in der Zeile, und ist eine Karte ausgewählt, ist sie schon verknüpft (in der Befehlspalette: «Eintrag in den Verlauf schreiben»). Jede Zeile trägt Datum und Uhrzeit. Gelöscht wird nichts: ein falscher Eintrag wird mit dem Stift korrigiert, die Zeile zeigt dann «korrigiert hh:mm» und auf Klick den alten Wortlaut. Filter: Info (von Hand geschrieben), Feld, Status, Ressourcen. Das PDF-Einsatztagebuch druckt genau diese Einträge. Was mit einem einzelnen Einsatz geschah, zeigt sein Detail im Reiter **Chronik**. Auf dem Handy unter «Mehr».
+**«Verlauf» in der Fusszeile (`J`).** Das Journal des Ereignisses, wie in KP Front «Verlauf» genannt, das Neueste zuoberst. Statuswechsel, Zuweisungen und Abzüge, Meldungen vom Feld und an den Trupp, Reko-Berichte, Divera-Alarme, «vor Ort», «beendet» und Abholungen stehen von selbst darin; ein gelöschter oder zusammengeführter Einsatz bleibt mit seinen Zeilen stehen und ist so markiert; ein gelöschter lässt sich dort [wiederherstellen](#gelöschten-einsatz-wiederherstellen). Unten eine Zeile für alles, was zu keiner Karte gehört («Gemeindepräsident informiert», «Strom Quartier Nord aus») – mit `#` und den ersten Buchstaben der Adresse oder mit dem Kettensymbol vor der Zeile wird ein Einsatz verknüpft; er steht dann vorne in der Zeile, `⌫` in der leeren Zeile nimmt ihn wieder weg. **`E`** («Eintrag», wie in KP Front) öffnet den Verlauf gleich mit dem Cursor in der Zeile, und ist eine Karte ausgewählt, ist sie schon verknüpft (in der Befehlspalette: «Eintrag in den Verlauf schreiben»). Jede Zeile trägt Datum und Uhrzeit. Gelöscht wird nichts: ein falscher Eintrag wird mit dem Stift korrigiert, die Zeile zeigt dann «korrigiert hh:mm» und auf Klick den alten Wortlaut. Filter: Info (von Hand geschrieben), Feld, Status, Ressourcen. Das PDF-Einsatztagebuch druckt genau diese Einträge. Was mit einem einzelnen Einsatz geschah, zeigt sein Detail im Reiter **Chronik**. Auf dem Handy unter «Mehr».
 
 **«Kennzahlen» im Benutzermenü (`Z`).** Oben rechts im Personen-Menü, auch über `Cmd/Ctrl+K` und auf dem Handy unter «Mehr» – nicht mehr in der Fusszeile. Ein Fenster über der Seite mit der Lage in Zahlen – Meldungen, offen (je Priorität), in Arbeit, erledigt – und die Reaktionszeiten ab Eingang bis **Disponiert**, **Vor Ort** und **Abschluss**, als Median und P90 je Priorität, dazu die älteste noch wartende «Hoch»-Meldung (ein Klick öffnet sie). Dieselben Werte wie die Tabelle «Reaktionszeiten» im Einsatzbericht (PDF); wie gerechnet wird, steht hinter dem ⓘ. Bei einer Übung heisst die Ansicht **Übungsauswertung**; für ein vergangenes Ereignis steht sie unter **Ereignisse → ⋯ → Kennzahlen**, und an der Wand im Status-Display (`/display/status`) über den Einsätzen.
 
@@ -591,6 +591,37 @@ Gr. ×2» statt Prosa.
 - Seitenpanel für die Details nutzen (auf breiten Bildschirmen), Karte auf `G M`
 - Im offenen Detail-Dialog wechseln `←`/`→` zwischen den Reitern
 
+### Gelöschten Einsatz wiederherstellen
+
+Löschen fragt nicht nach: `Delete` auf der ausgewählten Karte oder der Papierkorb im
+Einsatz-Detail nimmt den Einsatz sofort vom Board und gibt frei, was ihm zugewiesen war. Der
+Hinweis unten rechts («Einsatz gelöscht») nennt, wie viele Personen und welche Fahrzeuge
+dabei frei wurden, und holt den Einsatz mit **«Rückgängig»** zurück.
+
+Ist der Hinweis weg, führt der Weg über den **Verlauf** (`J`): unter der Zeile «Einsatz
+gelöscht» steht der Knopf **«Einsatz wiederherstellen»** – auch nach einem Neuladen und an
+einem anderen Gerät. Der Filter «Status» kürzt die Suche ab. Den Knopf sehen Editoren und
+Admins.
+
+- Der Einsatz kommt mit seinen Zuweisungen zurück, in die Spalte, in der er stand. War er
+  ein Stopp eines Auftrags, steht er danach am Ende des Auftrags. Der Verlauf hält beides
+  fest: «Einsatz gelöscht» und «Einsatz wiederhergestellt».
+- Steht eine seiner Ressourcen im Weg, kommt nichts zurück. Der Hinweis «Nicht
+  wiederhergestellt» nennt sie: «… ist nicht verfügbar. Die aktuelle Zuweisung bleibt
+  bestehen.» Beheben, was im Weg steht, dann den Knopf noch einmal drücken:
+  - Die Ressource wurde seither anderswo neu zugewiesen (Verbrauchsmaterial zählt nicht):
+    diese neue Zuweisung dort abziehen.
+  - Die Person ist ausgecheckt: im Appell wieder einchecken.
+  - Die Person ist als «Nicht verfügbar» geführt: Einstellungen → Personal → Bearbeiten,
+    «Verfügbarkeit» auf «Verfügbar» stellen.
+  - Das Fahrzeug oder Gerät ist «Nicht einsatzbereit»: Einstellungen → Fahrzeuge bzw.
+    Material, das Häkchen bei «Nicht einsatzbereit» wegnehmen.
+  - Das Fahrzeug oder Gerät ist archiviert: ebendort «Archivierte anzeigen», dann
+    «Zurückholen».
+- Eine **zusammengeführte** Meldung hat diesen Knopf nicht. Sie kommt mit **Trennen** in der
+  Chronik des verbleibenden Einsatzes zurück – wann das geht, steht unter
+  [Neuer Einsatz kommt rein](#neuer-einsatz-kommt-rein).
+
 ---
 
 ## Einsatz-Workflow
@@ -829,7 +860,7 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 | `0` | Zu Fuss umschalten |
 | `>` / `.` | Status vorwärts |
 | `<` / `,` | Status zurück |
-| `Delete` / `Backspace` | Löschen – sofort, «Rückgängig» im Toast holt den Einsatz zurück |
+| `Delete` / `Backspace` | Löschen – sofort, «Rückgängig» im Toast holt den Einsatz zurück, später «Einsatz wiederherstellen» im Verlauf |
 
 `Shift+1-3`, `0` und `1-9` funktionieren auch im geöffneten Detail-Dialog.
 

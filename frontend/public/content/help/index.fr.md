@@ -21,7 +21,7 @@ Vue principale au chargement de l’application. Affiche toutes les intervention
 
 **« Rapports » dans la barre du bas (`O`).** Compte les places sinistrées terminées pour lesquelles aucun rapport de place sinistrée n’a encore été saisi, et ouvre la liste – **Ouverts** (le plus ancien en haut, car à la fin plus personne ne s’en souvient) et **Saisis**. Un clic sur une ligne saute à l’intervention.
 
-**« Journal » dans la barre du bas (`J`).** Le journal de l’événement (le « Verlauf » de KP Front), le plus récent en haut. Changements de statut, attributions et retraits, messages du terrain et vers l’équipe, rapports de reconnaissance, alarmes Divera, « sur place », « terminé » et récupérations s’y inscrivent d’eux-mêmes ; une intervention supprimée ou fusionnée garde ses lignes, marquées. En bas, une ligne pour tout ce qui n’appartient à aucune carte (« Syndic informé », « Courant coupé quartier nord ») – `#` suivi des premières lettres de l’adresse, ou le symbole de chaîne devant la ligne, lie une intervention ; elle s’affiche alors en tête de ligne, `⌫` dans la ligne vide la retire. **`E`** (« entrée », comme dans KP Front) ouvre le journal avec le curseur déjà dans la ligne, et si une carte est sélectionnée, elle est déjà liée (dans la palette de commandes : « Écrire dans le journal »). Chaque ligne porte la date et l’heure. Rien n’est effacé : une entrée erronée se corrige avec le crayon, la ligne indique alors « corrigé hh:mm » et, sur clic, l’ancien libellé. Filtres : Info (écrit à la main), Terrain, Statut, Ressources. Le journal PDF imprime exactement ces entrées. Ce qui est arrivé à une seule intervention se trouve dans son détail, onglet **Chronologie**. Sur le téléphone sous « Plus ».
+**« Journal » dans la barre du bas (`J`).** Le journal de l’événement (le « Verlauf » de KP Front), le plus récent en haut. Changements de statut, attributions et retraits, messages du terrain et vers l’équipe, rapports de reconnaissance, alarmes Divera, « sur place », « terminé » et récupérations s’y inscrivent d’eux-mêmes ; une intervention supprimée ou fusionnée garde ses lignes, marquées ; une intervention supprimée s’y [restaure](#restaurer-une-intervention-supprimée). En bas, une ligne pour tout ce qui n’appartient à aucune carte (« Syndic informé », « Courant coupé quartier nord ») – `#` suivi des premières lettres de l’adresse, ou le symbole de chaîne devant la ligne, lie une intervention ; elle s’affiche alors en tête de ligne, `⌫` dans la ligne vide la retire. **`E`** (« entrée », comme dans KP Front) ouvre le journal avec le curseur déjà dans la ligne, et si une carte est sélectionnée, elle est déjà liée (dans la palette de commandes : « Écrire dans le journal »). Chaque ligne porte la date et l’heure. Rien n’est effacé : une entrée erronée se corrige avec le crayon, la ligne indique alors « corrigé hh:mm » et, sur clic, l’ancien libellé. Filtres : Info (écrit à la main), Terrain, Statut, Ressources. Le journal PDF imprime exactement ces entrées. Ce qui est arrivé à une seule intervention se trouve dans son détail, onglet **Chronologie**. Sur le téléphone sous « Plus ».
 
 **« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – annonces, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne annonce « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » du rapport d’intervention (PDF) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
 
@@ -575,6 +575,37 @@ d’une phrase.
 - Utiliser le panneau latéral pour les détails (sur les écrans larges), la carte est sur `G M`
 - Dans la fenêtre de détail ouverte, `←`/`→` passent d’un onglet à l’autre
 
+### Restaurer une intervention supprimée
+
+Supprimer ne demande pas de confirmation : `Delete` sur la carte sélectionnée ou la corbeille
+dans le détail de l’intervention retire l’intervention du tableau tout de suite et libère ce
+qui lui était attribué. Le message en bas à droite (« Intervention supprimée ») dit combien de
+personnes et quels véhicules ont été libérés, et rétablit l’intervention avec **« Annuler »**.
+
+Une fois le message parti, on passe par le **journal** (`J`) : sous la ligne « Intervention
+supprimée » se trouve le bouton **« Restaurer l’intervention »** – aussi après un rechargement
+et sur un autre appareil. Le filtre « Statut » raccourcit la recherche. Le bouton est visible
+pour les éditeurs et les admins.
+
+- L’intervention revient avec ses attributions, dans la colonne où elle se trouvait. Si elle
+  était une étape d’une mission, elle se place ensuite à la fin de la mission. Le journal note
+  les deux : « Intervention supprimée » et « Intervention restaurée ».
+- Si l’une de ses ressources fait obstacle, rien ne revient. Le message « Non restauré » la
+  nomme : « … est indisponible. L’attribution actuelle est conservée. » Lever l’obstacle,
+  puis appuyer encore une fois sur le bouton :
+  - La ressource a depuis été attribuée ailleurs à nouveau (le matériel consommable ne compte
+    pas) : retirer cette nouvelle attribution là-bas.
+  - La personne est annoncée partante : l’annoncer de nouveau présente dans l’appel.
+  - La personne est marquée « Indisponible » : Réglages → Personnel → Modifier, mettre
+    « Disponibilité » sur « Disponible ».
+  - Le véhicule ou l’appareil est « Pas prêt à l’engagement » : Réglages → Véhicules ou
+    Matériel, décocher la case « Pas prêt à l’engagement ».
+  - Le véhicule ou l’appareil est archivé : au même endroit, « Afficher les archivés », puis
+    « Restaurer ».
+- Une intervention **fusionnée** n’a pas ce bouton. Elle revient avec **Séparer** dans la
+  chronologie de l’intervention qui reste – quand c’est possible, voir
+  [Une nouvelle intervention arrive](#une-nouvelle-intervention-arrive).
+
 ---
 
 ## Déroulement d’une intervention
@@ -810,7 +841,7 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 | `0` | Basculer « à pied » |
 | `>` / `.` | Statut suivant |
 | `<` / `,` | Statut précédent |
-| `Delete` / `Backspace` | Supprimer – tout de suite, « Annuler » dans le toast rétablit l’intervention |
+| `Delete` / `Backspace` | Supprimer – tout de suite, « Annuler » dans le toast rétablit l’intervention, plus tard « Restaurer l’intervention » dans le journal |
 
 `Shift+1-3`, `0` et `1-9` fonctionnent aussi dans la fenêtre de détail ouverte.
 
