@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
@@ -82,6 +83,32 @@ async def test_the_first_look_at_an_ereignis_tells_the_boards_what_it_found(
 
 
 @pytest.mark.asyncio
+async def test_a_grouped_row_that_names_other_people_under_the_same_text_is_news(
+    db_session: AsyncSession, told, monkeypatch
+):
+    """The bell sends the version it showed with a dismissal; one it was never told about is refused."""
+    event = Event(id=uuid4(), name="Unwetter", training_flag=False)
+    db_session.add(event)
+    await db_session.commit()
+    maker = async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    row_id = uuid4()
+
+    def the_row_names(*shifts: str) -> None:
+        row = Notification(id=row_id, dismissed=False, message="4 Personen über 6 h", subject_keys=list(shifts))
+        monkeypatch.setattr(
+            notification_watch.notification_service, "evaluate_notifications", AsyncMock(return_value=[row])
+        )
+
+    the_row_names("anna", "beat", "carla", "dario")
+    await notification_watch.evaluate_open_events(maker)
+    told.reset_mock()
+
+    the_row_names("anna", "beat", "carla", "elena")
+    assert await notification_watch.evaluate_open_events(maker) == [event.id]
+    told.assert_awaited_once_with({"event_id": str(event.id)}, "refresh")
+
+
+@pytest.mark.asyncio
 async def test_between_the_minutes_only_a_new_ereignis_is_evaluated(db_session: AsyncSession, test_editor, told):
     known = Event(id=uuid4(), name="Seit gestern", training_flag=False)
     db_session.add(known)
@@ -116,6 +143,36 @@ async def test_the_loop_evaluates_everything_at_its_start_and_then_looks_for_new
 
     assert ticks[0] is False
     assert len(ticks) > 1 and all(ticks[1:])
+
+
+@pytest.mark.asyncio
+async def test_the_turns_start_five_seconds_apart_however_long_an_evaluation_takes(monkeypatch):
+    """A two-second pass is followed by a three-second pause, a long one by none."""
+    clock = 1000.0
+    passes = iter([2.0, 7.0])
+    pauses: list[float] = []
+
+    async def evaluate(*, new_only: bool) -> list[UUID]:
+        nonlocal clock
+        clock += next(passes)
+        return []
+
+    async def pause(seconds: float) -> None:
+        nonlocal clock
+        pauses.append(seconds)
+        clock += seconds
+        if len(pauses) == 2:
+            raise asyncio.CancelledError  # how the loop ends: its task is cancelled in a pause
+
+    monkeypatch.setattr(notification_watch, "evaluate_open_events", evaluate)
+    # The module's own names, not the real clock and sleep of the test's event loop.
+    monkeypatch.setattr(notification_watch, "time", SimpleNamespace(monotonic=lambda: clock))
+    monkeypatch.setattr(notification_watch, "asyncio", SimpleNamespace(sleep=pause))
+
+    with pytest.raises(asyncio.CancelledError):
+        await notification_watch._watch()
+
+    assert pauses == [3.0, 0.0]
 
 
 @pytest.mark.asyncio

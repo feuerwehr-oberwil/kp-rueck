@@ -4,8 +4,8 @@ The rules (Einsatz too long in a status, no Mannschaft, Dienstzeit, a vehicle ar
 run here once a minute for every open Ereignis. `GET /notifications/` only reads the rows this
 loop stored; a board fetches them when it connects, and again when this loop sends the
 `notification_update` that says the list changed. An Ereignis the loop has not evaluated yet –
-a new one, or every open one after a start – gets its first look within `NEW_EVENT_SECONDS`,
-and what that look finds is sent too.
+a new one, or every open one after a start – gets its first look on the loop's next turn (the
+turns start `NEW_EVENT_SECONDS` apart), and what that look finds is sent too.
 
 On a standby box the loop runs as well. It writes only in an Ereignis the box leads
 (`notification_service.evaluate_notifications`); a mirrored one keeps the hosted board's rows,
@@ -32,15 +32,20 @@ logger = get_logger(__name__)
 
 #: Every open Ereignis is evaluated this often.
 INTERVAL_SECONDS = 60.0
-#: The longest a new Ereignis waits for its first evaluation. The loop wakes this often and asks
-#: one small question (which Ereignisse are open); the rules themselves stay on the minute.
+#: From the start of one turn of the loop to the start of the next. A turn asks one small
+#: question (which Ereignisse are open) and evaluates the ones it has not evaluated yet; the
+#: rules for the others stay on the minute. A new Ereignis waits at most this long for its first
+#: evaluation – longer only while evaluations that began before it opened still run (they run
+#: one at a time).
 NEW_EVENT_SECONDS = 5.0
 _task: asyncio.Task[None] | None = None
 
-#: What each open Ereignis's list looked like after its last evaluation – (id, dismissed, message),
-#: so a new row, a resolved one and a text kept up to date in place (Dienstzeit) all count.
+#: What each open Ereignis's list looked like after its last evaluation – (id, dismissed, message,
+#: version), so a new row, a resolved one and a text kept up to date in place (Dienstzeit) all
+#: count. `version` is what the bell sends with a dismissal: a grouped row can name other people
+#: under the same text, and a board that was not told would have its dismissal refused.
 #: No entry: not evaluated yet.
-Fingerprint = frozenset[tuple[UUID, bool, str]]
+Fingerprint = frozenset[tuple[UUID, bool, str, str]]
 _seen: dict[UUID, Fingerprint] = {}
 
 
@@ -70,7 +75,7 @@ async def evaluate_open_events(
             # One session and one commit per Ereignis: a failure in one leaves the others alone.
             async with maker() as db:
                 notifications = await notification_service.evaluate_notifications(db, event_id)
-                fingerprint: Fingerprint = frozenset((n.id, n.dismissed, n.message) for n in notifications)
+                fingerprint: Fingerprint = frozenset((n.id, n.dismissed, n.message, n.version) for n in notifications)
                 await db.commit()  # this loop owns the transaction – there is no request to commit it
         except Exception:
             logger.exception("Notification evaluation failed for Ereignis %s", event_id)
@@ -85,15 +90,17 @@ async def evaluate_open_events(
 async def _watch() -> None:
     next_full = time.monotonic()  # every open Ereignis at once after a start
     while True:
+        started = time.monotonic()
         if not demo_idle():
-            full = time.monotonic() >= next_full
+            full = started >= next_full
             if full:
-                next_full = time.monotonic() + INTERVAL_SECONDS
+                next_full = started + INTERVAL_SECONDS
             try:
                 await evaluate_open_events(new_only=not full)
             except Exception:  # a failed tick must never end the loop
                 logger.exception("Notification watch tick failed")
-        await asyncio.sleep(NEW_EVENT_SECONDS)
+        # Counted from the start of the turn: the time the evaluations took is not added on top.
+        await asyncio.sleep(max(0.0, started + NEW_EVENT_SECONDS - time.monotonic()))
 
 
 def start_notification_watch() -> None:
