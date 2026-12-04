@@ -72,14 +72,14 @@ async def evaluate_notifications(db: AsyncSession, event_id: UUID) -> list[Notif
     """
     Evaluate all notification rules for the current event.
 
-    Returns the stored notifications afterwards (``_stored_notifications``). A standby box
+    Returns the stored notifications afterwards (``stored_notifications``). A standby box
     evaluates only in an Ereignis it leads (``event_lead.box_leads_locked``): a mirrored one is the
     hosted board's, whose rows replication brings – a row the box wrote there would exist only
     on the box. Each write phase holds the lead row (``_may_write``): a hosted takeover the sync
     brings in meanwhile waits for that phase's commit instead of meeting its stale writes.
     """
     if not await _may_write(db, event_id):
-        return await _stored_notifications(db, event_id)
+        return await stored_notifications(db, event_id)
 
     notifications = []
     settings = await get_notification_settings(db)
@@ -108,7 +108,7 @@ async def evaluate_notifications(db: AsyncSession, event_id: UUID) -> list[Notif
     await _sync_fatigue_notification(db, event_id, settings, enabled=settings.enabled_resource_alerts)
     # That committed, and the lead lock went with it: take it again for the writes below.
     if not await _may_write(db, event_id):
-        return await _stored_notifications(db, event_id)
+        return await stored_notifications(db, event_id)
 
     # Somebody's planned «geht um» is near – a resource alert like time on duty.
     if settings.enabled_resource_alerts:
@@ -135,7 +135,7 @@ async def evaluate_notifications(db: AsyncSession, event_id: UUID) -> list[Notif
     # Auto-resolve notifications whose conditions are no longer true
     await _auto_resolve_stale_notifications(db, event_id, notifications, settings)
 
-    return await _stored_notifications(db, event_id)
+    return await stored_notifications(db, event_id)
 
 
 async def _may_write(db: AsyncSession, event_id: UUID) -> bool:
@@ -144,9 +144,13 @@ async def _may_write(db: AsyncSession, event_id: UUID) -> bool:
     return deployment_role() != ROLE_STANDBY or await box_leads_locked(db, event_id)
 
 
-async def _stored_notifications(db: AsyncSession, event_id: UUID) -> list[Notification]:
+async def stored_notifications(db: AsyncSession, event_id: UUID) -> list[Notification]:
     """The bell's rows of an Ereignis as stored: every active one, newest first, then the last
-    20 dismissed in 24 hours – history for the frontend without stale dismissed rows."""
+    20 dismissed in 24 hours – history for the frontend without stale dismissed rows.
+
+    All that `GET /notifications/` does: a read evaluates no rule and writes no row. The watch
+    loop evaluates (background/notification_watch.py) and tells the boards to read again.
+    """
     twenty_four_hours_ago = datetime.now(UTC) - timedelta(hours=24)
 
     # Get active notifications
@@ -593,8 +597,8 @@ async def _check_event_size_alerts(
     0 or less means «no alarm»: the operator's way of switching one of the two off without
     switching off the whole event-alert category.
 
-    Measurement is cached process-wide, so the ~10 s notification poll does not re-walk the
-    photo directory for every connected board.
+    Measurement is cached process-wide, so the watch loop does not re-walk the photo directory
+    for every open Ereignis on every tick.
     """
     notifications: list[Notification] = []
 
@@ -664,11 +668,10 @@ async def _check_geofence_alerts(
         from ..traccar import VehiclePosition
         from .traccar_poller import traccar_poller
 
-        # Read the poller's last broadcast instead of calling Traccar from here. This runs inside
-        # GET /api/notifications/, which holds a pooled DB connection for its whole duration and
-        # is polled every 10 s by every connected board — so an unreachable Traccar parked one
-        # connection per client per round and emptied the pool in well under a minute. The poller
-        # fetches on that same 10 s cadence anyway; this just reads the result.
+        # Read the poller's last broadcast instead of calling Traccar from here. The evaluation
+        # holds a pooled DB connection for its whole duration, and an unreachable Traccar would
+        # park it for a timeout per Ereignis. The poller fetches every 10 s anyway; this just
+        # reads the result.
         #
         # Worth stating, because it is a behaviour change: geofence alerts now come from exactly
         # the position stream the board is drawing. No stream — GPS unconfigured, no simulation
@@ -791,8 +794,8 @@ async def _deduplicate_and_save(
         if not notification.incident_id:
             if notification.type == "event_size_limit":
                 # Storage warnings carry a live measurement ("4,7 GB belegt") that grows
-                # between polls, so an exact message match would never find the previous one
-                # and the bell would ring on every 10 s cycle. Match on the stable label
+                # between evaluations, so an exact message match would never find the previous
+                # one and the bell would ring on every tick. Match on the stable label
                 # before the colon instead — that still keeps the database warning and the
                 # photo warning apart, which is the reason the message is matched at all.
                 base_conditions.append(Notification.message.startswith(notification.message.split(":", 1)[0]))

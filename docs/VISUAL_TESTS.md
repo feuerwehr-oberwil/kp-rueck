@@ -61,7 +61,7 @@ source of change is pinned once, in one place:
   1×1 flat PNG, so the map is one even colour under our own markers, labels and routes; every
   other foreign request is aborted; the local tileserver probe gets a 404.
 - **Server clock** — the one thing that cannot be frozen without a new dependency. It only
-  matters for the Warnungen (`notification_service.py` evaluates them on every request against
+  matters for the Warnungen (the backend's watch loop evaluates them once a minute against
   the server's wall clock, «2141 h im Status …» on a three-hour-old story), so the browser gets
   an empty list for `GET /api/notifications/`: the bell and its toasts are not in these
   screenshots.

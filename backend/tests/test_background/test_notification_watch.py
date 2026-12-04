@@ -1,8 +1,9 @@
-"""The rules are evaluated on a clock: a board on a live socket never asks by itself."""
+"""The rules are evaluated on a clock, and only there: a board reads what the loop stored."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select, update
@@ -12,31 +13,43 @@ from app.background import notification_watch
 from app.models import Event, Incident, Notification
 
 
-@pytest.mark.asyncio
-async def test_an_einsatz_that_becomes_overdue_is_noticed_and_the_boards_are_told_once(
-    db_session: AsyncSession, test_editor, monkeypatch
-):
-    event = Event(id=uuid4(), name="Unwetter", training_flag=False)
-    incident = Incident(
+def _einsatz(event: Event, created_by: UUID, *, age: timedelta = timedelta(0)) -> Incident:
+    """An incoming Einsatz of that age (the default «too long in a status» threshold is 60 minutes)."""
+    return Incident(
         id=uuid4(),
         title="Keller",
         type="elementarereignis",
         priority="high",
         status="incoming",
         event_id=event.id,
-        created_by=test_editor.id,
+        created_by=created_by,
+        created_at=datetime.now(UTC) - age,
     )
+
+
+@pytest.fixture
+def told(monkeypatch) -> AsyncMock:
+    """What the loop sent to the boards. Starts with a loop that has evaluated nothing yet."""
+    sent = AsyncMock()
+    monkeypatch.setattr(notification_watch, "broadcast_notification_update", sent)
+    monkeypatch.setattr(notification_watch, "_seen", {})
+    return sent
+
+
+@pytest.mark.asyncio
+async def test_an_einsatz_that_becomes_overdue_is_noticed_and_the_boards_are_told_once(
+    db_session: AsyncSession, test_editor, told
+):
+    event = Event(id=uuid4(), name="Unwetter", training_flag=False)
+    incident = _einsatz(event, test_editor.id)
     db_session.add_all([event, incident])
     await db_session.commit()
     maker = async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
-    told = AsyncMock()
-    monkeypatch.setattr(notification_watch, "broadcast_notification_update", told)
-    monkeypatch.setattr(notification_watch, "_seen", {})
 
-    # The first look has nothing to compare with.
+    # The first look finds nothing to warn about: nothing to tell.
     assert await notification_watch.evaluate_open_events(maker) == []
 
-    # Two hours pass with nobody touching the board (the default threshold is 60 minutes).
+    # Two hours pass with nobody touching the board.
     await db_session.execute(
         update(Incident).where(Incident.id == incident.id).values(created_at=datetime.now(UTC) - timedelta(hours=2))
     )
@@ -52,6 +65,57 @@ async def test_an_einsatz_that_becomes_overdue_is_noticed_and_the_boards_are_tol
     # Nothing new: nobody is told again.
     assert await notification_watch.evaluate_open_events(maker) == []
     told.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_the_first_look_at_an_ereignis_tells_the_boards_what_it_found(
+    db_session: AsyncSession, test_editor, told
+):
+    """A board only reads the stored rows, so the first evaluation of an Ereignis is news to it."""
+    event = Event(id=uuid4(), name="Unwetter", training_flag=False)
+    db_session.add_all([event, _einsatz(event, test_editor.id, age=timedelta(hours=2))])
+    await db_session.commit()
+    maker = async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+
+    assert await notification_watch.evaluate_open_events(maker) == [event.id]
+    told.assert_awaited_once_with({"event_id": str(event.id)}, "refresh")
+
+
+@pytest.mark.asyncio
+async def test_between_the_minutes_only_a_new_ereignis_is_evaluated(db_session: AsyncSession, test_editor, told):
+    known = Event(id=uuid4(), name="Seit gestern", training_flag=False)
+    db_session.add(known)
+    await db_session.commit()
+    maker = async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    await notification_watch.evaluate_open_events(maker)
+
+    # Both get an overdue Einsatz; only one of them is new to the loop.
+    new = Event(id=uuid4(), name="Eben eröffnet", training_flag=False)
+    db_session.add_all([new, *(_einsatz(event, test_editor.id, age=timedelta(hours=2)) for event in (known, new))])
+    await db_session.commit()
+
+    assert await notification_watch.evaluate_open_events(maker, new_only=True) == [new.id]
+    # The known one waits for its minute.
+    assert await notification_watch.evaluate_open_events(maker) == [known.id]
+
+
+@pytest.mark.asyncio
+async def test_the_loop_evaluates_everything_at_its_start_and_then_looks_for_new_ereignisse(monkeypatch):
+    ticks: list[bool] = []
+
+    async def tick(*, new_only: bool) -> list[UUID]:
+        ticks.append(new_only)
+        return []
+
+    monkeypatch.setattr(notification_watch, "evaluate_open_events", tick)
+    monkeypatch.setattr(notification_watch, "NEW_EVENT_SECONDS", 0)
+
+    notification_watch.start_notification_watch()
+    await asyncio.sleep(0.05)
+    await notification_watch.stop_notification_watch()
+
+    assert ticks[0] is False
+    assert len(ticks) > 1 and all(ticks[1:])
 
 
 @pytest.mark.asyncio

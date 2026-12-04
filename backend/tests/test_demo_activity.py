@@ -102,8 +102,8 @@ async def test_on_an_idle_demo_the_timed_jobs_touch_neither_database_nor_network
     await weather.poll_radar()
     await weather.poll_warnings()
     await demo_reset.scheduled_demo_reset()
-    # The notification loop: one turn with a zero interval, then stop it.
-    monkeypatch.setattr(notification_watch, "INTERVAL_SECONDS", 0)
+    # The notification loop: turns with a zero interval, then stop it.
+    monkeypatch.setattr(notification_watch, "NEW_EVENT_SECONDS", 0)
     notification_watch.start_notification_watch()
     await asyncio.sleep(0.05)
     await notification_watch.stop_notification_watch()

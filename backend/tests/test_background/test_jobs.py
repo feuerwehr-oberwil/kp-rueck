@@ -1,7 +1,8 @@
 """Which background jobs run where (app/background/jobs.py).
 
 A job that writes into the mirrored tables must never run on a standby box: its write is
-overwritten by the replication, or stops it with a duplicate key. And the public demo sleeps
+overwritten by the replication, or stops it with a duplicate key. (The notification watch runs
+there: it writes only in an Ereignis the box leads.) And the public demo sleeps
 when nobody uses it, so it runs only jobs that go quiet then. These sets are the gate, spelled
 out – a new job, or a changed row, changes them on purpose.
 """
@@ -32,7 +33,13 @@ def _running(*, standby: bool, demo: bool) -> set[str]:
 def test_a_standby_mirror_runs_exactly_these_jobs():
     # The Traccar poll (with the GPS automation) and the fallback print ran on a mirror before
     # the job table too; whether they should is an open question, not this table's to settle.
-    assert _running(standby=True, demo=False) == EVERYWHERE | {"fallback_print", "standby_watch"}
+    # The notification watch is the only evaluator (the bell's GET just reads). What keeps its
+    # writes out of a mirrored Ereignis is pinned in tests/test_services/test_notification_service.py.
+    assert _running(standby=True, demo=False) == EVERYWHERE | {
+        "fallback_print",
+        "standby_watch",
+        "notification_watch",
+    }
 
 
 def test_the_hosted_board_runs_every_job_but_the_mirror_watch_and_the_demo_reset():

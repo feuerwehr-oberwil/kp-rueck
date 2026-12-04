@@ -1,19 +1,21 @@
-"""Evaluates the notification rules on a clock, not only when a board asks.
+"""Evaluates the notification rules on a clock – the one place that evaluates them.
 
 The rules (Einsatz too long in a status, no Mannschaft, Dienstzeit, a vehicle arrived, storage)
-are evaluated inside `GET /notifications/`. A board on a live socket does not poll that – it
-fetches when a `notification_update` arrives – so with every socket up nothing evaluated the
-rules, and an overdue Einsatz raised its alert only when something unrelated made a board
-fetch. This loop runs the same evaluation once a minute for every open Ereignis and, when the
-list changed, sends the `notification_update` the boards already reload on.
+run here once a minute for every open Ereignis. `GET /notifications/` only reads the rows this
+loop stored; a board fetches them when it connects, and again when this loop sends the
+`notification_update` that says the list changed. An Ereignis the loop has not evaluated yet –
+a new one, or every open one after a start – gets its first look within `NEW_EVENT_SECONDS`,
+and what that look finds is sent too.
 
-Not on a standby box: the evaluation writes rows, and a mirror's rows come from the hosted board.
-On an unused demo the tick is skipped, so it can sleep (app/demo_activity.py); a board that
-connects fetches the list itself.
+On a standby box the loop runs as well. It writes only in an Ereignis the box leads
+(`notification_service.evaluate_notifications`); a mirrored one keeps the hosted board's rows,
+and the boards on the box are told when replication changed them.
+On an unused demo the loop does nothing, so the demo can sleep (app/demo_activity.py).
 """
 
 import asyncio
 import contextlib
+import time
 from uuid import UUID
 
 from sqlalchemy import select
@@ -28,19 +30,27 @@ from ..websocket_manager import broadcast_notification_update
 
 logger = get_logger(__name__)
 
+#: Every open Ereignis is evaluated this often.
 INTERVAL_SECONDS = 60.0
+#: The longest a new Ereignis waits for its first evaluation. The loop wakes this often and asks
+#: one small question (which Ereignisse are open); the rules themselves stay on the minute.
+NEW_EVENT_SECONDS = 5.0
 _task: asyncio.Task[None] | None = None
 
-#: What each open Ereignis's list looked like after the last tick – (id, dismissed, message),
+#: What each open Ereignis's list looked like after its last evaluation – (id, dismissed, message),
 #: so a new row, a resolved one and a text kept up to date in place (Dienstzeit) all count.
+#: No entry: not evaluated yet.
 Fingerprint = frozenset[tuple[UUID, bool, str]]
 _seen: dict[UUID, Fingerprint] = {}
 
 
-async def evaluate_open_events(session_maker: async_sessionmaker[AsyncSession] | None = None) -> list[UUID]:
-    """One tick. Returns the Ereignisse whose list changed since the tick before (and were told).
+async def evaluate_open_events(
+    session_maker: async_sessionmaker[AsyncSession] | None = None, *, new_only: bool = False
+) -> list[UUID]:
+    """One tick. Returns the Ereignisse whose list changed since their last evaluation (and were told).
 
-    `session_maker` is for tests; the loop uses the app's own.
+    `new_only` leaves out the Ereignisse evaluated before. `session_maker` is for tests; the
+    loop uses the app's own.
     """
     maker = async_session_maker if session_maker is None else session_maker
     async with maker() as db:
@@ -50,6 +60,12 @@ async def evaluate_open_events(session_maker: async_sessionmaker[AsyncSession] |
 
     changed: list[UUID] = []
     for event_id in event_ids:
+        if new_only and event_id in _seen:
+            continue
+        # A first look compares with an empty list: the boards only read, so every row it finds
+        # is sent. The entry is set before the evaluation, so one that fails waits for the next
+        # minute like every other Ereignis.
+        before = _seen.setdefault(event_id, frozenset())
         try:
             # One session and one commit per Ereignis: a failure in one leaves the others alone.
             async with maker() as db:
@@ -59,28 +75,29 @@ async def evaluate_open_events(session_maker: async_sessionmaker[AsyncSession] |
         except Exception:
             logger.exception("Notification evaluation failed for Ereignis %s", event_id)
             continue
-        before = _seen.get(event_id)
         _seen[event_id] = fingerprint
-        # The first look after a start has nothing to compare with; boards fetch on connect anyway.
-        if before is not None and before != fingerprint:
+        if before != fingerprint:
             changed.append(event_id)
             await broadcast_notification_update({"event_id": str(event_id)}, "refresh")
     return changed
 
 
 async def _watch() -> None:
+    next_full = time.monotonic()  # every open Ereignis at once after a start
     while True:
-        await asyncio.sleep(INTERVAL_SECONDS)
-        if demo_idle():
-            continue
-        try:
-            await evaluate_open_events()
-        except Exception:  # a failed tick must never end the loop
-            logger.exception("Notification watch tick failed")
+        if not demo_idle():
+            full = time.monotonic() >= next_full
+            if full:
+                next_full = time.monotonic() + INTERVAL_SECONDS
+            try:
+                await evaluate_open_events(new_only=not full)
+            except Exception:  # a failed tick must never end the loop
+                logger.exception("Notification watch tick failed")
+        await asyncio.sleep(NEW_EVENT_SECONDS)
 
 
 def start_notification_watch() -> None:
-    """Start the loop (once). Called from the lifespan, except on a standby box."""
+    """Start the loop (once). Called from the lifespan."""
     global _task
     if _task is None or _task.done():
         _task = asyncio.create_task(_watch())

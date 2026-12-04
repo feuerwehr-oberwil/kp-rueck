@@ -5,7 +5,8 @@ shutdown. Each row says where its job runs:
 
 - ``standby``: on a standby mirror (app/standby.py). A job that WRITES into the mirrored tables
   is ``"skip"`` there – the hosted board runs it and its rows arrive by replication; a local
-  write would be overwritten, or stop the replication with a duplicate key.
+  write would be overwritten, or stop the replication with a duplicate key. One job may write
+  there, because it does so only in an Ereignis the box leads: the notification watch.
 - ``demo``: on the public demo (``DEMO_MODE``).
 
 ``"also"`` runs there as well, ``"skip"`` not there, ``"only"`` only there. A new job is one
@@ -196,13 +197,14 @@ def lifespan_jobs(scheduler: AsyncIOScheduler) -> tuple[Job, ...]:
             standby="also",
             demo="skip",
         ),
-        # A mirror's notification rows come from the hosted board; everywhere else the rules
-        # are evaluated on a clock – on the demo only while a board is connected.
+        # The only place the notification rules are evaluated – the bell's GET just reads. On a
+        # standby box it writes only in an Ereignis the box leads (a mirror's rows come from the
+        # hosted board); on the demo it runs only while a board is connected.
         Job(
             name="notification_watch",
             start=notification_watch.start_notification_watch,
             stop=notification_watch.stop_notification_watch,
-            standby="skip",
+            standby="also",
             demo="also",
         ),
         # Tells open boards on a mirror to reload when replication has applied something.

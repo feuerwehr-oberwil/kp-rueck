@@ -11,11 +11,11 @@ transaction (`notification_service._check_geofence_alerts`,
 `create_vehicle_returned_notification`, `api/training_simulate`). The GPS status
 automation writes none: its prompts and silent advances are not bells.
 
-Once per incident, assignment and fact: the geofence is re-evaluated on every
-notification poll and the return rule re-fires after a restart, but a vehicle reaches a
-Schadenplatz once per stint. The check is in the database, under the caller's
+Once per incident, assignment and fact: the geofence is re-evaluated on every tick of
+the notification watch and the return rule re-fires after a restart, but a vehicle
+reaches a Schadenplatz once per stint. The check is in the database, under the caller's
 transaction – no process cache, so a rolled-back write is written again on the next
-poll. The caller commits.
+tick. The caller commits.
 """
 
 import uuid
