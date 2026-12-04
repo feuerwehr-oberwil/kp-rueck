@@ -55,6 +55,9 @@ _TEXT_MAX = 5_000
 
 HandoffState = Literal["off", "demo", "blocked", "ready"]
 
+#: No answer, or a 5xx: KP Front may have the Einsatz or not – a retry settles it.
+UNANSWERED = "Keine Antwort von KP Front. Nochmals senden – KP Front legt keinen zweiten Einsatz an."
+
 
 def handoff_state() -> HandoffState:
     """Whether this deployment can hand over at all – the board's button reads it.
@@ -125,9 +128,7 @@ async def post_alarm(payload: dict[str, object]) -> KpFrontAnswer:
                 headers={"X-Webhook-Secret": settings.kp_front_alarm_secret.strip()},
             )
     except httpx.HTTPError as exc:
-        raise DomainError(
-            ErrorCode.KP_FRONT_UNREACHABLE, "KP Front antwortet nicht. Nichts übergeben.", status_code=502
-        ) from exc
+        raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502) from exc
     if response.status_code in (401, 403):
         raise DomainError(
             ErrorCode.KP_FRONT_REFUSED,
@@ -135,9 +136,7 @@ async def post_alarm(payload: dict[str, object]) -> KpFrontAnswer:
             status_code=502,
         )
     if response.status_code >= 500:
-        raise DomainError(
-            ErrorCode.KP_FRONT_UNREACHABLE, "KP Front antwortet nicht. Nichts übergeben.", status_code=502
-        )
+        raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502)
     try:
         if response.status_code not in (200, 201):
             raise ValueError(response.status_code)

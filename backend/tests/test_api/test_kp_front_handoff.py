@@ -204,3 +204,7 @@ def test_the_url_and_the_secret_come_as_a_pair():
         Settings(kp_front_alarm_url=URL, kp_front_alarm_secret="")
     with pytest.raises(ValueError, match="http"):
         Settings(kp_front_alarm_url="ftp://front.example.org", kp_front_alarm_secret=SECRET)
+    # The secret crosses no network readable: plain http only to a compose service or this machine.
+    with pytest.raises(ValueError, match="https"):
+        Settings(kp_front_alarm_url="http://front.example.org/api/alarms", kp_front_alarm_secret=SECRET)
+    assert Settings(kp_front_alarm_url="http://kp-front:8000/api/alarms", kp_front_alarm_secret=SECRET)

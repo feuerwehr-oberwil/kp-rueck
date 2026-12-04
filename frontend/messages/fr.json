@@ -768,7 +768,7 @@
       "kp_front_not_configured": "Aucune liaison KP Front configurée",
       "kp_front_off": "La transmission à KP Front est désactivée ici",
       "kp_front_not_leading": "Cet événement est conduit sur l’autre système – transmettre à KP Front depuis là-bas",
-      "kp_front_unreachable": "KP Front ne répond pas. Rien n’a été transmis – renvoyer",
+      "kp_front_unreachable": "Pas de réponse de KP Front. Renvoyer – KP Front ne crée pas de deuxième intervention",
       "kp_front_refused": "KP Front refuse le secret. Rien n’a été transmis",
       "kp_front_rejected": "KP Front n’a pas accepté l’intervention"
     }
@@ -2787,6 +2787,7 @@
       "description": "KP Front en crée une intervention. L’intervention reste ici sur le tableau.",
       "place": "Lieu",
       "withCoordinates": "avec coordonnées",
+      "titleRow": "Titre",
       "meldung": "Message",
       "type": "Type d’intervention",
       "priority": "Priorité",
@@ -2797,6 +2798,7 @@
       "confirm": "Envoyer à KP Front",
       "offDemo": "Désactivé dans la démo – rien n’est envoyé à KP Front.",
       "offTraining": "Désactivé pendant un exercice.",
+      "meldungUnsaved": "Le message n’est pas synchronisé – synchroniser d’abord, puis transmettre.",
       "offBlocked": "Bloqué sur ce système.",
       "done": "Transmis à {time}.",
       "chip": "à KP Front {time}"

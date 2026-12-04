@@ -364,11 +364,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_kp_front_handoff(self) -> "Settings":
-        """Refuse one half of the KP Front pair, or a URL that is no http(s) address.
+        """Refuse one half of the KP Front pair, or a URL the secret must not travel to.
 
-        Plain http is allowed, because KP Front in the same compose network answers on
-        http://<service>:8000. Anywhere else the secret would cross the network readable, so
-        that is a warning in the log.
+        https, or plain http to this machine or to a one-word host – KP Front in the same
+        compose network answers on http://<service>:8000. Plain http anywhere else would send
+        the secret and the Einsatz readable across the network.
         """
         url = self.kp_front_alarm_url.strip()
         secret = self.kp_front_alarm_secret.strip()
@@ -387,7 +387,10 @@ class Settings(BaseSettings):
             )
         local = parts.hostname in ("localhost", "127.0.0.1", "::1") or "." not in parts.hostname
         if parts.scheme == "http" and not local:
-            logger.warning("KP_FRONT_ALARM_URL is plain http to %s: the secret travels unencrypted", parts.hostname)
+            raise ValueError(
+                f"KP_FRONT_ALARM_URL must be https for {parts.hostname} – plain http is for this machine "
+                "or a service in the same compose network (http://<service>:8000/api/alarms) only"
+            )
         return self
 
     # Traccar GPS Integration

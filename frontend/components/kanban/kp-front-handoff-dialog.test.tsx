@@ -7,6 +7,7 @@ import { makeOperation } from '@/test-utils/operation-fixtures'
 import { ApiError } from '@/lib/api/types'
 import type { ApiKpFrontHandoff } from '@/lib/api/types'
 import type { Operation } from '@/lib/contexts/operations-context'
+import { noteFieldEdit, resetFieldSaveForTests } from '@/lib/field-save'
 
 type Station = { state: NonNullable<ApiKpFrontHandoff['state']>; training: boolean }
 
@@ -54,6 +55,7 @@ describe('KpFrontHandoffDialog', () => {
     refresh.mockReset()
     station.state = 'ready'
     station.training = false
+    resetFieldSaveForTests()
   })
 
   it('lists what KP Front gets, keeps the caller here, and closes once KP Front confirmed', async () => {
@@ -84,6 +86,14 @@ describe('KpFrontHandoffDialog', () => {
     renderWithIntl(<Footer operation={op} />)
 
     expect(screen.getByText('In einer Übung aus.')).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
+  })
+
+  it('waits while a Meldung edit is still on its way – the server sends what it has stored', () => {
+    noteFieldEdit('op-14', 'notes', 'Rauch aus dem Dachstock, Flammen sichtbar', 'Rauch aus dem Dachstock')
+    renderWithIntl(<Footer operation={op} />)
+
+    expect(screen.getByText('Rauch aus dem Dachstock, Flammen sichtbar')).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
   })
 

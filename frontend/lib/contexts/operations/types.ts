@@ -149,6 +149,9 @@ export interface Operation {
   pickupNote?: string
   pickupRequestedAt?: Date | null
   pickupRequestedBy?: string | null
+  /** The incident's own title (an alarm's keyword line; the address for one made on the board).
+   *  Read where it leaves the building – «An KP Front übergeben» sends it. */
+  title?: string
   /** When KP Front confirmed it has this Einsatz («an KP Front hh:mm»). */
   kpFrontHandoffAt?: Date | null
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
