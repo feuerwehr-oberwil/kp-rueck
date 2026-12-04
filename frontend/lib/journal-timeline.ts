@@ -8,6 +8,9 @@
  * «Eingegangen», so a first status row from anything else is a gap too. The same holds for
  * the stretch running now: when the board's status is not the last one the Verlauf recorded
  * (a crew that takes over its own report moves it without a status row), it is `unknown`.
+ * That takeover is why a card made outside the KP (`source` «feld» or «intake») starts
+ * unconfirmed: until a status row or the board's own status confirms «Eingegangen», its first
+ * stretch is `unknown` – also where a delete or a merge ends it.
  * Pure – the drawer (`components/journal/journal-timeline.tsx`) draws it.
  */
 
@@ -86,6 +89,8 @@ function incidentRow(
   let paused = false
   let start: number | null = null
   let completedAt: number | null = null
+  // The first status is only assumed (see the header) – a field-made card may have moved on.
+  let unconfirmed = false
   const close = (to: number, state: TimelineState) => {
     if (to > since) segments.push({ state, from: since, to, running: false })
   }
@@ -97,8 +102,10 @@ function incidentRow(
       if (action === "created" && status === null) {
         status = "incoming"
         since = start = t
+        const source = str(e, "source")
+        unconfirmed = source === "feld" || source === "intake"
       } else if ((action === "deleted" || action === "merged_into") && status !== null && !paused) {
-        close(t, status)
+        close(t, unconfirmed ? "unknown" : status)
         paused = true
       } else if ((action === "restored" || action === "unmerge") && paused) {
         paused = false
@@ -118,13 +125,14 @@ function incidentRow(
     status = to
     since = t
     paused = false
+    unconfirmed = false
     completedAt = to === "complete" ? t : null
   }
 
   if (status === null || start === null) return null
   if (!paused && now > since) {
     // the board moved on without a row: from here on the Verlauf does not know
-    const state = onBoard !== undefined && onBoard !== status ? "unknown" : status
+    const state = (onBoard === undefined ? unconfirmed : onBoard !== status) ? "unknown" : status
     if (state !== "complete") segments.push({ state, from: since, to: now, running: true })
     if (state === "unknown") completedAt = null
   }

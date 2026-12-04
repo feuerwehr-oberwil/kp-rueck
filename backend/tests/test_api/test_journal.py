@@ -316,6 +316,8 @@ async def test_the_bell_warns_when_a_pendenz_is_due_and_the_tick_dismisses_it(
     assert warning.severity == "warning"
     assert warning.incident_id == test_incident.id
     assert warning.params["entry_id"] == str(due_id)
+    # the same id on a standby box that saw it fall due too: the sync merges one row
+    assert warning.id == uuid.uuid5(uuid.NAMESPACE_URL, f"kp-journal-due:{due_id}")
     assert warning.params["text"] == "Melderin zurückrufen"
     assert not warning.dismissed
 

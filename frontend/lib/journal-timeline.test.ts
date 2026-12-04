@@ -58,6 +58,14 @@ describe("buildTimeline", () => {
     expect(rows[0].segments).toEqual([{ state: "unknown", from: T(8), to: T(9), running: true }])
   })
 
+  it("does not confirm a field-made card's first status at a delete", () => {
+    // the crew took it over (board: «Anfahrt», no row), then it was deleted as a duplicate
+    const fromField = row("f", T(8), { kind: "incident", data: { action: "created", source: "feld" } })
+    const deleted = row("f", T(8, 30), { kind: "incident", data: { action: "deleted" } })
+    const { rows } = buildTimeline([fromField, deleted], T(9))
+    expect(rows[0].segments).toEqual([{ state: "unknown", from: T(8), to: T(8, 30), running: false }])
+  })
+
   it("orders the Einsätze by when they appear and stops a deleted one", () => {
     const { rows } = buildTimeline(
       [

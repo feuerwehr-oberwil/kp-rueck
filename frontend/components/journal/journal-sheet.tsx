@@ -944,10 +944,7 @@ function JournalComposer({
               clientId.current = newClientId() // another due time is another write
               setDue(next)
             }}
-            onDone={() => {
-              setDueOpen(false)
-              inputRef.current?.focus()
-            }}
+            onBackToText={() => inputRef.current?.focus()}
           />
         )}
         <Input
@@ -1009,18 +1006,24 @@ function DueKey({
   onOpenChange,
   disabled,
   onChange,
-  onDone,
+  onBackToText,
 }: {
   due: Date | null
   open: boolean
   onOpenChange: (open: boolean) => void
   disabled: boolean
   onChange: (due: Date | null) => void
-  /** A choice was made: close and go back to the text. */
-  onDone: () => void
+  /** A choice was made and the popover closed: the caret goes back into the text. */
+  onBackToText: () => void
 }) {
   const t = useTranslations("journal.pendenzen")
   const [clock, setClock] = useState("")
+  // Radix gives the focus back to the key on close; after a choice it goes to the text instead.
+  const backToText = useRef(false)
+  const onDone = () => {
+    backToText.current = true
+    onOpenChange(false)
+  }
   const later = due !== null && isLaterDay(due.getTime(), Date.now())
   const presets = [15, 30, 60] as const
   return (
@@ -1064,7 +1067,18 @@ function DueKey({
           </Button>
         </PopoverTrigger>
       )}
-      <PopoverContent data-sheet-layer side="top" align="start" className="w-72 p-3">
+      <PopoverContent
+        data-sheet-layer
+        side="top"
+        align="start"
+        className="w-72 p-3"
+        onCloseAutoFocus={(event) => {
+          if (!backToText.current) return
+          event.preventDefault()
+          backToText.current = false
+          onBackToText()
+        }}
+      >
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("dueTitle")}</p>
         <div className="grid grid-cols-3 gap-2">
           {presets.map((minutes) => (

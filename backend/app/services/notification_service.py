@@ -5,7 +5,7 @@ import logging
 import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 # Helper subquery for assigned material IDs
 from sqlalchemy import and_, func, or_, select
@@ -463,6 +463,9 @@ async def _sync_due_pendenzen(db: AsyncSession, event_id: UUID) -> None:
             if open_row is None:
                 db.add(
                     Notification(
+                        # One id per Pendenz on every system: a hosted board and a standby box
+                        # that both saw it fall due write the SAME row, which the sync merges.
+                        id=uuid5(NAMESPACE_URL, f"kp-journal-due:{row.id}"),
                         type="journal_due",
                         severity="warning",
                         message=message,
