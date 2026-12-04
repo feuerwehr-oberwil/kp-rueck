@@ -651,7 +651,7 @@ Ouvrir avec la touche `A` ou via la barre **Missions** en bas de l’écran.
 
 1. **Nouvelle mission** dans la barre des missions (choisir un nom et une couleur – la couleur identifie la mission sur le tableau et sur la carte).
 2. **Ajouter des étapes (interventions)** – trois chemins :
-   - **Sélection d’interventions** (« Ajouter une étape ») : choisir des interventions existantes dans une liste. Basculer sur **Carte** les montre géographiquement – cliquer sur un marqueur les sélectionne.
+   - **Sélection d’interventions** (« Ajouter une étape ») : choisir des interventions existantes. La fenêtre s’ouvre sur la **Carte** – un clic sur un marqueur sélectionne l’intervention ; **Liste** les montre à cocher, avec en plus les interventions sans coordonnées, absentes de la carte.
    - **Carte** (`/map` → éditeur de mission) : cliquer sur un marqueur d’intervention ou sur un endroit libre.
    - **Glisser-déposer** : faire glisser une carte d’intervention directement sur la mission.
 

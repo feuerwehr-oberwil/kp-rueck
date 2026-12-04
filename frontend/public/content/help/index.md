@@ -667,7 +667,7 @@ Bei einer **Flächenlage** (z. B. Sturm- oder Hochwasserschäden mit vielen klei
 
 1. **Neuer Auftrag** in der Aufträge-Leiste (Name + Farbe wählen – die Farbe kennzeichnet den Auftrag auf Board und Karte).
 2. **Stopps (Einsätze) hinzufügen** – drei Wege:
-   - **Einsatz-Auswahl** («Stopp hinzufügen»): bestehende Einsätze aus einer Liste auswählen. Umschalten auf **Karte** zeigt die Einsätze geografisch – Marker anklicken wählt sie aus.
+   - **Einsatz-Auswahl** («Stopp hinzufügen»): bestehende Einsätze auswählen. Das Fenster öffnet auf der **Karte** – ein Klick auf einen Marker wählt den Einsatz aus; **Liste** zeigt sie zum Ankreuzen, dazu die Einsätze ohne Koordinaten, die auf der Karte fehlen.
    - **Karte** (`/map` → Auftrags-Editor): auf einen Einsatz-Marker oder eine freie Stelle klicken.
    - **Drag & Drop**: eine Einsatzkarte direkt auf den Auftrag ziehen.
 
