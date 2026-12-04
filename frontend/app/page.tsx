@@ -27,7 +27,7 @@ import { ProtectedRoute } from "@/components/protected-route"
 import { useBootGate } from "@/lib/boot-cover"
 import { TrainingBand } from "@/components/training-mode-chrome"
 import { toast } from "sonner"
-import { useOperations } from "@/lib/contexts/operations-context"
+import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useReleaseUndo } from "@/lib/hooks/use-release-undo"
 import { selectFiledRapports, selectOpenRapports } from "@/components/kanban/rapport-backlog-sheet"
@@ -233,7 +233,18 @@ export default function FireStationDashboard() {
   // the next machine — same hook, same reasoning as both wall boards.
   const collapsedColumns = useCollapsedSections(BOARD_COLUMN_COLLAPSE_KEY, DEFAULT_COLLAPSED_COLUMN_IDS)
 
-  const selection = useBoardSelection({ layout, expandColumn: collapsedColumns.expand })
+  // The Abschnitt row (block 34 A): shown while any Einsatz of the Ereignis carries an
+  // Abschnitt, counted over all of them. Its choice narrows the desktop columns and the
+  // edge chips that count them – after the search, like a second filter. A jump to a card
+  // it hides (a notification, ⌘K, the sidebar) shows all again (`revealCard`).
+  const abschnitte = useMemo(() => abschnittCounts(operations), [operations])
+  const abschnitt = useAbschnittFilter(selectedEvent?.id ?? null, abschnitte)
+  const { filter: abschnittFilter, setFilter: setAbschnittFilter } = abschnitt
+  const revealCard = useCallback((op: Operation) => {
+    if (!matchesAbschnitt(op, abschnittFilter)) setAbschnittFilter(null)
+  }, [abschnittFilter, setAbschnittFilter])
+
+  const selection = useBoardSelection({ layout, expandColumn: collapsedColumns.expand, revealCard })
   const {
     selectedOperationId,
     setSelectedOperationId,
@@ -397,12 +408,6 @@ export default function FireStationDashboard() {
     [operations, searchQuery, materials, groupNames],
   )
 
-  // The Abschnitt row (block 34 A): shown while any Einsatz of the Ereignis carries an
-  // Abschnitt, counted over all of them. Its choice narrows the desktop columns and the
-  // edge chips that count them – after the search, like a second filter.
-  const abschnitte = useMemo(() => abschnittCounts(operations), [operations])
-  const abschnitt = useAbschnittFilter(selectedEvent?.id ?? null, abschnitte)
-  const { setFilter: setAbschnittFilter } = abschnitt
   const showAllCards = useCallback(() => {
     setSearchQuery('')
     setAbschnittFilter(null)
@@ -744,7 +749,7 @@ export default function FireStationDashboard() {
                       onSort={isEditor ? handleColumnSort : undefined}
                       isCollapsed={collapsedColumns.isCollapsed(column.id)}
                       onToggleCollapsed={collapsedColumns.toggle}
-                      searchActive={searchQuery.trim() !== ""}
+                      searchActive={searchQuery.trim() !== "" || abschnitt.filter !== null}
                     />
                   )
                 })}

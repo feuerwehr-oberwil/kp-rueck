@@ -93,10 +93,9 @@ export function useBoardEdgeOverflow(scroller: HTMLElement | null) {
     if (left === null) return
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     scroller.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' })
-    // With one column or none left on that side the summary chip vanishes under a keyboard
-    // user's focus: hand it to the revealed column nearest the chip's edge, as above.
+    // The chips are fitted anew for the new page, so the summary chip leaves a keyboard
+    // user's focus behind: hand it to the revealed column nearest the chip's edge, as above.
     const after = computeEdgeOverflow({ ...g, scrollLeft: left })[side]
-    if (after.length > 1) return
     const revealed = computeEdgeOverflow(g)[side].filter((id) => !after.includes(id))
     const id = side === 'right' ? revealed[revealed.length - 1] : revealed[0]
     const column = scroller.querySelector<HTMLElement>(`[data-column="${id}"]`)

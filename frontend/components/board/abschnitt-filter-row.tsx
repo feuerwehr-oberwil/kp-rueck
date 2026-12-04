@@ -13,12 +13,13 @@ import { WITHOUT_ABSCHNITT, type AbschnittCounts, type AbschnittFilter } from "@
  */
 export function useAbschnittFilter(eventId: string | null, counts: AbschnittCounts) {
   const [pick, setPick] = useState<{ eventId: string | null; filter: AbschnittFilter }>({ eventId, filter: null })
-  if (pick.eventId !== eventId) setPick({ eventId, filter: null })
   const picked = pick.eventId === eventId ? pick.filter : null
   const stillThere = picked === WITHOUT_ABSCHNITT
     ? counts.without > 0
     : counts.labels.some((l) => l.label === picked)
   const filter = counts.labels.length > 0 && stillThere ? picked : null
+  // Forget a choice that no longer applies, so a label that comes back does not bring it back.
+  if (pick.eventId !== eventId || pick.filter !== filter) setPick({ eventId, filter })
   const setFilter = useCallback((next: AbschnittFilter) => setPick({ eventId, filter: next }), [eventId])
   return { filter, setFilter }
 }
@@ -43,7 +44,7 @@ export function AbschnittFilterRow({ counts, total, filter, onFilter }: Abschnit
     const on = filter === value
     return (
       <Button
-        key={value ?? "all"}
+        key={value === null ? "all" : `abschnitt:${value}`}
         type="button"
         size="xs"
         variant={on ? "selected" : "outline"}
