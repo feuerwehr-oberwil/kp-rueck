@@ -47,6 +47,22 @@ class TestLageblattSuccess:
         assert response.content[:4] == b"%PDF"
 
     @pytest.mark.asyncio
+    async def test_the_file_name_carries_station_time(self, editor_client: AsyncClient, test_event: Event, monkeypatch):
+        """Drawn at 00:30 in Oberwil, which is 23:30 UTC the day before. The page says «Stand
+        00:30 Uhr»; the file name must not say yesterday and «2330»."""
+        from app.api import exports
+
+        class HalfPastMidnight(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 4, 23, 30, tzinfo=UTC).astimezone(tz)
+
+        monkeypatch.setattr(exports, "datetime", HalfPastMidnight)
+        response = await editor_client.get(f"/api/exports/events/{test_event.id}/lageblatt")
+        assert response.status_code == 200
+        assert 'filename="lageblatt-test-event-2026-12-05-0030.pdf"' in response.headers["content-disposition"]
+
+    @pytest.mark.asyncio
     async def test_empty_event_still_returns_pdf(self, editor_client: AsyncClient, test_event: Event):
         """No incidents — the sheet is just the empty handwriting grid."""
         response = await editor_client.get(f"/api/exports/events/{test_event.id}/lageblatt")

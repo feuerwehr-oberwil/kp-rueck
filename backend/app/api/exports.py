@@ -28,6 +28,7 @@ from ..services.excel_import_export import export_einsaetze_excel
 from ..services.lageblatt_service import build_lageblatt_pdf
 from ..services.pdf_report_service import build_event_report_pdf
 from ..services.photo_storage import ExportPhoto, photo_storage
+from ..services.rapport_rows import LOCAL_TZ
 from ..services.settings import FIRESTATION_NAME, HOME_CITY, KOMMANDANT_NAME, read
 from ..utils.errors import ErrorMessages
 
@@ -49,6 +50,14 @@ _PDF: dict[int | str, dict[str, Any]] = {
 }
 
 router = APIRouter(prefix="/exports", tags=["exports"])
+
+
+def _file_stamp(fmt: str) -> str:
+    """The moment of the export for a file name, in station time like the pages in the file.
+    In UTC a Lageblatt drawn at 00:30 was named with yesterday's date and «2330», while its
+    page says «Stand 00:30 Uhr»."""
+    return datetime.now(LOCAL_TZ).strftime(fmt)
+
 
 # Umlaut transliteration for ASCII-safe report filenames.
 _UMLAUT_MAP = str.maketrans(
@@ -170,7 +179,7 @@ async def export_event_audit(
 
         # Generate filename
         event_name_safe = get_safe_filename(event.name)
-        filename = f"audit_{event_name_safe}_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+        filename = f"audit_{event_name_safe}_{_file_stamp('%Y%m%d_%H%M%S')}.xlsx"
 
         return StreamingResponse(
             excel_buffer,
@@ -258,7 +267,7 @@ async def export_event_report(
         )
         db.add(audit_entry)
 
-        date_str = datetime.now(UTC).strftime("%Y-%m-%d")
+        date_str = _file_stamp("%Y-%m-%d")
         filename = f"einsatzbericht-{slugify_event_name(event.name)}-{date_str}.pdf"
 
         return StreamingResponse(
@@ -311,7 +320,7 @@ async def export_event_lageblatt(
         photos = await asyncio.to_thread(_collect_report_photos, data)
         pdf_bytes = await asyncio.to_thread(build_lageblatt_pdf, data, home_city, photos, logo, station_name)
 
-        date_str = datetime.now(UTC).strftime("%Y-%m-%d-%H%M")
+        date_str = _file_stamp("%Y-%m-%d-%H%M")
         filename = f"lageblatt-{slugify_event_name(event.name)}-{date_str}.pdf"
 
         return StreamingResponse(
@@ -362,7 +371,7 @@ async def export_event_einsaetze(
         data = await collect_event_report_data(db, event_id)
         excel_buffer = await export_einsaetze_excel(data)
 
-        date_str = datetime.now(UTC).strftime("%Y-%m-%d")
+        date_str = _file_stamp("%Y-%m-%d")
         filename = f"einsaetze-{slugify_event_name(event.name)}-{date_str}.xlsx"
 
         return StreamingResponse(

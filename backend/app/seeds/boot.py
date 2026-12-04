@@ -626,7 +626,8 @@ async def seed_dev_logins() -> None:
 async def seed_database() -> None:
     """Seed the database with initial data.
 
-    In demo mode (DEMO_MODE=true), delegates to seed_demo_database() instead.
+    In demo mode (DEMO_MODE=true), delegates to seed_demo_database() instead. start.sh does
+    not call it there: the demo's boot reset seeds (background/demo_reset.py).
     """
     from ..config import settings as app_settings
 

@@ -573,6 +573,22 @@ ways the whole thing stops.
 | Print agent dead / printer offline | The board's own print status (`docs/PRINT_AGENT.md`) |
 | Tile server down | Map only; the board is unaffected |
 
+### The other direction: the board reports in
+
+A probe from outside needs an address it can reach. A box in the Magazin without a domain has
+none, but it can call out. Set `HEALTHCHECK_PING_URL` in `.env` to the ping URL of a cron
+monitor (healthchecks.io, or a «Push» monitor in Uptime Kuma), then `docker compose up -d`:
+
+- Every 60 seconds the backend GETs that URL – but only while its database answers the same
+  `SELECT 1` as `/health`, within 3 seconds.
+- The monitor alerts when the pings **stop**: the backend is dead or hangs, Postgres is down,
+  the host is off, or the uplink is gone.
+- Give the check a period of 1 minute and a few minutes of grace.
+- Empty (the default) = no job. A ping that fails is logged and nothing more: a monitoring
+  outage cannot disturb the board.
+
+Treat the URL like a password: whoever has it can send pings in the board's place.
+
 ### The caveat that matters on a station box
 
 An external monitor answers *"can the internet reach this?"* – which on a compose deployment is
@@ -583,9 +599,10 @@ answering a different question. Read it as "the outside world lost us", then che
 locally before assuming an outage.
 
 The mirror image also holds: a station on a LAN-only deployment, with no public domain, cannot
-be watched from outside at all. There, run the monitor **inside** the network – Uptime Kuma on
-any always-on box on the same LAN, pointed at the stack's local address. That gives a real
-answer for the deployment where an external check has none.
+be probed from outside at all. There, let the board report in (`HEALTHCHECK_PING_URL`, above) –
+its missing ping reads the same way: «the outside world lost us». Or run the monitor **inside**
+the network – Uptime Kuma on any always-on box on the same LAN, pointed at the stack's local
+address. That gives a real answer for the deployment where an external check has none.
 
 On Railway the distinction collapses: no internet means no application at all, so the external
 check and the real question are the same thing.

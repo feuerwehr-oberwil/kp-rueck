@@ -244,10 +244,13 @@ Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs
 it, so an external monitor (healthchecks.io or any cron monitor) alerts when the pings *stop*.
-That covers the failure an uptime probe of `/health` misses – a container stopped with nothing
-replacing it, or a wedged event loop. Point it at a check with a 1 min period and a few minutes
+A ping means «the board works», not only «the process runs»: before each one the backend asks
+its database the `SELECT 1` of `/health`, with 3 s to answer, and sends nothing when that fails
+(one line in the log, another when the database is back). So the pings stop for a container
+that was stopped with nothing replacing it, for a wedged event loop, and for a backend whose
+Postgres is down or does not answer. Point it at a check with a 1 min period and a few minutes
 of grace. Empty = no job; a failed ping is logged and swallowed, so a monitoring outage can
-never take the board down with it. Same variable and cadence in KP Front.
+never take the board down with it. Same variable, cadence and rule in KP Front.
 
 ### Frontend
 
@@ -478,9 +481,16 @@ version does not have. That includes "just to see if it builds".
   sweeps, and the weather, notification, telemetry and demo-position jobs skip their ticks
   (`backend/app/demo_activity.py`, the `demo` column of `backend/app/background/jobs.py`). A
   hidden demo tab drops its socket after 10 minutes. Every boot resets the demo, so each wake is
-  a fresh demo. Visitors come in through `kp-rueck.ch/demo/`, which polls the frontend's
-  `/ready` and opens `/login` once frontend, backend and database answer. Do not point an
-  uptime monitor or `HEALTHCHECK_PING_URL` at the demo: either keeps it awake around the clock.
+  a fresh demo. That reset is the demo's only seed: in `DEMO_MODE`, `backend/start.sh` runs
+  neither the boot seed nor the account script. A boot whose reset fails or refuses does not
+  start (the backend exits, and `ON_FAILURE` starts it again). A release with a broken seed
+  never passes its healthcheck and does not go live – but each attempt removes the data of the
+  shared database before its seed fails (and leaves a part of the new data at most), so the
+  running demo has no accounts until its next wake or the midnight reset seeds it again.
+  Visitors come in through `kp-rueck.ch/demo/`,
+  which polls the frontend's `/ready` and opens `/login` once frontend, backend and database
+  answer. Do not point an uptime monitor or `HEALTHCHECK_PING_URL` at the demo: either keeps it
+  awake around the clock.
 
 - **The deploy branch is per environment – but only the dashboard can set it.** Two
   environments of the same project can genuinely watch different branches (verified: staging on

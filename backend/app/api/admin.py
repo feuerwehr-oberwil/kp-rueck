@@ -26,6 +26,7 @@ from ..services.excel_import_export import (
     list_assignment_blockers,
     validate_and_parse_excel,
 )
+from ..services.rapport_rows import LOCAL_TZ
 from ..utils.errors import ErrorMessages
 
 logger = logging.getLogger(__name__)
@@ -467,7 +468,8 @@ async def export_all_data(
     """Export all personnel, vehicles, and materials to Excel."""
     excel_bytes = await export_data_to_excel(db)
 
-    filename = f"kprueck_export_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+    # Station time, like every export file name (api/exports.py `_file_stamp`).
+    filename = f"kprueck_export_{datetime.now(LOCAL_TZ).strftime('%Y%m%d_%H%M%S')}.xlsx"
 
     # Audit log
     await log_action(

@@ -81,6 +81,18 @@ async def test_a_boot_resets_the_demo_before_it_serves_then_schedules_midnight()
 
 
 @pytest.mark.asyncio
+async def test_a_boot_whose_reset_fails_does_not_go_on():
+    """After a failed seed the tables are empty: the demo must not come up healthy on them."""
+    with (
+        patch.object(demo_reset, "reset_demo", AsyncMock(side_effect=RuntimeError("seed"))),
+        patch.object(demo_reset, "schedule") as schedule,
+        pytest.raises(RuntimeError, match="seed"),
+    ):
+        await demo_reset.start(AsyncMock())
+    schedule.assert_not_called()
+
+
+@pytest.mark.asyncio
 @pytest.mark.usefixtures("demo")
 async def test_on_an_idle_demo_the_timed_jobs_touch_neither_database_nor_network(monkeypatch: pytest.MonkeyPatch):
     from app.background import notification_watch, telemetry_flush, weather
@@ -102,8 +114,8 @@ async def test_on_an_idle_demo_the_timed_jobs_touch_neither_database_nor_network
     await weather.poll_radar()
     await weather.poll_warnings()
     await demo_reset.scheduled_demo_reset()
-    # The notification loop: one turn with a zero interval, then stop it.
-    monkeypatch.setattr(notification_watch, "INTERVAL_SECONDS", 0)
+    # The notification loop: turns with a zero interval, then stop it.
+    monkeypatch.setattr(notification_watch, "NEW_EVENT_SECONDS", 0)
     notification_watch.start_notification_watch()
     await asyncio.sleep(0.05)
     await notification_watch.stop_notification_watch()

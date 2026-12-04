@@ -266,9 +266,10 @@ class Settings(BaseSettings):
     print_agent_token: str = ""
 
     # Dead-man's switch: if set to a healthchecks.io / cron-monitor ping URL, a 60 s scheduler
-    # job GETs it – the monitor alerts if the pings ever stop (app or event loop silently
-    # dead). Unset → the heartbeat job isn't scheduled. Same name and cadence as kp-front, so
-    # both deployments configure identically. See background/heartbeat.py.
+    # job GETs it while the database answers – the monitor alerts if the pings ever stop (app
+    # or event loop silently dead, Postgres down). Unset → the heartbeat job isn't scheduled.
+    # Same name, cadence and rule as kp-front, so both deployments configure identically. See
+    # background/heartbeat.py.
     healthcheck_ping_url: str = ""
 
     # Weather layer on the map (app/services/weather/): MeteoSwiss precipitation radar every

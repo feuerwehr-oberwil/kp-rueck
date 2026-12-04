@@ -451,10 +451,8 @@ class EventAttendance(Base):
     __tablename__ = "event_attendance"
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
-    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
-    personnel_id: Mapped[UUID] = mapped_column(
-        ForeignKey("personnel.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
+    personnel_id: Mapped[UUID] = mapped_column(ForeignKey("personnel.id", ondelete="CASCADE"), nullable=False)
     checked_in: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     checked_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -566,10 +564,8 @@ class EventSpecialFunction(Base):
     __tablename__ = "event_special_functions"
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
-    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
-    personnel_id: Mapped[UUID] = mapped_column(
-        ForeignKey("personnel.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
+    personnel_id: Mapped[UUID] = mapped_column(ForeignKey("personnel.id", ondelete="CASCADE"), nullable=False)
     # RESTRICT: deleting a function type with active assignments must fail loudly,
     # not quietly strip the Ereignis of its Reko (mirrors fk_special_function_type).
     function_type: Mapped[str] = mapped_column(
@@ -2038,10 +2034,10 @@ class Notification(Base):
 
     # Optional associations
     incident_id: Mapped[UUID | None] = mapped_column(
-        PG_UUID(as_uuid=True), ForeignKey("incidents.id", ondelete="CASCADE"), nullable=True, index=True
+        PG_UUID(as_uuid=True), ForeignKey("incidents.id", ondelete="CASCADE"), nullable=True
     )
     event_id: Mapped[UUID | None] = mapped_column(
-        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=True, index=True
+        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=True
     )
 
     # Timestamps
@@ -2238,7 +2234,9 @@ class DiveraEmergency(Base):
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
 
-    # Divera identifiers for deduplication (NULL for generic-webhook alarms)
+    # Divera identifiers for deduplication (NULL for generic-webhook alarms).
+    # `unique=True, index=True` is ONE unique index, `ix_divera_emergencies_divera_id`. Keep the
+    # name: standby_sync.SAME_THING reads it to tell the same alarm from a real clash.
     divera_id: Mapped[int | None] = mapped_column(Integer, nullable=True, unique=True, index=True)
     divera_number: Mapped[str | None] = mapped_column(String(50), nullable=True)  # e.g., "E-123"
 
@@ -2267,13 +2265,11 @@ class DiveraEmergency(Base):
     responses_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Timestamps
-    received_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
-    )
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Attachment tracking
     attached_to_event_id: Mapped[UUID | None] = mapped_column(
-        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="SET NULL"), nullable=True, index=True
+        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="SET NULL"), nullable=True
     )
     attached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_incident_id: Mapped[UUID | None] = mapped_column(
@@ -2281,7 +2277,7 @@ class DiveraEmergency(Base):
     )
 
     # Archival
-    is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Simulated alarm injected by the Übungssteuerung: badge in the pool UI,
@@ -2289,7 +2285,6 @@ class DiveraEmergency(Base):
     is_training: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     __table_args__ = (
-        Index("idx_divera_emergencies_divera_id", "divera_id"),
         Index("idx_divera_emergencies_received_at", "received_at"),
         Index("idx_divera_emergencies_attached", "attached_to_event_id"),
         Index("idx_divera_emergencies_archived", "is_archived"),
