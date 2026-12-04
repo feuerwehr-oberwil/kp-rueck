@@ -8,10 +8,11 @@ import { useEffectEvent } from './use-effect-event'
  * runs; when that tab comes back to the front, `onReturn` runs. A shorter look away does
  * nothing. Off while `enabled` is false.
  *
- * The public demo uses it (components/demo-banner.tsx): a hidden tab's socket would keep the
- * sleeping demo awake for as long as the browser keeps the tab.
+ * The public demo uses it (components/demo-banner.tsx) to release a hidden tab
+ * (lib/tab-release.ts): its socket and polls would keep the sleeping demo awake for as long as
+ * the browser keeps the tab.
  *
- *   useHiddenRelease({ enabled: isDemo, afterMs: 10 * 60_000, release: drop, onReturn: reload })
+ *   useHiddenRelease({ enabled: isDemo, afterMs: 10 * 60_000, release: releaseTab, onReturn: reload })
  */
 export function useHiddenRelease({
   enabled,

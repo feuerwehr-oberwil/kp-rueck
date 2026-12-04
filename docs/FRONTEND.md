@@ -57,7 +57,9 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
 - **Socket**: add a line to `ROUTES` in `lib/query/socket-bridge.ts` (event → kinds, optionally
   only the ids the payload names). It also refetches those reads once when the socket comes back.
 - **Poll**: spread `usePollOptions(ms, { pauseWhenHidden, skipWhileWsConnected })` – the same
-  rules as `usePolling`; walls pass `pauseWhenHidden: false`.
+  rules as `usePolling`; walls pass `pauseWhenHidden: false`. Both stop in a released tab
+  (`lib/tab-release.ts`: a public-demo tab that was hidden for 10 minutes asks nothing more, so
+  the demo can sleep). A timer of your own that asks the server reads `isTabReleased()`.
 - **Offline**: no retries and no `navigator.onLine` gate (`lib/query/client.ts`) – the transport
   retries and reports the outage (`NetworkError`). A failed refetch keeps the last `data`;
   `isError` is «the last try failed».

@@ -11,6 +11,7 @@ import { isValidUUID } from "@/lib/utils/validation"
 import type { Person } from "../personnel-context"
 import type { Material } from "../materials-context"
 import { wsClient, type WebSocketStatus } from "@/lib/websocket-client"
+import { isTabReleased } from "@/lib/tab-release"
 import { topLoading } from "@/components/ui/top-loading-bar"
 import { decideCooldownClearAction, decidePollTickAction, decideRemoteUpdateAction, shouldStartPollingOnMount } from "@/lib/sync-cooldown"
 import { ReloadScheduler } from "@/lib/reload-scheduler"
@@ -527,8 +528,15 @@ export function useBoardSync(input: BoardSyncInput) {
     let isPollingActive = false
 
     // One poll tick, then the next one armed. Never rejects: a failed check is caught.
+    // Hidden alone never stops it: a station's board in a background tab rings for a new
+    // high-priority Einsatz, and a wall may report «hidden» for good. A released tab does
+    // (lib/tab-release.ts) – its socket's «disconnected» is what starts this poll.
     const pollTick = async () => {
       if (!isPollingActive) return
+      if (isTabReleased()) {
+        stopPolling()
+        return
+      }
       const tickAction = decidePollTickAction({
         isLoading: isLoadingRef.current || reloadScheduler.busy,
         inCooldown: inCooldown(),

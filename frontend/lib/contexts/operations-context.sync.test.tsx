@@ -101,6 +101,9 @@ const ws = vi.hoisted(() => {
   }
 })
 vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
+// A demo tab that was hidden for ten minutes lets go of the server (lib/tab-release.ts).
+const tab = vi.hoisted(() => ({ released: false }))
+vi.mock("@/lib/tab-release", () => ({ isTabReleased: () => tab.released }))
 vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {}, done: () => {} } }))
 
 const api = vi.hoisted(() => ({
@@ -142,6 +145,7 @@ let visibility: DocumentVisibilityState
 beforeEach(() => {
   eventState.selectedEvent = { id: EVENT_A }
   ws.reset()
+  tab.released = false
   visibility = "visible"
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
   incidentCalls = []
@@ -724,7 +728,7 @@ describe("OperationsProvider — demo reset", () => {
   })
 })
 
-describe("OperationsProvider — a tab that wakes", () => {
+describe("OperationsProvider — a tab that wakes, a tab that let go", () => {
   it("a wake re-dials the socket and claims it no second time", async () => {
     await renderLoaded()
     act(() => {
@@ -734,6 +738,26 @@ describe("OperationsProvider — a tab that wakes", () => {
     // One claim for one release at unmount: a claim per wake kept the socket open for good.
     expect(ws.client.connect).toHaveBeenCalledOnce()
     expect(ws.client.ensureConnected).toHaveBeenCalledTimes(2)
+  })
+
+  it("a hidden tab with a dead socket polls on – until it is released, then it asks nothing more", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    visibility = "hidden"
+    await renderLoaded()
+
+    // A station's board in a background tab, a wall that reports «hidden» for good: the poll
+    // is all that brings a new Einsatz in, so hidden alone never stops it.
+    act(() => ws.setStatus("disconnected"))
+    await pass(12_000)
+    expect(api.getSyncVersion.mock.calls.length).toBeGreaterThan(1)
+
+    // The demo's release: the flag, then the socket goes – and its «disconnected» is what
+    // starts this poll on a board whose socket was up.
+    tab.released = true
+    act(() => ws.setStatus("disconnected"))
+    api.getSyncVersion.mockClear()
+    await pass(120_000)
+    expect(api.getSyncVersion).not.toHaveBeenCalled()
   })
 })
 

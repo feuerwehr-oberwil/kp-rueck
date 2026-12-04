@@ -7,7 +7,7 @@ import { apiClient } from '@/lib/api-client'
 import type { ApiDemoOn } from '@/lib/api/types'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useHiddenRelease } from '@/lib/hooks/use-hidden-release'
-import { wsClient } from '@/lib/websocket-client'
+import { releaseTab } from '@/lib/tab-release'
 import { Button } from '@/components/ui/button'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import {
@@ -23,9 +23,9 @@ import { Check, Info, Users } from 'lucide-react'
 const DEMO_WELCOME_KEY = 'kp-rueck.demo-welcome.v1'
 const WELCOME_EXCLUDED_ROUTES = ['/login', '/auth', '/reko', '/alarm', '/check-in', '/feld']
 // The demo sleeps when nobody uses it (Railway Serverless, backend/app/demo_activity.py). A
-// hidden tab's socket would keep it awake as long as the browser keeps the tab, so after this
-// long hidden the tab lets go of it. Back in front it reloads: the demo may have slept since,
-// and every wake resets it.
+// hidden tab's socket and polls would keep it awake as long as the browser keeps the tab, so
+// after this long hidden the tab lets go of the server (lib/tab-release.ts). Back in front it
+// reloads: the demo may have slept since, and every wake resets it.
 const DEMO_HIDDEN_RELEASE_MS = 10 * 60_000
 
 
@@ -39,7 +39,18 @@ export function DemoBanner() {
   const secondsLeftRef = useRef(0)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const reloadTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The reset time came while the tab was hidden: it loads the new demo when it is in front again.
+  const resetPassedHiddenRef = useRef(false)
   const welcomeDismissedRef = useRef(false)
+
+  // A new page, once: the release and a reset time that passed while hidden both ask for it
+  // on the same return, and a second `reload()` cancels the first and loads the page twice.
+  const reloadingRef = useRef(false)
+  const reloadPage = useCallback(() => {
+    if (reloadingRef.current) return
+    reloadingRef.current = true
+    window.location.reload()
+  }, [])
 
   const fetchStatus = useCallback(async () => {
     const status = await apiClient.getDemoStatus()
@@ -49,7 +60,9 @@ export function DemoBanner() {
     }
   }, [])
 
-  // Initial fetch + periodic refresh, but only while the tab is actually being looked at.
+  // The status once at load, whatever the tab's state: a tab that was loaded in the background
+  // must still learn that it is a demo, or it would hold its socket for good (`useHiddenRelease`
+  // below is off until then). The periodic refresh runs only while the tab is being looked at.
   // A demo tab left open in the background used to poll every 30s indefinitely, which was
   // enough traffic on its own to stop the demo backend and its database from ever going to
   // sleep. On returning to the tab we fetch immediately, so the countdown is never stale.
@@ -73,7 +86,8 @@ export function DemoBanner() {
       }
     }
 
-    onVisibilityChange()
+    void fetchStatus()
+    if (document.visibilityState === 'visible') start()
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -84,30 +98,41 @@ export function DemoBanner() {
   useHiddenRelease({
     enabled: demoStatus !== null,
     afterMs: DEMO_HIDDEN_RELEASE_MS,
-    release: () => wsClient.forceDisconnect(),
-    onReturn: () => window.location.reload(),
+    release: releaseTab,
+    onReturn: reloadPage,
   })
 
-  // Client-side countdown
+  // Client-side countdown. At the reset time the page loads the new demo – but only a page
+  // somebody looks at. A hidden tab's reload would wake a sleeping demo and hold a socket
+  // again, so it waits: it loads the new demo the moment it is in front again.
   useEffect(() => {
     if (!demoStatus) return
 
     intervalRef.current = setInterval(() => {
-      if (secondsLeftRef.current <= 1) {
-        if (intervalRef.current) clearInterval(intervalRef.current)
-        secondsLeftRef.current = 0
-        setShowResetOverlay(true)
-        reloadTimeoutRef.current = setTimeout(() => window.location.reload(), 5000)
+      if (secondsLeftRef.current > 1) {
+        secondsLeftRef.current -= 1
         return
       }
-      secondsLeftRef.current -= 1
+      if (intervalRef.current) clearInterval(intervalRef.current)
+      secondsLeftRef.current = 0
+      if (document.visibilityState === 'hidden') {
+        resetPassedHiddenRef.current = true
+        return
+      }
+      setShowResetOverlay(true)
+      reloadTimeoutRef.current = setTimeout(reloadPage, 5000)
     }, 1000)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && resetPassedHiddenRef.current) reloadPage()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       if (intervalRef.current) clearInterval(intervalRef.current)
       if (reloadTimeoutRef.current) clearTimeout(reloadTimeoutRef.current)
     }
-  }, [demoStatus])
+  }, [demoStatus, reloadPage])
 
   // Greet authenticated demo visitors once per browser, after they leave login.
   useEffect(() => {

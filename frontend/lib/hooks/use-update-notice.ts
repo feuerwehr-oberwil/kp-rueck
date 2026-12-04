@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { BUILD_ID } from "@/lib/build-info"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { isRecord } from "@/lib/utils/safe-storage"
+import { isTabReleased } from "@/lib/tab-release"
 
 /** Same cadence as KP Front: a foregrounded tab learns about a deploy within 5 minutes. */
 export const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000
@@ -85,7 +86,8 @@ export function useUpdateNotice(
     let reloadTimer: ReturnType<typeof setTimeout> | null = null
 
     const check = async () => {
-      if (announced.current) return
+      // A released demo tab asks nothing (lib/tab-release.ts); it reloads when it is in front again.
+      if (announced.current || isTabReleased()) return
       const serverId = await fetchBuildId()
       if (cancelled || !serverId || serverId === BUILD_ID) return
       announced.current = true

@@ -5,6 +5,9 @@ const nav = vi.hoisted(() => ({ pathname: "/" }))
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }))
 const toast = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast }))
+// A demo tab that was hidden for ten minutes lets go of the server (lib/tab-release.ts).
+const tab = vi.hoisted(() => ({ released: false }))
+vi.mock("@/lib/tab-release", () => ({ isTabReleased: () => tab.released }))
 
 import { BUILD_ID } from "@/lib/build-info"
 import { RELOADED_FOR_KEY, UPDATE_CHECK_INTERVAL_MS, fetchServerBuildId, newBuildLoads, useUpdateNotice } from "./use-update-notice"
@@ -15,6 +18,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   localStorage.clear()
   nav.pathname = "/"
+  tab.released = false
   toast.mockClear()
 })
 afterEach(() => vi.useRealTimers())
@@ -53,6 +57,15 @@ describe("useUpdateNotice", () => {
     await flush()
     await act(async () => { vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS) })
     expect(fetchId).toHaveBeenCalledTimes(2)
+  })
+
+  it("does not ask in a released tab", async () => {
+    const fetchId = vi.fn(async () => BUILD_ID)
+    renderHook(() => useUpdateNotice(fetchId))
+    await flush()
+    tab.released = true
+    await act(async () => { vi.advanceTimersByTime(3 * UPDATE_CHECK_INTERVAL_MS) })
+    expect(fetchId).toHaveBeenCalledTimes(1)
   })
 
   it("a wall display reloads itself — once — when the new build really loads", async () => {
