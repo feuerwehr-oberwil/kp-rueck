@@ -5,6 +5,7 @@ import os
 import secrets
 import shutil
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Any, cast
 
@@ -246,49 +247,71 @@ async def demo_status() -> schemas.DemoOff | schemas.DemoOn:
     )
 
 
-async def _make_room(db: AsyncSession) -> None:
-    """Hold the demo to `DEMO_SANDBOX_MAX` Ereignisse: at the cap, free those of visitors who
-    are away – the oldest visit first – or answer the coded 503 when that makes no room.
+def _demo_full() -> CodedHTTPException:
+    """The coded 503 of a demo with no room. The login page shows its sentence."""
+    return CodedHTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        ErrorCode.DEMO_FULL,
+        "Die Demo ist gerade voll. Bitte später nochmals versuchen.",
+    )
+
+
+async def _owned(db: AsyncSession) -> int:
+    """How many Ereignisse the demo's visitors own. Renamed or archived ones count too: the
+    owner is the marker."""
+    with unscoped(db):
+        return await db.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None))) or 0
+
+
+async def _visits_away(db: AsyncSession) -> list[Sequence[uuid.UUID]]:
+    """The Ereignisse of each visitor who is away, the oldest visit first.
 
     A visitor is away when no board of theirs is connected, nothing was seen of them for
     `AWAY_GRACE` (app/demo_activity.py) and none of their Ereignisse changed in that time – a
-    Feld phone may still work on one. Their Ereignisse go the way an admin's delete goes
-    (`crud.events.purge_events`), under the row locks of `lock_events_for_delete`; a visit
-    whose rows somebody holds right now is skipped. The 503 rolls every delete back, so nobody
-    loses a Lage that made no room.
+    Feld phone may still work on one.
     """
-    # Every visitor's Ereignisse count, renamed or archived ones too: the owner is the marker.
-    owned = select(func.count(Event.id)).where(Event.demo_session.is_not(None))
     quiet = (
-        select(Event.demo_session)
+        select(Event.demo_session, func.array_agg(Event.id))
         .where(Event.demo_session.is_not(None))
         .group_by(Event.demo_session)
         .having(func.max(Event.last_activity_at) <= away_since())
         .order_by(func.min(Event.created_at))
     )
-    freed: list[uuid.UUID] = []
     with unscoped(db):
-        if (await db.scalar(owned) or 0) >= DEMO_SANDBOX_MAX:
-            for login in (await db.scalars(quiet)).all():
-                if login in logins_here():
-                    continue
-                event_ids = (await db.scalars(select(Event.id).where(Event.demo_session == login))).all()
-                if not await lock_events_for_delete(db, event_ids):
-                    continue
-                freed += (await db.scalars(select(Incident.id).where(Incident.event_id.in_(event_ids)))).all()
-                await events_crud.purge_events(db, event_ids)
-                logger.info("Demo at its cap: freed %d Ereignisse of a visitor who is away", len(event_ids))
-                if (await db.scalar(owned) or 0) < DEMO_SANDBOX_MAX:
-                    break
-            else:
-                raise CodedHTTPException(
-                    status.HTTP_503_SERVICE_UNAVAILABLE,
-                    ErrorCode.DEMO_FULL,
-                    "Die Demo ist gerade voll. Bitte später nochmals versuchen.",
-                )
-    if freed:
-        # Their photo files, once the delete stands.
-        after_commit(db, photo_storage.delete_incident_photos, freed)
+        visits = (await db.execute(quiet)).tuples().all()
+    here = logins_here()
+    return [events for login, events in visits if login not in here]
+
+
+async def _make_room(db: AsyncSession) -> None:
+    """Bring the demo back to `DEMO_SANDBOX_MAX` Ereignisse: free those of visitors who are away
+    (`_visits_away`), or answer the coded 503 when that makes no room. The 503 rolls back
+    every delete and the new Demo-Lage, so nobody loses a Lage for nothing.
+
+    Their Ereignisse go the way an admin's delete goes (`crud.events.purge_events`), under the
+    row locks of `lock_events_for_delete`; a visit whose rows somebody holds right now is
+    skipped.
+
+    Call it after the seed of the new Demo-Lage, as the last thing before the commit. The seed
+    key-shares the roster rows it assigns, and resource rows come before Ereignis rows
+    (crud/locking.py): under the rows of a visit this request must only delete. It also
+    judges «away» as late as it can. Somebody who comes back between this and the commit is
+    as late as somebody who comes back after it.
+    """
+    freed: list[uuid.UUID] = []
+    for event_ids in await _visits_away(db):
+        with unscoped(db):
+            if not await lock_events_for_delete(db, event_ids):
+                continue
+            freed += (await db.scalars(select(Incident.id).where(Incident.event_id.in_(event_ids)))).all()
+            await events_crud.purge_events(db, event_ids)
+        logger.info("Demo at its cap: freed %d Ereignisse of a visitor who is away", len(event_ids))
+        if await _owned(db) <= DEMO_SANDBOX_MAX:
+            break
+    else:
+        raise _demo_full()
+    # Their photo files, once the delete stands.
+    after_commit(db, photo_storage.delete_incident_photos, freed)
 
 
 @router.post("/api/demo/sandbox", response_model=schemas.DemoSandboxResponse)
@@ -317,7 +340,10 @@ async def create_demo_sandbox(
     await refuse_past_login_cap(db)
     # One sandbox request at a time, from this count to the commit, so two cannot pass the cap.
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('demo_sandbox_cap'))"))
-    await _make_room(db)
+    full = await _owned(db) >= DEMO_SANDBOX_MAX
+    if full and not await _visits_away(db):
+        # Nobody can make room: say so before the seed writes a Lage that nobody gets.
+        raise _demo_full()
 
     from ..seeds.demo import seed_demo_event_content
 
@@ -327,6 +353,8 @@ async def create_demo_sandbox(
     db.add(event)
     await db.flush()
     await seed_demo_event_content(db, event)
+    if full:
+        await _make_room(db)
 
     logger.info(f"Created demo sandbox event {event.id} ({event.name})")
     return schemas.DemoSandboxResponse(event_id=event.id, name=event.name)

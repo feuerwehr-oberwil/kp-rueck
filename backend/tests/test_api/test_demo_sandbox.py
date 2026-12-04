@@ -2,7 +2,7 @@
 
 import re
 import time
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from unittest.mock import AsyncMock, MagicMock
@@ -40,6 +40,7 @@ from app.models import (
     User,
     Vehicle,
 )
+from app.seeds import demo as demo_seed
 from app.seeds.demo import seed_demo_database, seed_demo_shared_resources
 from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits, photo_storage
 from app.services.tokens import generate_feld_token, generate_form_token, generate_link_token
@@ -457,6 +458,29 @@ class TestDemoSlotReclaim:
         assert await db_session.scalar(select(func.count(Personnel.id)).where(Personnel.id == guest.id)) == 0
         assert await db_session.scalar(select(func.count(PrintJob.id)).where(PrintJob.id == job.id)) == 0
         assert not photo.parent.exists()
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_new_lage_is_seeded_before_the_rows_of_a_visit_are_held(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """Resource rows come before Ereignis rows (crud/locking.py). The seed key-shares roster
+        rows, so it does not run under the row locks of the visit that makes room."""
+        await self._full_of_old_visits(db_session)
+        steps: list[str] = []
+
+        def noting(step: str, call: Callable[..., Awaitable[object]]) -> Callable[..., Awaitable[object]]:
+            async def noted(*args: object, **kwargs: object) -> object:
+                steps.append(step)
+                return await call(*args, **kwargs)
+
+            return noted
+
+        monkeypatch.setattr(demo_seed, "seed_demo_event_content", noting("seed", demo_seed.seed_demo_event_content))
+        monkeypatch.setattr(health, "lock_events_for_delete", noting("locks", health.lock_events_for_delete))
+
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 200
+        assert steps == ["seed", "locks"]
 
     @pytest.mark.asyncio
     @pytest.mark.api

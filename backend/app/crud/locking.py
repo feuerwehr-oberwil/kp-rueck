@@ -44,7 +44,9 @@ resource lifecycle (archive / purge / personnel delete, which first locks the
 incidents its ``ON DELETE SET NULL`` will write), and the board's Reko draft (its
 first save ``reko.get_or_create_kp_reko_report`` and its PATCH take the card before
 the report). The public demo's delete of an away visitor's Ereignisse takes steps 1 to 4
-without waiting (``lock_events_for_delete``). A Reko person's order (``reko_assignment.reorder_reko_assignments``) takes
+without waiting (``lock_events_for_delete``) and then only deletes: its request seeds the new
+Demo-Lage, which key-shares resource rows, before that. A Reko person's order
+(``reko_assignment.reorder_reko_assignments``) takes
 only step 3, the person's row – the lock every writer of their Reko rows already holds –
 and writes the leaf rows under it. Assigning a special function
 (``special_functions.create_special_function``) takes only step 3 too, so two assigns of
@@ -280,9 +282,11 @@ async def lock_events_for_delete(db: AsyncSession, event_ids: Collection[uuid.UU
 
     False – with none of the locks kept – when somebody else holds one of the rows, added one
     meanwhile or an Ereignis is gone: they are in use, and the caller leaves them alone. It
-    never waits, so it cannot be part of a deadlock. The rows are counted only once the
-    Ereignis rows are held: a new Einsatz, Auftrag or guest key-shares its Ereignis, so none
-    can appear after that. Everything else under an Ereignis is a leaf of these rows.
+    never waits, so taking these rows cannot be part of a deadlock. What the caller does under
+    them can: it deletes them and waits for no other row – a resource row would be out of
+    order. The rows are counted only once the Ereignis rows are held: a new Einsatz, Auftrag
+    or guest key-shares its Ereignis, so none can appear after that. Everything else under an
+    Ereignis is a leaf of these rows.
     """
     ids = set(event_ids)
     owned: list[tuple[type[IncidentGroup | Incident | Personnel | Event], ColumnElement[bool]]] = [
