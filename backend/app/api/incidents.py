@@ -64,18 +64,16 @@ async def list_incidents(
     event_id: uuid.UUID,  # Required: filter by event
     status: str | None = None,
     skip: int = Query(default=0, ge=0),
-    # The DEFAULT is what mattered: no production caller passes a limit, so 100 was a hard
-    # ceiling on the board. The maximum stays 500 — it is an asserted security boundary
-    # (tests/test_security/test_input_validation.py), and raising it bought nothing.
+    # 500 is an asserted security boundary (tests/test_security/test_input_validation.py).
+    # The board does not page through this route: it reads `GET /board`.
     limit: int = Query(default=500, ge=1, le=500),
 ) -> list[schemas.IncidentResponse]:
     """
-    List incidents for a specific event.
+    List incidents for a specific event, one page of at most 500.
 
     Sets `X-Total-Count` to the number of incidents matching the filters before
-    skip/limit, so the client can tell a complete board from a truncated one. Without it
-    a truncated board is indistinguishable from a small one — the client sees a plain
-    array either way and has nothing to warn the operator with.
+    skip/limit, so a caller can tell a full list from one page of it: the body is a
+    plain array either way.
 
     Args:
         event_id: Event ID to filter incidents (required)
@@ -90,12 +88,31 @@ async def list_incidents(
         limit=limit,
         status=status,
     )
-    # A first page that is not full IS the whole list – no second query on every board load.
+    # A first page that is not full IS the whole list – no second query for it.
     if skip == 0 and len(incidents) < limit:
         total = len(incidents)
     else:
         total = await crud.count_incidents(db=db, event_id=event_id, status=status)
     response.headers["X-Total-Count"] = str(total)
+    return await incident_display.incidents_with_display(db, incidents)
+
+
+# MUST be declared before /{incident_id} for the same reason as /sync-version.
+@router.get("/board", response_model=list[schemas.IncidentResponse])
+async def list_board_incidents(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentUser,
+    event_id: uuid.UUID,
+) -> list[schemas.IncidentResponse]:
+    """
+    Every Einsatz of an Ereignis in one read, the closed ones too: what the board draws.
+
+    No page and no limit. A board has no «next page», so a card that is not in the answer
+    cannot be reached. One statement selects the rows: a card that another desk moves
+    meanwhile is neither left out nor returned twice, which pages over `position` could not
+    promise. The token wall reads the same way (`api/viewer.py`). `GET /` is the paged list.
+    """
+    incidents = await crud.get_incidents(db=db, event_id=event_id, limit=None)
     return await incident_display.incidents_with_display(db, incidents)
 
 

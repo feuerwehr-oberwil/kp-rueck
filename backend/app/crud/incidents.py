@@ -225,9 +225,9 @@ async def count_incidents(
     """
     Total incidents matching the same filters `get_incidents` applies, ignoring skip/limit.
 
-    Exists so the board can say "showing 500 of 640" instead of silently rendering a
-    truncated list. Deliberately mirrors the filters above — if a filter is added there it
-    has to be added here too, or the count starts lying, which is worse than no count.
+    The paged list's `X-Total-Count`. Deliberately mirrors the filters of `get_incidents` — if
+    a filter is added there it has to be added here too, or the count starts lying, which is
+    worse than no count.
     """
     query = select(func.count()).select_from(Incident).where(Incident.deleted_at.is_(None))
     if event_id is not None:
@@ -241,9 +241,6 @@ async def get_incidents(
     db: AsyncSession,
     event_id: uuid.UUID | None = None,
     skip: int = 0,
-    # 500, not 100. Every production caller omits this, so the old default was a hard ceiling
-    # on what the board could ever show — at 200 incidents an arbitrary 100 were invisible
-    # with no banner and no count. That is the storm scenario, and no hardware helps.
     limit: int | None = 500,
     status: str | None = None,
 ) -> list[Incident]:
@@ -254,7 +251,7 @@ async def get_incidents(
         db: Database session
         event_id: Filter by event ID (required in API, optional here for flexibility)
         skip: Pagination offset
-        limit: Max results; None for an internal, complete event snapshot
+        limit: Max results; None for the whole Ereignis (the board, the wall, the Übungs-Regie)
         status: Filter by status
 
     Returns:
