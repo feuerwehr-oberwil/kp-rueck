@@ -40,8 +40,8 @@ describe('resolveClipsUrl', () => {
     expect(resolveClipsUrl(' OFF ')).toBeNull()
   })
 
-  it('takes a station URL without its trailing slash', () => {
-    expect(resolveClipsUrl('https://clips.example.ch/')).toBe('https://clips.example.ch')
+  it('takes a station URL as configured', () => {
+    expect(resolveClipsUrl(' https://clips.example.ch/kp/ ')).toBe('https://clips.example.ch/kp/')
   })
 
   it('reads a value that is not an http(s) URL as unset', () => {
@@ -60,8 +60,8 @@ describe('clipSiteHref', () => {
   })
 
   it('keeps a station URL\'s own path and query', () => {
-    expect(clipSiteHref('https://clips.example.ch/kp?v=2', 'auftrage-ueberblick')).toBe(
-      'https://clips.example.ch/kp/?v=2&app=rueck&clip=auftrage-ueberblick',
+    expect(clipSiteHref('https://clips.example.ch/kp/player.html?v=2', 'auftrage-ueberblick')).toBe(
+      'https://clips.example.ch/kp/player.html?v=2&app=rueck&clip=auftrage-ueberblick',
     )
   })
 })

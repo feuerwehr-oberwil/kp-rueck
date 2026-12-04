@@ -17,7 +17,7 @@ export const DEFAULT_CLIPS_URL = 'https://lernen.kp-front.ch'
 
 /**
  * The clip site URL for a raw `CLIPS_URL` value: unset or blank → the central site, `off` →
- * null (no links at all), an http(s) URL → that URL without a trailing slash. Anything else is
+ * null (no links at all), an http(s) URL → that URL as parsed. Anything else is
  * a typo and reads as unset, like KP Front's `identity.clipsUrl`.
  */
 export function resolveClipsUrl(raw: string | null | undefined): string | null {
@@ -25,7 +25,7 @@ export function resolveClipsUrl(raw: string | null | undefined): string | null {
   if (value.toLowerCase() === 'off') return null
   try {
     const url = new URL(value)
-    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href.replace(/\/+$/, '')
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
   } catch {
     // not a URL (a typo, a bad port) – reads as unset
   }
@@ -49,10 +49,9 @@ export function getClipsUrl(): string | null {
 }
 
 /** The player opens on KP Rück's catalogue – on one clip when `clip` is given. Built on the
- *  parsed URL, so a station URL with its own path or query keeps it. */
+ *  parsed URL, so a station URL keeps its own path and query exactly as configured. */
 export function clipSiteHref(base: string, clip?: string): string {
   const url = new URL(base)
-  if (!url.pathname.endsWith('/')) url.pathname += '/'
   url.searchParams.set('app', 'rueck')
   if (clip) url.searchParams.set('clip', clip)
   return url.href
