@@ -17,7 +17,7 @@
  * (owner pick 5A, 14.11.2026 – KP Front's pattern).
  */
 
-import { useState, useEffect, useMemo, useRef, type ReactNode } from "react"
+import { useState, useEffect, useId, useMemo, useRef, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import dynamic from "next/dynamic"
 import { Label } from "@/components/ui/label"
@@ -139,6 +139,7 @@ export function LocationInput({
   // Text the operator took as free text once it is known to have no exact hit: said under the
   // field while the field still holds it without coordinates (`freetextHint`).
   const [unpinnedText, setUnpinnedText] = useState<string | null>(null)
+  const freetextHintId = useId()
 
   // Which row the keyboard is on: a hit, or – one past the hits – the freetext row. -1 = none,
   // and Enter then commits the typed text as freetext – the board is operated at speed, and
@@ -322,10 +323,11 @@ export function LocationInput({
       return
     }
     // The hits on screen are the search's answer to this very text (a keystroke empties them):
-    // its exact hit pins now. Only text taken before the search answered has to ask – and that
-    // answer is lost when «Weiter» unmounts the field first.
+    // its exact hit pins now, and without one there is none. Only text taken before the search
+    // answered has to ask – and that answer is lost when «Weiter» unmounts the field first.
     const exact = addressResults.find((hit) => hit.exact)
     if (exact) onCoordinatesChange(exact.lat, exact.lon)
+    else if (addressResults.length > 0) setUnpinnedText(text)
     else pinIfExact(text)
   }
 
@@ -437,6 +439,10 @@ export function LocationInput({
     setAddressSearchQuery(label)
     setLocateNote({ kind: "fix", accuracy: fix.accuracy, address: label, lat: fix.lat, lon: fix.lon })
   }
+
+  const showFreetextHint =
+    unpinnedText !== null && unpinnedText === address && unpinnedText === addressSearchQuery.trim() &&
+    latitude === null && longitude === null
 
   const currentNote =
     locateNote && locateNote.address === address && locateNote.lat === latitude && locateNote.lon === longitude
@@ -574,7 +580,7 @@ export function LocationInput({
                   aria-autocomplete="list"
                   aria-controls="location-options"
                   aria-invalid={error}
-                  aria-describedby={describedBy}
+                  aria-describedby={[describedBy, showFreetextHint && freetextHintId].filter(Boolean).join(" ") || undefined}
                   // `off`: an Einsatzort is never the operator's own address — iOS offers
                   // «AutoFill Contact» on anything that looks like one otherwise.
                   autoComplete="off"
@@ -793,10 +799,11 @@ export function LocationInput({
           {t('locationInput.fromGps', { meters: Math.max(1, Math.round(currentNote.accuracy)) })}
         </p>
       )}
-      {/* Why typed text has no pin: no exact hit. Gone once a hit, the map or «Hier» sets one. */}
-      {!editing && unpinnedText !== null && unpinnedText === address && latitude === null && longitude === null && (
-        <p className="mt-1 text-xs text-muted-foreground">{t('locationInput.freetextHint')}</p>
-      )}
+      {/* Why typed text has no pin: no exact hit. Gone once a hit, the map or «Hier» sets one, or
+          the operator types something else. A live region: it appears after Enter. */}
+      <div id={freetextHintId} aria-live="polite">
+        {showFreetextHint && <p className="mt-1 text-xs text-muted-foreground">{t('locationInput.freetextHint')}</p>}
+      </div>
       {currentNote?.kind === "problem" && (
         <FormMessage tone="advice" className="mt-1">
           {locateProblemText(currentNote.problem)}
