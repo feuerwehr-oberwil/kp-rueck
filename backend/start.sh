@@ -156,13 +156,12 @@ uv run alembic upgrade head
 # database it runs on as disposable, and the reset truncates a marked database – a station's
 # too, if DEMO_MODE is set there by mistake. The viewer account would be wiped again, and on
 # an empty demo database it would make the reset refuse (it finds a user and no marker).
-# The spellings are the ones the app reads as true (tests/test_startup_demo.py compares them).
-case "$(printf '%s' "${DEMO_MODE:-}" | tr '[:upper:]' '[:lower:]')" in
-    1|on|t|true|y|yes) DEMO=true ;;
-    *) DEMO=false ;;
-esac
-
-if [ "$DEMO" = true ]; then
+#
+# The app says whether this is the demo. It reads DEMO_MODE in any spelling and from a .env
+# file, so a second reading in this script could differ from it – and then the seed below would
+# run on a demo. Settings the app refuses give no answer: the seed below then stops the boot
+# with that error.
+if uv run python -c 'from app.config import settings; raise SystemExit(0 if settings.demo_mode else 1)' 2>/dev/null; then
     echo "Demo: the boot reset seeds the data - no seed and no service accounts here"
 else
     # Seed the database (will skip if already seeded)

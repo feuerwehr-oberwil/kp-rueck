@@ -1,40 +1,55 @@
-"""Which Python commands start.sh runs before the server – with fake commands, no application.
+"""Which Python commands start.sh runs before the server – with a fake `uv`, no application.
 
 On the public demo the app's boot reset is the one seed (background/demo_reset.py). The demo
 seeder marks the database it runs on as disposable, so a seed in start.sh would let that reset
 truncate any database, and the viewer account would make it refuse an empty one.
+
+start.sh asks the app whether this is the demo. Only that question is answered for real here,
+by this interpreter and the app's own settings.
 """
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from pydantic import TypeAdapter, ValidationError
 
-START = Path(__file__).resolve().parents[1] / "start.sh"
+BACKEND = Path(__file__).resolve().parents[1]
 
 MIGRATE = "run alembic upgrade head"
 SEED = "run python -m app.seeds"
 ACCOUNTS = "run python -m app.ensure_accounts"
 
 
-def commands_run(tmp_path: Path, **settings: str) -> list[str]:
-    """Run start.sh with a `uv` that only writes down its arguments. Returns them, one per call."""
+def commands_run(tmp_path: Path, *, env_file: str = "", **environment: str) -> list[str]:
+    """Run start.sh and return what it ran through `uv`, one line per call – the question to the
+    app's settings left out.
+
+    The script runs in an empty directory, so the only `.env` the app can read is `env_file`.
+    """
     commands = tmp_path / "bin"
     commands.mkdir()
     calls = tmp_path / "calls"
     uv = commands / "uv"
-    uv.write_text(f'#!/bin/bash\necho "$*" >> "{calls}"\n')
+    uv.write_text(
+        "#!/bin/bash\n"
+        f'if [ "$1 $2 $3" = "run python -c" ]; then shift 2; exec "{sys.executable}" "$@"; fi\n'
+        f'echo "$*" >> "{calls}"\n'
+    )
     uv.chmod(0o755)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".env").write_text(env_file)
     env = {
         "PATH": f"{commands}:{os.defpath}",
+        "PYTHONPATH": str(BACKEND),
         "PHOTOS_DIR": str(tmp_path / "photos"),
         "PREMIGRATION_BACKUP": "false",
-        **settings,
+        **environment,
     }
     result = subprocess.run(  # noqa: S603 - the repository's own script with a fake uv and a synthetic environment
-        ["/bin/bash", str(START)], env=env, capture_output=True, text=True, check=False
+        ["/bin/bash", str(BACKEND / "start.sh")], cwd=home, env=env, capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr
     return calls.read_text().splitlines()
@@ -55,15 +70,11 @@ def test_every_other_deployment_seeds_and_syncs_its_accounts(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "spelling",
-    ["true", "TRUE", "True", "1", "on", "t", "y", "yes", "false", "0", "off", "no", "n", "f", "2", "ja", "true "],
+    "demo",
+    [{"demo_mode": "true"}, {"DEMO_MODE": "YES"}, {"env_file": "DEMO_MODE=true\n"}],
+    ids=["lower-case name", "another spelling of true", "from a .env file"],
 )
-def test_start_sh_reads_demo_mode_as_the_app_does(tmp_path, spelling):
-    """A station that start.sh takes for the demo is never seeded; a demo it takes for a station
-    is seeded twice and loses the reset's guard. `Settings.demo_mode` is a plain bool, so
-    pydantic decides what counts; a value it refuses stops the app, and start.sh seeds."""
-    try:
-        demo = TypeAdapter(bool).validate_python(spelling)
-    except ValidationError:
-        demo = False
-    assert (SEED not in commands_run(tmp_path, DEMO_MODE=spelling)) is demo
+def test_start_sh_takes_the_apps_word_for_demo_mode(tmp_path, demo):
+    """Every way the app is told it is the demo: a seed here would mark the database as
+    disposable just before the reset checks for that mark."""
+    assert SEED not in commands_run(tmp_path, **demo)
