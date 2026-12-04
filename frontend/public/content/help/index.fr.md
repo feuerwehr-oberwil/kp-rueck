@@ -820,21 +820,61 @@ Les événements peuvent être marqués **exercice** (badge « Exercice »). Les
 
 ### Commande d’exercice
 
-Si l’événement sélectionné est un exercice, le bouton **« Commande d’exercice »** apparaît **dans la barre du bas du tableau** (à côté de « Imprimer »). Il ouvre la page `/training` pour générer des interventions d’exercice – pas dans les réglages :
+Si l’événement sélectionné est un exercice, le bouton **« Commande d’exercice »** apparaît **dans la barre du bas du tableau** (à côté de « Imprimer ») ; sur le téléphone, elle se trouve sous « Plus ». Il ouvre la page `/training`. Qui dirige l’exercice y joue **le terrain** – le téléphone en main ou au pupitre –, et le PC travaille au tableau comme en cas réel.
+
+**Pilote automatique du terrain.** Le commutateur du haut. Activé, il annonce de lui-même ce que les groupes annoncent d’ordinaire : « Reconnaissance sur place », le rapport de reconnaissance, la course vers l’intervention, « Intervention terminée », le retour à la caserne et, après la clôture, le rapport. Le retour n’existe qu’avec les coordonnées de la caserne saisies ; si elles manquent, on lit sous « Préparer » : « Les coordonnées de la caserne manquent – à saisir dans Réglages → GPS. » Convoquer la reconnaissance, engager et clôturer restent l’affaire du PC : quand la prochaine étape lui revient, le pilote automatique attend. Il tourne sur le serveur et continue donc quand le téléphone de la direction d’exercice est verrouillé.
+
+**Automatisme.** Le deuxième commutateur : « Génère continuellement de nouvelles interventions. » L’intervalle et le nombre maximal se règlent sous « Préparer » ; le maximum atteint, l’automatisme s’arrête et le dit. Sur un ordinateur installé comme miroir de KP Rück en ligne, et dans la démo, le pilote automatique du terrain et l’automatisme ne tournent pas d’eux-mêmes.
+
+**Rythme de l’exercice.** Les trois boutons en dessous : **Calme** divise le rythme par deux, **Tempête** le double, **Normal** est entre les deux. Il vaut pour l’attente avant chaque étape du terrain, la cadence de l’automatisme et la vitesse des courses simulées.
+
+**Pause.** Dès la première activation du pilote automatique ou de l’automatisme, le temps d’exercice compte tout en haut (« Exercice en cours · 12:40 »), avec **« Pause »** à côté. En pause, le pilote automatique, l’automatisme, les courses et les arrivées échelonnées attendent, et aucune attente ne s’écoule ; **« Reprendre »** relance.
+
+**« Ensuite ».** La carte nomme la prochaine étape : où, quoi et quand (« Ensuite · dans 0:40 », puis « à échéance »). « Puis » liste les étapes suivantes, « Avant » ce qui s’est déjà passé – avec « Toi : » devant tout ce qui a été déclenché à la main.
 
 | Bouton | Effet |
 |-------|---------|
-| **Normale** | Une intervention courante au hasard (eau, tempête, arbre) |
-| **Critique** | Une intervention critique au hasard (incendie, DAI, sauvetage de personnes) |
-| **Alarme téléphonique** | Simule une annonce d’un habitant via le lien d’alarme – l’intervention reçoit le **badge téléphone**, un annonceur inventé (nom + numéro) et une courte note de contexte. Volontairement des situations **non critiques** uniquement (eau, arbre, ascenseur, etc.) – pour un vrai incendie, on appelle la centrale d’alarme officielle, pas le PC |
-| **Rafale (5×)** | Cinq interventions au hasard d’un coup |
-| **Intervention ciblée** | Un scénario déterminé à une adresse choisie ou sur un repère de la carte |
+| **Maintenant** | Déclenche l’étape tout de suite, sans l’attente – aussi quand le pilote automatique est éteint. On joue ainsi un exercice étape par étape, à la main. Si la carte affiche « Automatisme : nouvelle alarme », « Maintenant » déclenche tout de suite une alarme, comme « Normale » sous « Injecter une perturbation » |
+| **Retenir** | « Le pilote automatique laisse cette intervention tranquille jusqu’à ce que tu la relâches. » L’intervention porte « retenue » et ne figure plus sous « Ensuite » ni sous « Puis ». Ses étapes se déclenchent toujours avec « Maintenant », et c’est là aussi qu’on la relâche : sous « Toutes les interventions », toucher sa ligne. Si la suite est une alarme de l’automatisme, le bouton s’appelle « Automatisme arrêté » et l’éteint |
+| **⋯** | Ouvre toutes les actions pour cette intervention – les mêmes que sous « Toutes les interventions » |
 
-Chaque génération est confirmée par une courte annonce (toast) indiquant quelle intervention a été créée – on voit ainsi immédiatement qu’il s’est passé quelque chose, et on ne clique pas plusieurs fois par mégarde (p. ex. sur « Rafale ») en créant trop d’interventions.
+**Joueur.** Si une personne de l’équipe d’une intervention est connectée avec son téléphone sur `/feld` dans cet exercice, l’intervention porte « Joueur » : ce groupe annonce lui-même, et le pilote automatique laisse l’intervention tranquille. Elle ne figure donc pas sous « Ensuite » ; « Maintenant » dans ses actions reste possible.
+
+**« Toutes les interventions ».** Chaque intervention ouverte et chaque intervention clôturée dont le rapport manque encore, avec son statut et – s’il y en a une – la prochaine étape du terrain. Un toucher sur la ligne ouvre ses actions : le commutateur « Retenir », sous « Le terrain annonce » les étapes avec « Maintenant » (quand c’est au PC d’agir, on y lit « La prochaine étape revient au PC. »), sous « Sur le terrain » les perturbations pour cette intervention précise, et les véhicules avec leur course. « Intervention terminée » demande d’abord « Le groupe rentre-t-il par ses propres moyens ? » – « Rentre seul », « Récupération nécessaire » ou « La situation décide ».
+
+**« Injecter une perturbation ».** Le grand bouton du bas (au pupitre, dans la colonne de gauche) ouvre ce que la direction d’exercice présente au PC – d’abord les alarmes, puis les perturbations sur le terrain :
+
+| Alarmes | Effet |
+|--------|---------|
+| **Normale** | Une alarme au hasard |
+| **Critique** | Une alarme au hasard, de priorité haute |
+| **Téléphone** | Une annonce comme par le lien d’alarme : l’intervention reçoit le **badge téléphone**, un annonceur inventé (nom + numéro) et une courte note de contexte. Volontairement des situations **non critiques** uniquement (eau, arbre, ascenseur, etc.) – pour un vrai incendie, on appelle la centrale d’alarme officielle, pas le PC |
+| **Vague** | 5 alarmes à la fois, presque toujours normales |
+| **Ciblée …** | Un scénario déterminé à un lieu déterminé : choisir le scénario, chercher l’adresse ou placer un repère sur la carte, puis « Déclencher » |
+
+| Sur le terrain | Effet |
+|----------|---------|
+| **La situation s’aggrave** | Annonce de situation du terrain ; la priorité passe à haute |
+| **Un véhicule tombe en panne** | Un véhicule attribué tombe en panne – le PC doit engager un remplacement |
+| **Demander du renfort** | Le groupe demande du personnel ou du matériel ; ce qui part, c’est le PC qui le décide |
+| **Bloqué** | Le groupe est sans véhicule et doit être récupéré |
+| **Annonce du terrain** | Une brève annonce du groupe au PC |
+| **Nouvelle place sinistrée …** | Un groupe annonce en texte libre une nouvelle place sinistrée – elle arrive comme une vraie annonce du terrain |
+| **Faire arriver les rapports** | Pour tout l’exercice, sans cible : parmi les interventions clôturées sans rapport, 80 % reçoivent le leur, arrondi vers le bas – s’il n’en manque qu’un, aucun n’arrive. Le reste manque toujours ; relancer fait partie de l’exercice |
+
+Une perturbation touche l’intervention choisie comme cible au-dessus de la liste – ou, avec « Cible : au hasard », une intervention ouverte à laquelle elle convient. Si elle ne convient pas à la cible choisie, ou à aucune intervention ouverte, sa ligne est grisée. « Faire arriver les rapports » n’a pas de cible. Chaque alarme et chaque perturbation confirme par un court message (toast) ce qui a été déclenché.
+
+**« Préparer ».** Pour le départ : « Enregistrer l’arrivée du personnel » (un nombre de personnes au hasard, tout de suite ou échelonné sur 5, 10 ou 15 minutes) et, pour l’automatisme, l’intervalle et le nombre maximal. Dès que le pilote automatique ou l’automatisme tourne, le bloc se replie – sauf si tu l’as ouvert ou replié à la main : il reste alors ainsi.
+
+**Un exercice à la fois.** Il y a une commande d’exercice par installation. Qui, dans un deuxième exercice, actionne le pilote automatique du terrain ou le rythme, active l’automatisme, déclenche une étape du terrain avec « Maintenant » ou retient une intervention l’y amène – dans le premier, le pilote automatique ne tourne alors plus. Les alarmes et les perturbations ne l’amènent pas. L’automatisme alimente l’exercice où il a été activé en dernier ; tant qu’il tourne, son commutateur porte dans tout autre exercice « Tourne actuellement pour un autre exercice. L’activer le ramène dans cet exercice. »
+
+**Sur le téléphone**, le bouton « Nouvelle intervention » sous la liste des interventions porte dans un exercice une flèche ▴ à côté (pour les éditeurs et les admins) : « Normale », « Critique » et « Téléphone » y déclenchent tout de suite une alarme, et « Ouvrir la commande d’exercice » mène à cette page.
 
 ### Bac à sable de la démo
 
 En mode démo public, chaque connexion éditeur (`demo-editor`) reçoit une **situation d’exercice personnelle** (sa propre « Demo-Lage »), afin que des visiteurs simultanés ne partagent pas le même tableau. La bannière de démo signale un tel bac à sable et affiche le temps restant avant la réinitialisation.
+
+La commande d’exercice y est propre à chaque visiteur, et l’on y joue à la main : les étapes se déclenchent avec « Maintenant », les alarmes par « Injecter une perturbation ». Le pilote automatique du terrain et l’automatisme ne tournent pas d’eux-mêmes dans la démo, et les courses simulées y sont bloquées.
 
 ---
 

@@ -841,21 +841,61 @@ Ereignisse können als **Übung** markiert werden (Badge «Übung»). Übungsdat
 
 ### Übungs-Steuerung
 
-Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boards** (neben «Drucken») der Knopf **«Übungs-Steuerung»**. Er öffnet die Seite `/training` zum Generieren von Übungs-Einsätzen – nicht in den Einstellungen:
+Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boards** (neben «Drucken») der Knopf **«Übungs-Steuerung»**; auf dem Handy steht sie unter «Mehr». Er öffnet die Seite `/training`. Wer die Übung leitet, spielt von dort aus **das Feld** – mit dem Handy in der Hand oder am Pult –, und das KP arbeitet am Board wie im Ernstfall.
+
+**Feld-Autopilot.** Der oberste Schalter. Eingeschaltet, meldet er von selbst, was sonst die Trupps melden: «Reko vor Ort», den Reko-Bericht, die Fahrt zum Einsatz, «Einsatz beendet», die Rückfahrt ins Magazin und nach dem Abschluss den Rapport. Die Rückfahrt gibt es nur mit hinterlegten Magazin-Koordinaten; fehlen sie, steht unter «Vorbereiten»: «Magazin-Koordinaten fehlen – in Einstellungen → GPS hinterlegen.» Reko aufbieten, disponieren und abschliessen bleibt Sache des KP: liegt der nächste Schritt dort, wartet der Autopilot. Er läuft auf dem Server und damit weiter, wenn das Handy der Übungsleitung gesperrt ist.
+
+**Automatik.** Der zweite Schalter: «Generiert laufend neue Einsätze.» Intervall und Höchstzahl stehen unter «Vorbereiten»; ist die Höchstzahl erreicht, stoppt die Automatik und sagt es. Auf einem Rechner, der als Spiegel von KP Rück Online eingerichtet ist, und in der Demo laufen Feld-Autopilot und Automatik nicht von selbst.
+
+**Übungstempo.** Die drei Knöpfe darunter: **Ruhig** halbiert das Tempo, **Sturm** verdoppelt es, **Normal** liegt dazwischen. Es gilt für die Wartezeit vor jedem Schritt des Feldes, den Takt der Automatik und die Geschwindigkeit der simulierten Fahrten.
+
+**Pause.** Ab dem ersten Einschalten von Autopilot oder Automatik zählt zuoberst die Übungszeit («Übung läuft · 12:40»), daneben steht **«Pause»**. Pausiert warten Autopilot, Automatik, Fahrten und das gestaffelte Einchecken, und keine Wartezeit läuft ab; **«Weiter»** setzt fort.
+
+**«Als Nächstes».** Die Karte nennt den nächsten Schritt: wo, was und wann («Als Nächstes · in 0:40», danach «fällig»). «Danach» listet die folgenden Schritte, «Vorhin» das, was schon geschah – mit «Du:» vor allem, was von Hand ausgelöst wurde.
 
 | Knopf | Wirkung |
 |-------|---------|
-| **Normal** | Ein zufälliger Alltags-Einsatz (Wasser, Sturm, Baum) |
-| **Kritisch** | Ein zufälliger kritischer Einsatz (Brand, BMA, Personenrettung) |
-| **Telefon-Alarm** | Simuliert eine Bürgermeldung über den Alarm-Link – der Einsatz erhält das **Telefon-Abzeichen**, einen erfundenen Melder (Name + Nummer) und eine kurze Kontext-Notiz. Bewusst nur **unkritische** Lagen (Wasser, Baum, Lift o.ä.) – für einen echten Brand ruft man die offizielle Alarmzentrale, nicht den KP |
-| **Burst (5×)** | Fünf zufällige Einsätze auf einmal |
-| **Gezielter Einsatz** | Bestimmtes Szenario an einer gewählten Adresse oder einem Karten-Pin |
+| **Jetzt** | Löst den Schritt sofort aus, ohne die Wartezeit – auch bei ausgeschaltetem Autopiloten. So spielst du eine Übung Schritt für Schritt von Hand. Steht auf der Karte «Automatik: neuer Alarm», löst «Jetzt» sofort einen Alarm aus, wie «Normal» unter «Störung einspielen» |
+| **Halten** | «Der Autopilot lässt diesen Einsatz in Ruhe, bis du ihn wieder loslässt.» Der Einsatz trägt «gehalten» und steht nicht mehr unter «Als Nächstes» und «Danach». Seine Schritte löst du weiter mit «Jetzt» aus, und dort lässt du ihn auch wieder los: unter «Alle Einsätze» auf seine Zeile tippen. Ist das Nächste ein Alarm der Automatik, heisst der Knopf «Automatik aus» und schaltet sie aus |
+| **⋯** | Öffnet alle Aktionen für diesen Einsatz – dieselben wie unter «Alle Einsätze» |
 
-Jede Generierung bestätigt mit einer kurzen Meldung (Toast), welcher Einsatz erzeugt wurde – so ist sofort sichtbar, dass etwas passiert ist, und man klickt nicht versehentlich mehrfach (z. B. auf «Burst») und erzeugt zu viele Einsätze.
+**Mitspieler.** Ist jemand aus der Mannschaft eines Einsatzes mit dem Handy auf `/feld` in dieser Übung angemeldet, trägt der Einsatz «Mitspieler»: dieser Trupp meldet selbst, und der Autopilot lässt den Einsatz in Ruhe. Er steht darum nicht unter «Als Nächstes»; «Jetzt» in seinen Aktionen geht trotzdem.
+
+**«Alle Einsätze».** Jeder offene Einsatz und jeder abgeschlossene, dem der Rapport noch fehlt, mit seinem Status und – wenn einer ansteht – dem nächsten Schritt des Feldes. Ein Tipp auf die Zeile öffnet seine Aktionen: den Schalter «Halten», unter «Das Feld meldet» die Schritte mit «Jetzt» (ist das KP am Zug, steht dort «Der nächste Schritt liegt beim KP.»), unter «Ins Feld» die Störungen für genau diesen Einsatz, und die Fahrzeuge mit ihrer Fahrt. «Einsatz beendet» fragt zuerst «Kommt der Trupp selbst zurück?» – «Fährt selbst», «Abholung nötig» oder «Lage entscheidet».
+
+**«Störung einspielen».** Der grosse Knopf unten (am Pult in der linken Spalte) öffnet, was die Übungsleitung dem KP vorsetzt – zuerst die Alarme, dann die Störungen ins Feld:
+
+| Alarme | Wirkung |
+|--------|---------|
+| **Normal** | Ein zufälliger Alarm |
+| **Kritisch** | Ein zufälliger Alarm mit hoher Priorität |
+| **Telefon** | Eine Meldung wie über den Alarm-Link: der Einsatz erhält das **Telefon-Abzeichen**, einen erfundenen Melder (Name + Nummer) und eine kurze Kontext-Notiz. Bewusst nur **unkritische** Lagen (Wasser, Baum, Lift o. ä.) – für einen echten Brand ruft man die offizielle Alarmzentrale, nicht den KP |
+| **Welle** | 5 Alarme auf einmal, fast immer normale |
+| **Gezielt …** | Ein bestimmtes Szenario an einem bestimmten Ort: Szenario wählen, Adresse suchen oder Pin auf der Karte setzen, dann «Auslösen» |
+
+| Ins Feld | Wirkung |
+|----------|---------|
+| **Lage verschärft sich** | Lagemeldung vom Feld; die Priorität geht auf Hoch |
+| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt aus – das KP muss Ersatz disponieren |
+| **Verstärkung anfordern** | Der Trupp fordert Leute oder Material an; was kommt, entscheidet das KP |
+| **Gestrandet** | Der Trupp steht ohne Fahrzeug da und braucht eine Abholung |
+| **Meldung vom Feld** | Eine kurze Meldung des Trupps ans KP |
+| **Neuer Schadenplatz …** | Ein Trupp meldet in freiem Text einen neuen Schadenplatz – er trifft ein wie eine echte Meldung vom Feld |
+| **Rapporte eintreffen lassen** | Für die ganze Übung, ohne Ziel: von den abgeschlossenen Einsätzen ohne Rapport erhalten 80 % ihren Rapport, abgerundet – fehlt nur einer, kommt keiner. Der Rest fehlt weiter; nachfassen ist Teil der Übung |
+
+Eine Störung trifft den Einsatz, den du über der Liste als Ziel wählst – oder mit «Ziel: zufällig» einen offenen Einsatz, zu dem sie passt. Passt sie nicht zum gewählten Ziel oder zu keinem offenen Einsatz, ist ihre Zeile ausgegraut. «Rapporte eintreffen lassen» hat kein Ziel. Jeder Alarm und jede Störung bestätigt mit einer kurzen Meldung (Toast), was ausgelöst wurde.
+
+**«Vorbereiten».** Für den Start: «Personal einchecken» (eine Anzahl zufälliger Personen, sofort oder über 5, 10 oder 15 Minuten gestaffelt) und für die Automatik Intervall und Höchstzahl. Sobald Autopilot oder Automatik laufen, klappt der Block zu – ausser du hast ihn von Hand auf- oder zugeklappt: dann bleibt er so.
+
+**Eine Übung aufs Mal.** Pro Installation gibt es eine Übungs-Steuerung. Wer in einer zweiten Übung den Feld-Autopiloten oder das Tempo stellt, die Automatik einschaltet, einen Schritt des Feldes mit «Jetzt» auslöst oder einen Einsatz hält, holt sie dorthin – in der ersten läuft der Autopilot dann nicht mehr. Alarme und Störungen holen sie nicht. Die Automatik speist die Übung, in der sie zuletzt eingeschaltet wurde; solange sie läuft, steht in jeder anderen bei ihrem Schalter «Läuft gerade für eine andere Übung. Einschalten holt sie in diese Übung.»
+
+**Auf dem Handy** hat der Knopf «Neuer Einsatz» unter der Einsatzliste in einer Übung einen Pfeil ▴ neben sich (für Editoren und Admins): «Normal», «Kritisch» und «Telefon» lösen dort sofort einen Alarm aus, und «Übungs-Steuerung öffnen» führt auf diese Seite.
 
 ### Demo-Sandbox
 
 Im öffentlichen Demo-Modus erhält jeder Editor-Login (`demo-editor`) eine **persönliche Übungslage** (eigene «Demo-Lage»), damit sich gleichzeitige Demo-Besucher nicht dasselbe Board teilen. Das Demo-Banner kennzeichnet eine solche Sandbox und zeigt die verbleibende Zeit bis zum Reset.
+
+Die Übungs-Steuerung hat dort jeder Besucher für sich, und gespielt wird von Hand: die Schritte löst du mit «Jetzt» aus, die Alarme über «Störung einspielen». Feld-Autopilot und Automatik laufen in der Demo nicht von selbst, und simulierte Fahrten sind gesperrt.
 
 ---
 
