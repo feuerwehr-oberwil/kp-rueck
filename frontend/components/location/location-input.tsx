@@ -5,9 +5,10 @@
  * «Neue Meldung» sheet and the station setup (`forStation`).
  *
  * Where the coordinates come from: a hit picked in the list, the map, typed coordinates, «Hier» –
- * or, for text nobody picked, the server's one `exact` hit (lib/geocoding.ts `geocodeAddress`).
- * Any other typed text stays free text without coordinates; the list always ends with the row
- * that takes it that way.
+ * or, for text taken by Enter or by leaving the field, the server's one `exact` hit
+ * (lib/geocoding.ts `geocodeAddress`). Any other typed text stays free text without coordinates;
+ * the list always ends with the row that takes it that way. An address the form arrives with is
+ * never looked up: it is what an operator committed, pinned or deliberately not.
  *
  * «Hier» (`locateHere`): one GPS fix → reverse geocode → address + coordinates, said under the
  * field as «aus GPS · ±8 m». Phone or touch only, where the operator is standing at the place
@@ -50,7 +51,6 @@ interface LocationInputProps {
   onCoordinatesChange: (lat: number | null, lon: number | null) => void
   disabled?: boolean
   autoFocus?: boolean
-  geocodeInitialAddress?: boolean
   /** Show error styling for validation feedback */
   error?: boolean
   /** Id of the `FormMessage` that explains `error` — wired as
@@ -103,7 +103,6 @@ export function LocationInput({
   onCoordinatesChange,
   disabled = false,
   autoFocus = false,
-  geocodeInitialAddress = true,
   error = false,
   describedBy,
   extraAction,
@@ -148,13 +147,14 @@ export function LocationInput({
   const optionsRef = useRef<HTMLDivElement>(null)
   // A mouse press that focuses the field: its mouse-up must not undo the select-all.
   const focusingClickRef = useRef(false)
-  const initialAddressRef = useRef(address)
-  const addressChangedRef = useRef(false)
-  const geocodeInputsRef = useRef({ address, latitude, longitude, onCoordinatesChange })
-  geocodeInputsRef.current = { address, latitude, longitude, onCoordinatesChange }
-  // The text taken by the freetext row. That row says «ohne Koordinaten», so the lookup for an
-  // exact hit leaves this text alone.
-  const unpinnedRef = useRef<string | null>(null)
+  // What the host holds now, for an answer that comes later (the exact-hit lookup, «Hier»).
+  const geocodeInputsRef = useRef({ address, latitude, longitude, disabled, onCoordinatesChange })
+  geocodeInputsRef.current = { address, latitude, longitude, disabled, onCoordinatesChange }
+  // The exact-hit lookup of the last commit by Enter or blur. The next commit answers «where»
+  // anew and cancels it; so does the field going away (/alarm and /feld unmount it for the
+  // review step, and a late pin would land on a form that has moved on).
+  const lookupRef = useRef<AbortController | null>(null)
+  useEffect(() => () => lookupRef.current?.abort(), [])
 
   // The station's point off the board's settings: the search asks around it ([lon, lat] for the
   // geocoder), and typed coordinates are measured from it. /alarm and /feld cannot read the
@@ -245,9 +245,9 @@ export function LocationInput({
       }).then((results) => {
         if (controller.signal.aborted) return
         setAddressResults(results ?? [])
-        // The rows are new: a highlight set while searching sat on the freetext row, whose
-        // index is now a hit's.
-        setActiveIndex(-1)
+        // While the search ran the freetext row was the only row: a highlight is on it, and
+        // stays on it – its index is now one past the hits.
+        setActiveIndex((current) => (current < 0 ? -1 : (results ?? []).length))
         setSearchFailed(results === null)
         setIsSearching(false)
       })
@@ -261,30 +261,6 @@ export function LocationInput({
     }
   }, [addressSearchQuery, stationCenter, editing, disabled])
 
-  // An address without coordinates: ask whether it is the one exact hit, and pin only that.
-  useEffect(() => {
-    if (disabled) return
-    if (address !== initialAddressRef.current) addressChangedRef.current = true
-    if (!geocodeInitialAddress && !addressChangedRef.current) return
-
-    const current = geocodeInputsRef.current
-    if (current.address === unpinnedRef.current) return
-    if (current.address && current.address.trim().length > 0 && (current.latitude === null || current.longitude === null)) {
-      const controller = new AbortController()
-      void geocodeAddress(current.address, {
-        stationCenter: stationCenter || undefined,
-        signal: controller.signal,
-      }).then((coords) => {
-        const latest = geocodeInputsRef.current
-        if (!controller.signal.aborted && coords && latest.address === current.address &&
-          latest.latitude === current.latitude && latest.longitude === current.longitude) {
-          latest.onCoordinatesChange(coords.lat, coords.lon)
-        }
-      })
-      return () => controller.abort()
-    }
-  }, [address, latitude, longitude, disabled, geocodeInitialAddress, stationCenter])
-
   const handleAddressSelect = (result: SearchResult) => {
     onAddressChange(result.formattedAddress)
     onCoordinatesChange(result.lat, result.lon)
@@ -294,30 +270,46 @@ export function LocationInput({
     setActiveIndex(-1)
   }
 
+  /** Whether the pin outlives taking `text` as the address. It does while the text is the
+   *  address the pin belongs to (a blur, a stray Enter), and when the pin has no address yet:
+   *  «Hier» or the map found none, and the street typed now names it. A CHANGED address is a new
+   *  answer to «where» – the map, and everything that trusts the pin over the text, like the
+   *  /alarm correction, would keep pointing at the old spot. */
+  const pinOutlives = (text: string) => {
+    const committed = (address ?? "").trim()
+    return latitude !== null && longitude !== null && (!committed || text === committed)
+  }
+
+  /** Ask whether `text` is the one exact address of the station's area. Its pin is set only if
+   *  the field still holds that text, unpinned, when the answer comes. */
+  const pinIfExact = (text: string) => {
+    const controller = new AbortController()
+    lookupRef.current = controller
+    void geocodeAddress(text, { stationCenter: stationCenter || undefined, signal: controller.signal }).then((coords) => {
+      const latest = geocodeInputsRef.current
+      if (!controller.signal.aborted && coords && !latest.disabled && latest.address === text &&
+        latest.latitude === null && latest.longitude === null) {
+        latest.onCoordinatesChange(coords.lat, coords.lon)
+      }
+    })
+  }
+
   /** Take the typed text as the address. The geocoder does not know every Flurname, every
    *  Baustellenzufahrt or every "hinter dem Schulhaus", and an operator must never be blocked by
-   *  that. `unpinned`: the freetext row was picked – it says «ohne Koordinaten», so not even an
-   *  exact hit pins this text. Enter and leaving the field let the exact hit pin it. */
-  const commitFreetext = (value: string, unpinned = false) => {
+   *  that. `pinExact`: Enter and leaving the field ask for the exact hit (`pinIfExact`); the
+   *  freetext row does not – it says «ohne Koordinaten». */
+  const commitFreetext = (value: string, pinExact: boolean) => {
     const text = value.trim()
     if (!text) return
-    unpinnedRef.current = unpinned ? text : null
-    // A CHANGED freetext is a new answer to "where", so a pin that belonged to
-    // the previous address must not survive it: the map — and everything that
-    // trusts the pin over the text, like the /alarm correction — would keep
-    // pointing at the old spot. Cleared only when the text actually changed;
-    // re-committing the same address (a blur, a stray Enter) must not throw
-    // away a pin that was picked on the map. If the new text is the one exact hit, the
-    // geocode effect above sets a fresh pin. A pin set while the field
-    // was EMPTY («Hier», or the map with no address found) belonged to no address: the
-    // street typed now names it, and the pin stays.
-    const previous = (address ?? "").trim()
-    if (previous && text !== previous) onCoordinatesChange(null, null)
+    lookupRef.current?.abort()
+    const keepsPin = pinOutlives(text)
+    if (!keepsPin && latitude !== null && longitude !== null) onCoordinatesChange(null, null)
     onAddressChange(text)
     setEditing(false)
     setAddressSearchOpen(false)
     setAddressSearchQuery(text)
     setActiveIndex(-1)
+    if (pinExact && !keepsPin) pinIfExact(text)
   }
 
   const handleAddressKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -355,7 +347,7 @@ export function LocationInput({
       event.preventDefault()
       const picked = activeIndex >= 0 ? addressResults[activeIndex] : undefined
       if (picked) handleAddressSelect(picked)
-      else commitFreetext(addressSearchQuery, activeIndex === addressResults.length)
+      else commitFreetext(addressSearchQuery, activeIndex !== addressResults.length)
     }
   }
 
@@ -608,7 +600,7 @@ export function LocationInput({
                     // rather than silently throwing it away. With the list open too: on a
                     // phone it is open the whole time one types.
                     if (addressSearchQuery.trim() !== (address ?? "").trim()) {
-                      commitFreetext(addressSearchQuery)
+                      commitFreetext(addressSearchQuery, true)
                     }
                   }}
                   onKeyDown={handleAddressKeyDown}
@@ -733,14 +725,14 @@ export function LocationInput({
                   )}
                 </div>
                 {/* Always the last row, under the scrolling hits and never scrolled away: the
-                    typed text as it stands, without coordinates. With loose hits on screen it is
+                    typed text as it stands, without a lookup. With loose hits on screen it is
                     the visible way past an address nobody meant. */}
                 {typedText && (
                   <button
                     type="button"
                     // Picking must not blur the input first — see the note on the result rows.
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => commitFreetext(addressSearchQuery, true)}
+                    onClick={() => commitFreetext(addressSearchQuery, false)}
                     onMouseEnter={() => setActiveIndex(addressResults.length)}
                     aria-selected={activeIndex === addressResults.length}
                     className={cn(
@@ -751,9 +743,13 @@ export function LocationInput({
                     <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
                     <div className="flex-1 min-w-0">
                       <div className="truncate text-sm font-medium">{t('locationInput.useFreetext', { query: typedText })}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {t('locationInput.freetextNote')}
-                      </div>
+                      {/* «ohne Koordinaten» only where it is true: a pin that outlives this
+                          text (`pinOutlives`) stays. */}
+                      {!pinOutlives(typedText) && (
+                        <div className="text-xs text-muted-foreground">
+                          {t('locationInput.freetextNote')}
+                        </div>
+                      )}
                     </div>
                   </button>
                 )}

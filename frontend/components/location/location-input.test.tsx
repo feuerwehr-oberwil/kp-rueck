@@ -1,4 +1,4 @@
-import { StrictMode, useState } from "react"
+import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { act, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -18,29 +18,14 @@ vi.mock("next/dynamic", () => ({ default: () => () => null }))
 import { LocationInput } from "@/components/location/location-input"
 
 describe("LocationInput", () => {
-  it("skips initial geocoding in Strict Mode but geocodes a later address change", async () => {
-    const props = {
-      latitude: null,
-      longitude: null,
-      onAddressChange: vi.fn(),
-      onCoordinatesChange: vi.fn(),
-      geocodeInitialAddress: false,
-    }
-    const { rerender } = renderWithIntl(
-      <StrictMode>
-        <LocationInput {...props} address="Hauptstrasse 1" />
-      </StrictMode>,
-    )
+  // The review step of /alarm and /feld unmounts the field; back on the form it arrives with the
+  // text the operator committed. Looking that up again pinned an address taken «ohne Koordinaten».
+  it("never looks up an address the form arrives with, or one the host changes", () => {
+    const props = { latitude: null, longitude: null, onAddressChange: vi.fn(), onCoordinatesChange: vi.fn() }
+    const { rerender } = renderWithIntl(<LocationInput {...props} address="Hauptstrasse 40" />)
+    rerender(<LocationInput {...props} address="Nebenstrasse 2" />)
 
     expect(geocodeAddress).not.toHaveBeenCalled()
-
-    rerender(
-      <StrictMode>
-        <LocationInput {...props} address="Nebenstrasse 2" />
-      </StrictMode>,
-    )
-
-    await waitFor(() => expect(geocodeAddress).toHaveBeenCalledWith("Nebenstrasse 2", expect.objectContaining({ signal: expect.any(AbortSignal) })))
   })
 
   // The field the operator aims at is the field they type into, and it shows
@@ -58,7 +43,6 @@ describe("LocationInput", () => {
         longitude={null}
         onAddressChange={onAddressChange}
         onCoordinatesChange={vi.fn()}
-        geocodeInitialAddress={false}
       />,
     )
 
@@ -86,7 +70,6 @@ describe("LocationInput", () => {
         longitude={7.55}
         onAddressChange={vi.fn()}
         onCoordinatesChange={onCoordinatesChange}
-        geocodeInitialAddress={false}
       />,
     )
 
@@ -109,7 +92,6 @@ describe("LocationInput", () => {
         longitude={7.55}
         onAddressChange={vi.fn()}
         onCoordinatesChange={onCoordinatesChange}
-        geocodeInitialAddress={false}
       />,
     )
 
@@ -144,7 +126,6 @@ describe("LocationInput", () => {
         longitude={null}
         onAddressChange={onAddressChange}
         onCoordinatesChange={onCoordinatesChange}
-        geocodeInitialAddress={false}
       />,
     )
 
@@ -173,7 +154,7 @@ it("keeps the typed address when the field is left while suggestions are open", 
       <>
         <LocationInput address={address} latitude={null} longitude={null}
           onAddressChange={(value) => { onAddressChange(value); setAddress(value) }}
-          onCoordinatesChange={vi.fn()} geocodeInitialAddress={false} />
+          onCoordinatesChange={vi.fn()} />
         <button type="button">Einsatz erstellen</button>
       </>
     )
@@ -197,7 +178,7 @@ it("commits the typed text on Enter when no suggestion is highlighted", async ()
   const onCoordinatesChange = vi.fn()
   const user = userEvent.setup()
   renderWithIntl(<LocationInput address={null} latitude={null} longitude={null}
-    onAddressChange={onAddressChange} onCoordinatesChange={onCoordinatesChange} geocodeInitialAddress={false} />)
+    onAddressChange={onAddressChange} onCoordinatesChange={onCoordinatesChange} />)
   await user.type(screen.getByRole("combobox"), "Bahnhofstrasse 22")
   await screen.findByText("Bahnhofstrasse 22, 3904 Naters")
 
@@ -220,7 +201,7 @@ it("says the search is unreachable when the lookup failed, not that no address e
   searchAddress.mockResolvedValue(null)
   const user = userEvent.setup()
   renderWithIntl(
-    <LocationInput address="" latitude={null} longitude={null} onAddressChange={vi.fn()} onCoordinatesChange={vi.fn()} geocodeInitialAddress={false} />,
+    <LocationInput address="" latitude={null} longitude={null} onAddressChange={vi.fn()} onCoordinatesChange={vi.fn()} />,
   )
   await user.type(screen.getByRole("combobox"), "Binningerstr")
   expect(await screen.findByText("Adresssuche nicht erreichbar.")).toBeInTheDocument()
@@ -234,7 +215,7 @@ it("says the search is unreachable when the lookup failed, not that no address e
 it("empties when the host clears the address, even while the field has the focus", async () => {
   searchAddress.mockReset()
   searchAddress.mockResolvedValue([])
-  const props = { latitude: null, longitude: null, onAddressChange: vi.fn(), onCoordinatesChange: vi.fn(), geocodeInitialAddress: false }
+  const props = { latitude: null, longitude: null, onAddressChange: vi.fn(), onCoordinatesChange: vi.fn() }
   const { rerender } = renderWithIntl(<LocationInput {...props} address="Erster Anruf 1" />)
   act(() => screen.getByRole("combobox").focus())
   expect(screen.getByRole("combobox")).toHaveValue("Erster Anruf 1")
@@ -252,7 +233,7 @@ it("ignores suggestions from a superseded request", async () => {
   searchAddress.mockResolvedValue([{ id: "new", formattedAddress: "New result", lat: 47, lon: 8 }])
   const user = userEvent.setup()
   renderWithIntl(<LocationInput address={null} latitude={null} longitude={null}
-    onAddressChange={vi.fn()} onCoordinatesChange={vi.fn()} geocodeInitialAddress={false} />)
+    onAddressChange={vi.fn()} onCoordinatesChange={vi.fn()} />)
   await user.type(screen.getByRole("combobox"), "Old")
   await waitFor(() => expect(searchAddress).toHaveBeenCalledTimes(1))
   const oldOptions = searchAddress.mock.calls[0][1]
@@ -272,7 +253,10 @@ it("preserves a manually selected pin while an earlier address lookup completes"
   geocodeAddress.mockImplementation(() => new Promise(resolve => { complete = resolve }))
   const onCoordinatesChange = vi.fn()
   const props = { address: "Testweg", onAddressChange: vi.fn(), onCoordinatesChange }
+  const user = userEvent.setup()
   const { rerender } = renderWithIntl(<LocationInput {...props} latitude={null} longitude={null} />)
+  await user.click(screen.getByRole("combobox"))
+  await user.keyboard("{Enter}")
   await waitFor(() => expect(geocodeAddress).toHaveBeenCalled())
   rerender(<LocationInput {...props} latitude={47} longitude={8} />)
   await act(async () => { complete?.({ lat: 46, lon: 7 }) })
@@ -340,6 +324,41 @@ describe("LocationInput: typed text nobody picked", () => {
 
     expect(said.address).toEqual(["Hinter dem Schulhaus"])
     expect(geocodeAddress).not.toHaveBeenCalled()
+  })
+
+  it("keeps the highlight on the freetext row when the hits arrive under the operator's hands", async () => {
+    let answer: ((hits: (typeof allschwil)[]) => void) | undefined
+    searchAddress.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    const said: Told = { address: [], coords: [] }
+    const user = userEvent.setup()
+    renderWithIntl(<Form said={said} />)
+
+    // ↓ while «Wird gesucht …»: the freetext row is the only row.
+    await user.type(screen.getByRole("combobox"), "Hauptstrasse 40")
+    await waitFor(() => expect(answer).toBeDefined())
+    await user.keyboard("{ArrowDown}")
+    await act(async () => { answer?.([oberwil]) })
+    await screen.findByText(oberwil.formattedAddress)
+    await user.keyboard("{Enter}")
+
+    expect(said.address).toEqual(["Hauptstrasse 40"])
+    expect(geocodeAddress).not.toHaveBeenCalled()
+  })
+
+  it("says «ohne Koordinaten» on the freetext row only where no pin stays", async () => {
+    // A pin without an address («Hier» or the map found none): the typed street names it.
+    const onCoordinatesChange = vi.fn()
+    const user = userEvent.setup()
+    renderWithIntl(
+      <LocationInput address={null} latitude={47.51} longitude={7.56} onAddressChange={vi.fn()} onCoordinatesChange={onCoordinatesChange} />,
+    )
+
+    await user.type(screen.getByRole("combobox"), "Waldweg beim Reservoir")
+    const row = await screen.findByRole("button", { name: /Waldweg beim Reservoir.*übernehmen/ })
+    expect(row).not.toHaveTextContent("ohne Koordinaten")
+    await user.click(row)
+
+    expect(onCoordinatesChange).not.toHaveBeenCalled()
   })
 
   it("pins Enter's text only where the lookup answers the exact hit", async () => {

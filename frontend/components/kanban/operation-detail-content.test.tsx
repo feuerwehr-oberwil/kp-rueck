@@ -83,13 +83,11 @@ vi.mock("@/components/location/location-input", () => ({
   LocationInput: ({
     onAddressChange,
     onCoordinatesChange,
-    geocodeInitialAddress,
   }: {
     onAddressChange: (address: string | null) => void
     onCoordinatesChange: (lat: number | null, lon: number | null) => void
-    geocodeInitialAddress?: boolean
   }) => (
-    <div data-initial-geocode={String(geocodeInitialAddress)}>
+    <div>
       <button onClick={() => onAddressChange("Neue Adresse")}>Adresse ändern</button>
       <button onClick={() => onCoordinatesChange(null, null)}>Koordinaten löschen</button>
     </div>
@@ -291,7 +289,6 @@ describe("OperationDetailContent", () => {
     expect(screen.queryByRole("button", { name: "Ressourcen übertragen" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "An Auftrag verteilen" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Löschen" })).not.toBeInTheDocument()
-    expect(screen.getByText("Adresse ändern").parentElement).toHaveAttribute("data-initial-geocode", "false")
     await user.click(screen.getByRole("button", { name: "Adresse ändern" }))
     await user.click(screen.getByRole("button", { name: "Koordinaten löschen" }))
     expect(onUpdate).not.toHaveBeenCalled()
