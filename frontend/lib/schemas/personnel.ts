@@ -7,19 +7,21 @@ const personnelStatusSchema = z.enum([
 ]);
 
 // The limits are the API's (backend/app/schemas/personnel.py), which refuses longer with a 422.
+// Each message is a function: zod asks for the text when a value fails, so it is in the page's
+// language then, and nothing translates while this module loads (lib/i18n-messages.ts).
 export const personnelFormSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, translateOutsideReact("settings.validation.nameRequired"))
-    .max(100, translateOutsideReact("settings.validation.max100")),
+    .min(1, { error: () => translateOutsideReact("settings.validation.nameRequired") })
+    .max(100, { error: () => translateOutsideReact("settings.validation.max100") }),
   /** Tells two people of the same name apart; blank = none. */
-  kennung: z.string().trim().max(20, translateOutsideReact("settings.validation.max20")).optional().default(""),
+  kennung: z.string().trim().max(20, { error: () => translateOutsideReact("settings.validation.max20") }).optional().default(""),
   role: z
     .string()
     .trim()
-    .min(1, translateOutsideReact("settings.validation.roleRequired"))
-    .max(50, translateOutsideReact("settings.validation.max50")),
+    .min(1, { error: () => translateOutsideReact("settings.validation.roleRequired") })
+    .max(50, { error: () => translateOutsideReact("settings.validation.max50") }),
   status: personnelStatusSchema,
   tags: z.array(z.string().trim().min(1).max(40)),
 });
