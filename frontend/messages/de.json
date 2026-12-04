@@ -15,7 +15,7 @@
       "welcome": {
         "title": "Deine eigene Demo-Lage",
         "own": "Du arbeitest in einer eigenen Lage mit erfundenen Daten. Andere Besucher sehen sie nicht.",
-        "reset": "Die Demo startet frisch, wenn niemand sie nutzt, spätestens um 00:00 Uhr. Dann sind deine Änderungen weg.",
+        "reset": "Die Demo startet frisch, wenn niemand sie nutzt, und um 00:00 Uhr, solange ein Board offen ist. Dann sind deine Änderungen weg.",
         "tryTitle": "Das lohnt sich",
         "feldTitle": "Feld-Ansicht aufs Handy holen",
         "feldHint": "QR-Code in «Links & QR» scannen und den Feld-Code eingeben",
@@ -921,7 +921,7 @@
       "sourceIncident": "Nur dieser Einsatz",
       "sourceIncidentHint": "Wird beim Abschluss freigegeben",
       "rekoLinksLabel": "Links",
-      "rekoDirectLinkValidity": "Wer den Direkt-Link öffnet, ist 72 h als {name} angemeldet. Zurückziehen: «Abmelden» in «Links & QR» – das meldet alle Geräte ab.",
+      "rekoDirectLinkValidity": "Wer den Direkt-Link öffnet, ist als {name} angemeldet – bis 72 h nach dem Kopieren. Zurückziehen: «Abmelden» in «Links & QR» – das meldet alle Geräte ab.",
       "rekoEventWideLabel": "Ereignisweit"
     },
     "sidePanel": {

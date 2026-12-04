@@ -31,6 +31,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("UPDATE events SET feld_code = LEFT(feld_code, 4) WHERE length(feld_code) > 4")
-    # The Ereignis-wide budgets of the six-digit codes ('event:<code>') belong to codes gone now.
-    op.execute("DELETE FROM feld_code_attempts WHERE subject ~ '^event:[0-9]{5,}$'")
     op.alter_column("events", "feld_code", type_=sa.String(length=4), existing_nullable=False)

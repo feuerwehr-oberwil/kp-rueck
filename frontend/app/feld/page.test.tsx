@@ -360,7 +360,6 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     const user = userEvent.setup()
     const six = renderWithIntl(<FeldPage />)
     const field = await screen.findByRole('textbox')
-    expect(field).toHaveAttribute('maxLength', '6')
     await user.type(field, '47130')
     expect(unlockFeld).not.toHaveBeenCalled()
     await user.type(field, '2')
@@ -368,11 +367,45 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     six.unmount()
 
     unlockFeld.mockClear()
-    getFeldContext.mockResolvedValueOnce({ event_name: 'Sturm', training_flag: false, station_name: '', code_length: 4 })
+    getFeldContext.mockResolvedValue({ event_name: 'Sturm', training_flag: false, station_name: '', code_length: 4 })
     renderWithIntl(<FeldPage />)
     await screen.findByRole('heading', { name: 'Sturm' })
     await user.type(screen.getByRole('textbox'), '0471')
     expect(unlockFeld).toHaveBeenCalledWith('feld-token', '0471')
+    getFeldContext.mockResolvedValue(null)
+  })
+
+  // The code as the board shows it, pasted from a chat: the space must not cost the last digit.
+  it('takes a pasted «482 913» whole', async () => {
+    forgetDevice()
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    setParams({ token: 'feld-token' })
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await user.click(await screen.findByRole('textbox'))
+    await user.paste('482 913')
+    expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913')
+  })
+
+  // «Neu» while a phone waits at a four-box door: the refused code makes the door ask again,
+  // and it then offers six boxes for the new code.
+  it('asks for the code length again after a refused code', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValueOnce({ event_name: 'Sturm', training_flag: false, station_name: '', code_length: 4 })
+    getFeldContext.mockResolvedValue({ event_name: 'Sturm', training_flag: false, station_name: '', code_length: 6 })
+    unlockFeld.mockRejectedValueOnce(new FeldUnlockError({ kind: 'wrong' }))
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.type(screen.getByRole('textbox'), '4829')
+    expect(unlockFeld).toHaveBeenCalledWith('feld-token', '4829')
+
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    await waitFor(() => expect(getFeldContext).toHaveBeenCalledTimes(2))
+    await user.type(screen.getByRole('textbox'), '482913')
+    expect(unlockFeld).toHaveBeenLastCalledWith('feld-token', '482913')
+    getFeldContext.mockResolvedValue(null)
   })
 
   // Owner, iPhone, 24.11.2026: the number pad and Safari's form bar covered the hint, and the

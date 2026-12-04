@@ -104,6 +104,8 @@ export function useFeldDoor({
   /** How many digits the door asks for: six, or four on an Ereignis whose code is from before
    *  the six-digit codes (12.2026). Six until the proof of place says otherwise. */
   const codeLength = doorContext?.code_length ?? 6
+  /** Bumped to ask the proof of place again (see the effect that fetches it). */
+  const [contextAsk, setContextAsk] = useState(0)
   /** Whether the (invisible) code input owns the focus — drives the active
    *  cell's ring in the box rendering. */
   const [codeFocused, setCodeFocused] = useState(false)
@@ -172,6 +174,11 @@ export function useFeldDoor({
       // empty and stay open for it.
       if (failure.kind === 'locked' && failure.wholeEvent) setCodeInput('')
       if (failure.kind === 'wrong') setCodeInput('')
+      // A refused code may be an old one: after «Neu» the KP reads out six digits where the
+      // door still shows four boxes. Ask the proof of place again for the code's length.
+      if (failure.kind === 'wrong' || (failure.kind === 'locked' && failure.wholeEvent)) {
+        setContextAsk(asked => asked + 1)
+      }
     } finally {
       setUnlocking(false)
     }
@@ -179,9 +186,12 @@ export function useFeldDoor({
 
   // The proof of place, as soon as the door is on screen: station + Ereignis
   // above the digits, so the person in the rain knows they reached the right
-  // brigade before typing anything.
+  // brigade before typing anything. It also says how many digits to ask for, so
+  // it is asked again after a refused code (`contextAsk`) and, while it is missing,
+  // with every digit typed.
+  const contextMissingAsk = doorContext ? 0 : codeInput.length
   useEffect(() => {
-    if (!atDoor || !linkToken || doorContext) return
+    if (!atDoor || !linkToken) return
     let alive = true
     void apiClient.getFeldContext(linkToken).then((ctx) => {
       if (alive && ctx) setDoorContext(ctx)
@@ -189,7 +199,7 @@ export function useFeldDoor({
     return () => {
       alive = false
     }
-  }, [atDoor, linkToken, doorContext])
+  }, [atDoor, linkToken, contextAsk, contextMissingAsk])
 
   // The last digit submits by itself — no button that can look dead. Only in
   // the clean state: after a lockout or a dropped connection the digits stay
@@ -371,13 +381,13 @@ function FeldCodeScreen({
             inputMode="numeric"
             autoComplete="off"
             pattern="[0-9]*"
-            maxLength={codeLength}
             value={codeInput}
             autoFocus
             disabled={boxesClosed}
             onFocus={() => setCodeFocused(true)}
             onBlur={() => setCodeFocused(false)}
             onChange={event => {
+              // No maxLength: it would cut a pasted «482 913» before the space is gone.
               setCodeInput(event.target.value.replace(/\D/g, '').slice(0, codeLength))
               // Typing clears a verdict about the digits, not one about the
               // network or this phone's lockout — those are still true. The
