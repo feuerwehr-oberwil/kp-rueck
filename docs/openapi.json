@@ -108,7 +108,7 @@
           "health"
         ],
         "summary": "Create Demo Sandbox",
-        "description": "Create a fresh per-visitor sandbox event with the demo scenario.\n\nEach demo visitor gets their own board, owned by their login session: they see and touch\nonly that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay\nshared. At the cap the answer is 503: the login page then lands on an empty board, where the\nvisitor can still start an Ereignis of their own. A login that owns its few Ereignisse\nalready gets 409 (`demo_scope.EVENTS_PER_LOGIN`). Sandboxes are garbage-collected by the\nperiodic demo reset.\n\nAny authenticated demo user may call this — viewers too — so viewers land\non their own Demo-Lage instead of a shared base event. This is safe because\nthe endpoint 404s outside demo mode.",
+        "description": "Create a fresh per-visitor sandbox event with the demo scenario.\n\nEach demo visitor gets their own board, owned by their login session: they see and touch\nonly that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay\nshared. At the cap a visitor who is away makes room (`_make_room`); when nobody is, the\nanswer is 503 and the login page says so. A login that owns its few Ereignisse already gets\n409 (`demo_scope.EVENTS_PER_LOGIN`). The periodic demo reset removes every sandbox.\n\nAny authenticated demo user may call this — viewers too — so viewers land\non their own Demo-Lage instead of a shared base event. This is safe because\nthe endpoint 404s outside demo mode.",
         "operationId": "create_demo_sandbox_api_demo_sandbox_post",
         "parameters": [
           {
@@ -2677,7 +2677,7 @@
           "events"
         ],
         "summary": "Create Event",
-        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`).",
+        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an\naddress makes only so many per hour: every login is a new visitor, so the count per login\nalone would let one caller fill the demo.",
         "operationId": "create_event_api_events__post",
         "parameters": [
           {
@@ -17802,7 +17802,7 @@
           "intake"
         ],
         "summary": "Create Intake Alarm",
-        "description": "Create an alarm from the public intake form (no authentication, token only).\n\nValidates the token, enforces the demo cap, creates the incident flagged as\nintake, then broadcasts and syncs exactly like the authenticated create path.",
+        "description": "Create an alarm from the public intake form (no authentication, token only).\n\nValidates the token, creates the incident flagged as intake, then broadcasts\nand syncs exactly like the authenticated create path.",
         "operationId": "create_intake_alarm_api_intake_alarm_post",
         "parameters": [
           {

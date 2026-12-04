@@ -119,10 +119,9 @@ export interface paths {
          *
          *     Each demo visitor gets their own board, owned by their login session: they see and touch
          *     only that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay
-         *     shared. At the cap the answer is 503: the login page then lands on an empty board, where the
-         *     visitor can still start an Ereignis of their own. A login that owns its few Ereignisse
-         *     already gets 409 (`demo_scope.EVENTS_PER_LOGIN`). Sandboxes are garbage-collected by the
-         *     periodic demo reset.
+         *     shared. At the cap a visitor who is away makes room (`_make_room`); when nobody is, the
+         *     answer is 503 and the login page says so. A login that owns its few Ereignisse already gets
+         *     409 (`demo_scope.EVENTS_PER_LOGIN`). The periodic demo reset removes every sandbox.
          *
          *     Any authenticated demo user may call this — viewers too — so viewers land
          *     on their own Demo-Lage instead of a shared base event. This is safe because
@@ -1165,7 +1164,9 @@ export interface paths {
          * Create Event
          * @description Create a new event (editor only), including the automatic Standard-Aufträge.
          *
-         *     In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`).
+         *     In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an
+         *     address makes only so many per hour: every login is a new visitor, so the count per login
+         *     alone would let one caller fill the demo.
          */
         post: operations["create_event_api_events__post"];
         delete?: never;
@@ -6147,8 +6148,8 @@ export interface paths {
          * Create Intake Alarm
          * @description Create an alarm from the public intake form (no authentication, token only).
          *
-         *     Validates the token, enforces the demo cap, creates the incident flagged as
-         *     intake, then broadcasts and syncs exactly like the authenticated create path.
+         *     Validates the token, creates the incident flagged as intake, then broadcasts
+         *     and syncs exactly like the authenticated create path.
          */
         post: operations["create_intake_alarm_api_intake_alarm_post"];
         delete?: never;
