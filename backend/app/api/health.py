@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.pool import QueuePool
 
@@ -24,7 +24,7 @@ from ..demo_activity import away_since, session_end, visitor_here
 from ..demo_scope import refuse_past_login_cap, unscoped
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
-from ..models import Event, Incident
+from ..models import DiveraEmergency, Event, Incident
 from ..services.photo_storage import photo_storage
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..websocket_manager import ws_manager
@@ -291,7 +291,8 @@ async def _make_room(db: AsyncSession) -> None:
 
     Their Ereignisse go the way an admin's delete goes (`crud.events.purge_events`), under the
     row locks of `lock_events_for_delete`; a visit whose rows somebody holds right now is
-    skipped.
+    skipped. The alarms attached to them go too: the delete alone would empty their links, and
+    an alarm without an Ereignis is in every visitor's Alarmeingang.
 
     Call it after the seed of the new Demo-Lage, as the last thing before the commit. The seed
     key-shares the roster rows it assigns, and resource rows come before Ereignis rows
@@ -309,6 +310,7 @@ async def _make_room(db: AsyncSession) -> None:
             # Asked again, with nothing left to read before the delete: a board may have connected.
             if visitor_here(login, *event_ids):
                 continue
+            await db.execute(delete(DiveraEmergency).where(DiveraEmergency.attached_to_event_id.in_(event_ids)))
             await events_crud.purge_events(db, event_ids)
         freed += incident_ids
         logger.info("Demo at its cap: freed %d Ereignisse of a visitor who is away", len(event_ids))

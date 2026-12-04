@@ -28,6 +28,7 @@ from app.demo_scope import EVENTS_PER_LOGIN, INCIDENTS_PER_EVENT
 from app.main import app
 from app.middleware.rate_limit import RateLimits, limiter
 from app.models import (
+    DiveraEmergency,
     EmergencyTemplate,
     Event,
     Incident,
@@ -450,13 +451,15 @@ class TestDemoSlotReclaim:
         self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources
     ):
         oldest, *others = await self._full_of_old_visits(db_session)
-        # What a visit leaves under its Ereignis: an Einsatz with its photo, a guest, a queued print.
+        # What a visit leaves under its Ereignis: an Einsatz with its photo and its alarm, a guest,
+        # a queued print.
         incident = Incident(event_id=oldest.id, title="Keller", type="elementarereignis", priority="low")
         guest = Personnel(name="Gast Anna", role="Gast", status="available", guest_event_id=oldest.id)
         db_session.add_all([incident, guest])
         await db_session.flush()
         job = PrintJob(job_type="assignment", payload={}, incident_id=incident.id)
-        db_session.add(job)
+        alarm = DiveraEmergency(title="Keller", attached_to_event_id=oldest.id, created_incident_id=incident.id)
+        db_session.add_all([job, alarm])
         await db_session.commit()
         photo = photo_storage.photos_dir / str(incident.id) / "foto.jpg"
         photo.parent.mkdir(parents=True)
@@ -469,6 +472,8 @@ class TestDemoSlotReclaim:
         assert left == {event.id for event in others}
         assert await db_session.scalar(select(func.count(Personnel.id)).where(Personnel.id == guest.id)) == 0
         assert await db_session.scalar(select(func.count(PrintJob.id)).where(PrintJob.id == job.id)) == 0
+        # Not back in the Alarmeingang, which every visitor sees.
+        assert await _count(db_session, DiveraEmergency) == 0
         assert not photo.parent.exists()
 
     @pytest.mark.asyncio
