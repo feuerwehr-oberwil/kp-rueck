@@ -424,6 +424,38 @@ Divera-Mitgliedern ohne verknüpfte Person zählt die Zeile mit, nennt sie aber 
 einzeln. Das sehen Editoren und Admins, nicht Viewer. Ohne Divera oder ohne
 aktuellen Divera-Alarm erscheint nichts davon.
 
+### Geplante Zeiten: «kommt um» und «geht um»
+
+Wer später kommt oder früher gehen muss, sagt es meist im Voraus. Im Appell hältst du es
+fest, mit der kleinen **Uhr** am Ende der Zeile: bei jemandem, der da ist, setzt sie
+**«Geht um»**, bei jemandem, der noch nicht da ist, **«Kommt um»**. Uhrzeit eintippen oder
+«+1 h» / «+2 h» wählen (ab jetzt, auf die halbe Stunde aufgerundet), dann «Übernehmen»;
+«Zeit löschen» nimmt sie wieder weg.
+
+Was **«Geht um»** bewirkt, sagt das Fenster selbst: «Die Auswahllisten zeigen «bis …».
+15 Minuten vorher kommt eine Meldung in die Glocke.» **«Kommt um»** steht als «ab 20:00» bei
+der Person und löst keine Meldung aus.
+
+- **Im Appell** steht die Zeit in der Zeile: «18:47 – 22:00» heisst da seit 18:47, geht um
+  22:00; «ab 20:00» steht bei jemandem, der noch kommt. In der letzten Stunde vor «Geht um»
+  wird die Zeit gelb und zählt herunter («18:47 – 22:00 · in 29'»), danach steht
+  «22:00 · fällig».
+- **Beim Zuweisen** steht in den Auswahllisten für Mannschaft, Fahrer und Reko «bis 22:00»
+  bei der Person. Wählst du jemanden, der innert einer Stunde geht, steht darunter «Geht um
+  22:00 – in 29'. Zuweisen geht trotzdem.» Das ist ein Hinweis, keine Sperre.
+- **Die Glocke** meldet ab 15 Minuten vor der Zeit «Geht um 22:00» mit dem Namen – nur für
+  eingecheckte Personen. Die Meldung schliesst sich von selbst, wenn die Person ausgecheckt
+  ist oder die Zeit geändert wurde. Sie gehört zu den «Ressourcen-Warnungen» (Einstellungen →
+  Betrieb → Benachrichtigungen): sind diese ausgeschaltet, kommt sie nicht.
+
+Die Zeit ist ein Plan, kein Eintrag in der Anwesenheit: sie checkt niemanden ein oder aus.
+Dieselben Zeiten setzt du auch im Fenster einer Person in der Personen-Leiste, unten bei
+«ab» und «bis». Die AdF geben sie auch selbst an: wer auf dem Check-in-Link anwesend ist,
+über «bis» neben seinem Namen; wer auf `/feld` noch nicht eingecheckt ist, über «Ich komme
+um …». Ist eine Zeit gesetzt, steht sie auf dem Knopf – im Fenster der Person «kommt 20:00»
+und «geht 22:00», auf dem Check-in-Link «geht 22:00», auf `/feld` «Komme um 20:00» –, und ein
+Tipp darauf ändert sie.
+
 ### Alles vom KP aus erfassen (wenn die Telefone ausfallen)
 
 Jeder Link ohne Anmeldung – Check-in, Reko, Feld, Alarm – ist ein **Eingangskanal,

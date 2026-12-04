@@ -412,6 +412,40 @@ d’elle-même.** Seules les alarmes des 6 dernières heures comptent ; qui est 
 personne liée sont seulement comptées. Visible pour les éditeurs et les admins, pas pour
 les observateurs. Sans Divera ou sans alarme Divera récente, rien ne change.
 
+### Heures prévues : « arrive à » et « part à »
+
+Qui arrive plus tard ou doit partir plus tôt le dit en général à l’avance. Dans l’appel, cela
+se note avec la petite **horloge** au bout de la ligne : pour une personne présente, elle
+règle **« Part à »**, pour une personne pas encore là, **« Arrive à »**. Saisir l’heure ou
+choisir « +1 h » / « +2 h » (à partir de maintenant, arrondi à la demi-heure supérieure),
+puis « Valider » ; « Effacer l’heure » l’enlève.
+
+Ce que **« Part à »** produit, la fenêtre le dit elle-même : « Les listes de sélection
+affichent « jusqu’à … ». 15 minutes avant, une notification arrive dans la cloche. »
+**« Arrive à »** figure comme « dès 20:00 » chez la personne et n’envoie rien dans la cloche.
+
+- **Dans l’appel**, l’heure figure dans la ligne : « 18:47 – 22:00 » veut dire présent depuis
+  18:47, part à 22:00 ; « dès 20:00 » figure chez une personne qui doit encore arriver. Dans
+  la dernière heure avant « Part à », l’heure passe au jaune et décompte
+  (« 18:47 – 22:00 · dans 29' »), ensuite on lit « 22:00 · échu ».
+- **À l’attribution**, les listes de sélection de l’équipe, du conducteur et de la
+  reconnaissance affichent « jusqu’à 22:00 » chez la personne. Si l’on choisit quelqu’un qui
+  part dans l’heure, on lit en dessous « Part à 22:00 – dans 29'. L’attribution reste
+  possible. » C’est un conseil, pas un blocage.
+- **La cloche** affiche dès 15 minutes avant l’heure « Part à 22:00 » avec le nom – seulement
+  pour les personnes annoncées présentes. La ligne se ferme d’elle-même quand la personne a
+  été annoncée partante ou que l’heure a été modifiée. Elle fait partie des « Avertissements
+  de ressources » (Réglages → Exploitation → Notifications) : s’ils sont désactivés, elle
+  n’arrive pas.
+
+L’heure est un plan, pas une inscription dans la présence : elle n’annonce personne, ni
+présent ni partant. Les mêmes heures se règlent aussi dans la fenêtre d’une personne de la
+liste du personnel, en bas, sous « dès » et « jusqu’à ». Le personnel les indique aussi
+lui-même : qui est présent sur le lien d’arrivée, par « jusqu’à » à côté de son nom ; qui
+n’est pas encore annoncé sur `/feld`, par « J’arrive à … ». Une fois l’heure réglée, le
+bouton la porte – dans la fenêtre de la personne « arrive 20:00 » et « part 22:00 », sur le
+lien d’arrivée « part 22:00 », sur `/feld` « J’arrive à 20:00 » –, et un toucher la modifie.
+
 ### Tout saisir depuis le PC (quand les téléphones lâchent)
 
 Chaque lien sans connexion – arrivée, reconnaissance, terrain, alarme – est un **canal
