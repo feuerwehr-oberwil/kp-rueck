@@ -164,6 +164,12 @@ export class IncidentsApi {
     return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/not-duplicate`, { method: 'POST' })
   }
 
+  /** «An KP Front übergeben»: resolves once KP Front has the Einsatz, with the card marked.
+   *  The dialog says a refusal itself (`skipToast`). */
+  async handOverToKpFront(incidentId: string): Promise<ApiIncident> {
+    return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/kp-front`, { method: 'POST', skipToast: true })
+  }
+
   async restoreIncident(id: string): Promise<ApiIncident> {
     return httpRequest<ApiIncident>(`/api/incidents/${id}/restore`, {
       method: 'POST',

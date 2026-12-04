@@ -21,7 +21,7 @@ import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { Siren, AlertTriangle, Binoculars, Map, Building2, Timer, Phone, Axe, Waypoints, FileText, FileCheck, XCircle } from 'lucide-react'
+import { Siren, AlertTriangle, Binoculars, Map, Building2, Timer, Phone, Axe, Waypoints, FileText, FileCheck, XCircle, Forward } from 'lucide-react'
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { attachClosestEdge, extractClosestEdge, type Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
@@ -43,6 +43,8 @@ import type { OperationDetailSection, OperationDetailTab } from "@/lib/hooks/use
 import { telHref } from "@/lib/phone"
 import { isContextMenuKey, openContextMenuAt } from "@/lib/keyboard-context-menu"
 import { cn } from "@/lib/utils"
+import { useIntlLocale } from "@/lib/date-locale"
+import { formatTime } from "@/lib/format-time"
 import { WALL_TEXT_WRAP } from "@/lib/kanban-utils"
 import { formatDurationHours } from "@/lib/duration"
 import { metaFacts } from "@/lib/meta-line"
@@ -300,6 +302,11 @@ function DraggableOperationBase({
   // to be a bare Building2 glyph whose only label was a hover `title` — which on
   // a board driven at speed is no label at all, and the note the operator had
   // typed was invisible on the card entirely.
+  const locale = useIntlLocale()
+  // «an KP Front 21:04»: KP Front confirmed it has this Einsatz (kp-front-handoff-dialog.tsx).
+  const kpFrontLabel = operation.kpFrontHandoffAt
+    ? t('kpFront.chip', { time: formatTime(operation.kpFrontHandoffAt, locale) })
+    : null
   const nachbarhilfeNote = operation.nachbarhilfeNote?.trim()
   const nachbarhilfeLabel = nachbarhilfeNote
     ? `${t('common.nachbarhilfe')} · ${nachbarhilfeNote}`
@@ -655,7 +662,7 @@ function DraggableOperationBase({
               typed on. The reason wraps to a second line (12/16, the glyph level
               with the first) and only then clamps, full text in `title`: one line
               ended «bis Kräft…» exactly where the reason starts to matter. */}
-          {(operation.amWarten || operation.nachbarhilfe) && (
+          {(operation.amWarten || operation.nachbarhilfe || kpFrontLabel) && (
             <Popover open={!!flagEdit && operation[flagEdit.flag]} onOpenChange={(open) => !open && setFlagEdit(null)}>
             <PopoverAnchor asChild>
             <div className="flex flex-wrap items-start gap-1 text-xs">
@@ -709,6 +716,17 @@ function DraggableOperationBase({
                       <span className="min-w-0 line-clamp-2 break-words">{nachbarhilfeLabel}</span>
                     </>
                   )}
+                </Badge>
+              )}
+              {/* Neutral like Nachbarhilfe: a fact about where else the Einsatz lives, not a
+                  state that costs something. Not a button – nothing on the card changes it. */}
+              {kpFrontLabel && (
+                <Badge
+                  variant="secondary"
+                  className="min-w-0 max-w-full shrink border border-border bg-muted/60 text-muted-foreground text-xs px-1.5 py-0.5 font-normal leading-4 whitespace-normal flex items-start gap-1 text-left"
+                >
+                  <Forward className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden />
+                  <span className="min-w-0 line-clamp-2 break-words">{kpFrontLabel}</span>
                 </Badge>
               )}
             </div>
@@ -1147,6 +1165,8 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     // «wartet auf DL aus Reinach» has to reach the card.
     prevProps.operation.amWartenNote === nextProps.operation.amWartenNote &&
     prevProps.operation.zuFuss === nextProps.operation.zuFuss &&
+    // The «an KP Front hh:mm» chip.
+    prevProps.operation.kpFrontHandoffAt?.getTime() === nextProps.operation.kpFrontHandoffAt?.getTime() &&
     prevProps.operation.source === nextProps.operation.source &&
     // Server-derived and fixed at creation today, but it draws a badge — so it
     // is compared like every other thing the card draws rather than trusted to
