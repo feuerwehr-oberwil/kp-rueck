@@ -31,7 +31,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Request
 from sqlalchemy import func, select, update
@@ -44,6 +43,7 @@ from .audit import log_action
 from .merge_requests import move_requests_back, move_requests_in
 from .merge_work import MergeWorkError, move_work_back, move_work_in
 from .notification_service import _haversine_distance_meters
+from .rapport_rows import LOCAL_TZ
 
 #: Two reports this close are one Schadenplatz until a human says otherwise. A
 #: geocoded street address lands on the building; 50 m covers a pin dropped on
@@ -53,8 +53,6 @@ DUPLICATE_RADIUS_M = 50
 #: At most this many candidates are offered. More than three "maybe the same"
 #: is a street full of incidents, and the operator decides faster on the nearest.
 MAX_CANDIDATES = 3
-
-LOCAL_TZ = ZoneInfo("Europe/Zurich")
 
 #: Audit action types. `merge` sits on the TARGET (it is the target's history);
 #: `merged_into` on the report row; `unmerge` on both.
