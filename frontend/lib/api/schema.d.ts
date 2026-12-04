@@ -5326,10 +5326,10 @@ export interface paths {
         };
         /**
          * Get Current Notifications
-         * @description Get all active notifications for the specified event.
+         * @description The bell's rows of the Ereignis as stored: every active one, then the last dismissed ones.
          *
-         *     Evaluates all notification rules and returns active (non-dismissed) notifications. A standby
-         *     box evaluates only in an Ereignis it leads; elsewhere it returns the mirrored rows as they are.
+         *     Reads only. The rules are evaluated on a clock (background/notification_watch.py), which
+         *     sends `notification_update` when the list changed – a board reads again then.
          */
         get: operations["get_current_notifications_api_notifications__get"];
         put?: never;
