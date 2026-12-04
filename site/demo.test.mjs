@@ -32,8 +32,11 @@ const LEADS_TO = {
 // it would in a browser. The «direct» link is the link in the failure box; it starts with the
 // address the markup gives it.
 const visit = async (html) => {
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1]
-  const markup = html.slice(0, html.lastIndexOf('<script>'))
+  // The last inline script is the wake script. Case-insensitive and lenient on the closing tag,
+  // so the match does not depend on how the build spells the tag.
+  const last = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/gi)].at(-1)
+  const script = last[1]
+  const markup = html.slice(0, last.index)
   const idOf = (tag) => /\bid="([^"]+)"/.exec(tag)?.[1]
   const hrefOf = (tag) => /\bhref="([^"]*)"/.exec(tag)?.[1] ?? ''
   const tags = new Map([...markup.matchAll(/<\w+\b[^>]*\bid="[^"]+"[^>]*>/g)].map(([tag]) => [idOf(tag), tag]))
