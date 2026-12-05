@@ -11,6 +11,7 @@ import { NextIntlClientProvider } from "next-intl"
 import type { ComponentProps } from "react"
 import de from "@/messages/de.json"
 import type { ApiClosure } from "@/lib/api/types"
+import { formatTime } from "@/lib/format-time"
 import { ClosuresPanel } from "./closures-panel"
 
 const tree: ApiClosure = {
@@ -49,7 +50,7 @@ describe("ClosuresPanel", () => {
   it("lists a Sperrung with its time; the selected one offers its actions to an editor only", () => {
     renderPanel({ selectedId: "c1" })
     expect(screen.getByText("1 Sperrung")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /^Hauptstrasse gesperrt – Baum/ })).toHaveTextContent("gesetzt 18:48")
+    expect(screen.getByRole("button", { name: /^Hauptstrasse gesperrt – Baum/ })).toHaveTextContent(`gesetzt ${formatTime(tree.created_at)}`)
     expect(screen.getByRole("button", { name: "Text ändern" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Entfernen" })).toBeInTheDocument()
   })
