@@ -203,6 +203,9 @@ export function useFeldDoor({
         if (failure.codeLength < sent.length) clearSent()
         return
       }
+      // A wrong code whose boxes were corrected meanwhile: the verdict is the old digits', not
+      // the new ones – no red, and the correction goes by itself once this answer is in.
+      if (failure.kind === 'wrong' && codeInputRef.current?.value !== sent) return
       setCodeError(failure)
       if (failure.kind === 'locked') setLockRemaining(failure.retryAfterSeconds)
       // The whole Ereignis is shut: the KP may hand out a new code any moment, so the boxes
