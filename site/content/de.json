@@ -95,7 +95,7 @@
       {
         "n": "Stufe 2",
         "h3": "KP Rück Offline im Magazin",
-        "p": "Ein Mini-PC spiegelt das Board laufend mit. Fällt das Internet aus, führt ihr dort im lokalen Netz weiter, mit eigener Karte und Drucker. Danach wird abgeglichen."
+        "p": "Ein Mini-PC spiegelt das Board laufend mit. Fällt das Internet aus, übernehmt ihr das Ereignis dort und führt im lokalen Netz weiter, mit eigener Karte. Danach wird abgeglichen."
       },
       {
         "n": "Stufe 3",
@@ -127,7 +127,7 @@
         "p": "Per Meldeformular, Telefon oder offene Schnittstelle aus dem Alarmierungssystem. Der KP übernimmt mit einem Klick – aus der Meldung wird ein Einsatz auf dem Board.",
         "li": [
           "Meldeformular per Link oder QR – ohne Konto",
-          "Zweimal gemeldet? Mit einem Klick zusammenführen, «Trennen» macht es rückgängig",
+          "Zweimal gemeldet? Zusammenführen, «Trennen» macht es rückgängig",
           "Divera, FireHub oder jedes System über die offene Schnittstelle"
         ],
         "img": {

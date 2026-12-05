@@ -91,7 +91,7 @@
       {
         "n": "Level 2",
         "h3": "KP Rück Offline at the station",
-        "p": "A mini PC mirrors the board continuously. If the internet goes down, you carry on there on the local network, with your own map and printer. Afterwards it is synced back."
+        "p": "A mini PC mirrors the board continuously. If the internet goes down, you take the event over there and keep running it on the local network, with your own map. Afterwards it is synced back."
       },
       {
         "n": "Level 3",
@@ -119,7 +119,7 @@
         "p": "Through the reporting form, by telephone, or over the open interface from the dispatch system. The command post takes it over with a click – the report becomes an incident on the board.",
         "li": [
           "Reporting form by link or QR – without an account",
-          "Reported twice? Merge with one click – «Split» undoes it",
+          "Reported twice? Merge it – «Split» undoes it",
           "Divera, FireHub or any system over the open interface"
         ],
         "alt": "Reporting form on the phone: location, report and caller details"

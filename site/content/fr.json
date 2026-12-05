@@ -92,7 +92,7 @@
       {
         "n": "Niveau 2",
         "h3": "KP Rück Offline à la caserne",
-        "p": "Un mini-PC reflète le tableau en continu. Si Internet tombe, vous continuez à conduire sur le réseau local, avec votre propre carte et votre imprimante. Ensuite, tout est resynchronisé."
+        "p": "Un mini-PC reflète le tableau en continu. Si Internet tombe, vous y reprenez l’événement et continuez à conduire sur le réseau local, avec votre propre carte. Ensuite, tout est resynchronisé."
       },
       {
         "n": "Niveau 3",
@@ -120,7 +120,7 @@
         "p": "Par le formulaire d’annonce, par téléphone ou par l’interface ouverte depuis le système d’alarme. Le PC la reprend d’un clic – l’annonce devient une intervention sur le tableau.",
         "li": [
           "Formulaire d’annonce par lien ou QR – sans compte",
-          "Annoncé deux fois ? Fusionner d’un clic, «&nbsp;Séparer&nbsp;» l’annule",
+          "Annoncé deux fois ? Fusionner, «&nbsp;Séparer&nbsp;» l’annule",
           "Divera, FireHub ou tout autre système par l’interface ouverte"
         ],
         "alt": "Formulaire d’annonce sur le téléphone : lieu, annonce et coordonnées de l’appelant"
