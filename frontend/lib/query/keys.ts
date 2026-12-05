@@ -67,6 +67,8 @@ export const queryKeys = {
   /** Scoped to the Einsatz a sent /alarm names; the receipt token rides in the request. */
   alarmReceipt: scoped("alarm-receipt"),
 
+  /** The Sperrungen of an Ereignis (block 31 C), scoped to its id. */
+  eventClosures: scoped("event-closures"),
   incidentParticipants: scoped("incident-participants"),
   incidentTimeline: scoped("incident-timeline"),
   /** What «An KP Front übergeben» would send now (`kp-front-handoff-dialog.tsx`). */

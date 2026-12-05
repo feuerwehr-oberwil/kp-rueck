@@ -5,7 +5,7 @@ on the card and filters by it. Free text, no list of its own: the Abschnitte of 
 the labels its Einsätze carry. Nullable, no default – every existing Einsatz has none.
 
 Revision ID: a3d5e7f9b2c4
-Revises: a3f7c1e9b2d4
+Revises: e3c9a1f7b5d2
 Create Date: 2026-12-04 00:00:00.000000
 """
 
@@ -16,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "a3d5e7f9b2c4"
-down_revision: str | Sequence[str] | None = "a3f7c1e9b2d4"
+down_revision: str | Sequence[str] | None = "e3c9a1f7b5d2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

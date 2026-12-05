@@ -311,6 +311,12 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
     type: 'select',
     options: ['start', 'column', 'total'],
   },
+  // The one BAFU river gauge in the Lagekarte's Wetter panel (block 35 B). Empty = none.
+  {
+    key: 'weather_gauge_station',
+    group: 'map',
+    type: 'text',
+  },
 ];
 
 export default function SettingsPage() {

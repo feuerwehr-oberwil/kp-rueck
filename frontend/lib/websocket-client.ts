@@ -59,6 +59,7 @@ export interface WsEvents {
     | WsUpdate<'driver_stay' | 'leader', ApiAssignment>
     | WsUpdate<'create' | 'delete' | 'refresh' | 'merge' | 'unmerge'>
   planned_assignment_update: { event_id: string }
+  closure_update: { event_id: string | null }
   special_function_update: WsUpdate<'assign' | 'unassign'>
   reko_update: WsUpdate<'arrived' | 'submit' | 'update', { incident_id: string }>
   notification_update: WsUpdate<'create' | 'dismiss' | 'refresh'>

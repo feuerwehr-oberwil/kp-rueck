@@ -2906,6 +2906,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/closures/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Closures
+         * @description The Ereignis's Sperrungen, oldest first.
+         */
+        get: operations["list_closures_api_closures__get"];
+        put?: never;
+        /**
+         * Create Closure
+         * @description «+ Sperrung» (editor only). 404: no such Ereignis. 409 ``event_archived``.
+         */
+        post: operations["create_closure_api_closures__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/closures/{closure_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Closure
+         * @description «Entfernen» (editor only). 404 when it is gone already.
+         */
+        delete: operations["remove_closure_api_closures__closure_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Closure
+         * @description «Text ändern» (editor only). 404 when it is gone.
+         */
+        patch: operations["update_closure_api_closures__closure_id__patch"];
+        trace?: never;
+    };
     "/api/personnel/": {
         parameters: {
             query?: never;
@@ -6113,7 +6161,7 @@ export interface paths {
         };
         /**
          * Get Weather
-         * @description Radar frames + warnings for the station, as last polled. `enabled: false` when the
+         * @description Radar frames, the river gauge and warnings for the station, as last polled. `enabled: false` when the
          *     deployment switched the layer off (WEATHER_ENABLED=false).
          */
         get: operations["get_weather_api_weather__get"];
@@ -6984,6 +7032,49 @@ export interface components {
             path?: string | null;
             /** Build */
             build?: string | null;
+        };
+        /** ClosureCreate */
+        ClosureCreate: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Text */
+            text: string;
+        };
+        /** ClosureResponse */
+        ClosureResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ClosureUpdate */
+        ClosureUpdate: {
+            /** Text */
+            text: string;
         };
         /**
          * ComponentFailure
@@ -9096,6 +9187,37 @@ export interface components {
             /** Status */
             status?: string | null;
             trigger: components["schemas"]["FireHubTrigger"];
+        };
+        /**
+         * GaugeOut
+         * @description The one configured BAFU river gauge (block 35 B). Fields are None until a reading came in.
+         */
+        GaugeOut: {
+            /** Station Id */
+            station_id: string;
+            /** Name */
+            name: string | null;
+            /** Water */
+            water: string | null;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Level M */
+            level_m: number | null;
+            /** Measured At */
+            measured_at: string | null;
+            /** Trend Cm Per H */
+            trend_cm_per_h: number | null;
+            /** Stale */
+            stale: boolean;
+            /** Stale After Seconds */
+            stale_after_seconds: number;
+            status: components["schemas"]["WeatherSourceStatus"];
+            /** Attribution */
+            attribution: string;
+            /** Source Url */
+            source_url: string;
         };
         /**
          * GenerateEmergencyRequest
@@ -14173,6 +14295,7 @@ export interface components {
             /** Generated At */
             generated_at?: string | null;
             radar?: components["schemas"]["RadarOut"] | null;
+            gauge?: components["schemas"]["GaugeOut"] | null;
             warnings?: components["schemas"]["WarningsOut"] | null;
         };
         /** WeatherSourceStatus */
@@ -18659,6 +18782,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssignmentResponse"] | components["schemas"]["GroupAssignmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_closures_api_closures__get: {
+        parameters: {
+            query: {
+                event_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_closure_api_closures__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosureCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_closure_api_closures__closure_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closure_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_closure_api_closures__closure_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closure_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosureUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureResponse"];
                 };
             };
             /** @description Validation Error */

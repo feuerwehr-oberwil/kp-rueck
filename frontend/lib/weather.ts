@@ -13,6 +13,7 @@
  */
 
 import { formatTime } from '@/lib/format-time'
+import type { Out } from '@/lib/api/wire'
 
 export interface WeatherSourceStatus {
   last_attempt_at: string | null
@@ -66,11 +67,15 @@ export interface WeatherWarning {
   fetched_at: string | null
 }
 
+/** The one configured BAFU river gauge (block 35 B); null while none is configured. */
+export type WeatherGauge = Out<'GaugeOut'>
+
 export interface ApiWeather {
   enabled: boolean
   station_configured: boolean
   generated_at: string | null
   radar: WeatherRadar | null
+  gauge: WeatherGauge | null
   warnings: {
     items: WeatherWarning[]
     sources: Record<string, WeatherSourceStatus>
@@ -135,6 +140,11 @@ export function warningText(warning: WeatherWarning, locale: string): WeatherWar
     warning.texts.de ??
     Object.values(warning.texts)[0] ?? { event: '', headline: '', description: '', instructions: [] }
   )
+}
+
+/** The gauge's reading has aged past its limit (or there is none). Judged like the radar. */
+export function gaugeIsStale(gauge: WeatherGauge, now: number): boolean {
+  return gauge.stale || isStale(gauge.measured_at, gauge.stale_after_seconds, now)
 }
 
 /** The newest frame index, or -1 without frames. */
