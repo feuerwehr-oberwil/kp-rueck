@@ -136,6 +136,9 @@ export default function MapPage() {
     setSelectedClosureId((current) => (current === closureId ? null : closureId))
     setSelectedIncidentId(null)
   }
+  // Edit rights gone mid-step (the standby desk took the Ereignis over): the map stops waiting
+  // for a point the panel no longer offers to name.
+  if (!isEditor && closureDraft.kind !== "idle") setClosureDraft({ kind: "idle" })
   // «Sperrung hinzufügen» drops the picked row: its «Text ändern» / «Entfernen» are not the step now.
   const changeClosureDraft = (draft: ClosureDraft) => {
     if (draft.kind === "placing") setSelectedClosureId(null)
@@ -344,7 +347,7 @@ export default function MapPage() {
   // open goes with it: confirmed afterwards, it would still change the route or the Reko.
   if (isMobile && (planningActive || rekoModeActive || closureModeActive)) {
     exitPlanning()
-    exitRekoMode()
+    if (rekoModeActive) exitRekoMode()
     exitClosureMode()
     setPlanningAddConfirm(null)
     setRekoOverwrite(null)

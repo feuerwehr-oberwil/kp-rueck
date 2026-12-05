@@ -117,7 +117,8 @@ export function ClosuresPanel({
                     onSubmit={async (text) => {
                       try {
                         await onRename(closure.id, text)
-                        setEditingId(null)
+                        // Only this rename: a slow save must not close a later one.
+                        setEditingId((current) => (current === closure.id ? null : current))
                       } catch (error) {
                         toast.error(t("saveFailed"), { description: error instanceof Error ? error.message : undefined })
                       }

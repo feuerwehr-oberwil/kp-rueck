@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import type { ComponentProps } from "react"
@@ -105,4 +105,19 @@ describe("ClosuresPanel", () => {
     all.rerender({ selectedId: "c2" })
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
   })
+
+  it("a slow rename does not close the one opened after it", async () => {
+    const user = userEvent.setup()
+    const other: ApiClosure = { ...tree, id: "c2", text: "Unterführung überflutet" }
+    let finish = () => {}
+    const onRename = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+    const all = renderPanel({ closures: [tree, other], selectedId: "c1", onRename })
+    await user.click(screen.getByRole("button", { name: "Text ändern" }))
+    await user.type(screen.getByRole("textbox"), " (umgefallen){Enter}")
+    all.rerender({ selectedId: "c2", onRename })
+    await user.click(screen.getByRole("button", { name: "Text ändern" }))
+    await act(async () => finish())
+    expect(screen.getByRole("textbox")).toHaveValue(other.text)
+  })
 })
+
