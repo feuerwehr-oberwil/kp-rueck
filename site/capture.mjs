@@ -77,10 +77,12 @@ if (docsOnly && (siteOnly || requestedTheme === 'dark')) throw new Error('--docs
 const scale = Number(arg('scale') || 1)
 if (arg('device') && !['desktop', 'phone'].includes(arg('device'))) throw new Error('--device must be desktop or phone')
 
-/** Demo and runtime chrome that has no business in a marketing picture. */
+/** Demo and runtime chrome that has no business in a marketing picture: the ribbon, the toasts
+ *  and their «Alle schliessen» pill (`data-toast-layer`, frontend/lib/toast-layer.ts). */
 const HIDE_CSS = `
   [data-demo-ribbon],
-  [data-sonner-toaster] { display: none !important; }
+  [data-sonner-toaster],
+  [data-toast-layer] { display: none !important; }
 `
 
 /** Fetches a tokenised share link through the signed-in session's API – the same endpoints the
@@ -126,6 +128,9 @@ const zoomMap = async (page, { x, y }) => {
   await page.waitForTimeout(2500)
 }
 
+/** The training page loads its Übungslage after the first paint: wait for the controls. */
+const waitForRegie = (page) => page.getByText('Feld-Autopilot').first().waitFor({ timeout: 30000 })
+
 /** One shot = a route, the devices it is taken on, optionally a `prep` per device.
  *  `hero` marks the picture the page shows first (desktop): it also gets the small version and
  *  the link-preview JPEG. */
@@ -163,6 +168,15 @@ const shots = [
         await page.waitForTimeout(2000)
       },
     },
+  },
+  {
+    // The Übungs-Steuerung of the demo's own Übungslage: Feld-Autopilot, Übungstempo, the next
+    // step and «Störung einspielen». The phone shows the same page.
+    name: 'regie',
+    path: '/training',
+    settle: 2500,
+    devices: ['desktop', 'phone'],
+    prep: { desktop: waitForRegie, phone: waitForRegie },
   },
   {
     name: 'meldung',
