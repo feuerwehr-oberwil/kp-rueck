@@ -51,9 +51,10 @@
 {{jsonLd}}
 </script>
 <!--@template
-  Beide Schriften stehen in landing.css – der Browser entdeckt sie also erst, wenn das
-  Stylesheet geladen UND geparst ist (PageSpeed mass 770 ms für diese Kette). Der Preload
-  holt sie parallel zum Stylesheet. `crossorigin` ist bei Schriften Pflicht, auch bei
+  Beide Schriften stehen in landing.css – der Browser entdeckt sie also erst, wenn er das
+  Stylesheet geparst hat und Text damit setzt (PageSpeed mass 770 ms, als es noch eine eigene
+  Datei war). Der Preload holt sie sofort. build.mjs setzt landing.css minifiziert als <style>
+  an die Stelle des <link>: keine renderblockierende Anfrage. `crossorigin` ist bei Schriften Pflicht, auch bei
   eigenen: ohne das Attribut lädt der Browser die Datei ein zweites Mal.
 -->
 <link rel="preload" href="{{base}}fonts/sora.woff2" as="font" type="font/woff2" crossorigin>
@@ -562,7 +563,9 @@
       var h = src.getAttribute('height');
       cur = btn;
       dark.media = document.documentElement.dataset.theme === 'dark' ? 'all' : 'not all';
-      dark.srcset = btn.querySelector('source').srcset;
+      // The full picture for night as for day (`src.src`): a page's srcset may list smaller copies
+      // first, and the full file is always the last entry.
+      dark.srcset = btn.querySelector('source').srcset.split(',').pop().trim().split(' ')[0];
       // The size is known before the file arrives, so the box does not jump.
       img.width = w;
       img.height = h;
