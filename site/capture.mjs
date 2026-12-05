@@ -128,15 +128,14 @@ const zoomMap = async (page, { x, y }) => {
   await page.waitForTimeout(2500)
 }
 
-/** The training page loads its Übungslage after the first paint: wait for the controls. It
- *  shows them only while an Übung is the selected Ereignis – the demo opens one per visit; on
- *  another instance, select one first or leave the shot out (`--only`). */
+/** The training page loads its Übungslage after the first paint: wait for the controls. They
+ *  show only while an Übung is the selected Ereignis – the demo opens one per visit. Elsewhere
+ *  (a fresh browser context selects nothing) the shot is skipped: the prep returns `false`. */
 const waitForRegie = (page) =>
-  page.getByText('Feld-Autopilot').first().waitFor({ timeout: 30000 }).catch(() => {
-    throw new Error('regie: /training shows no Übungs-Steuerung – select an Übung on this instance first, or leave regie out with --only')
-  })
+  page.getByText('Feld-Autopilot').first().waitFor({ timeout: 30000 }).then(() => true, () => false)
 
-/** One shot = a route, the devices it is taken on, optionally a `prep` per device.
+/** One shot = a route, the devices it is taken on, optionally a `prep` per device (a prep that
+ *  returns `false` skips the shot with a warning).
  *  `hero` marks the picture the page shows first (desktop): it also gets the small version and
  *  the link-preview JPEG. */
 const shots = [
@@ -311,7 +310,10 @@ const capture = async (browser, device, theme) => {
     await page.goto(base + shot.path, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
     await page.waitForTimeout(shot.settle)
-    await shot.prep?.[device]?.(page)
+    if ((await shot.prep?.[device]?.(page)) === false) {
+      console.warn(`  ! ${shot.name}: skipped – its page is not there on this instance`)
+      continue
+    }
     // Only now: a prep may navigate away, and the style tag would go with the old page.
     await page.addStyleTag({ content: HIDE_CSS })
     await page.waitForTimeout(250)
