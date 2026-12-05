@@ -1,6 +1,7 @@
 import { getRequestConfig } from 'next-intl/server'
 import { cookies } from 'next/headers'
-import { DEFAULT_LOCALE, isSupportedLocale, loadMessages } from '@/lib/i18n-messages'
+import { loadMessages } from '@/lib/i18n-catalogues'
+import { DEFAULT_LOCALE, isSupportedLocale } from '@/lib/i18n-messages'
 
 export default getRequestConfig(async () => {
   const store = await cookies()

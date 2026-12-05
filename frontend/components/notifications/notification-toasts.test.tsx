@@ -11,7 +11,8 @@ import { render, screen, fireEvent } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 
 import de from "@/messages/de.json"
-import { loadMessages, type SupportedLocale } from "@/lib/i18n-messages"
+import { loadMessages } from "@/lib/i18n-catalogues"
+import type { SupportedLocale } from "@/lib/i18n-messages"
 import { DEFAULT_NOTIFICATION_SETTINGS } from "@/lib/types/notification"
 import type { Notification } from "@/lib/types/notification"
 

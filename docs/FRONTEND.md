@@ -179,11 +179,22 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
 ## i18n
 
 - **i18n**: German is canonical (`messages/de.json`). `fr`/`it` are deep-partial overlays merged
-  over German (`lib/i18n-messages.ts`); missing keys fall back to the German string.
-  - The language picker in Settings offers a locale only when its overlay covers **every** German
-    leaf (`coversGerman` → `AVAILABLE_LOCALES`) – not "has some translations". One missing key
-    hides the language entirely. So **`de.json` and `fr.json` must stay leaf-for-leaf equal**. A
-    German key added without the French one silently drops French out of the picker.
+  over German (`lib/i18n-catalogues.ts`); missing keys fall back to the German string.
+  - **The catalogues stay on the server.** `lib/i18n-catalogues.ts` is `server-only`: a client
+    module that imports it fails `next build`, because one such import puts every language into
+    the chunk all pages load. The browser gets the ONE catalogue of its language with the page:
+    the root layout gives it to next-intl's provider, and `<MessagesOutsideReact>` hands the same
+    object to the code outside React (`lib/i18n-messages.ts`: `translateOutsideReact`,
+    `pageMessages()`, `availableLocales()`).
+  - **Nothing translates while a module loads** – the messages come with the first render. Call
+    `translateOutsideReact` inside the function that needs the text; a zod message is a function
+    (`{ error: () => translateOutsideReact(…) }`). Lint holds it. A text that goes into
+    server-rendered HTML takes `useTranslations`.
+  - The language pickers offer a locale only when its overlay covers **every** German leaf
+    (`coversGerman` → `AVAILABLE_LOCALES`, in the browser `availableLocales()`) – not "has some
+    translations". One missing key hides the language entirely. So **`de.json` and `fr.json` must
+    stay leaf-for-leaf equal**. A German key added without the French one silently drops French
+    out of the picker.
   - Today: **`de` + `fr` ship, `it` is still `{}`**. Locale is per-device via the `NEXT_LOCALE`
     cookie.
   - The in-app help is a separate per-language Markdown file

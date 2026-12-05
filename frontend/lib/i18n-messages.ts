@@ -1,59 +1,26 @@
-// Multilingual UI copy. German (de.json) is the source of truth; every other
-// catalogue is a DEEP-PARTIAL overlay that is merged over German, so a missing
-// key anywhere falls back to the German string – a half-translated locale is
-// always complete. To translate a language: fill messages/<locale>.json with
-// the (partial) structure of de.json. A locale reaches the language picker only
-// once its overlay covers every German key (see AVAILABLE_LOCALES) – the merge
-// keeps a partial overlay working, it does not make it shippable.
+// The app's languages, and the page's texts for code outside React (toasts, error
+// texts, labels built in helper functions).
+//
+// This file holds no catalogue and must not import one: about 45 client modules
+// import it, so a catalogue here lands in the chunk every page loads. The
+// catalogues are server-only (lib/i18n-catalogues.ts). A page arrives with the
+// ONE catalogue of its language: the root layout gives it to next-intl's
+// provider, and <MessagesOutsideReact> right under that provider hands the same
+// object to `setPageLanguage` below while it renders.
+//
+// So nothing can translate while a module loads – the messages come with the
+// first render. Call `translateOutsideReact` inside the function that needs the
+// text (lint holds that); for a zod message: `{ error: () => translateOutsideReact(…) }`.
 import { createTranslator } from 'next-intl'
-import de from '@/messages/de.json'
-import fr from '@/messages/fr.json'
-import it from '@/messages/it.json'
+import type de from '@/messages/de.json'
 
 export const SUPPORTED_LOCALES = ['de', 'fr', 'it'] as const
 export const DEFAULT_LOCALE = 'de'
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number]
 
-type Messages = typeof de
-
-// Overlays are deep partials of the German catalogue, hence `object`.
-const catalogs: Record<SupportedLocale, object> = { de, fr, it }
-
-// Every leaf of a catalogue as a dotted path (`kanban.columns.incoming`, and
-// `reko.form.summaries.low[0]` for the three arrays). Coverage is compared
-// key-for-key, so a leaf that German spells as an object and an overlay spells
-// as a string counts as missing rather than silently half-covering.
-function leafPaths(node: unknown, prefix = '', out: string[] = []): string[] {
-  if (Array.isArray(node)) {
-    node.forEach((item, i) => leafPaths(item, `${prefix}[${i}]`, out))
-  } else if (node !== null && typeof node === 'object') {
-    for (const [key, value] of Object.entries(node)) {
-      leafPaths(value, prefix ? `${prefix}.${key}` : key, out)
-    }
-  } else {
-    out.push(prefix)
-  }
-  return out
-}
-
-const GERMAN_LEAVES = leafPaths(de)
-
-// Locales the language picker offers: German plus every overlay that covers
-// EVERY German leaf. The overlay merge below still fills gaps from German, but
-// that is a safety net, not a release criterion – it is what keeps the app
-// whole between the commit that adds a German key and the commit that
-// translates it. As a picker rule it would put a 3 %-translated «Français» in
-// front of an operator and render the other 97 % in German, which is a broken
-// promise dressed as a feature. So: complete, or not offered.
-function coversGerman(overlay: object): boolean {
-  const translated = new Set(leafPaths(overlay))
-  return GERMAN_LEAVES.every((path) => translated.has(path))
-}
-
-export const AVAILABLE_LOCALES: SupportedLocale[] = SUPPORTED_LOCALES.filter(
-  (locale) => locale === DEFAULT_LOCALE || coversGerman(catalogs[locale])
-)
+/** A complete catalogue: German's shape. Every other language is merged over German on the server. */
+export type Messages = typeof de
 
 // Native names, deliberately untranslated – each language names itself.
 export const LOCALE_NAMES: Record<SupportedLocale, string> = {
@@ -66,26 +33,6 @@ export function isSupportedLocale(value: string | undefined): value is Supported
   return value !== undefined && (SUPPORTED_LOCALES as readonly string[]).includes(value)
 }
 
-// German is the source of truth: keys missing in another catalog fall back to de.
-export function loadMessages(locale: SupportedLocale): Messages {
-  if (locale === DEFAULT_LOCALE) return de
-  return deepMerge(de, catalogs[locale]) as Messages
-}
-
-function deepMerge(base: unknown, override: unknown): unknown {
-  if (
-    typeof base !== 'object' || base === null || Array.isArray(base) ||
-    typeof override !== 'object' || override === null || Array.isArray(override)
-  ) {
-    return override ?? base
-  }
-  const result: Record<string, unknown> = { ...(base as Record<string, unknown>) }
-  for (const [key, value] of Object.entries(override as Record<string, unknown>)) {
-    result[key] = key in result ? deepMerge(result[key], value) : value
-  }
-  return result
-}
-
 export function getActiveLocale(): SupportedLocale {
   if (typeof document !== 'undefined') {
     const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=([a-z-]+)/i)
@@ -95,21 +42,63 @@ export function getActiveLocale(): SupportedLocale {
 }
 
 // Per-device choice, like the theme. Server (i18n/request.ts) and client
-// (getActiveLocale) both read this cookie; callers reload after setting it so
-// server components and out-of-React translators pick the change up together.
+// (getActiveLocale) both read this cookie; callers reload after setting it, so
+// the page comes back with the new language's messages for React and for
+// `translateOutsideReact` alike.
 export function setActiveLocale(locale: SupportedLocale) {
   document.cookie = `NEXT_LOCALE=${locale}; path=/; max-age=31536000; SameSite=Lax`
 }
 
-// For code that runs outside React (toasts in contexts, api-client errors).
+/** What the server rendered this page with. */
+interface PageLanguage {
+  locale: string
+  messages: Messages
+  /** The languages the picker may offer: `AVAILABLE_LOCALES` of lib/i18n-catalogues.ts. */
+  availableLocales: readonly SupportedLocale[]
+}
+
+type Translate = (key: string, values?: Record<string, string | number | Date>) => string
+
+let page: PageLanguage | undefined
+// Built on the first text after the language changed, then kept: it caches the parsed messages.
+let translate: Translate | undefined
+
+/**
+ * Gives the code outside React the language this page renders in. <MessagesOutsideReact>
+ * calls it while it renders, so the first render and the first effect of everything under it
+ * already translate; vitest.setup.ts calls it with German before each test.
+ *
+ * One value per JS context. In the browser that is the page. On the server it is the process,
+ * not the request: a render that resumes after another request's render began reads that
+ * request's language. So a text that goes into server-rendered HTML takes `useTranslations`.
+ */
+export function setPageLanguage(next: PageLanguage): void {
+  if (next.messages !== page?.messages || next.locale !== page.locale) translate = undefined
+  page = next
+}
+
+/** The page's catalogue, for a lookup `translateOutsideReact` cannot do (a whole table of labels). */
+export function pageMessages(): Messages | undefined {
+  return page?.messages
+}
+
+/** The languages the pickers offer: German alone until the page says otherwise. */
+export function availableLocales(): readonly SupportedLocale[] {
+  return page?.availableLocales ?? [DEFAULT_LOCALE]
+}
+
+/**
+ * A text of the page's language, for code that runs outside React (toasts in contexts,
+ * api-client errors). Before the page has its messages it answers like next-intl does for a
+ * missing key: the key path, and an error on the console.
+ */
 export function translateOutsideReact(
   key: string,
   values?: Record<string, string | number | Date>
 ): string {
-  const locale = getActiveLocale()
-  const t = createTranslator({ locale, messages: loadMessages(locale) }) as (
-    key: string,
-    values?: Record<string, string | number | Date>
-  ) => string
-  return t(key, values)
+  translate ??= createTranslator({
+    locale: page?.locale ?? DEFAULT_LOCALE,
+    messages: page?.messages,
+  }) as Translate
+  return translate(key, values)
 }

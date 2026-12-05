@@ -1,7 +1,7 @@
 /**
  * The language a link carries into the app: `/login?lang=fr`, the site's way in for a visitor
  * who reads French. `middleware.ts` reads it, so this file imports nothing – the catalogues
- * behind `lib/i18n-messages.ts` do not belong in the Edge bundle.
+ * (`lib/i18n-catalogues.ts`) do not belong in the Edge bundle.
  */
 
 /** The cookie the server (`i18n/request.ts`) and the client (`lib/i18n-messages.ts`) read. */

@@ -8,7 +8,8 @@
 import { createTranslator } from 'next-intl'
 import { describe, expect, it } from 'vitest'
 
-import { loadMessages, type SupportedLocale } from './i18n-messages'
+import { loadMessages } from './i18n-catalogues'
+import type { SupportedLocale } from './i18n-messages'
 import { notificationDetail, notificationParts, type NotificationTranslator } from './notification-format'
 
 /** A strict translator: a missing key or a bad placeholder fails the test instead of rendering the key path. */

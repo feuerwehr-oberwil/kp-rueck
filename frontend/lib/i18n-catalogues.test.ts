@@ -1,11 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import {
-  AVAILABLE_LOCALES,
-  DEFAULT_LOCALE,
-  SUPPORTED_LOCALES,
-  isSupportedLocale,
-  loadMessages,
-} from './i18n-messages'
+import { AVAILABLE_LOCALES, loadMessages } from './i18n-catalogues'
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, isSupportedLocale } from './i18n-messages'
 import de from '@/messages/de.json'
 import fr from '@/messages/fr.json'
 import itMessages from '@/messages/it.json'
@@ -13,7 +8,7 @@ import itMessages from '@/messages/it.json'
 const catalogues: Record<string, object> = { de, fr, it: itMessages }
 
 // Every leaf of a catalogue as path → string. Mirrors leafPaths() in
-// i18n-messages.ts, kept separate on purpose: a test that imports the very
+// i18n-catalogues.ts, kept separate on purpose: a test that imports the very
 // function it checks would agree with any bug that function has.
 const leaves = (node: unknown, prefix = '', out = new Map<string, string>()): Map<string, string> => {
   if (Array.isArray(node)) node.forEach((item, i) => leaves(item, `${prefix}[${i}]`, out))

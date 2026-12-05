@@ -24,8 +24,8 @@ import { LogIn, Shield, Eye } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
 import { DemoSiteLink } from '@/components/demo-banner';
 import {
-  AVAILABLE_LOCALES,
   LOCALE_NAMES,
+  availableLocales,
   getActiveLocale,
   setActiveLocale,
   type SupportedLocale,
@@ -351,9 +351,9 @@ export default function LoginPage() {
             a reader from the Romandie meets this page first, and a picker that
             sits behind a login they cannot read is no picker at all. Same rule
             as Settings – it appears only once a second locale is complete. */}
-        {mounted && AVAILABLE_LOCALES.length > 1 && (
+        {mounted && availableLocales().length > 1 && (
           <div className="mt-6 flex items-center justify-center gap-1">
-            {AVAILABLE_LOCALES.map((locale) => {
+            {availableLocales().map((locale) => {
               const active = locale === getActiveLocale();
               return (
                 <button
@@ -364,8 +364,8 @@ export default function LoginPage() {
                   onClick={() => {
                     if (active) return;
                     setActiveLocale(locale as SupportedLocale);
-                    // Full reload, like Settings: server components and the
-                    // out-of-React translators read the cookie at load time.
+                    // Full reload, like Settings: the page comes back with the new
+                    // language's messages, for React and for the text outside React.
                     window.location.reload();
                   }}
                   className={cn(

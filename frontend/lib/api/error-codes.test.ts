@@ -11,27 +11,23 @@ vi.mock('sonner', () => ({
 import { apiClient, FeldUnlockError } from '@/lib/api-client'
 import { ApiError } from './types'
 import { errorCodeOf, messageForErrorCode } from './error-codes'
-
-const setLocale = (locale: string) => {
-  document.cookie = `NEXT_LOCALE=${locale}; path=/`
-}
+import { setTestLanguage } from '@/test-utils/page-language'
 
 afterEach(() => {
-  document.cookie = 'NEXT_LOCALE=; path=/; max-age=0'
   vi.unstubAllGlobals()
 })
 
 describe('messageForErrorCode', () => {
   const body = { detail: 'Bitte den Code neu eingeben.', code: 'feld_code_reenter' }
 
-  it('says a known code in the device language', () => {
+  it('says a known code in the page’s language', () => {
     expect(messageForErrorCode(body)).toBe('Bitte den Code neu eingeben.')
-    setLocale('fr')
+    setTestLanguage('fr')
     expect(messageForErrorCode(body)).toBe('Saisis à nouveau le code.')
   })
 
   it('fills the numbers a sentence needs from `params`', () => {
-    setLocale('fr')
+    setTestLanguage('fr')
     expect(messageForErrorCode({ detail: 'File too large…', code: 'photo_too_large', params: { max_mb: 10 } })).toBe(
       'Fichier trop volumineux – 10 Mo au maximum.',
     )
@@ -46,7 +42,7 @@ describe('messageForErrorCode', () => {
   })
 
   it('Italian (an empty overlay) gets the German sentence, not a key path', () => {
-    setLocale('it')
+    setTestLanguage('it')
     expect(messageForErrorCode(body)).toBe('Bitte den Code neu eingeben.')
   })
 })
@@ -61,7 +57,7 @@ describe('a /feld request that fails with a code', () => {
     )
 
   it('rejects with the sentence in the crew’s language and the code on the ApiError', async () => {
-    setLocale('fr')
+    setTestLanguage('fr')
     answer({ detail: 'Diese Einsatzstelle ist dir nicht zugeteilt.', code: 'feld_incident_not_assigned' }, 403)
 
     const error = await apiClient.feldReportArrived('incident', 'person', 'token').catch((e: unknown) => e)
@@ -73,7 +69,7 @@ describe('a /feld request that fails with a code', () => {
   })
 
   it('keeps the German detail when the code is unknown to this build', async () => {
-    setLocale('fr')
+    setTestLanguage('fr')
     answer({ detail: 'Etwas Neues ging schief.', code: 'feld_from_the_future' }, 403)
 
     const error = await apiClient.feldReportArrived('incident', 'person', 'token').catch((e: unknown) => e)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { AVAILABLE_LOCALES } from './i18n-messages'
+import { AVAILABLE_LOCALES } from './i18n-catalogues'
 import { COMPLETE_LOCALES, linkLocale } from './link-locale'
 
 describe('the language a link may ask for', () => {
