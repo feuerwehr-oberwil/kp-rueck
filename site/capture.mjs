@@ -7,6 +7,7 @@
  *   node site/capture.mjs --only board,feld        # only these names (both devices)
  *   node site/capture.mjs --device phone           # only one device
  *   node site/capture.mjs --scale 2 --docs-only    # the README PNGs in 2x
+ *   node site/capture.mjs --variants               # only the smaller copies, from shots/
  *
  * Drives a real instance with Playwright as the demo editor and hides the demo chrome. Each
  * shot exists in both themes for the devices it lists (meldung and feld are phone-only):
@@ -14,15 +15,15 @@
  *   desktop – 1500×937, the board as the KP sees it → shots/desktop/<name>.webp
  *   phone   – 390×844 at 3x, scaled to 780 wide    → shots/phone/<name>.webp
  *
- * Night twins go to shots/dark/<device>/. The board also writes the hero's small version
- * (desktop/board-992.webp) and the link preview (shots/board.jpg). The image names are the
- * contract with `hero.img` and `chapters.items[].img` in site/content/de.json – rename one
- * here, rename it there. The hero's small version is the exception: the template names
- * board-992.webp itself, so renaming the hero shot means editing index.template.html too.
+ * Night twins go to shots/dark/<device>/. Every picture also gets smaller copies at
+ * shots/[dark/]<device>/<width>/<name>.webp (`widths` below), and the board writes the link
+ * preview (shots/board.jpg). `--variants` captures nothing: it rebuilds the smaller copies from
+ * the pictures already in shots/. The image names are the contract with `hero.img` and
+ * `chapters.items[].img` in site/content/de.json – rename one here, rename it there.
  *
  * Against a non-public instance: set KP_RUECK_USER / KP_RUECK_PASS.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -42,13 +43,18 @@ const DEFAULT_BASE = 'https://demo.kp-rueck.ch'
 // the same 19/14 of its safe area), filled with the page's own colours, so the screen's rounded
 // corner never cuts into the app's first line. (Playwright's `devices['iPhone 14']` is the Safari
 // viewport, 390×664 – too short for an installed app.)
+//
+// `widths` are the smaller copies the page's `srcset` offers next to the full `width`. They
+// follow the pictures' CSS widths times 1–3x pixel density (index.template.html, the `sizes`
+// beside each `srcset`): the desk picture shows at 230–883 px, the phone at 130–310 px. Each
+// width gives a near-whole-pixel height (1500 × 937 and 780 × 1754 scaled, ±0.06 px): the page
+// lays a loaded picture out by its own ratio, so a rounded height would move what is below it.
+// The template lists the same numbers – change both, then `--variants`. site/images.test.mjs
+// fails on a listed file that is missing.
 const DEVICES = {
-  desktop: { viewport: { width: 1500, height: 937 }, mobile: false, width: 1500 },
-  phone: { viewport: { width: 390, height: 844 }, mobile: true, scale: 3, width: 780, pad: { top: 19, bottom: 14 } },
+  desktop: { viewport: { width: 1500, height: 937 }, mobile: false, width: 1500, widths: [501, 642, 762, 890, 999, 1271] },
+  phone: { viewport: { width: 390, height: 844 }, mobile: true, scale: 3, width: 780, widths: [241, 354, 426, 547, 623], pad: { top: 19, bottom: 14 } },
 }
-// The hero's desktop picture is never shown wider than 992 px (.wrap = 1040 px minus 2×24 px).
-// This second, small version is the one phones and 1x screens load.
-const HERO_W = 992
 // The encoding happens inside the Chromium Playwright ships anyway – no second dependency.
 const WEBP_QUALITY = 0.8
 // The one JPEG: link previews (og:image). WhatsApp, Facebook and friends show no WebP.
@@ -69,6 +75,7 @@ const only = arg('only')?.split(',').map((s) => s.trim()).filter(Boolean)
 // `--scale 2 --docs-only`.
 const docsOnly = argv.includes('--docs-only')
 const siteOnly = argv.includes('--site-only')
+const variantsOnly = argv.includes('--variants')
 const requestedTheme = arg('theme')
 if (requestedTheme && !['light', 'dark'].includes(requestedTheme)) throw new Error('--theme must be light or dark')
 const themes = requestedTheme ? [requestedTheme] : docsOnly ? ['light'] : ['light', 'dark']
@@ -238,10 +245,11 @@ const login = async (page) => {
   await page.click('button[type=submit]')
 }
 
-/** Scales a lossless capture to `width` and encodes it. `pad` adds gaps above and below (in
- *  points of a `points`-wide screen): the top one in `top` colour, the bottom one in the colour
- *  of the capture's last row. `page` is a blank tab – the app has nothing to do with it. */
-const encode = async (page, png, { width, type, quality, pad, points }) => {
+/** Scales a capture to `width` and encodes it. `pad` adds gaps above and below (in points of a
+ *  `points`-wide screen): the top one in `top` colour, the bottom one in the colour of the
+ *  capture's last row. `page` is a blank tab – the app has nothing to do with it. The source is
+ *  a lossless PNG, except for `--variants`, which scales the stored WebP (`from`). */
+const encode = async (page, png, { width, type, quality, pad, points, from = 'image/png' }) => {
   const b64 = await page.evaluate(async ([src, width, type, quality, pad, points]) => {
     const img = new Image()
     img.src = src
@@ -265,7 +273,7 @@ const encode = async (page, png, { width, type, quality, pad, points }) => {
       ctx.fillRect(0, top + h, width, bottom)
     }
     return canvas.toDataURL(type, quality).split(',')[1]
-  }, [`data:image/png;base64,${png.toString('base64')}`, width, type, quality, pad ?? null, points ?? null])
+  }, [`data:${from};base64,${png.toString('base64')}`, width, type, quality, pad ?? null, points ?? null])
   return Buffer.from(b64, 'base64')
 }
 
@@ -326,15 +334,18 @@ const capture = async (browser, device, theme) => {
     // The status-bar gap takes the page's background, not whatever band the app draws first.
     const pad = d.pad && { ...d.pad, color: await page.evaluate(() => getComputedStyle(document.body).backgroundColor) }
     if (!docsOnly) {
-      const write = async (file, opts) => {
-        writeFileSync(join(dir, file), await encode(encoder, png, opts))
+      const write = async (file, opts, from = png) => {
+        writeFileSync(join(dir, file), await encode(encoder, from, opts))
         console.log(`  ✓ ${file}`)
       }
       await write(join(device, `${shot.name}.webp`), { width: d.width, type: 'image/webp', quality: WEBP_QUALITY, pad, points: d.viewport.width })
-      if (shot.hero && device === 'desktop') {
-        await write(join(device, `${shot.name}-${HERO_W}.webp`), { width: HERO_W, type: 'image/webp', quality: WEBP_QUALITY })
-        if (theme === 'light') await write(`${shot.name}.jpg`, { width: d.width, type: 'image/jpeg', quality: OG_QUALITY })
+      // The copies scale the padded full picture (still lossless), so they keep its ratio exactly.
+      const full = d.pad ? await encode(encoder, png, { width: d.width, type: 'image/png', pad, points: d.viewport.width }) : png
+      for (const width of d.widths) {
+        mkdirSync(join(dir, device, String(width)), { recursive: true })
+        await write(join(device, String(width), `${shot.name}.webp`), { width, type: 'image/webp', quality: WEBP_QUALITY }, full)
       }
+      if (shot.hero && device === 'desktop' && theme === 'light') await write(`${shot.name}.jpg`, { width: d.width, type: 'image/jpeg', quality: OG_QUALITY })
     }
     if (shot.docs && device === 'desktop' && theme === 'light' && !siteOnly) {
       writeFileSync(join(DOCS_IMAGES, `${shot.docs}.png`), png)
@@ -345,7 +356,34 @@ const capture = async (browser, device, theme) => {
   return taken
 }
 
+// `--variants`: the smaller copies again, from the full pictures already in shots/ – after the
+// `widths` changed, without capturing anything. Scaling a stored WebP re-encodes it once more;
+// a capture writes its copies from the lossless PNG instead.
+const writeVariants = async (browser) => {
+  const ctx = await browser.newContext()
+  const encoder = await ctx.newPage()
+  for (const theme of themes) {
+    for (const [device, d] of Object.entries(DEVICES)) {
+      const dir = join(SHOTS, ...(theme === 'dark' ? ['dark'] : []), device)
+      for (const file of readdirSync(dir).filter((f) => f.endsWith('.webp') && (!only || only.includes(f.replace(/\.webp$/, ''))))) {
+        const full = readFileSync(join(dir, file))
+        for (const width of d.widths) {
+          mkdirSync(join(dir, String(width)), { recursive: true })
+          writeFileSync(join(dir, String(width), file), await encode(encoder, full, { width, type: 'image/webp', quality: WEBP_QUALITY, from: 'image/webp' }))
+        }
+        console.log(`  ✓ ${theme === 'dark' ? 'dark/' : ''}${device}/${file} → ${d.widths.join(', ')}`)
+      }
+    }
+  }
+  await ctx.close()
+}
+
 const run = async () => {
+  if (variantsOnly) {
+    const browser = await chromium.launch()
+    try { await writeVariants(browser) } finally { await browser.close() }
+    return console.log('Variants written. Rebuild with: node site/build.mjs')
+  }
   if (only) {
     const names = shots.map((s) => s.name)
     const unknown = only.filter((n) => !names.includes(n))

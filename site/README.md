@@ -8,6 +8,7 @@ site/
   404.template.html     ← die eine Fehlerseite für alle Sprachen
   demo.template.html    ← die Warteseite vor der Demo (weckt sie und öffnet ihr Login)
   demo.test.mjs         ← prüft, wohin jede gebaute Warteseite führt
+  images.test.mjs       ← prüft, dass jedes Bild existiert, das eine gebaute Seite nennt (srcset)
   content/config.json   ← welche Sprachen es gibt, unter welcher URL, und die Adresse von kp-front.ch
   content/de.json       ← der deutsche Text – die Grundlage
   content/fr.json       ← die Übersetzungen, je über de.json gelegt
@@ -15,13 +16,13 @@ site/
   content/rm.json
   content/en.json
   content/release.json  ← der zuletzt gesehene GitHub-Release (gebaut, eingecheckt)
-  landing.css           ← das gemeinsame Design von KP Rück und KP Front
+  landing.css           ← das gemeinsame Design von KP Rück und KP Front (die Seiten tragen es minifiziert und inline)
   theme.js              ← hell/dunkel, wird in jede Seite eingebettet
   fonts/                ← Sora + Spline Sans Mono (variable, gehostet, kein CDN)
   favicon.svg           ← das Tab-Icon, als Datei, die ein Crawler abrufen kann
   apple-touch-icon.png  ← dieselbe Marke randlos in 180 px (iOS-Home-Bildschirm, Lesezeichen)
   shots/                ← Screenshots aus einer echten Instanz: shots/desktop/, shots/phone/
-                          (generiert, WebP; shots/dark/<gerät>/ nachts)
+                          (generiert, WebP; shots/dark/<gerät>/ nachts; kleinere Kopien in <gerät>/<breite>/)
   capture.mjs           ← nimmt shots/ neu auf
   build.mjs             ← baut aus Vorlage + Texten die Seiten
   llms.txt              ← Kurzbeschreibung für Sprachmodelle (von Hand gepflegt)
@@ -43,6 +44,7 @@ node site/build.mjs            # fragt GitHub nach dem neusten Release, schreibt
 node site/build.mjs --offline  # dasselbe aus content/release.json, ohne GitHub zu fragen
 node site/build.mjs --check    # schreibt nichts, meldet nur Abweichungen (das macht die CI – offline)
 node --test site/demo.test.mjs # führt jede gebaute Warteseite aus: wohin öffnet sie die Demo? (CI)
+node --test site/images.test.mjs # nennt eine gebaute Seite ein Bild, das fehlt? (CI)
 ```
 
 **Nach einem Release neu bauen und committen.** Die Footer-Zeile («Aktuelle Version v… · Datum ·
@@ -132,8 +134,8 @@ chapter's `h2`). The texts are `lightbox.*` in `content/*.json`.
 
 Capture both real app palettes: `shots/<device>/<name>.webp` is light, and
 `shots/dark/<device>/<name>.webp` is its night counterpart, with matching names and dimensions.
-The hero's desktop picture also has a 992px version. The link-preview JPEG and README PNGs
-remain light. Do not simulate night mode by filtering a day screenshot.
+Every device picture also has smaller copies (see «Screenshots aktualisieren»). The link-preview
+JPEG and README PNGs remain light. Do not simulate night mode by filtering a day screenshot.
 
 ```bash
 node site/capture.mjs --site-only             # both themes, leave README PNGs alone
@@ -165,6 +167,7 @@ node site/capture.mjs                            # gegen https://demo.kp-rueck.c
 node site/capture.mjs --base http://localhost:3000
 node site/capture.mjs --only board,karte         # nur einzelne Bilder
 node site/capture.mjs --device phone             # nur ein Gerät
+node site/capture.mjs --variants                 # nur die kleineren Kopien, aus den Bildern in shots/
 node site/build.mjs                              # danach neu bauen
 ```
 
@@ -186,18 +189,22 @@ pairs «what it replaces» with its picture. A chapter with `img.desktop` shows 
 picture on wide screens and `img.phone` on narrow ones; a chapter with only `img.phone` shows
 the phone everywhere. A new picture is an entry in the script's `shots` list **and** an `img`
 in `content/de.json` – the file names are the contract between the two. The file name stays
-in `de.json`; the translations inherit it and only describe it (`alt`). The hero's small
-version (`board-992.webp`) is named in `index.template.html` itself: rename the hero shot, edit
-the template too.
+in `de.json`; the translations inherit it and only describe it (`alt`).
+
+**Every device picture comes in several widths.** The page offers them in `srcset` with a
+`sizes` that matches the picture's CSS width, so a phone loads a copy near its own size instead of
+the full file. The widths are `DEVICES.*.widths` in `capture.mjs` and are written out in
+`index.template.html`: change both, then run `--variants`. `site/images.test.mjs` fails when a
+page names a file that does not exist.
 
 **Das Format ist WebP** – dieselbe Aufnahme wiegt deutlich weniger als das JPEG von früher, und
 encodiert wird im Chromium, den Playwright ohnehin mitbringt (keine zweite Abhängigkeit, kein
-`cwebp` auf dem Rechner). Day captures produce three outputs; night captures produce both WebP sizes:
+`cwebp` auf dem Rechner). Day and night captures write the full picture and its smaller copies; the board by day also writes the JPEG:
 
 | Datei | wofür |
 | --- | --- |
 | `<gerät>/<name>.webp` | die Bilder im Hero und in den Kapiteln, und die Lightbox (Desktop 1500 px, Telefon 780 px breit) |
-| `desktop/board-992.webp` | das Hero-Bild auf Telefonen und 1x-Bildschirmen – breiter als 992 px wird es nie gezeigt (`.wrap` = 1040 px minus 2×24 px) |
+| `<gerät>/<breite>/<name>.webp` | die kleineren Kopien für `srcset` (Desktop 501–1271 px, Telefon 241–623 px) |
 | `board.jpg` | **nur** die Linkvorschau (`og:image`): WhatsApp, Facebook und Co. zeigen kein WebP |
 
 Die kleine Fassung und das JPEG entstehen an dem einen Shot, der im Skript `hero: true` trägt.
