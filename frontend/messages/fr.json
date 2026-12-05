@@ -854,7 +854,17 @@
       "createButton": "Nouvel événement",
       "allEvents": "Tous les événements",
       "viewButton": "Afficher les événements",
-      "loading": "Chargement des événements …"
+      "loading": "Chargement des événements …",
+      "offer": {
+        "title": "Préparer un événement ?",
+        "validFromTo": "valable {from} – {to}",
+        "validFrom": "valable dès {from}",
+        "body": "Aucun événement ouvert. Un clic crée <b>« {name} »</b> et ouvre la liste de contrôle de mise en place – d’abord le message de mise en attente. Rien n’est envoyé.",
+        "prepare": "Préparer l’événement",
+        "notNow": "Pas maintenant",
+        "failed": "L’événement n’a pas pu être créé",
+        "alreadyOpen": "« {name} » est déjà ouvert – aucun deuxième événement créé."
+      }
     },
     "restliste": {
       "missingRapport": "{count} sinistres sur {total} sans rapport",
@@ -2871,6 +2881,7 @@
       "groupRoutesColorHint": "Colore la carte par mission",
       "colorByRoutesOverride": "Défini par « Missions » – la coloration précédente est rétablie à la désactivation.",
       "routePlanning": "Éditeur de mission",
+      "routePlanningShort": "Missions",
       "view": "Vue",
       "viewMenuLabel": "Vue de la carte",
       "modes": "Mode",
@@ -2945,7 +2956,9 @@
       "pillOnline": "en ligne",
       "pillStale": "hors ligne · dernier signal (dès {minutes}')",
       "pillSpot": "même endroit · hors ligne",
-      "onlineOnly": "(en ligne seulement)"
+      "onlineOnly": "(en ligne seulement)",
+      "closures": "Fermetures",
+      "closure": "Fermeture / danger"
     },
     "assignmentLines": {
       "incidentFallback": "Intervention"
@@ -3015,6 +3028,7 @@
     },
     "rekoMode": {
       "title": "Éditeur de reconnaissance",
+      "short": "Reco",
       "exit": "Terminé",
       "exitLabel": "Quitter l’éditeur de reconnaissance",
       "hintSelect": "Choisis une personne de reconnaissance, puis touche les interventions sur la carte.",
@@ -3102,7 +3116,13 @@
       "level2": "Jaune – potentiellement dangereux",
       "level3": "Orange – dangereux",
       "level4": "Rouge – très dangereux",
-      "authorityNotice": "Communication des autorités"
+      "authorityNotice": "Communication des autorités",
+      "gaugeTitle": "Niveau {water}",
+      "gaugeLevel": "{level} m s. m.",
+      "gaugeTrend": "{trend} cm/h",
+      "gaugeTrendAria": "Tendance {trend} cm par heure",
+      "gaugeNoData": "Station {station} : pas de mesures pour le moment.",
+      "gaugeSource": "Niveau – source : OFEV"
     },
     "vehicles": {
       "online": "en ligne",
@@ -3116,6 +3136,26 @@
       "yesterday": "hier {time}",
       "assignedTo": "→ {target}",
       "scrollMore": "↓ défiler · {count} de plus"
+    },
+    "closures": {
+      "heading": "Fermetures",
+      "exitLabel": "Quitter l’éditeur des fermetures",
+      "onMap": "Sur la carte",
+      "count": "{count, plural, one {# fermeture} other {# fermetures}}",
+      "setAt": "posée à <mono>{time}</mono>",
+      "empty": "Aucune fermeture posée pour l’instant.",
+      "addRow": "Ajouter une fermeture",
+      "addHint": "Clic sur la carte",
+      "placeHint": "Cliquer l’endroit sur la carte",
+      "placeholder": "p. ex. Hauptstrasse fermée – arbre",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "rename": "Modifier le texte",
+      "remove": "Retirer",
+      "removed": "Fermeture « {text} » retirée",
+      "removeFailed": "La fermeture n’a pas pu être retirée",
+      "saveFailed": "La fermeture n’a pas pu être enregistrée",
+      "textMissing": "Il manque encore un texte court."
     }
   },
   "nav": {
@@ -3977,6 +4017,10 @@
           "firestation_longitude": {
             "label": "Dépôt – longitude",
             "description": "Degrés décimaux, p. ex. 7.561800. Détermine le centre de la carte et pondère la recherche d'adresses – la valeur d'exemple fait remonter des résultats hors secteur."
+          },
+          "weather_gauge_station": {
+            "label": "Niveau d’eau (station OFEV)",
+            "description": "Numéro de la station de mesure de l’OFEV dont le panneau Météo de la carte montre le niveau, p. ex. 2106 (Birse, Münchenstein). Les numéros figurent sur hydrodaten.admin.ch. Vide = pas de niveau."
           }
         },
         "logo": {

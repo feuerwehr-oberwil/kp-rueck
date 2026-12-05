@@ -15,7 +15,12 @@ from sqlalchemy import text
 from ..database import async_session_maker
 from ..logging_config import get_logger
 from ..standby import SUBSCRIPTION
-from ..websocket_manager import broadcast_group_update, broadcast_incident_update, broadcast_personnel_update
+from ..websocket_manager import (
+    broadcast_closure_update,
+    broadcast_group_update,
+    broadcast_incident_update,
+    broadcast_personnel_update,
+)
 
 logger = get_logger(__name__)
 
@@ -41,6 +46,7 @@ async def _watch() -> None:
                     await broadcast_incident_update({}, "refresh")
                     await broadcast_group_update({}, "refresh")
                     await broadcast_personnel_update({}, "refresh")
+                    await broadcast_closure_update()
                 last = position
         except Exception as exc:  # a failed probe must never end the loop
             logger.warning(f"Standby watch probe failed: {exc}")

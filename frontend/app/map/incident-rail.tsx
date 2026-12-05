@@ -8,6 +8,7 @@ import { statusGroupCaption } from "@/components/map-legend"
 import { IncidentNumber } from "@/components/ui/incident-number"
 import { IncidentTimeRow } from "@/components/ui/incident-time"
 import { Kbd } from "@/components/ui/kbd"
+import { ClosureIcon } from "@/components/map/closure-marker"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
 import { Reveal } from "@/components/ui/reveal"
 import { ScrollEndFade } from "@/components/ui/scroll-end-fade"
@@ -17,11 +18,12 @@ import type { Operation } from "@/lib/contexts/operations/types"
 import { incidentTimeSource } from "@/lib/incident-time"
 import type { MapIncident } from "@/lib/map-incident"
 import type { StatusGroup } from "@/lib/types/incidents"
+import { cn } from "@/lib/utils"
 import { RAIL_TOOL } from "./view-menu"
 
 /**
- * The desk rail's Einsätze list – what the rail shows while neither editor mode has it: a fixed
- * header (title, «Ansicht», the two editor modes, the search) outside the scroller, so it never
+ * The desk rail's Einsätze list – what the rail shows while no editor mode has it: a fixed
+ * header (title, «Ansicht», the three editor modes, the search) outside the scroller, so it never
  * moves – no sticky, no overscroll spring – and the one-line rows in status sections below.
  * A section heading toggles its status group, for the list AND the map markers.
  */
@@ -42,6 +44,7 @@ export function MapIncidentRail({
   formatLocation,
   onIncidentClick,
   onOpenDetail,
+  onEnterClosures,
 }: {
   viewMenu: ReactNode
   isEditor: boolean
@@ -61,8 +64,14 @@ export function MapIncidentRail({
   formatLocation: (fullAddress: string) => string
   onIncidentClick: (incidentId: string) => void
   onOpenDetail: (incidentId: string) => void
+  onEnterClosures: () => void
 }) {
   const t = useTranslations('map')
+  const editorTools = [
+    { key: 'auftrag', Icon: Milestone, label: t('page.routePlanningShort'), name: t('page.routePlanning'), onEnter: onEnterPlanning },
+    { key: 'reko', Icon: Binoculars, label: t('rekoMode.short'), name: t('rekoMode.title'), onEnter: onEnterReko },
+    { key: 'closures', Icon: ClosureIcon, label: t('closures.heading'), name: null, onEnter: onEnterClosures },
+  ]
   return (
     <>
       {/* Fixed header: title through search live outside the scroll
@@ -81,25 +90,33 @@ export function MapIncidentRail({
           below so the control families read apart. The two editor modes
           are desktop-only (owner, 24.11.2026). */}
       {isEditor && (
+      // The three editor modes as direct buttons, each swapping the rail for its panel; the same
+      // squared tool shape as «Ansicht», so tools read apart from the list's filters. Three
+      // equal tools fill the 287-px row only with the short words («Aufträge», «Reko»,
+      // «Sperrungen»); a shortened one says the mode's full name in its tooltip. A rail dragged narrower wraps the
+      // row instead of pushing a tool past the gutter.
       <div className="mb-3 flex flex-wrap gap-1.5">
-        {/* The two editor modes, as direct buttons — a dropdown for
-            exactly two entries was a click to see two words. Both swap
-            the sidebar for their panel; the same squared tool shape as
-            «Ansicht» so tools read apart from the list's filters. */}
-        <button
-          className={`${RAIL_TOOL} border-border bg-muted/50 text-muted-foreground hover:bg-muted`}
-          onClick={() => onEnterPlanning()}
-        >
-          <Milestone className="h-3 w-3" />
-          {t('page.routePlanning')}
-        </button>
-        <button
-          className={`${RAIL_TOOL} border-border bg-muted/50 text-muted-foreground hover:bg-muted`}
-          onClick={() => onEnterReko()}
-        >
-          <Binoculars className="h-3 w-3" />
-          {t('rekoMode.title')}
-        </button>
+        {editorTools.map(({ key, Icon, label, name, onEnter }) => {
+          const tool = (
+            <button
+              key={key}
+              type="button"
+              className={cn(RAIL_TOOL, "flex-1 justify-center px-2 border-border bg-muted/50 text-muted-foreground hover:bg-muted")}
+              onClick={onEnter}
+            >
+              <Icon className="h-3 w-3 shrink-0" />
+              {label}
+            </button>
+          )
+          return name ? (
+            <Tooltip key={key}>
+              <TooltipTrigger asChild>{tool}</TooltipTrigger>
+              <TooltipContent>{name}</TooltipContent>
+            </Tooltip>
+          ) : (
+            tool
+          )
+        })}
       </div>
       )}
 

@@ -8167,6 +8167,249 @@
         }
       }
     },
+    "/api/closures/": {
+      "get": {
+        "tags": [
+          "closures"
+        ],
+        "summary": "List Closures",
+        "description": "The Ereignis's Sperrungen, oldest first.",
+        "operationId": "list_closures_api_closures__get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClosureResponse"
+                  },
+                  "title": "Response List Closures Api Closures  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "closures"
+        ],
+        "summary": "Create Closure",
+        "description": "«+ Sperrung» (editor only). 404: no such Ereignis. 409 ``event_archived``.",
+        "operationId": "create_closure_api_closures__post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosureCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/closures/{closure_id}": {
+      "patch": {
+        "tags": [
+          "closures"
+        ],
+        "summary": "Update Closure",
+        "description": "«Text ändern» (editor only). 404 when it is gone.",
+        "operationId": "update_closure_api_closures__closure_id__patch",
+        "parameters": [
+          {
+            "name": "closure_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Closure Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosureUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "closures"
+        ],
+        "summary": "Remove Closure",
+        "description": "«Entfernen» (editor only). 404 when it is gone already.",
+        "operationId": "remove_closure_api_closures__closure_id__delete",
+        "parameters": [
+          {
+            "name": "closure_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Closure Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/personnel/": {
       "get": {
         "tags": [
@@ -17793,7 +18036,7 @@
           "weather"
         ],
         "summary": "Get Weather",
-        "description": "Radar frames + warnings for the station, as last polled. `enabled: false` when the\ndeployment switched the layer off (WEATHER_ENABLED=false).",
+        "description": "Radar frames, the river gauge and warnings for the station, as last polled. `enabled: false` when the\ndeployment switched the layer off (WEATHER_ENABLED=false).",
         "operationId": "get_weather_api_weather__get",
         "parameters": [
           {
@@ -19772,6 +20015,97 @@
         "type": "object",
         "title": "ClientError",
         "description": "A bounded report of a frontend error. All fields optional/length-capped."
+      },
+      "ClosureCreate": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "latitude",
+          "longitude",
+          "text"
+        ],
+        "title": "ClosureCreate"
+      },
+      "ClosureResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_id",
+          "latitude",
+          "longitude",
+          "text",
+          "created_at"
+        ],
+        "title": "ClosureResponse"
+      },
+      "ClosureUpdate": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ClosureUpdate"
       },
       "ComponentFailure": {
         "properties": {
@@ -24391,6 +24725,128 @@
         ],
         "title": "FireHubWebhook",
         "description": "A FireHub Einsatzstart/Einsatzende webhook payload (``POST /api/firehub/webhook``)."
+      },
+      "GaugeOut": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "water": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "level_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level M"
+          },
+          "measured_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured At"
+          },
+          "trend_cm_per_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend Cm Per H"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "stale_after_seconds": {
+            "type": "integer",
+            "title": "Stale After Seconds"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WeatherSourceStatus"
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "name",
+          "water",
+          "latitude",
+          "longitude",
+          "level_m",
+          "measured_at",
+          "trend_cm_per_h",
+          "stale",
+          "stale_after_seconds",
+          "status",
+          "attribution",
+          "source_url"
+        ],
+        "title": "GaugeOut",
+        "description": "The one configured BAFU river gauge (block 35 B). Fields are None until a reading came in."
       },
       "GenerateEmergencyRequest": {
         "properties": {
@@ -35985,6 +36441,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/RadarOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gauge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GaugeOut"
               },
               {
                 "type": "null"

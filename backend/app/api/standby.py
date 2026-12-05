@@ -29,7 +29,7 @@ from ..models import JournalEntry, User
 from ..services.photo_storage import photo_storage
 from ..standby import Lead, MirrorState, StandbyError, hosted_leads, mirror_state, take_over
 from ..standby_sync import CONFLICTS, HOSTED, STANDBY, Op, apply_ops, event_tables
-from ..websocket_manager import broadcast_group_update, broadcast_incident_update
+from ..websocket_manager import broadcast_closure_update, broadcast_group_update, broadcast_incident_update
 
 router = APIRouter(prefix="/standby", tags=["standby"])
 
@@ -89,6 +89,7 @@ def _refresh(background_tasks: BackgroundTasks) -> None:
     """Every open board re-reads – after the commit, like every other push."""
     background_tasks.add_task(broadcast_incident_update, {}, "refresh")
     background_tasks.add_task(broadcast_group_update, {}, "refresh")
+    background_tasks.add_task(broadcast_closure_update)
 
 
 def _journal(db: AsyncSession, event_id: uuid.UUID, user: User, text: str) -> None:

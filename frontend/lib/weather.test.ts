@@ -43,6 +43,7 @@ function weather(items: WeatherWarning[]): ApiWeather {
     station_configured: true,
     generated_at: '2026-10-08T17:29:00+00:00',
     radar: null,
+    gauge: null,
     warnings: { items, sources: {}, stale_after_seconds: 1500 },
   }
 }

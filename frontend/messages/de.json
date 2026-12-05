@@ -1664,6 +1664,7 @@
       "groupRoutesColorHint": "Färbt die Karte nach Auftrag",
       "colorByRoutesOverride": "Von «Aufträge» gesetzt – beim Ausschalten wird die vorherige Färbung wiederhergestellt.",
       "routePlanning": "Auftrags-Editor",
+      "routePlanningShort": "Aufträge",
       "view": "Ansicht",
       "viewMenuLabel": "Kartenansicht",
       "modes": "Modus",
@@ -1738,7 +1739,9 @@
       "pillOnline": "online",
       "pillStale": "offline · zuletzt (ab {minutes}')",
       "pillSpot": "am selben Ort · offline",
-      "onlineOnly": "(nur online)"
+      "onlineOnly": "(nur online)",
+      "closures": "Sperrungen",
+      "closure": "Sperrung / Gefahr"
     },
     "assignmentLines": {
       "incidentFallback": "Einsatz"
@@ -1808,6 +1811,7 @@
     },
     "rekoMode": {
       "title": "Reko-Editor",
+      "short": "Reko",
       "exit": "Fertig",
       "exitLabel": "Reko-Editor beenden",
       "hintSelect": "Reko-Person wählen, dann Einsätze auf der Karte antippen.",
@@ -1895,7 +1899,13 @@
       "level2": "Gelb – potenziell gefährlich",
       "level3": "Orange – gefährlich",
       "level4": "Rot – sehr gefährlich",
-      "authorityNotice": "Behördliche Meldung"
+      "authorityNotice": "Behördliche Meldung",
+      "gaugeTitle": "Pegel {water}",
+      "gaugeLevel": "{level} m ü. M.",
+      "gaugeTrend": "{trend} cm/h",
+      "gaugeTrendAria": "Trend {trend} cm pro Stunde",
+      "gaugeNoData": "Station {station}: zurzeit keine Messwerte.",
+      "gaugeSource": "Pegel – Quelle: BAFU"
     },
     "vehicles": {
       "online": "online",
@@ -1909,6 +1919,26 @@
       "yesterday": "gestern {time}",
       "assignedTo": "→ {target}",
       "scrollMore": "↓ scrollen · {count} weitere"
+    },
+    "closures": {
+      "heading": "Sperrungen",
+      "exitLabel": "Sperrungen schliessen",
+      "onMap": "Auf der Karte",
+      "count": "{count, plural, one {# Sperrung} other {# Sperrungen}}",
+      "setAt": "gesetzt <mono>{time}</mono>",
+      "empty": "Noch keine Sperrung gesetzt.",
+      "addRow": "Sperrung hinzufügen",
+      "addHint": "Klick auf die Karte",
+      "placeHint": "Ort auf der Karte anklicken",
+      "placeholder": "z. B. Hauptstrasse gesperrt – Baum",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "rename": "Text ändern",
+      "remove": "Entfernen",
+      "removed": "Sperrung «{text}» entfernt",
+      "removeFailed": "Sperrung konnte nicht entfernt werden",
+      "saveFailed": "Sperrung konnte nicht gespeichert werden",
+      "textMissing": "Ein kurzer Text fehlt noch."
     }
   },
   "settings": {
@@ -2106,6 +2136,10 @@
           "firestation_longitude": {
             "label": "Magazin – Längengrad",
             "description": "Dezimalgrad, z. B. 7.561800. Bestimmt den Kartenmittelpunkt und gewichtet die Adresssuche – der voreingestellte Platzhalter reiht ortsfremde Treffer zuoberst ein."
+          },
+          "weather_gauge_station": {
+            "label": "Pegel (BAFU-Station)",
+            "description": "Nummer der BAFU-Messstation, deren Pegel das Wetter-Panel der Lagekarte zeigt, z. B. 2106 (Birs, Münchenstein). Die Nummern stehen auf hydrodaten.admin.ch. Leer = kein Pegel."
           }
         },
         "logo": {
@@ -2893,7 +2927,17 @@
       "createButton": "Neues Ereignis",
       "allEvents": "Alle Ereignisse",
       "viewButton": "Ereignisse anzeigen",
-      "loading": "Ereignisse werden geladen …"
+      "loading": "Ereignisse werden geladen …",
+      "offer": {
+        "title": "Ereignis vorbereiten?",
+        "validFromTo": "gültig {from} – {to}",
+        "validFrom": "gültig ab {from}",
+        "body": "Kein Ereignis offen. Ein Klick erstellt <b>«{name}»</b> und öffnet die Setup-Checkliste – zuerst die Standby-Nachricht. Gesendet wird nichts.",
+        "prepare": "Ereignis vorbereiten",
+        "notNow": "Nicht jetzt",
+        "failed": "Ereignis konnte nicht erstellt werden",
+        "alreadyOpen": "«{name}» ist schon offen – kein zweites Ereignis erstellt."
+      }
     },
     "restliste": {
       "missingRapport": "{count} von {total} Schadenplätzen ohne Rapport",

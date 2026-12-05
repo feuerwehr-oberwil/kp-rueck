@@ -52,6 +52,8 @@ import { LoadingStatus } from "@/components/ui/shell-loader"
 import { AUFTRAGS_EDITOR_CLOSED, changeAuftragsEditor } from "./auftrags-editor"
 import { PlanningAddConfirm, RekoOverwriteConfirm, type PlanningAddQuestion, type RekoOverwriteQuestion } from "./editor-confirms"
 import { MapIncidentRail } from "./incident-rail"
+import { ClosuresPanel, type ClosureDraft } from "@/components/map/closures-panel"
+import { useClosures } from "@/lib/hooks/use-closures"
 import { MapPageHeader } from "./map-page-header"
 import { useMapViewOptions } from "./map-view-options"
 import { PhoneMapCountChip, PhoneMapSearch } from "./phone-map-chrome"
@@ -116,6 +118,32 @@ export default function MapPage() {
     highlightParam
   )
   const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null)
+  // Sperrungen (block 31 B): the list, the one picked (panel row or map mark), «Sperrung
+  // hinzufügen»'s step, and the Sperrungen editor – the rail's third mode. The marks show in
+  // every mode.
+  const closureList = useClosures(selectedEvent?.id)
+  const [selectedClosureId, setSelectedClosureId] = useState<string | null>(null)
+  const [closureDraft, setClosureDraft] = useState<ClosureDraft>({ kind: "idle" })
+  const [closureModeActive, setClosureModeActive] = useState(false)
+  // Another Ereignis: a point picked (or a mark selected) for the previous one goes with it.
+  const [closureEventId, setClosureEventId] = useState(selectedEvent?.id)
+  if (closureEventId !== selectedEvent?.id) {
+    setClosureEventId(selectedEvent?.id)
+    setClosureDraft({ kind: "idle" })
+    setSelectedClosureId(null)
+  }
+  const selectClosure = (closureId: string) => {
+    setSelectedClosureId((current) => (current === closureId ? null : closureId))
+    setSelectedIncidentId(null)
+  }
+  // Edit rights gone mid-step (the standby desk took the Ereignis over): the map stops waiting
+  // for a point the panel no longer offers to name.
+  if (!isEditor && closureDraft.kind !== "idle") setClosureDraft({ kind: "idle" })
+  // «Sperrung hinzufügen» drops the picked row: its «Text ändern» / «Entfernen» are not the step now.
+  const changeClosureDraft = (draft: ClosureDraft) => {
+    if (draft.kind === "placing") setSelectedClosureId(null)
+    setClosureDraft(draft)
+  }
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   // Which tab (and block inside it) the modal should land on when something
   // pointed at more than "this incident" — the completion gate's «Reko-Details
@@ -249,8 +277,9 @@ export default function MapPage() {
       // detail card on the marker.
       setSelectedIncidentId(null)
     } else {
-      // Different incident - update selection
+      // Different incident - update selection (one selection on the map: a Sperrung lets go)
       setSelectedIncidentId(incidentId)
+      setSelectedClosureId(null)
       broadcast("incident:selected", incidentId)
     }
   }
@@ -260,6 +289,7 @@ export default function MapPage() {
   // with the mode's own map emphasis.
   const enterPlanning = () => {
     exitRekoMode()
+    exitClosureMode()
     setSelectedIncidentId(null)
     changeEditor({ type: 'open', firstGroupId: groups[0]?.id ?? null })
   }
@@ -270,6 +300,7 @@ export default function MapPage() {
   // work reads apart on the map; exit restores the previous dimension.
   const enterRekoMode = () => {
     exitPlanning()
+    exitClosureMode()
     setSelectedIncidentId(null)
     changeView({ type: 'rekoColors', on: true })
     setRekoModeActive(true)
@@ -278,6 +309,23 @@ export default function MapPage() {
     setRekoModeActive(false)
     setRekoPersonId(null)
     changeView({ type: 'rekoColors', on: false })
+  }
+
+  // Enter/exit the Sperrungen editor, the third mode that swaps the rail – from its tool, or
+  // from a click on a mark (`closureId`: that one comes in selected).
+  const enterClosureMode = (closureId: string | null = null) => {
+    exitPlanning()
+    // Only an open Reko-Editor gives the colouring back – one picked in «Ansicht» stays.
+    if (rekoModeActive) exitRekoMode()
+    setSelectedIncidentId(null)
+    setClosureDraft({ kind: "idle" })
+    setSelectedClosureId(closureId)
+    setClosureModeActive(true)
+  }
+  const exitClosureMode = () => {
+    setClosureModeActive(false)
+    setClosureDraft({ kind: "idle" })
+    setSelectedClosureId(null)
   }
 
   // `?mode=reko` — the Setup-Checkliste's "Reko-Editor öffnen" links here rather
@@ -292,14 +340,15 @@ export default function MapPage() {
     enterRekoModeFromLink()
   }, [searchParams])
 
-  // The phone has no Routenplanung and no Reko-Modus (owner, 24.11.2026): both are KP-desk
-  // tools that swap the whole list for their panel. A `?mode=reko` link opened on a phone, or a
+  // The phone has no Routenplanung, no Reko-Modus and no Sperrungen editor (owner, 24.11.2026):
+  // all are KP-desk tools that swap the whole list for their panel. A `?mode=reko` link opened on a phone, or a
   // window narrowed below `md` mid-mode, leaves them – set during render, React's pattern for
   // state that follows another value, so no effect has to catch up. A question either mode had
   // open goes with it: confirmed afterwards, it would still change the route or the Reko.
-  if (isMobile && (planningActive || rekoModeActive)) {
+  if (isMobile && (planningActive || rekoModeActive || closureModeActive)) {
     exitPlanning()
-    exitRekoMode()
+    if (rekoModeActive) exitRekoMode()
+    exitClosureMode()
     setPlanningAddConfirm(null)
     setRekoOverwrite(null)
   }
@@ -583,8 +632,24 @@ export default function MapPage() {
                       setSelectedIncidentId(null)
                       setSearchHitsOpen(false)
                     }
-                  : route?.addMode ? handleMapAddStop : undefined
+                  : closureDraft.kind === "placing"
+                    ? (latitude, longitude) => setClosureDraft({ kind: "naming", latitude, longitude })
+                    : route?.addMode ? handleMapAddStop : undefined
               }
+              pickingPoint={closureDraft.kind === "placing"}
+              closures={closureList.closures}
+              selectedClosureId={selectedClosureId}
+              // On the desk a click on a mark opens the Sperrungen editor on it (an editor's; a
+              // viewer reads the mark's label). A tap picks the mark on a phone: there, with no
+              // rail and no permanent labels, the picked mark's label is the only way to read it.
+              onClosureClick={
+                planningActive || rekoModeActive
+                  ? undefined
+                  : isMobile || closureModeActive || !isEditor
+                    ? selectClosure
+                    : enterClosureMode
+              }
+              draftClosure={closureDraft.kind === "naming" ? closureDraft : null}
               topRightControls={isMobile ? phoneCountChip : undefined}
               floating={isMobile ? { top: phoneSearchRow, foot: phonePeek } : undefined}
             />
@@ -614,7 +679,7 @@ export default function MapPage() {
             // its own exit button off a narrow screen.
             style={railWidth.style}
           >
-            <div className={`${planningActive || rekoModeActive ? 'p-4 flex-1 min-h-0' : 'flex flex-col flex-1 min-h-0'}`}>
+            <div className={`${planningActive || rekoModeActive || closureModeActive ? 'p-4 flex-1 min-h-0' : 'flex flex-col flex-1 min-h-0'}`}>
               {planningActive ? (
                 <RoutenplanungPanel
                   groups={groups}
@@ -639,12 +704,26 @@ export default function MapPage() {
                   onSelectPerson={setRekoPersonId}
                   onExit={exitRekoMode}
                 />
+              ) : closureModeActive ? (
+                <ClosuresPanel
+                  closures={closureList.closures}
+                  selectedId={selectedClosureId}
+                  onSelect={selectClosure}
+                  draft={closureDraft}
+                  onDraftChange={changeClosureDraft}
+                  canEdit={isEditor}
+                  onCreate={closureList.create}
+                  onRename={closureList.rename}
+                  onRemove={closureList.remove}
+                  onExit={exitClosureMode}
+                />
               ) : (
               <MapIncidentRail
                 viewMenu={viewMenu}
                 isEditor={isEditor}
                 onEnterPlanning={enterPlanning}
                 onEnterReko={enterRekoMode}
+                onEnterClosures={() => enterClosureMode()}
                 searchQuery={searchQuery}
                 onSearchQueryChange={setSearchQuery}
                 sections={sections}

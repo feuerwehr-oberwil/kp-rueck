@@ -37,6 +37,10 @@ const ROUTES: readonly Route[] = [
   // A check-in or check-out changes who is still «anrückend».
   refetch("personnel_update", [queryKeys.eventDiveraResponses.all]),
   refetch("gps_sim_status", [queryKeys.gpsSimulations.all]),
+  // `event_id: null`: the standby sync wrote Sperrungen of any Ereignis – every list re-reads.
+  refetch("closure_update", [queryKeys.eventClosures.all], (message) =>
+    message.event_id ? [queryKeys.eventClosures.byId(message.event_id)] : [queryKeys.eventClosures.all],
+  ),
 ]
 
 /**

@@ -14,6 +14,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     FetchedValue,
+    Float,
     ForeignKey,
     Identity,
     Index,
@@ -1297,6 +1298,40 @@ class PlannedAssignment(Base):
         # A resource's queue, in order.
         Index("idx_planned_resource_queue", "resource_type", "resource_id", "planned_at"),
         Index("idx_planned_event", "event_id"),
+    )
+
+
+# ============================================
+# SPERRUNGEN (closures on the Lagekarte)
+# ============================================
+
+
+class Closure(Base):
+    """A «Sperrung / Gefahr» on the Lagekarte: one point with a short text, per Ereignis.
+
+    Owner pick 31 C (04.12.2026): «Hauptstrasse gesperrt – Baum» or «Unterführung überflutet»
+    is information for every crew's route, so it stands on the map and in the map's side list
+    instead of only in a Verlauf line. A point only – no line, no polygon, no symbol library
+    (that is KP Front's job). The row is deleted on «Entfernen»; the audit log keeps who did it.
+    """
+
+    __tablename__ = "closures"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    event_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=False
+    )
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    text: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    __table_args__ = (
+        CheckConstraint("latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180", name="closure_on_earth"),
+        Index("idx_closures_event", "event_id"),
     )
 
 

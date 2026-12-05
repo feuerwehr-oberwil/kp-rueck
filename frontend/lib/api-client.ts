@@ -28,6 +28,7 @@ import { IncidentsApi } from './api/resources/incidents'
 import { GroupsApi } from './api/resources/groups'
 import { JournalApi } from './api/resources/journal'
 import { AssignmentsApi } from './api/resources/assignments'
+import { ClosuresApi } from './api/resources/closures'
 import { PersonnelApi } from './api/resources/personnel'
 import { VehiclesApi } from './api/resources/vehicles'
 import { MaterialsApi } from './api/resources/materials'
@@ -51,6 +52,7 @@ const RESOURCES = [
   GroupsApi,
   JournalApi,
   AssignmentsApi,
+  ClosuresApi,
   PersonnelApi,
   VehiclesApi,
   MaterialsApi,
