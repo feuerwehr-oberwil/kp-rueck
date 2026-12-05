@@ -422,6 +422,7 @@ function FeldCodeScreen({
                 {group.map(index => (
                   <div
                     key={index}
+                    data-testid="feld-code-box"
                     className={`flex flex-1 items-center justify-center rounded-xl border-2 bg-muted font-semibold tabular-nums transition-colors ${
                       six ? 'h-16 text-3xl' : 'h-20 text-4xl'
                     } ${

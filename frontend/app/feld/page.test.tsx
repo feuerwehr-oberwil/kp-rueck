@@ -413,6 +413,9 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     await user.type(screen.getByRole('textbox'), '4829')
     await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '4829'))
     expect(screen.getByRole('textbox')).toHaveValue('4829')
+    // The 409 carries the length: six boxes, and no second read of /context.
+    await waitFor(() => expect(screen.getAllByTestId('feld-code-box')).toHaveLength(6))
+    expect(getFeldContext).toHaveBeenCalledOnce()
     expect(screen.queryByText(/Falscher Code/)).not.toBeInTheDocument()
 
     await user.type(screen.getByRole('textbox'), '13')
@@ -478,6 +481,8 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(''))
     expect(unlockFeld).toHaveBeenCalledOnce()
     expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913')
+    expect(screen.getAllByTestId('feld-code-box')).toHaveLength(4)
+    expect(getFeldContext).toHaveBeenCalledOnce()
   })
 
   // Owner, iPhone, 24.11.2026: the number pad and Safari's form bar covered the hint, and the
