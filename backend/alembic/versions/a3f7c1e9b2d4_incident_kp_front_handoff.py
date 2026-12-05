@@ -4,7 +4,7 @@ When KP Front confirmed it has the Einsatz. NULL = never handed over. Additive a
 no backfill, and the downgrade only forgets the marks (the Verlauf lines stay).
 
 Revision ID: a3f7c1e9b2d4
-Revises: 4c2c7d2fdf54
+Revises: e2b7c4d9a1f6
 Create Date: 2026-12-05 00:00:00.000000
 """
 
@@ -15,7 +15,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "a3f7c1e9b2d4"
-down_revision: str | Sequence[str] | None = "4c2c7d2fdf54"
+down_revision: str | Sequence[str] | None = "e2b7c4d9a1f6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
