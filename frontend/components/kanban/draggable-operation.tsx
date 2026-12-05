@@ -762,7 +762,8 @@ function DraggableOperationBase({
                 chip, no line of its own – first in the row so a column reads «Nord, Nord, Dorf»
                 down one line. At most 8rem; when the row runs short the Einsatzart beside it
                 gives way first (its `shrink-[1000]`: a factor that leaves the label even a sub-pixel
-                share would put an ellipsis on «Süd»), then the label truncates too – the clock and
+                share would put an ellipsis on «Süd»; it keeps the siren, `min-w-3.5`), then the label
+                truncates too – the clock and
                 the buttons never leave the card. The full label is its title. (Not a fractional
                 shrink here: factors summing below 1 take up only that share of the overflow.) */}
             {operation.abschnitt && (
@@ -774,7 +775,7 @@ function DraggableOperationBase({
               </span>
             )}
             {showEinsatzartRow && (
-              <div className="flex min-w-0 shrink-[1000] items-center gap-1.5">
+              <div className="flex min-w-3.5 shrink-[1000] items-center gap-1.5">
                 <Siren className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
                 <span className="min-w-0 truncate text-xs text-muted-foreground" title={getIncidentTypeLabel(operation.incidentType)}>{getIncidentTypeLabel(operation.incidentType)}</span>
               </div>

@@ -63,7 +63,8 @@ export function AbschnittFilterMenu({ counts, total, filter, onFilter }: Abschni
   const current = filter === null ? t("all") : filter === WITHOUT_ABSCHNITT ? t("without") : filter
   const item = (value: AbschnittFilter, text: string, count: number) => (
     <DropdownMenuRadioItem key={valueOf(value)} value={valueOf(value)} aria-label={t("option", { label: text, count })}>
-      <span className="min-w-0 flex-1 truncate">{text}</span>
+      {/* Wraps rather than truncates: two long Abschnitte that differ only at the end stay apart. */}
+      <span className="min-w-0 flex-1 break-words">{text}</span>
       <span className="font-mono text-xs tabular-nums text-muted-foreground">{count}</span>
     </DropdownMenuRadioItem>
   )
@@ -82,15 +83,19 @@ export function AbschnittFilterMenu({ counts, total, filter, onFilter }: Abschni
         <DropdownMenuTrigger
           ref={trigger}
           aria-label={t("filterLabel", { current })}
+          title={t("filterLabel", { current })}
           className={cn(
             "flex h-full min-w-0 items-center gap-1.5 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             filter === null && "hover:bg-muted",
           )}
         >
           <MapPin className="size-4 shrink-0" />
-          <span>{t("label")}</span>
-          <span className={cn("min-w-0 truncate", filter === null ? "text-muted-foreground" : "font-semibold")}>{current}</span>
-          {filter === null && <ChevronDown className="size-3.5 shrink-0 opacity-60" />}
+          {/* The header is short of room below xl: the word «Abschnitt» shows from 1280px, the
+              value from 1024px; below that the pin alone (blue with «×» while filtering) – the
+              trigger's name and tooltip carry both. */}
+          <span className="hidden xl:inline">{t("label")}</span>
+          <span className={cn("hidden min-w-0 truncate lg:inline", filter === null ? "text-muted-foreground" : "font-semibold")}>{current}</span>
+          {filter === null && <ChevronDown className="hidden size-3.5 shrink-0 opacity-60 lg:block" />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
           <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>

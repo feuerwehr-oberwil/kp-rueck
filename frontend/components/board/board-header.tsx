@@ -15,6 +15,7 @@ import { useOperations, type Operation } from "@/lib/contexts/operations-context
 import type { AbschnittCounts, AbschnittFilter } from "@/lib/abschnitt"
 import { useEvent } from "@/lib/contexts/event-context"
 import { columns } from "@/lib/kanban-utils"
+import { cn } from "@/lib/utils"
 
 interface BoardHeaderProps {
   isMobile: boolean
@@ -38,7 +39,7 @@ interface BoardHeaderProps {
  * has an Abschnitt), the clock and the page tabs.
  * While the edge chips are on their summary step (`data-edge-room`, board-edge-chips.tsx) the header keeps
  * its room: the title side takes its natural width and the search gives way first, down to
- * 10rem; only then does the title truncate, down to 6rem. Below that the header overflows and
+ * 10rem (it does the same for the Abschnitt filter, `data-abschnitt`); only then does the title truncate, down to 6rem. Below that the header overflows and
  * the chip bar gives up (board-edge-chips.tsx).
  * Desktop-only – on a phone everything routes through the bottom navbar (event
  * switching lives in its "Mehr" sheet).
@@ -60,9 +61,12 @@ export function BoardHeader({
   const router = useRouter()
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
+  const showAbschnitt = !isMobile && isLoaded && !boardNeverLoaded && abschnitte.labels.length > 0
 
   return (
-    <header className="group/header hidden md:flex items-center justify-between gap-4 border-b border-border bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
+    // `data-abschnitt`: the Abschnitt filter stands in the fixed group, so the search gives way
+    // to it as it does to a summary chip (`data-edge-room`).
+    <header data-abschnitt={showAbschnitt ? "" : undefined} className="group/header hidden md:flex items-center justify-between gap-4 border-b border-border bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
       <div className="flex items-center gap-3 min-w-0 flex-1 has-[[data-edge-room]]:flex-auto">
         {/* Event title doubles as an event switcher: switch events or create a
             new one without first hunting through the user menu → Ereignisse. */}
@@ -126,16 +130,20 @@ export function BoardHeader({
         // With a summary chip this side takes a shortfall first (`shrink-[1000]` against the
         // title side's 1 – flex shares it out by factor × width), down to its own minimum: the
         // search at 10rem, clock and tabs at their content width. The title truncates after that.
-        <div className="flex items-center gap-4 group-has-[[data-edge-room]]/header:shrink-[1000]">
+        <div className="flex items-center gap-4 group-has-[[data-edge-room]]/header:shrink-[1000] group-data-[abschnitt]/header:shrink-[1000]">
           <SearchInput
             id="search-input"
             placeholder={tCommon('search')}
             value={searchQuery}
             onValueChange={setSearchQuery}
             // narrower below lg: at 768px the header (with the Alarmeingang icon) ran 20px over.
-            // Beside a summary chip a flex basis instead of the width, so the field can shrink
-            // to 10rem (a width would count in full toward this side's minimum).
-            containerClassName="w-56 lg:w-72 group-has-[[data-edge-room]]/header:w-auto group-has-[[data-edge-room]]/header:min-w-40 group-has-[[data-edge-room]]/header:basis-56 lg:group-has-[[data-edge-room]]/header:basis-72"
+            // Beside a summary chip or the Abschnitt filter a flex basis instead of the width, so
+            // the field can shrink to 10rem (a width would count in full toward this side's minimum).
+            containerClassName={cn(
+              "w-56 lg:w-72",
+              "group-has-[[data-edge-room]]/header:w-auto group-has-[[data-edge-room]]/header:min-w-40 group-has-[[data-edge-room]]/header:basis-56 lg:group-has-[[data-edge-room]]/header:basis-72",
+              "group-data-[abschnitt]/header:w-auto group-data-[abschnitt]/header:min-w-40 group-data-[abschnitt]/header:basis-56 lg:group-data-[abschnitt]/header:basis-72",
+            )}
             className="w-full"
             hint={<Kbd>S</Kbd>}
           />
@@ -144,7 +152,7 @@ export function BoardHeader({
               Abschnitt filter only while an Einsatz has one: an installation that does not use
               Abschnitte never sees it. */}
           <div data-header-fixed className="flex items-center gap-4">
-            {isLoaded && !boardNeverLoaded && abschnitte.labels.length > 0 && (
+            {showAbschnitt && (
               <AbschnittFilterMenu
                 counts={abschnitte}
                 total={abschnittTotal}
