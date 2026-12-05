@@ -1357,6 +1357,31 @@
       "emptyFilteredTitle": "Niemand passt zu diesem Filter",
       "resetFilter": "Filter zurücksetzen",
       "searchScope": "Gesucht wird in Name und Ort."
+    },
+    "kpFront": {
+      "action": "An KP Front übergeben",
+      "title": "An KP Front übergeben?",
+      "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",
+      "place": "Einsatzort",
+      "titleRow": "Titel",
+      "meldung": "Meldung",
+      "type": "Einsatzart",
+      "priority": "Priorität",
+      "received": "Eingang",
+      "priorityHigh": "Hoch",
+      "priorityLow": "Normal",
+      "staysHere": "Bleibt hier: Kontakt und Telefonnummer, Notizen, Kräfte – was in der Meldung steht, geht mit. Die Telefonnummer per Funk weitergeben.",
+      "confirm": "An KP Front senden",
+      "offDemo": "Im Demo aus – hier wird nichts an KP Front gesendet.",
+      "offTraining": "In einer Übung aus.",
+      "meldungUnsaved": "Die Meldung ist nicht synchronisiert – zuerst synchronisieren, dann übergeben.",
+      "offBlocked": "Auf diesem System gesperrt.",
+      "done": "Übergeben um {time}.",
+      "alreadyThere": "KP Front hatte diesen Einsatz schon von einem früheren Senden und behält jene Fassung. Änderungen seither in KP Front nachtragen.",
+      "alreadySent": "Dieser Einsatz war schon um {time} an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
+      "alreadySentUntimed": "Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
+      "reloadList": "Nochmals laden",
+      "chip": "an KP Front {time}"
     }
   },
   "incidents": {
@@ -3793,7 +3818,14 @@
       "printer_address_missing": "Keine Druckeradresse gesetzt (Einstellungen → Drucker → Adresse)",
       "print_job_not_found": "Druckauftrag nicht gefunden",
       "print_job_not_pending": "Druckauftrag wartet nicht (Status: {status})",
-      "print_job_not_completable": "Druckauftrag kann nicht abgeschlossen werden (Status: {status})"
+      "print_job_not_completable": "Druckauftrag kann nicht abgeschlossen werden (Status: {status})",
+      "kp_front_not_configured": "Keine KP-Front-Anbindung konfiguriert",
+      "kp_front_off": "Übergabe an KP Front ist hier aus",
+      "kp_front_not_leading": "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben",
+      "kp_front_changed": "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden",
+      "kp_front_unreachable": "Keine Antwort von KP Front. Nochmals senden – KP Front legt keinen zweiten Einsatz an",
+      "kp_front_refused": "KP Front lehnt das Secret ab. Nichts übergeben",
+      "kp_front_rejected": "KP Front hat den Einsatz nicht angenommen"
     }
   },
   "training": {
@@ -4961,6 +4993,8 @@
       },
       "itemsMoved": "Übernommen von {other}",
       "itemsReturned": "Zurück von {other}",
+      "kpFrontHandoff": "An KP Front übergeben",
+      "kpFrontHandoffKept": "An KP Front übergeben – KP Front hatte ihn schon und behält eine frühere Fassung",
       "done": "Erledigt:"
     },
     "restoreIncident": "Einsatz wiederherstellen",

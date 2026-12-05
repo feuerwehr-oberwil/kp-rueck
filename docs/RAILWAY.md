@@ -239,8 +239,10 @@ almost always one of these refusing a weak or missing value, and the message nam
 | `CLIENT_ADDRESS_SECRET` | 32-byte hex | The **same value on the frontend**. Lets the backend tell callers apart: the frontend's `/backend-api` proxy reaches it through the backend's public domain, whose edge rewrites X-Forwarded-For to «frontend, edge node»; with the secret the proxy names the caller from the `X-Real-IP` its own edge set – without this every browser shares one rate-limit, login-throttle and Feld-Code bucket. Check with `GET /backend-api/api/diag/client-address` as admin: `source` `frontend-proxy` and your own address |
 | `STANDBY_SYNC_TOKEN` | 32-byte hex | Only with a standby box ([`STANDBY.md`](STANDBY.md)): its key to `POST /api/standby/sync`, the same value on the box. Unset = the board accepts no standby writes |
 
-Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`. See
-[`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md) and [`PRINT_AGENT.md`](PRINT_AGENT.md).
+Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`,
+`KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (a secret; «An KP Front übergeben», never on
+staging). See [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md), [`PRINT_AGENT.md`](PRINT_AGENT.md)
+and [`DEPLOYMENT.md`](DEPLOYMENT.md#kp-front-hand-over).
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs
 it, so an external monitor (healthchecks.io or any cron monitor) alerts when the pings *stop*.
@@ -299,10 +301,14 @@ What it changes – and this is the complete list:
 3. **`GET /api/integrations`** reports `deployment.role`, `deployment.blocked_domains` and a
    per-domain `blocked` / `blocked_reason`, so the lock is visible to an API caller too. The
    small public version is `GET /api/deployment`.
+4. **«An KP Front übergeben» is refused** (domain `handoff`): a staging board never opens an
+   Einsatz on a real KP Front. The API answers 403; the confirm shows the send disabled, with
+   «Auf diesem System gesperrt.»
 
 Deliberately **not** blocked, because they are the point of having the instance: printing,
-Traccar/GPS reads, inbound alarms, and everything else. Nothing else in the application behaves
-differently – the whole idea is that the second instance rehearses the real one.
+Traccar/GPS reads, inbound alarms, and everything else. Apart from the four points above, nothing
+in the application behaves differently – the whole idea is that the second instance rehearses
+the real one.
 
 Notes:
 

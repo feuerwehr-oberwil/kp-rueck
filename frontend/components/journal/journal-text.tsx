@@ -70,6 +70,8 @@ export function JournalText({ entry, text }: { entry: JournalFact; text: string 
       const action = str("action")
       if (action === "deleted") return <span>{t("deleted")}</span>
       if (action === "restored") return <span>{t("restored")}</span>
+      if (action === "kp_front_handoff")
+        return <span>{t(data.kept_earlier === true ? "kpFrontHandoffKept" : "kpFrontHandoff")}</span>
       // The merged card's work moving over (owner decision 10.10.2026): what, from where.
       if (action === "items_moved" || action === "items_returned") {
         const other = str("other_title") || t("unknown")

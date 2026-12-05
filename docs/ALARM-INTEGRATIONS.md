@@ -168,6 +168,39 @@ landet in einem Pool und wird vielleicht angehängt), KP Front mit
 beiden Seiten dasselbe. Auch die Statuscodes: KP Front antwortet 201 bei neu und 200 bei
 bekannt, KP Rück immer 200.
 
+## An KP Front übergeben
+
+Der umgekehrte Weg, ein Einsatz nach dem anderen: «An KP Front übergeben» in der Fusszeile des
+Einsatz-Details schickt diesen Einsatz an KP Fronts `POST /api/alarms`, und KP Front legt daraus
+einen eigenen Einsatz an. Der Einsatz bleibt hier auf dem Board. Danach wird nichts
+synchronisiert.
+
+- **Einschalten:** `KP_FRONT_ALARM_URL` (KP Fronts Endpunkt vollständig,
+  `https://front.example.org/api/alarms`) und `KP_FRONT_ALARM_SECRET` (KP Fronts
+  Alarm-Webhook-Secret, als `X-Webhook-Secret`). Beide oder keiner – eines allein stoppt den Start.
+  Unverschlüsseltes `http` nur zu diesem Rechner (ein Test-Stub); kein Proxy aus der Umgebung.
+- **Was gesendet wird:** die portable Nutzlast oben – `title`, `text` (die Meldung, darunter
+  «Übergeben von KP Rück · Einsatz 14»), `address`, `lat`/`lng`, `type` (die Einsatzart als
+  deutsches Label, wie KP Front sie führt), `priority` (`HIGH` bei «Hoch», sonst `LOW`),
+  `started_at` (wann der Einsatz hier einging), `number`, `source` = `kp-rueck` und `source_id` =
+  die ID des Einsatzes.
+- **Was hier bleibt:** Kontakt und Telefonnummer (die Nutzlast hat kein Feld dafür – per Funk
+  weitergeben), Notizen, Kräfte. Was in der Meldung steht, geht mit – die Bestätigung sagt es.
+- **Was bestätigt wird, geht:** die Bestätigung zeigt die Nutzlast selbst
+  (`GET /api/incidents/{id}/kp-front`, mit einem Fingerabdruck), das Senden
+  (`POST …/kp-front`, `{"fingerprint": …}`) trägt den Fingerabdruck zurück. Hat sich der Einsatz
+  dazwischen geändert, sendet die App nichts (409 `kp_front_changed`) und zeigt die neue Fassung.
+- **Einmal:** KP Front legt pro `(source, source_id)` einen Einsatz an. Ein zweiter Klick, eine
+  Wiederholung nach einem Timeout oder dieselbe Übergabe von der Standby-Box ergibt keinen
+  zweiten. Hier wartet die App auf KP Fronts Antwort, dann schreibt sie die Verlauf-Zeile
+  «An KP Front übergeben» und markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort
+  bleibt hier alles, wie es war: nochmals senden. Hatte KP Front den Einsatz schon (die Antwort
+  auf ein früheres Senden ging verloren), behält KP Front jene Fassung – die App sagt es, und
+  Änderungen seither werden in KP Front nachgetragen.
+- **Aus:** im Demo, in einer Übung, auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
+  Ereignis gerade nicht führt (Standby, [`STANDBY.md`](STANDBY.md)) – dort übergibt das andere.
+  `GET /api/integrations` meldet den Zustand unter `kp_front` (`off`, `demo`, `blocked`, `ready`).
+
 ## Beispiel
 
 ```bash

@@ -125,6 +125,20 @@ workers and a five-minute cache per worker. When lookup is busy, unavailable or 
 operators can still enter an address or coordinates and place a point on the map. Online map
 tiles are a separate setting. See [privacy](../PRIVACY.md#online-services-and-integrations).
 
+### KP Front hand-over
+
+«An KP Front übergeben» in an Einsatz's detail sends that Einsatz to a KP Front, which opens an
+Einsatz of its own from it. It is off unless both are set:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `KP_FRONT_ALARM_URL` | empty | KP Front's alarm intake in full, e.g. `https://front.example.org/api/alarms`. Plain `http` only to this machine (a test stub) – the two stacks share no network ([RUNNING-BOTH.md](RUNNING-BOTH.md)); proxy variables in the environment are ignored. |
+| `KP_FRONT_ALARM_SECRET` | empty | **Secret.** KP Front's alarm webhook secret (KP Front: `/admin` → Anbindungen), sent as `X-Webhook-Secret`. |
+
+One without the other stops the boot. The action is switched off in the demo, in an Übung and on
+`DEPLOYMENT_ROLE=staging`. A standby box hands over only an Ereignis it leads; give it the same two
+values. What is sent and what stays: [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md#an-kp-front-übergeben).
+
 ### Weather layer
 
 The map's «Wetter» layer (rain radar + official warnings at the station) needs no key and no

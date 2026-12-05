@@ -2263,6 +2263,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/kp-front": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kp Front Preview
+         * @description What «An KP Front übergeben» would send now – the confirm shows it, the send carries its
+         *     fingerprint back. Answers also where the hand-over is off: the confirm still shows the list.
+         */
+        get: operations["kp_front_preview_api_incidents__incident_id__kp_front_get"];
+        put?: never;
+        /**
+         * Hand Over To Kp Front
+         * @description «An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).
+         *
+         *     Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
+         *     a marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a
+         *     role that refuses it, 409 `kp_front_not_leading` where the other system leads the
+         *     Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
+         *     (`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP
+         *     Front said no; `kp_front_unreachable` when its answer did not come or could not be read –
+         *     KP Front may have the Einsatz then, and a retry settles it without a second one.
+         */
+        post: operations["hand_over_to_kp_front_api_incidents__incident_id__kp_front_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/incidents/{incident_id}/transfer": {
         parameters: {
             query?: never;
@@ -9669,6 +9702,8 @@ export interface components {
             pickup_requested_at?: string | null;
             /** Pickup Requested By */
             pickup_requested_by?: string | null;
+            /** Kp Front Handoff At */
+            kp_front_handoff_at?: string | null;
             /**
              * Field Requests
              * @default []
@@ -9953,6 +9988,7 @@ export interface components {
             builtin_alarm_paths?: ("generic-webhook" | "manual-intake" | "operator")[];
             /** Known Providers */
             known_providers?: components["schemas"]["KnownProvider"][];
+            kp_front?: components["schemas"]["KpFrontHandoff"];
             deployment?: components["schemas"]["DeploymentRole"];
         };
         /**
@@ -10131,6 +10167,84 @@ export interface components {
         KpFieldMessageCreate: {
             /** Message */
             message: string;
+        };
+        /**
+         * KpFrontAlarm
+         * @description The alarm KP Front gets – the portable subset of both apps' `AlarmIn`.
+         */
+        KpFrontAlarm: {
+            /** Source */
+            source: string;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /** Address */
+            address: string | null;
+            /** Lat */
+            lat: number | null;
+            /** Lng */
+            lng: number | null;
+            /** Type */
+            type: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "HIGH" | "LOW";
+            /** Started At */
+            started_at: string | null;
+            /** Number */
+            number: string | null;
+        };
+        /**
+         * KpFrontHandoff
+         * @description «An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).
+         *
+         *     ``off``: not configured, the board shows no button. ``demo`` and ``blocked``: the button is
+         *     shown switched off, with ``blocked_reason`` for a role that refuses it. ``ready``: it sends –
+         *     except in an Übung and where the other system leads the Ereignis, both checked per send.
+         */
+        KpFrontHandoff: {
+            /**
+             * State
+             * @default off
+             * @enum {string}
+             */
+            state?: "off" | "demo" | "blocked" | "ready";
+            /** Blocked Reason */
+            blocked_reason?: string | null;
+        };
+        /**
+         * KpFrontHandoffResponse
+         * @description «An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.
+         *
+         *     `created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)
+         *     and keeps that version – the board says so. None: the card was marked before, nothing sent.
+         */
+        KpFrontHandoffResponse: {
+            incident: components["schemas"]["IncidentResponse"];
+            /** Created */
+            created: boolean | null;
+        };
+        /**
+         * KpFrontPreview
+         * @description What the confirm shows, and the fingerprint the send carries back (`hand_over`).
+         */
+        KpFrontPreview: {
+            alarm: components["schemas"]["KpFrontAlarm"];
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /**
+         * KpFrontSend
+         * @description The send's body: the fingerprint of the preview the operator confirmed.
+         */
+        KpFrontSend: {
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** LogoutResponse */
         LogoutResponse: {
@@ -17401,6 +17515,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    kp_front_preview_api_incidents__incident_id__kp_front_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpFrontPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_to_kp_front_api_incidents__incident_id__kp_front_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KpFrontSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpFrontHandoffResponse"];
                 };
             };
             /** @description Validation Error */

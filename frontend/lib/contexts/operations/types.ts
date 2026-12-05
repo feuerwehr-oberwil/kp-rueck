@@ -149,6 +149,8 @@ export interface Operation {
   pickupNote?: string
   pickupRequestedAt?: Date | null
   pickupRequestedBy?: string | null
+  /** When KP Front confirmed it has this Einsatz («an KP Front hh:mm»). */
+  kpFrontHandoffAt?: Date | null
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]

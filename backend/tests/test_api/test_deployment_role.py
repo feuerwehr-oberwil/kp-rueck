@@ -75,7 +75,7 @@ async def test_deployment_endpoint_names_the_staging_role(client: AsyncClient, s
     body = resp.json()
     assert body["role"] == "staging"
     assert body["label"] == "Staging – Übungssystem"
-    assert sorted(body["blocked_domains"]) == ["alerting"]
+    assert sorted(body["blocked_domains"]) == ["alerting", "handoff"]
 
 
 # There is deliberately no test here for a misspelt DEPLOYMENT_ROLE reaching this endpoint: the

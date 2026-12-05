@@ -1,0 +1,343 @@
+"""«An KP Front übergeben» (services/kp_front_handoff.py): POST /api/incidents/{id}/kp-front.
+
+KP Front is a stub here (`httpx.MockTransport` at the module's `_client` seam) that answers
+like its `POST /api/alarms`: 201 on a new `(source, source_id)`, 200 with `created: false`
+on a known one. A send goes like the board's: the preview first, then its fingerprint.
+"""
+
+import asyncio
+import json
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+import httpx
+import pytest
+from fastapi import Request
+from httpx import AsyncClient, Response
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.config import Settings, settings
+from app.models import Event, EventLead, Incident, JournalEntry, User
+from app.schemas.alarms import RESERVED_ALARM_SOURCES, AlarmIn
+from app.services import kp_front_handoff
+
+URL = "https://front.example.org/api/alarms"
+SECRET = "s" * 40
+CORPUS = Path(__file__).resolve().parents[3] / "docs" / "alarm-intake-conformance.json"
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+class StubFront:
+    """KP Front's intake: one Einsatz per (source, source_id); `answer` overrides the reply."""
+
+    def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+        self.known: dict[tuple[str, str], str] = {}
+        self.answer: Handler | None = None
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if self.answer is not None:
+            return self.answer(request)
+        body = json.loads(request.content)
+        key = (body["source"], body["source_id"])
+        created = key not in self.known
+        self.known.setdefault(key, str(uuid4()))
+        return httpx.Response(201 if created else 200, json={"incident_id": self.known[key], "created": created})
+
+
+@pytest.fixture
+def front(monkeypatch: pytest.MonkeyPatch) -> StubFront:
+    stub = StubFront()
+    monkeypatch.setattr(settings, "kp_front_alarm_url", URL)
+    monkeypatch.setattr(settings, "kp_front_alarm_secret", SECRET)
+    monkeypatch.setattr(settings, "demo_mode", False)
+    monkeypatch.setattr(kp_front_handoff, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(stub)))
+    return stub
+
+
+def _url(incident: Incident) -> str:
+    return f"/api/incidents/{incident.id}/kp-front"
+
+
+async def _send(client: AsyncClient, incident: Incident) -> Response:
+    """The board's send: read the preview the confirm shows, send with its fingerprint."""
+    shown = await client.get(_url(incident))
+    assert shown.status_code == 200, shown.text
+    return await client.post(_url(incident), json={"fingerprint": shown.json()["fingerprint"]})
+
+
+@pytest.mark.asyncio
+async def test_hands_over_once_and_writes_one_verlauf_line(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    test_incident.contact = "Meier Hans"
+    test_incident.contact_phone = "079 123 45 67"
+    await db_session.commit()
+
+    first = await _send(editor_client, test_incident)
+    assert first.status_code == 200, first.text
+    assert first.json()["created"] is True
+    assert first.json()["incident"]["kp_front_handoff_at"] is not None
+
+    sent = front.requests[0]
+    assert sent.headers["X-Webhook-Secret"] == SECRET
+    body = json.loads(sent.content)
+    assert body["source"] == "kp-rueck"
+    assert body["source_id"] == str(test_incident.id)
+    assert body["priority"] == "HIGH"
+    assert body["type"] == "Brandbekämpfung"
+    assert (body["lat"], body["lng"]) == (pytest.approx(47.5596), pytest.approx(7.5886))
+    assert body["text"].endswith(f"Übergeben von KP Rück · Einsatz {test_incident.number}")
+    # The caller stays here – nothing of them is in the payload.
+    assert "Meier" not in sent.content.decode() and "079" not in sent.content.decode()
+
+    # A second click: no second send, the same mark.
+    second = await _send(editor_client, test_incident)
+    assert second.status_code == 200
+    assert second.json()["created"] is None
+    assert second.json()["incident"]["kp_front_handoff_at"] == first.json()["incident"]["kp_front_handoff_at"]
+    assert len(front.requests) == 1
+
+    rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
+    handoffs = [r for r in rows if r.kind == "incident" and (r.data or {}).get("action") == "kp_front_handoff"]
+    assert len(handoffs) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_retry_after_a_lost_answer_marks_without_a_second_einsatz(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """KP Front took the first try, but its answer never arrived: the retry finds it known.
+
+    The operator corrected the Meldung before the retry – KP Front keeps the first version, and
+    the answer says so (`created: false`), so the board can tell them.
+    """
+
+    def lost(request: httpx.Request) -> httpx.Response:
+        front.answer = None
+        front(request)  # KP Front stores it …
+        raise httpx.ReadTimeout("answer lost", request=request)  # … and the answer is lost
+
+    front.answer = lost
+    failed = await _send(editor_client, test_incident)
+    assert failed.status_code == 502
+    assert failed.json()["code"] == "kp_front_unreachable"
+
+    test_incident.description = "Brand in Mehrfamilienhaus, 2. OG"
+    await db_session.commit()
+    retry = await _send(editor_client, test_incident)
+    assert retry.status_code == 200
+    assert retry.json()["created"] is False
+    assert retry.json()["incident"]["kp_front_handoff_at"] is not None
+    assert len(front.known) == 1
+    # Whoever opens the Verlauf later reads it too, not only the toast of this click.
+    rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
+    assert [r.data.get("kept_earlier") for r in rows if (r.data or {}).get("action") == "kp_front_handoff"] == [True]
+
+
+@pytest.mark.asyncio
+async def test_a_slow_answer_runs_into_one_deadline_and_marks_nothing(
+    editor_client: AsyncClient, test_incident: Incident, front: StubFront, monkeypatch: pytest.MonkeyPatch
+):
+    """Sol r6: httpx's timeout counts per network step; the deadline counts the whole send."""
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(1)
+        return httpx.Response(201, json={"incident_id": str(uuid4()), "created": True})
+
+    monkeypatch.setattr(kp_front_handoff, "TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(kp_front_handoff, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(slow)))
+    resp = await _send(editor_client, test_incident)
+    assert resp.status_code == 502
+    assert resp.json()["code"] == "kp_front_unreachable"
+    board = await editor_client.get(f"/api/incidents/{test_incident.id}")
+    assert board.json()["kp_front_handoff_at"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (403, "kp_front_refused"),
+        (422, "kp_front_rejected"),
+        (307, "kp_front_rejected"),
+        (503, "kp_front_unreachable"),
+        # A success that is no confirmation: KP Front may have it – «nochmals senden», not «abgelehnt».
+        (200, "kp_front_unreachable"),
+    ],
+)
+async def test_a_refusal_marks_nothing(
+    editor_client: AsyncClient, test_incident: Incident, front: StubFront, status: int, code: str
+):
+    front.answer = lambda _request: httpx.Response(status, json={"detail": "nope"})
+    resp = await _send(editor_client, test_incident)
+    assert resp.status_code == 502
+    assert resp.json()["code"] == code
+    board = await editor_client.get(f"/api/incidents/{test_incident.id}")
+    assert board.json()["kp_front_handoff_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_change_after_the_preview_sends_nothing(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """The operator confirmed one Meldung; another operator added a phone number since."""
+    shown = (await editor_client.get(_url(test_incident))).json()
+    assert shown["alarm"]["text"].startswith("Brand in Mehrfamilienhaus")
+    test_incident.description = "Brand in Mehrfamilienhaus, Melderin 079 555 55 55"
+    await db_session.commit()
+
+    resp = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
+    assert (resp.status_code, resp.json()["code"]) == (409, "kp_front_changed")
+    assert front.requests == []
+
+    # The confirm shows the new text; confirmed again, it goes.
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    assert "079 555 55 55" in json.loads(front.requests[0].content)["text"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch):
+    """Two operators click within the same second: both reach KP Front, one mark, one Verlauf line."""
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    user_id, event_id, incident_id = uuid4(), uuid4(), uuid4()
+    async with sessions() as db:
+        db.add_all(
+            [
+                User(id=user_id, username=f"race-{user_id}", password_hash="fixture-only", role="editor"),
+                Event(id=event_id, name="KP Front race"),
+            ]
+        )
+        await db.flush()
+        db.add(
+            Incident(
+                id=incident_id,
+                title="Wohnungsbrand",
+                type="brandbekaempfung",
+                priority="high",
+                status="incoming",
+                event_id=event_id,
+                created_by=user_id,
+            )
+        )
+        await db.commit()
+
+    both_sent = asyncio.Barrier(2)
+
+    async def held(request: httpx.Request) -> httpx.Response:
+        # KP Front answers only once both requests are in flight – the sends overlap for sure.
+        await asyncio.wait_for(both_sent.wait(), timeout=5)
+        return front(request)
+
+    monkeypatch.setattr(kp_front_handoff, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(held)))
+    request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 0)})
+
+    async def click() -> None:
+        async with sessions() as db:
+            user, incident = await db.get(User, user_id), await db.get(Incident, incident_id)
+            assert user is not None and incident is not None
+            fingerprint = kp_front_handoff.preview(incident).fingerprint
+            await kp_front_handoff.hand_over(db, incident_id, fingerprint, user, request)
+            await db.commit()
+
+    await asyncio.wait_for(asyncio.gather(click(), click()), timeout=10)
+
+    assert len(front.requests) == 2 and len(front.known) == 1
+    async with sessions() as db:
+        assert (await db.get(Incident, incident_id)).kp_front_handoff_at is not None
+        rows = (await db.scalars(select(JournalEntry).where(JournalEntry.incident_id == incident_id))).all()
+        assert len([r for r in rows if (r.data or {}).get("action") == "kp_front_handoff"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_off_in_an_uebung(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, test_event: Event, front: StubFront
+):
+    test_event.training_flag = True
+    await db_session.commit()
+    resp = await _send(editor_client, test_incident)
+    assert (resp.status_code, resp.json()["code"]) == (403, "kp_front_off")
+    assert front.requests == []
+
+
+@pytest.mark.asyncio
+async def test_off_in_the_demo_and_on_staging(
+    editor_client: AsyncClient, test_incident: Incident, front: StubFront, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(settings, "demo_mode", True)
+    # The demo is refused before anything is read: no preview needed for the fingerprint.
+    resp = await editor_client.post(_url(test_incident), json={"fingerprint": "-"})
+    assert (resp.status_code, resp.json()["code"]) == (403, "kp_front_off")
+
+    monkeypatch.setattr(settings, "demo_mode", False)
+    monkeypatch.setenv("DEPLOYMENT_ROLE", "staging")
+    resp = await _send(editor_client, test_incident)
+    assert (resp.status_code, resp.json()["code"]) == (403, "kp_front_off")
+    assert front.requests == []
+
+
+@pytest.mark.asyncio
+async def test_the_hosted_board_does_not_send_while_the_box_leads(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, test_event: Event, front: StubFront
+):
+    db_session.add(EventLead(event_id=test_event.id, holder="standby", since=datetime.now(UTC)))
+    await db_session.commit()
+    resp = await _send(editor_client, test_incident)
+    assert (resp.status_code, resp.json()["code"]) == (409, "kp_front_not_leading")
+    assert front.requests == []
+
+
+@pytest.mark.asyncio
+async def test_not_configured_and_the_capability(
+    editor_client: AsyncClient, test_incident: Incident, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(settings, "demo_mode", False)
+    resp = await _send(editor_client, test_incident)
+    assert (resp.status_code, resp.json()["code"]) == (400, "kp_front_not_configured")
+    assert (await editor_client.get("/api/integrations")).json()["kp_front"]["state"] == "off"
+
+    monkeypatch.setattr(settings, "kp_front_alarm_url", URL)
+    monkeypatch.setattr(settings, "kp_front_alarm_secret", SECRET)
+    assert (await editor_client.get("/api/integrations")).json()["kp_front"]["state"] == "ready"
+
+
+@pytest.mark.asyncio
+async def test_the_payload_stays_in_the_portable_subset(test_incident: Incident):
+    """What KP Rück sends is what the shared corpus says both apps accept."""
+    test_incident.description = "x" * 20_000
+    test_incident.location_address = "y" * 600
+    payload = kp_front_handoff.alarm_payload(test_incident).model_dump(mode="json")
+    portable = next(c for c in json.loads(CORPUS.read_text())["cases"] if c["name"] == "full portable payload")
+    assert set(payload) <= set(portable["payload"])
+    assert payload["source"] not in RESERVED_ALARM_SOURCES
+    assert len(str(payload["address"])) <= 255
+    AlarmIn(**payload)  # KP Rück's own intake takes it too: the same seam serves a neighbour's KP Rück
+
+
+def test_the_url_and_the_secret_come_as_a_pair():
+    with pytest.raises(ValueError, match="KP_FRONT_ALARM_SECRET"):
+        Settings(kp_front_alarm_url=URL, kp_front_alarm_secret="")
+    with pytest.raises(ValueError, match="http"):
+        Settings(kp_front_alarm_url="ftp://front.example.org", kp_front_alarm_secret=SECRET)
+    # The secret crosses no network readable: plain http only to this machine.
+    with pytest.raises(ValueError, match="https"):
+        Settings(kp_front_alarm_url="http://front.example.org/api/alarms", kp_front_alarm_secret=SECRET)
+    with pytest.raises(ValueError, match="https"):
+        Settings(kp_front_alarm_url="http://[fd00::1]:8000/api/alarms", kp_front_alarm_secret=SECRET)
+    # The two stacks share no compose network: a one-word host may resolve anywhere.
+    with pytest.raises(ValueError, match="https"):
+        Settings(kp_front_alarm_url="http://kp-front:8000/api/alarms", kp_front_alarm_secret=SECRET)
+    # A bad port stops the boot, not the first send.
+    with pytest.raises(ValueError, match="port"):
+        Settings(kp_front_alarm_url="https://front.example.org:abc/api/alarms", kp_front_alarm_secret=SECRET)
+    with pytest.raises(ValueError, match="port"):
+        Settings(kp_front_alarm_url="https://front.example.org:65536/api/alarms", kp_front_alarm_secret=SECRET)
+    assert Settings(kp_front_alarm_url="http://127.0.0.1:18700/api/alarms", kp_front_alarm_secret=SECRET)
+    # Nor through a proxy the environment names.
+    assert kp_front_handoff._client().trust_env is False

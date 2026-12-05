@@ -1,0 +1,217 @@
+import { useState } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { makeOperation } from '@/test-utils/operation-fixtures'
+import { ApiError } from '@/lib/api/types'
+import type { ApiKpFrontHandoff, ApiKpFrontPreview } from '@/lib/api/types'
+import type { Operation } from '@/lib/contexts/operations-context'
+import { noteFieldEdit, resetFieldSaveForTests } from '@/lib/field-save'
+import { intlLocaleFor } from '@/lib/date-locale'
+import { formatDateTime, formatTime } from '@/lib/format-time'
+
+type Station = { state: NonNullable<ApiKpFrontHandoff['state']>; training: boolean }
+
+const { api, refresh, station, toast } = vi.hoisted(() => {
+  const station: Station = { state: 'ready', training: false }
+  return {
+    api: { getKpFrontPreview: vi.fn(), handOverToKpFront: vi.fn() },
+    refresh: vi.fn(),
+    station,
+    toast: { warning: vi.fn() },
+  }
+})
+
+vi.mock('@/lib/api-client', () => ({ apiClient: api }))
+vi.mock('sonner', () => ({ toast }))
+vi.mock('@/lib/contexts/operations-context', () => ({ useOperations: () => ({ refreshOperations: refresh }) }))
+vi.mock('@/lib/contexts/event-context', () => ({
+  useEvent: () => ({ selectedEvent: { id: 'event-1', training_flag: station.training } }),
+}))
+vi.mock('@/lib/hooks/use-integrations', () => ({
+  useKpFrontHandoff: () => ({ state: station.state, blocked_reason: null }),
+}))
+
+import { KpFrontHandoffDialog, useKpFrontHandoffOffer } from '@/components/kanban/kp-front-handoff-dialog'
+
+const op = makeOperation({
+  id: 'op-14',
+  number: 14,
+  location: 'Langegasse 28, 4104 Oberwil',
+  coordinates: [47.51, 7.55],
+  notes: 'Rauch aus dem Dachstock',
+  incidentType: 'brandbekaempfung',
+  priority: 'high',
+  contact: 'Bühler Werner',
+  contactPhone: '061 111 11 11',
+})
+
+/** The server's preview: what would go now, with the reference under the Meldung. */
+const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
+  fingerprint,
+  alarm: {
+    source: 'kp-rueck',
+    source_id: 'op-14',
+    title: 'Brand Dachstock',
+    text: `${text}\n\nÜbergeben von KP Rück · Einsatz 14`,
+    address: 'Langegasse 28, 4104 Oberwil',
+    lat: 47.51,
+    lng: 7.55,
+    type: 'Brandbekämpfung',
+    priority: 'HIGH',
+    started_at: '2026-07-11T16:40:00Z',
+    number: '14',
+  },
+})
+
+/** The footer's button, reduced to what the offer decides: shown or not, and the dialog. */
+function Footer({ operation }: { operation: Operation }) {
+  const offer = useKpFrontHandoffOffer(operation, true)
+  const [open, setOpen] = useState(true)
+  if (!offer.shown) return <p>kein Knopf</p>
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>öffnen</button>
+      <KpFrontHandoffDialog operation={operation} offReason={offer.offReason} open={open} onOpenChange={setOpen} />
+    </>
+  )
+}
+
+const sendButton = () => screen.getByRole('button', { name: /An KP Front senden/ })
+
+describe('KpFrontHandoffDialog', () => {
+  beforeEach(() => {
+    api.handOverToKpFront.mockReset()
+    toast.warning.mockReset()
+    api.getKpFrontPreview.mockReset()
+    api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock', 'fp-1'))
+    refresh.mockReset()
+    station.state = 'ready'
+    station.training = false
+    resetFieldSaveForTests()
+  })
+
+  it('lists what KP Front gets, keeps the caller here, and closes once KP Front confirmed', async () => {
+    api.handOverToKpFront.mockResolvedValue({ created: true, incident: {} })
+    renderWithIntl(<Footer operation={op} />)
+
+    expect(await screen.findByText(/Rauch aus dem Dachstock\s+Übergeben von KP Rück · Einsatz 14/)).toBeInTheDocument()
+    expect(screen.getByText('Brand Dachstock')).toBeInTheDocument()
+    // The pair and the full receipt time (Sol r6): two pins at one address differ only here.
+    expect(screen.getByText('· 47.51000, 7.55000')).toBeInTheDocument()
+    // In the process's time zone, like the board (CI runs in UTC, a station in Zurich).
+    expect(screen.getByText(formatDateTime('2026-07-11T16:40:00Z', intlLocaleFor('de')))).toBeInTheDocument()
+    expect(screen.getByText('Hoch')).toBeInTheDocument()
+    expect(screen.queryByText('061 111 11 11')).not.toBeInTheDocument()
+
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
+    expect(api.handOverToKpFront).toHaveBeenCalledWith('op-14', 'fp-1')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it('says when KP Front had the Einsatz already and keeps its earlier version', async () => {
+    api.handOverToKpFront.mockResolvedValue({ created: false, incident: {} })
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('behält jene Fassung')))
+  })
+
+  it('says when another desk handed it over first, so this version did not go', async () => {
+    api.handOverToKpFront.mockResolvedValue({ created: null, incident: { kp_front_handoff_at: '2026-07-11T16:52:00Z' } })
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
+    const at = formatTime('2026-07-11T16:52:00Z', intlLocaleFor('de'))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining(`schon um ${at} an KP Front`)))
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('diese Fassung ging nicht mit'))
+  })
+
+  it('still says this version did not go when the earlier send has no time', async () => {
+    api.handOverToKpFront.mockResolvedValue({ created: null, incident: { kp_front_handoff_at: null } })
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith('Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.'),
+    )
+  })
+
+  it('offers no send with the refused list when reading it again fails', async () => {
+    api.handOverToKpFront.mockRejectedValueOnce(new ApiError('Der Einsatz wurde inzwischen geändert', 409))
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+
+    api.getKpFrontPreview.mockRejectedValue(new ApiError('Netzwerkfehler', 503))
+    await userEvent.click(sendButton())
+    expect(await screen.findByRole('button', { name: 'Nochmals laden' })).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
+
+    api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock', 'fp-3'))
+    await userEvent.click(screen.getByRole('button', { name: 'Nochmals laden' }))
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+  })
+
+  it('says a refusal under the list and keeps the question for a second try', async () => {
+    api.handOverToKpFront.mockRejectedValue(new ApiError('KP Front antwortet nicht. Nichts übergeben – nochmals senden', 502))
+    renderWithIntl(<Footer operation={op} />)
+
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent('KP Front antwortet nicht')
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+  })
+
+  it('shows the new version when the Einsatz changed since, and sends that one', async () => {
+    api.handOverToKpFront.mockRejectedValueOnce(new ApiError('Der Einsatz wurde inzwischen geändert', 409))
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+
+    api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock, Melderin 079 555 55 55', 'fp-2'))
+    await userEvent.click(sendButton())
+    expect(await screen.findByText(/Melderin 079 555 55 55/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('inzwischen geändert')
+
+    api.handOverToKpFront.mockResolvedValue({ created: true, incident: {} })
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
+    expect(api.handOverToKpFront).toHaveBeenLastCalledWith('op-14', 'fp-2')
+  })
+
+  it('in an Übung shows what would go, but does not send', async () => {
+    station.training = true
+    renderWithIntl(<Footer operation={op} />)
+
+    expect(screen.getByText('In einer Übung aus.')).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
+  })
+
+  it('offers no send with the older list when it cannot be read again on reopening', async () => {
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+
+    api.getKpFrontPreview.mockRejectedValue(new ApiError('Netzwerkfehler', 503))
+    await userEvent.click(screen.getByRole('button', { name: 'öffnen' }))
+    expect(await screen.findByRole('button', { name: 'Nochmals laden' })).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
+  })
+
+  it('waits while a Meldung edit is still on its way – the server sends what it has stored', () => {
+    noteFieldEdit('op-14', 'notes', 'Rauch aus dem Dachstock, Flammen sichtbar', 'Rauch aus dem Dachstock')
+    renderWithIntl(<Footer operation={op} />)
+
+    expect(sendButton()).toBeDisabled()
+    // The list reads the stored Meldung once the edit landed, not before.
+    expect(api.getKpFrontPreview).not.toHaveBeenCalled()
+  })
+
+  it('offers nothing where KP Front is not configured', () => {
+    station.state = 'off'
+    renderWithIntl(<Footer operation={op} />)
+    expect(screen.getByText('kein Knopf')).toBeInTheDocument()
+  })
+})

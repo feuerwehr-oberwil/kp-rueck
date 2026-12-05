@@ -198,7 +198,7 @@ SELECTS: tuple[str, ...] = (
     WHERE l.resource_type = 'incident' AND l.action_type = 'field_request_status'
       AND l.changes_json->>'to' IN ('open', 'in_progress', 'done')
     """,
-    # Einsatz gelöscht / wiederhergestellt / zusammengeführt / getrennt
+    # Einsatz gelöscht / wiederhergestellt / zusammengeführt / getrennt / an KP Front übergeben
     f"""
     SELECT i.event_id, i.id, 'incident', NULL,
            jsonb_build_object('action', CASE l.action_type WHEN 'archive' THEN 'deleted'
@@ -208,6 +208,10 @@ SELECTS: tuple[str, ...] = (
                               'title', i.title)
            || CASE WHEN x.other_id IS NOT NULL
                    THEN jsonb_build_object('other_incident_id', o.id::text, 'other_title', o.title)
+                   ELSE '{{}}'::jsonb END
+           -- KP Front kept an earlier version (services/journal.py, `kept_earlier`)
+           || CASE WHEN l.action_type = 'kp_front_handoff' AND l.changes_json->'created' = 'false'::jsonb
+                   THEN jsonb_build_object('kept_earlier', true)
                    ELSE '{{}}'::jsonb END,
            l.timestamp, LEFT({_USER_NAME}, 100), l.user_id, 'audit:' || l.id
     FROM audit_log l
@@ -222,7 +226,7 @@ SELECTS: tuple[str, ...] = (
         END AS other_id) x
     LEFT JOIN incidents o ON o.id::text = x.other_id
     WHERE l.resource_type = 'incident'
-      AND l.action_type IN ('archive', 'delete', 'restore', 'merge', 'merged_into', 'unmerge')
+      AND l.action_type IN ('archive', 'delete', 'restore', 'merge', 'merged_into', 'unmerge', 'kp_front_handoff')
     """,
 )
 

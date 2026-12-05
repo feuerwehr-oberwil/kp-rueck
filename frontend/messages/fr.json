@@ -764,7 +764,14 @@
       "printer_address_missing": "Aucune adresse d’imprimante définie (Paramètres → Imprimante → Adresse)",
       "print_job_not_found": "Travail d’impression introuvable",
       "print_job_not_pending": "Le travail d’impression n’est pas en attente (statut : {status})",
-      "print_job_not_completable": "Le travail d’impression ne peut pas être terminé (statut : {status})"
+      "print_job_not_completable": "Le travail d’impression ne peut pas être terminé (statut : {status})",
+      "kp_front_not_configured": "Aucune liaison KP Front configurée",
+      "kp_front_off": "La transmission à KP Front est désactivée ici",
+      "kp_front_not_leading": "Cet événement est conduit sur l’autre système – transmettre à KP Front depuis là-bas",
+      "kp_front_changed": "L’intervention a été modifiée entre-temps – vérifier la nouvelle version, puis renvoyer",
+      "kp_front_unreachable": "Pas de réponse de KP Front. Renvoyer – KP Front ne crée pas de deuxième intervention",
+      "kp_front_refused": "KP Front refuse le secret. Rien n’a été transmis",
+      "kp_front_rejected": "KP Front n’a pas accepté l’intervention"
     }
   },
   "events": {
@@ -2774,6 +2781,31 @@
       "emptyFilteredTitle": "Personne ne correspond à ce filtre",
       "resetFilter": "Réinitialiser le filtre",
       "searchScope": "Recherche dans le nom et le lieu."
+    },
+    "kpFront": {
+      "action": "Transmettre à KP Front",
+      "title": "Transmettre à KP Front ?",
+      "description": "KP Front en crée une intervention. L’intervention reste ici sur le tableau.",
+      "place": "Lieu",
+      "titleRow": "Titre",
+      "meldung": "Message",
+      "type": "Type d’intervention",
+      "priority": "Priorité",
+      "received": "Réception",
+      "priorityHigh": "Haute",
+      "priorityLow": "Normale",
+      "staysHere": "Reste ici : contact et numéro de téléphone, notes, forces – ce qui est écrit dans le message est transmis. Transmettre le numéro par radio.",
+      "confirm": "Envoyer à KP Front",
+      "offDemo": "Désactivé dans la démo – rien n’est envoyé à KP Front.",
+      "offTraining": "Désactivé pendant un exercice.",
+      "meldungUnsaved": "Le message n’est pas synchronisé – synchroniser d’abord, puis transmettre.",
+      "offBlocked": "Bloqué sur ce système.",
+      "done": "Transmis à {time}.",
+      "alreadyThere": "KP Front avait déjà cette intervention d’un envoi précédent et garde cette version. Reporter dans KP Front les modifications faites depuis.",
+      "alreadySent": "Cette intervention avait déjà été transmise à KP Front à {time} – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
+      "alreadySentUntimed": "Cette intervention avait déjà été transmise à KP Front – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
+      "reloadList": "Recharger",
+      "chip": "à KP Front {time}"
     }
   },
   "login": {
@@ -4961,6 +4993,8 @@
       },
       "itemsMoved": "Repris de {other}",
       "itemsReturned": "Revenu de {other}",
+      "kpFrontHandoff": "Transmis à KP Front",
+      "kpFrontHandoffKept": "Transmis à KP Front – KP Front l’avait déjà et garde une version antérieure",
       "done": "Fait :"
     },
     "restoreIncident": "Restaurer l’intervention",

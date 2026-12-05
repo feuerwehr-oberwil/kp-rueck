@@ -90,6 +90,12 @@ is logged and not retried: the demo then keeps the earlier data until the next r
   address and normal HTTP metadata. The station coordinates are used on the backend only, to pick
   the warnings that apply. Browsers load the radar images from your own backend, not from
   MeteoSwiss.
+- **KP Front hand-over:** only when `KP_FRONT_ALARM_URL` and `KP_FRONT_ALARM_SECRET` are set,
+  and only when an editor confirms «An KP Front übergeben» on one Einsatz. The backend then sends
+  that Einsatz's place with coordinates, Meldung, Einsatzart, Priorität, the time it came in and
+  its number to the configured KP Front. The caller's name and phone number fields, the notes and
+  the crew are not sent – but the Meldung goes as written, so a name or number typed into it goes
+  with it (the confirm shows the full text and says so). KP Front keeps what it receives under its own retention.
 - **Heartbeat ping (optional):** with `HEALTHCHECK_PING_URL` set, the backend sends a GET
   request to that address about once a minute, so that a monitor you chose can alert when
   the pings stop. The request has no body, and the app adds no station data to it: the

@@ -36,7 +36,7 @@ from ..crud import reko as reko_crud
 from ..crud.locking import lock_incident, lock_incident_with_group, lock_pair
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
-from ..services import duplicates, incident_display, incident_history
+from ..services import duplicates, incident_display, incident_history, kp_front_handoff
 from ..services.audit import log_action
 from ..services.board_cards import board_response, broadcast_repointed
 from ..services.rapport_rows import STATUS_LABELS
@@ -1318,6 +1318,49 @@ async def dismiss_duplicate(
     response = await board_response(db, incident)
     background_tasks.add_task(broadcast_incident_update, response.model_dump(mode="json"), "update")
     return response
+
+
+@router.get("/{incident_id}/kp-front", response_model=kp_front_handoff.KpFrontPreview)
+async def kp_front_preview(
+    incident_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _user: CurrentEditor,
+) -> kp_front_handoff.KpFrontPreview:
+    """What «An KP Front übergeben» would send now – the confirm shows it, the send carries its
+    fingerprint back. Answers also where the hand-over is off: the confirm still shows the list."""
+    incident = await db.scalar(
+        select(models.Incident).where(models.Incident.id == incident_id, models.Incident.deleted_at.is_(None))
+    )
+    if incident is None:
+        raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
+    return kp_front_handoff.preview(incident)
+
+
+@router.post("/{incident_id}/kp-front", response_model=schemas.KpFrontHandoffResponse)
+async def hand_over_to_kp_front(
+    incident_id: uuid.UUID,
+    body: kp_front_handoff.KpFrontSend,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentEditor,
+) -> schemas.KpFrontHandoffResponse:
+    """«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).
+
+    Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
+    a marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a
+    role that refuses it, 409 `kp_front_not_leading` where the other system leads the
+    Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
+    (`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP
+    Front said no; `kp_front_unreachable` when its answer did not come or could not be read –
+    KP Front may have the Einsatz then, and a retry settles it without a second one.
+    """
+    handed = await kp_front_handoff.hand_over(db, incident_id, body.fingerprint, current_user, request)
+    if handed is None:
+        raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
+    response = await board_response(db, handed.incident)
+    background_tasks.add_task(broadcast_incident_update, response.model_dump(mode="json"), "update")
+    return schemas.KpFrontHandoffResponse(incident=response, created=handed.created)
 
 
 @router.post("/{incident_id}/transfer", response_model=schemas.TransferAssignmentsResponse)

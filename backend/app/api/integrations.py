@@ -23,6 +23,7 @@ from ..database import get_db
 from ..environment import blocked_domains, blocked_reason, deployment_role, deployment_role_label
 from ..schemas.integrations import RosterSnapshotResponse, RosterSnapshotStatus
 from ..services import alerting
+from ..services.kp_front_handoff import HandoffState, handoff_state
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
 
@@ -80,6 +81,18 @@ def _default_builtin_alarm_paths() -> list[Literal["generic-webhook", "manual-in
     return ["generic-webhook", "manual-intake", "operator"]
 
 
+class KpFrontHandoff(BaseModel):
+    """«An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).
+
+    ``off``: not configured, the board shows no button. ``demo`` and ``blocked``: the button is
+    shown switched off, with ``blocked_reason`` for a role that refuses it. ``ready``: it sends –
+    except in an Übung and where the other system leads the Ereignis, both checked per send.
+    """
+
+    state: HandoffState = "off"
+    blocked_reason: str | None = None
+
+
 class IntegrationsResponse(BaseModel):
     """Per-domain provider capabilities."""
 
@@ -97,6 +110,8 @@ class IntegrationsResponse(BaseModel):
     )
     # Every provider this build knows about, configured or not — see KnownProvider.
     known_providers: list[KnownProvider] = Field(default_factory=list)
+    # «An KP Front übergeben»: whether the Einsatz action exists here.
+    kp_front: KpFrontHandoff = Field(default_factory=KpFrontHandoff)
     # What this instance may do to the outside world, whatever the database says.
     deployment: DeploymentRole = Field(default_factory=lambda: DeploymentRole(role="production"))
 
@@ -193,6 +208,7 @@ def integrations() -> IntegrationsResponse:
                 capabilities=["gps-tracking", "status-automation"],
             ),
         ],
+        kp_front=KpFrontHandoff(state=handoff_state(), blocked_reason=blocked_reason("handoff")),
         deployment=DeploymentRole(
             role=deployment_role(),
             label=deployment_role_label(),
