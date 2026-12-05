@@ -135,7 +135,7 @@ describe('PhoneNotificationSheet', () => {
     notifications.list = [activeNotification]
     renderWithIntl(<PhoneNotificationSheet open onOpenChange={() => {}} />)
     expect(screen.getByRole('button', { name: 'Alle schliessen' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Benachrichtigung schliessen' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Meldung schliessen' })).toBeDefined()
   })
 
   // Owner pick 24.11.2026: the tile is the phone's loud bell; the answers stay on the desk.

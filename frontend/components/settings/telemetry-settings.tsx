@@ -22,7 +22,8 @@
  */
 
 import { buildLabel } from '@/lib/build-info'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { ArrowRight, CircleDot, Info, Mail, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
@@ -34,8 +35,9 @@ import { SettingBlock, SettingCard } from '@/components/settings/setting-row'
 import { Textarea } from '@/components/ui/textarea'
 import { FormMessage, formMessageId, useRequiredField } from '@/components/ui/form-message'
 import { cn } from '@/lib/utils'
-import { getApiUrl } from '@/lib/env'
-import type { Out } from '@/lib/api/wire'
+import { apiClient } from '@/lib/api-client'
+import { queryKeys } from '@/lib/query/keys'
+import { useReader } from '@/lib/query/reader'
 import {
   fetchDiagnostics,
   saveDiagnostics,
@@ -48,10 +50,6 @@ import {
   mailtoUrl,
   type FeedbackRoute,
 } from '@/lib/feedback-report'
-
-/** What this instance sends and whether it may (`GET /api/diag/telemetry`). `decided` is false
- *  while nobody has ever answered – not the same state as a deliberate «off». */
-type TelemetryStatus = Out<'TelemetryStatus'>
 
 /** Ceiling on the description. No longer a server limit — nothing is posted any more — but a
  *  URL one: the text is prefilled into a GitHub form or a `mailto:` body, and a query string
@@ -86,17 +84,6 @@ function readEnv(): ReportEnv {
     viewport: `${window.innerWidth}×${window.innerHeight}`,
     online: navigator.onLine,
   }
-}
-
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getApiUrl()}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-  })
-  if (!res.ok) throw new Error(String(res.status))
-  const body: unknown = await res.json()
-  return body as T
 }
 
 /** One of the two exits, as a radio in everything but markup: `aria-pressed` rather than a
@@ -145,8 +132,16 @@ function RouteOption({
 export function TelemetrySettings({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations('settings.page.telemetry')
 
-  const [status, setStatus] = useState<TelemetryStatus | null>(null)
-  const [statusFailed, setStatusFailed] = useState(false)
+  // The consent state, for an admin only: the routes refuse everyone else. A failed read and a
+  // failed change are both said in the card's own line, so the API client stays quiet there.
+  const reader = useReader()
+  const statusQuery = useQuery({
+    queryKey: queryKeys.telemetry.for(reader),
+    queryFn: isAdmin ? () => apiClient.getTelemetry() : skipToken,
+  })
+  const status = statusQuery.data ?? null
+  const [changeFailed, setChangeFailed] = useState(false)
+  const statusFailed = statusQuery.isError || changeFailed
   const [busy, setBusy] = useState(false)
 
   const [message, setMessage] = useState('')
@@ -184,20 +179,6 @@ export function TelemetrySettings({ isAdmin }: { isAdmin: boolean }) {
       ].join('\n')
     : ''
 
-  const loadStatus = useCallback(async () => {
-    if (!isAdmin) return
-    try {
-      setStatus(await api<TelemetryStatus>('/api/diag/telemetry'))
-      setStatusFailed(false)
-    } catch {
-      setStatusFailed(true)
-    }
-  }, [isAdmin])
-
-  useEffect(() => {
-    void loadStatus()
-  }, [loadStatus])
-
   /** Save the file, then open the route. In that order, and both in the same user gesture: a
    *  download started after a `location.href` to a `mailto:` has a good chance of never
    *  happening at all. */
@@ -224,28 +205,15 @@ export function TelemetrySettings({ isAdmin }: { isAdmin: boolean }) {
     }
   }
 
-  const setConsent = async (consent: 'off' | 'errors') => {
+  /** One change to the consent state (the answer, a new install id), then the status again. */
+  const change = async (send: () => Promise<void>) => {
     setBusy(true)
     try {
-      await api('/api/diag/telemetry/consent', {
-        method: 'PUT',
-        body: JSON.stringify({ consent }),
-      })
-      await loadStatus()
+      await send()
+      setChangeFailed(false)
+      await statusQuery.refetch()
     } catch {
-      setStatusFailed(true)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const rotateId = async () => {
-    setBusy(true)
-    try {
-      await api('/api/diag/telemetry/install-id', { method: 'POST', body: '{}' })
-      await loadStatus()
-    } catch {
-      setStatusFailed(true)
+      setChangeFailed(true)
     } finally {
       setBusy(false)
     }
@@ -375,7 +343,7 @@ export function TelemetrySettings({ isAdmin }: { isAdmin: boolean }) {
                       className="disabled:data-[current=true]:opacity-100"
                       data-current={status.decided && !on}
                       disabled={busy || (status.decided && !on)}
-                      onClick={() => void setConsent('off')}
+                      onClick={() => void change(() => apiClient.setTelemetryConsent('off'))}
                     >
                       {status.decided ? t('turnOff') : t('askNo')}
                     </Button>
@@ -385,7 +353,7 @@ export function TelemetrySettings({ isAdmin }: { isAdmin: boolean }) {
                       className="disabled:data-[current=true]:opacity-100"
                       data-current={status.decided && on}
                       disabled={busy || on}
-                      onClick={() => void setConsent('errors')}
+                      onClick={() => void change(() => apiClient.setTelemetryConsent('errors'))}
                     >
                       {status.decided ? t('turnOn') : t('askYes')}
                     </Button>
@@ -396,7 +364,7 @@ export function TelemetrySettings({ isAdmin }: { isAdmin: boolean }) {
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <span className="text-sm text-muted-foreground">{t('installId')}</span>
                     <code className="rounded bg-muted px-2 py-1 text-xs">{status.installId}</code>
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => void rotateId()}>
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => void change(() => apiClient.resetInstallId())}>
                       <RefreshCw className="size-3.5" />
                       {t('rotate')}
                     </Button>

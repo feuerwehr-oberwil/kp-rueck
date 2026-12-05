@@ -105,19 +105,19 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'getPlannedAssignments', 'getPrintJob', 'getPrinterStatus', 'getRapportMaterialReturn',
     'getRegie', 'getRekoForm', 'getReportLogoUrl', 'getRosterSnapshot', 'getSetupStatus', 'getStandby',
     'getStandbyConflicts',
-    'getSyncVersion', 'getTraccarStatus', 'getTrainingLocations',
+    'getSyncVersion', 'getTelemetry', 'getTraccarStatus', 'getTrainingLocations',
     'getUsers', 'getVehiclePositions', 'getVehicleStatuses', 'getVehicleTrails',
     'getVehicles', 'getViewerData', 'getWeather', 'logoutFeld', 'manualDispatch', 'markRekoArrived',
     'mergeIncidentInto', 'mergeReport', 'mintFeldRekoLink',
     'planResource', 'previewExcelImport', 'promotePlanned', 'queueAbhollistePrint', 'queueAssignmentPrint', 'queueBoardPrint',
     'queueQRCodePrint', 'queueTestPrint', 'recordGroupAnnouncement', 'regenerateFeldCode',
     'removePlanned', 'removeStopFromGroup', 'reorderAuftragTemplates', 'reorderGroupStops',
-    'reorderIncidentGroups', 'reorderIncidents', 'reorderRekoAssignments', 'resetUserPassword', 'resolveStandbyConflict', 'restoreIncident',
+    'reorderIncidentGroups', 'reorderIncidents', 'reorderRekoAssignments', 'resetInstallId', 'resetUserPassword', 'resolveStandbyConflict', 'restoreIncident',
     'restoreMaterialResource', 'restoreVehicle', 'revokeFeldDevices', 'revokeShareLinks', 'rotateAlarmWebhookSecret', 'runRegieStep',
     'saveFeldRapport', 'saveIncidentRapport', 'saveRekoDraft', 'sendDiveraMessage', 'sendDiveraTestAlarm',
     'sendIncidentDiveraAlarm', 'sendKpFieldMessage', 'setAttendancePlan', 'setAutogen', 'setFeldAttendance', 'setFeldAttendancePlan',
     'setFieldRequestStatus',
-    'setIncidentFieldReport', 'setPlannedDismissed', 'setRegie', 'setRegieHold', 'setRekoArrived', 'simulateCheckin',
+    'setIncidentFieldReport', 'setPlannedDismissed', 'setRegie', 'setRegieHold', 'setRekoArrived', 'setTelemetryConsent', 'simulateCheckin',
     'simulateEscalation', 'simulateFieldArrived', 'simulateFieldMessage',
     'simulateFieldReport', 'simulatePickup', 'simulateRapport', 'simulateRapportsBulk',
     'simulateReinforcement', 'simulateVehicleBreakdown',
@@ -239,6 +239,10 @@ const rows: Row[] = [
   ['deleteUser(permanent)', () => apiClient.deleteUser('u1', true), 'DELETE', '/api/users/u1?permanent=true'],
   ['createDemoSandbox', () => apiClient.createDemoSandbox(), 'POST', '/api/demo/sandbox'],
   ['claimSetup', () => apiClient.claimSetup({ username: 'admin' } as never), 'POST', '/api/setup', { username: 'admin' }],
+  // Fehlerberichte: the consent state, its answer, a fresh install id
+  ['getTelemetry', () => apiClient.getTelemetry(), 'GET', '/api/diag/telemetry'],
+  ['setTelemetryConsent', () => apiClient.setTelemetryConsent('errors'), 'PUT', '/api/diag/telemetry/consent', { consent: 'errors' }],
+  ['resetInstallId', () => apiClient.resetInstallId(), 'POST', '/api/diag/telemetry/install-id'],
 ]
 
 describe('apiClient — what each method sends', () => {
