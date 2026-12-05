@@ -246,7 +246,7 @@
         "height": 937
       },
       "inLanguage": "en",
-      "dateModified": "2026-12-04",
+      "dateModified": "2026-12-05",
       "isPartOf": {
         "@id": "https://kp-rueck.ch/#website"
       },
@@ -335,14 +335,6 @@
         },
         {
           "@type": "Question",
-          "name": "What is the local station printer for in KP Rück?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The station printer puts what matters on paper, right at the station or in the command post. KP Rück prints assignment slips for teams and drivers automatically if you wish, as soon as an incident is dispatched for the first time, or by hand at any time; the situation overview with incidents, vehicle status and crews, and the pickup list of equipment still on site, at the push of a button. As a fallback, the board can also be printed at regular intervals. What you connect is an ordinary 80 mm thermal printer (ESC/POS) on the local network – it works for any fire brigade, not just in Switzerland."
-          }
-        },
-        {
-          "@type": "Question",
           "name": "Can we adapt it to how we work?",
           "acceptedAnswer": {
             "@type": "Answer",
@@ -362,7 +354,7 @@
           "name": "How do we start?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "With the demo, without an account – pick a role and go. Then try it on an exercise; exercise mode is cleanly separated from the real thing. If it fits, the setup guide leads through installation and operation. We are happy to answer general questions; data and operation remain the responsibility of each fire brigade."
+            "text": "With the demo, without an account – pick a role and go. Then try it on an exercise: exercise control plays it in. If it fits, the setup guide leads through installation and operation. We are happy to answer general questions; data and operation remain the responsibility of each fire brigade."
           }
         }
       ]
@@ -491,22 +483,22 @@
       <h2 class="sr-only">Three layers of redundancy.</h2>
       <p class="eyebrow">The benchmark</p>
       <blockquote>«When the network is gone, <em>paper</em> is in charge»</blockquote>
-      <p class="expl">A board that goes black in a power cut is not a command tool. So redundancy is built in at several levels – <strong>every level works without the one above it</strong>.</p>
+      <p class="expl">A board that goes black in a power cut is not a command tool. So redundancy is built in – <strong>every level works without the one above it</strong>.</p>
       <div class="stages">
         <div class="stage">
           <p class="stage-n">Level 1</p>
-          <h3>Several devices, always in sync</h3>
-          <p>Tablets, projector displays and phones all hang live off the same board. If one device fails or freezes, another carries on – there is nothing to rescue and nothing to catch up on.</p>
+          <h3>Several devices, one state</h3>
+          <p>Tablet, projector and phone all hang live off the same board. If one fails, another carries on – nothing to catch up on.</p>
         </div>
         <div class="stage">
           <p class="stage-n">Level 2</p>
-          <h3>A standby box at the station</h3>
-          <p>A mini PC at the station mirrors the board continuously. If the internet goes down, it takes over: the board keeps running on the local network, with the map from your own tile server and the printer on the LAN. Once the network is back, what was run there is synced again.</p>
+          <h3>KP Rück Offline at the station</h3>
+          <p>A mini PC mirrors the board continuously. If the internet goes down, you take the event over there and keep running it on the local network, with your own map. Afterwards it is synced back.</p>
         </div>
         <div class="stage">
           <p class="stage-n">Level 3</p>
           <h3>Paper is in charge</h3>
-          <p>The state of the board goes to the thermal printer every few minutes, the situation sheet at the push of a button. If everything fails, the last sheet becomes the board. On restart, <strong>one</strong> person transfers what was done by hand back into the app.</p>
+          <p>The state of the board goes to the thermal printer every few minutes. If everything fails, the last sheet becomes the board.</p>
         </div>
       </div>
     </div>
@@ -517,11 +509,11 @@
       <div class="chap-txt">
         <p class="chap-was">Magnetic board on the wall</p>
         <h2>One board on every device.</h2>
-        <p>Columns are incident phases: cards move from left to right by drag and drop. The projector in the command post, the tablet on the table and the quartermaster’s phone all show the same state – without anybody pressing «refresh».</p>
+        <p>Columns are incident phases, cards move by drag and drop. Projector, tablet and phone all show the same state – without anybody pressing «refresh».</p>
         <ul class="checks">
           <li>Assign personnel, vehicles and equipment – KP Rück warns about double assignments</li>
-          <li>Whoever arrives checks themselves in with a QR code; duty times and breaks are tracked</li>
-          <li>Assign by typing: «14 tlf meier» in the command palette</li>
+          <li>Whoever arrives checks themselves in with a QR code</li>
+          <li>Incident report as a PDF – the log writes itself as you go</li>
         </ul>
       </div>
       <div class="chap-img">
@@ -549,11 +541,11 @@
       <div class="chap-txt">
         <p class="chap-was">Telephone notes on slips of paper</p>
         <h2>Reports attached to the incident.</h2>
-        <p>Through the reporting form, by telephone, or over the open interface from the dispatch system (Divera or FireHub, for example). The duty officer takes one over with a click – the report becomes an incident on the board.</p>
+        <p>Through the reporting form, by telephone, or over the open interface from the dispatch system. The command post takes it over with a click – the report becomes an incident on the board.</p>
         <ul class="checks">
-          <li>Reporting form by link or QR for telephone callers and walk-ins, without an account</li>
-          <li>If someone reports the same incident site a second time, the board asks</li>
-          <li>Open interface – any dispatch system can open incidents</li>
+          <li>Reporting form by link or QR – without an account</li>
+          <li>Reported twice? Merge it – «Split» undoes it</li>
+          <li>Divera, FireHub or any system over the open interface</li>
         </ul>
       </div>
       <div class="chap-img">
@@ -604,11 +596,11 @@
       <div class="chap-txt">
         <p class="chap-was">WhatsApp group and radio message</p>
         <h2>The team reports from its phone.</h2>
-        <p>Every team sees its own incident sites: arrived, pickup, incident finished – without the radio. The recon team fills in its form with photos on its own phone; the report hangs on the right incident instead of getting lost in a group chat.</p>
+        <p>Every team sees its incident sites and reports arrival, pickup and the end of the job. The recon team sends its report with photos – to the right incident instead of the group chat.</p>
         <ul class="checks">
-          <li>Field view without an account, by link and code</li>
+          <li>Without an account, by link and code</li>
+          <li>Assignments: several incident sites as one route – KP Rück writes the radio message too</li>
           <li>Requests – equipment, reinforcements, pickup – stay open until the command post has handled them</li>
-          <li>Assignments: several incident sites as one route, the order optimised by distance</li>
         </ul>
       </div>
       <div class="chap-img">
@@ -625,31 +617,31 @@
     </section>
     <section class="wrap chap">
       <div class="chap-txt">
-        <p class="chap-was">Report the weekend after</p>
-        <h2>The incident report writes itself along the way.</h2>
-        <p>The incident log and the response times build up as you go and turn into a PDF. Corrections are made with new entries, not with an eraser – so the night stays on the record.</p>
+        <p class="chap-was">The exercise director’s inject cards</p>
+        <h2>Train on the real board.</h2>
+        <p>Exercise control plays the exercise in: alarms, disruptions and the teams’ reports. So the command post can train in one evening, even with nobody in the field – cleanly separated from the real thing.</p>
         <ul class="checks">
-          <li>The log records status changes, assignments and messages by itself</li>
-          <li>Incident report as a PDF with the response times</li>
-          <li>Outstanding-items list: open reports, pickups and equipment still at the scene</li>
+          <li>Field autopilot: sends recon, journeys, «finished» and reports on its own</li>
+          <li>Exercise pace: Calm, Normal or Storm</li>
+          <li>«Inject a disruption» – on one incident or at random</li>
         </ul>
       </div>
       <div class="chap-img">
         <div class="dev dev-desk wide-only">
-          <button class="shot-zoom" type="button" aria-label="Enlarge: Log: status changes, assignments and entries with the time">
+          <button class="shot-zoom" type="button" aria-label="Enlarge: Exercise control: field autopilot, exercise pace, the next step due and «Inject a disruption»">
             <picture>
-              <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="../shots/dark/desktop/verlauf.webp">
+              <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="../shots/dark/desktop/regie.webp">
               <script>document.currentScript.previousElementSibling.media = document.documentElement.dataset.theme === 'dark' ? 'all' : 'not all';</script>
-              <img src="../shots/desktop/verlauf.webp" alt="Log: status changes, assignments and entries with the time" width="1500" height="937" loading="lazy" decoding="async">
+              <img src="../shots/desktop/regie.webp" alt="Exercise control: field autopilot, exercise pace, the next step due and «Inject a disruption»" width="1500" height="937" loading="lazy" decoding="async">
             </picture>
           </button>
         </div>
         <div class="dev dev-ph narrow-only">
-          <button class="shot-zoom" type="button" aria-label="Enlarge: Log: status changes, assignments and entries with the time">
+          <button class="shot-zoom" type="button" aria-label="Enlarge: Exercise control: field autopilot, exercise pace, the next step due and «Inject a disruption»">
             <picture>
-              <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="../shots/dark/phone/verlauf.webp">
+              <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="../shots/dark/phone/regie.webp">
               <script>document.currentScript.previousElementSibling.media = document.documentElement.dataset.theme === 'dark' ? 'all' : 'not all';</script>
-              <img src="../shots/phone/verlauf.webp" alt="Log: status changes, assignments and entries with the time" width="780" height="1754" loading="lazy" decoding="async">
+              <img src="../shots/phone/regie.webp" alt="Exercise control: field autopilot, exercise pace, the next step due and «Inject a disruption»" width="780" height="1754" loading="lazy" decoding="async">
             </picture>
           </button>
         </div>
@@ -661,7 +653,7 @@
     <div class="sec-head">
       <p class="eyebrow">Running it</p>
       <h2>Your data stays with you.</h2>
-      <p>KP Rück is open source and runs on a machine in your own station or in your own cloud. Incidents, crews, vehicles and equipment stay under your control. No licence fees, no vendor lock-in.</p>
+      <p>KP Rück is open source and runs on a machine in your own station or in your own cloud. No licence fees, no vendor lock-in – the data stays under your control.</p>
     </div>
     <div class="own own-3">
       <div class="own-card">
@@ -679,7 +671,7 @@
       <div class="own-card">
         <p class="way-tag">Nobody looks after a box</p>
         <h3>Hosted</h3>
-        <p>With a hosting provider of your choice. A standby box at the station can cover a network outage.</p>
+        <p>With a hosting provider of your choice. KP Rück Offline, a standby box at the station, covers a network outage.</p>
         <p class="own-link"><a href="https://github.com/feuerwehr-oberwil/kp-rueck/blob/main/docs/RAILWAY.md" target="_blank" rel="noopener">Read the hosting guide →</a></p>
       </div>
     </div>
@@ -737,7 +729,7 @@
           </ul>
         </details>
         <details>
-          <summary><span>Afterwards &amp; operations<span class="peek">Report as PDF · log · figures · administration · thermal printing · training</span></span></summary>
+          <summary><span>Afterwards &amp; operations<span class="peek">Report as PDF · log · figures · administration · thermal printing · exercise control</span></span></summary>
           <ul class="flist">
             <li><strong>Incident report as a PDF</strong> with the incident log and the response times – it builds up during the incident and is already largely prepared when the crews return</li>
             <li>Incident log on the board: records status changes, assignments and messages by itself, your own entries with the E key – added to, never overwritten</li>
@@ -747,7 +739,7 @@
             <li>Import and export as Excel</li>
             <li>Thermal printing at the station through your own print agent <span class="opt">optional</span></li>
             <li>Roles: edit or read along only, dark interface for the darkened command post</li>
-            <li>Exercise mode with a generator and simulated journeys, cleanly separated from the real thing</li>
+            <li><strong>Exercise control</strong>: field autopilot, exercise pace and «Inject a disruption» – cleanly separated from the real thing</li>
           </ul>
         </details>
       </div>
@@ -794,10 +786,6 @@
           <p>No. KP Rück runs entirely on its own – with its own database, its own login and its own updates. It comes into its own alongside <a href="https://kp-front.ch/en/">KP Front</a>, the application for the front line at the incident: both take the same alarms from the dispatch system, read the same roster and classify alarms by the same keyword list, optionally with the same Divera access. Front and rear thus work from the same source data, without maintaining the alarm integration and the crew twice.</p>
         </details>
         <details>
-          <summary><span>What is the local station printer for in KP Rück?</span></summary>
-          <p>The station printer puts what matters on paper, right at the station or in the command post. KP Rück prints assignment slips for teams and drivers automatically if you wish, as soon as an incident is dispatched for the first time, or by hand at any time; the situation overview with incidents, vehicle status and crews, and the pickup list of equipment still on site, at the push of a button. As a fallback, the board can also be printed at regular intervals. What you connect is an ordinary 80 mm thermal printer (ESC/POS) on the local network – it works for any fire brigade, not just in Switzerland.</p>
-        </details>
-        <details>
           <summary><span>Can we adapt it to how we work?</span></summary>
           <p>Yes. Every brigade has its own administration area: incident types, priorities, crew, fleet and equipment lists are all configurable there, and import and export run through Excel. And because the whole code is on <a href="https://github.com/feuerwehr-oberwil/kp-rueck" target="_blank" rel="noopener">GitHub <svg class="ico" style="width:13px;height:13px;vertical-align:-2px" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg></a>, everything else can be built – by you or to order.</p>
         </details>
@@ -807,7 +795,7 @@
         </details>
         <details>
           <summary><span>How do we start?</span></summary>
-          <p>With the <a href="https://kp-rueck.ch/en/demo/" target="_blank" rel="noopener">demo</a>, without an account – pick a role and go. Then try it on an exercise; exercise mode is cleanly separated from the real thing. If it fits, the <a href="https://github.com/feuerwehr-oberwil/kp-rueck/blob/main/docs/SETUP.md" target="_blank" rel="noopener">setup guide</a> leads through installation and operation. We are happy to answer general questions; data and operation remain the responsibility of each fire brigade.</p>
+          <p>With the <a href="https://kp-rueck.ch/en/demo/" target="_blank" rel="noopener">demo</a>, without an account – pick a role and go. Then try it on an exercise: exercise control plays it in. If it fits, the <a href="https://github.com/feuerwehr-oberwil/kp-rueck/blob/main/docs/SETUP.md" target="_blank" rel="noopener">setup guide</a> leads through installation and operation. We are happy to answer general questions; data and operation remain the responsibility of each fire brigade.</p>
         </details>
       </div>
     </div>

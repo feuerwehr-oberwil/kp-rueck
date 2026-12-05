@@ -77,10 +77,12 @@ if (docsOnly && (siteOnly || requestedTheme === 'dark')) throw new Error('--docs
 const scale = Number(arg('scale') || 1)
 if (arg('device') && !['desktop', 'phone'].includes(arg('device'))) throw new Error('--device must be desktop or phone')
 
-/** Demo and runtime chrome that has no business in a marketing picture. */
+/** Demo and runtime chrome that has no business in a marketing picture: the ribbon, the toasts
+ *  and their «Alle schliessen» pill (`data-toast-layer`, frontend/lib/toast-layer.ts). */
 const HIDE_CSS = `
   [data-demo-ribbon],
-  [data-sonner-toaster] { display: none !important; }
+  [data-sonner-toaster],
+  [data-toast-layer] { display: none !important; }
 `
 
 /** Fetches a tokenised share link through the signed-in session's API – the same endpoints the
@@ -126,7 +128,14 @@ const zoomMap = async (page, { x, y }) => {
   await page.waitForTimeout(2500)
 }
 
-/** One shot = a route, the devices it is taken on, optionally a `prep` per device.
+/** The training page loads its Übungslage after the first paint: wait for the controls. They
+ *  show only while an Übung is the selected Ereignis – the demo opens one per visit. Elsewhere
+ *  (a fresh browser context selects nothing) the shot is skipped: the prep returns `false`. */
+const waitForRegie = (page) =>
+  page.getByText('Feld-Autopilot').first().waitFor({ timeout: 30000 }).then(() => true, () => false)
+
+/** One shot = a route, the devices it is taken on, optionally a `prep` per device (a prep that
+ *  returns `false` skips the shot with a warning).
  *  `hero` marks the picture the page shows first (desktop): it also gets the small version and
  *  the link-preview JPEG. */
 const shots = [
@@ -163,6 +172,15 @@ const shots = [
         await page.waitForTimeout(2000)
       },
     },
+  },
+  {
+    // The Übungs-Steuerung of the demo's own Übungslage: Feld-Autopilot, Übungstempo, the next
+    // step and «Störung einspielen». The phone shows the same page.
+    name: 'regie',
+    path: '/training',
+    settle: 2500,
+    devices: ['desktop', 'phone'],
+    prep: { desktop: waitForRegie, phone: waitForRegie },
   },
   {
     name: 'meldung',
@@ -256,10 +274,11 @@ const planFor = (device) =>
   shots.filter((s) => s.devices.includes(device) && (!only || only.includes(s.name)))
     .filter((s) => !docsOnly || (device === 'desktop' && s.docs))
 
+/** One device pass in one theme. Returns how many shots it took (skipped ones do not count). */
 const capture = async (browser, device, theme) => {
   const d = DEVICES[device]
   const mine = planFor(device)
-  if (!mine.length) return
+  if (!mine.length) return 0
   const dir = theme === 'dark' ? join(SHOTS, 'dark') : SHOTS
   mkdirSync(join(dir, device), { recursive: true })
   const ctx = await browser.newContext({
@@ -272,10 +291,11 @@ const capture = async (browser, device, theme) => {
     colorScheme: theme,
     reducedMotion: 'reduce',
   })
-  // The app palette and the welcome dialog, before React starts.
+  // The app palette and the welcome dialog, before React starts. The welcome's key is
+  // DEMO_WELCOME_KEY in frontend/components/demo-banner.tsx.
   await ctx.addInitScript((theme) => {
     try {
-      localStorage.setItem('kp-rueck.demo-welcome.v1', '1')
+      localStorage.setItem('kp-rueck.demo-welcome.v2', '1')
       localStorage.setItem('theme', theme)
     } catch { /* private mode */ }
   }, theme)
@@ -288,16 +308,21 @@ const capture = async (browser, device, theme) => {
   await login(page)
   await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 45000 })
 
+  let taken = 0
   for (const shot of mine) {
     await page.goto(base + shot.path, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
     await page.waitForTimeout(shot.settle)
-    await shot.prep?.[device]?.(page)
+    if ((await shot.prep?.[device]?.(page)) === false) {
+      console.warn(`  ! ${shot.name}: skipped – its page is not there on this instance`)
+      continue
+    }
     // Only now: a prep may navigate away, and the style tag would go with the old page.
     await page.addStyleTag({ content: HIDE_CSS })
     await page.waitForTimeout(250)
     // Always from the lossless PNG: scaling and the one lossy step happen together.
     const png = await page.screenshot({ type: 'png' })
+    taken++
     // The status-bar gap takes the page's background, not whatever band the app draws first.
     const pad = d.pad && { ...d.pad, color: await page.evaluate(() => getComputedStyle(document.body).backgroundColor) }
     if (!docsOnly) {
@@ -317,6 +342,7 @@ const capture = async (browser, device, theme) => {
     }
   }
   await ctx.close()
+  return taken
 }
 
 const run = async () => {
@@ -328,11 +354,13 @@ const run = async () => {
   const devices = arg('device') ? [arg('device')] : Object.keys(DEVICES)
   if (!devices.some((d) => planFor(d).length)) throw new Error('These flags select no shot – nothing to capture')
   const browser = await chromium.launch()
+  let taken = 0
   try {
-    for (const theme of themes) for (const device of devices) await capture(browser, device, theme)
+    for (const theme of themes) for (const device of devices) taken += await capture(browser, device, theme)
   } finally {
     await browser.close()
   }
+  if (!taken) throw new Error('No screenshot captured – every selected shot was skipped')
   console.log('Screenshots captured. Rebuild with: node site/build.mjs')
 }
 

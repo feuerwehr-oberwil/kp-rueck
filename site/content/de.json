@@ -85,22 +85,22 @@
     "h2": "Dreifache Redundanz.",
     "eyebrow": "Der Massstab",
     "quote": "«Wenn das Netz weg ist, führt <em>Papier</em>»",
-    "expl": "Ein Board, das bei Stromausfall schwarz wird, ist keine\n        Führungsunterlage. Darum ist eine mehrstufige Redundanz eingebaut – <strong>jede Stufe\n        funktioniert ohne die darüber</strong>.",
+    "expl": "Ein Board, das bei Stromausfall schwarz wird, ist keine Führungsunterlage. Darum ist die Redundanz eingebaut – <strong>jede Stufe funktioniert ohne die darüber</strong>.",
     "stages": [
       {
         "n": "Stufe 1",
-        "h3": "Mehrere Geräte auf demselben Stand",
-        "p": "Tablets, Beamer-Anzeigen und Handys hängen live am gleichen Board. Fällt ein Gerät\n            aus oder friert ein, macht ein anderes weiter – es gibt nichts zu retten und nichts\n            nachzutragen."
+        "h3": "Mehrere Geräte, ein Stand",
+        "p": "Tablet, Beamer und Handy hängen live am selben Board. Fällt eines aus, macht ein anderes weiter – nichts nachzutragen."
       },
       {
         "n": "Stufe 2",
-        "h3": "Eine Standby-Box im Magazin",
-        "p": "Ein Mini-PC im Magazin spiegelt das Board laufend mit. Fällt das Internet aus, übernimmt er: Das Board läuft im lokalen Netz weiter, mit Karte aus dem eigenen Kartenserver und dem Drucker im LAN. Ist das Netz zurück, wird das dort Geführte wieder abgeglichen."
+        "h3": "KP Rück Offline im Magazin",
+        "p": "Ein Mini-PC spiegelt das Board laufend mit. Fällt das Internet aus, übernehmt ihr das Ereignis dort und führt im lokalen Netz weiter, mit eigener Karte. Danach wird abgeglichen."
       },
       {
         "n": "Stufe 3",
         "h3": "Papier führt",
-        "p": "Der Boardstand geht alle paar Minuten auf den Thermodrucker, das Lageblatt auf\n            Knopfdruck. Fällt alles aus, wird das letzte Blatt zum Board. Beim Wiederanlauf\n            überträgt <strong>eine</strong> Person das manuell Gemachte in die App."
+        "p": "Der Boardstand geht alle paar Minuten auf den Thermodrucker. Fällt alles aus, wird das letzte Blatt zum Board."
       }
     ]
   },
@@ -109,11 +109,11 @@
       {
         "was": "Magnettafel an der Wand",
         "h2": "Ein Board auf jedem Gerät.",
-        "p": "Spalten sind Einsatzphasen: Karten wandern per Drag-and-Drop von links nach rechts. Der Beamer im KP, das Tablet am Tisch und das Handy des Fouriers zeigen denselben Stand – ohne dass jemand «aktualisieren» drückt.",
+        "p": "Spalten sind Einsatzphasen, Karten wandern per Drag-and-Drop. Beamer, Tablet und Handy zeigen denselben Stand – ohne dass jemand «aktualisieren» drückt.",
         "li": [
           "Personal, Fahrzeuge und Material zuweisen – KP Rück warnt bei Doppelbelegungen",
-          "Wer eintrifft, meldet sich per QR-Code selbst an; Dienstzeiten und Pausen laufen mit",
-          "Zuweisen per Tastatur: «14 tlf meier» in der Befehlspalette"
+          "Wer eintrifft, checkt per QR-Code selbst ein",
+          "Einsatzrapport als PDF – der Verlauf schreibt mit"
         ],
         "img": {
           "desktop": "board.webp",
@@ -124,11 +124,11 @@
       {
         "was": "Telefonnotizen auf Zetteln",
         "h2": "Meldungen, die am Einsatz hängen.",
-        "p": "Über das Meldeformular, per Telefon oder über die offene Schnittstelle aus dem Alarmierungssystem (z.&nbsp;B. Divera oder FireHub). Der AdFU übernimmt mit einem Klick – aus der Meldung wird ein Einsatz auf dem Board.",
+        "p": "Per Meldeformular, Telefon oder offene Schnittstelle aus dem Alarmierungssystem. Der KP übernimmt mit einem Klick – aus der Meldung wird ein Einsatz auf dem Board.",
         "li": [
-          "Meldeformular per Link oder QR für Telefon und Laufkundschaft, ohne Konto",
-          "Meldet jemand denselben Schadenplatz ein zweites Mal, fragt das Board nach",
-          "Offene Schnittstelle – jedes Dispositionssystem kann Einsätze eröffnen"
+          "Meldeformular per Link oder QR – ohne Konto",
+          "Zweimal gemeldet? Zusammenführen, «Trennen» macht es rückgängig",
+          "Divera, FireHub oder jedes System über die offene Schnittstelle"
         ],
         "img": {
           "phone": "meldung.webp"
@@ -153,11 +153,11 @@
       {
         "was": "WhatsApp-Gruppe und Funkspruch",
         "h2": "Der Trupp meldet vom Handy.",
-        "p": "Jeder Trupp sieht seine eigenen Schadenplätze: angekommen, Abholung, Einsatz beendet – ohne Funk. Die Reko füllt ihr Formular mit Fotos am eigenen Handy aus; die Meldung hängt am richtigen Einsatz, statt im Gruppenchat unterzugehen.",
+        "p": "Jeder Trupp sieht seine Schadenplätze und meldet Ankunft, Abholung und Einsatzende. Die Reko schickt ihren Bericht mit Fotos – an den richtigen Einsatz statt in den Gruppenchat.",
         "li": [
-          "Feld-Ansicht ohne Konto, per Link und Code",
-          "Anfragen – Material, Verstärkung, Abholung – bleiben offen, bis der KP sie erledigt hat",
-          "Aufträge: mehrere Schadenplätze als eine Route, Reihenfolge nach Distanz optimiert"
+          "Ohne Konto, per Link und Code",
+          "Aufträge: mehrere Schadenplätze als eine Route – die Funkdurchsage schreibt KP Rück gleich mit",
+          "Anfragen – Material, Verstärkung, Abholung – bleiben offen, bis der KP sie erledigt"
         ],
         "img": {
           "phone": "feld.webp"
@@ -165,26 +165,26 @@
         "alt": "Feld-Ansicht: der eigene Schadenplatz mit Meldung, Mannschaft und «Angekommen melden»"
       },
       {
-        "was": "Bericht am Wochenende danach",
-        "h2": "Der Einsatzrapport schreibt sich mit.",
-        "p": "Einsatztagebuch und Reaktionszeiten entstehen nebenbei und werden zum PDF.\n            Korrigiert wird mit neuen Einträgen, nicht mit dem Radiergummi – so bleibt die\n            Nacht belegbar.",
+        "was": "Einspielzettel der Übungsleitung",
+        "h2": "Üben am echten Board.",
+        "p": "Die Regie spielt die Übung ein: Alarme, Störungen und die Meldungen der Trupps. So übt der KP an einem Abend, auch ohne Leute im Feld – sauber getrennt vom Ernstfall.",
         "li": [
-          "Der Verlauf schreibt Statuswechsel, Zuweisungen und Meldungen selbst mit",
-          "Einsatzrapport als PDF mit Reaktionszeiten",
-          "Restliste: offene Rapporte, Abholungen und Material am Schadenplatz"
+          "Feld-Autopilot: meldet Reko, Fahrten, «beendet» und Rapporte von selbst",
+          "Übungstempo Ruhig, Normal oder Sturm",
+          "«Störung einspielen» – gezielt auf einen Einsatz oder zufällig"
         ],
         "img": {
-          "desktop": "verlauf.webp",
-          "phone": "verlauf.webp"
+          "desktop": "regie.webp",
+          "phone": "regie.webp"
         },
-        "alt": "Verlauf: Statuswechsel, Zuweisungen und Einträge mit Uhrzeit"
+        "alt": "Übungs-Steuerung: Feld-Autopilot, Übungstempo, der nächste fällige Schritt und «Störung einspielen»"
       }
     ]
   },
   "run": {
     "eyebrow": "Betrieb",
     "h2": "Eure Daten bleiben bei euch.",
-    "lede": "KP Rück ist Open Source und läuft im eigenen Magazin oder in eurer eigenen Cloud. Einsätze, Personal, Fahrzeuge und Material bleiben unter eurer Kontrolle. Keine Lizenzkosten, keine Herstellerbindung.",
+    "lede": "KP Rück ist Open Source und läuft im eigenen Magazin oder in eurer eigenen Cloud. Keine Lizenzkosten, keine Herstellerbindung – die Daten bleiben unter eurer Kontrolle.",
     "ways": [
       {
         "h3": "Doppelklick",
@@ -201,7 +201,7 @@
       {
         "h3": "Gehostet",
         "tag": "Niemand betreut eine Kiste",
-        "p": "Bei einem Hosting-Anbieter eurer Wahl. Eine Standby-Box im Magazin kann den Ausfall des Netzes abfangen.",
+        "p": "Bei einem Hosting-Anbieter eurer Wahl. KP Rück Offline, eine Standby-Box im Magazin, fängt den Ausfall des Netzes ab.",
         "guide": "Zur Hosting-Anleitung"
       }
     ],
@@ -259,7 +259,7 @@
       },
       {
         "h3": "Nachher &amp; Betrieb",
-        "peek": "Rapport als PDF · Verlauf · Kennzahlen · Verwaltung · Thermodruck · Übung",
+        "peek": "Rapport als PDF · Verlauf · Kennzahlen · Verwaltung · Thermodruck · Regie",
         "items": [
           "<strong>Einsatzrapport als PDF</strong> mit Einsatztagebuch und Reaktionszeiten – entsteht während des Einsatzes und ist beim Einrücken bereits weitgehend vorbereitet",
           "Verlauf am Board: schreibt Statuswechsel, Zuteilungen und Meldungen selbst mit, eigene Einträge mit der Taste E – ergänzt, nie überschrieben",
@@ -269,7 +269,7 @@
           "Import und Export als Excel",
           "Thermodruck im Magazin über einen eigenen Druck-Agenten <span class=\"opt\">optional</span>",
           "Rollen: bearbeiten oder nur mitlesen, dunkle Oberfläche fürs abgedunkelte KP",
-          "Übungsmodus mit Generator und simulierten Fahrten, sauber vom Ernstfall getrennt"
+          "<strong>Regie</strong> für Übungen: Feld-Autopilot, Übungstempo und «Störung einspielen» – sauber vom Ernstfall getrennt"
         ]
       }
     ]
@@ -316,10 +316,6 @@
         "a": "Nein. KP Rück läuft vollständig eigenständig – mit eigener Datenbank, eigenem Login und eigenen Updates. Sein volles Potenzial entfaltet es im Zusammenspiel mit <a href=\"https://kp-front.ch/\">KP Front</a>, der Anwendung für die Front am Einsatzort: Beide nehmen dieselben Alarme aus dem Dispositionssystem entgegen, lesen dieselbe Mannschaftsliste und stufen Alarme nach derselben Stichwortliste ein, auf Wunsch mit demselben Divera-Zugang. So arbeiten Front und Rück mit denselben Ausgangsdaten, ohne dass Alarmanbindung und Mannschaft doppelt gepflegt werden müssen."
       },
       {
-        "q": "Welchen Zweck erfüllt der lokale Stationsdrucker in KP Rück?",
-        "a": "Der Stationsdrucker bringt das Wichtigste direkt im Magazin oder im Kommandoposten aufs Papier. Einsatzzettel für Trupps und Fahrer druckt KP Rück auf Wunsch automatisch, sobald ein Einsatz zum ersten Mal ausrückt, oder jederzeit von Hand; die Lageübersicht mit Einsätzen, Fahrzeugstatus und Personal sowie die Abholliste mit dem Material, das noch auf Schadenplätzen liegt, auf Knopfdruck. Als Rückfallebene kann der Boardstand zudem regelmässig gedruckt werden. Angebunden wird ein handelsüblicher 80-mm-Thermodrucker (ESC/POS) im lokalen Netz – das funktioniert bei jeder Feuerwehr, nicht nur in der Schweiz."
-      },
-      {
         "q": "Können wir es an unsere Abläufe anpassen?",
         "a": "Ja. Jede Feuerwehr hat ihren eigenen Verwaltungsbereich: Einsatzarten, Prioritäten,\n          Mannschaft, Fuhrpark und Materiallisten sind dort frei einstellbar, Import und Export\n          laufen über Excel. Und weil der ganze Code auf\n          <a href=\"https://github.com/feuerwehr-oberwil/kp-rueck\" target=\"_blank\" rel=\"noopener\">GitHub <svg class=\"ico\" style=\"width:13px;height:13px;vertical-align:-2px\"><use href=\"#i-gh\"/></svg></a>\n          steht, lässt sich alles Übrige bauen – selbst oder in Auftrag."
       },
@@ -329,7 +325,7 @@
       },
       {
         "q": "Wie fangen wir an?",
-        "a": "Mit der <a href=\"https://kp-rueck.ch/demo/\" target=\"_blank\" rel=\"noopener\">Demo</a>,\n          ohne Konto – Rolle wählen und loslegen. Danach an einer Übung ausprobieren; der\n          Übungsmodus ist sauber vom Ernstfall getrennt. Wenn es passt, führt die\n          <a href=\"https://github.com/feuerwehr-oberwil/kp-rueck/blob/main/docs/SETUP.md\" target=\"_blank\" rel=\"noopener\">Einrichtungsanleitung</a> durch Installation und Betrieb. Allgemeine\n          Fragen beantworten wir gerne; Daten und Betrieb bleiben in der Verantwortung der\n          jeweiligen Feuerwehr."
+        "a": "Mit der <a href=\"https://kp-rueck.ch/demo/\" target=\"_blank\" rel=\"noopener\">Demo</a>, ohne Konto – Rolle wählen und loslegen. Danach an einer Übung ausprobieren: die Regie spielt sie ein. Wenn es passt, führt die <a href=\"https://github.com/feuerwehr-oberwil/kp-rueck/blob/main/docs/SETUP.md\" target=\"_blank\" rel=\"noopener\">Einrichtungsanleitung</a> durch Installation und Betrieb. Allgemeine Fragen beantworten wir gerne; Daten und Betrieb bleiben in der Verantwortung der jeweiligen Feuerwehr."
       }
     ]
   },
