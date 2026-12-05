@@ -109,7 +109,7 @@
         "li": [
           "Assign personnel, vehicles and equipment – KP Rück warns about double assignments",
           "Whoever arrives checks themselves in with a QR code",
-          "Situation map with every incident, vehicles optionally by GPS"
+          "Incident report as a PDF – the log writes itself as you go"
         ],
         "alt": "The incident board: incidents with priority, running time, crew and vehicles"
       },
@@ -125,15 +125,15 @@
         "alt": "Reporting form on the phone: location, report and caller details"
       },
       {
-        "was": "Report the weekend after",
-        "h2": "The report writes itself along the way.",
-        "p": "The log records status changes, assignments and messages by itself. That becomes the incident report as a PDF – almost done by the time you are back at the station.",
+        "was": "Pins on the town map",
+        "h2": "Who is where.",
+        "p": "Every incident on one map, with the vehicles optionally by GPS position. When a vehicle reaches the scene, the board proposes the status change itself.",
         "li": [
-          "Corrections are made with new entries, not with an eraser",
-          "Incident report as a PDF with the response times",
-          "Outstanding-items list: open reports, pickups and equipment still at the scene"
+          "Every incident by priority and status on one map",
+          "Assignments as a line – which vehicle belongs to which incident",
+          "Precipitation radar and official warnings (MeteoSwiss, Alertswiss)"
         ],
-        "alt": "Log: status changes, assignments and entries with the time"
+        "alt": "Situation map: incidents by priority, with the vehicles and their assignments"
       },
       {
         "was": "WhatsApp group and radio message",

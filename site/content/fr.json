@@ -110,7 +110,7 @@
         "li": [
           "Attribuer personnel, véhicules et matériel – KP Rück avertit en cas de double affectation",
           "Qui arrive s’enregistre lui-même par code QR",
-          "Carte de situation avec toutes les interventions, véhicules par GPS en option"
+          "Rapport d’intervention en PDF – le journal s’écrit en cours de route"
         ],
         "alt": "Le tableau d’intervention : interventions avec priorité, durée, équipe et véhicules"
       },
@@ -126,15 +126,15 @@
         "alt": "Formulaire d’annonce sur le téléphone : lieu, annonce et coordonnées de l’appelant"
       },
       {
-        "was": "Rapport le week-end suivant",
-        "h2": "Le rapport s’écrit tout seul.",
-        "p": "Le journal consigne lui-même changements de statut, affectations et annonces. Il en sort le rapport d’intervention en PDF – presque prêt au retour à la caserne.",
+        "was": "Épingles sur le plan de la commune",
+        "h2": "Qui est où.",
+        "p": "Toutes les interventions sur une carte, et les véhicules avec leur position GPS en option. Dès qu’un véhicule arrive sur les lieux, le tableau propose lui-même le changement de statut.",
         "li": [
-          "On corrige par de nouvelles entrées, pas à la gomme",
-          "Rapport d’intervention en PDF avec les temps de réaction",
-          "Liste des éléments en suspens : rapports ouverts, récupérations et matériel sur les lieux"
+          "Toutes les interventions par priorité et par statut sur une carte",
+          "Les affectations comme une ligne – quel véhicule est affecté à quelle intervention",
+          "Radar des précipitations et alertes officielles (MétéoSuisse, Alertswiss)"
         ],
-        "alt": "Journal : changements de statut, affectations et entrées avec l’heure"
+        "alt": "Carte de situation : interventions par priorité, avec les véhicules et leurs affectations"
       },
       {
         "was": "Groupe WhatsApp et message radio",

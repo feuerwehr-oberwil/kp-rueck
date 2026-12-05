@@ -113,7 +113,7 @@
         "li": [
           "Personal, Fahrzeuge und Material zuweisen – KP Rück warnt bei Doppelbelegungen",
           "Wer eintrifft, checkt per QR-Code selbst ein",
-          "Lagekarte mit allen Einsätzen, Fahrzeuge optional per GPS"
+          "Einsatzrapport als PDF – der Verlauf schreibt mit"
         ],
         "img": {
           "desktop": "board.webp",
@@ -136,19 +136,19 @@
         "alt": "Meldeformular auf dem Handy: Einsatzort, Meldung und Angaben zum Melder"
       },
       {
-        "was": "Bericht am Wochenende danach",
-        "h2": "Der Rapport schreibt sich mit.",
-        "p": "Der Verlauf hält Statuswechsel, Zuweisungen und Meldungen selbst fest. Daraus wird der Einsatzrapport als PDF – beim Einrücken fast fertig.",
+        "was": "Stecknadeln auf dem Ortsplan",
+        "h2": "Wer ist wo.",
+        "p": "Alle Einsätze auf einer Karte, dazu die Fahrzeuge optional mit GPS-Position. Trifft ein\n            Fahrzeug am Einsatzort ein, schlägt das Board den Statuswechsel gleich selbst vor.",
         "li": [
-          "Korrigiert wird mit neuen Einträgen, nicht mit dem Radiergummi",
-          "Einsatzrapport als PDF mit Reaktionszeiten",
-          "Restliste: offene Rapporte, Abholungen und Material am Schadenplatz"
+          "Alle Einsätze nach Priorität und Status auf einer Karte",
+          "Zuweisungen als Linie – welches Fahrzeug gehört zu welchem Einsatz",
+          "Niederschlagsradar und amtliche Warnungen (MeteoSchweiz, Alertswiss)"
         ],
         "img": {
-          "desktop": "verlauf.webp",
-          "phone": "verlauf.webp"
+          "desktop": "karte.webp",
+          "phone": "karte.webp"
         },
-        "alt": "Verlauf: Statuswechsel, Zuweisungen und Einträge mit Uhrzeit"
+        "alt": "Lagekarte: Einsätze nach Priorität, dazu die Fahrzeuge und ihre Zuweisungen"
       },
       {
         "was": "WhatsApp-Gruppe und Funkspruch",

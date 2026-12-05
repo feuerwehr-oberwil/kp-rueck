@@ -110,7 +110,7 @@
         "li": [
           "Attribuir persunal, vehichels e material – KP Rück avertescha tar attribuziuns dublas",
           "Tgi che arriva sa registrescha sez cun in code QR",
-          "Charta da situaziun cun tut las acziuns, vehichels tras GPS sco opziun"
+          "Rapport d’acziun sco PDF – il diari registrescha tut durant l’acziun"
         ],
         "alt": "La tavla d’acziun: acziuns cun prioritad, durada, persunal e vehichels"
       },
@@ -126,15 +126,15 @@
         "alt": "Formular d’annunzia sin il telefonin: lieu, annunzia e datas da la persuna che annunzia"
       },
       {
-        "was": "Rapport il weekend suenter",
-        "h2": "Il rapport sa scriva durant l’acziun.",
-        "p": "Il diari registrescha sez midadas da status, attribuziuns ed annunzias. Ord quai resulta il rapport d’acziun sco PDF – quasi fini cur che vus returnais en il magazin.",
+        "was": "Guglias sin il plan dal vitg",
+        "h2": "Tgi è nua.",
+        "p": "Tut las acziuns sin ina charta, cun posiziuns GPS dals vehichels sco opziun. Cur ch’in vehichel arriva al lieu, propona la tavla la midada da status.",
         "li": [
-          "Correcturas vegnan fatgas cun novas endataziuns, betg cun la gumma da stizzar",
-          "Rapport d’acziun sco PDF cun ils temps da reacziun",
-          "Glista da chaussas avertas: rapports, transports e material al lieu"
+          "Tut las acziuns tenor prioritad e status sin ina charta",
+          "Attribuziuns mussadas sco lingias – tge vehichel è attribuì a tge acziun",
+          "Radar da precipitaziuns ed avertiments uffizials (MeteoSvizra, Alertswiss)"
         ],
-        "alt": "Diari: midadas da status, attribuziuns ed endataziuns cun l’ura"
+        "alt": "Charta da situaziun: acziuns tenor prioritad, cun ils vehichels e lur attribuziuns"
       },
       {
         "was": "Gruppa WhatsApp e messadi da radio",

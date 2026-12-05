@@ -110,7 +110,7 @@
         "li": [
           "Assegnare personale, veicoli e materiale – KP Rück avvisa in caso di doppia assegnazione",
           "Chi arriva si registra da sé con un codice QR",
-          "Carta della situazione con tutti gli interventi, veicoli via GPS a scelta"
+          "Rapporto d’intervento in PDF – il diario si scrive strada facendo"
         ],
         "alt": "Il tavolo operativo: interventi con priorità, durata, personale e veicoli"
       },
@@ -126,15 +126,15 @@
         "alt": "Modulo di segnalazione sul telefono: luogo, segnalazione e dati di chi chiama"
       },
       {
-        "was": "Rapporto il fine settimana dopo",
-        "h2": "Il rapporto si scrive da sé.",
-        "p": "Il diario registra da sé cambi di stato, assegnazioni e segnalazioni. Ne nasce il rapporto d’intervento in PDF – quasi pronto al rientro in caserma.",
+        "was": "Spilli sulla pianta del comune",
+        "h2": "Chi è dove.",
+        "p": "Tutti gli interventi su una mappa, con i veicoli e, se volete, la loro posizione GPS. Quando un veicolo arriva sul posto, il tavolo propone da sé il cambio di stato.",
         "li": [
-          "Si corregge con nuove voci, non con la gomma",
-          "Rapporto d’intervento in PDF con i tempi di reazione",
-          "Elenco delle attività aperte: rapporti aperti, recuperi e materiale sul posto"
+          "Tutti gli interventi per priorità e stato su una mappa",
+          "Assegnazioni come linea – quale veicolo è assegnato a quale intervento",
+          "Radar delle precipitazioni e allerte ufficiali (MeteoSvizzera, Alertswiss)"
         ],
-        "alt": "Diario: cambi di stato, assegnazioni e voci con l’ora"
+        "alt": "Carta della situazione: interventi per priorità, con i veicoli e le loro assegnazioni"
       },
       {
         "was": "Gruppo WhatsApp e messaggio radio",
