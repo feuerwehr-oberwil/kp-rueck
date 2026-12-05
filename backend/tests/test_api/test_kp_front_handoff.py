@@ -135,6 +135,9 @@ async def test_a_retry_after_a_lost_answer_marks_without_a_second_einsatz(
     assert retry.json()["created"] is False
     assert retry.json()["incident"]["kp_front_handoff_at"] is not None
     assert len(front.known) == 1
+    # Whoever opens the Verlauf later reads it too, not only the toast of this click.
+    rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
+    assert [r.data.get("kept_earlier") for r in rows if (r.data or {}).get("action") == "kp_front_handoff"] == [True]
 
 
 @pytest.mark.asyncio
@@ -314,6 +317,8 @@ def test_the_url_and_the_secret_come_as_a_pair():
     # A bad port stops the boot, not the first send.
     with pytest.raises(ValueError, match="port"):
         Settings(kp_front_alarm_url="https://front.example.org:abc/api/alarms", kp_front_alarm_secret=SECRET)
+    with pytest.raises(ValueError, match="port"):
+        Settings(kp_front_alarm_url="https://front.example.org:65536/api/alarms", kp_front_alarm_secret=SECRET)
     assert Settings(kp_front_alarm_url="http://127.0.0.1:18700/api/alarms", kp_front_alarm_secret=SECRET)
     # Nor through a proxy the environment names.
     assert kp_front_handoff._client().trust_env is False

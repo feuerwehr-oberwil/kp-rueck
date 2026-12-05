@@ -68,7 +68,12 @@ function Footer({ operation }: { operation: Operation }) {
   const offer = useKpFrontHandoffOffer(operation, true)
   const [open, setOpen] = useState(true)
   if (!offer.shown) return <p>kein Knopf</p>
-  return <KpFrontHandoffDialog operation={operation} offReason={offer.offReason} open={open} onOpenChange={setOpen} />
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>öffnen</button>
+      <KpFrontHandoffDialog operation={operation} offReason={offer.offReason} open={open} onOpenChange={setOpen} />
+    </>
+  )
 }
 
 const sendButton = () => screen.getByRole('button', { name: /An KP Front senden/ })
@@ -156,6 +161,17 @@ describe('KpFrontHandoffDialog', () => {
     renderWithIntl(<Footer operation={op} />)
 
     expect(screen.getByText('In einer Übung aus.')).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
+  })
+
+  it('offers no send with the older list when it cannot be read again on reopening', async () => {
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+
+    api.getKpFrontPreview.mockRejectedValue(new ApiError('Netzwerkfehler', 503))
+    await userEvent.click(screen.getByRole('button', { name: 'öffnen' }))
+    expect(await screen.findByRole('button', { name: 'Nochmals laden' })).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
   })
 

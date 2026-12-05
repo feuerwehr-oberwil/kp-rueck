@@ -475,6 +475,10 @@ class _Collector:
                 other = None
             if other:
                 data["other_incident_id"], data["other_title"] = self.title(other)
+            if action == "kp_front_handoff" and changes.get("created") is False:
+                # KP Front had it already (an earlier send's answer was lost) and keeps THAT
+                # version: the line says so for whoever opens the Verlauf later.
+                data["kept_earlier"] = True
             self.add(
                 key=key,
                 kind="incident",

@@ -4985,7 +4985,8 @@
       },
       "itemsMoved": "Repris de {other}",
       "itemsReturned": "Revenu de {other}",
-      "kpFrontHandoff": "Transmis à KP Front"
+      "kpFrontHandoff": "Transmis à KP Front",
+      "kpFrontHandoffKept": "Transmis à KP Front – KP Front l’avait déjà et garde une version antérieure"
     },
     "restoreIncident": "Restaurer l’intervention",
     "refDeleted": "{ref} (supprimée)",

@@ -386,6 +386,8 @@ class Settings(BaseSettings):
             parsed = httpx.URL(url)
         except httpx.InvalidURL as exc:
             raise ValueError(f"KP_FRONT_ALARM_URL is no valid address ({exc}): {url!r}") from exc
+        if parsed.port is not None and not 0 < parsed.port < 65536:
+            raise ValueError(f"KP_FRONT_ALARM_URL has no valid port ({parsed.port}): {url!r}")
         if parsed.scheme not in ("http", "https") or not parsed.host:
             raise ValueError(
                 f"KP_FRONT_ALARM_URL must be an http(s) address, e.g. https://front.example.org/api/alarms (got {url!r})"

@@ -139,8 +139,10 @@ export function KpFrontHandoffDialog({
       description={t('description')}
       confirmText={t('confirm')}
       confirmIcon={<Forward aria-hidden />}
+      // A list that could not be read again (`isError`, even with an older one cached) offers
+      // no send: the older one's fingerprint would only be refused.
       confirmDisabled={
-        blockedBy !== null || (meldungSaving || preview.isFetching ? 'waiting' : !shown)
+        blockedBy !== null || (meldungSaving || preview.isFetching ? 'waiting' : !shown || preview.isError)
       }
       onConfirm={send}
     >
