@@ -10,6 +10,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import type { FeldUnlockFailure } from '@/lib/api/resources/feld'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -45,7 +46,7 @@ vi.mock('next/navigation', () => ({
 const FeldUnlockError = vi.hoisted(
   () =>
     class FeldUnlockError extends Error {
-      constructor(readonly failure: { kind: string; codeLength?: number }) {
+      constructor(readonly failure: FeldUnlockFailure) {
         super(failure.kind)
       }
     },
@@ -483,6 +484,48 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913')
     expect(screen.getAllByTestId('feld-code-box')).toHaveLength(4)
     expect(getFeldContext).toHaveBeenCalledOnce()
+  })
+
+  // CodeRabbit on #470: the answer to six digits arrives after the phone already typed the
+  // poster's four – the 409 empties only what it answers, never the correction.
+  it('keeps a correction typed while six digits were refused for a code of four', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValue({ ...SIX_DIGIT_DOOR, code_length: 4 })
+    let refuse: (error: unknown) => void = () => {}
+    unlockFeld.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)))
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.click(screen.getByRole('textbox'))
+    await user.paste('482913')
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913'))
+    await user.clear(screen.getByRole('textbox'))
+    await user.type(screen.getByRole('textbox'), '047')
+    refuse(new FeldUnlockError({ kind: 'length', codeLength: 4 }))
+    await waitFor(() => expect(screen.getAllByTestId('feld-code-box')).toHaveLength(4))
+    expect(screen.getByRole('textbox')).toHaveValue('047')
+  })
+
+  // Sol on #473: «falsch» for the old digits must not mark the corrected ones – they go next.
+  it('sends a correction typed while the old code was refused as wrong', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
+    let refuse: (error: unknown) => void = () => {}
+    unlockFeld.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)))
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.click(screen.getByRole('textbox'))
+    await user.paste('482913')
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913'))
+    await user.clear(screen.getByRole('textbox'))
+    await user.type(screen.getByRole('textbox'), '471302')
+    refuse(new FeldUnlockError({ kind: 'wrong', attemptsLeft: 4 }))
+    await waitFor(() => expect(unlockFeld).toHaveBeenLastCalledWith('feld-token', '471302'))
+    expect(screen.queryByText(/Falscher Code/)).not.toBeInTheDocument()
   })
 
   // Owner, iPhone, 24.11.2026: the number pad and Safari's form bar covered the hint, and the

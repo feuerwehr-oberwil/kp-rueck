@@ -8,6 +8,7 @@ import { apiClient } from '@/lib/api-client'
 import type { ApiDemoOn } from '@/lib/api/types'
 import { emitAppEvent } from '@/lib/app-events'
 import { useAuth } from '@/lib/contexts/auth-context'
+import { useEvent } from '@/lib/contexts/event-context'
 import { useHiddenRelease } from '@/lib/hooks/use-hidden-release'
 import { releaseTab, reloadWhenSeen } from '@/lib/tab-release'
 import { Button } from '@/components/ui/button'
@@ -39,6 +40,7 @@ export function DemoBanner() {
   const t = useTranslations('common.demoBanner')
   const pathname = usePathname()
   const { isAuthenticated, isEditor, loading: authLoading } = useAuth()
+  const hasEvent = useEvent().selectedEvent != null
   const [demoStatus, setDemoStatus] = useState<ApiDemoOn | null>(null)
   const [showWelcome, setShowWelcome] = useState(false)
   const [showResetOverlay, setShowResetOverlay] = useState(false)
@@ -116,17 +118,19 @@ export function DemoBanner() {
   }, [demoStatus])
 
   // Greet a Bearbeiter once per browser, on the board the login leads to. Never a Betrachter:
-  // nothing opens over the wall, and the dialog's ways in are a Bearbeiter's.
+  // nothing opens over the wall, and the dialog's ways in are a Bearbeiter's. Only once the
+  // board has an Ereignis: without one it shows the Ereignis choice, and «Links & QR» – the
+  // first way in – has nothing to open.
   useEffect(() => {
     if (!demoStatus || authLoading || !isAuthenticated || !isEditor || welcomeDismissedRef.current) return
-    if (pathname !== '/') return
+    if (pathname !== '/' || !hasEvent) return
 
     try {
       if (localStorage.getItem(DEMO_WELCOME_KEY) !== '1') setShowWelcome(true)
     } catch {
       setShowWelcome(true)
     }
-  }, [authLoading, demoStatus, isAuthenticated, isEditor, pathname])
+  }, [authLoading, demoStatus, isAuthenticated, isEditor, pathname, hasEvent])
 
   const closeWelcome = () => {
     welcomeDismissedRef.current = true
@@ -160,7 +164,7 @@ export function DemoBanner() {
     <>
       <div
         data-demo-ribbon
-        className="pointer-events-none fixed top-[calc(15px+env(safe-area-inset-top))] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-warning-foreground shadow-[0_1px_5px_rgba(20,28,40,0.35)]"
+        className="pointer-events-none fixed top-[15px] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-warning-foreground shadow-[0_1px_5px_rgba(20,28,40,0.35)]"
         role="note"
         aria-label={t('ariaLabel')}
       >
@@ -170,7 +174,7 @@ export function DemoBanner() {
       {/* Open only where it was asked for: the shell stays mounted, so Back to the login or a
           logout must not carry it along. */}
       <Dialog
-        open={showWelcome && isAuthenticated && isEditor && pathname === '/'}
+        open={showWelcome && isAuthenticated && isEditor && pathname === '/' && hasEvent}
         onOpenChange={(open) => { if (!open) closeWelcome() }}
       >
         {/* The one dialog that leaves the overlay rung: it explains the ribbon above, so it

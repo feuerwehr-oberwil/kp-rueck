@@ -180,10 +180,14 @@ export function useFeldDoor({
    */
   const submitCode = useCallback(async () => {
     if (!linkToken || !sendable(codeInput) || unlocking) return
+    const sent = codeInput
+    // Empties the boxes only if they still hold what was sent: digits typed while the answer
+    // was on its way are a correction, not the refused code.
+    const clearSent = () => setCodeInput(current => (current === sent ? '' : current))
     setUnlocking(true)
     setCodeError(null)
     try {
-      const data = await apiClient.unlockFeld(linkToken, codeInput)
+      const data = await apiClient.unlockFeld(linkToken, sent)
       setDeviceToken(data.token)
       onUnlocked(data)
       setCodeInput('')
@@ -196,15 +200,18 @@ export function useFeldDoor({
       // code of four is not the poster's code: the boxes empty for its four.
       if (failure.kind === 'length') {
         setHeard({ link: linkToken, length: failure.codeLength })
-        if (failure.codeLength < codeInput.length) setCodeInput('')
+        if (failure.codeLength < sent.length) clearSent()
         return
       }
+      // A wrong code whose boxes were corrected meanwhile: the verdict is the old digits', not
+      // the new ones – no red, and the correction goes by itself once this answer is in.
+      if (failure.kind === 'wrong' && codeInputRef.current?.value !== sent) return
       setCodeError(failure)
       if (failure.kind === 'locked') setLockRemaining(failure.retryAfterSeconds)
       // The whole Ereignis is shut: the KP may hand out a new code any moment, so the boxes
       // empty and stay open for it.
-      if (failure.kind === 'locked' && failure.wholeEvent) setCodeInput('')
-      if (failure.kind === 'wrong') setCodeInput('')
+      if (failure.kind === 'locked' && failure.wholeEvent) clearSent()
+      if (failure.kind === 'wrong') clearSent()
     } finally {
       setUnlocking(false)
     }

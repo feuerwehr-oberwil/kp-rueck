@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   pathname: '/login',
   isAuthenticated: false,
   isEditor: true,
+  hasEvent: true,
   getDemoStatus: vi.fn(),
   releaseTab: vi.fn(),
   reloadWhenSeen: vi.fn(),
@@ -19,6 +20,10 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/contexts/auth-context', () => ({
   useAuth: () => ({ isAuthenticated: mocks.isAuthenticated, isEditor: mocks.isEditor, loading: false }),
+}))
+
+vi.mock('@/lib/contexts/event-context', () => ({
+  useEvent: () => ({ selectedEvent: mocks.hasEvent ? { id: 'event-1' } : null }),
 }))
 
 vi.mock('@/lib/api-client', () => ({
@@ -55,6 +60,7 @@ beforeEach(() => {
   mocks.pathname = '/login'
   mocks.isAuthenticated = false
   mocks.isEditor = true
+  mocks.hasEvent = true
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
@@ -114,6 +120,22 @@ describe('DemoBanner', () => {
     mocks.pathname = '/login'
     view.rerender(<DemoBanner />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  // CodeRabbit on #470: a login whose sandbox failed lands on the Ereignis choice – the
+  // welcome waits for the board, where «Links & QR» can open.
+  it('waits for an Ereignis before it greets', async () => {
+    mocks.pathname = '/'
+    mocks.isAuthenticated = true
+    mocks.hasEvent = false
+    const view = renderWithIntl(<DemoBanner />)
+    await screen.findByRole('note', { name: /Demo-Instanz/i })
+    await statusLands()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    mocks.hasEvent = true
+    view.rerender(<DemoBanner />)
+    expect(await screen.findByRole('dialog', { name: /Deine eigene Demo-Lage/ })).toBeInTheDocument()
   })
 
   // Nothing opens over the wall: a Betrachter lands there, and the ways in are a Bearbeiter's.
