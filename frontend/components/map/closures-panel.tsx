@@ -62,6 +62,12 @@ export function ClosuresPanel({
 }) {
   const t = useTranslations("map.closures")
   const [editingId, setEditingId] = useState<string | null>(null)
+  // A rename belongs to the picked row: another pick (here or on the map) closes it.
+  const [editingFor, setEditingFor] = useState(selectedId)
+  if (editingFor !== selectedId) {
+    setEditingFor(selectedId)
+    setEditingId(null)
+  }
   const placing = draft.kind === "placing"
 
   const remove = async (closure: ApiClosure) => {
@@ -81,7 +87,14 @@ export function ClosuresPanel({
   }
 
   return (
-    <div className="flex h-full flex-col">
+    // Esc anywhere in the panel leaves the placing step – the focus need not stay on the add row
+    // while the map waits for the click (the text field's form handles its own Esc).
+    <div
+      className="flex h-full flex-col"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && placing) onDraftChange({ kind: "idle" })
+      }}
+    >
       <RailHeader icon={ClosureIcon} title={t("heading")} exitLabel={t("exitLabel")} onExit={onExit} />
 
       <div className="mb-2 flex items-center gap-2">
@@ -94,7 +107,7 @@ export function ClosuresPanel({
         <ol>
           {closures.map((closure) => {
             const selected = closure.id === selectedId
-            if (editingId === closure.id) {
+            if (canEdit && editingId === closure.id) {
               return (
                 <li key={closure.id} className="pb-1.5">
                   <ClosureTextForm
@@ -180,11 +193,6 @@ export function ClosuresPanel({
                     setEditingId(null)
                     onDraftChange(placing ? { kind: "idle" } : { kind: "placing" })
                   }}
-                  // The button keeps the focus while the map waits for the click, so Esc leaves
-                  // the placing step without a window listener.
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && placing) onDraftChange({ kind: "idle" })
-                  }}
                   className={cn(
                     TIMELINE_ROW,
                     "transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
@@ -209,7 +217,7 @@ export function ClosuresPanel({
 }
 
 /** The text field of a new or re-worded Sperrung, in the row's own grid (mark left, field and
- *  buttons in the text column): Enter saves, Esc cancels. An empty text is said under the field,
+ *  buttons in the text column): Enter saves, Esc (anywhere in the form) cancels. An empty text is said under the field,
  *  never a silently grey button. */
 function ClosureTextForm({
   id,
@@ -242,7 +250,17 @@ function ClosureTextForm({
     }
   }
   return (
-    <form onSubmit={(event) => void submit(event)} className="relative space-y-1.5 rounded-md bg-sel-wash py-1 pr-1 pb-2 pl-10">
+    <form
+      onSubmit={(event) => void submit(event)}
+      // Esc from the field or either button. Not while saving: the answer of the save would land
+      // on a draft it did not submit.
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !saving) {
+          event.stopPropagation()
+          onCancel()
+        }
+      }}
+      className="relative space-y-1.5 rounded-md bg-sel-wash py-1 pr-1 pb-2 pl-10">
       <span className={cn(NODE, "top-1.5")}>
         <ClosureGlyph size={28} draft={!initial} />
       </span>
@@ -258,13 +276,6 @@ function ClosureTextForm({
           setText(event.target.value)
           setMissing(false)
         }}
-        onKeyDown={(event) => {
-          // Not while saving: the answer of the save would land on a draft it did not submit.
-          if (event.key === "Escape" && !saving) {
-            event.stopPropagation()
-            onCancel()
-          }
-        }}
         className="h-8 text-[13px]"
         {...fieldMessageProps(id, missing ? "error" : null)}
       />
@@ -273,7 +284,7 @@ function ClosureTextForm({
           {t("textMissing")}
         </FormMessage>
       )}
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         <Button type="submit" size="xs" disabled={saving}>
           {saving && <ShellLoader className="size-3" />}
           {t("save")}

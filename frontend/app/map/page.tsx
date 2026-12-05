@@ -312,7 +312,8 @@ export default function MapPage() {
   // from a click on a mark (`closureId`: that one comes in selected).
   const enterClosureMode = (closureId: string | null = null) => {
     exitPlanning()
-    exitRekoMode()
+    // Only an open Reko-Editor gives the colouring back – one picked in «Ansicht» stays.
+    if (rekoModeActive) exitRekoMode()
     setSelectedIncidentId(null)
     setClosureDraft({ kind: "idle" })
     setSelectedClosureId(closureId)

@@ -36,12 +36,13 @@ function renderPanel(props: Partial<ComponentProps<typeof ClosuresPanel>> = {}) 
     onExit: vi.fn(),
     ...props,
   }
-  const { unmount } = render(
+  const ui = (next: typeof all) => (
     <NextIntlClientProvider locale="de" messages={de} timeZone="Europe/Zurich">
-      <ClosuresPanel {...all} />
-    </NextIntlClientProvider>,
+      <ClosuresPanel {...next} />
+    </NextIntlClientProvider>
   )
-  return { ...all, unmount }
+  const { unmount, rerender } = render(ui(all))
+  return { ...all, unmount, rerender: (next: Partial<typeof all>) => rerender(ui({ ...all, ...next })) }
 }
 
 describe("ClosuresPanel", () => {
@@ -85,5 +86,23 @@ describe("ClosuresPanel", () => {
     await user.type(screen.getByRole("textbox"), "Unterführung überflutet{Enter}")
     expect(all.onCreate).toHaveBeenCalledWith({ latitude: 47.51, longitude: 7.56 }, "Unterführung überflutet")
     expect(all.onDraftChange).toHaveBeenCalledWith({ kind: "idle" })
+  })
+
+  it("Esc cancels the text from a button too, not only from the field", async () => {
+    const user = userEvent.setup()
+    const all = renderPanel({ draft: { kind: "naming", latitude: 47.51, longitude: 7.56 } })
+    screen.getByRole("button", { name: "Speichern" }).focus()
+    await user.keyboard("{Escape}")
+    expect(all.onDraftChange).toHaveBeenCalledWith({ kind: "idle" })
+  })
+
+  it("a rename closes when another Sperrung is picked", async () => {
+    const user = userEvent.setup()
+    const other: ApiClosure = { ...tree, id: "c2", text: "Unterführung überflutet" }
+    const all = renderPanel({ closures: [tree, other], selectedId: "c1" })
+    await user.click(screen.getByRole("button", { name: "Text ändern" }))
+    expect(screen.getByRole("textbox")).toHaveValue(tree.text)
+    all.rerender({ selectedId: "c2" })
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
   })
 })
