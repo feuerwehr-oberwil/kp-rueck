@@ -2,8 +2,9 @@
 
 /**
  * The «Sperrung / Gefahr» mark (block 31 C, owner pick 04.12.2026): an ink diamond with a white
- * cross – nothing else on the Lagekarte is a diamond. `ClosureGlyph` is the shape alone (map, side
- * list, legend); `ClosureMarker` puts it on the map with its label «text · hh:mm».
+ * cross – nothing else on the Lagekarte is a diamond. `ClosureGlyph` is the shape alone (map, the
+ * Sperrungen panel's rows, legend); `ClosureMarker` puts it on the map with its label «text · hh:mm»;
+ * `ClosureIcon` is its outline as a line icon (the rail's tool, the panel's header).
  */
 
 import type { CSSProperties } from "react"
@@ -51,7 +52,26 @@ export function ClosureGlyph({
   )
 }
 
-/** One Sperrung on the map. A click selects it (the side list's row follows); it never reaches
+/** The diamond with its cross as a 24-px line icon, drawn like the lucide icons beside it. */
+export function ClosureIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M12 2.5 21.5 12 12 21.5 2.5 12Z" />
+      <path d="m9.5 9.5 5 5M14.5 9.5l-5 5" />
+    </svg>
+  )
+}
+
+/** One Sperrung on the map. A click selects it (the panel's row follows); it never reaches
  *  the map below, so an empty-map click handler does not fire. */
 export function ClosureMarker({
   closure,
