@@ -1727,6 +1727,9 @@
       "searchUnavailable": "Adresssuche nicht erreichbar.",
       "useFreetext": "«{query}» übernehmen",
       "freetextNote": "Als Freitext ohne Koordinaten",
+      "freetextKeepsPin": "Als Freitext, Position bleibt",
+      "freetextHint": "Freitext – keine Koordinaten, Pin auf der Karte setzen",
+      "outsideArea": "ausserhalb Einsatzgebiet",
       "minChars": "Mindestens 3 Zeichen eingeben",
       "pickOnMap": "Auf Karte wählen",
       "enterCoordinates": "Koordinaten eingeben",
@@ -1746,7 +1749,7 @@
       "locateUnavailable": "Kein GPS-Standort verfügbar – Adresse eintippen oder auf der Karte wählen.",
       "locateTimeout": "Kein GPS-Standort innert 10 Sekunden – erneut versuchen oder Adresse eintippen.",
       "locateNoAddress": "Standort übernommen, aber keine Adresse dazu gefunden – bitte Adresse eintippen.",
-      "outsideRegion": "Diese Koordinaten liegen ausserhalb der Region {region}",
+      "farFromStation": "Diese Koordinaten liegen {km} km vom Magazin entfernt",
       "outsideSwitzerland": "Diese Koordinaten liegen ausserhalb der Schweiz"
     },
     "mapPicker": {

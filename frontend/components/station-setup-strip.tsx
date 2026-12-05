@@ -228,6 +228,7 @@ function StationLocationDialog({
           <div className="space-y-4 py-2">
             <div>
               <LocationInput
+                forStation
                 label={t("addressLabel")}
                 address={address}
                 latitude={coords?.lat ?? null}

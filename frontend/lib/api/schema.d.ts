@@ -6256,6 +6256,16 @@ export interface components {
             formattedAddress: string;
             /** Attribution */
             attribution: string;
+            /**
+             * Exact
+             * @description The one hit a client may pin without the operator picking it: the only address in the station's area whose street and house number are the typed text.
+             */
+            exact: boolean;
+            /**
+             * Outside Area
+             * @description Not in the station's area – its own town (home_city) around the Magazin. Always false while no home city is set.
+             */
+            outside_area: boolean;
         };
         /**
          * AlarmAck

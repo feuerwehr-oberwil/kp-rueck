@@ -53,6 +53,14 @@ class AddressSuggestion(BaseModel):
     lon: float
     formattedAddress: str  # noqa: N815 – preserves the existing frontend contract
     attribution: str
+    exact: bool = Field(
+        description="The one hit a client may pin without the operator picking it: the only address "
+        "in the station's area whose street and house number are the typed text.",
+    )
+    outside_area: bool = Field(
+        description="Not in the station's area – its own town (home_city) around the Magazin. "
+        "Always false while no home city is set.",
+    )
 
 
 class ReversedAddress(BaseModel):
