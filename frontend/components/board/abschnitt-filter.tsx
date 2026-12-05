@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { ChevronDown, MapPin, X } from "lucide-react"
 import {
@@ -58,6 +58,8 @@ const filterOf = (value: string): AbschnittFilter =>
  */
 export function AbschnittFilterMenu({ counts, total, filter, onFilter }: AbschnittFilterMenuProps) {
   const t = useTranslations("kanban.abschnitt")
+  // «×» goes away with the filter it clears: focus moves on to the trigger, not to the page.
+  const trigger = useRef<HTMLButtonElement>(null)
   const current = filter === null ? t("all") : filter === WITHOUT_ABSCHNITT ? t("without") : filter
   const item = (value: AbschnittFilter, text: string, count: number) => (
     <DropdownMenuRadioItem key={valueOf(value)} value={valueOf(value)} aria-label={t("option", { label: text, count })}>
@@ -78,6 +80,7 @@ export function AbschnittFilterMenu({ counts, total, filter, onFilter }: Abschni
     >
       <DropdownMenu>
         <DropdownMenuTrigger
+          ref={trigger}
           aria-label={t("filterLabel", { current })}
           className={cn(
             "flex h-full min-w-0 items-center gap-1.5 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -108,7 +111,10 @@ export function AbschnittFilterMenu({ counts, total, filter, onFilter }: Abschni
           type="button"
           aria-label={t("clear")}
           title={t("clear")}
-          onClick={() => onFilter(null)}
+          onClick={() => {
+            onFilter(null)
+            trigger.current?.focus()
+          }}
           className="mr-1 flex size-6 shrink-0 items-center justify-center rounded-sm outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <X className="size-3.5" />
