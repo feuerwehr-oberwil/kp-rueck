@@ -291,10 +291,11 @@ const capture = async (browser, device, theme) => {
     colorScheme: theme,
     reducedMotion: 'reduce',
   })
-  // The app palette and the welcome dialog, before React starts.
+  // The app palette and the welcome dialog, before React starts. The welcome's key is
+  // DEMO_WELCOME_KEY in frontend/components/demo-banner.tsx.
   await ctx.addInitScript((theme) => {
     try {
-      localStorage.setItem('kp-rueck.demo-welcome.v1', '1')
+      localStorage.setItem('kp-rueck.demo-welcome.v2', '1')
       localStorage.setItem('theme', theme)
     } catch { /* private mode */ }
   }, theme)
