@@ -16,6 +16,52 @@ below.
 Separately, and unrelated to any installation, the project's public website has a contact form.
 That is a website, not the app — see [The project website](#the-project-website) at the end.
 
+## What is stored on your server, and for how long
+
+Of the records below, the app deletes nothing by age unless the line says so.
+
+- **Audit trail – kept, not expired.** `AUDIT_RETENTION_DAYS` defaults to `0`: keep everything.
+  With a number of days, a job deletes older entries, once a day by default. That job runs on
+  the main server: a standby box follows its deletions through the mirror, and entries written
+  on the box itself stay there. An entry holds the account (none for a device without a login),
+  the time and what was done. An entry for a change can also hold the values that were entered:
+  for a new Einsatz its text, its address and the Melder's name. Fields for phone numbers,
+  e-mail addresses and passwords are masked. Entries for changes, logins and opened photos can
+  also hold the **IP address** and **browser** (`User-Agent`) of the device. That includes crew
+  phones on `/feld` and devices that came in through a share link.
+- **Einsätze, reports and Verlauf – until the Ereignis is deleted.** An admin can delete an
+  archived Ereignis, but not on the hosted board while a standby box leads it. Its Einsätze,
+  their reports, its Verlauf, its attendance and its guests go with it, including the Melder's
+  contact and the owner block of a Rapport. Archiving alone deletes none of these. An Einsatz
+  deleted on the board is hidden and can be restored: it stays until its Ereignis is deleted.
+  The audit trail is not part of the Ereignis. Its entries stay with the values they hold, the
+  Melder's name of a new Einsatz among them, and the entry for the deletion names the Ereignis
+  and the titles of its Einsätze. Only `AUDIT_RETENTION_DAYS` removes them.
+- **Photos – files in the photo volume.** Removing a photo from a report deletes its file,
+  unless another report still uses it. If deleting the file fails, the app logs it and the
+  file stays in the volume: the report no longer names it, so check the volume after such a
+  log line. When two Einsätze are merged, the photos of a report
+  that moves are copied to the card that stays, and the first card's copies can stay in the
+  volume. Deleting an Ereignis does not delete the files of its photos: they stay in the volume
+  until you remove them there.
+- **Roster, vehicles and material – until you delete the entry.** They belong to the station,
+  not to an Ereignis. Deleting a person also deletes that person's attendance in every
+  Ereignis. What the Verlauf and the audit trail recorded under a name stays there.
+- **Divera answers – deleted 48 hours after the alarm reached KP Rück**, by the next run of an
+  hourly job or the next poll, and when their Ereignis is archived. Like the audit cleanup,
+  this job runs on the main server; a standby box follows its deletions through the mirror. See
+  [Divera Rückmeldungen](#divera-rückmeldungen-anrückend) below.
+- **Copies.** Backups keep what they copied until their rotation drops it (14 daily and 8
+  weekly by default, [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) §6). A standby box holds a copy
+  of the database (a few tables that describe the box itself are left out) and, when set up for
+  it, of the photos. A photo it copied stays on the box after it is removed on the hosted board
+  ([`docs/STANDBY.md`](docs/STANDBY.md)). Your hosting and proxy logs have their own retention.
+
+On the public demo a reset empties the database and the photos: at every start, and at midnight
+(Swiss time) while it is in use. Between two resets the demo keeps what visitors enter. A boot
+whose reset fails does not start, and the next start resets again. A midnight reset that fails
+is logged and not retried: the demo then keeps the earlier data until the next reset.
+
 ## Online services and integrations
 
 - **Address lookup:** the browser sends search text or selected coordinates to your backend.
@@ -50,6 +96,12 @@ That is a website, not the app — see [The project website](#the-project-websit
   its number to the configured KP Front. The caller's name and phone number fields, the notes and
   the crew are not sent – but the Meldung goes as written, so a name or number typed into it goes
   with it (the confirm shows the full text and says so). KP Front keeps what it receives under its own retention.
+- **Heartbeat ping (optional):** with `HEALTHCHECK_PING_URL` set, the backend sends a GET
+  request to that address about once a minute, so that a monitor you chose can alert when
+  the pings stop. The request has no body, and the app adds no station data to it: the
+  monitor sees the address you set, the IP address the request comes from, the time and
+  normal HTTP metadata. Without the setting (the default) no request is made. The public demo
+  sends no ping, even with the setting.
 - **Configured integrations:** Microsoft sign-in, dispatch, tracking, synchronization and
   printing exchange the information needed for their functions with the configured systems.
   Their recipients and retention depend on the station's configuration.

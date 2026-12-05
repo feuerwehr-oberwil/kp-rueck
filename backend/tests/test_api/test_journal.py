@@ -184,3 +184,164 @@ async def test_a_deleted_einsatz_is_marked(
     (row,) = (await editor_client.get(f"/api/events/{test_incident.event_id}/journal")).json()["entries"]
     assert row["incident_deleted"] is True
     assert row["incident_title"] == "Wohnungsbrand"
+
+
+# --- Pendenzen (sweep 04.12.2026, block 27) ----------------------------------------------
+
+
+def _in(minutes: int) -> str:
+    from datetime import UTC, datetime, timedelta
+
+    return (datetime.now(UTC) + timedelta(minutes=minutes)).isoformat()
+
+
+async def test_a_pendenz_is_ticked_off_by_a_new_row_once(editor_client: AsyncClient, test_event: Event):
+    url = f"/api/events/{test_event.id}/journal"
+    pendenz = (
+        await editor_client.post(url, json={"client_id": _cid(), "text": "Melderin zurückrufen", "due_at": _in(30)})
+    ).json()
+    assert pendenz["due_at"] is not None
+    # the tick repeats the NEWEST wording; the Pendenz keeps its due time through a correction
+    await editor_client.post(
+        f"{url}/{pendenz['id']}/corrections", json={"client_id": _cid(), "text": "Melderin Huber zurückrufen"}
+    )
+    done = await editor_client.post(f"{url}/{pendenz['id']}/done", json={"client_id": _cid()})
+    assert done.status_code == 201, done.text
+    assert done.json()["resolves_id"] == pendenz["id"]
+    assert done.json()["text"] == "Melderin Huber zurückrufen"
+    # another board ticks it too: the same row, not a second one
+    again = await editor_client.post(f"{url}/{pendenz['id']}/done", json={"client_id": _cid()})
+    assert again.json()["id"] == done.json()["id"]
+    rows = (await editor_client.get(url)).json()["entries"]
+    assert [r["resolves_id"] for r in rows].count(pendenz["id"]) == 1
+    assert next(r for r in rows if r["id"] == pendenz["id"])["due_at"] == pendenz["due_at"]
+    # the tick itself is not a line to correct
+    fix = await editor_client.post(f"{url}/{done.json()['id']}/corrections", json={"client_id": _cid(), "text": "x"})
+    assert fix.status_code == 422
+
+
+async def test_only_a_pendenz_can_be_ticked(editor_client: AsyncClient, test_event: Event):
+    url = f"/api/events/{test_event.id}/journal"
+    line = (await editor_client.post(url, json={"client_id": _cid(), "text": "Strom Nord aus"})).json()
+    response = await editor_client.post(f"{url}/{line['id']}/done", json={"client_id": _cid()})
+    assert response.status_code == 422
+
+
+async def test_a_due_time_beyond_a_day_is_refused(editor_client: AsyncClient, test_event: Event):
+    response = await editor_client.post(
+        f"/api/events/{test_event.id}/journal",
+        json={"client_id": _cid(), "text": "Übermorgen", "due_at": _in(48 * 60)},
+    )
+    assert response.status_code == 422
+
+
+async def test_two_boards_ticking_at_once_answer_with_one_row(
+    editor_client: AsyncClient, test_event: Event, db_session: AsyncSession, monkeypatch
+):
+    """Both pre-checks see no tick yet; the second insert hits the unique `resolves_id` and
+    answers with the first board's row, not a 500."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import func, select
+
+    from app.api import journal as journal_api
+    from app.models import JournalEntry
+
+    pendenz = JournalEntry(
+        event_id=test_event.id,
+        kind="manual",
+        text="Netzbetreiber fragen",
+        due_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    db_session.add(pendenz)
+    await db_session.flush()
+    db_session.add(
+        JournalEntry(event_id=test_event.id, kind="manual", text="Netzbetreiber fragen", resolves_id=pendenz.id)
+    )
+    await db_session.commit()
+    pendenz_id = pendenz.id
+
+    real = journal_api._done_row
+    calls = {"n": 0}
+
+    async def blind_first(db, entry_id):
+        calls["n"] += 1
+        return None if calls["n"] == 1 else await real(db, entry_id)
+
+    monkeypatch.setattr(journal_api, "_done_row", blind_first)
+    response = await editor_client.post(
+        f"/api/events/{test_event.id}/journal/{pendenz_id}/done", json={"client_id": _cid()}
+    )
+    assert response.status_code == 201, response.text
+    assert calls["n"] == 2
+    count = await db_session.scalar(select(func.count()).where(JournalEntry.resolves_id == pendenz_id))
+    assert count == 1
+
+
+async def test_the_bell_warns_when_a_pendenz_is_due_and_the_tick_dismisses_it(
+    editor_client: AsyncClient, test_incident: Incident, db_session: AsyncSession
+):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import select
+
+    from app.models import JournalEntry, Notification
+    from app.services.notification_service import evaluate_notifications
+
+    now = datetime.now(UTC)
+    due_time = now - timedelta(minutes=11)
+    due = JournalEntry(
+        event_id=test_incident.event_id,
+        incident_id=test_incident.id,
+        kind="manual",
+        text="Melderin zurückrufen",
+        due_at=due_time,
+    )
+    later = JournalEntry(
+        event_id=test_incident.event_id, kind="manual", text="Gemeindepräsident", due_at=now + timedelta(minutes=34)
+    )
+    db_session.add_all([due, later])
+    await db_session.commit()
+    due_id, event_id = due.id, test_incident.event_id
+
+    async def warnings() -> list[Notification]:
+        rows = await db_session.scalars(
+            select(Notification).where(Notification.type == "journal_due").execution_options(populate_existing=True)
+        )
+        return list(rows.all())
+
+    await evaluate_notifications(db_session, event_id)
+    await evaluate_notifications(db_session, event_id)  # a second tick of the watch adds nothing
+    await db_session.commit()
+    (warning,) = await warnings()
+    assert warning.severity == "warning"
+    assert warning.incident_id == test_incident.id
+    assert warning.params["entry_id"] == str(due_id)
+    # the same id on a standby box that saw it fall due too: the sync merges one row
+    assert warning.id == uuid.uuid5(uuid.NAMESPACE_URL, f"kp-journal-due:{due_id}")
+    assert warning.created_at == due_time
+    assert warning.params["text"] == "Melderin zurückrufen"
+    assert not warning.dismissed
+
+    # the Einsatz moves: the place is only in `params`, and the open warning follows it
+    test_incident.location_address = "Rebbergstrasse 31"
+    await db_session.commit()
+    await evaluate_notifications(db_session, event_id)
+    await db_session.commit()
+    (warning,) = await warnings()
+    assert warning.params["place"] == "Rebbergstrasse 31"
+
+    done = await editor_client.post(f"/api/events/{event_id}/journal/{due_id}/done", json={"client_id": _cid()})
+    assert done.status_code == 201, done.text
+    (warning,) = await warnings()
+    assert warning.dismissed
+
+
+async def test_a_retried_pendenz_finds_its_row_after_the_due_time(editor_client: AsyncClient, test_event: Event):
+    """The answer to the first POST was lost; the retry comes after the Pendenz fell due."""
+    url = f"/api/events/{test_event.id}/journal"
+    body = {"client_id": _cid(), "text": "Melderin zurückrufen", "due_at": _in(-10)}
+    first = await editor_client.post(url, json=body)
+    again = await editor_client.post(url, json=body)
+    assert first.status_code == again.status_code == 201, again.text
+    assert again.json()["id"] == first.json()["id"]

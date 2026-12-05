@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { LogIn, Shield, Eye } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
+import { DemoSiteLink } from '@/components/demo-banner';
 import {
   AVAILABLE_LOCALES,
   LOCALE_NAMES,
@@ -241,6 +242,12 @@ export default function LoginPage() {
                   )}
                   {pending === 'viewer' ? t('loggingIn') : t('loginAsViewer')}
                 </Button>
+                {/* What the two roles get (`homeFor`): a Betrachter lands on the wall, on a
+                    phone on the phone board, read-only. */}
+                <p className="pt-1 text-center text-xs text-muted-foreground">
+                  <span className="hidden md:inline">{t('demoRoles')}</span>
+                  <span className="md:hidden">{t('demoRolesPhone')}</span>
+                </p>
               </div>
             )}
 
@@ -372,6 +379,12 @@ export default function LoginPage() {
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {isDemo && (
+          <div className="mt-2 flex justify-center">
+            <DemoSiteLink />
           </div>
         )}
 

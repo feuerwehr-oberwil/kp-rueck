@@ -29,15 +29,19 @@ export function useBoardSheets() {
   const [auftraegeFocusGroupId, setAuftraegeFocusGroupId] = useState<string | null>(null)
 
   // Board Auftrag chips signal the page via a window event (no prop threading
-  // through the column/side-panel trees) to open the Aufträge sheet on that route.
-  useEffect(
-    () =>
-      onAppEvent('kp:open-auftraege', ({ groupId }) => {
-        setAuftraegeFocusGroupId(groupId)
-        setActiveFooterSheet('auftraege')
-      }),
-    [],
-  )
+  // through the column/side-panel trees) to open the Aufträge sheet on that route;
+  // the demo's welcome does the same for «Links & QR».
+  useEffect(() => {
+    const offAuftraege = onAppEvent('kp:open-auftraege', ({ groupId }) => {
+      setAuftraegeFocusGroupId(groupId)
+      setActiveFooterSheet('auftraege')
+    })
+    const offLinks = onAppEvent('kp:open-links', () => setActiveFooterSheet('links'))
+    return () => {
+      offAuftraege()
+      offLinks()
+    }
+  }, [])
 
   return {
     activeFooterSheet,

@@ -534,6 +534,12 @@ async def mark_reko_arrived(
     return response_data
 
 
+#: How long the Direkt-Link the board copies for a Reko person signs them in. The board states
+#: it where the link is copied (messages `kanban.detail.rekoDirectLinkValidity` and
+#: `notifications.rekoLinks.directCopiedDescription`; `test_the_board_states_the_direct_links_lifetime`).
+REKO_DIRECT_LINK_HOURS = 72
+
+
 @router.post("/generate-link", response_model=schemas.ShareLinkResponse)
 async def generate_reko_link(
     request: Request,
@@ -584,7 +590,7 @@ async def generate_reko_link(
             personnel_id=personnel_id,
             unlocked=True,
             claim_id=claim.id,
-            expires_hours=72,
+            expires_hours=REKO_DIRECT_LINK_HOURS,
         )
         return schemas.ShareLinkResponse.for_link(token, f"/feld?token={token}&incident_id={incident_id}")
 

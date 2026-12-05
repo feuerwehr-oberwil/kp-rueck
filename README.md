@@ -247,7 +247,7 @@ flowchart TB
 
 - **Single-tenant:** one station per deployment keeps ownership and isolation simple.
 - **Accounts, not PINs:** the command post has a desk, a network, and named operators, so login
-  is username + password (JWT access/refresh, per-username lockout on failures) with optional
+  is username + password (JWT access/refresh, a lockout after repeated failures) with optional
   Microsoft Entra ID sign-in. Its sibling KP Front deliberately does the opposite – see
   [Related project](#related-project).
 - **Training vs. live:** the same database, separated by a `training_flag`, so drills use the
@@ -280,7 +280,7 @@ and [privacy](PRIVACY.md#online-services-and-integrations) before choosing exter
 
 | Connector | Direction | Works with today | Adding another |
 |-----------|-----------|------------------|----------------|
-| **Alarm intake** | in | **Any** dispatch system via the open `POST /api/alarms` webhook; a native [Divera 24/7](https://www.divera247.com/) adapter; a token-gated phone/walk-in form | Already open – POST the documented JSON, no code needed. See [docs/ALARM-INTEGRATIONS.md](docs/ALARM-INTEGRATIONS.md) |
+| **Alarm intake** | in | **Any** dispatch system via the open `POST /api/alarms` webhook; native adapters for [Divera 24/7](https://www.divera247.com/) and [FireHub](docs/ALARM-INTEGRATIONS.md#firehub-tercero) (Tercero); a token-gated phone/walk-in form | Already open – POST the documented JSON, no code needed. See [docs/ALARM-INTEGRATIONS.md](docs/ALARM-INTEGRATIONS.md) |
 | **Outbound alerting** (Ausalarmierung) | out | Divera 24/7 | Implement one `AlarmProvider` adapter in `backend/app/services/alerting/` |
 | **Personnel roster sync** | in | Divera 24/7; **any** tool that publishes a `roster-snapshot/1` file, read hourly from an https address or a path – directly (`ROSTER_SNAPSHOT_SOURCE`) or through the station's `index.json` (`STATION_INDEX_SOURCE`) | Already open – write the documented file (a spreadsheet works: `scripts/roster_snapshot_from_csv.py`). See [docs/ROSTER-SNAPSHOT.md](docs/ROSTER-SNAPSHOT.md). Synced identities are stored provider-neutrally (`personnel_external_identities`) |
 | **Vehicle GPS** | in | [Traccar](https://www.traccar.org/) | Currently Traccar-specific – no abstraction yet. It can be generalised the same way as the alarm connectors if a station uses a different tracker |

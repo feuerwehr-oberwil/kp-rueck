@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 __all__ = [
     "JournalCategory",
     "JournalCorrectionCreate",
+    "JournalDoneCreate",
     "JournalEntryCreate",
     "JournalEntryOut",
     "JournalKind",
@@ -42,6 +43,10 @@ class JournalEntryOut(BaseModel):
     created_at: datetime
     author_name: str | None
     corrects_id: UUID | None
+    #: A Pendenz: by when it must be done. Only on an original manual line.
+    due_at: datetime | None = None
+    #: An «Erledigt» row: the Pendenz it ticks off.
+    resolves_id: UUID | None = None
 
 
 class JournalPage(BaseModel):
@@ -52,11 +57,12 @@ class JournalPage(BaseModel):
 
 
 class JournalEntryCreate(BaseModel):
-    """A manual line. `client_id` makes a retried POST harmless."""
+    """A manual line. `client_id` makes a retried POST harmless. `due_at` makes it a Pendenz."""
 
     client_id: str = Field(min_length=1, max_length=64)
     text: str = Field(min_length=1, max_length=2000)
     incident_id: UUID | None = None
+    due_at: datetime | None = None
 
 
 class JournalCorrectionCreate(BaseModel):
@@ -64,3 +70,9 @@ class JournalCorrectionCreate(BaseModel):
 
     client_id: str = Field(min_length=1, max_length=64)
     text: str = Field(min_length=1, max_length=2000)
+
+
+class JournalDoneCreate(BaseModel):
+    """Tick a Pendenz off. The server writes the «Erledigt» row with the Pendenz's wording."""
+
+    client_id: str = Field(min_length=1, max_length=64)

@@ -79,6 +79,17 @@ beforeEach(() => {
 });
 
 describe("LoginPage demo sandbox flow", () => {
+  // Block 20 (04.12.2026): the login says what the two roles get, and links back to the site.
+  it("says what each role gets and links to the site", async () => {
+    renderWithIntl(<LoginPage />);
+
+    expect(await screen.findByText("Bearbeiter: Board · Betrachter: Wandanzeige")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /kp-rueck.ch – selbst betreiben/ })).toHaveAttribute(
+      "href",
+      "https://kp-rueck.ch/#betrieb",
+    );
+  });
+
   it("creates a sandbox and selects it on demo-editor login", async () => {
     const user = userEvent.setup();
     renderWithIntl(<LoginPage />);

@@ -15,7 +15,7 @@ import type { ApiJournalEntry } from "@/lib/api-client"
 import { isIncidentStatus } from "@/lib/types/incidents"
 
 /** What a row needs to be said: the Chronik hands over just these. */
-export type JournalFact = Pick<ApiJournalEntry, "kind" | "data"> & Partial<Pick<ApiJournalEntry, "author_name">>
+export type JournalFact = Pick<ApiJournalEntry, "kind" | "data"> & Partial<Pick<ApiJournalEntry, "author_name" | "resolves_id">>
 
 /** Field facts the drawer has words for (`data.type`); anything else shows its text. */
 const FIELD_TYPES = new Set([
@@ -134,6 +134,15 @@ export function JournalText({ entry, text }: { entry: JournalFact; text: string 
         </span>
       )
     case "manual":
+      // A Pendenz ticked off (block 27): a row of its own that repeats the Pendenz's wording.
+      if (entry.resolves_id) {
+        return (
+          <span>
+            <span className="font-medium text-success">✓ {t("done")}</span> {text}
+          </span>
+        )
+      }
+      return <span>{text}</span>
     default: // a kind this build does not know yet still shows its text
       return <span>{text}</span>
   }

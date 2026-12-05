@@ -3,6 +3,8 @@
  * Handles paste from various sources (Google Maps, Swiss LV95, etc.)
  */
 
+import { haversineKm } from './utils/route-geo'
+
 export interface ParsedCoordinates {
   lat: number
   lon: number
@@ -185,41 +187,24 @@ function isValidCoordinate(lat: number, lon: number): boolean {
   )
 }
 
+/** Typed coordinates further than this from the Magazin get a warning: an Einsatz that far
+ *  out is rare, a mistyped digit is not. */
+const NEAR_STATION_KM = 20
+
+/** What to say about typed coordinates; the words are `map.locationInput.farFromStation` ({km})
+ *  and `.outsideSwitzerland`. */
+export type RegionWarning = { kind: 'farFromStation'; km: number } | { kind: 'outsideSwitzerland' }
+
 /**
- * Check if coordinates are within Basel-Landschaft region (with buffer)
- * Returns warning if coordinates are far from expected region
+ * Whether typed coordinates look like a slip. With the station's point (`[lat, lng]`): far from
+ * the Magazin. Without one – /alarm and /feld cannot read the settings, and the station setup
+ * has none yet – only whether they are in Switzerland at all.
  */
-/** The region the bounds below describe – named in the warning beside them. */
-export const EXPECTED_REGION = 'Basel-Landschaft'
-
-/** Which warning applies; the words are `map.locationInput.outside*` ({region}). */
-export type RegionWarning = 'outsideRegion' | 'outsideSwitzerland'
-
-export function checkRegion(lat: number, lon: number): { isNearBasel: boolean; warning?: RegionWarning } {
-  // EXPECTED_REGION's approximate bounds with generous buffer
-  const minLat = 47.3
-  const maxLat = 47.7
-  const minLon = 7.4
-  const maxLon = 7.9
-
-  const isNearBasel = lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon
-
-  if (!isNearBasel) {
-    // Check if at least in Switzerland
-    const isInSwitzerland = lat >= 45.8 && lat <= 47.8 && lon >= 5.9 && lon <= 10.5
-
-    if (isInSwitzerland) {
-      return {
-        isNearBasel: false,
-        warning: 'outsideRegion',
-      }
-    } else {
-      return {
-        isNearBasel: false,
-        warning: 'outsideSwitzerland',
-      }
-    }
+export function checkRegion(lat: number, lon: number, station: [number, number] | null): RegionWarning | null {
+  if (station) {
+    const km = haversineKm([lat, lon], station)
+    return km > NEAR_STATION_KM ? { kind: 'farFromStation', km: Math.round(km) } : null
   }
-
-  return { isNearBasel: true }
+  const inSwitzerland = lat >= 45.8 && lat <= 47.8 && lon >= 5.9 && lon <= 10.5
+  return inSwitzerland ? null : { kind: 'outsideSwitzerland' }
 }

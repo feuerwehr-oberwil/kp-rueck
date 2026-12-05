@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...config import settings
 from ...database import execute_dml
-from ...models import Event, EventAttendance, FeldCodeAttempt, FeldDeviceClaim, FeldUnlockClaim
+from ...models import Event, EventAttendance, FeldCodeAttempt, FeldDeviceClaim, FeldUnlockClaim, new_feld_code
 
 FELD_UNLOCK_MINUTES = 5
 
@@ -88,35 +88,27 @@ async def _revoke_unlocks(db: AsyncSession, event_id: uuid.UUID) -> None:
     )
 
 
-def generate_code() -> str:
-    """Four digits, uniformly random, leading zeros kept.
-
-    ``secrets`` rather than ``random`` — this is a credential, however short.
-    Four is enough because the code never stands alone: it gates a link the
-    holder had to obtain in the first place, and wrong tries are throttled per
-    phone and per address (``record_code_failure``) and capped per Ereignis
-    (``record_event_failure``).
-    """
-    return f"{secrets.randbelow(10000):04d}"
-
-
 def code_matches(event: Event, code: str) -> bool:
     """Constant-time comparison of a submitted code against the event's.
 
-    Constant time is close to theatre at four digits over a network, but it
+    Constant time is close to theatre at six digits over a network, but it
     costs one function call and removes the need for the next reader to work
-    out whether it matters here.
+    out whether it matters here. Six digits are enough because the code never
+    stands alone: it gates a link the holder had to obtain in the first place,
+    and wrong tries are throttled per phone and per address
+    (``record_code_failure``) and capped per Ereignis (``record_event_failure``).
     """
     # As bytes: compare_digest raises on a str with non-ASCII characters, and this one is typed.
     return secrets.compare_digest((event.feld_code or "").strip().encode(), (code or "").strip().encode())
 
 
 async def _rotate_code(db: AsyncSession, event: Event) -> None:
-    """New digits, outstanding picker grants revoked, the Ereignis-wide budget full again
-    (the wrong guesses were against the old digits). No commit."""
+    """New digits (six – also where the old code had four), outstanding picker grants revoked,
+    the Ereignis-wide budget full again (the wrong guesses were against the old digits).
+    No commit."""
     old_code = event.feld_code
     while event.feld_code == old_code:
-        event.feld_code = generate_code()
+        event.feld_code = new_feld_code()
     await _revoke_unlocks(db, event.id)
     # The new digits start a budget of their own anyway (``_event_subject``); this only tidies up.
     await db.execute(

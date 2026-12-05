@@ -202,7 +202,7 @@ export function PhoneEventHead({ className }: { className?: string }) {
   const { isAuthenticated } = useAuth()
   if (!isAuthenticated) return null
   return (
-    <div className={cn('flex items-center gap-2 px-4 pt-3 md:hidden', className)}>
+    <div className={cn('flex items-center gap-2 px-4 demo:pl-14 pt-3 md:hidden', className)}>
       <PhoneEventPill className="min-w-0" />
       <ViewOnlyTag className="ml-auto" />
     </div>

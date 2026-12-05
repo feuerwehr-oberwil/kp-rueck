@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* While the public demo's corner ribbon shows (components/demo-banner.tsx). A head in the top-left
+   corner moves its start 40px right with `demo:pl-…`, so the ribbon covers no Ereignis name. */
+@custom-variant demo (body:has([data-demo-ribbon]) &);
 
 /* Light mode - Professional emergency services theme */
 /* Refactoring UI: Use slightly warm grays, not pure gray. Desaturate primary slightly. */
@@ -924,6 +927,18 @@
 
   .training-hatch-band {
     background-image: repeating-linear-gradient(-45deg, var(--training-edge) 0 4px, transparent 4px 8px);
+  }
+
+  /* «Nicht erfasst» on the Verlauf's Zeitachse (components/journal/journal-timeline.tsx): a
+     stretch where the Verlauf holds no row for a change – hatched in muted ink, no hue, so it
+     never reads as a status. */
+  .timeline-gap {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklch, var(--muted-foreground) 60%, transparent) 0 1.5px,
+      transparent 1.5px 5px
+    );
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--muted-foreground) 50%, transparent);
   }
 
   /* Fade in with slight slide up for cards */

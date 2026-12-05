@@ -650,7 +650,7 @@ The lifecycle is deliberately the simplest one that can be explained in a senten
   one.
 
 **The `/feld` QR plus the Feld-Code reaches this data.** Scanning the poster gets a code prompt;
-entering the four digits and picking your own name binds the device to that person, and from
+entering the six digits and picking your own name binds the device to that person, and from
 then on it sees – and files – the rapports of the Schadenplätze that *this* person is assigned
 to, owner block included. That is the same exposure the paper slips have (a filled slip on a
 table is readable by whoever walks past), but it travels further, so:

@@ -105,23 +105,23 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'getPlannedAssignments', 'getPrintJob', 'getPrinterStatus', 'getRapportMaterialReturn',
     'getRegie', 'getRekoForm', 'getReportLogoUrl', 'getRosterSnapshot', 'getSetupStatus', 'getStandby',
     'getStandbyConflicts',
-    'getSyncVersion', 'getTraccarStatus', 'getTrainingLocations',
+    'getSyncVersion', 'getTelemetry', 'getTraccarStatus', 'getTrainingLocations',
     'getUsers', 'getVehiclePositions', 'getVehicleStatuses', 'getVehicleTrails',
     'getVehicles', 'getViewerData', 'getWeather', 'handOverToKpFront', 'logoutFeld', 'manualDispatch', 'markRekoArrived',
     'mergeIncidentInto', 'mergeReport', 'mintFeldRekoLink',
     'planResource', 'previewExcelImport', 'promotePlanned', 'queueAbhollistePrint', 'queueAssignmentPrint', 'queueBoardPrint',
     'queueQRCodePrint', 'queueTestPrint', 'recordGroupAnnouncement', 'regenerateFeldCode',
     'removePlanned', 'removeStopFromGroup', 'reorderAuftragTemplates', 'reorderGroupStops',
-    'reorderIncidentGroups', 'reorderIncidents', 'reorderRekoAssignments', 'resetUserPassword', 'resolveStandbyConflict', 'restoreIncident',
+    'reorderIncidentGroups', 'reorderIncidents', 'reorderRekoAssignments', 'resetInstallId', 'resetUserPassword', 'resolveStandbyConflict', 'restoreIncident',
     'restoreMaterialResource', 'restoreVehicle', 'revokeFeldDevices', 'revokeShareLinks', 'rotateAlarmWebhookSecret', 'runRegieStep',
     'saveFeldRapport', 'saveIncidentRapport', 'saveRekoDraft', 'sendDiveraMessage', 'sendDiveraTestAlarm',
     'sendIncidentDiveraAlarm', 'sendKpFieldMessage', 'setAttendancePlan', 'setAutogen', 'setFeldAttendance', 'setFeldAttendancePlan',
     'setFieldRequestStatus',
-    'setIncidentFieldReport', 'setPlannedDismissed', 'setRegie', 'setRegieHold', 'setRekoArrived', 'simulateCheckin',
+    'setIncidentFieldReport', 'setPlannedDismissed', 'setRegie', 'setRegieHold', 'setRekoArrived', 'setTelemetryConsent', 'simulateCheckin',
     'simulateEscalation', 'simulateFieldArrived', 'simulateFieldMessage',
     'simulateFieldReport', 'simulatePickup', 'simulateRapport', 'simulateRapportsBulk',
     'simulateReinforcement', 'simulateVehicleBreakdown',
-    'stopGpsSimulation', 'stopSimulatedCheckin', 'submitRekoReport', 'takeBackEvent', 'takeOverEvent', 'transferAssignments',
+    'stopGpsSimulation', 'stopSimulatedCheckin', 'submitRekoReport', 'takeBackEvent', 'takeOverEvent', 'tickOffPendenz', 'transferAssignments',
     'transferRekoAssignments', 'transferToAuftrag',
     'unarchiveEvent', 'unassignGroupResource', 'unassignRekoPersonnel', 'unassignResource',
     'unassignSpecialFunction', 'undoCollectMaterial', 'undoTransferToAuftrag', 'unlockFeld', 'unlockFeldWithSession', 'unmergeIncident', 'updateAssignment',
@@ -164,6 +164,7 @@ const rows: Row[] = [
   ['getJournal', () => apiClient.getJournal('e1', 7), 'GET', '/api/events/e1/journal?since_seq=7'],
   ['appendJournal', () => apiClient.appendJournal('e1', { client_id: 'c1', text: 'x', incident_id: 'i1' }), 'POST', '/api/events/e1/journal', { client_id: 'c1', text: 'x', incident_id: 'i1' }],
   ['correctJournal', () => apiClient.correctJournal('e1', 'j1', { client_id: 'c2', text: 'y' }), 'POST', '/api/events/e1/journal/j1/corrections', { client_id: 'c2', text: 'y' }],
+  ['tickOffPendenz', () => apiClient.tickOffPendenz('e1', 'j1', 'c3'), 'POST', '/api/events/e1/journal/j1/done', { client_id: 'c3' }],
   // Aufträge
   ['getIncidentGroups', () => apiClient.getIncidentGroups('e 1'), 'GET', '/api/incident-groups/?event_id=e%201'],
   ['reorderIncidentGroups', () => apiClient.reorderIncidentGroups('e1', ['g2', 'g1']), 'POST', '/api/incident-groups/reorder', { event_id: 'e1', ordered_ids: ['g2', 'g1'] }],
@@ -241,6 +242,10 @@ const rows: Row[] = [
   ['deleteUser(permanent)', () => apiClient.deleteUser('u1', true), 'DELETE', '/api/users/u1?permanent=true'],
   ['createDemoSandbox', () => apiClient.createDemoSandbox(), 'POST', '/api/demo/sandbox'],
   ['claimSetup', () => apiClient.claimSetup({ username: 'admin' } as never), 'POST', '/api/setup', { username: 'admin' }],
+  // Fehlerberichte: the consent state, its answer, a fresh install id
+  ['getTelemetry', () => apiClient.getTelemetry(), 'GET', '/api/diag/telemetry'],
+  ['setTelemetryConsent', () => apiClient.setTelemetryConsent('errors'), 'PUT', '/api/diag/telemetry/consent', { consent: 'errors' }],
+  ['resetInstallId', () => apiClient.resetInstallId(), 'POST', '/api/diag/telemetry/install-id'],
 ]
 
 describe('apiClient — what each method sends', () => {
@@ -279,6 +284,14 @@ describe('apiClient — what each method sends', () => {
     // The phone's own id rides along, so wrong codes count per phone as well as per address.
     expect(request.body).toEqual({ code: '1234', device: expect.stringMatching(/^[0-9a-f-]{36}$/) })
     expect(request.init.credentials).toBe('include')
+  })
+
+  // «Neu» while a phone waited at the door: a code of another length comes back with the length.
+  it('a Feld-Code of another length rejects with the length, not as wrong', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ detail: { error: 'code_length', code_length: 6, message: 'x' } }, { status: 409 }),
+    )
+    await expect(apiClient.unlockFeld('t', '4829')).rejects.toMatchObject({ failure: { kind: 'length', codeLength: 6 } })
   })
 
   it('the Excel preview posts the file and the mode as multipart', async () => {

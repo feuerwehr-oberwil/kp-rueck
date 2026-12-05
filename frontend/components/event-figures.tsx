@@ -10,7 +10,7 @@
  * Reaktionszeiten table prints — the wall and the debrief cannot disagree.
  *
  * Calm on purpose: neutral bars and numbers, red only where the board uses it
- * (a «hoch» Meldung still waiting). Priority is always named in words beside its dot.
+ * (a «hoch» Einsatz still waiting). Priority is always named in words beside its dot.
  */
 
 import { useTranslations } from "next-intl"
@@ -40,9 +40,9 @@ const WALL_TYPE = {
 
 export interface EventFiguresViewProps {
   figures: ApiEventFigures
-  /** Turns the oldest waiting «hoch» Meldung into a button that opens it. */
+  /** Turns the oldest waiting «hoch» Einsatz into a button that opens it. */
   onOpenIncident?: (incidentId: string) => void
-  /** How the oldest waiting Meldung is named — the board's location label when
+  /** How the oldest waiting Einsatz is named — the board's location label when
    *  the caller has the incident, else its title. */
   incidentLabel?: (incidentId: string) => string | undefined
   /** `wall` = the status display's column: tighter tiles, the table and chart a step larger
@@ -175,7 +175,7 @@ export function EventFiguresView({
               </div>
             )}
             {/* Fixed columns, so a word longer than its column must be allowed to break:
-                at 360px «Disponiert» and «2 Meldungen» ran 1px out of their cells in WebKit.
+                at 360px «Disponiert» and the count under a priority ran 1px out of their cells in WebKit.
                 Hyphenated first (the page's `lang`), mid-word only as the last resort. */}
             <table className="w-full table-fixed border-collapse text-sm tabular-nums break-words hyphens-auto">
               <thead>

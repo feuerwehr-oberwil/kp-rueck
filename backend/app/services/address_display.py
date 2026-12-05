@@ -63,6 +63,13 @@ _CANTON_BARE_RE = re.compile(r"^(.+?)\s+([A-Za-z]{2})$")
 # order it arrived instead of being reordered on a guess.
 _STREET_WITH_NUMBER_RE = re.compile(r"^.*[^\s\d]\s+\d{1,3}[A-Za-z]?(?:\s*[-/]\s*\d{1,3}[A-Za-z]?)?$")
 
+# «Langegasse 105 4104 Oberwil BL» – a swisstopo search hit as the rows hold it that were
+# picked before the search wrote the comma: street, postcode and town in ONE component. Read
+# as two only when what stands before the postcode is a street with its house number – or a
+# street the provider marked as having none («Hauptstrasse # 4104 Oberwil BL») – so free
+# text that merely contains a four-digit number («Halle 4000 Stück») stays one component.
+_UNSEPARATED_RE = re.compile(r"^(.+?)(\s+#)?\s+(\d{4}\s+[^\d,]+)$")
+
 
 class _CityPart(NamedTuple):
     """A town component split into the name the comparison uses and its canton, if named."""
@@ -115,6 +122,47 @@ def _parse_home_city(home_city: str) -> tuple[list[str], str | None]:
     return names, canton
 
 
+def _is_home_part(part: str, home_names: list[str], home_canton: str | None) -> bool:
+    """One whole component equal to one whole component of the setting.
+
+    Postcode prefix and canton suffix looked past; a canton named on both sides has to
+    agree, so a different Oberwil keeps its name.
+    """
+    parsed = _parse_city_part(part)
+    if not parsed.name or parsed.name not in home_names:
+        return False
+    return not parsed.canton or not home_canton or parsed.canton == home_canton
+
+
+def has_home_city(home_city: str) -> bool:
+    """Whether the setting names a town. Blank, or a canton alone, names none – and then
+    `format_location_for_display` leaves every address as it is."""
+    return bool(_parse_home_city(home_city)[0])
+
+
+def is_home_city(locality: str, home_city: str) -> bool:
+    """Whether a locality («4104 Oberwil BL», «Oberwil (BL)») is the station's own town.
+
+    The same rule `format_location_for_display` leaves the town out by, for callers that
+    hold the locality on its own – the address search marks every other hit as outside
+    the Einsatzgebiet. False while the setting names no town (`has_home_city`).
+    """
+    return _is_home_part(locality, *_parse_home_city(home_city))
+
+
+def _components(full_address: str) -> list[str]:
+    """The address split at its commas, an unseparated swisstopo hit (`_UNSEPARATED_RE`)
+    at its postcode as well."""
+    parts: list[str] = []
+    for part in (p.strip() for p in full_address.split(",")):
+        unseparated = _UNSEPARATED_RE.match(part)
+        if unseparated and (unseparated.group(2) or _STREET_WITH_NUMBER_RE.match(unseparated.group(1))):
+            parts.extend((unseparated.group(1), unseparated.group(3).strip()))
+        elif part:
+            parts.append(part)
+    return parts
+
+
 def _is_country_part(part: str) -> bool:
     tokens = [t.strip().lower() for t in part.split("/") if t.strip()]
     return bool(tokens) and all(t in _COUNTRY_NAMES for t in tokens)
@@ -152,9 +200,12 @@ def format_location_for_display(full_address: str | None, home_city: str) -> str
 
     Shapes that reach this function, all of them real:
 
-    - ``"Bahnhofstrasse 12, 4133 Pratteln"`` – what the frontend geocoder stores
-      today (built from Nominatim's structured ``address`` object, not
-      ``display_name``).
+    - ``"Bahnhofstrasse 12, 4133 Pratteln"`` – what the address search stores for a
+      picked hit: the provider's own parts (swisstopo's label, Nominatim's structured
+      ``address`` object), street first, a comma, postcode and town.
+    - ``"Langegasse 105 4104 Oberwil BL"`` – a swisstopo hit picked before the search
+      wrote that comma; ``"Hauptstrasse # 4104 Oberwil BL"`` when the hit was the street
+      without a house number. Read as the shape above (``_UNSEPARATED_RE``).
     - ``"12, Bahnhofstrasse, Pratteln, Bezirk Liestal, Basel-Landschaft, 4133,
       Schweiz/Suisse/Svizzera/Svizra"`` – a raw Nominatim ``display_name``, i.e.
       house number FIRST, pasted by an operator or held by an older row.
@@ -203,18 +254,10 @@ def format_location_for_display(full_address: str | None, home_city: str) -> str
     home_names, home_canton = _parse_home_city(home_city)
     if not home_names:
         return full_address
-    parts = [p.strip() for p in full_address.split(",") if p.strip()]
+    parts = _components(full_address)
 
     def is_home_city_part(part: str) -> bool:
-        """One whole component equal to one whole component of the setting.
-
-        Postcode prefix and canton suffix looked past; a canton named on both sides has
-        to agree, so a different Oberwil keeps its name.
-        """
-        parsed = _parse_city_part(part)
-        if not parsed.name or parsed.name not in home_names:
-            return False
-        return not parsed.canton or not home_canton or parsed.canton == home_canton
+        return _is_home_part(part, home_names, home_canton)
 
     if any(is_home_city_part(p) for p in parts):
         # Everything that is neither noise nor the home city itself survives – the

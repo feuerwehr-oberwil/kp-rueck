@@ -4,12 +4,14 @@ import asyncio
 import json
 import logging
 import math
+import re
 import time
-from collections import OrderedDict
+import unicodedata
+from collections import Counter, OrderedDict
 from contextvars import ContextVar
 from datetime import timedelta
 from html.parser import HTMLParser
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 from sqlalchemy import func
@@ -19,7 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import settings
 from ..models import GeocodingDispatch
 from ..schemas.geocoding import AddressReverse, AddressSearch, AddressSuggestion
-from .settings import get_station_coordinates
+from .address_display import has_home_city, is_home_city
+from .settings import HOME_CITY, get_station_coordinates, read
 
 SWISS_BASE = "https://api3.geo.admin.ch/rest/services/ech"
 ADDRESS_LAYER = "ch.swisstopo.amtliches-gebaeudeadressverzeichnis"
@@ -39,6 +42,7 @@ class _PrivateProviderLog(logging.Filter):
 
 
 logging.getLogger("httpx").addFilter(_PrivateProviderLog())
+logger = logging.getLogger(__name__)
 
 
 class GeocodingBusyError(Exception):
@@ -49,21 +53,174 @@ class GeocodingUnavailableError(Exception):
     """The provider did not supply a bounded, successful response."""
 
 
-class _PlainLabel(HTMLParser):
-    def __init__(self) -> None:
+class _LabelParts(HTMLParser):
+    """A provider label read by its markup: `bold` is the text in <b>, `plain` the text outside
+    <b> and <i>, `text` all of it. swisstopo marks the parts of a hit that way."""
+
+    def __init__(self, value: object) -> None:
         super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
+        self._open: list[str] = []
+        self._chunks: list[tuple[str, str]] = []
+        if isinstance(value, str):
+            self.feed(value[:2000])
+            self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in ("b", "i"):
+            self._open.append(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self._open:
+            self._open.remove(tag)
 
     def handle_data(self, data: str) -> None:
-        self.parts.append(data)
+        self._chunks.append((self._open[-1] if self._open else "", data))
+
+    def _joined(self, *tags: str) -> str:
+        return " ".join(" ".join(data for tag, data in self._chunks if not tags or tag in tags).split())[:500]
+
+    @property
+    def text(self) -> str:
+        return self._joined()
+
+    @property
+    def bold(self) -> str:
+        return self._joined("b")
+
+    @property
+    def plain(self) -> str:
+        return self._joined("")
 
 
 def _label(value: object) -> str:
-    if not isinstance(value, str):
-        return ""
-    parser = _PlainLabel()
-    parser.feed(value[:2000])
-    return " ".join(" ".join(parser.parts).split())[:500]
+    """Provider text without its markup, whitespace squashed."""
+    return _LabelParts(value).text
+
+
+class _Hit(NamedTuple):
+    """One provider hit in the provider's own parts."""
+
+    head: str  # «Hauptstrasse 40»: street and house number – or, for a place, its name
+    locality: str  # «4104 Oberwil BL»: postcode and town; "" when the provider names none
+    numbered: bool  # the provider calls it an address with a house number
+    label: str  # the whole label as plain text: the address when the parts are not known
+    words: tuple[str, ...]  # the provider's words for the hit in `_words` spelling, repeats kept
+    lat: float
+    lon: float
+
+    @property
+    def address(self) -> str:
+        """«Hauptstrasse 40, 4104 Oberwil BL» – what a pick stores. The display formatter
+        (`address_display`) splits at the comma and leaves the station's own town out."""
+        return ", ".join(filter(None, (self.head, self.locality))) or self.label
+
+    @property
+    def place(self) -> frozenset[str]:
+        """The words that say where the hit is: all but its street and house number. A town the
+        street is named after is among them only when the hit lies there – the «Genève» of a
+        Rue de Genève in Lausanne is the street's."""
+        return frozenset(Counter(self.words) - Counter(_words(self.head)))
+
+
+_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+
+
+def _words(text: str) -> list[str]:
+    """Text in the one spelling typed and provider words are compared in: lower case, ä → ae
+    (as swisstopo's `detail` writes it), no accents, no punctuation, «Hauptstr.» spelled out."""
+    folded = unicodedata.normalize("NFKD", text.lower().translate(_UMLAUTS))
+    words = re.findall(r"[a-z0-9]+", "".join(ch for ch in folded if not unicodedata.combining(ch)))
+    return [word[:-3] + "strasse" if word.endswith("str") else word for word in words]
+
+
+def _covers(typed: list[str], hit: _Hit) -> bool:
+    """The hit holds all of the typed text: every typed word starts a word of the hit, each a
+    word of its own. «Rue de Genève 7 Genève» is not held by a Rue de Genève in Lausanne."""
+    free = list(hit.words)
+    # The longest first: «zürich» must not take the «zürichbergstrasse» the next word needs.
+    for part in sorted(typed, key=len, reverse=True):
+        match = next((word for word in free if word.startswith(part)), None)
+        if match is None:
+            return False
+        free.remove(match)
+    return True
+
+
+def _spelling(words: list[str]) -> list[str]:
+    """Street and house number in the one spelling they are compared in: «Basler Strasse» is
+    «Baslerstrasse», and a letter that ends the address belongs to the house number («40 a» is
+    «40a»). Every other word boundary stays – «Im Hof» is not «Imhof», «1 2» is not «12», and
+    the «1 A» of a «Route 1 A 30» is not a «1A»."""
+    spelled: list[str] = []
+    for index, word in enumerate(words):
+        number_letter = index == len(words) - 1 and len(word) == 1 and word.isalpha()
+        if spelled and (word == "strasse" or (number_letter and spelled[-1].isdigit())):
+            spelled[-1] += word
+        else:
+            spelled.append(word)
+    return spelled
+
+
+def _names(typed: list[str], hit: _Hit) -> bool:
+    """The typed text IS this address: it begins with the hit's street and house number, and
+    whatever follows them – postcode, town, canton – says where the hit is (`_Hit.place`)."""
+    if not hit.numbered or not hit.locality:
+        return False
+    address = _spelling(_words(hit.head))
+    return any(
+        _spelling(typed[:count]) == address and hit.place.issuperset(typed[count:])
+        for count in range(1, len(typed) + 1)
+    )
+
+
+def _in_box(hit: _Hit, viewbox: str | None) -> bool:
+    """Inside the search box around the station («west,south,east,north»); True without one."""
+    if viewbox is None:
+        return True
+    west, south, east, north = (float(part) for part in viewbox.split(","))
+    return west <= hit.lon <= east and south <= hit.lat <= north
+
+
+def _suggestions(
+    typed: str, hits: list[_Hit], home_city: str, viewbox: str | None, source: str, attribution: str
+) -> list[AddressSuggestion]:
+    """The hits in the order the list shows them, ten at most.
+
+    First what names the typed address, then what holds every typed word, then the provider's
+    loose matches – the station's area first in each group, the provider's order after that.
+    The area is the station's own town (`home_city`, the Einsatzgebiet: the rule the board
+    leaves the town out by) inside the search box around the Magazin. A town of the same name
+    elsewhere is outside; with no home city set there is no area and nothing is outside.
+
+    `exact` goes to the ONE hit a client may pin without the operator picking it: the only
+    address in the area that the typed text names. Two of them, or none, and typed text stays
+    without coordinates – a loose hit pinned by distance is a card in the wrong town.
+    """
+    words = _words(typed)
+    # One row per address and spot (to about ten metres): the local and the broad call answer
+    # the same hit, and swisstopo lists one building under two kinds.
+    unique = list({(hit.address, round(hit.lat, 4), round(hit.lon, 4)): hit for hit in hits}.values())
+    inside = {hit: is_home_city(hit.locality, home_city) and _in_box(hit, viewbox) for hit in unique}
+    named = {hit for hit in unique if _names(words, hit)}
+    pinnable = [hit for hit in named if inside[hit]]
+    exact = pinnable[0] if len(pinnable) == 1 else None
+
+    def rank(hit: _Hit) -> tuple[int, bool]:
+        return (0 if hit in named else 1 if _covers(words, hit) else 2, not inside[hit])
+
+    return [
+        AddressSuggestion(
+            id=f"{source}:{hit.lat}:{hit.lon}:{hit.label}",
+            display_name=hit.label,
+            lat=hit.lat,
+            lon=hit.lon,
+            formattedAddress=hit.address,
+            attribution=attribution,
+            exact=hit is exact,
+            outside_area=has_home_city(home_city) and not inside[hit],
+        )
+        for hit in sorted(unique, key=rank)[:10]
+    ]
 
 
 def _coordinate(value: object, limit: int) -> float:
@@ -142,8 +299,8 @@ class Geocoder:
     ) -> Any:
         """Cached provider call behind the shared dispatch gate.
 
-        `wait_for_slot`: a follow-up call of the same search (the broad swisstopo query after an
-        empty local one) waits for the next slot once instead of failing – the first call has just
+        `wait_for_slot`: a follow-up call of the same search (the broad swisstopo query after
+        the local one) waits for the next slot once instead of failing – the first call has just
         taken the current one."""
         key = (url, tuple(sorted(parameters.items())))
         now = time.monotonic()
@@ -166,18 +323,24 @@ class Geocoder:
         return payload
 
     async def search(self, db: AsyncSession, query: AddressSearch) -> list[AddressSuggestion]:
+        """The provider's hits for the typed text, ranked and marked by `_suggestions`."""
         if settings.geocoding_provider == "disabled":
             return []
-        if query.viewbox is None:
-            # /alarm and /feld cannot read the settings and send no box; the server knows the station.
-            query = query.model_copy(update={"viewbox": await _station_viewbox(db)})
-        if settings.geocoding_provider == "swisstopo":
-            if query.countrycodes and "ch" not in query.countrycodes.split(","):
-                return []
+        swiss = settings.geocoding_provider == "swisstopo"
+        if swiss and query.countrycodes and "ch" not in query.countrycodes.split(","):
+            return []
+        # The box around the station is the search's bias when the caller sends none (/alarm and
+        # /feld cannot read the settings), and with the home city it is the station's area.
+        station_box = await _station_viewbox(db)
+        home_city = await read(db, HOME_CITY)
+        viewbox = query.viewbox or station_box
+        if swiss:
             # SearchServer ranks nationwide and its bbox is a HARD filter, unlike Nominatim's
             # viewbox bias: «Bahnhofstrasse 22» broad gives ten hits in GR and VS, none near the
-            # station. So ask inside the station's box first and go broad only when that finds
-            # nothing (a Nachbarhilfe address, a place name further away).
+            # station. So ask inside the station's box first. Go broad as well when no hit there
+            # is the typed address or holds every typed word: the text names something the box
+            # does not have – another town or postcode («Bahnhofstrasse 1 Zürich» is not Oberwil's
+            # Bahnhofstrasse), a Nachbarhilfe address, a place further away.
             parameters = {
                 "searchText": query.q,
                 "type": "locations",
@@ -185,51 +348,44 @@ class Geocoder:
                 "limit": "10",
                 "sr": "4326",
             }
-            entries: list[Any] = []
-            bbox = _lv95_bbox(query.viewbox) if query.viewbox else None
+            hits: list[_Hit] = []
+            bbox = _lv95_bbox(viewbox) if viewbox else None
             if bbox:
                 # The bbox is read in the request's `sr`, and only the Swiss grids filter;
                 # attrs.lat/lon stay WGS84 either way.
                 local = {**parameters, "sr": "2056", "bbox": bbox}
-                entries = _swiss_entries(await self._lookup(db, SWISS_BASE + "/SearchServer", local))
-            if not entries:
-                entries = _swiss_entries(
-                    await self._lookup(db, SWISS_BASE + "/SearchServer", parameters, wait_for_slot=bbox is not None)
-                )
-            results = []
-            for entry in entries[:10]:
-                if not isinstance(entry, dict) or not isinstance(entry.get("attrs"), dict):
-                    continue
-                attrs = entry["attrs"]
+                hits = _swiss_hits(await self._lookup(db, SWISS_BASE + "/SearchServer", local))
+            typed = _words(query.q)
+            if not any(_names(typed, hit) or _covers(typed, hit) for hit in hits):
                 try:
-                    lat, lon = _coordinate(attrs.get("lat"), 90), _coordinate(attrs.get("lon"), 180)
-                except ValueError:
-                    continue
-                label = _label(attrs.get("label"))
-                if label:
-                    results.append(
-                        AddressSuggestion(
-                            id=f"swisstopo:{lat}:{lon}:{label}",
-                            display_name=label,
-                            lat=lat,
-                            lon=lon,
-                            formattedAddress=label,
-                            attribution="© Data: swisstopo",
-                        )
+                    hits += _swiss_hits(
+                        await self._lookup(db, SWISS_BASE + "/SearchServer", parameters, wait_for_slot=bbox is not None)
                     )
-            return results
+                except GeocodingBusyError:
+                    # The box's own hits stand without the wide ones; none of them is the typed
+                    # address, so nothing is pinned unasked.
+                    if not hits:
+                        raise
+                except GeocodingUnavailableError:
+                    # The same fallback, but here the provider failed, not our own gate: say so,
+                    # or other towns vanish from the list without a trace. No query in the log.
+                    if not hits:
+                        raise
+                    logger.warning("Wide address search failed; answering with the station box's hits only")
+            return _suggestions(query.q, hits, home_city, station_box, "swisstopo", "© Data: swisstopo")
         base = settings.geocoding_nominatim_url
         if not base:
             raise GeocodingUnavailableError
         parameters = {"q": query.q, "format": "jsonv2", "addressdetails": "1", "limit": "10"}
         if query.countrycodes:
             parameters["countrycodes"] = query.countrycodes
-        if query.viewbox:
-            parameters.update(viewbox=query.viewbox, bounded="0")
+        if viewbox:
+            parameters.update(viewbox=viewbox, bounded="0")
         payload = await self._lookup(db, base + "/search", parameters)
         if not isinstance(payload, list):
             raise GeocodingUnavailableError
-        return [result for entry in payload[:10] if (result := _nominatim_result(entry)) is not None]
+        hits = [hit for entry in payload[:10] if (hit := _nominatim_hit(entry)) is not None]
+        return _suggestions(query.q, hits, home_city, station_box, "nominatim", "© OpenStreetMap contributors")
 
     async def reverse(self, db: AsyncSession, point: AddressReverse) -> str | None:
         if settings.geocoding_provider == "disabled":
@@ -249,8 +405,8 @@ class Geocoder:
             )
             if isinstance(payload, dict) and payload.get("error"):
                 return None
-            result = _nominatim_result(payload)
-            return result.formattedAddress if result else None
+            hit = _nominatim_hit(payload)
+            return hit.address if hit else None
         latitude_delta = math.degrees(100 / 6371000)
         longitude_delta = latitude_delta / max(math.cos(math.radians(point.lat)), 0.000001)
         extent = (
@@ -323,11 +479,53 @@ async def _station_viewbox(db: AsyncSession) -> str | None:
     return ",".join(str(round(v, 6)) for v in (west, south, east, north))
 
 
-def _swiss_entries(payload: object) -> list[Any]:
+def _swiss_hits(payload: object) -> list[_Hit]:
+    """The hits of one SearchServer answer, ten at most; an answer without `results` is no answer."""
     results = payload.get("results") if isinstance(payload, dict) else None
     if not isinstance(results, list):
         raise GeocodingUnavailableError
-    return results
+    return [hit for entry in results[:10] if (hit := _swiss_hit(entry)) is not None]
+
+
+def _swiss_hit(entry: object) -> _Hit | None:
+    """One SearchServer hit, read by the parts its label marks (`attrs.origin` says which):
+
+    - address: «Hauptstrasse 40 <b>4104 Oberwil BL</b>»; a street without a house number is
+      «Hauptstrasse # <b>4104 Oberwil BL</b>»
+    - zipcode: «<b>4104 - Oberwil BL</b>»
+    - gazetteer: «<i>Flurname swisstopo</i> <b>Bruderholz</b> (BL) - Oberwil (BL)» – kind, name,
+      canton, municipality
+
+    Any other shape keeps its plain label as the address.
+    """
+    attrs = entry.get("attrs") if isinstance(entry, dict) else None
+    if not isinstance(attrs, dict):
+        return None
+    try:
+        lat, lon = _coordinate(attrs.get("lat"), 90), _coordinate(attrs.get("lon"), 180)
+    except ValueError:
+        return None
+    parts = _LabelParts(attrs.get("label"))
+    if not parts.text:
+        return None
+    head, locality, numbered = "", "", False
+    origin = attrs.get("origin")
+    if origin == "address" and parts.plain and parts.bold:
+        head, locality = parts.plain.removesuffix("#").rstrip(), parts.bold
+        numbered = not parts.plain.endswith("#")
+    elif origin == "zipcode":
+        locality = parts.bold.replace(" - ", " ", 1)
+    elif origin == "gazetteer":
+        municipality = parts.plain.partition(" - ")[2]
+        if parts.bold and municipality:
+            head, locality = parts.bold, municipality
+    # `detail` adds the municipality and the canton in words. Its numbers are not the address's:
+    # beside the label's own it holds the municipality's BFS number, which reads like a postcode.
+    words = _words(parts.text)
+    words += [
+        word for word in dict.fromkeys(_words(_label(attrs.get("detail")))) if not (word.isdigit() or word in words)
+    ]
+    return _Hit(head, locality, numbered, parts.text, tuple(words), lat, lon)
 
 
 def _lv95(lat: float, lon: float) -> tuple[float, float]:
@@ -350,7 +548,9 @@ def _lv95_bbox(viewbox: str) -> str | None:
     return ",".join(str(round(v)) for v in (min(xs), min(ys), max(xs), max(ys)))
 
 
-def _nominatim_result(entry: object) -> AddressSuggestion | None:
+def _nominatim_hit(entry: object) -> _Hit | None:
+    """One Nominatim hit: street and locality from its structured `address`, not from the long
+    `display_name`."""
     if not isinstance(entry, dict):
         return None
     try:
@@ -361,22 +561,16 @@ def _nominatim_result(entry: object) -> AddressSuggestion | None:
     if not label:
         return None
     address = entry.get("address")
-    formatted = label
-    if isinstance(address, dict):
-        street = " ".join(filter(None, [_label(address.get("road")), _label(address.get("house_number"))]))
-        city = next(
-            (_label(address.get(key)) for key in ("city", "town", "village", "municipality") if address.get(key)), ""
-        )
-        locality = " ".join(filter(None, [_label(address.get("postcode")), city]))
-        formatted = ", ".join(filter(None, [street, locality])) or label
-    return AddressSuggestion(
-        id=f"nominatim:{lat}:{lon}:{label}",
-        display_name=label,
-        lat=lat,
-        lon=lon,
-        formattedAddress=formatted,
-        attribution="© OpenStreetMap contributors",
+    if not isinstance(address, dict):
+        address = {}
+    road, number = _label(address.get("road")), _label(address.get("house_number"))
+    head = " ".join(filter(None, (road, number)))
+    city = next(
+        (_label(address.get(key)) for key in ("city", "town", "village", "municipality") if address.get(key)), ""
     )
+    locality = " ".join(filter(None, (_label(address.get("postcode")), city)))
+    # A house number without a street is no address to pin typed text on.
+    return _Hit(head, locality, bool(road and number), label, tuple(_words(label)), lat, lon)
 
 
 geocoder = Geocoder()

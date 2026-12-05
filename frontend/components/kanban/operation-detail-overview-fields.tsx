@@ -94,7 +94,6 @@ export function OverviewFields({
       latitude={operation.coordinates?.[0] ?? null}
       longitude={operation.coordinates?.[1] ?? null}
       disabled={!canEdit}
-      geocodeInitialAddress={false}
       dense
 
       onAddressChange={(address) => {

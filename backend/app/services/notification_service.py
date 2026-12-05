@@ -5,17 +5,18 @@ import logging
 import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 # Helper subquery for assigned material IDs
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from ..crud.active_resources import active_resource_ids
 from ..database import after_commit
 from ..environment import ROLE_STANDBY, deployment_role
-from ..models import Event, Incident, IncidentAssignment, Material, Notification, Personnel, Vehicle
+from ..models import Event, Incident, IncidentAssignment, JournalEntry, Material, Notification, Personnel, Vehicle
 from ..schemas import NotificationSettings
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.failure_latch import FailureLatch
@@ -113,6 +114,9 @@ async def evaluate_notifications(db: AsyncSession, event_id: UUID) -> list[Notif
     # Somebody's planned «geht um» is near – a resource alert like time on duty.
     if settings.enabled_resource_alerts:
         notifications.extend(await _check_leaving_alerts(db, event_id))
+
+    # A Pendenz the operator set is due. Not behind a settings switch: the operator asked for it.
+    await _sync_due_pendenzen(db, event_id)
 
     # Data quality alerts
     if settings.enabled_data_quality_alerts:
@@ -404,6 +408,99 @@ async def _check_leaving_alerts(db: AsyncSession, event_id: UUID) -> list[Notifi
             Notification(type="personnel_leaving", severity="info", message=message, params=params, event_id=event_id)
         )
     return notifications
+
+
+async def _sync_due_pendenzen(db: AsyncSession, event_id: UUID) -> None:
+    """One ``journal_due`` warning per Pendenz that is due and not ticked off (block 27).
+
+    Keyed by the Pendenz (``params.entry_id``), not by `_deduplicate_and_save`'s type + Einsatz:
+    two Pendenzen on one Einsatz are two warnings. A row exists once per Pendenz – dismissed with
+    ✕ it stays dismissed and the Pendenz stays open in the Verlauf. A Pendenz ticked off in the
+    Verlauf resolves its warning here (the «Erledigt» route does it at once); a corrected
+    wording is written into the open row. Runs in the notification watch, so it sleeps with the
+    demo like every other rule.
+    """
+    done = aliased(JournalEntry)
+    due_rows = list(
+        (
+            await db.scalars(
+                select(JournalEntry)
+                .where(JournalEntry.event_id == event_id)
+                .where(JournalEntry.due_at.isnot(None))
+                .where(JournalEntry.due_at <= datetime.now(UTC))
+                .where(~select(done.id).where(done.resolves_id == JournalEntry.id).exists())
+            )
+        ).all()
+    )
+    existing = list(
+        (
+            await db.scalars(
+                select(Notification).where(Notification.event_id == event_id).where(Notification.type == "journal_due")
+            )
+        ).all()
+    )
+    by_entry = {str((n.params or {}).get("entry_id")): n for n in existing}
+    due_ids = {str(row.id) for row in due_rows}
+
+    # Ticked off meanwhile: the warning has nothing left to ask.
+    now = datetime.now(UTC)
+    for notification in existing:
+        if not notification.dismissed and str((notification.params or {}).get("entry_id")) not in due_ids:
+            notification.dismissed = True
+            notification.dismissed_at = now
+
+    if due_rows:
+        wording = await _journal_wording(db, [row.id for row in due_rows])
+        home_city = await get_home_city(db)
+        places = await _incident_places(db, {row.incident_id for row in due_rows if row.incident_id}, home_city)
+        for row in due_rows:
+            if row.due_at is None:  # the query's filter; says so to the type checker
+                continue
+            message, params = texts.journal_due(
+                wording.get(row.id, row.text or ""), row.due_at, places.get(row.incident_id), str(row.id)
+            )
+            open_row = by_entry.get(str(row.id))
+            if open_row is None:
+                db.add(
+                    Notification(
+                        # One id and one creation time per Pendenz on every system: a hosted
+                        # board and a standby box that both saw it fall due write the SAME row,
+                        # which the sync merges without a clash.
+                        id=uuid5(NAMESPACE_URL, f"kp-journal-due:{row.id}"),
+                        created_at=row.due_at,
+                        type="journal_due",
+                        severity="warning",
+                        message=message,
+                        params=params,
+                        incident_id=row.incident_id,
+                        event_id=event_id,
+                    )
+                )
+            elif not open_row.dismissed and (open_row.message, open_row.params) != (message, params):
+                # a new wording, or the Einsatz moved (the place is only in `params`)
+                open_row.message, open_row.params = message, params
+    await db.flush()
+
+
+async def _journal_wording(db: AsyncSession, ids: list[UUID]) -> dict[UUID, str]:
+    """The newest wording of these manual lines – their latest correction, else their own text."""
+    rows = await db.execute(
+        select(JournalEntry.id, JournalEntry.corrects_id, JournalEntry.text)
+        .where(or_(JournalEntry.id.in_(ids), JournalEntry.corrects_id.in_(ids)))
+        .order_by(JournalEntry.seq.asc())
+    )
+    out: dict[UUID, str] = {}
+    for entry_id, corrects_id, text in rows.all():
+        out[corrects_id or entry_id] = text or ""  # seq order: the last correction wins
+    return out
+
+
+async def _incident_places(db: AsyncSession, ids: set[UUID], home_city: str) -> dict[UUID | None, str]:
+    """The short address each Einsatz's card wears, else its title."""
+    if not ids:
+        return {}
+    rows = await db.execute(select(Incident.id, Incident.location_address, Incident.title).where(Incident.id.in_(ids)))
+    return {i: location_display(address, home_city) or title for i, address, title in rows.all()}
 
 
 def fatigue_subject_key(personnel_id: UUID, checked_in_at: datetime) -> str:

@@ -90,7 +90,7 @@
   <div class="wake-fail" id="wake-fail" hidden>
     <p>Nach 90 Sekunden hat sie noch nicht geantwortet. Meist hilft ein zweiter Versuch.</p>
     <button class="btn btn-primary" type="button" id="wake-retry">Nochmals versuchen</button>
-    <a href="https://demo.kp-rueck.ch/login">Direkt zur Demo</a>
+    <a href="https://demo.kp-rueck.ch/login" id="wake-direct">Direkt zur Demo</a>
   </div>
 </main>
 <noscript>
@@ -106,6 +106,13 @@
     // A literal from config.json (`product.demoApp`), never read back from the page: whatever
     // this script navigates to is fixed at build time.
     var app = 'https://demo.kp-rueck.ch/'
+    // The login this page opens, fixed at build time like `app`. A page names its own language
+    // when the app has it in full (`product.inLanguage`): `login?lang=fr` from the French page.
+    // The German page names none, like the pages of a language the app does not have: German is
+    // what the app shows unasked, and a visitor who chose another language in the app keeps it.
+    var pageLang = 'de'
+    var appLangs = ['de', 'fr', ]
+    var login = app + 'login' + (pageLang !== 'de' && appLangs.indexOf(pageLang) !== -1 ? '?lang=' + pageLang : '')
     var root = document.getElementById('wake')
     var title = document.getElementById('wake-title')
     var bar = document.getElementById('wake-bar')
@@ -113,6 +120,7 @@
     var runBox = document.getElementById('wake-run')
     var failBox = document.getElementById('wake-fail')
     var retry = document.getElementById('wake-retry')
+    var direct = document.getElementById('wake-direct')
     var steps = root.querySelectorAll('.wake-steps > li')
     var wakingText = title.textContent
 
@@ -132,7 +140,7 @@
     var elapsed = function () { return (performance.now() - started) / 1000 }
     var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) }
     // replace(): Back from the demo returns to the landing page, not to a page that forwards again.
-    var open = function () { location.replace(app + 'login') }
+    var open = function () { location.replace(login) }
 
     // A sleeping demo may hold the request while it boots or answer 502 without CORS headers –
     // both are «not yet», never an error the visitor sees.
@@ -201,6 +209,8 @@
       loop()
     }
 
+    // The link in the failure box leads where the forward would have led.
+    direct.href = login
     retry.addEventListener('click', wake)
     wake()
   })()

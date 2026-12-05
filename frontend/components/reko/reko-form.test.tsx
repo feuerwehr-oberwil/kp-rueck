@@ -103,6 +103,18 @@ describe('field report autosave', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(31_000) })
   }
 
+  // The interval runs from the first unsent change. A keystroke must not restart it, or a
+  // person who keeps typing sends nothing until a 30 s pause.
+  it('saves 30 s after the first change while the person keeps typing', async () => {
+    vi.useFakeTimers()
+    await openReport('link-a', 'report-a', 'A')
+    for (const text of ['B', 'C', 'D']) {
+      fireEvent.change(screen.getByDisplayValue(/^[A-C]$/), { target: { value: text } })
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    }
+    expect(saveRekoDraft).toHaveBeenCalledExactlyOnceWith('same-incident', 'link-a', { summary_text: 'D' })
+  })
+
   it('a delayed acknowledgement in one tab preserves the other tab’s later draft across reopening', async () => {
     vi.useFakeTimers()
     const first = await openReport('link-a', 'report-a')

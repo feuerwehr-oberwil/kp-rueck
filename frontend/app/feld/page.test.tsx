@@ -30,6 +30,8 @@ const logoutFeld = vi.hoisted(() => vi.fn())
 const setFeldAttendancePlan = vi.hoisted(() => vi.fn())
 const setFeldAttendance = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
+// The door's proof-of-place fetch; null = render without the proof.
+const getFeldContext = vi.hoisted(() => vi.fn().mockResolvedValue(null))
 
 vi.mock('sonner', () => ({ toast: { error: toastError } }))
 
@@ -43,7 +45,7 @@ vi.mock('next/navigation', () => ({
 const FeldUnlockError = vi.hoisted(
   () =>
     class FeldUnlockError extends Error {
-      constructor(readonly failure: { kind: string }) {
+      constructor(readonly failure: { kind: string; codeLength?: number }) {
         super(failure.kind)
       }
     },
@@ -61,8 +63,7 @@ vi.mock('@/lib/api-client', () => ({
     logoutFeld,
     setFeldAttendancePlan,
     setFeldAttendance,
-    // The door's proof-of-place fetch; null = render without the proof.
-    getFeldContext: vi.fn().mockResolvedValue(null),
+    getFeldContext,
   },
 }))
 
@@ -81,6 +82,13 @@ vi.mock('@/components/feld/feld-melden-sheet', () => ({
 }))
 
 import FeldPage from '@/app/feld/page'
+
+// The proof of place of a door that asks for six digits. Without one (the default, null) the
+// door draws six boxes and still sends four digits: the server answers a code's length.
+const SIX_DIGIT_DOOR = { event_name: 'Sturm', training_flag: false, station_name: '', code_length: 6 }
+beforeEach(() => {
+  getFeldContext.mockResolvedValue(null)
+})
 
 const PERSON: ApiFeldPersonnel = {
   personnel_id: 'p-1',
@@ -257,10 +265,11 @@ describe('/feld handing the phone to someone else', () => {
     unlockFeld.mockResolvedValue({ token: 'picker-token', personnel: [PERSON], event_name: 'Sturm' })
     claimFeldPerson.mockRejectedValue(new ApiError('Ungültiger Zugriffscode', 401))
     const user = userEvent.setup()
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
     renderWithIntl(<FeldPage />)
-    await user.type(await screen.findByRole('textbox'), '4713')
+    await user.type(await screen.findByRole('textbox'), '471302')
     await user.click(await screen.findByText('Muster Hans'))
-    expect(await screen.findByRole('heading', { name: 'Code eingeben' })).toBeInTheDocument()
+    expect(await screen.findByTestId('feld-code-screen')).toBeInTheDocument()
     expect(screen.queryByText('Muster Hans')).not.toBeInTheDocument()
     expect(claimFeldPerson).toHaveBeenCalledTimes(1)
   })
@@ -311,9 +320,10 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     setParams({ token: 'feld-token' })
     unlockFeld.mockRejectedValue(new FeldUnlockError({ kind: 'reopen' }))
     const user = userEvent.setup()
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
     renderWithIntl(<FeldPage />)
 
-    await user.type(await screen.findByRole('textbox'), '4713')
+    await user.type(await screen.findByRole('textbox'), '471302')
 
     expect(await screen.findByRole('heading', { name: 'QR-Code neu öffnen' })).toBeInTheDocument()
     expect(screen.getByText('Bitte den QR-Code auf dem Plakat erneut scannen.')).toBeInTheDocument()
@@ -333,10 +343,11 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     claimFeldPerson.mockResolvedValue({ token: 'bound-token', personnel_id: 'p-1' })
     setParams({ token: 'feld-token', incident_id: 'inc-2' })
     const user = userEvent.setup()
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
     renderWithIntl(<FeldPage />)
 
-    // The fourth digit submits by itself — there is no button on the door.
-    await user.type(await screen.findByRole('textbox'), '4713')
+    // The sixth digit submits by itself — there is no button on the door.
+    await user.type(await screen.findByRole('textbox'), '471302')
 
     // The picker only appears after the code — it is what the code buys.
     await user.click(await screen.findByText('Muster Hans'))
@@ -348,6 +359,130 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     // serves these tests from "/", so asserting on it would only be testing
     // jsdom's path handling.)
     await waitFor(() => expect(getFeldAssignments).toHaveBeenCalledWith('p-1', 'bound-token'))
+  })
+
+  // Block 43 (04.12.2026): new codes have six digits, but an Ereignis keeps its four from
+  // before – its posters and slips stay valid. The door asks for as many as the code has.
+  it('sends at the sixth digit, and at the fourth where the code is from before', async () => {
+    forgetDevice()
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
+    const user = userEvent.setup()
+    const six = renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.type(screen.getByRole('textbox'), '47130')
+    expect(unlockFeld).not.toHaveBeenCalled()
+    await user.type(screen.getByRole('textbox'), '2')
+    expect(unlockFeld).toHaveBeenCalledWith('feld-token', '471302')
+    six.unmount()
+
+    unlockFeld.mockClear()
+    getFeldContext.mockResolvedValue({ ...SIX_DIGIT_DOOR, code_length: 4 })
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.type(screen.getByRole('textbox'), '0471')
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '0471'))
+  })
+
+  // The code as the board shows it, pasted from a chat: the space must not cost the last digit.
+  it('takes a pasted «482 913» whole', async () => {
+    forgetDevice()
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.click(screen.getByRole('textbox'))
+    await user.paste('482 913')
+    expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913')
+  })
+
+  // «Neu» while a phone waits at a four-box door: the four digits it sends get the code's
+  // length back (409, no try spent) – the boxes become six and keep the digits.
+  it('takes the length back for four digits, so «Neu» costs no try', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValue({ ...SIX_DIGIT_DOOR, code_length: 4 })
+    unlockFeld.mockRejectedValueOnce(new FeldUnlockError({ kind: 'length', codeLength: 6 }))
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.type(screen.getByRole('textbox'), '4829')
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '4829'))
+    expect(screen.getByRole('textbox')).toHaveValue('4829')
+    // The 409 carries the length: six boxes, and no second read of /context.
+    await waitFor(() => expect(screen.getAllByTestId('feld-code-box')).toHaveLength(6))
+    expect(getFeldContext).toHaveBeenCalledOnce()
+    expect(screen.queryByText(/Falscher Code/)).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('textbox'), '13')
+    await waitFor(() => expect(unlockFeld).toHaveBeenLastCalledWith('feld-token', '482913'))
+    expect(unlockFeld).toHaveBeenCalledTimes(2)
+  })
+
+  // The same «Neu», but the new code arrives whole – pasted, or typed faster than the answer:
+  // none of the six digits may fall off a four-box door.
+  it('keeps all six digits at a four-box door', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValue({ ...SIX_DIGIT_DOOR, code_length: 4 })
+    unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
+    const user = userEvent.setup()
+
+    const pasted = renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.click(screen.getByRole('textbox'))
+    await user.paste('482 913')
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913'))
+    expect(unlockFeld).toHaveBeenCalledOnce()
+    pasted.unmount()
+
+    unlockFeld.mockClear()
+    let refuse: (error: unknown) => void = () => {}
+    unlockFeld.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)))
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.type(screen.getByRole('textbox'), '4829')
+    await user.type(screen.getByRole('textbox'), '13')
+    expect(screen.getByRole('textbox')).toHaveValue('482913')
+    refuse(new FeldUnlockError({ kind: 'length', codeLength: 6 }))
+    await waitFor(() => expect(unlockFeld).toHaveBeenLastCalledWith('feld-token', '482913'))
+    expect(unlockFeld).toHaveBeenCalledTimes(2)
+  })
+
+  // Without the proof of place the door assumes six but sends four too; once the server said
+  // six, four digits wait for the rest instead of asking again and again.
+  it('sends four digits once when the server says the code has six', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    unlockFeld.mockRejectedValue(new FeldUnlockError({ kind: 'length', codeLength: 6 }))
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await user.type(await screen.findByRole('textbox'), '4829')
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledOnce())
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(unlockFeld).toHaveBeenCalledOnce()
+    expect(screen.getByRole('textbox')).toHaveValue('4829')
+  })
+
+  // Six digits for a code of four are not the poster's code: no digit is cut off and sent,
+  // the boxes empty for the four.
+  it('empties the boxes when six digits meet a code of four', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    unlockFeld.mockRejectedValueOnce(new FeldUnlockError({ kind: 'length', codeLength: 4 }))
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await user.click(await screen.findByRole('textbox'))
+    await user.paste('482913')
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(''))
+    expect(unlockFeld).toHaveBeenCalledOnce()
+    expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913')
+    expect(screen.getAllByTestId('feld-code-box')).toHaveLength(4)
+    expect(getFeldContext).toHaveBeenCalledOnce()
   })
 
   // Owner, iPhone, 24.11.2026: the number pad and Safari's form bar covered the hint, and the
@@ -371,8 +506,9 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     unlockFeld.mockResolvedValue({ token: 'unlocked-token', personnel: [PERSON], event_id: 'e-1', event_name: 'Sturm' })
     setParams({ token: 'feld-token' })
     const user = userEvent.setup()
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
     renderWithIntl(<FeldPage />)
-    await user.type(await screen.findByRole('textbox'), '4713')
+    await user.type(await screen.findByRole('textbox'), '471302')
 
     const head = await screen.findByTestId('feld-picker-head')
     expect(head).toHaveClass('sticky')

@@ -210,7 +210,7 @@ export function MobileIncidentListView({
       <div className="flex-shrink-0 px-4 pt-4 pb-3 bg-background sticky top-0 z-raised border-b border-border/50">
         {/* The Ereignis pill: the phone frame's head on every page, and its menu (owner picks
             1A + 2A, phone sweep 24.11.2026). The Übung intake is in the footer (5B). */}
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex items-center gap-2 demo:pl-10">
           <PhoneEventPill className="min-w-0" />
           {/* A viewer's head says why nothing here writes (owner pick 4A, 24.11.2026). */}
           <ViewOnlyTag className="ml-auto" />

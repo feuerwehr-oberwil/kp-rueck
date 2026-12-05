@@ -1356,6 +1356,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/{event_id}/journal/{entry_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick Off Pendenz
+         * @description «Erledigt» on a Pendenz, from the Verlauf or the bell: a new manual row with the
+         *     Pendenz's newest wording. A Pendenz is done once – a second tick (another board, a retry)
+         *     answers with the row the first one wrote. Its bell warning is dismissed with it.
+         */
+        post: operations["tick_off_pendenz_api_events__event_id__journal__entry_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firehub/webhook": {
         parameters: {
             query?: never;
@@ -4322,7 +4344,8 @@ export interface paths {
          *     per Ereignis, so the ceiling only ever bites on repeated guessing.
          *
          *     **The refusals are told apart in the body**, because the phone screen has to
-         *     say something different for each: 403 carries how many tries are left, 429
+         *     say something different for each: 409 ``code_length`` carries how many digits the code
+         *     has (a code of another length is no try), 403 carries how many tries are left, 429
          *     carries the seconds to wait (`Retry-After` says the same, but a browser is
          *     only allowed to read that header cross-origin when CORS exposes it, and the
          *     split-origin deployments do not). A 429 with ``error: event_locked`` is the
@@ -6289,6 +6312,16 @@ export interface components {
             formattedAddress: string;
             /** Attribution */
             attribution: string;
+            /**
+             * Exact
+             * @description The one hit a client may pin without the operator picking it: the only address in the station's area whose street and house number are the typed text.
+             */
+            exact: boolean;
+            /**
+             * Outside Area
+             * @description Not in the station's area – its own town (home_city) around the Magazin. Always false while no home city is set.
+             */
+            outside_area: boolean;
         };
         /**
          * AlarmAck
@@ -8317,6 +8350,9 @@ export interface components {
          *     the right brigade and the right Ereignis; the code gates the roster and the
          *     work, never the name of the drill. `station_name` is the Allgemein setting
          *     and may be empty on an unconfigured station.
+         *
+         *     `code_length` is how many digits the door asks for: six, or four for a code made before
+         *     the six-digit codes (`models.FELD_CODE_DIGITS`), so its posters and slips stay valid.
          */
         FeldContextResponse: {
             /** Event Name */
@@ -8325,6 +8361,8 @@ export interface components {
             training_flag: boolean;
             /** Station Name */
             station_name: string;
+            /** Code Length */
+            code_length: number;
         };
         /**
          * FeldDuplicateCandidate
@@ -8734,7 +8772,7 @@ export interface components {
         };
         /**
          * FeldUnlockRequest
-         * @description The four digits from under the QR poster — or none at all from a phone that is logged in.
+         * @description The digits from under the QR poster — or none at all from a phone that is logged in.
          *
          *     ``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person
          *     who has a login on this station is not who the code keeps out. Without a valid session that
@@ -9964,8 +10002,16 @@ export interface components {
             text: string;
         };
         /**
+         * JournalDoneCreate
+         * @description Tick a Pendenz off. The server writes the «Erledigt» row with the Pendenz's wording.
+         */
+        JournalDoneCreate: {
+            /** Client Id */
+            client_id: string;
+        };
+        /**
          * JournalEntryCreate
-         * @description A manual line. `client_id` makes a retried POST harmless.
+         * @description A manual line. `client_id` makes a retried POST harmless. `due_at` makes it a Pendenz.
          */
         JournalEntryCreate: {
             /** Client Id */
@@ -9974,6 +10020,8 @@ export interface components {
             text: string;
             /** Incident Id */
             incident_id?: string | null;
+            /** Due At */
+            due_at?: string | null;
         };
         /**
          * JournalEntryOut
@@ -10032,6 +10080,10 @@ export interface components {
             author_name: string | null;
             /** Corrects Id */
             corrects_id: string | null;
+            /** Due At */
+            due_at?: string | null;
+            /** Resolves Id */
+            resolves_id?: string | null;
         };
         /**
          * JournalPage
@@ -10845,7 +10897,7 @@ export interface components {
          *     ``/feld`` types (plan 25) went missing.
          * @enum {string}
          */
-        NotificationType: "time_overdue" | "no_personnel" | "no_materials" | "personnel_fatigue" | "missing_location" | "event_size_limit" | "reko_submitted" | "reko_arrived" | "training_emergency" | "vehicle_arrived" | "gps_arrival" | "gps_release" | "rapport_submitted" | "field_arrived" | "field_complete" | "field_message" | "field_pickup" | "field_report" | "feld_code_rotated" | "feld_code_budget_spent" | "personnel_leaving";
+        NotificationType: "time_overdue" | "no_personnel" | "no_materials" | "personnel_fatigue" | "missing_location" | "event_size_limit" | "reko_submitted" | "reko_arrived" | "training_emergency" | "vehicle_arrived" | "gps_arrival" | "gps_release" | "rapport_submitted" | "field_arrived" | "field_complete" | "field_message" | "field_pickup" | "field_report" | "feld_code_rotated" | "feld_code_budget_spent" | "personnel_leaving" | "journal_due";
         /** OldestWaitingFigure */
         OldestWaitingFigure: {
             /**
@@ -11304,7 +11356,7 @@ export interface components {
          * @description Request to print a QR-code slip (shareable link as QR + text).
          *
          *     ``code`` and ``valid_until`` are the Feld slip's two extra fields. The
-         *     scanned `/feld` page asks for four digits and says nothing about where they
+         *     scanned `/feld` page asks for the code and says nothing about where they
          *     are written, because the answer is "on this slip" — so a slip that carries
          *     the QR without the code strands whoever scans it at a prompt they cannot
          *     answer, and one without an expiry looks exactly like a working slip long
@@ -16088,6 +16140,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["JournalCorrectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_off_pendenz_api_events__event_id__journal__entry_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalDoneCreate"];
             };
         };
         responses: {

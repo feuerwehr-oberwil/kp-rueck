@@ -45,6 +45,10 @@ export function middleware(request: NextRequest) {
       // Build-time overrides, still honoured for a station that builds its own image.
       publicApiUrl: process.env.NEXT_PUBLIC_API_URL,
       publicWsUrl: process.env.NEXT_PUBLIC_WS_URL,
+      // The host the browser asked for; a proxy in front names it in `X-Forwarded-Host`. Only
+      // a Railway host earns an entry from it (`railwaySiblingHost`), and Railway's edge
+      // overwrites a caller's own copy of the header on every request.
+      pageHost: request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
       isProduction: process.env.NODE_ENV === 'production',
     }),
   )

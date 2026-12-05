@@ -48,7 +48,7 @@ import {
  *
  * Two contexts, as everywhere in this directory: the board is a logged-in
  * editor, the field surface is a phone holding nothing but the poster link and
- * four digits.
+ * the Feld-Code.
  */
 
 const SMOKE_TIMEOUT = 20_000;

@@ -487,7 +487,8 @@ version does not have. That includes "just to see if it builds".
   sends nothing while no board is connected: no heartbeat, no Divera or roster polls, no hourly
   sweeps, and the weather, notification, telemetry and demo-position jobs skip their ticks
   (`backend/app/demo_activity.py`, the `demo` column of `backend/app/background/jobs.py`). A
-  hidden demo tab drops its socket after 10 minutes. Every boot resets the demo, so each wake is
+  hidden demo tab lets go of the server after 10 minutes: it drops its socket, asks nothing
+  more, and loads no page when the demo is reset. Every boot resets the demo, so each wake is
   a fresh demo. That reset is the demo's only seed: in `DEMO_MODE`, `backend/start.sh` runs
   neither the boot seed nor the account script. A boot whose reset fails or refuses does not
   start (the backend exits, and `ON_FAILURE` starts it again). A release with a broken seed

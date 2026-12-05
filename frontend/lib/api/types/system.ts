@@ -35,3 +35,11 @@ export type ApiDemoOn = Out<'DemoOn'>
 export type DemoStatus = Out<'DemoOff'> | ApiDemoOn
 
 export type DemoSandbox = Out<'DemoSandboxResponse'>
+
+// Telemetry Types (Einstellungen › Fehlerberichte)
+/** What this instance sends and whether it may. `decided` is false while nobody has ever
+ *  answered – not the same state as a deliberate «off». */
+export type ApiTelemetryStatus = Out<'TelemetryStatus'>
+
+/** The request model takes any string; the two answers the server accepts are the status's. */
+export type ApiTelemetryConsentUpdate = In<'ConsentUpdate'> & Pick<ApiTelemetryStatus, 'consent'>
