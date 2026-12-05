@@ -40,6 +40,10 @@ from app.services.photo_storage import photo_storage
 from app.services.tokens import generate_feld_token, generate_form_token
 from tests.conftest import TEST_PASSWORD
 
+#: The frontend catalogues; absent in the dev container (it mounts only backend/).
+_MESSAGES = Path(__file__).resolve().parents[3] / "frontend" / "messages"
+
+
 # ============================================
 # Fixtures
 # ============================================
@@ -584,12 +588,11 @@ async def test_generate_reko_link_with_personnel(
 
 @pytest.mark.asyncio
 @pytest.mark.api
-async def test_the_board_states_the_direct_links_lifetime(
+async def test_the_direct_link_lives_as_long_as_the_board_says(
     editor_client: AsyncClient, test_incident: Incident, test_personnel: Personnel
 ):
     """Block 44 (04.12.2026): where the board copies a person's Direkt-Link it says how long the
-    link signs them in. The sentence and the toast read the hours from the catalogue, so they
-    are held to the token's lifetime here."""
+    link signs them in; the token lives exactly `REKO_DIRECT_LINK_HOURS`."""
     from app.api.reko import REKO_DIRECT_LINK_HOURS
 
     response = await editor_client.post(
@@ -599,9 +602,15 @@ async def test_the_board_states_the_direct_links_lifetime(
     lifetime = datetime.fromtimestamp(claims["exp"], UTC) - datetime.now(UTC)
     assert abs(lifetime.total_seconds() - REKO_DIRECT_LINK_HOURS * 3600) < 60
 
-    messages = Path(__file__).resolve().parents[3] / "frontend" / "messages"
+
+@pytest.mark.skipif(not (_MESSAGES / "de.json").exists(), reason="frontend sources not present")
+def test_the_board_copy_states_the_same_lifetime():
+    """The sentence and the toast read the hours from the catalogue (block 44). Skipped in the
+    dev container, which mounts only backend/."""
+    from app.api.reko import REKO_DIRECT_LINK_HOURS
+
     for locale in ("de", "fr"):
-        catalogue = json.loads((messages / f"{locale}.json").read_text())
+        catalogue = json.loads((_MESSAGES / f"{locale}.json").read_text())
         for sentence in (
             catalogue["kanban"]["detail"]["rekoDirectLinkValidity"],
             catalogue["notifications"]["rekoLinks"]["directCopiedDescription"],
