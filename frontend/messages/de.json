@@ -1362,7 +1362,6 @@
       "title": "An KP Front übergeben?",
       "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",
       "place": "Einsatzort",
-      "withCoordinates": "mit Koordinaten",
       "titleRow": "Titel",
       "meldung": "Meldung",
       "type": "Einsatzart",
@@ -1378,6 +1377,7 @@
       "offBlocked": "Auf diesem System gesperrt.",
       "done": "Übergeben um {time}.",
       "alreadyThere": "KP Front hatte diesen Einsatz schon von einem früheren Senden und behält jene Fassung. Änderungen seither in KP Front nachtragen.",
+      "alreadySent": "Dieser Einsatz war schon um {time} an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "reloadList": "Nochmals laden",
       "chip": "an KP Front {time}"
     }

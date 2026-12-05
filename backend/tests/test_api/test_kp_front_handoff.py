@@ -141,6 +141,25 @@ async def test_a_retry_after_a_lost_answer_marks_without_a_second_einsatz(
 
 
 @pytest.mark.asyncio
+async def test_a_slow_answer_runs_into_one_deadline_and_marks_nothing(
+    editor_client: AsyncClient, test_incident: Incident, front: StubFront, monkeypatch: pytest.MonkeyPatch
+):
+    """Sol r6: httpx's timeout counts per network step; the deadline counts the whole send."""
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(1)
+        return httpx.Response(201, json={"incident_id": str(uuid4()), "created": True})
+
+    monkeypatch.setattr(kp_front_handoff, "TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(kp_front_handoff, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(slow)))
+    resp = await _send(editor_client, test_incident)
+    assert resp.status_code == 502
+    assert resp.json()["code"] == "kp_front_unreachable"
+    board = await editor_client.get(f"/api/incidents/{test_incident.id}")
+    assert board.json()["kp_front_handoff_at"] is None
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("status", "code"),
     [

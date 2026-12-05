@@ -26,6 +26,7 @@ the system that does not lead the Ereignis (app/services/event_lead.py): while a
 leads it, the box hands over, and the hosted board does not.
 """
 
+import asyncio
 import hashlib
 import uuid
 from datetime import UTC, datetime
@@ -50,7 +51,9 @@ from .rapport_rows import TYPE_LABELS
 SOURCE = "kp-rueck"
 #: The audit action whose row is the Verlauf line (services/journal.py, INCIDENT_AUDIT_ACTIONS).
 AUDIT_ACTION = "kp_front_handoff"
-#: One try per click. A request that hangs longer is answered «KP Front antwortet nicht»; the
+#: One try per click, and the deadline for the WHOLE exchange (connect, send, answer) – httpx's
+#: own timeout counts per network step, so a slow trickle could outlast the board's request and
+#: mark the card later. A request that takes longer is answered «Keine Antwort von KP Front»; the
 #: operator clicks again, and the reference keeps that from making a second Einsatz.
 TIMEOUT_SECONDS = 10.0
 
@@ -164,13 +167,13 @@ def _client() -> httpx.AsyncClient:
 async def post_alarm(alarm: KpFrontAlarm) -> KpFrontAnswer:
     """POST the alarm to KP Front and return its confirmation, or raise the coded 502."""
     try:
-        async with _client() as client:
+        async with asyncio.timeout(TIMEOUT_SECONDS), _client() as client:
             response = await client.post(
                 settings.kp_front_alarm_url.strip(),
                 json=alarm.model_dump(mode="json"),
                 headers={"X-Webhook-Secret": settings.kp_front_alarm_secret.strip()},
             )
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, TimeoutError) as exc:
         raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502) from exc
     if response.status_code in (401, 403):
         raise DomainError(

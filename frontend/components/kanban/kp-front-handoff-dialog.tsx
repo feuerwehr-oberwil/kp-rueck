@@ -13,7 +13,7 @@ import { useFieldSave } from '@/components/kanban/field-save-status'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useOperations, type Operation } from '@/lib/contexts/operations-context'
 import { useIntlLocale } from '@/lib/date-locale'
-import { formatTime } from '@/lib/format-time'
+import { formatDateTime, formatTime } from '@/lib/format-time'
 import { useKpFrontHandoff } from '@/lib/hooks/use-integrations'
 import { incidentSubject } from '@/lib/incident-types'
 import { queryKeys } from '@/lib/query/keys'
@@ -57,7 +57,8 @@ export function useKpFrontHandoffOffer(operation: Operation, canEdit: boolean): 
  * question stays open for a second try (KP Front makes one Einsatz per reference, so a retry is
  * safe). After a refusal the list is read anew before the send is offered again. When KP Front
  * had the Einsatz already (the answer to an earlier send was lost), it keeps THAT version – a
- * toast says so after the confirm closed. Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
+ * toast says so after the confirm closed. So does a card another desk handed over while this
+ * confirm was open: nothing went, and the toast says when the earlier send was. Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
  * list still shows and the send is disabled, with the reason in words. While a Meldung edit of
  * this tab is on its way the send waits and the list reads again once it landed; a Meldung that
  * did not reach the server blocks it («Synchronisiert», lib/field-save.ts).
@@ -105,6 +106,11 @@ export function KpFrontHandoffDialog({
       throw e
     }
     if (answer.created === false) toast.warning(t('alreadyThere'))
+    // Marked before this send (another desk was quicker): this version did not go.
+    if (answer.created === null) {
+      const at = answer.incident.kp_front_handoff_at
+      toast.warning(t('alreadySent', { time: at ? formatTime(at, locale) : '–' }))
+    }
     // The broadcast marks every board; this one does not wait for it.
     void refreshOperations()
   }
@@ -116,13 +122,14 @@ export function KpFrontHandoffDialog({
     // An alarm's keyword line goes as KP Front's title; on a card made here it is the place.
     if (alarm.title !== place) rows.push([t('titleRow'), alarm.title])
     rows.push(
-      [t('place'), place || '–', alarm.lat != null ? `· ${t('withCoordinates')}` : undefined],
+      // The pair itself: two pins at the same address differ only here.
+      [t('place'), place || '–', alarm.lat != null && alarm.lng != null ? `· ${alarm.lat.toFixed(5)}, ${alarm.lng.toFixed(5)}` : undefined],
       // With the reference back under it («Übergeben von KP Rück · Einsatz 14»).
       [t('meldung'), alarm.text],
       // KP Front's own words: its German label, its two priorities.
       [t('type'), alarm.type],
       [t('priority'), alarm.priority === 'HIGH' ? t('priorityHigh') : t('priorityLow')],
-      [t('received'), alarm.started_at ? formatTime(new Date(alarm.started_at), locale) : '–'],
+      [t('received'), alarm.started_at ? formatDateTime(alarm.started_at, locale) : '–'],
     )
   }
 
