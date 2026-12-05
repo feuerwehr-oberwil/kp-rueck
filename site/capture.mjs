@@ -274,10 +274,11 @@ const planFor = (device) =>
   shots.filter((s) => s.devices.includes(device) && (!only || only.includes(s.name)))
     .filter((s) => !docsOnly || (device === 'desktop' && s.docs))
 
+/** One device pass in one theme. Returns how many shots it took (skipped ones do not count). */
 const capture = async (browser, device, theme) => {
   const d = DEVICES[device]
   const mine = planFor(device)
-  if (!mine.length) return
+  if (!mine.length) return 0
   const dir = theme === 'dark' ? join(SHOTS, 'dark') : SHOTS
   mkdirSync(join(dir, device), { recursive: true })
   const ctx = await browser.newContext({
@@ -306,6 +307,7 @@ const capture = async (browser, device, theme) => {
   await login(page)
   await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 45000 })
 
+  let taken = 0
   for (const shot of mine) {
     await page.goto(base + shot.path, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
@@ -319,6 +321,7 @@ const capture = async (browser, device, theme) => {
     await page.waitForTimeout(250)
     // Always from the lossless PNG: scaling and the one lossy step happen together.
     const png = await page.screenshot({ type: 'png' })
+    taken++
     // The status-bar gap takes the page's background, not whatever band the app draws first.
     const pad = d.pad && { ...d.pad, color: await page.evaluate(() => getComputedStyle(document.body).backgroundColor) }
     if (!docsOnly) {
@@ -338,6 +341,7 @@ const capture = async (browser, device, theme) => {
     }
   }
   await ctx.close()
+  return taken
 }
 
 const run = async () => {
@@ -349,11 +353,13 @@ const run = async () => {
   const devices = arg('device') ? [arg('device')] : Object.keys(DEVICES)
   if (!devices.some((d) => planFor(d).length)) throw new Error('These flags select no shot – nothing to capture')
   const browser = await chromium.launch()
+  let taken = 0
   try {
-    for (const theme of themes) for (const device of devices) await capture(browser, device, theme)
+    for (const theme of themes) for (const device of devices) taken += await capture(browser, device, theme)
   } finally {
     await browser.close()
   }
+  if (!taken) throw new Error('No screenshot captured – every selected shot was skipped')
   console.log('Screenshots captured. Rebuild with: node site/build.mjs')
 }
 
