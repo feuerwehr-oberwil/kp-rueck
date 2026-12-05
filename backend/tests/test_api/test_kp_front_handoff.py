@@ -81,7 +81,8 @@ async def test_hands_over_once_and_writes_one_verlauf_line(
 
     first = await _send(editor_client, test_incident)
     assert first.status_code == 200, first.text
-    assert first.json()["kp_front_handoff_at"] is not None
+    assert first.json()["created"] is True
+    assert first.json()["incident"]["kp_front_handoff_at"] is not None
 
     sent = front.requests[0]
     assert sent.headers["X-Webhook-Secret"] == SECRET
@@ -98,7 +99,8 @@ async def test_hands_over_once_and_writes_one_verlauf_line(
     # A second click: no second send, the same mark.
     second = await _send(editor_client, test_incident)
     assert second.status_code == 200
-    assert second.json()["kp_front_handoff_at"] == first.json()["kp_front_handoff_at"]
+    assert second.json()["created"] is None
+    assert second.json()["incident"]["kp_front_handoff_at"] == first.json()["incident"]["kp_front_handoff_at"]
     assert len(front.requests) == 1
 
     rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
@@ -108,9 +110,13 @@ async def test_hands_over_once_and_writes_one_verlauf_line(
 
 @pytest.mark.asyncio
 async def test_a_retry_after_a_lost_answer_marks_without_a_second_einsatz(
-    editor_client: AsyncClient, test_incident: Incident, front: StubFront
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
-    """KP Front took the first try, but its answer never arrived: the retry finds it known."""
+    """KP Front took the first try, but its answer never arrived: the retry finds it known.
+
+    The operator corrected the Meldung before the retry – KP Front keeps the first version, and
+    the answer says so (`created: false`), so the board can tell them.
+    """
 
     def lost(request: httpx.Request) -> httpx.Response:
         front.answer = None
@@ -122,9 +128,12 @@ async def test_a_retry_after_a_lost_answer_marks_without_a_second_einsatz(
     assert failed.status_code == 502
     assert failed.json()["code"] == "kp_front_unreachable"
 
+    test_incident.description = "Brand in Mehrfamilienhaus, 2. OG"
+    await db_session.commit()
     retry = await _send(editor_client, test_incident)
     assert retry.status_code == 200
-    assert retry.json()["kp_front_handoff_at"] is not None
+    assert retry.json()["created"] is False
+    assert retry.json()["incident"]["kp_front_handoff_at"] is not None
     assert len(front.known) == 1
 
 
@@ -294,11 +303,17 @@ def test_the_url_and_the_secret_come_as_a_pair():
         Settings(kp_front_alarm_url=URL, kp_front_alarm_secret="")
     with pytest.raises(ValueError, match="http"):
         Settings(kp_front_alarm_url="ftp://front.example.org", kp_front_alarm_secret=SECRET)
-    # The secret crosses no network readable: plain http only to a compose service or this machine.
+    # The secret crosses no network readable: plain http only to this machine.
     with pytest.raises(ValueError, match="https"):
         Settings(kp_front_alarm_url="http://front.example.org/api/alarms", kp_front_alarm_secret=SECRET)
     with pytest.raises(ValueError, match="https"):
         Settings(kp_front_alarm_url="http://[fd00::1]:8000/api/alarms", kp_front_alarm_secret=SECRET)
-    assert Settings(kp_front_alarm_url="http://kp-front:8000/api/alarms", kp_front_alarm_secret=SECRET)
+    # The two stacks share no compose network: a one-word host may resolve anywhere.
+    with pytest.raises(ValueError, match="https"):
+        Settings(kp_front_alarm_url="http://kp-front:8000/api/alarms", kp_front_alarm_secret=SECRET)
+    # A bad port stops the boot, not the first send.
+    with pytest.raises(ValueError, match="port"):
+        Settings(kp_front_alarm_url="https://front.example.org:abc/api/alarms", kp_front_alarm_secret=SECRET)
+    assert Settings(kp_front_alarm_url="http://127.0.0.1:18700/api/alarms", kp_front_alarm_secret=SECRET)
     # Nor through a proxy the environment names.
     assert kp_front_handoff._client().trust_env is False

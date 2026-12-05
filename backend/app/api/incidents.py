@@ -1336,7 +1336,7 @@ async def kp_front_preview(
     return kp_front_handoff.preview(incident)
 
 
-@router.post("/{incident_id}/kp-front", response_model=schemas.IncidentResponse)
+@router.post("/{incident_id}/kp-front", response_model=schemas.KpFrontHandoffResponse)
 async def hand_over_to_kp_front(
     incident_id: uuid.UUID,
     body: kp_front_handoff.KpFrontSend,
@@ -1344,7 +1344,7 @@ async def hand_over_to_kp_front(
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
-) -> schemas.IncidentResponse:
+) -> schemas.KpFrontHandoffResponse:
     """«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).
 
     Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
@@ -1353,12 +1353,12 @@ async def hand_over_to_kp_front(
     Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
     (`body.fingerprint`), 502 when KP Front did not take it (nothing marked then).
     """
-    incident = await kp_front_handoff.hand_over(db, incident_id, body.fingerprint, current_user, request)
-    if incident is None:
+    handed = await kp_front_handoff.hand_over(db, incident_id, body.fingerprint, current_user, request)
+    if handed is None:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
-    response = await board_response(db, incident)
+    response = await board_response(db, handed.incident)
     background_tasks.add_task(broadcast_incident_update, response.model_dump(mode="json"), "update")
-    return response
+    return schemas.KpFrontHandoffResponse(incident=response, created=handed.created)
 
 
 @router.post("/{incident_id}/transfer", response_model=schemas.TransferAssignmentsResponse)

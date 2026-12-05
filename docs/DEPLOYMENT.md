@@ -132,7 +132,7 @@ Einsatz of its own from it. It is off unless both are set:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `KP_FRONT_ALARM_URL` | empty | KP Front's alarm intake in full, e.g. `https://front.example.org/api/alarms`. Plain `http` only to this machine or a one-word compose service (`http://<service>:8000/api/alarms`); proxy variables in the environment are ignored. |
+| `KP_FRONT_ALARM_URL` | empty | KP Front's alarm intake in full, e.g. `https://front.example.org/api/alarms`. Plain `http` only to this machine (a test stub) – the two stacks share no network ([RUNNING-BOTH.md](RUNNING-BOTH.md)); proxy variables in the environment are ignored. |
 | `KP_FRONT_ALARM_SECRET` | empty | **Secret.** KP Front's alarm webhook secret (KP Front: `/admin` → Anbindungen), sent as `X-Webhook-Secret`. |
 
 One without the other stops the boot. The action is switched off in the demo, in an Übung and on

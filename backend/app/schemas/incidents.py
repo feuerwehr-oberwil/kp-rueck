@@ -452,6 +452,17 @@ class StatusTransitionCreate(BaseModel):
 RekoChangeValue = bool | int | float | str | list[str] | None
 
 
+class KpFrontHandoffResponse(BaseModel):
+    """«An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.
+
+    `created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)
+    and keeps that version – the board says so. None: the card was marked before, nothing sent.
+    """
+
+    incident: IncidentResponse
+    created: bool | None
+
+
 class IncidentTimelineEvent(BaseModel):
     """A single event on the incident timeline.
 

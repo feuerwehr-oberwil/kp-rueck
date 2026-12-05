@@ -2801,6 +2801,8 @@
       "meldungUnsaved": "Le message n’est pas synchronisé – synchroniser d’abord, puis transmettre.",
       "offBlocked": "Bloqué sur ce système.",
       "done": "Transmis à {time}.",
+      "alreadyThere": "KP Front avait déjà cette intervention d’un envoi précédent et garde cette version. Reporter dans KP Front les modifications faites depuis.",
+      "reloadList": "Recharger",
       "chip": "à KP Front {time}"
     }
   },

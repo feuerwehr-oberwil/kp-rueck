@@ -11,12 +11,18 @@ import { noteFieldEdit, resetFieldSaveForTests } from '@/lib/field-save'
 
 type Station = { state: NonNullable<ApiKpFrontHandoff['state']>; training: boolean }
 
-const { api, refresh, station } = vi.hoisted(() => {
+const { api, refresh, station, toast } = vi.hoisted(() => {
   const station: Station = { state: 'ready', training: false }
-  return { api: { getKpFrontPreview: vi.fn(), handOverToKpFront: vi.fn() }, refresh: vi.fn(), station }
+  return {
+    api: { getKpFrontPreview: vi.fn(), handOverToKpFront: vi.fn() },
+    refresh: vi.fn(),
+    station,
+    toast: { warning: vi.fn() },
+  }
 })
 
 vi.mock('@/lib/api-client', () => ({ apiClient: api }))
+vi.mock('sonner', () => ({ toast }))
 vi.mock('@/lib/contexts/operations-context', () => ({ useOperations: () => ({ refreshOperations: refresh }) }))
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({ selectedEvent: { id: 'event-1', training_flag: station.training } }),
@@ -70,6 +76,7 @@ const sendButton = () => screen.getByRole('button', { name: /An KP Front senden/
 describe('KpFrontHandoffDialog', () => {
   beforeEach(() => {
     api.handOverToKpFront.mockReset()
+    toast.warning.mockReset()
     api.getKpFrontPreview.mockReset()
     api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock', 'fp-1'))
     refresh.mockReset()
@@ -79,7 +86,7 @@ describe('KpFrontHandoffDialog', () => {
   })
 
   it('lists what KP Front gets, keeps the caller here, and closes once KP Front confirmed', async () => {
-    api.handOverToKpFront.mockResolvedValue({})
+    api.handOverToKpFront.mockResolvedValue({ created: true, incident: {} })
     renderWithIntl(<Footer operation={op} />)
 
     expect(await screen.findByText(/Rauch aus dem Dachstock\s+Übergeben von KP Rück · Einsatz 14/)).toBeInTheDocument()
@@ -92,6 +99,30 @@ describe('KpFrontHandoffDialog', () => {
     await userEvent.click(sendButton())
     expect(api.handOverToKpFront).toHaveBeenCalledWith('op-14', 'fp-1')
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it('says when KP Front had the Einsatz already and keeps its earlier version', async () => {
+    api.handOverToKpFront.mockResolvedValue({ created: false, incident: {} })
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('behält jene Fassung')))
+  })
+
+  it('offers no send with the refused list when reading it again fails', async () => {
+    api.handOverToKpFront.mockRejectedValueOnce(new ApiError('Der Einsatz wurde inzwischen geändert', 409))
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+
+    api.getKpFrontPreview.mockRejectedValue(new ApiError('Netzwerkfehler', 503))
+    await userEvent.click(sendButton())
+    expect(await screen.findByRole('button', { name: 'Nochmals laden' })).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
+
+    api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock', 'fp-3'))
+    await userEvent.click(screen.getByRole('button', { name: 'Nochmals laden' }))
+    await waitFor(() => expect(sendButton()).toBeEnabled())
   })
 
   it('says a refusal under the list and keeps the question for a second try', async () => {
@@ -114,7 +145,7 @@ describe('KpFrontHandoffDialog', () => {
     expect(await screen.findByText(/Melderin 079 555 55 55/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('inzwischen geändert')
 
-    api.handOverToKpFront.mockResolvedValue({})
+    api.handOverToKpFront.mockResolvedValue({ created: true, incident: {} })
     await waitFor(() => expect(sendButton()).toBeEnabled())
     await userEvent.click(sendButton())
     expect(api.handOverToKpFront).toHaveBeenLastCalledWith('op-14', 'fp-2')

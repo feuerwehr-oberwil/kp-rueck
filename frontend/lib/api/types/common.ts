@@ -96,3 +96,4 @@ export type ApiIntegrations = Out<'IntegrationsResponse'>
 /** «An KP Front übergeben» on this deployment (`kp_front` of the registry). */
 export type ApiKpFrontHandoff = Out<'KpFrontHandoff'>
 export type ApiKpFrontPreview = Out<'KpFrontPreview'>
+export type ApiKpFrontHandoffResponse = Out<'KpFrontHandoffResponse'>

@@ -1377,6 +1377,8 @@
       "meldungUnsaved": "Die Meldung ist nicht synchronisiert – zuerst synchronisieren, dann übergeben.",
       "offBlocked": "Auf diesem System gesperrt.",
       "done": "Übergeben um {time}.",
+      "alreadyThere": "KP Front hatte diesen Einsatz schon von einem früheren Senden und behält jene Fassung. Änderungen seither in KP Front nachtragen.",
+      "reloadList": "Nochmals laden",
       "chip": "an KP Front {time}"
     }
   },

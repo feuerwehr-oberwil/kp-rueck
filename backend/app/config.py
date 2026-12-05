@@ -2,10 +2,10 @@
 
 import logging
 import os
-import re
 from typing import Literal
 from urllib.parse import urlsplit
 
+import httpx
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -367,9 +367,10 @@ class Settings(BaseSettings):
     def validate_kp_front_handoff(self) -> "Settings":
         """Refuse one half of the KP Front pair, or a URL the secret must not travel to.
 
-        https, or plain http to this machine or to a one-word host – KP Front in the same
-        compose network answers on http://<service>:8000. Plain http anywhere else would send
-        the secret and the Einsatz readable across the network.
+        https, or plain http to this machine (a test stub). The two stacks share no compose
+        network (docs/RUNNING-BOTH.md), so KP Front is reached at its https address; plain http
+        anywhere else would send the secret and the Einsatz readable across the network. The URL
+        is parsed as the sender will (httpx), so a bad port stops the boot, not the first send.
         """
         url = self.kp_front_alarm_url.strip()
         secret = self.kp_front_alarm_secret.strip()
@@ -381,19 +382,17 @@ class Settings(BaseSettings):
             )
         if not url:
             return self
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
+        try:
+            parsed = httpx.URL(url)
+        except httpx.InvalidURL as exc:
+            raise ValueError(f"KP_FRONT_ALARM_URL is no valid address ({exc}): {url!r}") from exc
+        if parsed.scheme not in ("http", "https") or not parsed.host:
             raise ValueError(
                 f"KP_FRONT_ALARM_URL must be an http(s) address, e.g. https://front.example.org/api/alarms (got {url!r})"
             )
-        # This machine, or a compose service name: one DNS label – no dot, no IPv6 literal.
-        local = parts.hostname in ("localhost", "127.0.0.1", "::1") or bool(
-            re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", parts.hostname)
-        )
-        if parts.scheme == "http" and not local:
+        if parsed.scheme == "http" and parsed.host not in ("localhost", "127.0.0.1", "::1"):
             raise ValueError(
-                f"KP_FRONT_ALARM_URL must be https for {parts.hostname} – plain http is for this machine "
-                "or a service in the same compose network (http://<service>:8000/api/alarms) only"
+                f"KP_FRONT_ALARM_URL must be https for {parsed.host} – plain http is for this machine only"
             )
         return self
 

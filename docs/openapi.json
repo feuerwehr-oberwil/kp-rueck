@@ -6061,7 +6061,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IncidentResponse"
+                  "$ref": "#/components/schemas/KpFrontHandoffResponse"
                 }
               }
             }
@@ -27004,6 +27004,31 @@
         "type": "object",
         "title": "KpFrontHandoff",
         "description": "«An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).\n\n``off``: not configured, the board shows no button. ``demo`` and ``blocked``: the button is\nshown switched off, with ``blocked_reason`` for a role that refuses it. ``ready``: it sends –\nexcept in an Übung and where the other system leads the Ereignis, both checked per send."
+      },
+      "KpFrontHandoffResponse": {
+        "properties": {
+          "incident": {
+            "$ref": "#/components/schemas/IncidentResponse"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident",
+          "created"
+        ],
+        "title": "KpFrontHandoffResponse",
+        "description": "«An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.\n\n`created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)\nand keeps that version – the board says so. None: the card was marked before, nothing sent."
       },
       "KpFrontPreview": {
         "properties": {

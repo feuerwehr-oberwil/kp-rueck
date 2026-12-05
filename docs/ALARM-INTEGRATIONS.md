@@ -178,8 +178,7 @@ synchronisiert.
 - **Einschalten:** `KP_FRONT_ALARM_URL` (KP Fronts Endpunkt vollständig,
   `https://front.example.org/api/alarms`) und `KP_FRONT_ALARM_SECRET` (KP Fronts
   Alarm-Webhook-Secret, als `X-Webhook-Secret`). Beide oder keiner – eines allein stoppt den Start.
-  Unverschlüsseltes `http` nur zu diesem Rechner oder zu einem Compose-Dienst (ein Wort, z. B.
-  `http://kp-front:8000/api/alarms`); kein Proxy aus der Umgebung.
+  Unverschlüsseltes `http` nur zu diesem Rechner (ein Test-Stub); kein Proxy aus der Umgebung.
 - **Was gesendet wird:** die portable Nutzlast oben – `title`, `text` (die Meldung, darunter
   «Übergeben von KP Rück · Einsatz 14»), `address`, `lat`/`lng`, `type` (die Einsatzart als
   deutsches Label, wie KP Front sie führt), `priority` (`HIGH` bei «Hoch», sonst `LOW`),
@@ -195,7 +194,9 @@ synchronisiert.
   Wiederholung nach einem Timeout oder dieselbe Übergabe von der Standby-Box ergibt keinen
   zweiten. Hier wartet die App auf KP Fronts Antwort, dann schreibt sie die Verlauf-Zeile
   «An KP Front übergeben» und markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort
-  bleibt hier alles, wie es war: nochmals senden.
+  bleibt hier alles, wie es war: nochmals senden. Hatte KP Front den Einsatz schon (die Antwort
+  auf ein früheres Senden ging verloren), behält KP Front jene Fassung – die App sagt es, und
+  Änderungen seither werden in KP Front nachgetragen.
 - **Aus:** im Demo, in einer Übung, auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
   Ereignis gerade nicht führt (Standby, [`STANDBY.md`](STANDBY.md)) – dort übergibt das andere.
   `GET /api/integrations` meldet den Zustand unter `kp_front` (`off`, `demo`, `blocked`, `ready`).

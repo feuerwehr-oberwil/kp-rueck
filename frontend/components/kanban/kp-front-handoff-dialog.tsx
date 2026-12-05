@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { Forward } from 'lucide-react'
+import { toast } from 'sonner'
 import { apiClient } from '@/lib/api-client'
+import type { ApiKpFrontHandoffResponse } from '@/lib/api/types'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { FormMessage } from '@/components/ui/form-message'
 import { useFieldSave } from '@/components/kanban/field-save-status'
@@ -53,7 +55,9 @@ export function useKpFrontHandoffOffer(operation: Operation, canEdit: boolean): 
  *
  * «An KP Front senden» waits for KP Front's answer; a refusal is said under the list and the
  * question stays open for a second try (KP Front makes one Einsatz per reference, so a retry is
- * safe). Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
+ * safe). After a refusal the list is read anew before the send is offered again. When KP Front
+ * had the Einsatz already (the answer to an earlier send was lost), it keeps THAT version – a
+ * toast says so after the confirm closed. Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
  * list still shows and the send is disabled, with the reason in words. While a Meldung edit of
  * this tab is on its way the send waits and the list reads again once it landed; a Meldung that
  * did not reach the server blocks it («Synchronisiert», lib/field-save.ts).
@@ -72,6 +76,7 @@ export function KpFrontHandoffDialog({
   const t = useTranslations('kanban.kpFront')
   const locale = useIntlLocale()
   const reader = useReader()
+  const queryClient = useQueryClient()
   const { refreshOperations } = useOperations()
   const [error, setError] = useState<string | null>(null)
   const meldung = useFieldSave(operation.id, 'notes', operation.notes)
@@ -89,14 +94,17 @@ export function KpFrontHandoffDialog({
   const send = async () => {
     if (!shown) return
     setError(null)
+    let answer: ApiKpFrontHandoffResponse
     try {
-      await apiClient.handOverToKpFront(operation.id, shown.fingerprint)
+      answer = await apiClient.handOverToKpFront(operation.id, shown.fingerprint)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
-      // `kp_front_changed`: the list shows the new version for the second look.
-      void preview.refetch()
+      // Drop the list that was refused and read it anew – `kp_front_changed` shows the new
+      // version; until it is in, nothing can be sent with the old fingerprint.
+      void queryClient.resetQueries({ predicate: queryKeys.kpFrontPreview.byId(operation.id) })
       throw e
     }
+    if (answer.created === false) toast.warning(t('alreadyThere'))
     // The broadcast marks every board; this one does not wait for it.
     void refreshOperations()
   }
@@ -131,7 +139,9 @@ export function KpFrontHandoffDialog({
       description={t('description')}
       confirmText={t('confirm')}
       confirmIcon={<Forward aria-hidden />}
-      confirmDisabled={blockedBy !== null || (meldungSaving || !shown || preview.isFetching ? 'waiting' : false)}
+      confirmDisabled={
+        blockedBy !== null || (meldungSaving || preview.isFetching ? 'waiting' : !shown)
+      }
       onConfirm={send}
     >
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg bg-muted/60 px-3 py-2.5 text-sm">
@@ -147,7 +157,15 @@ export function KpFrontHandoffDialog({
       </dl>
       <p className="text-sm text-muted-foreground">{t('staysHere')}</p>
       <FormMessage tone="advice">{blockedBy}</FormMessage>
-      <FormMessage>{error ?? (preview.isError ? preview.error.message : null)}</FormMessage>
+      <FormMessage>{error}</FormMessage>
+      {preview.isError && !preview.isFetching && (
+        <FormMessage>
+          {preview.error.message}{' '}
+          <button type="button" className="font-medium underline underline-offset-2" onClick={() => void preview.refetch()}>
+            {t('reloadList')}
+          </button>
+        </FormMessage>
+      )}
     </ConfirmDialog>
   )
 }

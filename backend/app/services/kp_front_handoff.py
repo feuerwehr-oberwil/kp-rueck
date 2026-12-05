@@ -29,7 +29,7 @@ leads it, the box hands over, and the hosted board does not.
 import hashlib
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import httpx
 from fastapi import Request
@@ -193,15 +193,26 @@ async def post_alarm(alarm: KpFrontAlarm) -> KpFrontAnswer:
         raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502) from exc
 
 
+class HandedOver(NamedTuple):
+    """What `hand_over` did: the Einsatz (marked) and KP Front's answer."""
+
+    incident: Incident
+    #: True: KP Front opened the Einsatz now. False: it had it already – an earlier send whose
+    #: answer was lost, or the other system's – and keeps THAT version, not this one. None: the
+    #: card was marked before; nothing was sent.
+    created: bool | None
+
+
 async def hand_over(
     db: AsyncSession, incident_id: uuid.UUID, fingerprint: str, user: User, request: Request
-) -> Incident | None:
+) -> HandedOver | None:
     """Hand the Einsatz to KP Front: refuse where it is off, send, then mark it once.
 
     ``fingerprint``: the one of the `preview` the operator confirmed; another one means the
-    Einsatz changed since – 409 `kp_front_changed`, nothing sent. Returns the Einsatz (marked),
-    or None when it does not exist. An Einsatz already marked is returned without a send. Commits the request's transaction before the send, so no pooled
-    connection waits for KP Front.
+    Einsatz changed since – 409 `kp_front_changed`, nothing sent. Returns the Einsatz (marked)
+    with KP Front's answer, or None when it does not exist. An Einsatz already marked is returned
+    without a send. Commits the request's transaction before the send, so no pooled connection
+    waits for KP Front.
     """
     state = handoff_state()
     if state == "demo":
@@ -219,7 +230,7 @@ async def hand_over(
     if incident is None:
         return None
     if incident.kp_front_handoff_at is not None:
-        return incident
+        return HandedOver(incident, None)
     event = await db.get(Event, incident.event_id)
     if event is not None and event.training_flag:
         raise DomainError(ErrorCode.KP_FRONT_OFF, "In einer Übung wird nichts an KP Front übergeben.", status_code=403)
@@ -257,4 +268,4 @@ async def hand_over(
             changes={"kp_front_incident_id": str(answer.incident_id), "created": answer.created},
             request=request,
         )
-    return locked
+    return HandedOver(locked, answer.created)

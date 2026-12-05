@@ -10164,6 +10164,18 @@ export interface components {
             blocked_reason?: string | null;
         };
         /**
+         * KpFrontHandoffResponse
+         * @description «An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.
+         *
+         *     `created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)
+         *     and keeps that version – the board says so. None: the card was marked before, nothing sent.
+         */
+        KpFrontHandoffResponse: {
+            incident: components["schemas"]["IncidentResponse"];
+            /** Created */
+            created: boolean | null;
+        };
+        /**
          * KpFrontPreview
          * @description What the confirm shows, and the fingerprint the send carries back (`hand_over`).
          */
@@ -17480,7 +17492,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IncidentResponse"];
+                    "application/json": components["schemas"]["KpFrontHandoffResponse"];
                 };
             };
             /** @description Validation Error */
