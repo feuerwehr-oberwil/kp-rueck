@@ -4,6 +4,10 @@ Append-only, like KP Front's Verlauf: there is no PUT and no DELETE. A correctio
 row pointing at the line it corrects; the original stays readable on screen and on paper.
 The automatic rows are written by the flush hook in `services/journal.py`, never here.
 
+A Pendenz (block 27) is a manual line with `due_at`. It is ticked off by a NEW row
+(`POST …/{id}/done`, `resolves_id`) that repeats its wording; the bell's warning for it goes
+with that row.
+
 `client_id` is the write's identity. The same id again is a retry (the answer was lost),
 and gets the row already written — also when the two copies race each other into the
 unique index. The same id with a DIFFERENT line is not a retry but a client bug, and is
@@ -11,6 +15,7 @@ refused with 409 rather than silently answered with the old text.
 """
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
@@ -21,10 +26,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..database import get_db
-from ..models import Event, Incident, JournalEntry, User
+from ..models import Event, Incident, JournalEntry, Notification, User
 from ..services.journal import entry_out, journal_rows
 from ..utils.errors import ErrorMessages
-from ..websocket_manager import broadcast_journal_update
+from ..websocket_manager import broadcast_journal_update, broadcast_notification_update
 
 router = APIRouter(prefix="/events", tags=["journal"])
 
@@ -67,7 +72,27 @@ def _same_write(existing: JournalEntry, entry: JournalEntry) -> bool:
         existing.text == entry.text
         and existing.incident_id == entry.incident_id
         and existing.corrects_id == entry.corrects_id
+        and existing.due_at == entry.due_at
+        and existing.resolves_id == entry.resolves_id
     )
+
+
+#: How far ahead a Pendenz may be due: the entry line offers «in 1h» or a clock time, and a
+#: time not later than now means tomorrow – so at most a day; 25 hours on the night the clocks
+#: go back, and a little slack for clock skew. No lower bound: a retry of a line whose answer
+#: was lost must still find its row, however late.
+DUE_AHEAD = timedelta(hours=25, minutes=5)
+
+
+def _checked_due(due_at: datetime | None) -> datetime | None:
+    """A due time the entry line could have sent, or 422."""
+    if due_at is None:
+        return None
+    if due_at.tzinfo is None:
+        raise HTTPException(status_code=422, detail="Fällig-Zeit ohne Zeitzone")
+    if due_at > datetime.now(UTC) + DUE_AHEAD:
+        raise HTTPException(status_code=422, detail="Fällig-Zeit muss in den nächsten 24 Stunden liegen")
+    return due_at
 
 
 async def _write_once(db: AsyncSession, event_id: uuid.UUID, entry: JournalEntry) -> JournalEntry:
@@ -140,6 +165,7 @@ async def append_journal_line(
             author_name=_author(user),
             created_by=user.id,
             client_id=payload.client_id,
+            due_at=_checked_due(payload.due_at),
         ),
     )
     background_tasks.add_task(broadcast_journal_update, {"event_id": str(event_id), "seq": entry.seq})
@@ -171,6 +197,8 @@ async def correct_journal_line(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Eintrag nicht gefunden")
     if original.kind != "manual":
         raise HTTPException(status_code=422, detail="Nur eigene Einträge können korrigiert werden")
+    if original.resolves_id is not None:
+        raise HTTPException(status_code=422, detail="Ein «Erledigt» kann nicht korrigiert werden")
     # Always against the ORIGINAL line, so a second correction does not chain.
     root_id = original.corrects_id or original.id
     root = original if root_id == original.id else await db.get(JournalEntry, root_id)
@@ -190,3 +218,77 @@ async def correct_journal_line(
     )
     background_tasks.add_task(broadcast_journal_update, {"event_id": str(event_id), "seq": entry.seq})
     return await _out(db, entry)
+
+
+async def _done_row(db: AsyncSession, pendenz_id: uuid.UUID) -> JournalEntry | None:
+    return (await db.execute(select(JournalEntry).where(JournalEntry.resolves_id == pendenz_id))).scalar_one_or_none()
+
+
+@router.post(
+    "/{event_id}/journal/{entry_id}/done",
+    response_model=schemas.JournalEntryOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def tick_off_pendenz(
+    event_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    payload: schemas.JournalDoneCreate,
+    background_tasks: BackgroundTasks,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: CurrentEditor,
+) -> schemas.JournalEntryOut:
+    """«Erledigt» on a Pendenz, from the Verlauf or the bell: a new manual row with the
+    Pendenz's newest wording. A Pendenz is done once – a second tick (another board, a retry)
+    answers with the row the first one wrote. Its bell warning is dismissed with it."""
+    await _event_or_404(db, event_id)
+    pendenz = await db.get(JournalEntry, entry_id)
+    if pendenz is None or pendenz.event_id != event_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Eintrag nicht gefunden")
+    if pendenz.due_at is None:
+        raise HTTPException(status_code=422, detail="Dieser Eintrag ist keine Pendenz")
+    entry = await _done_row(db, entry_id)
+    if entry is None:
+        corrections = await db.scalars(
+            select(JournalEntry.text).where(JournalEntry.corrects_id == entry_id).order_by(JournalEntry.seq.desc())
+        )
+        try:
+            entry = await _write_once(
+                db,
+                event_id,
+                JournalEntry(
+                    event_id=event_id,
+                    incident_id=pendenz.incident_id,
+                    kind="manual",
+                    text=corrections.first() or pendenz.text,
+                    author_name=_author(user),
+                    created_by=user.id,
+                    client_id=payload.client_id,
+                    resolves_id=entry_id,
+                ),
+            )
+        except IntegrityError:
+            # another board ticked it in the same moment (unique `resolves_id`)
+            entry = await _done_row(db, entry_id)
+            if entry is None:
+                raise
+    if await _dismiss_due_warnings(db, entry_id, user.id):
+        background_tasks.add_task(broadcast_notification_update, {"event_id": str(event_id)}, "refresh")
+    background_tasks.add_task(broadcast_journal_update, {"event_id": str(event_id), "seq": entry.seq})
+    return await _out(db, entry)
+
+
+async def _dismiss_due_warnings(db: AsyncSession, pendenz_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    """Dismiss the bell's open warning for this Pendenz; whether there was one."""
+    rows = (
+        await db.scalars(
+            select(Notification)
+            .where(Notification.type == "journal_due")
+            .where(Notification.dismissed.is_(False))
+            .where(Notification.params["entry_id"].astext == str(pendenz_id))
+        )
+    ).all()
+    now = datetime.now(UTC)
+    for notification in rows:
+        notification.dismissed, notification.dismissed_at, notification.dismissed_by = True, now, user_id
+    await db.flush()
+    return bool(rows)

@@ -3585,7 +3585,8 @@
       "trainingReinforcement": "Feld fordert Verstärkung – {text}",
       "trainingVehicleDown": "Fahrzeug {vehicle} ausgefallen – Ersatz disponieren",
       "gpsArrivalTodo": "{vehicle} vor Ort – auf «Im Einsatz»?",
-      "gpsReleaseTodo": "{vehicle} zurück im Magazin – freigeben?"
+      "gpsReleaseTodo": "{vehicle} zurück im Magazin – freigeben?",
+      "pendenzDue": "Pendenz · fällig {time}"
     },
     "release": {
       "released": "{resource} von {target} freigegeben",
@@ -4956,13 +4957,48 @@
         "material_collected_cleared": "«Abgeholt» zurückgenommen"
       },
       "itemsMoved": "Übernommen von {other}",
-      "itemsReturned": "Zurück von {other}"
+      "itemsReturned": "Zurück von {other}",
+      "done": "Erledigt:"
     },
     "restoreIncident": "Einsatz wiederherstellen",
     "refDeleted": "{ref} (gelöscht)",
     "refMerged": "{ref} → {target}",
     "linkHint": "Einsatz verknüpfen – oder # im Text",
-    "linkSearchScope": "Gesucht wird in Nummer und Ort."
+    "linkSearchScope": "Gesucht wird in Nummer und Ort.",
+    "pendenzen": {
+      "title": "Offene Pendenzen",
+      "done": "Erledigt",
+      "doneAria": "Erledigt: {text}",
+      "doneFailed": "«Erledigt» nicht synchronisiert",
+      "due": "fällig {time}",
+      "overdue": "seit {duration} offen",
+      "in": "in {duration}",
+      "tomorrow": "morgen, {date}",
+      "doneAt": "erledigt {time}",
+      "dueKey": "Fällig-Zeit setzen",
+      "dueTitle": "Fällig",
+      "dueClock": "Uhrzeit",
+      "dueChip": "fällig {time}",
+      "dueChipTomorrow": "fällig {time} · morgen",
+      "dueClear": "Fällig-Zeit entfernen"
+    },
+    "view": {
+      "label": "Ansicht",
+      "list": "Liste",
+      "timeline": "Zeitachse"
+    },
+    "timeline": {
+      "label": "Zeitachse der Einsätze",
+      "waiting": "Wartet",
+      "transit": "Anfahrt / Rückfahrt",
+      "unknown": "Nicht erfasst",
+      "now": "jetzt",
+      "note": "Aus {count, plural, one {# Statuswechsel} other {# Statuswechseln}} im Verlauf. Schraffiert: Ein Wechsel fehlt, der Zeitpunkt ist nicht bekannt.",
+      "emptyTitle": "Noch keine Einsätze im Verlauf",
+      "emptyText": "Jeder Einsatz bekommt hier eine Zeile, sobald er erstellt ist.",
+      "segment": "{status} · {from} – {to} · {duration}",
+      "completed": "{status} {time}"
+    }
   },
   "standby": {
     "mirror": {

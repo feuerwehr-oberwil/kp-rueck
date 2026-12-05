@@ -3391,7 +3391,8 @@
       "trainingReinforcement": "Le terrain demande du renfort – {text}",
       "trainingVehicleDown": "Véhicule {vehicle} en panne – engager un remplacement",
       "gpsArrivalTodo": "{vehicle} sur place – passer « En intervention » ?",
-      "gpsReleaseTodo": "{vehicle} de retour au dépôt – libérer ?"
+      "gpsReleaseTodo": "{vehicle} de retour au dépôt – libérer ?",
+      "pendenzDue": "Tâche · échéance {time}"
     },
     "release": {
       "released": "{resource} libéré de {target}",
@@ -4956,13 +4957,48 @@
         "material_collected_cleared": "« Récupéré » annulé"
       },
       "itemsMoved": "Repris de {other}",
-      "itemsReturned": "Revenu de {other}"
+      "itemsReturned": "Revenu de {other}",
+      "done": "Fait :"
     },
     "restoreIncident": "Restaurer l’intervention",
     "refDeleted": "{ref} (supprimée)",
     "refMerged": "{ref} → {target}",
     "linkHint": "Lier une intervention – ou # dans le texte",
-    "linkSearchScope": "Recherche dans le numéro et le lieu."
+    "linkSearchScope": "Recherche dans le numéro et le lieu.",
+    "pendenzen": {
+      "title": "Tâches ouvertes",
+      "done": "Fait",
+      "doneAria": "Fait : {text}",
+      "doneFailed": "« Fait » non synchronisé",
+      "due": "échéance {time}",
+      "overdue": "ouverte depuis {duration}",
+      "in": "dans {duration}",
+      "tomorrow": "demain, {date}",
+      "doneAt": "faite à {time}",
+      "dueKey": "Définir l'échéance",
+      "dueTitle": "Échéance",
+      "dueClock": "Heure",
+      "dueChip": "échéance {time}",
+      "dueChipTomorrow": "échéance {time} · demain",
+      "dueClear": "Retirer l'échéance"
+    },
+    "view": {
+      "label": "Affichage",
+      "list": "Liste",
+      "timeline": "Chronologie"
+    },
+    "timeline": {
+      "label": "Chronologie des interventions",
+      "waiting": "En attente",
+      "transit": "Aller / retour",
+      "unknown": "Non saisi",
+      "now": "maintenant",
+      "note": "Tiré de {count, plural, one {# changement de statut} other {# changements de statut}} du journal. Hachuré : un changement manque, son heure n'est pas connue.",
+      "emptyTitle": "Aucune intervention dans le journal pour l'instant",
+      "emptyText": "Chaque intervention reçoit ici une ligne dès sa création.",
+      "segment": "{status} · {from} – {to} · {duration}",
+      "completed": "{status} {time}"
+    }
   },
   "standby": {
     "mirror": {

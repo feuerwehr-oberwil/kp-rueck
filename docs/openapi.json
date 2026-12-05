@@ -3387,6 +3387,86 @@
         }
       }
     },
+    "/api/events/{event_id}/journal/{entry_id}/done": {
+      "post": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "Tick Off Pendenz",
+        "description": "«Erledigt» on a Pendenz, from the Verlauf or the bell: a new manual row with the\nPendenz's newest wording. A Pendenz is done once – a second tick (another board, a retry)\nanswers with the row the first one wrote. Its bell warning is dismissed with it.",
+        "operationId": "tick_off_pendenz_api_events__event_id__journal__entry_id__done_post",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalDoneCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/firehub/webhook": {
       "post": {
         "tags": [
@@ -26430,6 +26510,22 @@
         "title": "JournalCorrectionCreate",
         "description": "The new wording of a manual line. The original stays."
       },
+      "JournalDoneCreate": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id"
+        ],
+        "title": "JournalDoneCreate",
+        "description": "Tick a Pendenz off. The server writes the «Erledigt» row with the Pendenz's wording."
+      },
       "JournalEntryCreate": {
         "properties": {
           "client_id": {
@@ -26455,6 +26551,18 @@
               }
             ],
             "title": "Incident Id"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
           }
         },
         "type": "object",
@@ -26463,7 +26571,7 @@
           "text"
         ],
         "title": "JournalEntryCreate",
-        "description": "A manual line. `client_id` makes a retried POST harmless."
+        "description": "A manual line. `client_id` makes a retried POST harmless. `due_at` makes it a Pendenz."
       },
       "JournalEntryOut": {
         "properties": {
@@ -26588,6 +26696,30 @@
               }
             ],
             "title": "Corrects Id"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "resolves_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolves Id"
           }
         },
         "type": "object",
@@ -28124,7 +28256,8 @@
           "field_report",
           "feld_code_rotated",
           "feld_code_budget_spent",
-          "personnel_leaving"
+          "personnel_leaving",
+          "journal_due"
         ],
         "title": "NotificationType",
         "description": "Notification types.\n\nMust stay in sync with the ``valid_notification_type`` CHECK constraint on\n``models.Notification`` — this enum is the response model, so a type the DB\nhappily stores but this enum does not know is not a missing bell entry: it\nis a ``ResponseValidationError`` that fails the WHOLE ``GET /notifications``\nresponse and blanks the operator's bell. That is exactly how the five\n``/feld`` types (plan 25) went missing."

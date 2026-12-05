@@ -720,6 +720,20 @@ class TestEinsatztagebuch:
         # 09:20 UTC = 11:20 CEST
         assert entries[0].text == "Strom Quartier Süd aus (korrigiert 11:20; ursprünglich: «Strom Quartier Nord aus»)"
 
+    def test_a_pendenz_prints_its_due_time_and_its_tick(self, simple_event: Event):
+        pendenz = _row("manual", datetime(2026, 6, 1, 9, 0, tzinfo=UTC), text="Melderin zurückrufen", title=None)
+        pendenz = pendenz.model_copy(update={"due_at": datetime(2026, 6, 1, 9, 30, tzinfo=UTC)})
+        tick = _row("manual", datetime(2026, 6, 1, 9, 25, tzinfo=UTC), text="Melderin zurückrufen", title=None)
+        tick = tick.model_copy(update={"resolves_id": pendenz.id})
+        data = EventReportData(
+            event=simple_event, incidents=[], assignments=[], transitions=[], reko_reports=[], journal=[pendenz, tick]
+        )
+        # 09:30 UTC = 11:30 CEST
+        assert [e.text for e in build_journal_entries(data)] == [
+            "Melderin zurückrufen (fällig 11:30)",
+            "Erledigt: Melderin zurückrufen",
+        ]
+
     def test_intake_source_is_mentioned(self, simple_event: Event):
         row = _row(
             "incident",

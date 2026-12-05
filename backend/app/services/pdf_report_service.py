@@ -927,7 +927,9 @@ def journal_row_text(row: JournalEntryOut) -> str:
         label = "journal_message_to_field" if data.get("direction") == "to_field" else "journal_message_from_field"
         who = row.author_name or LABELS["journal_unknown_author"]
         return LABELS[label].format(name=who, text=row.text or "")
-    # manual lines: the sentence as it was written
+    # manual lines: the sentence as it was written; a Pendenz's tick says what it ticks
+    if row.resolves_id is not None:
+        return LABELS["journal_done"].format(text=row.text or "")
     return row.text or ""
 
 
@@ -956,6 +958,10 @@ def build_journal_entries(data: EventReportData) -> list[JournalEntry]:
                 text=latest.text or "",
                 time=_as_utc(latest.created_at).astimezone(LOCAL_TZ).strftime("%H:%M"),
                 original=_truncate(row.text or "", 80),
+            )
+        if row.due_at is not None:
+            text = LABELS["journal_due"].format(
+                text=text, time=_as_utc(row.due_at).astimezone(LOCAL_TZ).strftime("%H:%M")
             )
         entries.append(JournalEntry(row.occurred_at, _row_incident_ref(row, merged), text))
 
