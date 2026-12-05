@@ -168,6 +168,15 @@ else, and why a lost box means a new key (below).
    and without it Postgres clients fall back to plain text when somebody on the path asks
    them to. The sidecar says so in its log when it is missing.
 
+   `require` encrypts the link, but it does not check who the server is: as set up here, the
+   box does not check the server's certificate. That stops somebody who listens on the path.
+   It does not stop somebody who answers in the hosted database's place and passes the
+   traffic on – on a network they control, or after a wrong DNS answer. They read the copy.
+   So connect the box through a network you trust. `verify-full` is the mode that also checks
+   the server's certificate and name. It is not set up or tested here: both programs that
+   open this URL – the sidecar and the box's Postgres – would need the CA certificate, and
+   your database host must present a certificate that can be checked.
+
    Remove `ADMIN_SEED_PASSWORD` and `VIEWER_PASSWORD`: the accounts now come from the hosted
    board, and a password re-applied from `.env` on every boot would fight the mirrored one.
    `LOCAL_AUTOLOGIN_USER` must name an editor that exists on the hosted board; it needs no
