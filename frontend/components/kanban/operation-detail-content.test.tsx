@@ -30,6 +30,7 @@ vi.mock("@/lib/contexts/operations-context", () => ({
     removeReko,
     operations: [],
     personnel: [],
+    settings: {},
     vehicles: fleet.vehicles,
   }),
 }))

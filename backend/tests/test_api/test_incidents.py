@@ -403,6 +403,18 @@ async def test_update_incident_not_found(editor_client: AsyncClient):
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_abschnitt_is_set_stripped_and_cleared(editor_client: AsyncClient, test_incident: Incident):
+    """The Einsatzabschnitt: stripped, on the board read, «""» takes it away, 41 characters are refused."""
+    url = f"/api/incidents/{test_incident.id}"
+    assert (await editor_client.patch(url, json={"abschnitt": "  Nord "})).json()["abschnitt"] == "Nord"
+    board = await editor_client.get("/api/incidents/board", params={"event_id": str(test_incident.event_id)})
+    assert [i["abschnitt"] for i in board.json()] == ["Nord"]
+    assert (await editor_client.patch(url, json={"abschnitt": "x" * 41})).status_code == 422
+    assert (await editor_client.patch(url, json={"abschnitt": ""})).json()["abschnitt"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_update_incident_partial(editor_client: AsyncClient, test_incident: Incident):
     """Test partial update only changes specified fields."""
     original_type = test_incident.type

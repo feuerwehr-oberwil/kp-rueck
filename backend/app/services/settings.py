@@ -184,6 +184,10 @@ PRINTER_PORT = IntSetting("printer.port", 9100, minimum=1, maximum=65535)  # ESC
 PRINTER_AUTO_ANFAHRT = BoolSetting("printer.auto_anfahrt", True)
 
 FUNKRUFNAME = TextSetting("funkrufname", "Omega")  # radio callsign for Funkdurchsage («Omega», «Gamma»)
+# Predefined Einsatzabschnitte, comma-separated («Oberwil, Biel-Benken, Therwil»): what the
+# Einsatz detail's Abschnitt field offers first. Read by the frontend only (lib/abschnitt.ts);
+# the board's filter lists only the Abschnitte Einsätze carry. Empty = none predefined.
+ABSCHNITTE = TextSetting("abschnitte")
 # Kommandant's name, pre-printed next to the «Kommandant» signature line on the
 # Einsatzrapport (same idea as KP-Front's setting). Empty = just the label.
 KOMMANDANT_NAME = TextSetting("kommandant_name")

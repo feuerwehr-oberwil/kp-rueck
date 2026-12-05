@@ -499,6 +499,7 @@ WHATSAPP_MESSAGE_1
 WHATSAPP_MESSAGE_2
 CHECKLIST_HIDDEN_TASKS
 CHECKLIST_NOTES
+ABSCHNITTE
 
 # Response-model fields: the route returns a dict and FastAPI's response_model validates it by
 # key, so no Python code names the field (PR #436 typed these routes).

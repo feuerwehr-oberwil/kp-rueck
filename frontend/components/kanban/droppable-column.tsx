@@ -91,8 +91,8 @@ interface DroppableColumnProps {
   isCollapsed?: boolean
   /** Fold / unfold. Absent = this board does not offer folding at all. */
   onToggleCollapsed?: (columnId: string) => void
-  /** A board search is narrowing the cards: an empty column then says «Keine
-   *  Treffer.», not «Noch keine Einsätze.» – false with 21 on the board. */
+  /** A board search or the Abschnitt filter is narrowing the cards: an empty column
+   *  then says «Keine Treffer.», not «Noch keine Einsätze.» – false with 21 on the board. */
   searchActive?: boolean
 }
 

@@ -726,6 +726,10 @@ class Incident(Base):
     zu_fuss: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False
     )  # Personnel go by foot (not by vehicle)
+    # The Einsatzabschnitt («Nord», «Dorf») the Einsatzleiter put this Einsatz in – free short text,
+    # NULL for none. The Abschnitte of an Ereignis are the labels its Einsätze carry; the board
+    # shows the label on the card and filters by it (`INCIDENT_ABSCHNITT_MAX` in schemas).
+    abschnitt: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # Where the alarm originated: "operator" (created in the dashboard by a logged-in user),
     # "intake" (public token-gated alarm form), "divera", or the source slug of a
     # generic-webhook sender. source_ref is the alarm's id in that system (pool

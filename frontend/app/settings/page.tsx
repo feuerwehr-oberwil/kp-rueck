@@ -250,6 +250,13 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
     group: 'station',
     type: 'text',
   },
+  // Predefined Einsatzabschnitte (sweep 04.12.2026, block 34) – a brigade with several
+  // Standorte names them once; the Einsatz detail offers them first (lib/abschnitt.ts).
+  {
+    key: 'abschnitte',
+    group: 'station',
+    type: 'text',
+  },
   // Pre-printed next to the «Kommandant» signature line on the Einsatzrapport
   // (mirrors KP Front). Empty = the line stays blank.
   {

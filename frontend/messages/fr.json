@@ -1774,7 +1774,9 @@
       "label": "{title} : {count, plural, one {# intervention} other {# interventions}}{high, plural, =0 {} other {, # haute}} – afficher la colonne",
       "high": "{count} haute",
       "navLeft": "Colonnes hors de la vue à gauche",
-      "navRight": "Colonnes hors de la vue à droite"
+      "navRight": "Colonnes hors de la vue à droite",
+      "summary": "{count, plural, one {# colonne} other {# colonnes}}",
+      "summaryLabel": "{columns} : {count, plural, one {# intervention} other {# interventions}}{high, plural, =0 {} other {, # haute}} – {side, select, left {page précédente} other {page suivante}}"
     },
     "columns": {
       "incoming": "Reçu",
@@ -2816,6 +2818,17 @@
       "alreadySentUntimed": "Cette intervention avait déjà été transmise à KP Front – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
       "reloadList": "Recharger",
       "chip": "à KP Front {time}"
+    },
+    "abschnitt": {
+      "label": "Secteur",
+      "placeholder": "p. ex. Nord",
+      "chipTitle": "Secteur {label}",
+      "filterLabel": "Filtre par secteur : {current}",
+      "all": "Tous",
+      "without": "sans",
+      "withoutFull": "Sans secteur",
+      "option": "{label} : {count, plural, one {# intervention} other {# interventions}}",
+      "clear": "Afficher tous les secteurs"
     }
   },
   "login": {
@@ -4017,6 +4030,10 @@
           "firestation_longitude": {
             "label": "Dépôt – longitude",
             "description": "Degrés décimaux, p. ex. 7.561800. Détermine le centre de la carte et pondère la recherche d'adresses – la valeur d'exemple fait remonter des résultats hors secteur."
+          },
+          "abschnitte": {
+            "label": "Secteurs",
+            "description": "Propositions pour le champ « Secteur » d’une intervention, séparées par des virgules – par exemple les localités d’un corps à plusieurs sites. Le texte libre reste possible."
           },
           "weather_gauge_station": {
             "label": "Niveau d’eau (station OFEV)",

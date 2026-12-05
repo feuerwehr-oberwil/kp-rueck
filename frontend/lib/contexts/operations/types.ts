@@ -102,6 +102,9 @@ export interface Operation {
   amWarten: boolean
   amWartenNote: string
   zuFuss: boolean
+  /** The Einsatzabschnitt («Nord») the Einsatzleiter put this Einsatz in, or null for none –
+   *  shown on the card and filtered by in the board's Abschnitt row (`lib/abschnitt.ts`). */
+  abschnitt: string | null
   /** Auftrag (incident group) this stop belongs to, or null when ungrouped. */
   groupId: string | null
   /** Order of this stop within its Auftrag (lower = earlier). 0 when ungrouped. */
