@@ -208,6 +208,10 @@ SELECTS: tuple[str, ...] = (
                               'title', i.title)
            || CASE WHEN x.other_id IS NOT NULL
                    THEN jsonb_build_object('other_incident_id', o.id::text, 'other_title', o.title)
+                   ELSE '{{}}'::jsonb END
+           -- KP Front kept an earlier version (services/journal.py, `kept_earlier`)
+           || CASE WHEN l.action_type = 'kp_front_handoff' AND l.changes_json->'created' = 'false'::jsonb
+                   THEN jsonb_build_object('kept_earlier', true)
                    ELSE '{{}}'::jsonb END,
            l.timestamp, LEFT({_USER_NAME}, 100), l.user_id, 'audit:' || l.id
     FROM audit_log l
