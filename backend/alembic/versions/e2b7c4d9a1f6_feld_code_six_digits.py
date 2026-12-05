@@ -8,7 +8,7 @@ Downgrade: a six-digit code keeps its first four digits. A crew typing the six f
 into the older four-box door sends exactly those four, so the posters keep working.
 
 Revision ID: e2b7c4d9a1f6
-Revises: 4c2c7d2fdf54
+Revises: d7a4c2e9f1b6
 Create Date: 2026-12-04 00:00:00.000000
 """
 
@@ -20,7 +20,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "e2b7c4d9a1f6"
-down_revision: str | Sequence[str] | None = "4c2c7d2fdf54"
+down_revision: str | Sequence[str] | None = "d7a4c2e9f1b6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
