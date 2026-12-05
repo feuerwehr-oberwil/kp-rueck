@@ -158,9 +158,12 @@
     in front of it the Feld view on a Trupp's phone – KP and Trupp in one picture. The pictures
     come from capture.mjs: shots/<device>/<name>.webp, the night twin under shots/dark/. Pixel
     sizes are fixed per device: desktop 1500×937, phone 780×1754 (the app plus the status-bar and home-indicator gaps).
-    The desktop picture is the LCP element: eager and `fetchpriority="high"`. It is never shown
-    wider than 992 px (.wrap = 1040 px minus 2×24 px), so the small version serves every 1x
-    screen and every phone, the large one 2x screens.
+    The desktop picture is the LCP element: eager and `fetchpriority="high"`, the only one.
+    Every device picture offers smaller copies in `srcset` (shots/<device>/<w>/<name>.webp, the
+    widths are `DEVICES.*.widths` in capture.mjs – change both together). Each `sizes` is the
+    picture's real CSS width from landing.css (.duo, section.chap, .chap .dev-ph), so a phone
+    loads a copy near its own size; the full file stays `src` for the lightbox and the hand-out.
+    The lazy chapter pictures lead with `auto`: a browser that knows it measures the laid-out box.
   -->
   <section class="hero hero-center wrap">
     <p class="eyebrow">{{hero.eyebrow}}</p>
@@ -174,21 +177,16 @@
     <div class="duo">
       <div class="dev dev-desk">
         <picture>
-          <source data-theme-dark media="(prefers-color-scheme: dark)"
-                  srcset="{{base}}shots/dark/desktop/board-992.webp 992w, {{base}}shots/dark/desktop/{{hero.img.desktop}} 1500w"
-                  sizes="(min-width: 1040px) 883px, (max-width: 700px) calc(74vw - 36px), calc(89vw - 43px)">
+          <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="{{base}}shots/dark/desktop/501/{{hero.img.desktop}} 501w, {{base}}shots/dark/desktop/642/{{hero.img.desktop}} 642w, {{base}}shots/dark/desktop/762/{{hero.img.desktop}} 762w, {{base}}shots/dark/desktop/890/{{hero.img.desktop}} 890w, {{base}}shots/dark/desktop/999/{{hero.img.desktop}} 999w, {{base}}shots/dark/desktop/1271/{{hero.img.desktop}} 1271w, {{base}}shots/dark/desktop/{{hero.img.desktop}} 1500w" sizes="(min-width: 1040px) 883px, (min-width: 701px) calc(89vw - 43px), calc(74vw - 36px)">
           <script>document.currentScript.previousElementSibling.media = document.documentElement.dataset.theme === 'dark' ? 'all' : 'not all';</script>
-          <img src="{{base}}shots/desktop/{{hero.img.desktop}}"
-               srcset="{{base}}shots/desktop/board-992.webp 992w, {{base}}shots/desktop/{{hero.img.desktop}} 1500w"
-               sizes="(min-width: 1040px) 883px, (max-width: 700px) calc(74vw - 36px), calc(89vw - 43px)"
-               alt="{{hero.alt.desktop}}" width="1500" height="937" fetchpriority="high">
+          <img src="{{base}}shots/desktop/{{hero.img.desktop}}" srcset="{{base}}shots/desktop/501/{{hero.img.desktop}} 501w, {{base}}shots/desktop/642/{{hero.img.desktop}} 642w, {{base}}shots/desktop/762/{{hero.img.desktop}} 762w, {{base}}shots/desktop/890/{{hero.img.desktop}} 890w, {{base}}shots/desktop/999/{{hero.img.desktop}} 999w, {{base}}shots/desktop/1271/{{hero.img.desktop}} 1271w, {{base}}shots/desktop/{{hero.img.desktop}} 1500w" sizes="(min-width: 1040px) 883px, (min-width: 701px) calc(89vw - 43px), calc(74vw - 36px)" alt="{{hero.alt.desktop}}" width="1500" height="937" fetchpriority="high">
         </picture>
       </div>
       <div class="dev dev-ph">
         <picture>
-          <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="{{base}}shots/dark/phone/{{hero.img.phone}}">
+          <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="{{base}}shots/dark/phone/241/{{hero.img.phone}} 241w, {{base}}shots/dark/phone/354/{{hero.img.phone}} 354w, {{base}}shots/dark/phone/426/{{hero.img.phone}} 426w, {{base}}shots/dark/phone/547/{{hero.img.phone}} 547w, {{base}}shots/dark/phone/623/{{hero.img.phone}} 623w, {{base}}shots/dark/phone/{{hero.img.phone}} 780w" sizes="(min-width: 1040px) 238px, (min-width: 701px) calc(24vw - 12px), calc(42vw - 20px)">
           <script>document.currentScript.previousElementSibling.media = document.documentElement.dataset.theme === 'dark' ? 'all' : 'not all';</script>
-          <img src="{{base}}shots/phone/{{hero.img.phone}}" alt="{{hero.alt.phone}}" width="780" height="1754">
+          <img src="{{base}}shots/phone/{{hero.img.phone}}" srcset="{{base}}shots/phone/241/{{hero.img.phone}} 241w, {{base}}shots/phone/354/{{hero.img.phone}} 354w, {{base}}shots/phone/426/{{hero.img.phone}} 426w, {{base}}shots/phone/547/{{hero.img.phone}} 547w, {{base}}shots/phone/623/{{hero.img.phone}} 623w, {{base}}shots/phone/{{hero.img.phone}} 780w" sizes="(min-width: 1040px) 238px, (min-width: 701px) calc(24vw - 12px), calc(42vw - 20px)" alt="{{hero.alt.phone}}" width="780" height="1754">
         </picture>
       </div>
     </div>
@@ -244,9 +242,9 @@
         <div class="dev dev-desk wide-only">
           <button class="shot-zoom" type="button" aria-label="{{lightbox.zoom}}: {{alt}}">
             <picture>
-              <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="{{base}}shots/dark/desktop/{{img.desktop}}">
+              <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="{{base}}shots/dark/desktop/501/{{img.desktop}} 501w, {{base}}shots/dark/desktop/642/{{img.desktop}} 642w, {{base}}shots/dark/desktop/762/{{img.desktop}} 762w, {{base}}shots/dark/desktop/890/{{img.desktop}} 890w, {{base}}shots/dark/desktop/999/{{img.desktop}} 999w, {{base}}shots/dark/desktop/1271/{{img.desktop}} 1271w, {{base}}shots/dark/desktop/{{img.desktop}} 1500w" sizes="auto, (min-width: 1040px) 496px, (min-width: 861px) calc(53.5vw - 60px), calc(100vw - 48px)">
               <script>document.currentScript.previousElementSibling.media = document.documentElement.dataset.theme === 'dark' ? 'all' : 'not all';</script>
-              <img src="{{base}}shots/desktop/{{img.desktop}}" alt="{{alt}}" width="1500" height="937" loading="lazy" decoding="async">
+              <img src="{{base}}shots/desktop/{{img.desktop}}" srcset="{{base}}shots/desktop/501/{{img.desktop}} 501w, {{base}}shots/desktop/642/{{img.desktop}} 642w, {{base}}shots/desktop/762/{{img.desktop}} 762w, {{base}}shots/desktop/890/{{img.desktop}} 890w, {{base}}shots/desktop/999/{{img.desktop}} 999w, {{base}}shots/desktop/1271/{{img.desktop}} 1271w, {{base}}shots/desktop/{{img.desktop}} 1500w" sizes="auto, (min-width: 1040px) 496px, (min-width: 861px) calc(53.5vw - 60px), calc(100vw - 48px)" alt="{{alt}}" width="1500" height="937" loading="lazy" decoding="async">
             </picture>
           </button>
         </div>
@@ -254,9 +252,9 @@
         <div class="dev dev-ph{{#img.desktop}} narrow-only{{/img.desktop}}">
           <button class="shot-zoom" type="button" aria-label="{{lightbox.zoom}}: {{alt}}">
             <picture>
-              <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="{{base}}shots/dark/phone/{{img.phone}}">
+              <source data-theme-dark media="(prefers-color-scheme: dark)" srcset="{{base}}shots/dark/phone/241/{{img.phone}} 241w, {{base}}shots/dark/phone/354/{{img.phone}} 354w, {{base}}shots/dark/phone/426/{{img.phone}} 426w, {{base}}shots/dark/phone/547/{{img.phone}} 547w, {{base}}shots/dark/phone/623/{{img.phone}} 623w, {{base}}shots/dark/phone/{{img.phone}} 780w" sizes="auto, (min-width: 861px) 310px, 260px">
               <script>document.currentScript.previousElementSibling.media = document.documentElement.dataset.theme === 'dark' ? 'all' : 'not all';</script>
-              <img src="{{base}}shots/phone/{{img.phone}}" alt="{{alt}}" width="780" height="1754" loading="lazy" decoding="async">
+              <img src="{{base}}shots/phone/{{img.phone}}" srcset="{{base}}shots/phone/241/{{img.phone}} 241w, {{base}}shots/phone/354/{{img.phone}} 354w, {{base}}shots/phone/426/{{img.phone}} 426w, {{base}}shots/phone/547/{{img.phone}} 547w, {{base}}shots/phone/623/{{img.phone}} 623w, {{base}}shots/phone/{{img.phone}} 780w" sizes="auto, (min-width: 861px) 310px, 260px" alt="{{alt}}" width="780" height="1754" loading="lazy" decoding="async">
             </picture>
           </button>
         </div>
@@ -434,20 +432,21 @@
   document.documentElement.classList.add('js');
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
     var els = document.querySelectorAll('.sec-head, .chap-txt, .chap-img, .own-card, .acc, .tenet .wrap, .stage, .sib, .ways');
+    // No layout read here: this script runs before the first layout, so any read would force one
+    // (Lighthouse «forced reflow»). The observer's first report per element arrives after that
+    // layout and carries the position. What then stands in view (or in the top 90 % of the
+    // window) stays as it is; everything below is hidden – it is off screen – and fades in on
+    // the way into view.
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+        var el = e.target;
+        if (!el.classList.contains('reveal')) {
+          if (e.isIntersecting || e.boundingClientRect.top < innerHeight * 0.9) io.unobserve(el);
+          else el.classList.add('reveal');
+        } else if (e.isIntersecting) { el.classList.add('in'); io.unobserve(el); }
       });
     }, { rootMargin: '0px 0px -60px' });
-    // Read every position (and innerHeight) before the first class change: a read after
-    // each write forces a fresh layout per element (forced reflow).
-    var fold = innerHeight * 0.9;
-    var tops = Array.prototype.map.call(els, function (el) { return el.getBoundingClientRect().top; });
-    els.forEach(function (el, i) {
-      el.classList.add('reveal');
-      if (tops[i] < fold) el.classList.add('in');
-      else io.observe(el);
-    });
+    els.forEach(function (el) { io.observe(el); });
   }
 
   // Kontaktformular. Ohne JS bleibt es ein gewöhnlicher POST – der Absender
