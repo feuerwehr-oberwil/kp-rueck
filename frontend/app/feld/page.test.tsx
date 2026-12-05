@@ -485,6 +485,27 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     expect(getFeldContext).toHaveBeenCalledOnce()
   })
 
+  // CodeRabbit on #470: the answer to six digits arrives after the phone already typed the
+  // poster's four – the 409 empties only what it answers, never the correction.
+  it('keeps a correction typed while six digits were refused for a code of four', async () => {
+    forgetDevice()
+    setParams({ token: 'feld-token' })
+    getFeldContext.mockResolvedValue({ ...SIX_DIGIT_DOOR, code_length: 4 })
+    let refuse: (error: unknown) => void = () => {}
+    unlockFeld.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)))
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Sturm' })
+    await user.click(screen.getByRole('textbox'))
+    await user.paste('482913')
+    await waitFor(() => expect(unlockFeld).toHaveBeenCalledWith('feld-token', '482913'))
+    await user.clear(screen.getByRole('textbox'))
+    await user.type(screen.getByRole('textbox'), '047')
+    refuse(new FeldUnlockError({ kind: 'length', codeLength: 4 }))
+    await waitFor(() => expect(screen.getAllByTestId('feld-code-box')).toHaveLength(4))
+    expect(screen.getByRole('textbox')).toHaveValue('047')
+  })
+
   // Owner, iPhone, 24.11.2026: the number pad and Safari's form bar covered the hint, and the
   // centred boxes sat low with the top half empty. The hint reads before the boxes, and on a
   // phone the screen starts at the top.
