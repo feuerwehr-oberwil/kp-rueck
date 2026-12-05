@@ -758,12 +758,13 @@ function DraggableOperationBase({
           {/* Always rendered: the map link is on every card, so the row has
               something in it even with «Zeiten» and the type row off. */}
           <div className="flex items-center gap-3">
-            {/* The Einsatzabschnitt (block 34 A): an ink chip like the card's other facts, no
-                colour of its own, first in the row so a column reads «Nord, Nord, Dorf» down
-                one line. Truncates before the Einsatzart does; the full label is its title. */}
+            {/* The Einsatzabschnitt (block 34 A): muted text like the Einsatzart beside it – no
+                chip, no line of its own – first in the row so a column reads «Nord, Nord, Dorf»
+                down one line. Keeps its width up to 8rem (beyond that it truncates, the full label
+                is its title); the Einsatzart beside it truncates first. */}
             {operation.abschnitt && (
               <span
-                className="min-w-0 max-w-32 shrink truncate rounded-sm border border-border bg-muted/60 px-1.5 text-xs leading-5 text-foreground"
+                className="max-w-32 shrink-0 truncate text-xs text-muted-foreground"
                 title={t('abschnitt.chipTitle', { label: operation.abschnitt })}
               >
                 {operation.abschnitt}

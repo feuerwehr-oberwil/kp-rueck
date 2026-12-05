@@ -1389,11 +1389,12 @@
       "label": "Abschnitt",
       "placeholder": "z. B. Nord",
       "chipTitle": "Abschnitt {label}",
-      "filterLabel": "Board nach Abschnitt filtern",
+      "filterLabel": "Abschnitt-Filter: {current}",
       "all": "Alle",
       "without": "ohne",
       "withoutFull": "Ohne Abschnitt",
-      "option": "{label}: {count, plural, one {# Einsatz} other {# Einsätze}}"
+      "option": "{label}: {count, plural, one {# Einsatz} other {# Einsätze}}",
+      "clear": "Alle Abschnitte zeigen"
     }
   },
   "incidents": {
@@ -2118,6 +2119,10 @@
           "firestation_longitude": {
             "label": "Magazin – Längengrad",
             "description": "Dezimalgrad, z. B. 7.561800. Bestimmt den Kartenmittelpunkt und gewichtet die Adresssuche – der voreingestellte Platzhalter reiht ortsfremde Treffer zuoberst ein."
+          },
+          "abschnitte": {
+            "label": "Abschnitte",
+            "description": "Vorschläge für das Feld «Abschnitt» im Einsatz, durch Komma getrennt – etwa die Orte einer Feuerwehr mit mehreren Standorten. Freier Text geht weiterhin."
           }
         },
         "logo": {

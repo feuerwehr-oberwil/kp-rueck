@@ -1,8 +1,10 @@
 /**
  * Einsatzabschnitte on the board: the Abschnitte of an Ereignis are the labels its Einsätze
- * carry (`Operation.abschnitt`, free short text) – there is no list of its own. The board's
- * Abschnitt row (`components/board/abschnitt-filter-row.tsx`) counts them with
- * `abschnittCounts` and filters the columns with `matchesAbschnitt`.
+ * carry (`Operation.abschnitt`, free short text). The board's Abschnitt filter
+ * (`components/board/abschnitt-filter.tsx`) counts them with `abschnittCounts` and filters
+ * the columns with `matchesAbschnitt`. An installation may predefine Abschnitte in
+ * Einstellungen (`parseAbschnitte`) – the detail field offers those first
+ * (`abschnittSuggestions`); the filter lists only the ones in use.
  */
 
 import type { Operation } from "@/lib/contexts/operations-context"
@@ -39,4 +41,21 @@ export function abschnittCounts(operations: readonly Pick<Operation, "abschnitt"
 export function matchesAbschnitt(operation: Pick<Operation, "abschnitt">, filter: AbschnittFilter): boolean {
   if (filter === null) return true
   return filter === WITHOUT_ABSCHNITT ? !operation.abschnitt : operation.abschnitt === filter
+}
+
+/** Settings key of the predefined Abschnitte (`ABSCHNITTE` in backend `services/settings.py`). */
+export const ABSCHNITTE_SETTING_KEY = "abschnitte"
+
+/**
+ * The predefined Abschnitte as the Einstellungen field stores them – «Oberwil, Biel-Benken,
+ * Therwil», commas or one per line – trimmed, cut to `ABSCHNITT_MAX`, each once.
+ */
+export function parseAbschnitte(raw: string | undefined): string[] {
+  const names = (raw ?? "").split(/[,\n]/).map((name) => name.trim().slice(0, ABSCHNITT_MAX)).filter(Boolean)
+  return [...new Set(names)]
+}
+
+/** What the detail field offers: the predefined Abschnitte first, then the Ereignis' own, each once. */
+export function abschnittSuggestions(predefined: readonly string[], inUse: readonly string[]): string[] {
+  return [...new Set([...predefined, ...inUse])]
 }

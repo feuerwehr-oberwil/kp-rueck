@@ -4,8 +4,13 @@ import { renderWithIntl } from "@/test-utils/render-with-intl"
 import { makeOperation } from "@/test-utils/operation-fixtures"
 import { AbschnittField } from "./abschnitt-field"
 
+// What the field reads from the board: the Ereignis' Einsätze and the station settings.
+const board = vi.hoisted(() => {
+  const state: { operations: { abschnitt: string | null }[]; settings: Record<string, string> } = { operations: [], settings: {} }
+  return state
+})
 vi.mock("@/lib/contexts/operations-context", () => ({
-  useOperations: () => ({ operations: [] }),
+  useOperations: () => board,
 }))
 
 describe("AbschnittField", () => {
@@ -35,5 +40,13 @@ describe("AbschnittField", () => {
     expect(input).toHaveValue("Dorf")
     fireEvent.keyDown(input, { key: "Escape" })
     expect(input).toHaveValue("Süd")
+  })
+
+  it("offers the predefined Abschnitte first, then the Ereignis' own", () => {
+    board.settings = { abschnitte: "Oberwil, Biel-Benken" }
+    board.operations = [{ abschnitt: "Nord" }, { abschnitt: "Oberwil" }]
+    const { container } = renderWithIntl(<AbschnittField operation={makeOperation()} canEdit onUpdate={vi.fn()} />)
+    const offered = [...container.querySelectorAll("datalist option")].map((o) => o.getAttribute("value"))
+    expect(offered).toEqual(["Oberwil", "Biel-Benken", "Nord"])
   })
 })

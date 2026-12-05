@@ -10,7 +10,9 @@ import { Kbd } from "@/components/ui/kbd"
 import { TrainingBadge } from "@/components/training-mode-chrome"
 import { PageNavigation } from "@/components/page-navigation"
 import { BoardEdgeChipBar, type useBoardEdgeOverflow } from "@/components/kanban/board-edge-chips"
+import { AbschnittFilterMenu } from "@/components/board/abschnitt-filter"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
+import type { AbschnittCounts, AbschnittFilter } from "@/lib/abschnitt"
 import { useEvent } from "@/lib/contexts/event-context"
 import { columns } from "@/lib/kanban-utils"
 
@@ -20,6 +22,11 @@ interface BoardHeaderProps {
   boardEdge: ReturnType<typeof useBoardEdgeOverflow>
   /** What the board search leaves – the edge chips count these. */
   filteredOperations: Operation[]
+  /** The Abschnitte in use (`abschnittCounts` over the whole Ereignis); none = no filter shown. */
+  abschnitte: AbschnittCounts
+  abschnittTotal: number
+  abschnittFilter: AbschnittFilter
+  onAbschnittFilter: (filter: AbschnittFilter) => void
   searchQuery: string
   setSearchQuery: (query: string) => void
   selectedOperationId: string | null
@@ -27,7 +34,8 @@ interface BoardHeaderProps {
 
 /**
  * The desktop board's top bar: the Ereignis title as an Ereignis switcher, the
- * chips for columns out of view, the board search, the clock and the page tabs.
+ * chips for columns out of view, the board search, the Abschnitt filter (while any Einsatz
+ * has an Abschnitt), the clock and the page tabs.
  * While the edge chips are on their summary step (`data-edge-room`, board-edge-chips.tsx) the header keeps
  * its room: the title side takes its natural width and the search gives way first, down to
  * 10rem; only then does the title truncate, down to 6rem. Below that the header overflows and
@@ -35,7 +43,18 @@ interface BoardHeaderProps {
  * Desktop-only – on a phone everything routes through the bottom navbar (event
  * switching lives in its "Mehr" sheet).
  */
-export function BoardHeader({ isMobile, boardEdge, filteredOperations, searchQuery, setSearchQuery, selectedOperationId }: BoardHeaderProps) {
+export function BoardHeader({
+  isMobile,
+  boardEdge,
+  filteredOperations,
+  abschnitte,
+  abschnittTotal,
+  abschnittFilter,
+  onAbschnittFilter,
+  searchQuery,
+  setSearchQuery,
+  selectedOperationId,
+}: BoardHeaderProps) {
   const { isLoaded, boardNeverLoaded } = useOperations()
   const { selectedEvent, events, setSelectedEvent } = useEvent()
   const router = useRouter()
@@ -121,8 +140,18 @@ export function BoardHeader({ isMobile, boardEdge, filteredOperations, searchQue
             hint={<Kbd>S</Kbd>}
           />
 
-          {/* What never gives way to the edge chips – they measure the room around it. */}
+          {/* What never gives way to the edge chips – they measure the room around it. The
+              Abschnitt filter only while an Einsatz has one: an installation that does not use
+              Abschnitte never sees it. */}
           <div data-header-fixed className="flex items-center gap-4">
+            {isLoaded && !boardNeverLoaded && abschnitte.labels.length > 0 && (
+              <AbschnittFilterMenu
+                counts={abschnitte}
+                total={abschnittTotal}
+                filter={abschnittFilter}
+                onFilter={onAbschnittFilter}
+              />
+            )}
             <EventClock />
 
             <PageNavigation

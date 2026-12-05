@@ -5,11 +5,12 @@ import { useTranslations } from "next-intl"
 import { Input } from "@/components/ui/input"
 import { DetailField, DENSE_CONTROL } from "@/components/kanban/detail-field"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
-import { ABSCHNITT_MAX, abschnittCounts } from "@/lib/abschnitt"
+import { ABSCHNITT_MAX, ABSCHNITTE_SETTING_KEY, abschnittCounts, abschnittSuggestions, parseAbschnitte } from "@/lib/abschnitt"
 
 /**
- * The Einsatz detail's «Abschnitt» row (block 34 A): a short label, offered from the
- * Abschnitte the Ereignis already has (a native suggestion list) or typed new. It is saved
+ * The Einsatz detail's «Abschnitt» row (block 34 A): a short label, typed new or picked from
+ * a native suggestion list – the installation's predefined Abschnitte (Einstellungen) first,
+ * then the ones the Ereignis already has. It is saved
  * as a whole – on Enter or when the field is left – so another board never filters by a
  * half-typed «No». Esc puts the saved label back. Rendered by `OverviewFields`.
  */
@@ -23,10 +24,14 @@ export function AbschnittField({
   onUpdate: (updates: Partial<Operation>) => void
 }) {
   const t = useTranslations("kanban.abschnitt")
-  const { operations } = useOperations()
+  const { operations, settings } = useOperations()
   const listId = useId()
   const saved = operation.abschnitt ?? ""
-  const known = useMemo(() => abschnittCounts(operations).labels.map((l) => l.label), [operations])
+  const predefinedRaw = settings[ABSCHNITTE_SETTING_KEY]
+  const known = useMemo(
+    () => abschnittSuggestions(parseAbschnitte(predefinedRaw), abschnittCounts(operations).labels.map((l) => l.label)),
+    [predefinedRaw, operations],
+  )
 
   // The draft follows the saved label whenever that changes (another board, a reload) –
   // unless the operator is typing: their text stays, and Enter or leaving saves it.

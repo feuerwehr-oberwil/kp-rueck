@@ -2813,11 +2813,12 @@
       "label": "Secteur",
       "placeholder": "p. ex. Nord",
       "chipTitle": "Secteur {label}",
-      "filterLabel": "Filtrer le tableau par secteur",
+      "filterLabel": "Filtre par secteur : {current}",
       "all": "Tous",
       "without": "sans",
       "withoutFull": "Sans secteur",
-      "option": "{label} : {count, plural, one {# intervention} other {# interventions}}"
+      "option": "{label} : {count, plural, one {# intervention} other {# interventions}}",
+      "clear": "Afficher tous les secteurs"
     }
   },
   "login": {
@@ -3989,6 +3990,10 @@
           "firestation_longitude": {
             "label": "Dépôt – longitude",
             "description": "Degrés décimaux, p. ex. 7.561800. Détermine le centre de la carte et pondère la recherche d'adresses – la valeur d'exemple fait remonter des résultats hors secteur."
+          },
+          "abschnitte": {
+            "label": "Secteurs",
+            "description": "Propositions pour le champ « Secteur » d’une intervention, séparées par des virgules – par exemple les localités d’un corps à plusieurs sites. Le texte libre reste possible."
           }
         },
         "logo": {
