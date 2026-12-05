@@ -128,8 +128,13 @@ const zoomMap = async (page, { x, y }) => {
   await page.waitForTimeout(2500)
 }
 
-/** The training page loads its Übungslage after the first paint: wait for the controls. */
-const waitForRegie = (page) => page.getByText('Feld-Autopilot').first().waitFor({ timeout: 30000 })
+/** The training page loads its Übungslage after the first paint: wait for the controls. It
+ *  shows them only while an Übung is the selected Ereignis – the demo opens one per visit; on
+ *  another instance, select one first or leave the shot out (`--only`). */
+const waitForRegie = (page) =>
+  page.getByText('Feld-Autopilot').first().waitFor({ timeout: 30000 }).catch(() => {
+    throw new Error('regie: /training shows no Übungs-Steuerung – select an Übung on this instance first, or leave regie out with --only')
+  })
 
 /** One shot = a route, the devices it is taken on, optionally a `prep` per device.
  *  `hero` marks the picture the page shows first (desktop): it also gets the small version and
