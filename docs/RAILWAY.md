@@ -301,10 +301,14 @@ What it changes – and this is the complete list:
 3. **`GET /api/integrations`** reports `deployment.role`, `deployment.blocked_domains` and a
    per-domain `blocked` / `blocked_reason`, so the lock is visible to an API caller too. The
    small public version is `GET /api/deployment`.
+4. **«An KP Front übergeben» is refused** (domain `handoff`): a staging board never opens an
+   Einsatz on a real KP Front. The API answers 403; the confirm shows the send disabled, with
+   «Auf diesem System gesperrt.»
 
 Deliberately **not** blocked, because they are the point of having the instance: printing,
-Traccar/GPS reads, inbound alarms, and everything else. Nothing else in the application behaves
-differently – the whole idea is that the second instance rehearses the real one.
+Traccar/GPS reads, inbound alarms, and everything else. Apart from the four points above, nothing
+in the application behaves differently – the whole idea is that the second instance rehearses
+the real one.
 
 Notes:
 

@@ -2263,7 +2263,9 @@ export interface paths {
          *     a marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a
          *     role that refuses it, 409 `kp_front_not_leading` where the other system leads the
          *     Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
-         *     (`body.fingerprint`), 502 when KP Front did not take it (nothing marked then).
+         *     (`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP
+         *     Front said no; `kp_front_unreachable` when its answer did not come or could not be read –
+         *     KP Front may have the Einsatz then, and a retry settles it without a second one.
          */
         post: operations["hand_over_to_kp_front_api_incidents__incident_id__kp_front_post"];
         delete?: never;
