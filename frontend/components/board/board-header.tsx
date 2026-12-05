@@ -130,7 +130,9 @@ export function BoardHeader({
         // With a summary chip this side takes a shortfall first (`shrink-[1000]` against the
         // title side's 1 – flex shares it out by factor × width), down to its own minimum: the
         // search at 10rem, clock and tabs at their content width. The title truncates after that.
-        <div className="flex items-center gap-4 group-has-[[data-edge-room]]/header:shrink-[1000] group-data-[abschnitt]/header:shrink-[1000]">
+        // Below lg with the Abschnitt filter (768px, the demo ribbon's 40px on top) the gaps
+        // halve and the search may go to 9rem, or the bell left the viewport.
+        <div className="flex items-center gap-4 group-has-[[data-edge-room]]/header:shrink-[1000] group-data-[abschnitt]/header:shrink-[1000] max-lg:group-data-[abschnitt]/header:gap-2">
           <SearchInput
             id="search-input"
             placeholder={tCommon('search')}
@@ -142,7 +144,7 @@ export function BoardHeader({
             containerClassName={cn(
               "w-56 lg:w-72",
               "group-has-[[data-edge-room]]/header:w-auto group-has-[[data-edge-room]]/header:min-w-40 group-has-[[data-edge-room]]/header:basis-56 lg:group-has-[[data-edge-room]]/header:basis-72",
-              "group-data-[abschnitt]/header:w-auto group-data-[abschnitt]/header:min-w-40 group-data-[abschnitt]/header:basis-56 lg:group-data-[abschnitt]/header:basis-72",
+              "group-data-[abschnitt]/header:w-auto group-data-[abschnitt]/header:min-w-36 group-data-[abschnitt]/header:basis-56 lg:group-data-[abschnitt]/header:min-w-40 lg:group-data-[abschnitt]/header:basis-72",
             )}
             className="w-full"
             hint={<Kbd>S</Kbd>}
@@ -151,7 +153,7 @@ export function BoardHeader({
           {/* What never gives way to the edge chips – they measure the room around it. The
               Abschnitt filter only while an Einsatz has one: an installation that does not use
               Abschnitte never sees it. */}
-          <div data-header-fixed className="flex items-center gap-4">
+          <div data-header-fixed className="flex items-center gap-4 max-lg:group-data-[abschnitt]/header:gap-2">
             {showAbschnitt && (
               <AbschnittFilterMenu
                 counts={abschnitte}
