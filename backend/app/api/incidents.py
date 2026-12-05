@@ -1320,9 +1320,26 @@ async def dismiss_duplicate(
     return response
 
 
+@router.get("/{incident_id}/kp-front", response_model=kp_front_handoff.KpFrontPreview)
+async def kp_front_preview(
+    incident_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _user: CurrentEditor,
+) -> kp_front_handoff.KpFrontPreview:
+    """What «An KP Front übergeben» would send now – the confirm shows it, the send carries its
+    fingerprint back. Answers also where the hand-over is off: the confirm still shows the list."""
+    incident = await db.scalar(
+        select(models.Incident).where(models.Incident.id == incident_id, models.Incident.deleted_at.is_(None))
+    )
+    if incident is None:
+        raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
+    return kp_front_handoff.preview(incident)
+
+
 @router.post("/{incident_id}/kp-front", response_model=schemas.IncidentResponse)
 async def hand_over_to_kp_front(
     incident_id: uuid.UUID,
+    body: kp_front_handoff.KpFrontSend,
     request: Request,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -1333,9 +1350,10 @@ async def hand_over_to_kp_front(
     Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
     a marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a
     role that refuses it, 409 `kp_front_not_leading` where the other system leads the
-    Ereignis, 502 when KP Front did not take it (nothing marked then).
+    Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
+    (`body.fingerprint`), 502 when KP Front did not take it (nothing marked then).
     """
-    incident = await kp_front_handoff.hand_over(db, incident_id, current_user, request)
+    incident = await kp_front_handoff.hand_over(db, incident_id, body.fingerprint, current_user, request)
     if incident is None:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
     response = await board_response(db, incident)

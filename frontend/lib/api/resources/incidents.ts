@@ -16,6 +16,7 @@ import {
   type ApiIncidentUpdate,
   type ApiIncidentTimelineResponse,
   type ApiIncidentParticipantsResponse,
+  type ApiKpFrontPreview,
 } from '../types'
 
 /** The candidate lookup's query string, shared by the board's and `/feld`'s. */
@@ -164,10 +165,20 @@ export class IncidentsApi {
     return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/not-duplicate`, { method: 'POST' })
   }
 
+  /** What «An KP Front übergeben» would send now, with the fingerprint the send carries back. */
+  async getKpFrontPreview(incidentId: string): Promise<ApiKpFrontPreview> {
+    return httpRequest<ApiKpFrontPreview>(`/api/incidents/${incidentId}/kp-front`, { skipToast: true })
+  }
+
   /** «An KP Front übergeben»: resolves once KP Front has the Einsatz, with the card marked.
+   *  `fingerprint` is the confirmed preview's – a changed Einsatz answers 409 `kp_front_changed`.
    *  The dialog says a refusal itself (`skipToast`). */
-  async handOverToKpFront(incidentId: string): Promise<ApiIncident> {
-    return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/kp-front`, { method: 'POST', skipToast: true })
+  async handOverToKpFront(incidentId: string, fingerprint: string): Promise<ApiIncident> {
+    return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/kp-front`, {
+      method: 'POST',
+      body: JSON.stringify({ fingerprint }),
+      skipToast: true,
+    })
   }
 
   async restoreIncident(id: string): Promise<ApiIncident> {

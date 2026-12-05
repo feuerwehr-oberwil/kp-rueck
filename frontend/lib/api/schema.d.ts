@@ -2248,7 +2248,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Kp Front Preview
+         * @description What «An KP Front übergeben» would send now – the confirm shows it, the send carries its
+         *     fingerprint back. Answers also where the hand-over is off: the confirm still shows the list.
+         */
+        get: operations["kp_front_preview_api_incidents__incident_id__kp_front_get"];
         put?: never;
         /**
          * Hand Over To Kp Front
@@ -2257,7 +2262,8 @@ export interface paths {
          *     Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
          *     a marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a
          *     role that refuses it, 409 `kp_front_not_leading` where the other system leads the
-         *     Ereignis, 502 when KP Front did not take it (nothing marked then).
+         *     Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
+         *     (`body.fingerprint`), 502 when KP Front did not take it (nothing marked then).
          */
         post: operations["hand_over_to_kp_front_api_incidents__incident_id__kp_front_post"];
         delete?: never;
@@ -10109,6 +10115,37 @@ export interface components {
             message: string;
         };
         /**
+         * KpFrontAlarm
+         * @description The alarm KP Front gets – the portable subset of both apps' `AlarmIn`.
+         */
+        KpFrontAlarm: {
+            /** Source */
+            source: string;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /** Address */
+            address: string | null;
+            /** Lat */
+            lat: number | null;
+            /** Lng */
+            lng: number | null;
+            /** Type */
+            type: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "HIGH" | "LOW";
+            /** Started At */
+            started_at: string | null;
+            /** Number */
+            number: string | null;
+        };
+        /**
          * KpFrontHandoff
          * @description «An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).
          *
@@ -10125,6 +10162,23 @@ export interface components {
             state?: "off" | "demo" | "blocked" | "ready";
             /** Blocked Reason */
             blocked_reason?: string | null;
+        };
+        /**
+         * KpFrontPreview
+         * @description What the confirm shows, and the fingerprint the send carries back (`hand_over`).
+         */
+        KpFrontPreview: {
+            alarm: components["schemas"]["KpFrontAlarm"];
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /**
+         * KpFrontSend
+         * @description The send's body: the fingerprint of the preview the operator confirmed.
+         */
+        KpFrontSend: {
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** LogoutResponse */
         LogoutResponse: {
@@ -17370,7 +17424,7 @@ export interface operations {
             };
         };
     };
-    hand_over_to_kp_front_api_incidents__incident_id__kp_front_post: {
+    kp_front_preview_api_incidents__incident_id__kp_front_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -17382,6 +17436,43 @@ export interface operations {
             };
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpFrontPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_to_kp_front_api_incidents__incident_id__kp_front_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KpFrontSend"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

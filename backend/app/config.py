@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -385,7 +386,10 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"KP_FRONT_ALARM_URL must be an http(s) address, e.g. https://front.example.org/api/alarms (got {url!r})"
             )
-        local = parts.hostname in ("localhost", "127.0.0.1", "::1") or "." not in parts.hostname
+        # This machine, or a compose service name: one DNS label – no dot, no IPv6 literal.
+        local = parts.hostname in ("localhost", "127.0.0.1", "::1") or bool(
+            re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", parts.hostname)
+        )
         if parts.scheme == "http" and not local:
             raise ValueError(
                 f"KP_FRONT_ALARM_URL must be https for {parts.hostname} – plain http is for this machine "

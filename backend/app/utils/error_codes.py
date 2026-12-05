@@ -189,6 +189,8 @@ class ErrorCode(StrEnum):
     KP_FRONT_OFF = "kp_front_off"
     # The other system (hosted board / standby box) leads this Ereignis and hands over (409).
     KP_FRONT_NOT_LEADING = "kp_front_not_leading"
+    # The Einsatz changed since the operator's confirm showed it: nothing sent (409).
+    KP_FRONT_CHANGED = "kp_front_changed"
     # KP Front gave no answer (timeout, no connection, 5xx) – 502.
     KP_FRONT_UNREACHABLE = "kp_front_unreachable"
     # KP Front refused the secret (401/403) – 502.

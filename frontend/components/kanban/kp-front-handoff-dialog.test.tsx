@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { makeOperation } from '@/test-utils/operation-fixtures'
 import { ApiError } from '@/lib/api/types'
-import type { ApiKpFrontHandoff } from '@/lib/api/types'
+import type { ApiKpFrontHandoff, ApiKpFrontPreview } from '@/lib/api/types'
 import type { Operation } from '@/lib/contexts/operations-context'
 import { noteFieldEdit, resetFieldSaveForTests } from '@/lib/field-save'
 
@@ -13,7 +13,7 @@ type Station = { state: NonNullable<ApiKpFrontHandoff['state']>; training: boole
 
 const { api, refresh, station } = vi.hoisted(() => {
   const station: Station = { state: 'ready', training: false }
-  return { api: { handOverToKpFront: vi.fn() }, refresh: vi.fn(), station }
+  return { api: { getKpFrontPreview: vi.fn(), handOverToKpFront: vi.fn() }, refresh: vi.fn(), station }
 })
 
 vi.mock('@/lib/api-client', () => ({ apiClient: api }))
@@ -39,6 +39,24 @@ const op = makeOperation({
   contactPhone: '061 111 11 11',
 })
 
+/** The server's preview: what would go now, with the reference under the Meldung. */
+const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
+  fingerprint,
+  alarm: {
+    source: 'kp-rueck',
+    source_id: 'op-14',
+    title: 'Brand Dachstock',
+    text: `${text}\n\nÜbergeben von KP Rück · Einsatz 14`,
+    address: 'Langegasse 28, 4104 Oberwil',
+    lat: 47.51,
+    lng: 7.55,
+    type: 'Brandbekämpfung',
+    priority: 'HIGH',
+    started_at: '2026-07-11T16:40:00Z',
+    number: '14',
+  },
+})
+
 /** The footer's button, reduced to what the offer decides: shown or not, and the dialog. */
 function Footer({ operation }: { operation: Operation }) {
   const offer = useKpFrontHandoffOffer(operation, true)
@@ -52,6 +70,8 @@ const sendButton = () => screen.getByRole('button', { name: /An KP Front senden/
 describe('KpFrontHandoffDialog', () => {
   beforeEach(() => {
     api.handOverToKpFront.mockReset()
+    api.getKpFrontPreview.mockReset()
+    api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock', 'fp-1'))
     refresh.mockReset()
     station.state = 'ready'
     station.training = false
@@ -62,13 +82,15 @@ describe('KpFrontHandoffDialog', () => {
     api.handOverToKpFront.mockResolvedValue({})
     renderWithIntl(<Footer operation={op} />)
 
-    expect(screen.getByText('Rauch aus dem Dachstock')).toBeInTheDocument()
-    expect(screen.getByText('KP Rück · Einsatz 14')).toBeInTheDocument()
+    expect(await screen.findByText(/Rauch aus dem Dachstock\s+Übergeben von KP Rück · Einsatz 14/)).toBeInTheDocument()
+    expect(screen.getByText('Brand Dachstock')).toBeInTheDocument()
     expect(screen.getByText('· mit Koordinaten')).toBeInTheDocument()
+    expect(screen.getByText('Hoch')).toBeInTheDocument()
     expect(screen.queryByText('061 111 11 11')).not.toBeInTheDocument()
 
+    await waitFor(() => expect(sendButton()).toBeEnabled())
     await userEvent.click(sendButton())
-    expect(api.handOverToKpFront).toHaveBeenCalledWith('op-14')
+    expect(api.handOverToKpFront).toHaveBeenCalledWith('op-14', 'fp-1')
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
@@ -76,9 +98,26 @@ describe('KpFrontHandoffDialog', () => {
     api.handOverToKpFront.mockRejectedValue(new ApiError('KP Front antwortet nicht. Nichts übergeben – nochmals senden', 502))
     renderWithIntl(<Footer operation={op} />)
 
+    await waitFor(() => expect(sendButton()).toBeEnabled())
     await userEvent.click(sendButton())
     expect(await screen.findByRole('alert')).toHaveTextContent('KP Front antwortet nicht')
-    expect(sendButton()).toBeEnabled()
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+  })
+
+  it('shows the new version when the Einsatz changed since, and sends that one', async () => {
+    api.handOverToKpFront.mockRejectedValueOnce(new ApiError('Der Einsatz wurde inzwischen geändert', 409))
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+
+    api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock, Melderin 079 555 55 55', 'fp-2'))
+    await userEvent.click(sendButton())
+    expect(await screen.findByText(/Melderin 079 555 55 55/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('inzwischen geändert')
+
+    api.handOverToKpFront.mockResolvedValue({})
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
+    expect(api.handOverToKpFront).toHaveBeenLastCalledWith('op-14', 'fp-2')
   })
 
   it('in an Übung shows what would go, but does not send', async () => {
@@ -93,8 +132,9 @@ describe('KpFrontHandoffDialog', () => {
     noteFieldEdit('op-14', 'notes', 'Rauch aus dem Dachstock, Flammen sichtbar', 'Rauch aus dem Dachstock')
     renderWithIntl(<Footer operation={op} />)
 
-    expect(screen.getByText('Rauch aus dem Dachstock, Flammen sichtbar')).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
+    // The list reads the stored Meldung once the edit landed, not before.
+    expect(api.getKpFrontPreview).not.toHaveBeenCalled()
   })
 
   it('offers nothing where KP Front is not configured', () => {

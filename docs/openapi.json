@@ -5952,12 +5952,70 @@
       }
     },
     "/api/incidents/{incident_id}/kp-front": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Kp Front Preview",
+        "description": "What «An KP Front übergeben» would send now – the confirm shows it, the send carries its\nfingerprint back. Answers also where the hand-over is off: the confirm still shows the list.",
+        "operationId": "kp_front_preview_api_incidents__incident_id__kp_front_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpFrontPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "incidents"
         ],
         "summary": "Hand Over To Kp Front",
-        "description": "«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).\n\nAnswers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on\na marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a\nrole that refuses it, 409 `kp_front_not_leading` where the other system leads the\nEreignis, 502 when KP Front did not take it (nothing marked then).",
+        "description": "«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).\n\nAnswers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on\na marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a\nrole that refuses it, 409 `kp_front_not_leading` where the other system leads the\nEreignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview\n(`body.fingerprint`), 502 when KP Front did not take it (nothing marked then).",
         "operationId": "hand_over_to_kp_front_api_incidents__incident_id__kp_front_post",
         "parameters": [
           {
@@ -5987,6 +6045,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KpFrontSend"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -26804,6 +26872,110 @@
         "title": "KpFieldMessageCreate",
         "description": "The KP's payload: one sentence, same length cap as the field's own."
       },
+      "KpFrontAlarm": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "LOW"
+            ],
+            "title": "Priority"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "source_id",
+          "title",
+          "text",
+          "address",
+          "lat",
+          "lng",
+          "type",
+          "priority",
+          "started_at",
+          "number"
+        ],
+        "title": "KpFrontAlarm",
+        "description": "The alarm KP Front gets – the portable subset of both apps' `AlarmIn`."
+      },
       "KpFrontHandoff": {
         "properties": {
           "state": {
@@ -26832,6 +27004,38 @@
         "type": "object",
         "title": "KpFrontHandoff",
         "description": "«An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).\n\n``off``: not configured, the board shows no button. ``demo`` and ``blocked``: the button is\nshown switched off, with ``blocked_reason`` for a role that refuses it. ``ready``: it sends –\nexcept in an Übung and where the other system leads the Ereignis, both checked per send."
+      },
+      "KpFrontPreview": {
+        "properties": {
+          "alarm": {
+            "$ref": "#/components/schemas/KpFrontAlarm"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alarm",
+          "fingerprint"
+        ],
+        "title": "KpFrontPreview",
+        "description": "What the confirm shows, and the fingerprint the send carries back (`hand_over`)."
+      },
+      "KpFrontSend": {
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fingerprint"
+        ],
+        "title": "KpFrontSend",
+        "description": "The send's body: the fingerprint of the preview the operator confirmed."
       },
       "LogoutResponse": {
         "properties": {

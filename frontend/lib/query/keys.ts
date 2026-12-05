@@ -66,6 +66,8 @@ export const queryKeys = {
 
   incidentParticipants: scoped("incident-participants"),
   incidentTimeline: scoped("incident-timeline"),
+  /** What «An KP Front übergeben» would send now (`kp-front-handoff-dialog.tsx`). */
+  kpFrontPreview: scoped("kp-front-preview"),
   eventFigures: scoped("event-figures"),
   eventDiveraResponses: scoped("event-divera-responses"),
   eventRestliste: scoped("event-restliste"),

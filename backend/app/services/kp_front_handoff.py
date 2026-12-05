@@ -11,6 +11,11 @@ in here, and a reference back – `source` «kp-rueck» with this Einsatz's id a
 «Übergeben von KP Rück · Einsatz 14» under the Meldung. What stays: the caller and the phone
 number (the payload has no field for them – they go by radio), the notes, the crew.
 
+What the operator confirms is what goes: the board shows this module's `preview` – the payload
+itself, with a fingerprint – and the send carries that fingerprint back. When the Einsatz
+changed in between (another operator typed into the Meldung), the send is refused with 409
+`kp_front_changed`, and the confirm shows the new payload for a second look.
+
 Idempotent by that reference: KP Front makes one Einsatz per `(source, source_id)`, so a
 second click, a retry after a timeout or a send from the standby box as well never makes a
 second one. Here the mark is set once (`incidents.kp_front_handoff_at`), with one audit row
@@ -21,6 +26,7 @@ the system that does not lead the Ereignis (app/services/event_lead.py): while a
 leads it, the box hands over, and the hosted board does not.
 """
 
+import hashlib
 import uuid
 from datetime import UTC, datetime
 from typing import Literal
@@ -75,8 +81,45 @@ def handoff_state() -> HandoffState:
     return "ready"
 
 
-def alarm_payload(incident: Incident) -> dict[str, object]:
-    """The alarm KP Front gets for this Einsatz – plain values, read while the session is open."""
+class KpFrontAlarm(BaseModel):
+    """The alarm KP Front gets – the portable subset of both apps' `AlarmIn`."""
+
+    source: str
+    source_id: str
+    title: str
+    text: str
+    address: str | None
+    lat: float | None
+    lng: float | None
+    #: KP Front keeps the Einsatzart as its German label.
+    type: str
+    #: KP Front knows only these two.
+    priority: Literal["HIGH", "LOW"]
+    started_at: datetime | None
+    number: str | None
+
+
+class KpFrontPreview(BaseModel):
+    """What the confirm shows, and the fingerprint the send carries back (`hand_over`)."""
+
+    alarm: KpFrontAlarm
+    fingerprint: str
+
+
+class KpFrontSend(BaseModel):
+    """The send's body: the fingerprint of the preview the operator confirmed."""
+
+    fingerprint: str
+
+
+def preview(incident: Incident) -> KpFrontPreview:
+    """The alarm this Einsatz would send now, with its fingerprint."""
+    alarm = alarm_payload(incident)
+    return KpFrontPreview(alarm=alarm, fingerprint=hashlib.sha256(alarm.model_dump_json().encode()).hexdigest())
+
+
+def alarm_payload(incident: Incident) -> KpFrontAlarm:
+    """The alarm KP Front gets for this Einsatz, read while the session is open."""
     reference = f"Übergeben von KP Rück · Einsatz {incident.number}" if incident.number else "Übergeben von KP Rück"
     meldung = (incident.description or "").strip()
     text = f"{meldung}\n\n{reference}" if meldung else reference
@@ -87,20 +130,19 @@ def alarm_payload(incident: Incident) -> dict[str, object]:
     lat, lng = incident.location_lat, incident.location_lng
     # Both or neither: KP Front places the Einsatz on its map only with a full pair.
     coordinates = (float(lat), float(lng)) if lat is not None and lng is not None else (None, None)
-    return {
-        "source": SOURCE,
-        "source_id": str(incident.id),
-        "title": (incident.title or "").strip() or address or reference,
-        "text": text,
-        "address": address[:_ADDRESS_MAX] or None,
-        "lat": coordinates[0],
-        "lng": coordinates[1],
-        # KP Front keeps the Einsatzart as its German label, and knows only HIGH and LOW.
-        "type": TYPE_LABELS.get(incident.type, incident.type),
-        "priority": "HIGH" if incident.priority == "high" else "LOW",
-        "started_at": incident.created_at.isoformat() if incident.created_at else None,
-        "number": str(incident.number) if incident.number else None,
-    }
+    return KpFrontAlarm(
+        source=SOURCE,
+        source_id=str(incident.id),
+        title=(incident.title or "").strip() or address or reference,
+        text=text,
+        address=address[:_ADDRESS_MAX] or None,
+        lat=coordinates[0],
+        lng=coordinates[1],
+        type=TYPE_LABELS.get(incident.type, incident.type),
+        priority="HIGH" if incident.priority == "high" else "LOW",
+        started_at=incident.created_at,
+        number=str(incident.number) if incident.number else None,
+    )
 
 
 class KpFrontAnswer(BaseModel):
@@ -113,18 +155,19 @@ class KpFrontAnswer(BaseModel):
 def _client() -> httpx.AsyncClient:
     """The HTTP client for one send. Tests replace it with a MockTransport client.
 
-    No redirects: a redirected POST loses its body, and a 3xx is no confirmation.
+    No redirects: a redirected POST loses its body, and a 3xx is no confirmation. No proxy from
+    the environment (`trust_env`): the secret goes to the configured address and nowhere else.
     """
-    return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, follow_redirects=False)
+    return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, follow_redirects=False, trust_env=False)
 
 
-async def post_alarm(payload: dict[str, object]) -> KpFrontAnswer:
+async def post_alarm(alarm: KpFrontAlarm) -> KpFrontAnswer:
     """POST the alarm to KP Front and return its confirmation, or raise the coded 502."""
     try:
         async with _client() as client:
             response = await client.post(
                 settings.kp_front_alarm_url.strip(),
-                json=payload,
+                json=alarm.model_dump(mode="json"),
                 headers={"X-Webhook-Secret": settings.kp_front_alarm_secret.strip()},
             )
     except httpx.HTTPError as exc:
@@ -137,23 +180,27 @@ async def post_alarm(payload: dict[str, object]) -> KpFrontAnswer:
         )
     if response.status_code >= 500:
         raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502)
-    try:
-        if response.status_code not in (200, 201):
-            raise ValueError(response.status_code)
-        return KpFrontAnswer.model_validate_json(response.content)
-    except (ValueError, ValidationError) as exc:
+    if response.status_code not in (200, 201):
         raise DomainError(
             ErrorCode.KP_FRONT_REJECTED,
             f"KP Front hat den Einsatz nicht angenommen (HTTP {response.status_code}).",
             status_code=502,
-        ) from exc
+        )
+    try:
+        return KpFrontAnswer.model_validate_json(response.content)
+    except ValidationError as exc:
+        # A success we cannot read: KP Front may well have the Einsatz – a retry settles it.
+        raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502) from exc
 
 
-async def hand_over(db: AsyncSession, incident_id: uuid.UUID, user: User, request: Request) -> Incident | None:
+async def hand_over(
+    db: AsyncSession, incident_id: uuid.UUID, fingerprint: str, user: User, request: Request
+) -> Incident | None:
     """Hand the Einsatz to KP Front: refuse where it is off, send, then mark it once.
 
-    Returns the Einsatz (marked), or None when it does not exist. An Einsatz already marked is
-    returned without a send. Commits the request's transaction before the send, so no pooled
+    ``fingerprint``: the one of the `preview` the operator confirmed; another one means the
+    Einsatz changed since – 409 `kp_front_changed`, nothing sent. Returns the Einsatz (marked),
+    or None when it does not exist. An Einsatz already marked is returned without a send. Commits the request's transaction before the send, so no pooled
     connection waits for KP Front.
     """
     state = handoff_state()
@@ -181,14 +228,19 @@ async def hand_over(db: AsyncSession, incident_id: uuid.UUID, user: User, reques
             ErrorCode.KP_FRONT_NOT_LEADING,
             "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben.",
         )
-    payload = alarm_payload(incident)
+    now = preview(incident)
+    if now.fingerprint != fingerprint:
+        raise DomainError(
+            ErrorCode.KP_FRONT_CHANGED,
+            "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden.",
+        )
 
     # Hand the pooled connection back before talking to KP Front (up to TIMEOUT_SECONDS): a slow
     # front post must not leave the board without connections. Nothing is pending – this request
     # has only read – and `expire_on_commit=False` keeps the loaded rows usable.
     await db.commit()
 
-    answer = await post_alarm(payload)
+    answer = await post_alarm(now.alarm)
 
     locked = await lock_incident(db, incident_id)
     if locked is None:

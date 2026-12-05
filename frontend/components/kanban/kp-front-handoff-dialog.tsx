@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { Forward } from 'lucide-react'
 import { apiClient } from '@/lib/api-client'
@@ -12,7 +13,9 @@ import { useOperations, type Operation } from '@/lib/contexts/operations-context
 import { useIntlLocale } from '@/lib/date-locale'
 import { formatTime } from '@/lib/format-time'
 import { useKpFrontHandoff } from '@/lib/hooks/use-integrations'
-import { getIncidentTypeLabel, incidentSubject } from '@/lib/incident-types'
+import { incidentSubject } from '@/lib/incident-types'
+import { queryKeys } from '@/lib/query/keys'
+import { useReader } from '@/lib/query/reader'
 
 /**
  * Whether the detail offers «An KP Front übergeben», and why it cannot send right now.
@@ -42,16 +45,18 @@ export function useKpFrontHandoffOffer(operation: Operation, canEdit: boolean): 
 }
 
 /**
- * The confirm of «An KP Front übergeben» (owner pick 33 A, 04.12.2026): what KP Front gets –
- * the fields of the alarm payload both apps share, in full, so what the operator reads is what
- * goes – and what stays here. «An KP Front senden» waits for KP Front's answer; a refusal is
- * said under the list and the question stays open for a second try (KP Front makes one
- * Einsatz per reference, so a retry is safe). Opened by the detail's footer
- * (`OperationDetailActionBar`); with an `offReason` the list still shows and the send is
- * disabled, with the reason in words.
+ * The confirm of «An KP Front übergeben» (owner pick 33 A, 04.12.2026): what KP Front gets and
+ * what stays here. The list is the server's preview – the alarm itself, as it would go now, in
+ * full – and the send carries the preview's fingerprint back: an Einsatz changed since (another
+ * operator typed into the Meldung) is refused with `kp_front_changed`, and the list reads again
+ * for a second look. What the operator reads is what goes.
  *
- * The server sends the Meldung it has stored: while a Meldung edit is on its way the send
- * waits, and a Meldung that did not reach the server blocks it («Synchronisiert», lib/field-save.ts).
+ * «An KP Front senden» waits for KP Front's answer; a refusal is said under the list and the
+ * question stays open for a second try (KP Front makes one Einsatz per reference, so a retry is
+ * safe). Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
+ * list still shows and the send is disabled, with the reason in words. While a Meldung edit of
+ * this tab is on its way the send waits and the list reads again once it landed; a Meldung that
+ * did not reach the server blocks it («Synchronisiert», lib/field-save.ts).
  */
 export function KpFrontHandoffDialog({
   operation,
@@ -65,38 +70,53 @@ export function KpFrontHandoffDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const t = useTranslations('kanban.kpFront')
-  const tPriority = useTranslations('incidents.priority')
   const locale = useIntlLocale()
+  const reader = useReader()
   const { refreshOperations } = useOperations()
   const [error, setError] = useState<string | null>(null)
   const meldung = useFieldSave(operation.id, 'notes', operation.notes)
   const meldungSaving = meldung.entry?.status === 'pending' || meldung.entry?.status === 'saving'
+  // Off while a Meldung save is on its way: switched on again once it landed, the list reads
+  // the stored Meldung anew (a stale entry refetches when its query is enabled again).
+  const preview = useQuery({
+    queryKey: queryKeys.kpFrontPreview.of(reader, operation.id),
+    queryFn: () => apiClient.getKpFrontPreview(operation.id),
+    enabled: open && !meldungSaving,
+  })
+  const shown = preview.data
   const blockedBy = offReason ?? (meldung.failed ? t('meldungUnsaved') : null)
 
   const send = async () => {
+    if (!shown) return
     setError(null)
     try {
-      await apiClient.handOverToKpFront(operation.id)
+      await apiClient.handOverToKpFront(operation.id, shown.fingerprint)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      // `kp_front_changed`: the list shows the new version for the second look.
+      void preview.refetch()
       throw e
     }
     // The broadcast marks every board; this one does not wait for it.
     void refreshOperations()
   }
 
-  const place = operation.location.trim()
-  const title = operation.title?.trim() ?? ''
-  const rows: Array<[label: string, value: string, extra?: string]> = [
+  const rows: Array<[label: string, value: string, extra?: string]> = []
+  if (shown) {
+    const { alarm } = shown
+    const place = alarm.address ?? ''
     // An alarm's keyword line goes as KP Front's title; on a card made here it is the place.
-    ...(title && title !== place ? [[t('titleRow'), title] as [string, string]] : []),
-    [t('place'), place || '–', place && operation.coordinates ? `· ${t('withCoordinates')}` : undefined],
-    [t('meldung'), meldung.value.trim() || '–'],
-    [t('type'), getIncidentTypeLabel(operation.incidentType)],
-    [t('priority'), tPriority(operation.priority)],
-    [t('received'), formatTime(operation.dispatchTime, locale)],
-    [t('reference'), t('referenceValue', { number: operation.number ?? '–' })],
-  ]
+    if (alarm.title !== place) rows.push([t('titleRow'), alarm.title])
+    rows.push(
+      [t('place'), place || '–', alarm.lat != null ? `· ${t('withCoordinates')}` : undefined],
+      // With the reference back under it («Übergeben von KP Rück · Einsatz 14»).
+      [t('meldung'), alarm.text],
+      // KP Front's own words: its German label, its two priorities.
+      [t('type'), alarm.type],
+      [t('priority'), alarm.priority === 'HIGH' ? t('priorityHigh') : t('priorityLow')],
+      [t('received'), alarm.started_at ? formatTime(new Date(alarm.started_at), locale) : '–'],
+    )
+  }
 
   return (
     <ConfirmDialog
@@ -111,7 +131,7 @@ export function KpFrontHandoffDialog({
       description={t('description')}
       confirmText={t('confirm')}
       confirmIcon={<Forward aria-hidden />}
-      confirmDisabled={blockedBy !== null || (meldungSaving ? 'waiting' : false)}
+      confirmDisabled={blockedBy !== null || (meldungSaving || !shown || preview.isFetching ? 'waiting' : false)}
       onConfirm={send}
     >
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg bg-muted/60 px-3 py-2.5 text-sm">
@@ -127,7 +147,7 @@ export function KpFrontHandoffDialog({
       </dl>
       <p className="text-sm text-muted-foreground">{t('staysHere')}</p>
       <FormMessage tone="advice">{blockedBy}</FormMessage>
-      <FormMessage>{error}</FormMessage>
+      <FormMessage>{error ?? (preview.isError ? preview.error.message : null)}</FormMessage>
     </ConfirmDialog>
   )
 }
