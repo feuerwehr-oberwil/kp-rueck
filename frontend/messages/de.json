@@ -1378,6 +1378,7 @@
       "done": "Übergeben um {time}.",
       "alreadyThere": "KP Front hatte diesen Einsatz schon von einem früheren Senden und behält jene Fassung. Änderungen seither in KP Front nachtragen.",
       "alreadySent": "Dieser Einsatz war schon um {time} an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
+      "alreadySentUntimed": "Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "reloadList": "Nochmals laden",
       "chip": "an KP Front {time}"
     }

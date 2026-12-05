@@ -8,6 +8,8 @@ import { ApiError } from '@/lib/api/types'
 import type { ApiKpFrontHandoff, ApiKpFrontPreview } from '@/lib/api/types'
 import type { Operation } from '@/lib/contexts/operations-context'
 import { noteFieldEdit, resetFieldSaveForTests } from '@/lib/field-save'
+import { intlLocaleFor } from '@/lib/date-locale'
+import { formatDateTime, formatTime } from '@/lib/format-time'
 
 type Station = { state: NonNullable<ApiKpFrontHandoff['state']>; training: boolean }
 
@@ -98,7 +100,8 @@ describe('KpFrontHandoffDialog', () => {
     expect(screen.getByText('Brand Dachstock')).toBeInTheDocument()
     // The pair and the full receipt time (Sol r6): two pins at one address differ only here.
     expect(screen.getByText('· 47.51000, 7.55000')).toBeInTheDocument()
-    expect(screen.getByText('11.07.2026, 18:40')).toBeInTheDocument()
+    // In the process's time zone, like the board (CI runs in UTC, a station in Zurich).
+    expect(screen.getByText(formatDateTime('2026-07-11T16:40:00Z', intlLocaleFor('de')))).toBeInTheDocument()
     expect(screen.getByText('Hoch')).toBeInTheDocument()
     expect(screen.queryByText('061 111 11 11')).not.toBeInTheDocument()
 
@@ -122,8 +125,18 @@ describe('KpFrontHandoffDialog', () => {
     renderWithIntl(<Footer operation={op} />)
     await waitFor(() => expect(sendButton()).toBeEnabled())
     await userEvent.click(sendButton())
+    const at = formatTime('2026-07-11T16:52:00Z', intlLocaleFor('de'))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining(`schon um ${at} an KP Front`)))
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('diese Fassung ging nicht mit'))
+  })
+
+  it('still says this version did not go when the earlier send has no time', async () => {
+    api.handOverToKpFront.mockResolvedValue({ created: null, incident: { kp_front_handoff_at: null } })
+    renderWithIntl(<Footer operation={op} />)
+    await waitFor(() => expect(sendButton()).toBeEnabled())
+    await userEvent.click(sendButton())
     await waitFor(() =>
-      expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/schon um 18:52 .*diese Fassung ging nicht mit/)),
+      expect(toast.warning).toHaveBeenCalledWith('Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.'),
     )
   })
 

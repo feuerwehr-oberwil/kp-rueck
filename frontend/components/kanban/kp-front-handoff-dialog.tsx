@@ -109,7 +109,7 @@ export function KpFrontHandoffDialog({
     // Marked before this send (another desk was quicker): this version did not go.
     if (answer.created === null) {
       const at = answer.incident.kp_front_handoff_at
-      toast.warning(t('alreadySent', { time: at ? formatTime(at, locale) : '–' }))
+      toast.warning(at ? t('alreadySent', { time: formatTime(at, locale) }) : t('alreadySentUntimed'))
     }
     // The broadcast marks every board; this one does not wait for it.
     void refreshOperations()
