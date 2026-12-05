@@ -2,9 +2,11 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { apiClient } from '@/lib/api-client'
 import type { ApiDemoOn } from '@/lib/api/types'
+import { emitAppEvent } from '@/lib/app-events'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useHiddenRelease } from '@/lib/hooks/use-hidden-release'
 import { releaseTab, reloadWhenSeen } from '@/lib/tab-release'
@@ -18,10 +20,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Check, Info, Users } from 'lucide-react'
+import { ChevronRight, ExternalLink, MonitorPlay, QrCode, Sparkles, type LucideIcon } from 'lucide-react'
 
-const DEMO_WELCOME_KEY = 'kp-rueck.demo-welcome.v1'
-const WELCOME_EXCLUDED_ROUTES = ['/login', '/auth', '/reko', '/alarm', '/check-in', '/feld']
+// v2 (04.12.2026): the rewritten welcome greets once more those who closed the old one.
+const DEMO_WELCOME_KEY = 'kp-rueck.demo-welcome.v2'
 // The demo sleeps when nobody uses it (Railway Serverless, backend/app/demo_activity.py). A
 // hidden tab's socket and polls would keep it awake as long as the browser keeps the tab, so
 // after this long hidden the tab lets go of the server (lib/tab-release.ts). Back in front it
@@ -29,10 +31,14 @@ const WELCOME_EXCLUDED_ROUTES = ['/login', '/auth', '/reko', '/alarm', '/check-i
 const DEMO_HIDDEN_RELEASE_MS = 10 * 60_000
 
 
+/**
+ * The public demo's chrome, on every page of the app shell: the DEMO corner ribbon, the
+ * welcome dialog and the reset overlay. Renders nothing off the demo.
+ */
 export function DemoBanner() {
   const t = useTranslations('common.demoBanner')
   const pathname = usePathname()
-  const { isAuthenticated, loading: authLoading } = useAuth()
+  const { isAuthenticated, isEditor, loading: authLoading } = useAuth()
   const [demoStatus, setDemoStatus] = useState<ApiDemoOn | null>(null)
   const [showWelcome, setShowWelcome] = useState(false)
   const [showResetOverlay, setShowResetOverlay] = useState(false)
@@ -109,17 +115,18 @@ export function DemoBanner() {
     }
   }, [demoStatus])
 
-  // Greet authenticated demo visitors once per browser, after they leave login.
+  // Greet a Bearbeiter once per browser, on the board the login leads to. Never a Betrachter:
+  // nothing opens over the wall, and the dialog's ways in are a Bearbeiter's.
   useEffect(() => {
-    if (!demoStatus || authLoading || !isAuthenticated || welcomeDismissedRef.current) return
-    if (WELCOME_EXCLUDED_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))) return
+    if (!demoStatus || authLoading || !isAuthenticated || !isEditor || welcomeDismissedRef.current) return
+    if (pathname !== '/') return
 
     try {
       if (localStorage.getItem(DEMO_WELCOME_KEY) !== '1') setShowWelcome(true)
     } catch {
       setShowWelcome(true)
     }
-  }, [authLoading, demoStatus, isAuthenticated, pathname])
+  }, [authLoading, demoStatus, isAuthenticated, isEditor, pathname])
 
   const closeWelcome = () => {
     welcomeDismissedRef.current = true
@@ -160,7 +167,12 @@ export function DemoBanner() {
         {t('ribbon')}
       </div>
 
-      <Dialog open={showWelcome} onOpenChange={(open) => { if (!open) closeWelcome() }}>
+      {/* Open only where it was asked for: the shell stays mounted, so Back to the login or a
+          logout must not carry it along. */}
+      <Dialog
+        open={showWelcome && isAuthenticated && isEditor && pathname === '/'}
+        onOpenChange={(open) => { if (!open) closeWelcome() }}
+      >
         {/* The one dialog that leaves the overlay rung: it explains the ribbon above, so it
             has to cover it. Content AND overlay, or the ribbon shows through the scrim. */}
         <DialogContent
@@ -174,46 +186,97 @@ export function DemoBanner() {
               </span>
               <DialogTitle>{t('welcome.title')}</DialogTitle>
             </div>
-            <DialogDescription className="pt-2 text-left leading-relaxed">
-              {t('welcome.intro')}
+            <DialogDescription className="space-y-2 pt-2 text-left leading-relaxed">
+              <span className="block">{t('welcome.own')}</span>
+              <span className="block">{t('welcome.reset')}</span>
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4" role="note">
-            <Users className="mt-0.5 h-5 w-5 shrink-0 text-warning-foreground" />
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-semibold">{t('welcome.sharedTitle')}</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">{t('welcome.sharedDescription')}</p>
-              <p className="text-sm font-medium leading-relaxed">{t('welcome.resetDescription')}</p>
-            </div>
-          </div>
-
-          <section className="space-y-2">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <Check className="h-4 w-4 text-success" />
-              {t('welcome.canTitle')}
-            </h3>
-            <ul className="space-y-1.5 pl-6 text-sm leading-relaxed text-muted-foreground">
-              <li className="list-disc">{t('welcome.canIncidents')}</li>
-              <li className="list-disc">{t('welcome.canResources')}</li>
-              <li className="list-disc">{t('welcome.canMap')}</li>
-              <li className="list-disc">{t('welcome.canWorkflows')}</li>
+          <section className="space-y-1.5">
+            <h3 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">{t('welcome.tryTitle')}</h3>
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+              {/* «Links & QR» is the board's sheet (components/board/use-board-sheets.ts). Not on a
+                  phone: there the visitor already holds the phone. */}
+              <li className="hidden md:block">
+                <WelcomeWay
+                  icon={QrCode}
+                  title={t('welcome.feldTitle')}
+                  hint={t('welcome.feldHint')}
+                  onClick={() => {
+                    closeWelcome()
+                    emitAppEvent('kp:open-links')
+                  }}
+                />
+              </li>
+              <li>
+                <WelcomeWay icon={Sparkles} title={t('welcome.trainingTitle')} hint={t('welcome.trainingHint')} href="/training" onClick={closeWelcome} />
+              </li>
+              <li>
+                <WelcomeWay icon={MonitorPlay} title={t('welcome.wallTitle')} hint={t('welcome.wallHint')} href="/display" onClick={closeWelcome} />
+              </li>
             </ul>
           </section>
 
-          <section className="space-y-2">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <Info className="h-4 w-4 text-muted-foreground" />
-              {t('welcome.knowTitle')}
-            </h3>
-            <p className="pl-6 text-sm leading-relaxed text-muted-foreground">{t('welcome.knowDescription')}</p>
-          </section>
-
-          <DialogFooter>
+          <DialogFooter className="flex-col items-center gap-3 sm:flex-col">
             <Button className="w-full" onClick={closeWelcome}>{t('welcome.cta')}</Button>
+            <DemoSiteLink />
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+/** One way in from the welcome: a row with an icon, what to do and how. A link when `href`
+ *  is given, else a button. */
+function WelcomeWay({
+  icon: Icon,
+  title,
+  hint,
+  href,
+  onClick,
+}: {
+  icon: LucideIcon
+  title: string
+  hint: string
+  href?: string
+  onClick: () => void
+}) {
+  const body = (
+    <>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
+        <Icon className="size-4 text-muted-foreground" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-xs text-muted-foreground">{hint}</span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+    </>
+  )
+  const className = 'flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50'
+  return href ? (
+    <Link href={href} onClick={onClick} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={className}>
+      {body}
+    </button>
+  )
+}
+
+/** «kp-rueck.ch – selbst betreiben»: the demo's way back to the site, in the visitor's
+ *  language. Under the welcome's button and under the login's language switch. */
+export function DemoSiteLink() {
+  const t = useTranslations('common.demoBanner')
+  return (
+    <a
+      href={t('siteUrl')}
+      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+    >
+      {t('site')}
+      <ExternalLink className="size-3" />
+    </a>
   )
 }

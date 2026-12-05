@@ -53,6 +53,9 @@ export type FeldUnlockFailure =
   | { kind: 'reopen' }
   /** The request never reached the server, so nothing was checked. */
   | { kind: 'offline' }
+  /** Not a refusal: the code has another number of digits (backend 409 `code_length`, no try
+   *  spent) – the door redraws its boxes. */
+  | { kind: 'length'; codeLength: number }
 
 /** What `unlockFeld` rejects with — always this, never a bare `Error`. */
 export class FeldUnlockError extends Error {
@@ -90,7 +93,7 @@ export class FeldApi {
     )
   }
 
-  /** The door's proof of place: station + Ereignis, with the LINK token alone.
+  /** The door's proof of place and code length: station + Ereignis, with the LINK token alone.
    *  Plain fetch, silent failure — the code screen renders without the proof
    *  rather than blocking the door on a cosmetic fetch. */
   async getFeldContext(token: string): Promise<ApiFeldContextResponse | null> {
@@ -220,6 +223,8 @@ export class FeldApi {
     // shared address after unlocking). No code opens that door — it used to read
     // «Falscher Code», which sent people typing the right digits again and again.
     if (errorCodeOf(body) === 'feld_reopen_qr') throw new FeldUnlockError({ kind: 'reopen' })
+    const codeLength = field('code_length')
+    if (response.status === 409 && codeLength !== null) throw new FeldUnlockError({ kind: 'length', codeLength })
     throw new FeldUnlockError({ kind: 'wrong', attemptsLeft: field('attempts_left') })
   }
 

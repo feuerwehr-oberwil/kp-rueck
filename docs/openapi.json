@@ -12521,7 +12521,7 @@
           "feld"
         ],
         "summary": "Unlock Feld",
-        "description": "Step 2 of the door: trade the link token for an unlocked one.\n\n**An editor's Rück login counts instead of the code** (owner, 03.10.): a body without\n``code`` is let in on the caller's session when that account is an editor or admin – the\npeople who could read the code off the board anyway. The picker grant lets its holder\nwrite Meldungen into the Ereignis, which a viewer may not do, so a viewer session is\ntreated like no session. No qualifying session (anonymous, expired, logged out, viewer) →\n403 ``code_required``, which is not a failed attempt: the phone then shows the code screen\nand a viewer can still type the code like anyone else. A body WITH a code always takes the\ncode path, session or not.\n\nThe exchange is server-side on purpose (decision 13). A screen that merely\nasked for the code before rendering would be bypassed by anyone who kept the\nURL — the point is that the *link* stops being sufficient.\n\nReturns a single-use, five-minute picker grant in the same response, because the only thing the caller\ncan do next is find their own name, and a second round trip on a phone in\nthe rain buys nothing.\n\nRate limited hard: the limit counts every attempt, but a device unlocks once\nper Ereignis, so the ceiling only ever bites on repeated guessing.\n\n**The refusals are told apart in the body**, because the phone screen has to\nsay something different for each: 403 carries how many tries are left, 429\ncarries the seconds to wait (`Retry-After` says the same, but a browser is\nonly allowed to read that header cross-origin when CORS exposes it, and the\nsplit-origin deployments do not). A 429 with ``error: event_locked`` is the\nEreignis-wide budget: every phone and address together guessed too often, so\nno new phone gets in with a code until the hour is over or the KP makes a new\ncode – bound phones and the editor-session door above are untouched. An expired\nlink token never reaches here — it is the 401 from ``require_feld_claims``.",
+        "description": "Step 2 of the door: trade the link token for an unlocked one.\n\n**An editor's Rück login counts instead of the code** (owner, 03.10.): a body without\n``code`` is let in on the caller's session when that account is an editor or admin – the\npeople who could read the code off the board anyway. The picker grant lets its holder\nwrite Meldungen into the Ereignis, which a viewer may not do, so a viewer session is\ntreated like no session. No qualifying session (anonymous, expired, logged out, viewer) →\n403 ``code_required``, which is not a failed attempt: the phone then shows the code screen\nand a viewer can still type the code like anyone else. A body WITH a code always takes the\ncode path, session or not.\n\nThe exchange is server-side on purpose (decision 13). A screen that merely\nasked for the code before rendering would be bypassed by anyone who kept the\nURL — the point is that the *link* stops being sufficient.\n\nReturns a single-use, five-minute picker grant in the same response, because the only thing the caller\ncan do next is find their own name, and a second round trip on a phone in\nthe rain buys nothing.\n\nRate limited hard: the limit counts every attempt, but a device unlocks once\nper Ereignis, so the ceiling only ever bites on repeated guessing.\n\n**The refusals are told apart in the body**, because the phone screen has to\nsay something different for each: 409 ``code_length`` carries how many digits the code\nhas (a code of another length is no try), 403 carries how many tries are left, 429\ncarries the seconds to wait (`Retry-After` says the same, but a browser is\nonly allowed to read that header cross-origin when CORS exposes it, and the\nsplit-origin deployments do not). A 429 with ``error: event_locked`` is the\nEreignis-wide budget: every phone and address together guessed too often, so\nno new phone gets in with a code until the hour is over or the KP makes a new\ncode – bound phones and the editor-session door above are untouched. An expired\nlink token never reaches here — it is the 401 from ``require_feld_claims``.",
         "operationId": "unlock_feld_api_feld_unlock_post",
         "parameters": [
           {
@@ -22497,16 +22497,21 @@
           "station_name": {
             "type": "string",
             "title": "Station Name"
+          },
+          "code_length": {
+            "type": "integer",
+            "title": "Code Length"
           }
         },
         "type": "object",
         "required": [
           "event_name",
           "training_flag",
-          "station_name"
+          "station_name",
+          "code_length"
         ],
         "title": "FeldContextResponse",
-        "description": "The door's proof of place — readable with the LINK token, before the code.\n\nSomeone who scanned a poster in the rain must be able to tell they reached\nthe right brigade and the right Ereignis; the code gates the roster and the\nwork, never the name of the drill. `station_name` is the Allgemein setting\nand may be empty on an unconfigured station."
+        "description": "The door's proof of place — readable with the LINK token, before the code.\n\nSomeone who scanned a poster in the rain must be able to tell they reached\nthe right brigade and the right Ereignis; the code gates the roster and the\nwork, never the name of the drill. `station_name` is the Allgemein setting\nand may be empty on an unconfigured station.\n\n`code_length` is how many digits the door asks for: six, or four for a code made before\nthe six-digit codes (`models.FELD_CODE_DIGITS`), so its posters and slips stay valid."
       },
       "FeldDuplicateCandidate": {
         "properties": {
@@ -23526,7 +23531,7 @@
         },
         "type": "object",
         "title": "FeldUnlockRequest",
-        "description": "The four digits from under the QR poster — or none at all from a phone that is logged in.\n\n``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person\nwho has a login on this station is not who the code keeps out. Without a valid session that\nis refused as ``code_required`` and counts as no attempt."
+        "description": "The digits from under the QR poster — or none at all from a phone that is logged in.\n\n``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person\nwho has a login on this station is not who the code keeps out. Without a valid session that\nis refused as ``code_required`` and counts as no attempt."
       },
       "FeldUnlockResponse": {
         "properties": {
@@ -29427,7 +29432,7 @@
           "title"
         ],
         "title": "PrintQRCodeRequest",
-        "description": "Request to print a QR-code slip (shareable link as QR + text).\n\n``code`` and ``valid_until`` are the Feld slip's two extra fields. The\nscanned `/feld` page asks for four digits and says nothing about where they\nare written, because the answer is \"on this slip\" — so a slip that carries\nthe QR without the code strands whoever scans it at a prompt they cannot\nanswer, and one without an expiry looks exactly like a working slip long\nafter it stopped. Both optional: every other link (Check-In, Reko, Viewer)\nsends neither and prints exactly as before."
+        "description": "Request to print a QR-code slip (shareable link as QR + text).\n\n``code`` and ``valid_until`` are the Feld slip's two extra fields. The\nscanned `/feld` page asks for the code and says nothing about where they\nare written, because the answer is \"on this slip\" — so a slip that carries\nthe QR without the code strands whoever scans it at a prompt they cannot\nanswer, and one without an expiry looks exactly like a working slip long\nafter it stopped. Both optional: every other link (Check-In, Reko, Viewer)\nsends neither and prints exactly as before."
       },
       "PrinterConfigResponse": {
         "properties": {

@@ -106,7 +106,7 @@ async def test_security_upgrade_revokes_devices_and_pickers_but_keeps_poster(cli
 
 
 class TestUnlock:
-    """Step 2: the four digits."""
+    """Step 2: the Feld-Code."""
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -134,7 +134,7 @@ class TestUnlock:
     @pytest.mark.asyncio
     @pytest.mark.api
     async def test_the_wrong_code_is_refused(self, client: AsyncClient, test_event: Event):
-        wrong = "0000" if test_event.feld_code != "0000" else "1111"
+        wrong = "000000" if test_event.feld_code != "000000" else "111111"
         response = await client.post(
             f"/api/feld/unlock?token={generate_feld_token(test_event.id)}",
             json={"code": wrong},
@@ -158,6 +158,57 @@ class TestUnlock:
             json={"code": other.feld_code},
         )
         assert response.status_code == 403
+
+
+class TestSixDigits:
+    """A new Feld-Code has six digits; one from before keeps its four until «Neu» (04.12.2026).
+
+    A running Ereignis has its four digits on posters and slips. The door asks for as many
+    digits as the code has, so those stay valid; «Neu» is what moves an Ereignis to six.
+    """
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_new_ereignis_gets_six_digits_and_the_door_asks_for_six(
+        self, client: AsyncClient, test_event: Event
+    ):
+        assert len(test_event.feld_code) == 6 and test_event.feld_code.isdigit()
+        context = await client.get(f"/api/feld/context?token={generate_feld_token(test_event.id)}")
+        assert context.json()["code_length"] == 6
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_four_digit_code_from_before_still_opens_the_door_until_neu(
+        self, client: AsyncClient, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        test_event.feld_code = "0471"
+        await db_session.commit()
+        poster = generate_feld_token(test_event.id)
+
+        assert (await client.get(f"/api/feld/context?token={poster}")).json()["code_length"] == 4
+        assert (await client.post(f"/api/feld/unlock?token={poster}", json={"code": "0471"})).status_code == 200
+
+        regenerated = await editor_client.post(f"/api/feld/access/regenerate?event_id={test_event.id}")
+        assert len(regenerated.json()["code"]) == 6
+        assert (await client.get(f"/api/feld/context?token={poster}")).json()["code_length"] == 6
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_code_of_another_length_says_the_length_and_costs_no_try(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        # A phone still at a four-box door after «Neu» sends the new code's first four digits.
+        poster = generate_feld_token(test_event.id)
+        for _ in range(3):
+            response = await client.post(f"/api/feld/unlock?token={poster}", json={"code": "4829"})
+            assert response.status_code == 409
+            assert response.json()["detail"]["code_length"] == 6
+        assert (await db_session.execute(select(FeldCodeAttempt))).scalars().all() == []
+
+        wrong = "000000" if test_event.feld_code != "000000" else "111111"
+        response = await client.post(f"/api/feld/unlock?token={poster}", json={"code": wrong})
+        assert response.status_code == 403
+        assert response.json()["detail"]["error"] == "wrong_code"
 
 
 class TestClaim:
@@ -531,7 +582,7 @@ class TestWrongCodes:
 
     @staticmethod
     def _wrong(event: Event) -> str:
-        return "0000" if event.feld_code != "0000" else "1111"
+        return "000000" if event.feld_code != "000000" else "111111"
 
     @staticmethod
     async def _try(client: AsyncClient, event: Event, code: str, *, ip: str, device: uuid.UUID | None):
@@ -727,7 +778,7 @@ class TestEreignisCodeBudget:
             await db_session.commit()
         elif refill == "code_synced":
             # A standby box: the new code arrives by sync, its own feld_code_attempts stay.
-            test_event.feld_code = "1111" if test_event.feld_code != "1111" else "2222"
+            test_event.feld_code = "111111" if test_event.feld_code != "111111" else "222222"
             await db_session.commit()
         else:
             assert (
@@ -1002,7 +1053,7 @@ class TestSessionInsteadOfCode:
     ):
         # The session replaces a MISSING code; it never turns a wrong one into a right one.
         await self._login(client, db_session, "editor")
-        wrong = "0000" if test_event.feld_code != "0000" else "1111"
+        wrong = "000000" if test_event.feld_code != "000000" else "111111"
         response = await client.post(
             f"/api/feld/unlock?token={generate_feld_token(test_event.id)}", json={"code": wrong}
         )

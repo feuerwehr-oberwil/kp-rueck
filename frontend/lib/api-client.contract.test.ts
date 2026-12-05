@@ -284,6 +284,14 @@ describe('apiClient — what each method sends', () => {
     expect(request.init.credentials).toBe('include')
   })
 
+  // «Neu» while a phone waited at the door: a code of another length comes back with the length.
+  it('a Feld-Code of another length rejects with the length, not as wrong', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ detail: { error: 'code_length', code_length: 6, message: 'x' } }, { status: 409 }),
+    )
+    await expect(apiClient.unlockFeld('t', '4829')).rejects.toMatchObject({ failure: { kind: 'length', codeLength: 6 } })
+  })
+
   it('the Excel preview posts the file and the mode as multipart', async () => {
     await apiClient.previewExcelImport(new File(['x'], 'roster.xlsx'), 'append')
     const request = sent()

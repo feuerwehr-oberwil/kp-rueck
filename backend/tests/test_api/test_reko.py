@@ -11,7 +11,9 @@ Tests cover:
 """
 
 import io
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -578,6 +580,33 @@ async def test_generate_reko_link_with_personnel(
     assert claims.unlocked is True
     assert claims.claim_id is not None
     assert claims.event_id == test_incident.event_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_board_states_the_direct_links_lifetime(
+    editor_client: AsyncClient, test_incident: Incident, test_personnel: Personnel
+):
+    """Block 44 (04.12.2026): where the board copies a person's Direkt-Link it says how long the
+    link signs them in. The sentence and the toast read the hours from the catalogue, so they
+    are held to the token's lifetime here."""
+    from app.api.reko import REKO_DIRECT_LINK_HOURS
+
+    response = await editor_client.post(
+        f"/api/reko/generate-link?incident_id={test_incident.id}&personnel_id={test_personnel.id}"
+    )
+    claims = jwt.decode(response.json()["token"], options={"verify_signature": False})
+    lifetime = datetime.fromtimestamp(claims["exp"], UTC) - datetime.now(UTC)
+    assert abs(lifetime.total_seconds() - REKO_DIRECT_LINK_HOURS * 3600) < 60
+
+    messages = Path(__file__).resolve().parents[3] / "frontend" / "messages"
+    for locale in ("de", "fr"):
+        catalogue = json.loads((messages / f"{locale}.json").read_text())
+        for sentence in (
+            catalogue["kanban"]["detail"]["rekoDirectLinkValidity"],
+            catalogue["notifications"]["rekoLinks"]["directCopiedDescription"],
+        ):
+            assert f"{REKO_DIRECT_LINK_HOURS} h" in sentence, (locale, sentence)
 
 
 @pytest.mark.asyncio

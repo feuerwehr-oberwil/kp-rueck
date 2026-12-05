@@ -7,6 +7,7 @@ const storage = new Map<string, string>()
 const mocks = vi.hoisted(() => ({
   pathname: '/login',
   isAuthenticated: false,
+  isEditor: true,
   getDemoStatus: vi.fn(),
   releaseTab: vi.fn(),
   reloadWhenSeen: vi.fn(),
@@ -17,7 +18,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/lib/contexts/auth-context', () => ({
-  useAuth: () => ({ isAuthenticated: mocks.isAuthenticated, loading: false }),
+  useAuth: () => ({ isAuthenticated: mocks.isAuthenticated, isEditor: mocks.isEditor, loading: false }),
 }))
 
 vi.mock('@/lib/api-client', () => ({
@@ -53,6 +54,7 @@ beforeEach(() => {
   mocks.reloadWhenSeen.mockReset()
   mocks.pathname = '/login'
   mocks.isAuthenticated = false
+  mocks.isEditor = true
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
@@ -79,15 +81,51 @@ describe('DemoBanner', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('welcomes an authenticated visitor with shared-data and reset guidance', async () => {
+  // Block 20 (04.12.2026): since #449 every login has its own Demo-Lage – the old text said
+  // other visitors could see and edit it.
+  it('welcomes a Bearbeiter to an own Demo-Lage, with the reset and three ways in', async () => {
     mocks.pathname = '/'
     mocks.isAuthenticated = true
+    const opened = vi.fn()
+    window.addEventListener('kp:open-links', opened)
 
     renderWithIntl(<DemoBanner />)
 
-    expect(await screen.findByRole('dialog', { name: 'Willkommen bei KP Rück' })).toBeInTheDocument()
-    expect(screen.getByText(/Sie ist jedoch nicht privat/i)).toBeInTheDocument()
-    expect(screen.getByText(/spätestens um 00:00 Uhr wird sie zurückgesetzt/i)).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: /Deine eigene Demo-Lage/ })
+    expect(dialog).toHaveTextContent('Andere Besucher sehen sie nicht.')
+    expect(dialog).toHaveTextContent('um 00:00 Uhr (Schweizer Zeit), wenn dann jemand verbunden ist')
+    expect(screen.getByRole('link', { name: /Übung durchspielen/ })).toHaveAttribute('href', '/training')
+    expect(screen.getByRole('link', { name: /Wandanzeige öffnen/ })).toHaveAttribute('href', '/display')
+    expect(screen.getByRole('link', { name: /selbst betreiben/ })).toHaveAttribute('href', 'https://kp-rueck.ch/#betrieb')
+
+    fireEvent.click(screen.getByRole('button', { name: /Feld-Ansicht aufs Handy holen/ }))
+    expect(opened).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    window.removeEventListener('kp:open-links', opened)
+  })
+
+  // The shell stays mounted: Back to the login must not carry the open welcome along.
+  it('closes the welcome when the visitor leaves the board', async () => {
+    mocks.pathname = '/'
+    mocks.isAuthenticated = true
+    const view = renderWithIntl(<DemoBanner />)
+    await screen.findByRole('dialog')
+
+    mocks.pathname = '/login'
+    view.rerender(<DemoBanner />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  // Nothing opens over the wall: a Betrachter lands there, and the ways in are a Bearbeiter's.
+  it('greets no Betrachter', async () => {
+    mocks.pathname = '/'
+    mocks.isAuthenticated = true
+    mocks.isEditor = false
+
+    renderWithIntl(<DemoBanner />)
+
+    await screen.findByRole('note', { name: /Demo-Instanz/i })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('stores dismissal so the welcome only appears once per browser', async () => {
@@ -97,7 +135,7 @@ describe('DemoBanner', () => {
     const first = renderWithIntl(<DemoBanner />)
     fireEvent.click(await screen.findByRole('button', { name: 'Los geht’s' }))
 
-    expect(localStorage.getItem('kp-rueck.demo-welcome.v1')).toBe('1')
+    expect(localStorage.getItem('kp-rueck.demo-welcome.v2')).toBe('1')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     first.unmount()

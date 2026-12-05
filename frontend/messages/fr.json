@@ -122,20 +122,20 @@
       "ribbon": "DÉMO",
       "ariaLabel": "Instance de démonstration avec des données synthétiques",
       "welcome": {
-        "title": "Bienvenue sur KP Rück",
-        "intro": "Ceci est une démo publique avec des données inventées. Tu peux essayer librement le tableau d’intervention.",
-        "sharedTitle": "Démo partagée",
-        "sharedDescription": "Une situation d’exercice est créée pour toi au démarrage. Elle n’est cependant pas privée : d’autres visiteurs peuvent la trouver, la consulter et la modifier. Ne modifie et ne supprime que les entrées que tu as créées toi-même.",
-        "resetDescription": "La démo se met en veille quand personne ne l’utilise et redémarre ensuite à neuf – elle est réinitialisée au plus tard à 00h00. Toutes les modifications sont alors supprimées.",
-        "canTitle": "Ce que tu peux essayer",
-        "canIncidents": "Saisir des interventions, les prioriser et les faire avancer dans les phases d’engagement",
-        "canResources": "Engager du personnel, des véhicules et du matériel",
-        "canMap": "Planifier des lieux et des missions sur la carte",
-        "canWorkflows": "Tester les rapports de reconnaissance et d’autres déroulements d’intervention",
-        "knowTitle": "Bon à savoir",
-        "knowDescription": "Toutes les données sont synthétiques et sans rapport avec de vraies interventions. L’alarmement externe et les systèmes raccordés sont désactivés dans la démo.",
+        "title": "Ta propre situation de démo",
+        "own": "Tu travailles dans ta propre situation avec des données inventées. Les autres visiteurs ne la voient pas.",
+        "reset": "La démo redémarre à neuf quand personne ne l’utilise pendant un moment, et à 00h00 (heure suisse) si quelqu’un est connecté à ce moment-là. Tes modifications sont alors perdues.",
+        "tryTitle": "Ça vaut le détour",
+        "feldTitle": "Ouvrir la vue terrain sur le téléphone",
+        "feldHint": "Scanner le QR dans « Liens & QR » et saisir le code terrain",
+        "trainingTitle": "Jouer un exercice",
+        "trainingHint": "La commande d’exercice injecte messages et rapports sur simple clic",
+        "wallTitle": "Ouvrir l’écran mural",
+        "wallHint": "Tableau, carte et état pour le mur",
         "cta": "C’est parti"
-      }
+      },
+      "site": "kp-rueck.ch – l’exploiter soi-même",
+      "siteUrl": "https://kp-rueck.ch/fr/#betrieb"
     },
     "staleDataBanner": {
       "connectionLost": "Liaison perdue – les données sont peut-être périmées.",
@@ -2338,6 +2338,7 @@
       "sourceIncident": "Uniquement cette intervention",
       "sourceIncidentHint": "Libéré à la clôture",
       "rekoLinksLabel": "Liens",
+      "rekoDirectLinkValidity": "Qui ouvre le lien direct est connecté en tant que {name}. Le lien s’ouvre jusqu’à 72 h après la copie. Pour le retirer : « Déconnecter » dans « Liens & QR » – cela déconnecte tous les appareils.",
       "rekoEventWideLabel": "Tout l’événement"
     },
     "sidePanel": {
@@ -2778,6 +2779,8 @@
   "login": {
     "page": {
       "demoBadge": "Mode démo",
+      "demoRoles": "Éditeur : tableau · Observateur : écran mural",
+      "demoRolesPhone": "Éditeur : tableau · Observateur : lecture seule",
       "loginFailed": "Échec de la connexion. Vérifie le nom d’utilisateur et le mot de passe.",
       "demoLoginFailed": "Échec de la connexion à la démo.",
       "loginAsEditor": "Se connecter comme éditeur",
@@ -3259,7 +3262,7 @@
     "rekoLinks": {
       "noRekoAssigned": "Aucune personne de reconnaissance attribuée",
       "directCopiedTitle": "Lien direct copié",
-      "directCopiedDescription": "Lien du formulaire pour {name}",
+      "directCopiedDescription": "Pour {name} · valable 72 h",
       "copyFailed": "Non copié",
       "noEventSelected": "Aucun événement sélectionné",
       "dashboardCopiedTitle": "Lien du tableau copié",

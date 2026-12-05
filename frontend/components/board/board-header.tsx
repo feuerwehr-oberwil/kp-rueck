@@ -39,7 +39,7 @@ export function BoardHeader({ isMobile, boardEdge, filteredOperations, searchQue
   const tDash = useTranslations('kanban.dashboard')
 
   return (
-    <header className="hidden md:flex items-center justify-between gap-4 border-b border-border bg-header px-4 md:px-6 py-2 min-h-14">
+    <header className="hidden md:flex items-center justify-between gap-4 border-b border-border bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {/* Event title doubles as an event switcher: switch events or create a
             new one without first hunting through the user menu → Ereignisse. */}
