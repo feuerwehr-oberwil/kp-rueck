@@ -16,6 +16,7 @@ from app.environment import is_production_environment
 
 from .auth.socket_sessions import SocketIdentity, cookie_identity, current_socket_roles, socket_identity
 from .config import settings
+from .demo_activity import visitor_seen
 from .demo_scope import demo_owners
 
 #: Every event the boards hear (`frontend/lib/websocket-client.ts` `WsEvents` holds the
@@ -28,6 +29,7 @@ WsEvent = Literal[
     "material_update",
     "assignment_update",
     "planned_assignment_update",
+    "closure_update",
     "special_function_update",
     "reko_update",
     "notification_update",
@@ -169,6 +171,9 @@ class WebSocketManager:
     async def disconnect(self, sid: str) -> None:
         """Handle WebSocket disconnection."""
         logger.info(f"Client {sid} disconnected")
+        # The public demo: a visitor is away from the moment their board closes.
+        if (login := self._login_of(sid)) is not None:
+            visitor_seen(login)
         # Remove from all rooms
         for _room, sids in self.active_connections.items():
             sids.discard(sid)
@@ -458,6 +463,13 @@ async def broadcast_planned_assignment_update(event_id: str) -> None:
     """A Danach changed in this Ereignis (planned, removed, promoted, dismissed): boards refetch
     ``/planned-assignments/`` (Jetzt / Danach, 24.11.2026)."""
     await ws_manager.broadcast_update("planned_assignment_update", {"event_id": event_id}, room="operations")
+
+
+async def broadcast_closure_update(event_id: str | None = None) -> None:
+    """A Sperrung changed in this Ereignis (set, re-worded, removed): maps refetch ``/closures/``.
+
+    ``None`` = every Ereignis: the standby sync wrote rows without going through the routes."""
+    await ws_manager.broadcast_update("closure_update", {"event_id": event_id}, room="operations")
 
 
 async def broadcast_print_job_update(job_data: dict[str, Any], action: str = "update") -> None:

@@ -28,7 +28,6 @@ from sqlalchemy.sql.selectable import ScalarSelect
 
 from .. import models, schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
-from ..config import settings
 from ..crud import events as events_crud
 from ..crud import feld as feld_crud
 from ..crud import incidents as crud
@@ -37,7 +36,7 @@ from ..crud import reko as reko_crud
 from ..crud.locking import lock_incident, lock_incident_with_group, lock_pair
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
-from ..services import duplicates, incident_display, incident_history
+from ..services import duplicates, incident_display, incident_history, kp_front_handoff
 from ..services.audit import log_action
 from ..services.board_cards import board_response, broadcast_repointed
 from ..services.rapport_rows import STATUS_LABELS
@@ -64,18 +63,16 @@ async def list_incidents(
     event_id: uuid.UUID,  # Required: filter by event
     status: str | None = None,
     skip: int = Query(default=0, ge=0),
-    # The DEFAULT is what mattered: no production caller passes a limit, so 100 was a hard
-    # ceiling on the board. The maximum stays 500 — it is an asserted security boundary
-    # (tests/test_security/test_input_validation.py), and raising it bought nothing.
+    # 500 is an asserted security boundary (tests/test_security/test_input_validation.py).
+    # The board does not page through this route: it reads `GET /board`.
     limit: int = Query(default=500, ge=1, le=500),
 ) -> list[schemas.IncidentResponse]:
     """
-    List incidents for a specific event.
+    List incidents for a specific event, one page of at most 500.
 
     Sets `X-Total-Count` to the number of incidents matching the filters before
-    skip/limit, so the client can tell a complete board from a truncated one. Without it
-    a truncated board is indistinguishable from a small one — the client sees a plain
-    array either way and has nothing to warn the operator with.
+    skip/limit, so a caller can tell a full list from one page of it: the body is a
+    plain array either way.
 
     Args:
         event_id: Event ID to filter incidents (required)
@@ -90,12 +87,31 @@ async def list_incidents(
         limit=limit,
         status=status,
     )
-    # A first page that is not full IS the whole list – no second query on every board load.
+    # A first page that is not full IS the whole list – no second query for it.
     if skip == 0 and len(incidents) < limit:
         total = len(incidents)
     else:
         total = await crud.count_incidents(db=db, event_id=event_id, status=status)
     response.headers["X-Total-Count"] = str(total)
+    return await incident_display.incidents_with_display(db, incidents)
+
+
+# MUST be declared before /{incident_id} for the same reason as /sync-version.
+@router.get("/board", response_model=list[schemas.IncidentResponse])
+async def list_board_incidents(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentUser,
+    event_id: uuid.UUID,
+) -> list[schemas.IncidentResponse]:
+    """
+    Every Einsatz of an Ereignis in one read, the closed ones too: what the board draws.
+
+    No page and no limit. A board has no «next page», so a card that is not in the answer
+    cannot be reached. One statement selects the rows: a card that another desk moves
+    meanwhile is neither left out nor returned twice, which pages over `position` could not
+    promise. The token wall reads the same way (`api/viewer.py`). `GET /` is the paged list.
+    """
+    incidents = await crud.get_incidents(db=db, event_id=event_id, limit=None)
     return await incident_display.incidents_with_display(db, incidents)
 
 
@@ -353,30 +369,6 @@ async def merge_and_broadcast(
     return schemas.MergeResponse(target=target_response, merged_incident_id=report_id)
 
 
-DEMO_INCIDENT_CAP = 50
-
-
-async def enforce_demo_cap(db: AsyncSession, event_id: uuid.UUID) -> None:
-    """Demo mode: at most 50 incidents per Ereignis (the demo seed makes ~21 per sandbox).
-
-    Counts every row of the Ereignis — a merged report is a row too, so
-    «Zusammenführen» cannot be used to write past the cap.
-    """
-    if not settings.demo_mode:
-        return
-    count_result = await db.execute(
-        select(sa_func.count()).select_from(models.Incident).where(models.Incident.event_id == event_id)
-    )
-    if (count_result.scalar() or 0) >= DEMO_INCIDENT_CAP:
-        raise CodedHTTPException(
-            status.HTTP_403_FORBIDDEN,
-            ErrorCode.DEMO_INCIDENT_LIMIT,
-            f"Demo-Modus: Maximale Anzahl Einsätze ({DEMO_INCIDENT_CAP}) erreicht. "
-            "Die Demo wird regelmässig zurückgesetzt.",
-            params={"max": DEMO_INCIDENT_CAP},
-        )
-
-
 @router.post("/merge-report", response_model=schemas.MergeResponse)
 async def merge_new_report(
     payload: schemas.MergeReportRequest,
@@ -392,7 +384,6 @@ async def merge_new_report(
     because that row is what «Trennen» brings back. Audited on both rows and in
     the target's Verlauf.
     """
-    await enforce_demo_cap(db, payload.incident.event_id)
     target = await lock_incident(db, payload.target_id)
     if target is None or target.deleted_at is not None or target.event_id != payload.incident.event_id:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
@@ -441,10 +432,6 @@ async def create_incident(
     event = await events_crud.get_event_by_id(db, incident.event_id)
     if not event:
         raise CodedHTTPException(status.HTTP_404_NOT_FOUND, ErrorCode.EVENT_NOT_FOUND, ErrorMessages.EVENT_NOT_FOUND)
-
-    # Demo mode: cap incidents per event at 50 (the demo seed itself creates
-    # ~21 per sandbox, so a global cap would make manual creation impossible).
-    await enforce_demo_cap(db, incident.event_id)
 
     new_incident = await crud.create_incident(
         db=db,
@@ -691,6 +678,10 @@ async def set_field_report(
         # Editing only the note of an open pickup. The waiting time is the
         # operationally decisive fact at 02:00, so `pickup_requested_at` stays.
         await feld_crud.record_pickup(db, incident, actor=actor, needed=True, note=payload.pickup_note, request=request)
+    elif payload.pickup_requested_at is not None:
+        # Only the time of the open Abholung (the detail's time field). It comes alone: a note
+        # sent with it would be that board's copy, maybe older than another operator's edit.
+        await feld_crud.correct_pickup_time(db, incident, actor=actor, at=payload.pickup_requested_at, request=request)
 
     return schemas.FieldReportState(**await feld_crud.field_report_state(db, incident))
 
@@ -1327,6 +1318,49 @@ async def dismiss_duplicate(
     response = await board_response(db, incident)
     background_tasks.add_task(broadcast_incident_update, response.model_dump(mode="json"), "update")
     return response
+
+
+@router.get("/{incident_id}/kp-front", response_model=kp_front_handoff.KpFrontPreview)
+async def kp_front_preview(
+    incident_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _user: CurrentEditor,
+) -> kp_front_handoff.KpFrontPreview:
+    """What «An KP Front übergeben» would send now – the confirm shows it, the send carries its
+    fingerprint back. Answers also where the hand-over is off: the confirm still shows the list."""
+    incident = await db.scalar(
+        select(models.Incident).where(models.Incident.id == incident_id, models.Incident.deleted_at.is_(None))
+    )
+    if incident is None:
+        raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
+    return kp_front_handoff.preview(incident)
+
+
+@router.post("/{incident_id}/kp-front", response_model=schemas.KpFrontHandoffResponse)
+async def hand_over_to_kp_front(
+    incident_id: uuid.UUID,
+    body: kp_front_handoff.KpFrontSend,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentEditor,
+) -> schemas.KpFrontHandoffResponse:
+    """«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).
+
+    Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
+    a marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a
+    role that refuses it, 409 `kp_front_not_leading` where the other system leads the
+    Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
+    (`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP
+    Front said no; `kp_front_unreachable` when its answer did not come or could not be read –
+    KP Front may have the Einsatz then, and a retry settles it without a second one.
+    """
+    handed = await kp_front_handoff.hand_over(db, incident_id, body.fingerprint, current_user, request)
+    if handed is None:
+        raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
+    response = await board_response(db, handed.incident)
+    background_tasks.add_task(broadcast_incident_update, response.model_dump(mode="json"), "update")
+    return schemas.KpFrontHandoffResponse(incident=response, created=handed.created)
 
 
 @router.post("/{incident_id}/transfer", response_model=schemas.TransferAssignmentsResponse)

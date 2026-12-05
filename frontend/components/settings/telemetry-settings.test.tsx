@@ -21,6 +21,8 @@ vi.mock("sonner", () => ({
 }));
 
 import { TelemetrySettings } from "@/components/settings/telemetry-settings";
+import { getRestReachable } from "@/lib/api-client";
+import { onAppEvent } from "@/lib/app-events";
 import { feedbackConfig } from "@/lib/feedback-report";
 
 const A_BUNDLE = {
@@ -166,5 +168,88 @@ describe("TelemetrySettings — handing a report over", () => {
 
     // Not a promised file with nothing in it — the empty buffer is stated.
     await waitFor(() => expect(document.body.textContent).toContain("keine Fehlerprotokolle aufgezeichnet"));
+  });
+});
+
+// The admin's card talks to the backend through the API client (lib/api/resources/system.ts):
+// the session cookie, the shared session-expiry signal, and its own line for a failure.
+describe("TelemetrySettings — the admin's consent card", () => {
+  const A_STATUS = {
+    consent: "off",
+    decided: false,
+    installId: "9f1c2d3e",
+    outboundAllowed: true,
+    ingestConfigured: true,
+    pending: 0,
+    recent: [],
+  };
+
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  /** A backend that holds the consent state; `write` answers the PUT (default: it is stored). */
+  function stubBackend(write?: () => Response) {
+    let state = { ...A_STATUS };
+    const fetchMock = vi.fn(async (url: unknown, init?: RequestInit) => {
+      if (String(url).includes("/api/diag/export")) return json(A_BUNDLE);
+      if (init?.method !== "PUT") return json(state);
+      if (write) return write();
+      state = { ...state, ...JSON.parse(String(init.body)), decided: true };
+      return json({ consent: state.consent, discarded: 0 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("tells the sign-in flow when the session ran out, and says the failure in the card", async () => {
+    const expired = vi.fn();
+    const stopListening = onAppEvent("kp:session-expired", expired);
+    vi.stubGlobal("fetch", vi.fn(async () => json({ detail: "Nicht angemeldet" }, 401)));
+
+    renderWithIntl(<TelemetrySettings isAdmin />);
+
+    expect(await screen.findByText("Status konnte nicht geladen werden.")).toBeVisible();
+    expect(expired).toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+    stopListening();
+  });
+
+  it("sends the answer with the session cookie and shows the new state", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubBackend();
+    renderWithIntl(<TelemetrySettings isAdmin />);
+
+    await user.click(await screen.findByRole("button", { name: "Abstürze melden" }));
+
+    expect(await screen.findByText("eingeschaltet")).toBeVisible();
+    const [url, init] = fetchMock.mock.calls.find(([, sent]) => sent?.method === "PUT") ?? [];
+    expect(String(url)).toMatch(/\/api\/diag\/telemetry\/consent$/);
+    expect(init).toMatchObject({ credentials: "include", body: JSON.stringify({ consent: "errors" }) });
+  });
+
+  it("says a refused answer in the card and keeps the state it had", async () => {
+    const user = userEvent.setup();
+    stubBackend(() => json({ detail: "Nur für Admins" }, 403));
+    renderWithIntl(<TelemetrySettings isAdmin />);
+
+    await user.click(await screen.findByRole("button", { name: "Abstürze melden" }));
+
+    expect(await screen.findByText("Status konnte nicht geladen werden.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Abstürze melden" })).toBeEnabled();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("keeps a lost answer to itself – the board's outage band is not its to raise", async () => {
+    const user = userEvent.setup();
+    stubBackend(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    renderWithIntl(<TelemetrySettings isAdmin />);
+
+    await user.click(await screen.findByRole("button", { name: "Abstürze melden" }));
+
+    expect(await screen.findByText("Status konnte nicht geladen werden.")).toBeVisible();
+    expect(getRestReachable()).toBe(true);
+    expect(toastError).not.toHaveBeenCalled();
   });
 });

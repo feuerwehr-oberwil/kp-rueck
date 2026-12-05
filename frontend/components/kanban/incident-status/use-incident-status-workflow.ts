@@ -397,8 +397,18 @@ export function useIncidentStatusWorkflow({
     [requestStatusChange],
   )
 
-  /** The open gate's operation when the open gate is a `kind` gate, else null. */
-  const gateOperation = (kind: GateKind) => (gate?.kind === kind ? operationById(gate.operationId) : null)
+  // The gate a dialog shows: the open gate while its Einsatz is on the board. The
+  // returning-vehicle gate also closes itself once a vehicle is on site after all (assigned
+  // meanwhile, or set to «bleibt vor Ort»). The dialogs and `isMoveQuestionOpen` read this one
+  // value, so «a question is on screen» means the same to both.
+  const shownGateOperation = operationById(gate?.operationId ?? null)
+  const shownGate =
+    gate && shownGateOperation && (gate.kind !== "returningVehicle" || lacksReturningVehicle(shownGateOperation))
+      ? gate
+      : null
+
+  /** The shown gate's operation when it is a `kind` gate, else null. */
+  const gateOperation = (kind: GateKind) => (shownGate?.kind === kind ? shownGateOperation : null)
 
   /** Park the open gate while its assignment dialog runs. */
   const suspendGateForAssignment = useCallback(() => {
@@ -487,12 +497,6 @@ export function useIncidentStatusWorkflow({
     onResolved: clearGate,
   })
 
-  const returningVehicleOperation = gateOperation("returningVehicle")
-  // Closes itself once a vehicle is on site after all (assigned meanwhile, or set to «bleibt vor Ort»).
-  const effectiveReturningVehicleOperation = returningVehicleOperation && lacksReturningVehicle(returningVehicleOperation)
-    ? returningVehicleOperation
-    : null
-
   return {
     requestStatusChange,
     requestCompletion,
@@ -500,6 +504,10 @@ export function useIncidentStatusWorkflow({
     triggerReturningVehicleCheck,
     triggerRekoCheck,
     holdStatusMove,
+    /** True while a question about this Einsatz's move is on screen, or parked behind the
+     *  assignment dialog it opened. ⌘K holds its receipt until then: «Abbrechen» undoes the move. */
+    isMoveQuestionOpen: (operationId: string) =>
+      shownGate?.operationId === operationId || suspendedGate?.operationId === operationId,
     promptMaterialDecision,
     getMissingResources,
     getResourceCoverage,
@@ -534,7 +542,7 @@ export function useIncidentStatusWorkflow({
     // (which is `openDisponiert`, and closes the gate itself) or Abbrechen. A
     // third "just close it" verb was what Escape ended up bound to.
     missingResourcesOperation: gateOperation("missingResources"),
-    returningVehicleOperation: effectiveReturningVehicleOperation,
+    returningVehicleOperation: gateOperation("returningVehicle"),
     nextStopPrompt,
     closeNextStopPrompt: () => setNextStopAfterId(null),
     /**

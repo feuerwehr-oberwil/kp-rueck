@@ -153,6 +153,7 @@ export function useRoutePlanning(groupId: string | null | undefined) {
           amWarten: false,
           amWartenNote: "",
           zuFuss: false,
+          abschnitt: null,
           groupId: group.id,
           groupPosition: 0,
           statusChangedAt: null,

@@ -85,6 +85,7 @@ SAME_THING = frozenset(
         "field_requests_client_request_id_key",
         "uq_field_requests_open_pickup",
         "uq_journal_event_client_id",
+        "journal_entries_resolves_id_key",  # a Pendenz ticked off on both sides
         "uq_schadenplatz_report_incident",
         "uq_divera_emergencies_source_source_id",
         "divera_emergencies_divera_id_key",

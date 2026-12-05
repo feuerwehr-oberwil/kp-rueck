@@ -49,7 +49,7 @@ import {
  * **Why this file is `serial` and arranges once.** The Feld-Code door is rate
  * limited at `FELD_UNLOCK = "10 per 10 minutes"` per IP
  * (`backend/app/middleware/rate_limit.py`) — a deliberately tight ceiling on
- * guessing four digits. A test file that walked the door per test would spend a
+ * guessing the Feld-Code. A test file that walked the door per test would spend a
  * third of the whole suite's budget on its own, and a 429 arrives on the phone
  * as the same red «Falscher Code» box a wrong code does, so the failure reads
  * as a broken product rather than a spent budget. One Ereignis, one phone per

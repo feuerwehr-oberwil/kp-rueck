@@ -24,6 +24,10 @@ import type { Released } from "@/lib/release-undo"
  * hands over the next resource. Two commands typed in a row run one after the
  * other, never interleaved (`useCommandDispatch` queues them).
  *
+ * A status move may raise a question of its own after the card has moved
+ * («Kein Fahrzeug vor Ort»), and «Abbrechen» there puts the card back. The
+ * receipt waits for that answer and says «→ Status» only when the move stands.
+ *
  * Undo is a new write that must still be valid now (FRONTEND.md → «Undo never
  * restores a snapshot blindly»): it takes off only what is on the Einsatz now
  * AND was not before the command, and puts status/priority back only while they
@@ -65,9 +69,11 @@ export interface CommandDispatchDeps {
   /** The drag-and-drop path for one resource onto one incident. */
   assign: (resource: DispatchResource, operationId: string) => unknown
   setPriority: (operationId: string, priority: DispatchPriority) => void
-  /** A status move with the side effects a drag across columns has. */
-  /** False when the move waits for a question (the Reko form) – then it is not reported. */
+  /** A status move with the side effects a drag across columns has.
+   *  False when the move waits for a question (the Reko form) – then it is not reported. */
   moveStatus: (operationId: string, status: DispatchStatus, previous: DispatchStatus) => boolean
+  /** True while a question this Einsatz's move raised is open – its «Abbrechen» undoes the move. */
+  isMoveQuestionOpen: (operationId: string) => boolean
   /** Raw writes for the undo. */
   revertPriority: (operationId: string, priority: DispatchPriority) => void
   revertStatus: (operationId: string, status: DispatchStatus) => void
@@ -83,8 +89,8 @@ export interface CommandDispatchDeps {
   sleep?: (ms: number) => Promise<void>
 }
 
-/** A just-raised question needs a render to reach `isQuestionOpen`: nothing
- *  may be open or settling for this long before the next resource goes. */
+/** A just-raised question needs a render to reach `isQuestionOpen` / `isMoveQuestionOpen`:
+ *  nothing may be open or settling for this long before the runner goes on. */
 const QUIET_MS = 300
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -135,13 +141,14 @@ export async function runDispatch(command: DispatchCommand, deps: CommandDispatc
   const before = deps.getOperation(operationId)
   if (!before) return null
 
-  // Wait until nothing has been open or settling for `quietMs` in a row.
-  const waitForQuiet = async (quietMs: number) => {
+  // Wait until `isOpen` has said no for QUIET_MS in a row. It is asked anew on every step
+  // through `deps`, so it reads the newest render – never pass a method taken off `deps`.
+  const waitForQuiet = async (isOpen: () => boolean) => {
     const step = 100
     let quiet = 0
-    while (quiet < quietMs) {
+    while (quiet < QUIET_MS) {
       await sleep(step)
-      quiet = deps.isQuestionOpen() ? 0 : quiet + step
+      quiet = isOpen() ? 0 : quiet + step
     }
   }
 
@@ -164,7 +171,7 @@ export async function runDispatch(command: DispatchCommand, deps: CommandDispatc
   for (const entry of command.assign) {
     if (wasHeld.has(`${entry.target.kind}:${entry.target.id}`)) continue
     deps.assign(entry.target, operationId)
-    await waitForQuiet(QUIET_MS)
+    await waitForQuiet(() => deps.isQuestionOpen())
   }
 
   let priority: DispatchOutcome["priority"] = null
@@ -177,7 +184,9 @@ export async function runDispatch(command: DispatchCommand, deps: CommandDispatc
   // those are about the crew that was just put on.
   const current = deps.getOperation(operationId) ?? before
   if (command.status && command.status !== current.status && deps.moveStatus(operationId, command.status, current.status)) {
-    status = { from: current.status, to: command.status }
+    // The move stands only once its question is answered: «Abbrechen» puts the card back.
+    await waitForQuiet(() => deps.isMoveQuestionOpen(operationId))
+    if (deps.getOperation(operationId)?.status === command.status) status = { from: current.status, to: command.status }
   }
 
   // Report what is actually there — a cancelled prompt is not an assignment,

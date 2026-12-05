@@ -11,6 +11,7 @@ import { isValidUUID } from "@/lib/utils/validation"
 import type { Person } from "../personnel-context"
 import type { Material } from "../materials-context"
 import { wsClient, type WebSocketStatus } from "@/lib/websocket-client"
+import { isTabReleased, reloadWhenSeen } from "@/lib/tab-release"
 import { topLoading } from "@/components/ui/top-loading-bar"
 import { decideCooldownClearAction, decidePollTickAction, decideRemoteUpdateAction, shouldStartPollingOnMount } from "@/lib/sync-cooldown"
 import { ReloadScheduler } from "@/lib/reload-scheduler"
@@ -106,7 +107,6 @@ export function useBoardSync(input: BoardSyncInput) {
   const liveSinceRef = useRef<Date | null>(null)
   const lastSyncAtRef = useRef<Date | null>(null)
   lastSyncAtRef.current = lastSyncAt
-  const [incidentTotal, setIncidentTotal] = useState<number | null>(null)
   const [materialOnSite, setMaterialOnSite] = useState<OperationsContextType["materialOnSite"]>(new Map())
   const [outOfServiceVehicleIds, setOutOfServiceVehicleIds] = useState<Set<string>>(new Set())
   const [specialFunctions, setSpecialFunctions] = useState<ApiEventSpecialFunctionResponse[]>([])
@@ -234,7 +234,6 @@ export function useBoardSync(input: BoardSyncInput) {
       setMaterials([])
       setMaterialOnSite(new Map())
       setSpecialFunctions([])
-      setIncidentTotal(null)
       setLastSyncAt(null)
       setPainted(false)
       setLoadError(null)
@@ -269,6 +268,9 @@ export function useBoardSync(input: BoardSyncInput) {
         // reload — the old trailing fetch could store a version NEWER than the
         // data it was paired with, blinding the polling fallback to a change.
         const versionSnapshot = await apiClient.getSyncVersion(eventId).catch(() => null)
+        // Released while the version was read (lib/tab-release.ts): the reads below would go
+        // out after the tab let go.
+        if (isTabReleased()) return
 
         // Fetch all data in parallel. skipStateUpdate keeps the raw personnel/material
         // list off the UI — we write reconciled, event-scoped state below in one go,
@@ -287,7 +289,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // them failing fails the reload, and the board keeps its last good state. They depend
         // on nothing but the Ereignis, so they go out with the rest instead of a round trip later.
         const [
-          incidentPage,
+          apiIncidents,
           personnelList,
           materialsList,
           settings,
@@ -298,7 +300,8 @@ export function useBoardSync(input: BoardSyncInput) {
           rekoSummaries,
           apiGroups,
         ] = await Promise.all([
-          apiClient.getIncidentsWithTotal(eventId),
+          // Every Einsatz of the Ereignis in one answer – the board has no second page.
+          apiClient.getBoardIncidents(eventId),
           refreshPersonnel({ skipStateUpdate: true }),
           refreshMaterials({ skipStateUpdate: true }),
           apiClient.getAllSettings().catch(() => undefined),
@@ -311,7 +314,6 @@ export function useBoardSync(input: BoardSyncInput) {
           apiClient.getEventRekoSummaries(eventId),
           apiClient.getIncidentGroups(eventId),
         ])
-        const apiIncidents = incidentPage.incidents
 
         // Cards, roster and depot for THIS Ereignis — see ./operations/reconcile.
         const { ops, eventScopedPersonnel, eventScopedMaterials, groups } = buildEventState({
@@ -378,7 +380,6 @@ export function useBoardSync(input: BoardSyncInput) {
         setOutOfServiceVehicleIds(new Set(vehiclesList.filter(v => v.out_of_service).map(v => v.id)))
         setSpecialFunctions(specialFunctions)
         setVehicles((prev) => keepIfSame(prev, vehiclesList))
-        setIncidentTotal(incidentPage.total)
         if (settings) {
           setSettings((prev) => keepIfSame(prev, settings))
           // Sync the module-level mirror BEFORE the state batch renders: the
@@ -439,9 +440,12 @@ export function useBoardSync(input: BoardSyncInput) {
     // scheduler holds them back during a mutation cooldown and we queue a
     // replay instead — the same queue-don't-drop rule as before, now also
     // applied when a queued follow-up load finally gets its turn.
+    // None of them in a released tab (lib/tab-release.ts): a version check or a debounce that
+    // was under way at the release would bring one more board load.
     const reloadScheduler = new ReloadScheduler({
       load: loadData,
-      mayAutoLoad: () => decideRemoteUpdateAction({ inCooldown: inCooldown() }) === "fetch",
+      mayAutoLoad: () =>
+        !isTabReleased() && decideRemoteUpdateAction({ inCooldown: inCooldown() }) === "fetch",
       onAutoLoadHeld: () => {
         pendingReplayRef.current = true
       },
@@ -454,10 +458,10 @@ export function useBoardSync(input: BoardSyncInput) {
     wsClient.connect()
 
     // Waking from a background/suspended tab: the socket may have been reaped
-    // server-side while timers were throttled. connect() is a no-op when the
-    // socket is alive or still auto-reconnecting.
+    // server-side while timers were throttled. A re-dial, not a second claim: this
+    // effect holds one claim, and its cleanup releases one.
     const handleWake = () => {
-      if (document.visibilityState === 'visible') wsClient.connect()
+      if (document.visibilityState === 'visible') wsClient.ensureConnected()
     }
     document.addEventListener('visibilitychange', handleWake)
 
@@ -522,16 +526,24 @@ export function useBoardSync(input: BoardSyncInput) {
     // An Auftrag changed (stops, route crew, name, Funkdurchsage): the routes are part of the snapshot.
     const unsubscribeGroupUpdate = wsClient.on('group_update', handleRemoteUpdate)
     // The demo was wiped and seeded again (nightly, or «Demo zurücksetzen»): every id on screen,
-    // the selected Ereignis's too, is gone. Only a fresh page picks the new ones up.
-    const unsubscribeDemoReset = wsClient.on('demo_reset', () => window.location.reload())
+    // the selected Ereignis's too, is gone. Only a fresh page picks the new ones up – where
+    // somebody sees it: a hidden tab lets go and loads it when it is in front.
+    const unsubscribeDemoReset = wsClient.on('demo_reset', reloadWhenSeen)
 
     // Fallback polling
     let pollTimeout: NodeJS.Timeout | undefined
     let isPollingActive = false
 
     // One poll tick, then the next one armed. Never rejects: a failed check is caught.
+    // Hidden alone never stops it: a station's board in a background tab rings for a new
+    // high-priority Einsatz, and a wall may report «hidden» for good. A released tab does
+    // (lib/tab-release.ts) – its socket's «disconnected» is what starts this poll.
     const pollTick = async () => {
       if (!isPollingActive) return
+      if (isTabReleased()) {
+        stopPolling()
+        return
+      }
       const tickAction = decidePollTickAction({
         isLoading: isLoadingRef.current || reloadScheduler.busy,
         inCooldown: inCooldown(),
@@ -690,7 +702,6 @@ export function useBoardSync(input: BoardSyncInput) {
     lastSyncAt,
     loadError,
     liveSince,
-    incidentTotal,
     materialOnSite,
     outOfServiceVehicleIds,
     specialFunctions,

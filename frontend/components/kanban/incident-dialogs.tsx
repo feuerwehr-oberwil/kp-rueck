@@ -81,7 +81,7 @@ interface TransferRequest {
 
 /** The ApiIncident → Incident conversion the transfer dialog's list needs. */
 async function loadTransferTargets(eventId: string): Promise<Incident[]> {
-  const apiIncidents = await apiClient.getIncidents(eventId)
+  const apiIncidents = await apiClient.getBoardIncidents(eventId)
   return apiIncidents.map((inc) => {
     const { location_lat, location_lng, created_at, updated_at, status_changed_at, completed_at, reko_arrived_at, assigned_vehicles, ...rest } = inc
     return {

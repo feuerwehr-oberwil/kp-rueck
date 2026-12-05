@@ -39,7 +39,7 @@ import {
  *
  * Two contexts, like the rapport spec: the arrangement runs as a logged-in
  * editor over REST, the field half in a fresh context holding nothing but the
- * poster link and the four digits. A crew page that quietly needed a session
+ * poster link and the Feld-Code. A crew page that quietly needed a session
  * cookie would still pass in the editor's own context.
  *
  * **One walk per test rather than one assertion per test, on purpose.** The

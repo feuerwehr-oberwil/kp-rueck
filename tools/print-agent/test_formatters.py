@@ -41,6 +41,10 @@ class _FakePrinter:
     def cut(self) -> None:
         self.cut_count += 1
 
+    def qr(self, *_args, **_kwargs) -> None:
+        # The QR is pixels, not characters.
+        pass
+
     @property
     def text(self) -> str:
         return "".join(self.chunks)
@@ -235,3 +239,17 @@ def test_abholliste_prints_since_in_station_time(monkeypatch, since, printed):
         monkeypatch.undo()
         time.tzset()
     assert printed in p.text
+
+
+@pytest.mark.parametrize(("code", "printed"), [("482913", "482 913"), ("4712", "4 7 1 2")])
+def test_the_feld_code_is_printed_as_the_board_shows_it(code, printed):
+    """Six digits in two groups of three, on the Einsatzzettel and on the Feld slip alike; an
+    older Ereignis's four digits stay spaced out."""
+    import formatters
+
+    slip = _render(_payload(feld_qr="https://kp.example/feld?token=t", feld_code=code))
+    assert f"Code: {printed}\n" in slip
+
+    p = _FakePrinter()
+    formatters.format_qr_code_slip(p, {"qr_content": "https://kp.example/feld?token=t", "title": "Feld", "code": code})
+    assert f"CODE EINGEBEN\n{printed}\n" in p.text

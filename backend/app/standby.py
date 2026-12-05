@@ -150,11 +150,13 @@ def schema_covers(script: ScriptDirectory, local_revision: str, source_revision:
 
 
 def source_is_encrypted(url: str) -> bool:
-    """Whether the replication link to the hosted database cannot be read on the way.
+    """Whether the replication link to the hosted database demands encryption.
 
     libpq and asyncpg both default to `sslmode=prefer`, which somebody on the path can talk
     down to plain text – and this link carries the whole database. Only an explicit
-    `require` / `verify-*` (or a source on this very machine) counts.
+    `require` / `verify-*` (or a source on this very machine) counts. `require` encrypts
+    without checking who the server is: this guards against the downgrade, not against
+    somebody who answers in the server's place (docs/STANDBY.md).
     """
     parts = urlsplit(url)
     if parts.hostname in ("localhost", "127.0.0.1", "::1"):

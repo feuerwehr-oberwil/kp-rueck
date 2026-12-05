@@ -105,7 +105,7 @@ vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
 const api = vi.hoisted(() => ({
   // The board snapshot
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllPersonnel: vi.fn(),
   getAllMaterials: vi.fn(),
   getMaterialGroups: vi.fn(),
@@ -142,7 +142,7 @@ beforeEach(() => {
   eventState.selectedEvent = { id: EVENT_ID }
   ws.reset()
   api.getSyncVersion.mockReset().mockResolvedValue({ version: "v1" })
-  api.getIncidentsWithTotal.mockReset().mockResolvedValue({ incidents: [], total: 0 })
+  api.getBoardIncidents.mockReset().mockResolvedValue([])
   api.getAllPersonnel.mockReset().mockResolvedValue([])
   api.getAllMaterials.mockReset().mockResolvedValue([])
   api.getMaterialGroups.mockReset().mockResolvedValue([])
@@ -476,10 +476,7 @@ describe("what the routes mean for the board", () => {
 
   it("puts each stop's route resources on its card, and follows an assign", async () => {
     // «b» is a stop by the route's stopIds only: its `group_id` arrives with a later reload.
-    api.getIncidentsWithTotal.mockResolvedValue({
-      incidents: [apiIncident("a", { group_id: GROUP_ID }), apiIncident("b"), apiIncident("c")],
-      total: 3,
-    })
+    api.getBoardIncidents.mockResolvedValue([apiIncident("a", { group_id: GROUP_ID }), apiIncident("b"), apiIncident("c")])
     api.getIncidentGroups.mockResolvedValue([apiGroup({ stop_ids: ["a", "b"], assignments: [apiAssignment()] })])
     const { result } = await renderLoaded()
     const card = (id: string) => result.current.board.operations.find((op) => op.id === id)
@@ -499,7 +496,7 @@ describe("what the routes mean for the board", () => {
   })
 
   it("keeps the card list when a route change leaves every card as it was", async () => {
-    api.getIncidentsWithTotal.mockResolvedValue({ incidents: [apiIncident("a")], total: 1 })
+    api.getBoardIncidents.mockResolvedValue([apiIncident("a")])
     api.getIncidentGroups.mockResolvedValue([apiGroup()])
     const { result } = await renderLoaded()
     const before = result.current.board.operations

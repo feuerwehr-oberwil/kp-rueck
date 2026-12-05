@@ -28,7 +28,8 @@ import {
 } from "@/lib/weather"
 import { cn } from "@/lib/utils"
 
-function LevelDot({ level, stale }: { level: number; stale?: boolean }) {
+/** A warning's awareness-colour dot – the map chip's, and the start card's offer (block 32 C). */
+export function LevelDot({ level, stale }: { level: number; stale?: boolean }) {
   return (
     <span
       aria-hidden

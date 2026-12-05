@@ -460,7 +460,7 @@ class TestEinsatzzettelFeldQR:
 
         payload = await print_job_crud.build_assignment_payload(db_session, loaded)
         assert payload["feld_code"] == test_event.feld_code
-        assert len(payload["feld_code"]) == 4
+        assert len(payload["feld_code"]) == 6
 
     @pytest.mark.asyncio
     @pytest.mark.api

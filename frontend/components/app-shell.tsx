@@ -9,7 +9,6 @@ import { DemoBanner } from '@/components/demo-banner'
 import { DeploymentBanner } from '@/components/deployment-banner'
 import { StandbyBand } from '@/components/standby-band'
 import { StaleDataBanner } from '@/components/stale-data-banner'
-import { IncidentTruncationBanner } from '@/components/incident-truncation-banner'
 import { PersistentNotificationSidebar } from '@/components/notifications/persistent-notification-sidebar'
 import { RouteSlot } from '@/components/route-slot'
 import { isDisplayPath } from '@/lib/utils/display-retry'
@@ -62,7 +61,6 @@ export function AppShell({ children }: AppShellProps) {
         <StandbyBand />
         <DemoBanner />
         <StaleDataBanner />
-        <IncidentTruncationBanner />
         {children}
         {isAuthenticated && !isViewer && <CommandPalette />}
         {isAuthenticated && <GlobalShortcuts />}
@@ -85,7 +83,6 @@ export function AppShell({ children }: AppShellProps) {
       <StandbyBand />
       <DemoBanner />
       <StaleDataBanner />
-      <IncidentTruncationBanner />
       <div className="flex flex-1 min-h-0">
         <main className="flex-1 min-h-0 overflow-auto">
           {/* Never `{children}` straight in <main>: React error #418 on a cold load (route-slot.tsx). */}

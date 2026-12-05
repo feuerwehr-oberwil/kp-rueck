@@ -403,12 +403,14 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     }
   }
 
+  // Every 30 s while something is unsent. The interval runs from the first unsent change:
+  // the form data is not a dependency, so typing does not restart it.
   const autosave = useEffectEvent(() => void saveDraft())
   useEffect(() => {
     if (!dirty || isSubmitting) return
     const interval = setInterval(autosave, 30000)
     return () => clearInterval(interval)
-  }, [dirty, formData, isSubmitting])
+  }, [dirty, isSubmitting])
 
   // The network coming back is the usual end of an `unsent` stretch: the next
   // autosave carries everything. Watched so the footer can say "kein Netz"

@@ -56,6 +56,8 @@ class NotificationType(str, Enum):
     FELD_CODE_BUDGET_SPENT = "feld_code_budget_spent"
     # 15' before a checked-in person's planned «geht um» (`EventAttendance.planned_until`).
     PERSONNEL_LEAVING = "personnel_leaving"
+    # A Pendenz in the Verlauf is due and open (`JournalEntry.due_at`); params name the line.
+    JOURNAL_DUE = "journal_due"
 
 
 class NotificationResponse(BaseModel):

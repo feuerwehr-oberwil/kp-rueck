@@ -49,6 +49,8 @@ function command(overrides: Partial<DispatchCommand> = {}): DispatchCommand {
  * `others` are further Einsätze (sources a move takes resources off).
  * `reko` lands as the Reko, its row id arriving with the POST a moment later
  * (settling meanwhile, like `assignRekoPersonToOperation`).
+ * `moveQuestion`: a status move raises a question («Kein Fahrzeug vor Ort»), answered a
+ * moment later – «cancel» puts the card back, «stand» lets the move stand.
  */
 function board(
   start: Operation,
@@ -59,12 +61,14 @@ function board(
     askLate = [] as string[],
     others = [] as Operation[],
     reko = [] as string[],
+    moveQuestion = null as "cancel" | "stand" | null,
   } = {},
 ) {
   let current = start
   let rest = others
   let question = false
   let settling = false
+  let moveQuestionOpen = false
   const order: string[] = []
   const deps: CommandDispatchDeps = {
     getOperation: () => current,
@@ -114,11 +118,20 @@ function board(
       order.push(`priority:${priority}`)
       current = { ...current, priority }
     },
-    moveStatus: (_id, status) => {
+    moveStatus: (_id, status, previous) => {
       order.push(`status:${status}`)
       current = { ...current, status }
+      if (moveQuestion) {
+        moveQuestionOpen = true
+        setTimeout(() => {
+          order.push(`answer:${moveQuestion}`)
+          if (moveQuestion === "cancel") current = { ...current, status: previous }
+          moveQuestionOpen = false
+        }, 5)
+      }
       return true
     },
+    isMoveQuestionOpen: () => moveQuestionOpen,
     revertPriority: (_id, priority) => {
       current = { ...current, priority }
     },
@@ -213,6 +226,29 @@ describe("runDispatch", () => {
     const b = board(operation())
     await runDispatch(command({ status: "enroute", priority: "high" }), b.deps)
     expect(b.order).toEqual(["assign:TLF", "assign:Muster Peter", "priority:high", "status:enroute"])
+  })
+
+  it("holds the receipt while the move's question is open: «→ Status» only when the move stands", async () => {
+    const muster = [{ target: MUSTER, alreadyHere: false, elsewhere: [] }]
+    const run = async (answer: "cancel" | "stand", assign: DispatchCommand["assign"]) => {
+      const b = board(operation({ status: "active" }), { moveQuestion: answer })
+      b.deps.report = vi.fn(() => b.order.push("report"))
+      return { b, outcome: await runDispatch(command({ assign, status: "returning" }), b.deps) }
+    }
+
+    // «14 muster rückfahrt» → «Kein Fahrzeug vor Ort» → «Abbrechen»: Muster is on, the card is back.
+    const cancelled = await run("cancel", muster)
+    expect(cancelled.b.order).toEqual(["assign:Muster Peter", "status:returning", "answer:cancel", "report"])
+    expect(cancelled.outcome?.assigned.map((resource) => resource.id)).toEqual(["p-muster"])
+    expect(cancelled.outcome?.status).toBeNull()
+
+    // The status alone, cancelled: nothing happened, nothing is said.
+    expect((await run("cancel", [])).b.order).toEqual(["status:returning", "answer:cancel"])
+
+    // «Trotzdem beenden»: the move stands and is said – after the answer.
+    const stands = await run("stand", [])
+    expect(stands.b.order).toEqual(["status:returning", "answer:stand", "report"])
+    expect(stands.outcome?.status).toEqual({ from: "active", to: "returning" })
   })
 })
 

@@ -250,6 +250,13 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
     group: 'station',
     type: 'text',
   },
+  // Predefined Einsatzabschnitte (sweep 04.12.2026, block 34) – a brigade with several
+  // Standorte names them once; the Einsatz detail offers them first (lib/abschnitt.ts).
+  {
+    key: 'abschnitte',
+    group: 'station',
+    type: 'text',
+  },
   // Pre-printed next to the «Kommandant» signature line on the Einsatzrapport
   // (mirrors KP Front). Empty = the line stays blank.
   {
@@ -303,6 +310,12 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
     group: 'map',
     type: 'select',
     options: ['start', 'column', 'total'],
+  },
+  // The one BAFU river gauge in the Lagekarte's Wetter panel (block 35 B). Empty = none.
+  {
+    key: 'weather_gauge_station',
+    group: 'map',
+    type: 'text',
   },
 ];
 
@@ -853,7 +866,7 @@ export default function SettingsPage() {
       <div className="flex h-full flex-col bg-background">
         {/* Header – no Ereignis pill on a phone: nothing here belongs to the open Ereignis
             (owner, sign-off 24.11.2026). */}
-        <header className="flex items-center justify-between border-b px-4 md:px-6 py-2 min-h-14">
+        <header className="flex items-center justify-between border-b px-4 md:px-6 demo:pl-16 py-2 min-h-14">
           <div className="flex items-center gap-3">
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
           </div>

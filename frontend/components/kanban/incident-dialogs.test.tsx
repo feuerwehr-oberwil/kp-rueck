@@ -4,12 +4,12 @@ import type { Operation } from "@/lib/contexts/operations-context"
 
 const transferAssignments = vi.hoisted(() => vi.fn())
 const transferToAuftrag = vi.hoisted(() => vi.fn())
-const getIncidents = vi.hoisted(() => vi.fn())
+const getBoardIncidents = vi.hoisted(() => vi.fn())
 const refreshOperations = vi.hoisted(() => vi.fn())
 const operations = vi.hoisted(() => [] as Operation[])
 const groups = vi.hoisted(() => [] as { id: string; stopIds: string[] }[])
 
-vi.mock("@/lib/api-client", () => ({ apiClient: { transferAssignments, transferToAuftrag, getIncidents } }))
+vi.mock("@/lib/api-client", () => ({ apiClient: { transferAssignments, transferToAuftrag, getBoardIncidents } }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock("next-intl", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next-intl")>()),
@@ -45,7 +45,7 @@ beforeEach(() => {
   groups.splice(0, groups.length)
   transferAssignments.mockReset().mockResolvedValue(undefined)
   transferToAuftrag.mockReset().mockResolvedValue({ group_assignment_ids: [], released_assignment_ids: [] })
-  getIncidents.mockReset().mockResolvedValue([])
+  getBoardIncidents.mockReset().mockResolvedValue([])
   refreshOperations.mockReset().mockResolvedValue(undefined)
 })
 
@@ -74,7 +74,7 @@ describe("useIncidentDialogs", () => {
     const { result } = renderHook(() => useIncidentDialogs())
 
     await act(() => result.current.openTransfer("incident-1"))
-    expect(getIncidents).toHaveBeenCalledWith("event-1")
+    expect(getBoardIncidents).toHaveBeenCalledWith("event-1")
     expect(result.current.view.transfer?.sourceId).toBe("incident-1")
 
     await act(() => result.current.view.runTransfer({ kind: "incident", id: "incident-2" }))

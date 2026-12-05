@@ -95,7 +95,7 @@ async def get_viewer_data(
 
     # Get all incidents for the event
     # A wall snapshot has no pagination UI: omitting the 501st card also silently
-    # undercounts its Kennzahlen. The board API retains its per-request 500-row cap.
+    # undercounts its Kennzahlen. The board reads the same way (`GET /api/incidents/board`).
     incidents = await incidents_crud.get_incidents(db, event_id=event_id, limit=None)
     groups = await groups_crud.list_groups_by_event(db, event_id)
 

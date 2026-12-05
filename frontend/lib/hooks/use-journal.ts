@@ -27,7 +27,8 @@ export interface JournalState {
   isLoading: boolean
   failed: boolean
   reload: () => void
-  /** Merge a row the server just confirmed (the answer to our own POST). */
+  /** Merge a row the server just confirmed (the answer to our own POST). A row of another
+   *  Ereignis – the drawer switched while the POST ran – is dropped. */
   accept: (entry: ApiJournalEntry) => void
 }
 
@@ -51,10 +52,13 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
   const generation = useRef(0)
   const inflight = useRef<number | null>(null)
   const loadedFor = useRef<number | null>(null)
+  // The Ereignis on show now: a POST's answer is read against it, not against its own render.
+  const shown = useRef(eventId)
 
   // Another Ereignis never shows the previous one's log for a frame.
   useEffect(() => {
     generation.current += 1
+    shown.current = eventId
     setEntries([])
     setFailed(false)
     setIsLoading(false)
@@ -103,6 +107,7 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
   }, [open, eventId, fetchNew])
 
   const accept = useCallback((entry: ApiJournalEntry) => {
+    if (entry.event_id !== shown.current) return
     setEntries((held) => mergeJournal(held, [entry]))
   }, [])
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import type { ApiJournalEntry } from "@/lib/api/types"
@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   restoreIncident: vi.fn(),
   appendJournal: vi.fn(),
   correctJournal: vi.fn(),
+  tickOffPendenz: vi.fn(),
 }))
 vi.mock("@/lib/api-client", () => ({ apiClient: api }))
 vi.mock("@/lib/websocket-client", () => ({ wsClient: { on: () => () => {} } }))
@@ -41,6 +42,8 @@ function row(over: Partial<ApiJournalEntry>): ApiJournalEntry {
     created_at: at,
     author_name: null,
     corrects_id: null,
+    due_at: null,
+    resolves_id: null,
     ...over,
   }
 }
@@ -364,4 +367,84 @@ it.each([true, false])("offers a deleted incident's latest recovery only to edit
     await userEvent.click(buttons[0])
     expect(api.restoreIncident).toHaveBeenCalledWith("Keller")
   }
+})
+
+describe("JournalSheet – Pendenzen and Zeitachse (block 27, 36)", () => {
+  it("pins an open Pendenz on top until «Erledigt» writes its tick row", async () => {
+    const user = userEvent.setup()
+    const overdue = row({ text: "Melderin zurückrufen", due_at: new Date(Date.now() - 11 * 60_000).toISOString() })
+    api.getJournal.mockResolvedValue({ entries: [...ROWS, overdue], latest_seq: overdue.seq })
+    api.tickOffPendenz.mockImplementation(async () => row({ text: "Melderin zurückrufen", resolves_id: overdue.id }))
+    renderSheet()
+    const block = await screen.findByTestId("journal-pendenzen")
+    // the board's short duration on screen, the full one as its tooltip
+    expect(within(block).getByText(/seit 1[12]' offen/)).toHaveAttribute("title", expect.stringMatching(/seit 1[12] Minuten offen/))
+    await user.click(within(block).getByRole("button", { name: "Erledigt: Melderin zurückrufen" }))
+    expect(api.tickOffPendenz).toHaveBeenCalledWith("e1", overdue.id, expect.any(String))
+    await waitFor(() => expect(screen.queryByTestId("journal-pendenzen")).not.toBeInTheDocument())
+    // the tick is a row of its own; the Pendenz keeps its line and says it is done
+    expect(await screen.findByText("✓ Erledigt:")).toBeInTheDocument()
+    expect(screen.getByTestId("journal-due")).toHaveTextContent(/✓ erledigt/)
+  })
+
+  it("sends the due time the clock key set, and drops it with the sent line", async () => {
+    const user = userEvent.setup()
+    api.appendJournal.mockImplementation(async (_e: string, body: { text: string; due_at: string | null }) =>
+      row({ text: body.text, due_at: body.due_at }),
+    )
+    renderSheet()
+    await screen.findAllByTestId("journal-row")
+    await user.click(screen.getByRole("button", { name: "Fällig-Zeit setzen" }))
+    await user.click(await screen.findByRole("button", { name: "in 30'" }))
+    expect(screen.getByTestId("journal-due-chip")).toHaveTextContent(/fällig \d\d:\d\d/)
+    await user.type(screen.getByRole("textbox", { name: "Neuer Eintrag im Verlauf" }), "Netzbetreiber fragen{Enter}")
+    await waitFor(() => expect(api.appendJournal).toHaveBeenCalledTimes(1))
+    const sent = Date.parse(api.appendJournal.mock.calls[0][1].due_at)
+    expect(Math.abs(sent - (Date.now() + 30 * 60_000))).toBeLessThan(60_000)
+    expect(screen.queryByTestId("journal-due-chip")).not.toBeInTheDocument()
+    expect(await screen.findByTestId("journal-pendenzen")).toHaveTextContent("Netzbetreiber fragen")
+  })
+
+  it("holds the chosen due time while the line is being sent", async () => {
+    const user = userEvent.setup()
+    let release!: (entry: ApiJournalEntry) => void
+    api.appendJournal.mockImplementation(() => new Promise<ApiJournalEntry>((resolve) => (release = resolve)))
+    renderSheet()
+    await screen.findAllByTestId("journal-row")
+    await user.click(screen.getByRole("button", { name: "Fällig-Zeit setzen" }))
+    await user.click(await screen.findByRole("button", { name: "in 30'" }))
+    await user.type(screen.getByRole("textbox", { name: "Neuer Eintrag im Verlauf" }), "Netzbetreiber fragen{Enter}")
+    const chip = screen.getByTestId("journal-due-chip")
+    expect(within(chip).getByRole("button", { name: "Fällig-Zeit setzen" })).toBeDisabled()
+    expect(within(chip).getByRole("button", { name: "Fällig-Zeit entfernen" })).toBeDisabled()
+    await act(async () => release(row({ text: "Netzbetreiber fragen" })))
+  })
+
+  it("switches to the Zeitachse and hatches a change the Verlauf has no row for", async () => {
+    const user = userEvent.setup()
+    const t0 = Date.now() - 3 * 3_600_000
+    const rows = [
+      row({ kind: "incident", category: "status", incident_id: "i1", data: { action: "created" }, occurred_at: new Date(t0).toISOString() }),
+      row({ kind: "status", category: "status", incident_id: "i1", data: { from_status: "reko", to_status: "active" }, occurred_at: new Date(t0 + 3_600_000).toISOString() }),
+    ]
+    api.getJournal.mockResolvedValue({ entries: rows, latest_seq: rows[1].seq })
+    renderSheet()
+    await screen.findAllByTestId("journal-row")
+    await user.click(screen.getByRole("button", { name: "Zeitachse" }))
+    const chart = screen.getByTestId("journal-timeline")
+    expect([...chart.querySelectorAll("[data-state]")].map((bar) => bar.getAttribute("data-state"))).toEqual(["unknown", "active"])
+    expect(within(chart).getByRole("img", { name: /Gartenweg 4: Nicht erfasst/ })).toBeInTheDocument()
+  })
+
+  it("runs a seconds-old Einsatz's bar up to «jetzt»", async () => {
+    const user = userEvent.setup()
+    const created = row({ kind: "incident", category: "status", incident_id: "i1", data: { action: "created" }, occurred_at: new Date(Date.now() - 15_000).toISOString() })
+    api.getJournal.mockResolvedValue({ entries: [created], latest_seq: created.seq })
+    renderSheet()
+    await screen.findAllByTestId("journal-row")
+    await user.click(screen.getByRole("button", { name: "Zeitachse" }))
+    const bar = screen.getByTestId("journal-timeline").querySelector<HTMLElement>("[data-state]")
+    expect(bar?.style.left).toBe("0%")
+    expect(bar?.style.width).toBe("max(2px, 100%)")
+  })
 })

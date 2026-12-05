@@ -4,10 +4,18 @@ import math
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, computed_field, field_serializer, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    StringConstraints,
+    computed_field,
+    field_serializer,
+    field_validator,
+)
 
 from .field_requests import FieldRequestResponse
 from .fields import OptionalText50, reject_null
@@ -74,6 +82,15 @@ class IncidentStatus(str, Enum):
 #: contract (255 / 5000): `incident_create_from_emergency` cuts an alarm's copy to these.
 TITLE_MAX = 200
 FREE_TEXT_MAX = 2000
+
+
+#: An Einsatzabschnitt label («Nord», «Dorf»): short free text, stripped; an empty one is none.
+INCIDENT_ABSCHNITT_MAX = 40
+IncidentAbschnitt = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=INCIDENT_ABSCHNITT_MAX),
+    AfterValidator(lambda v: v or None),
+]
 
 
 def check_free_text(v: str | None) -> str | None:
@@ -160,6 +177,7 @@ class IncidentBase(IncidentFields):
     am_warten: bool = False
     am_warten_note: str | None = None
     zu_fuss: bool = False
+    abschnitt: IncidentAbschnitt | None = None
     # Auftrag (incident group) membership. Lets the streamlined "add stop" create
     # an incident already attached to a route.
     group_id: UUID | None = None
@@ -244,6 +262,9 @@ class IncidentUpdate(IncidentFields):
     am_warten: bool | None = None
     am_warten_note: str | None = None
     zu_fuss: bool | None = None
+    # The Einsatzabschnitt label; null or "" takes it away. Set as a whole (picked or
+    # confirmed), never typed live, so it carries no `text_base`: the last write wins.
+    abschnitt: IncidentAbschnitt | None = None
     # Attach/detach from an Auftrag (incident group) via a normal PATCH.
     group_id: UUID | None = None
     # Correctable after the fact (decision 8): the realistic sequence is "type it
@@ -344,6 +365,8 @@ class IncidentResponse(IncidentBase):
     pickup_note: str | None = None
     pickup_requested_at: datetime | None = None
     pickup_requested_by: UUID | None = None
+    # When KP Front confirmed it has this Einsatz («an KP Front hh:mm», services/kp_front_handoff).
+    kp_front_handoff_at: datetime | None = None
     # The field's requests that are still to be worked (R13): open and «in
     # Arbeit», oldest first. Done ones live in the detail's list
     # (`GET /incidents/{id}/field-requests`) — the card shows only what is owed.
@@ -448,6 +471,17 @@ class StatusTransitionCreate(BaseModel):
 #: A Reko field's value in the Chronik: a yes/no, a number, a text, or a list
 #: (ticked Gefahren keys, vehicles, equipment, photo filenames).
 RekoChangeValue = bool | int | float | str | list[str] | None
+
+
+class KpFrontHandoffResponse(BaseModel):
+    """«An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.
+
+    `created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)
+    and keeps that version – the board says so. None: the card was marked before, nothing sent.
+    """
+
+    incident: IncidentResponse
+    created: bool | None
 
 
 class IncidentTimelineEvent(BaseModel):

@@ -59,15 +59,24 @@ export const queryKeys = {
   /** Deployment configuration: read once per page load. */
   deployment: publicKind("deployment"),
   integrations: privateKind("integrations"),
+  telemetry: privateKind("telemetry"),
 
   gpsSimulations: privateKind("gps-simulations"),
   /** Scoped to the viewer token (`/display?token=…`); a signed-in map has none. */
   weather: scoped("weather"),
+  /** Scoped to the Einsatz a sent /alarm names; the receipt token rides in the request. */
+  alarmReceipt: scoped("alarm-receipt"),
 
+  /** The Sperrungen of an Ereignis (block 31 C), scoped to its id. */
+  eventClosures: scoped("event-closures"),
   incidentParticipants: scoped("incident-participants"),
   incidentTimeline: scoped("incident-timeline"),
+  /** What «An KP Front übergeben» would send now (`kp-front-handoff-dialog.tsx`). */
+  kpFrontPreview: scoped("kp-front-preview"),
   eventFigures: scoped("event-figures"),
   eventDiveraResponses: scoped("event-divera-responses"),
   eventRestliste: scoped("event-restliste"),
   standbyConflicts: scoped("standby-conflicts"),
+  /** The Feld door's proof of place and code length, scoped to the link token. */
+  feldContext: scoped("feld-context"),
 }

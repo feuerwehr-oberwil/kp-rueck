@@ -102,6 +102,9 @@ export interface Operation {
   amWarten: boolean
   amWartenNote: string
   zuFuss: boolean
+  /** The Einsatzabschnitt («Nord») the Einsatzleiter put this Einsatz in, or null for none –
+   *  shown on the card and filtered by in the board's Abschnitt row (`lib/abschnitt.ts`). */
+  abschnitt: string | null
   /** Auftrag (incident group) this stop belongs to, or null when ungrouped. */
   groupId: string | null
   /** Order of this stop within its Auftrag (lower = earlier). 0 when ungrouped. */
@@ -149,6 +152,8 @@ export interface Operation {
   pickupNote?: string
   pickupRequestedAt?: Date | null
   pickupRequestedBy?: string | null
+  /** When KP Front confirmed it has this Einsatz («an KP Front hh:mm»). */
+  kpFrontHandoffAt?: Date | null
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]
@@ -255,12 +260,6 @@ export interface OperationsContextType {
    * the board page must not re-render on every tick to learn a boolean.
    */
   boardNeverLoaded: boolean
-  /**
-   * Total incidents for the selected event, before the server's limit. Null when unknown
-   * (older backend, or header stripped by a proxy) — never treat null as zero. Compare
-   * against `operations.length` to tell whether the board is showing everything.
-   */
-  incidentTotal: number | null
   formatLocation: (fullAddress: string) => string
   /** Resolves true once the board is the server's, false when the load failed. */
   refreshOperations: () => Promise<boolean>

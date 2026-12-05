@@ -114,9 +114,19 @@ jobs:
   secrets:
     name: Secrets (gitleaks)
     runs-on: ubuntu-latest
+    env:
+      # CLI via container (not gitleaks-action, which needs a license key for org repos).
+      # GHCR: the same image as Docker Hub's zricethezav/gitleaks, without its pull limit.
+      # Pinned by digest like the actions; Dependabot does not see an image named in a
+      # variable, so bump the tag and the digest here by hand.
+      GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # CLI via container (not gitleaks-action, which needs a license key for org repos).
+        with:
+          # Every commit, not only the tip: the second scan reads a range and needs both ends.
+          fetch-depth: 0
+          # The second scan mounts .git into the scanner's container. No token belongs there.
+          persist-credentials: false
       # Scans exactly the TRACKED tree at HEAD (git archive), so a contributor's local .env
       # and node_modules never enter the picture. Deliberate test values carry inline
       # `gitleaks:allow` comments — the CI .env in the images job is generated at runtime
@@ -125,12 +135,39 @@ jobs:
         run: |
           mkdir -p /tmp/scan
           git archive HEAD | tar -x -C /tmp/scan
-          # GHCR: the same image as Docker Hub's zricethezav/gitleaks, without its pull limit.
-          # Pinned by digest like the actions; Dependabot does not see an image in a shell
-          # line, so bump the tag and the digest here by hand.
-          docker run --rm -v /tmp/scan:/repo \
-            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+          docker run --rm -v /tmp/scan:/repo "$GITLEAKS_IMAGE" \
             detect --source /repo --no-git --redact --exit-code 1
+      # The tree scan sees what HEAD still holds. A secret that one commit adds and a later one
+      # removes is gone from the tree, but it stays in the history – and a merge commit takes
+      # both commits into main. So this step reads the patches of the commits this run brings:
+      # the commits of a pull request, or what a push added to main (for a merge commit, the
+      # commits of the merged branch). The release gate runs on a tag and brings none.
+      # A pushed branch is public already. A finding means: rotate the secret first, then take
+      # the commit out of the branch (rebase). A new commit that deletes the line does not help.
+      - name: Scan the new commits for secrets
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # The checkout is GitHub's trial merge of the pull request: its first parent is the
+            # base branch, its second the head. Read from the commit and not from the event,
+            # whose payload GitHub documents as empty for a pull request from a fork.
+            base=$(git rev-parse --verify 'HEAD^1')
+            head=$(git rev-parse --verify 'HEAD^2')
+          else
+            base=${PUSH_BEFORE:?the push event names no previous commit}
+            head=$GITHUB_SHA
+          fi
+          # git must know both ends before the scan: on a range that git refuses, gitleaks
+          # reports «0 commits scanned» and exits 0.
+          count=$(git rev-list --count "$base..$head")
+          echo "Commits in $base..$head: $count"
+          # --diff-merges=first-parent: `git log -p` prints no patch for a merge commit, so
+          # what a conflict resolution added would go unread.
+          docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" \
+            detect --source /repo --log-opts="--diff-merges=first-parent $base..$head" \
+            --redact --verbose --exit-code 1
 
   # ============================================
   # Backend Quality Checks
@@ -198,7 +235,7 @@ jobs:
           app/auth app/middleware app/schemas app/services
           app/crud app/background app/api app/seeds
           app/websocket_manager.py app/models.py app/json_columns.py app/traccar.py app/standby.py app/standby_sync.py
-          app/demo_scope.py
+          app/demo_scope.py app/demo_station.py app/demo_activity.py
           --ignore-missing-imports
 
       # The rest, as a report. Moving a package out of here and into the step above is the
@@ -642,6 +679,12 @@ jobs:
       - name: Landing page is built from its sources
         working-directory: ${{ github.workspace }}
         run: node site/build.mjs --check
+
+      # Runs the script of every built wake page (site/<language>/demo/) and holds where it
+      # leads: the demo's login, in the page's language when the app has that language in full.
+      - name: Wake pages open the demo's login
+        working-directory: ${{ github.workspace }}
+        run: node --test site/demo.test.mjs
 
   # ============================================
   # Static analysis: dead code, unused dependencies, duplicates (`just lint-dead` locally).

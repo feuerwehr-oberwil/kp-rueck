@@ -73,8 +73,8 @@ async function stubNetwork(context: BrowserContext) {
     },
   );
   await context.route(/^https?:\/\/[^/]+\/tiles\//, (route) => route.fulfill({ status: 404, body: '' }));
-  // The Warnungen (bell, toasts) are evaluated on every GET against the SERVER's wall clock
-  // (backend/app/services/notification_service.py): «2141h im Status …» on a story that is
+  // The Warnungen (bell, toasts) are evaluated by the backend against the SERVER's wall clock
+  // (backend/app/background/notification_watch.py): «2141h im Status …» on a story that is
   // 3 hours old. The browser clock can be frozen, the backend's cannot — so the list is
   // answered empty here, and the bell and its toasts are not part of these screenshots.
   await context.route(/\/api\/notifications\/\?/, (route) =>

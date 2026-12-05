@@ -79,7 +79,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'assignResource', 'assignSpecialFunction', 'attachEmergencyToEvent', 'bulkAttachEmergencies',
     'checkInGuest', 'checkInPersonnel', 'checkInPersonnelForEvent', 'checkOutAllPersonnel', 'checkOutPersonnel',
     'checkOutPersonnelForEvent', 'claimFeldPerson', 'claimSetup', 'clearPersonnelAttendance', 'collectMaterial', 'correctJournal',
-    'createAuftragTemplate', 'createDemoSandbox', 'createEvent', 'createFeldIncident', 'createIncident',
+    'createAuftragTemplate', 'createClosure', 'createDemoSandbox', 'createEvent', 'createFeldIncident', 'createIncident',
     'createIncidentGroup', 'createIntakeAlarm', 'createMaterialGroup', 'createMaterialResource',
     'createPersonnel', 'createRekoReportAsEditor', 'createUser', 'createVehicle', 'deleteAuftragTemplate',
     'deleteEvent', 'deleteFeldPhoto', 'deleteIncident', 'deleteIncidentGroup', 'deleteMaterialGroup',
@@ -90,7 +90,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'feldReportComplete', 'feldReportPickup', 'feldSendMessage', 'generateAlarmLink', 'generateCheckInLink',
     'generateFeldLink', 'generateRekoLink', 'generateTrainingEmergency', 'generateViewerLink',
     'getAlarmWebhookSecret', 'getAllMaterials', 'getAllPersonnel', 'getAllSettings', 'getAssignmentsByEvent',
-    'getAuditLogs', 'getAuftragTemplates', 'getAvailableRekoPersonnel', 'getCheckInList',
+    'getAuditLogs', 'getAuftragTemplates', 'getAvailableRekoPersonnel', 'getBoardIncidents', 'getCheckInList', 'getClosures',
     'getDemoStatus', 'getDeployment', 'getDiveraEmergencies', 'getDiveraGroups',
     'getDiveraMembers', 'getDiveraPollingStatus', 'getDiveraSyncPreview', 'getDuplicateCandidates',
     'getEmergencyTemplates', 'getEvent', 'getEventCheckInList', 'getEventCheckInStats',
@@ -100,32 +100,32 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'getFeldRapport', 'getFieldRequests', 'getGpsSimulations',
     'getIncident', 'getIncidentGroups', 'getIncidentParticipants',
     'getIncidentRapport', 'getIncidentRekoReports', 'getIncidentTimeline',
-    'getIncidents', 'getIncidentsWithTotal', 'getIntakeContext', 'getIntegrations', 'getJournal',
+    'getIntakeContext', 'getIntegrations', 'getJournal', 'getKpFrontPreview',
     'getMaterialGroups', 'getNotificationSettings', 'getNotifications',
     'getPlannedAssignments', 'getPrintJob', 'getPrinterStatus', 'getRapportMaterialReturn',
     'getRegie', 'getRekoForm', 'getReportLogoUrl', 'getRosterSnapshot', 'getSetupStatus', 'getStandby',
     'getStandbyConflicts',
-    'getSyncVersion', 'getTraccarStatus', 'getTrainingLocations',
+    'getSyncVersion', 'getTelemetry', 'getTraccarStatus', 'getTrainingLocations',
     'getUsers', 'getVehiclePositions', 'getVehicleStatuses', 'getVehicleTrails',
-    'getVehicles', 'getViewerData', 'getWeather', 'logoutFeld', 'manualDispatch', 'markRekoArrived',
+    'getVehicles', 'getViewerData', 'getWeather', 'handOverToKpFront', 'logoutFeld', 'manualDispatch', 'markRekoArrived',
     'mergeIncidentInto', 'mergeReport', 'mintFeldRekoLink',
     'planResource', 'previewExcelImport', 'promotePlanned', 'queueAbhollistePrint', 'queueAssignmentPrint', 'queueBoardPrint',
     'queueQRCodePrint', 'queueTestPrint', 'recordGroupAnnouncement', 'regenerateFeldCode',
-    'removePlanned', 'removeStopFromGroup', 'reorderAuftragTemplates', 'reorderGroupStops',
-    'reorderIncidentGroups', 'reorderIncidents', 'reorderRekoAssignments', 'resetUserPassword', 'resolveStandbyConflict', 'restoreIncident',
+    'removeClosure', 'removePlanned', 'removeStopFromGroup', 'reorderAuftragTemplates', 'reorderGroupStops',
+    'reorderIncidentGroups', 'reorderIncidents', 'reorderRekoAssignments', 'resetInstallId', 'resetUserPassword', 'resolveStandbyConflict', 'restoreIncident',
     'restoreMaterialResource', 'restoreVehicle', 'revokeFeldDevices', 'revokeShareLinks', 'rotateAlarmWebhookSecret', 'runRegieStep',
     'saveFeldRapport', 'saveIncidentRapport', 'saveRekoDraft', 'sendDiveraMessage', 'sendDiveraTestAlarm',
     'sendIncidentDiveraAlarm', 'sendKpFieldMessage', 'setAttendancePlan', 'setAutogen', 'setFeldAttendance', 'setFeldAttendancePlan',
     'setFieldRequestStatus',
-    'setIncidentFieldReport', 'setPlannedDismissed', 'setRegie', 'setRegieHold', 'setRekoArrived', 'simulateCheckin',
+    'setIncidentFieldReport', 'setPlannedDismissed', 'setRegie', 'setRegieHold', 'setRekoArrived', 'setTelemetryConsent', 'simulateCheckin',
     'simulateEscalation', 'simulateFieldArrived', 'simulateFieldMessage',
     'simulateFieldReport', 'simulatePickup', 'simulateRapport', 'simulateRapportsBulk',
     'simulateReinforcement', 'simulateVehicleBreakdown',
-    'stopGpsSimulation', 'stopSimulatedCheckin', 'submitRekoReport', 'takeBackEvent', 'takeOverEvent', 'transferAssignments',
+    'stopGpsSimulation', 'stopSimulatedCheckin', 'submitRekoReport', 'takeBackEvent', 'takeOverEvent', 'tickOffPendenz', 'transferAssignments',
     'transferRekoAssignments', 'transferToAuftrag',
     'unarchiveEvent', 'unassignGroupResource', 'unassignRekoPersonnel', 'unassignResource',
     'unassignSpecialFunction', 'undoCollectMaterial', 'undoTransferToAuftrag', 'unlockFeld', 'unlockFeldWithSession', 'unmergeIncident', 'updateAssignment',
-    'updateAuftragTemplate', 'updateFeldReport', 'updateGroupAssignment', 'updateIncident',
+    'updateAuftragTemplate', 'updateClosureText', 'updateFeldReport', 'updateGroupAssignment', 'updateIncident',
     'updateIncidentGroup', 'updateIncidentStatus', 'updateMaterialCategorySortOrder', 'updateMaterialGroup',
     'updateMaterialResource', 'updateNotificationSettings', 'updatePersonnel', 'updatePersonnelCategorySortOrder', 'updateRekoReport',
     'updateSetting', 'updateUser', 'updateVehicle', 'uploadFeldPhoto',
@@ -149,7 +149,7 @@ const rows: Row[] = [
   ['archiveEvent', () => apiClient.archiveEvent('e1', { checkoutAttendees: true }), 'POST', '/api/events/e1/archive?checkout_attendees=true'],
   ['unassignSpecialFunction', () => apiClient.unassignSpecialFunction('e1', { personnel_id: 'p1', function_type: 'driver' }), 'DELETE', '/api/events/e1/special-functions/', { personnel_id: 'p1', function_type: 'driver' }],
   // Incidents
-  ['getIncidents', () => apiClient.getIncidents('e1', { status: 'active', skip: 0, limit: 50 }), 'GET', '/api/incidents/?event_id=e1&status=active&skip=0&limit=50'],
+  ['getBoardIncidents', () => apiClient.getBoardIncidents('e 1'), 'GET', '/api/incidents/board?event_id=e%201'],
   ['updateIncident', () => apiClient.updateIncident('i1', { priority: 'high' }, '2026-09-23T08:00:00+00:00'), 'PATCH', '/api/incidents/i1?expected_updated_at=2026-09-23T08%3A00%3A00%2B00%3A00', { priority: 'high' }],
   ['reorderIncidents', () => apiClient.reorderIncidents('e1', ['a', 'b']), 'POST', '/api/incidents/reorder', { event_id: 'e1', ordered_ids: ['a', 'b'] }],
   ['updateIncidentStatus', () => apiClient.updateIncidentStatus('i1', 'incoming', 'enroute', 'Funk'), 'POST', '/api/incidents/i1/status', { from_status: 'incoming', to_status: 'enroute', notes: 'Funk' }],
@@ -158,10 +158,13 @@ const rows: Row[] = [
   ['getSyncVersion', () => apiClient.getSyncVersion('e 1'), 'GET', '/api/incidents/sync-version?event_id=e%201'],
   ['setRekoArrived(now)', () => apiClient.setRekoArrived('i1'), 'POST', '/api/incidents/i1/reko-arrived', {}],
   ['setRekoArrived(clear)', () => apiClient.setRekoArrived('i1', null), 'POST', '/api/incidents/i1/reko-arrived', { arrived_at: null }],
+  ['getKpFrontPreview', () => apiClient.getKpFrontPreview('i1'), 'GET', '/api/incidents/i1/kp-front'],
+  ['handOverToKpFront', () => apiClient.handOverToKpFront('i1', 'fp'), 'POST', '/api/incidents/i1/kp-front', { fingerprint: 'fp' }],
   // Verlauf
   ['getJournal', () => apiClient.getJournal('e1', 7), 'GET', '/api/events/e1/journal?since_seq=7'],
   ['appendJournal', () => apiClient.appendJournal('e1', { client_id: 'c1', text: 'x', incident_id: 'i1' }), 'POST', '/api/events/e1/journal', { client_id: 'c1', text: 'x', incident_id: 'i1' }],
   ['correctJournal', () => apiClient.correctJournal('e1', 'j1', { client_id: 'c2', text: 'y' }), 'POST', '/api/events/e1/journal/j1/corrections', { client_id: 'c2', text: 'y' }],
+  ['tickOffPendenz', () => apiClient.tickOffPendenz('e1', 'j1', 'c3'), 'POST', '/api/events/e1/journal/j1/done', { client_id: 'c3' }],
   // Aufträge
   ['getIncidentGroups', () => apiClient.getIncidentGroups('e 1'), 'GET', '/api/incident-groups/?event_id=e%201'],
   ['reorderIncidentGroups', () => apiClient.reorderIncidentGroups('e1', ['g2', 'g1']), 'POST', '/api/incident-groups/reorder', { event_id: 'e1', ordered_ids: ['g2', 'g1'] }],
@@ -185,6 +188,11 @@ const rows: Row[] = [
   ['collectMaterial', () => apiClient.collectMaterial('i1', 'a1'), 'POST', '/api/incidents/i1/material-collected/a1'],
   ['undoCollectMaterial', () => apiClient.undoCollectMaterial('i1', 'a1', '2026-11-24T08:00:00.123456Z'), 'DELETE', '/api/incidents/i1/material-collected/a1?released_at=2026-11-24T08%3A00%3A00.123456Z'],
   ['getAssignmentsByEvent', () => apiClient.getAssignmentsByEvent('e1'), 'GET', '/api/assignments/by-event/e1'],
+  // Sperrungen on the Lagekarte
+  ['getClosures', () => apiClient.getClosures('e 1'), 'GET', '/api/closures/?event_id=e%201'],
+  ['createClosure', () => apiClient.createClosure({ event_id: 'e1', latitude: 47.5, longitude: 7.5, text: 'Baum' }), 'POST', '/api/closures/', { event_id: 'e1', latitude: 47.5, longitude: 7.5, text: 'Baum' }],
+  ['updateClosureText', () => apiClient.updateClosureText('c1', 'Ast'), 'PATCH', '/api/closures/c1', { text: 'Ast' }],
+  ['removeClosure', () => apiClient.removeClosure('c1'), 'DELETE', '/api/closures/c1'],
   // Check-in
   ['generateCheckInLink', () => apiClient.generateCheckInLink('e1'), 'POST', '/api/personnel/check-in/generate-link?event_id=e1'],
   ['getCheckInList', () => apiClient.getCheckInList('t/1', true), 'GET', '/api/personnel/check-in/list?token=t%2F1&checked_in_only=true'],
@@ -239,6 +247,10 @@ const rows: Row[] = [
   ['deleteUser(permanent)', () => apiClient.deleteUser('u1', true), 'DELETE', '/api/users/u1?permanent=true'],
   ['createDemoSandbox', () => apiClient.createDemoSandbox(), 'POST', '/api/demo/sandbox'],
   ['claimSetup', () => apiClient.claimSetup({ username: 'admin' } as never), 'POST', '/api/setup', { username: 'admin' }],
+  // Fehlerberichte: the consent state, its answer, a fresh install id
+  ['getTelemetry', () => apiClient.getTelemetry(), 'GET', '/api/diag/telemetry'],
+  ['setTelemetryConsent', () => apiClient.setTelemetryConsent('errors'), 'PUT', '/api/diag/telemetry/consent', { consent: 'errors' }],
+  ['resetInstallId', () => apiClient.resetInstallId(), 'POST', '/api/diag/telemetry/install-id'],
 ]
 
 describe('apiClient — what each method sends', () => {
@@ -279,6 +291,14 @@ describe('apiClient — what each method sends', () => {
     expect(request.init.credentials).toBe('include')
   })
 
+  // «Neu» while a phone waited at the door: a code of another length comes back with the length.
+  it('a Feld-Code of another length rejects with the length, not as wrong', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ detail: { error: 'code_length', code_length: 6, message: 'x' } }, { status: 409 }),
+    )
+    await expect(apiClient.unlockFeld('t', '4829')).rejects.toMatchObject({ failure: { kind: 'length', codeLength: 6 } })
+  })
+
   it('the Excel preview posts the file and the mode as multipart', async () => {
     await apiClient.previewExcelImport(new File(['x'], 'roster.xlsx'), 'append')
     const request = sent()
@@ -296,11 +316,6 @@ describe('apiClient — what each method sends', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('reads the total the board needs off X-Total-Count', async () => {
-    fetchMock.mockResolvedValueOnce(json([], { headers: { 'X-Total-Count': '42' } }))
-    await expect(apiClient.getIncidentsWithTotal('e1')).resolves.toEqual({ incidents: [], total: 42 })
-    expect(sent().path).toBe('/api/incidents/?event_id=e1')
-  })
 })
 
 describe('apiClient — the transport rules every method inherits', () => {

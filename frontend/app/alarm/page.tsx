@@ -2,6 +2,7 @@
 
 import { formatTime } from '@/lib/format-time'
 import { Suspense, useEffect, useState } from 'react'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useIntlLocale } from '@/lib/date-locale'
@@ -24,9 +25,13 @@ import { INCIDENT_TYPES } from '@/lib/types/incidents'
 import { getIncidentTypeLabel } from '@/lib/incident-types'
 import type { IncidentType, IncidentPriority } from '@/lib/types/incidents'
 import { apiClient } from '@/lib/api-client'
+import { REQUEST_TIMEOUT_MS } from '@/lib/api/http'
 import { ApiError } from '@/lib/api/types/common'
 import { useHistoryLevel } from '@/lib/hooks/use-history-level'
 import { getApiUrl } from '@/lib/env'
+import { queryKeys } from '@/lib/query/keys'
+import { usePollOptions } from '@/lib/query/poll'
+import { useReader } from '@/lib/query/reader'
 import { cn, CONTACT_PHONE_MAX, sanitizePhoneInput } from '@/lib/utils'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 import { FormMessage, focusFirstBlockingField, formMessageId } from '@/components/ui/form-message'
@@ -191,9 +196,9 @@ interface AlarmReceipt {
   draft: AlarmDraft
 }
 
-/** How often the receipt asks whether the KP has picked the alarm up. Slow on
- *  purpose: the intake door is rate limited per IP and a station NATs every
- *  phone behind one address. */
+/** How often the receipt asks whether the KP has picked the alarm up, while its
+ *  tab is visible. Slow on purpose: the intake door is rate limited per IP and
+ *  a station NATs every phone behind one address. */
 const RECEIPT_POLL_MS = 20_000
 
 /** The German `detail` a FastAPI error carries, when it carries one. */
@@ -225,6 +230,11 @@ class ReceiptRequestError extends Error {
   }
 }
 
+/** The receipt token is dead – expired, or the alarm is archived. No later read
+ *  can succeed, so the status poll ends on it. */
+const isDeadReceipt = (error: unknown) =>
+  error instanceof ReceiptRequestError && (error.status === 401 || error.status === 403)
+
 /**
  * The two receipt calls.
  *
@@ -249,6 +259,28 @@ async function intakeReceiptRequest(
   }
   const receipt: unknown = await response.json()
   return receipt as ReceiptState
+}
+
+/**
+ * One read of the receipt's status, for the poll. It is given up when the receipt leaves the
+ * screen (`left`, the query's own signal), when the tab goes into the background or comes
+ * back, and after the transport's 20 s. An answer that was out through one of these is older
+ * than it looks, and a read that never answers would hold every later tick behind it. The
+ * next read – back on the receipt, on the return to the tab, at the next tick – starts fresh.
+ */
+async function readReceiptStatus(path: string, left: AbortSignal): Promise<ReceiptState> {
+  const read = new AbortController()
+  const giveUp = () => read.abort()
+  const untilDone = { signal: read.signal }
+  left.addEventListener('abort', giveUp, untilDone)
+  AbortSignal.timeout(REQUEST_TIMEOUT_MS).addEventListener('abort', giveUp, untilDone)
+  document.addEventListener('visibilitychange', giveUp, untilDone)
+  try {
+    return await intakeReceiptRequest(path, { signal: read.signal })
+  } finally {
+    // Also after an answer: it takes the three listeners away.
+    read.abort()
+  }
 }
 
 /**
@@ -397,51 +429,34 @@ function ReceiptScreen({
   // reporter is being told the same thing whichever door they came through, so
   // the strings are shared rather than copied.
   const tReports = useTranslations('feld.reports')
-  /** `null` until the first poll answers. The page used to hard-code
-   *  `{status: 'incoming', editable: true}` here, which read as «noch
-   *  korrigierbar» even when the very first poll could not confirm it — an
-   *  honest «wird geprüft» beats an optimistic claim. */
-  const [state, setState] = useState<ReceiptState | null>(null)
-  /** Terminal: the server answered 401/403 — the receipt token has expired or
-   *  the alarm is archived. Nothing here will ever change again, so the poll
-   *  stops and the correction offer goes away for good. */
-  const [expired, setExpired] = useState(false)
-
   const { incidentId, receiptToken } = receipt
-  useEffect(() => {
-    if (!receiptToken) return
-    let cancelled = false
-    let timer: ReturnType<typeof setInterval> | undefined
-    const load = async () => {
-      try {
-        const next = await intakeReceiptRequest(receiptPath(token, incidentId, receiptToken))
-        if (!cancelled) setState(next)
-      } catch (error) {
-        // 401/403 is not a hiccup: the token is dead and will stay dead.
-        // Keeping the last known «noch korrigierbar» would send the reporter
-        // typing a correction into a link that can no longer take one.
-        if (
-          !cancelled &&
-          error instanceof ReceiptRequestError &&
-          (error.status === 401 || error.status === 403)
-        ) {
-          setExpired(true)
-          if (timer) clearInterval(timer)
-          timer = undefined
-          return
-        }
-        // Anything else: keep the last known answer. A receipt that blanks its
-        // own status because a phone lost the signal for ten seconds is worse
-        // than one that is briefly a poll behind.
-      }
-    }
-    void load()
-    timer = setInterval(() => void load(), RECEIPT_POLL_MS)
-    return () => {
-      cancelled = true
-      if (timer) clearInterval(timer)
-    }
-  }, [token, incidentId, receiptToken])
+  // What the KP has done with it: asked at once, then every 20 s while the tab
+  // is visible, and again on the return to it. It keeps asking after «not
+  // editable» – the vehicles and «Abgeschlossen» still come.
+  const poll = usePollOptions(RECEIPT_POLL_MS)
+  const reader = useReader()
+  const statusQuery = useQuery({
+    queryKey: queryKeys.alarmReceipt.of(reader, incidentId),
+    queryFn: receiptToken
+      ? ({ signal }) => readReceiptStatus(receiptPath(token, incidentId, receiptToken), signal)
+      : skipToken,
+    // 401/403 is not a hiccup: the token is dead and will stay dead, so the
+    // poll ends for good.
+    enabled: query => !isDeadReceipt(query.state.error),
+    // Nothing is remembered past this screen: back from a correction, the
+    // status is asked again before any promise is made.
+    gcTime: 0,
+    ...poll,
+  })
+  /** `null` until the first answer: an honest «wird geprüft» beats an
+   *  optimistic «noch korrigierbar» that no poll has confirmed. A failed read
+   *  keeps the last answer – a receipt that blanks its own status because a
+   *  phone lost the signal for ten seconds is worse than one a poll behind. */
+  const state = statusQuery.data ?? null
+  /** Terminal: the correction offer goes away for good. Keeping the last known
+   *  «noch korrigierbar» would send the reporter typing a correction into a
+   *  link that can no longer take one. */
+  const expired = isDeadReceipt(statusQuery.error)
 
   // `editable` is the server's own answer rather than the page re-deriving it
   // from a status vocabulary it should not have to know.

@@ -5,17 +5,18 @@ import logging
 import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 # Helper subquery for assigned material IDs
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from ..crud.active_resources import active_resource_ids
 from ..database import after_commit
 from ..environment import ROLE_STANDBY, deployment_role
-from ..models import Event, Incident, IncidentAssignment, Material, Notification, Personnel, Vehicle
+from ..models import Event, Incident, IncidentAssignment, JournalEntry, Material, Notification, Personnel, Vehicle
 from ..schemas import NotificationSettings
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.failure_latch import FailureLatch
@@ -72,14 +73,14 @@ async def evaluate_notifications(db: AsyncSession, event_id: UUID) -> list[Notif
     """
     Evaluate all notification rules for the current event.
 
-    Returns the stored notifications afterwards (``_stored_notifications``). A standby box
+    Returns the stored notifications afterwards (``stored_notifications``). A standby box
     evaluates only in an Ereignis it leads (``event_lead.box_leads_locked``): a mirrored one is the
     hosted board's, whose rows replication brings – a row the box wrote there would exist only
     on the box. Each write phase holds the lead row (``_may_write``): a hosted takeover the sync
     brings in meanwhile waits for that phase's commit instead of meeting its stale writes.
     """
     if not await _may_write(db, event_id):
-        return await _stored_notifications(db, event_id)
+        return await stored_notifications(db, event_id)
 
     notifications = []
     settings = await get_notification_settings(db)
@@ -108,11 +109,14 @@ async def evaluate_notifications(db: AsyncSession, event_id: UUID) -> list[Notif
     await _sync_fatigue_notification(db, event_id, settings, enabled=settings.enabled_resource_alerts)
     # That committed, and the lead lock went with it: take it again for the writes below.
     if not await _may_write(db, event_id):
-        return await _stored_notifications(db, event_id)
+        return await stored_notifications(db, event_id)
 
     # Somebody's planned «geht um» is near – a resource alert like time on duty.
     if settings.enabled_resource_alerts:
         notifications.extend(await _check_leaving_alerts(db, event_id))
+
+    # A Pendenz the operator set is due. Not behind a settings switch: the operator asked for it.
+    await _sync_due_pendenzen(db, event_id)
 
     # Data quality alerts
     if settings.enabled_data_quality_alerts:
@@ -135,7 +139,7 @@ async def evaluate_notifications(db: AsyncSession, event_id: UUID) -> list[Notif
     # Auto-resolve notifications whose conditions are no longer true
     await _auto_resolve_stale_notifications(db, event_id, notifications, settings)
 
-    return await _stored_notifications(db, event_id)
+    return await stored_notifications(db, event_id)
 
 
 async def _may_write(db: AsyncSession, event_id: UUID) -> bool:
@@ -144,9 +148,13 @@ async def _may_write(db: AsyncSession, event_id: UUID) -> bool:
     return deployment_role() != ROLE_STANDBY or await box_leads_locked(db, event_id)
 
 
-async def _stored_notifications(db: AsyncSession, event_id: UUID) -> list[Notification]:
+async def stored_notifications(db: AsyncSession, event_id: UUID) -> list[Notification]:
     """The bell's rows of an Ereignis as stored: every active one, newest first, then the last
-    20 dismissed in 24 hours – history for the frontend without stale dismissed rows."""
+    20 dismissed in 24 hours – history for the frontend without stale dismissed rows.
+
+    All that `GET /notifications/` does: a read evaluates no rule and writes no row. The watch
+    loop evaluates (background/notification_watch.py) and tells the boards to read again.
+    """
     twenty_four_hours_ago = datetime.now(UTC) - timedelta(hours=24)
 
     # Get active notifications
@@ -402,6 +410,99 @@ async def _check_leaving_alerts(db: AsyncSession, event_id: UUID) -> list[Notifi
     return notifications
 
 
+async def _sync_due_pendenzen(db: AsyncSession, event_id: UUID) -> None:
+    """One ``journal_due`` warning per Pendenz that is due and not ticked off (block 27).
+
+    Keyed by the Pendenz (``params.entry_id``), not by `_deduplicate_and_save`'s type + Einsatz:
+    two Pendenzen on one Einsatz are two warnings. A row exists once per Pendenz – dismissed with
+    ✕ it stays dismissed and the Pendenz stays open in the Verlauf. A Pendenz ticked off in the
+    Verlauf resolves its warning here (the «Erledigt» route does it at once); a corrected
+    wording is written into the open row. Runs in the notification watch, so it sleeps with the
+    demo like every other rule.
+    """
+    done = aliased(JournalEntry)
+    due_rows = list(
+        (
+            await db.scalars(
+                select(JournalEntry)
+                .where(JournalEntry.event_id == event_id)
+                .where(JournalEntry.due_at.isnot(None))
+                .where(JournalEntry.due_at <= datetime.now(UTC))
+                .where(~select(done.id).where(done.resolves_id == JournalEntry.id).exists())
+            )
+        ).all()
+    )
+    existing = list(
+        (
+            await db.scalars(
+                select(Notification).where(Notification.event_id == event_id).where(Notification.type == "journal_due")
+            )
+        ).all()
+    )
+    by_entry = {str((n.params or {}).get("entry_id")): n for n in existing}
+    due_ids = {str(row.id) for row in due_rows}
+
+    # Ticked off meanwhile: the warning has nothing left to ask.
+    now = datetime.now(UTC)
+    for notification in existing:
+        if not notification.dismissed and str((notification.params or {}).get("entry_id")) not in due_ids:
+            notification.dismissed = True
+            notification.dismissed_at = now
+
+    if due_rows:
+        wording = await _journal_wording(db, [row.id for row in due_rows])
+        home_city = await get_home_city(db)
+        places = await _incident_places(db, {row.incident_id for row in due_rows if row.incident_id}, home_city)
+        for row in due_rows:
+            if row.due_at is None:  # the query's filter; says so to the type checker
+                continue
+            message, params = texts.journal_due(
+                wording.get(row.id, row.text or ""), row.due_at, places.get(row.incident_id), str(row.id)
+            )
+            open_row = by_entry.get(str(row.id))
+            if open_row is None:
+                db.add(
+                    Notification(
+                        # One id and one creation time per Pendenz on every system: a hosted
+                        # board and a standby box that both saw it fall due write the SAME row,
+                        # which the sync merges without a clash.
+                        id=uuid5(NAMESPACE_URL, f"kp-journal-due:{row.id}"),
+                        created_at=row.due_at,
+                        type="journal_due",
+                        severity="warning",
+                        message=message,
+                        params=params,
+                        incident_id=row.incident_id,
+                        event_id=event_id,
+                    )
+                )
+            elif not open_row.dismissed and (open_row.message, open_row.params) != (message, params):
+                # a new wording, or the Einsatz moved (the place is only in `params`)
+                open_row.message, open_row.params = message, params
+    await db.flush()
+
+
+async def _journal_wording(db: AsyncSession, ids: list[UUID]) -> dict[UUID, str]:
+    """The newest wording of these manual lines – their latest correction, else their own text."""
+    rows = await db.execute(
+        select(JournalEntry.id, JournalEntry.corrects_id, JournalEntry.text)
+        .where(or_(JournalEntry.id.in_(ids), JournalEntry.corrects_id.in_(ids)))
+        .order_by(JournalEntry.seq.asc())
+    )
+    out: dict[UUID, str] = {}
+    for entry_id, corrects_id, text in rows.all():
+        out[corrects_id or entry_id] = text or ""  # seq order: the last correction wins
+    return out
+
+
+async def _incident_places(db: AsyncSession, ids: set[UUID], home_city: str) -> dict[UUID | None, str]:
+    """The short address each Einsatz's card wears, else its title."""
+    if not ids:
+        return {}
+    rows = await db.execute(select(Incident.id, Incident.location_address, Incident.title).where(Incident.id.in_(ids)))
+    return {i: location_display(address, home_city) or title for i, address, title in rows.all()}
+
+
 def fatigue_subject_key(personnel_id: UUID, checked_in_at: datetime) -> str:
     """One person's shift, as the grouped fatigue row records it (`Notification.subject_keys`).
 
@@ -593,8 +694,8 @@ async def _check_event_size_alerts(
     0 or less means «no alarm»: the operator's way of switching one of the two off without
     switching off the whole event-alert category.
 
-    Measurement is cached process-wide, so the ~10 s notification poll does not re-walk the
-    photo directory for every connected board.
+    Measurement is cached process-wide, so the watch loop does not re-walk the photo directory
+    for every open Ereignis on every tick.
     """
     notifications: list[Notification] = []
 
@@ -664,11 +765,10 @@ async def _check_geofence_alerts(
         from ..traccar import VehiclePosition
         from .traccar_poller import traccar_poller
 
-        # Read the poller's last broadcast instead of calling Traccar from here. This runs inside
-        # GET /api/notifications/, which holds a pooled DB connection for its whole duration and
-        # is polled every 10 s by every connected board — so an unreachable Traccar parked one
-        # connection per client per round and emptied the pool in well under a minute. The poller
-        # fetches on that same 10 s cadence anyway; this just reads the result.
+        # Read the poller's last broadcast instead of calling Traccar from here. The evaluation
+        # holds a pooled DB connection for its whole duration, and an unreachable Traccar would
+        # park it for a timeout per Ereignis. The poller fetches every 10 s anyway; this just
+        # reads the result.
         #
         # Worth stating, because it is a behaviour change: geofence alerts now come from exactly
         # the position stream the board is drawing. No stream — GPS unconfigured, no simulation
@@ -791,8 +891,8 @@ async def _deduplicate_and_save(
         if not notification.incident_id:
             if notification.type == "event_size_limit":
                 # Storage warnings carry a live measurement ("4,7 GB belegt") that grows
-                # between polls, so an exact message match would never find the previous one
-                # and the bell would ring on every 10 s cycle. Match on the stable label
+                # between evaluations, so an exact message match would never find the previous
+                # one and the bell would ring on every tick. Match on the stable label
                 # before the colon instead — that still keeps the database warning and the
                 # photo warning apart, which is the reason the message is matched at all.
                 base_conditions.append(Notification.message.startswith(notification.message.split(":", 1)[0]))

@@ -110,12 +110,12 @@ class TraccarPoller:
     def cached_positions(self, max_age_seconds: int = POSITION_CACHE_MAX_AGE_SECONDS) -> list[VehiclePosition]:
         """Positions from the last successful poll, or `[]` if none are recent enough.
 
-        This is how a REQUEST HANDLER reads positions — never `traccar_client` directly. Calling
-        Traccar from inside a request means an unreachable GPS server parks a pooled DB
-        connection for the length of its timeout, and `GET /api/notifications/` is polled every
-        10 s by every connected board: the pool (20 + 10 overflow) empties in well under a
-        minute. The poller already fetches on that same cadence for the WebSocket broadcast, so
-        reading its result costs nothing and cannot block.
+        This is how code that holds a database connection reads positions — never
+        `traccar_client` directly. Calling Traccar there means an unreachable GPS server parks a
+        pooled connection for the length of its timeout; when the notification rules still ran
+        inside every board's `GET /api/notifications/`, that emptied the pool (20 + 10 overflow)
+        in well under a minute. The poller already fetches every 10 s for the WebSocket
+        broadcast, so reading its result costs nothing and cannot block.
         """
         if self._last_positions_at is None:
             return []

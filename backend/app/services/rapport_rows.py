@@ -106,6 +106,8 @@ LABELS: dict[str, str] = {
     "journal_divera_alarm_plain": "Divera-Alarm ausgelöst",
     "journal_incident_deleted": "Einsatz gelöscht",
     "journal_incident_restored": "Einsatz wiederhergestellt",
+    "journal_incident_kp_front_handoff": "An KP Front übergeben",
+    "journal_incident_kp_front_handoff_kept_earlier": "An KP Front übergeben – KP Front hatte ihn schon und behält eine frühere Fassung",
     "journal_message_from_field": "Meldung vom Feld ({name}): {text}",
     "journal_message_to_field": "Meldung an den Trupp ({name}): {text}",
     "journal_unknown_author": "unbekannt",
@@ -117,6 +119,9 @@ LABELS: dict[str, str] = {
     "journal_ref_merged": "{ref} (zusammengeführt in «{target}»)",
     # A corrected manual line: newest wording, and the paper says it was corrected.
     "journal_corrected": "{text} (korrigiert {time}; ursprünglich: «{original}»)",
+    # A Pendenz (block 27): its due time after the line; ticked off by a row of its own.
+    "journal_due": "{text} (fällig {time})",
+    "journal_done": "Erledigt: {text}",
     # Resource overviews (field test 07.09.): who/what was where, first to
     # last, without opening every incident block. One row per assignment.
     "vehicle_overview_title": "Fahrzeug-Übersicht",

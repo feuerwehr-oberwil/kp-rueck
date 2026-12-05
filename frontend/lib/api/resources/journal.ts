@@ -6,6 +6,7 @@
  */
 
 import { request as httpRequest } from '../http'
+import type { In } from '../wire'
 import type {
   ApiJournalEntry,
   ApiJournalPage,
@@ -20,11 +21,9 @@ export class JournalApi {
     return httpRequest<ApiJournalPage>(`/api/events/${eventId}/journal?since_seq=${sinceSeq}`)
   }
 
-  /** A manual Verlauf line. `clientId` makes a retry after a lost answer harmless. */
-  async appendJournal(
-    eventId: string,
-    body: { client_id: string; text: string; incident_id?: string | null },
-  ): Promise<ApiJournalEntry> {
+  /** A manual Verlauf line. `clientId` makes a retry after a lost answer harmless; `due_at`
+   *  makes it a Pendenz. */
+  async appendJournal(eventId: string, body: In<'JournalEntryCreate'>): Promise<ApiJournalEntry> {
     return httpRequest<ApiJournalEntry>(`/api/events/${eventId}/journal`, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -40,6 +39,14 @@ export class JournalApi {
     return httpRequest<ApiJournalEntry>(`/api/events/${eventId}/journal/${entryId}/corrections`, {
       method: 'POST',
       body: JSON.stringify(body),
+    })
+  }
+
+  /** «Erledigt» on a Pendenz – a new row; a second tick answers with the first one's row. */
+  async tickOffPendenz(eventId: string, entryId: string, clientId: string): Promise<ApiJournalEntry> {
+    return httpRequest<ApiJournalEntry>(`/api/events/${eventId}/journal/${entryId}/done`, {
+      method: 'POST',
+      body: JSON.stringify({ client_id: clientId } satisfies In<'JournalDoneCreate'>),
     })
   }
 

@@ -11,10 +11,21 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Kbd } from '@/components/ui/kbd'
 import { LoadingStatus } from '@/components/ui/shell-loader'
 import { TrainingBadge } from '@/components/training-mode-chrome'
-import { useEvent } from '@/lib/contexts/event-context'
+import { apiEventToEvent, useEvent } from '@/lib/contexts/event-context'
+import { apiClient } from '@/lib/api-client'
+import { toast } from 'sonner'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { recentOpenEvents } from '@/lib/recent-events'
 import type { Event } from '@/lib/types/incidents'
+import { useAuth } from '@/lib/contexts/auth-context'
+import { useWeather } from '@/lib/hooks/use-weather'
+import { usePersistedState } from '@/lib/hooks/use-persisted-state'
+import { declineWarning, isDeclinedWarningList, warningToOffer, type DeclinedWarning } from '@/lib/warning-offer'
+import { WarningOfferCard } from './warning-offer-card'
+
+/** The warnings this device answered «Nicht jetzt» to (`lib/warning-offer.ts`). */
+const DECLINED_WARNINGS_KEY = 'kp-start-declinedWarnings'
+const NO_DECLINED: DeclinedWarning[] = []
 
 /**
  * The board's start screen when no Ereignis is chosen (fresh browser, after a logout).
@@ -26,6 +37,10 @@ import type { Event } from '@/lib/types/incidents'
  * On a phone there is no «Neues Ereignis» (owner, 14.11.2026: the phone only switches the
  * Ereignis – it is opened on the desk), so the fallback card's main action is «Ereignisse
  * anzeigen» and its line says where a new one is opened.
+ *
+ * With no Ereignis open and a MeteoSchweiz warning of level 3 or higher in force, an editor's
+ * desk gets the offer instead of the fallback card (`WarningOfferCard`, block 32 C); «Nicht
+ * jetzt» brings the fallback card back for that warning.
  */
 export function EventSelectionEmptyState() {
   const t = useTranslations('events')
@@ -34,11 +49,19 @@ export function EventSelectionEmptyState() {
   const now = useNow({ updateInterval: 60_000 })
   const tDuration = useTranslations('common.duration')
   const router = useRouter()
-  const { events, isLoading, setSelectedEvent } = useEvent()
+  const { events, isLoading, error, setSelectedEvent, createEvent, refreshEvents } = useEvent()
   const canCreate = !useIsMobile()
+  const { isEditor } = useAuth()
 
   const recent = useMemo(() => recentOpenEvents(events, now), [events, now])
   const first = recent[0]
+
+  // The storm-warning offer: only where the fallback card would stand, for an editor at a desk –
+  // and only on a list that was read: a failed read is no proof that nothing is open.
+  const offerPossible = canCreate && isEditor && !isLoading && !error && !first
+  const { weather, now: weatherNow } = useWeather({ active: offerPossible })
+  const [declined, setDeclined] = usePersistedState(DECLINED_WARNINGS_KEY, NO_DECLINED, isDeclinedWarningList)
+  const offer = offerPossible ? warningToOffer(weather, weatherNow, declined) : null
 
   const open = (event: Event) => {
     setSelectedEvent(event)
@@ -79,6 +102,28 @@ export function EventSelectionEmptyState() {
       <StationSetupStrip className="w-full max-w-2xl" />
       {isLoading && events.length === 0 ? (
         <LoadingStatus size="surface" className="text-sm">{t('emptyState.loading')}</LoadingStatus>
+      ) : offer ? (
+        <WarningOfferCard
+          warning={offer}
+          now={weatherNow}
+          onPrepare={async (name) => {
+            // The list is from when this card came up; another desk may have opened one since.
+            // Then that one opens – one storm, one Ereignis.
+            const fresh = recentOpenEvents((await apiClient.getEvents(true)).events.map(apiEventToEvent), new Date())
+            if (fresh[0]) {
+              toast.info(t('emptyState.offer.alreadyOpen', { name: fresh[0].name }))
+              void refreshEvents()
+              open(fresh[0])
+              return
+            }
+            // Opened like «Neues Ereignis» does: real, Divera alarms attached. The board then
+            // opens the new Ereignis's Setup-Checkliste by itself, the Standby-Nachricht first.
+            open(await createEvent(name, false, true))
+          }}
+          onDecline={() => setDeclined((list) => declineWarning(list, offer, weatherNow))}
+          onCreateByHand={() => router.push('/events?action=create')}
+          onShowEvents={() => router.push('/events')}
+        />
       ) : first ? (
         <Card className="w-full max-w-2xl animate-fade-in-up" data-testid="event-start-recent">
           <CardContent className="space-y-5 p-6 md:p-10">

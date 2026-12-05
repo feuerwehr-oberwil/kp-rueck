@@ -33,7 +33,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
-import { EventRestliste } from '@/components/events/event-restliste'
+import { EventRestliste, restlisteRef } from '@/components/events/event-restliste'
 import { EventFiguresPanel } from '@/components/event-figures'
 import { TrainingBadge } from '@/components/training-mode-chrome'
 import { PageNavigation } from '@/components/page-navigation'
@@ -184,6 +184,11 @@ export default function EventsPage() {
     archiveCheck.state !== 'loading' && archiveCheck.eventId === targetEvent?.id ? archiveCheck.state : 'loading'
   const archiveRestliste =
     archiveCheck.state === 'done' && archiveCheckState === 'done' ? archiveCheck.restliste : null
+  const archiveOpenIncidents = archiveRestliste?.open_incidents.length ?? 0
+  // Enter archives only an Ereignis the check found without open Einsätze. With open ones the
+  // focus is on «Abbrechen» and the confirm is drawn as quiet as it. It also starts on
+  // «Abbrechen» while the check loads and stays there when it failed: what is open is not known.
+  const archiveOnEnter = archiveRestliste !== null && archiveOpenIncidents === 0
 
   useEffect(() => {
     if (!showArchiveDialog || !targetEvent) return
@@ -291,6 +296,22 @@ export default function EventsPage() {
     setSelectedEvent(event)
     router.push(`/?highlight=${encodeURIComponent(incidentId)}`)
   }
+
+  // The archive dialog's check-out tick, with what «Wiederherstellen» leaves as it is.
+  const archiveCheckoutTick = (
+    <label className="flex items-start gap-2.5 rounded-lg bg-muted/40 p-3 text-sm">
+      <input
+        type="checkbox"
+        className="mt-0.5 accent-sel"
+        checked={archiveCheckout}
+        onChange={(e) => setArchiveCheckout(e.target.checked)}
+      />
+      <span>
+        {t('archiveDialog.autoCheckout')}
+        <span className="mt-0.5 block text-xs text-muted-foreground">{t('archiveDialog.checkoutStays')}</span>
+      </span>
+    </label>
+  )
 
   // ConfirmDialog onConfirm: it shows the busy state and closes on success; a rethrow
   // keeps the question open after the toast.
@@ -508,7 +529,7 @@ export default function EventsPage() {
       <div className="flex h-full flex-col bg-background text-foreground">
         {/* Header */}
         <PhoneEventHead className="bg-header" />
-        <header className="flex items-center justify-between border-b border-border/50 bg-header px-4 md:px-6 py-2 min-h-14">
+        <header className="flex items-center justify-between border-b border-border/50 bg-header px-4 md:px-6 md:demo:pl-16 py-2 min-h-14">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
           </div>
@@ -793,6 +814,8 @@ export default function EventsPage() {
         title={t('archiveDialog.title')}
         description={t('archiveDialog.question', { name: targetEvent?.name ?? '' })}
         cancelText={t('archiveDialog.cancel')}
+        initialFocus={archiveOnEnter ? 'confirm' : 'cancel'}
+        variant={archiveOpenIncidents > 0 ? 'outline' : 'default'}
         confirmDisabled={archiveCheckState === 'loading' ? 'waiting' : false}
         confirmText={
           archiveCheckState === 'failed'
@@ -827,15 +850,7 @@ export default function EventsPage() {
                   {t('archiveDialog.retryCheck')}
                 </button>
               </div>
-              <label className="flex items-start gap-2.5 rounded-lg bg-muted/40 p-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 accent-sel"
-                  checked={archiveCheckout}
-                  onChange={(e) => setArchiveCheckout(e.target.checked)}
-                />
-                <span>{t('archiveDialog.autoCheckout')}</span>
-              </label>
+              {archiveCheckoutTick}
             </>
           )}
           {(() => {
@@ -852,7 +867,7 @@ export default function EventsPage() {
               rows.push({
                 key: 'incidents',
                 label: t('archiveDialog.openIncidents', { count: openIncidents.length }),
-                detail: summarize(openIncidents.map((i) => i.title)),
+                detail: summarize(openIncidents.map((i) => restlisteRef(i, i.title))),
                 action: {
                   label: t('archiveDialog.showOnBoard'),
                   onClick: () => {
@@ -868,7 +883,7 @@ export default function EventsPage() {
               rows.push({
                 key: 'pickups',
                 label: t('archiveDialog.openPickups', { count: openPickups.length }),
-                detail: summarize(openPickups.map((i) => i.title)),
+                detail: summarize(openPickups.map((i) => restlisteRef(i, i.title))),
               })
             }
             if (materialOnSite.length > 0) {
@@ -908,17 +923,7 @@ export default function EventsPage() {
                     </div>
                   ))}
                 </div>
-                {attendees > 0 && (
-                  <label className="flex items-start gap-2.5 rounded-lg bg-muted/40 p-3 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 accent-sel"
-                      checked={archiveCheckout}
-                      onChange={(e) => setArchiveCheckout(e.target.checked)}
-                    />
-                    <span>{t('archiveDialog.autoCheckout')}</span>
-                  </label>
-                )}
+                {attendees > 0 && archiveCheckoutTick}
               </>
             )
           })()}

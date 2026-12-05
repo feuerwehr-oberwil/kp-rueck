@@ -184,6 +184,10 @@ PRINTER_PORT = IntSetting("printer.port", 9100, minimum=1, maximum=65535)  # ESC
 PRINTER_AUTO_ANFAHRT = BoolSetting("printer.auto_anfahrt", True)
 
 FUNKRUFNAME = TextSetting("funkrufname", "Omega")  # radio callsign for Funkdurchsage («Omega», «Gamma»)
+# Predefined Einsatzabschnitte, comma-separated («Oberwil, Biel-Benken, Therwil»): what the
+# Einsatz detail's Abschnitt field offers first. Read by the frontend only (lib/abschnitt.ts);
+# the board's filter lists only the Abschnitte Einsätze carry. Empty = none predefined.
+ABSCHNITTE = TextSetting("abschnitte")
 # Kommandant's name, pre-printed next to the «Kommandant» signature line on the
 # Einsatzrapport (same idea as KP-Front's setting). Empty = just the label.
 KOMMANDANT_NAME = TextSetting("kommandant_name")
@@ -206,6 +210,9 @@ INCIDENT_TIME_DISPLAY = TextSetting("incident_time_display", "column")  # start 
 FIRESTATION_NAME = TextSetting("firestation_name")
 FIRESTATION_LATITUDE = CoordinateSetting("firestation_latitude")
 FIRESTATION_LONGITUDE = CoordinateSetting("firestation_longitude")
+# The one BAFU river gauge the Wetter panel shows (block 35 B): the station number from
+# hydrodaten.admin.ch, e.g. «2106» (Birs, Münchenstein). Empty = no gauge, nothing is fetched.
+WEATHER_GAUGE_STATION = TextSetting("weather_gauge_station")
 # Station logo for printed exports (base64 PNG). Written and read through
 # /api/settings/branding/logo only – see BLOB_SETTING_KEYS below for why it is a known key
 # that the generic settings endpoints refuse to touch.

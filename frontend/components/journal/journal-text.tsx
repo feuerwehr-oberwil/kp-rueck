@@ -15,7 +15,7 @@ import type { ApiJournalEntry } from "@/lib/api-client"
 import { isIncidentStatus } from "@/lib/types/incidents"
 
 /** What a row needs to be said: the Chronik hands over just these. */
-export type JournalFact = Pick<ApiJournalEntry, "kind" | "data"> & Partial<Pick<ApiJournalEntry, "author_name">>
+export type JournalFact = Pick<ApiJournalEntry, "kind" | "data"> & Partial<Pick<ApiJournalEntry, "author_name" | "resolves_id">>
 
 /** Field facts the drawer has words for (`data.type`); anything else shows its text. */
 const FIELD_TYPES = new Set([
@@ -70,6 +70,8 @@ export function JournalText({ entry, text }: { entry: JournalFact; text: string 
       const action = str("action")
       if (action === "deleted") return <span>{t("deleted")}</span>
       if (action === "restored") return <span>{t("restored")}</span>
+      if (action === "kp_front_handoff")
+        return <span>{t(data.kept_earlier === true ? "kpFrontHandoffKept" : "kpFrontHandoff")}</span>
       // The merged card's work moving over (owner decision 10.10.2026): what, from where.
       if (action === "items_moved" || action === "items_returned") {
         const other = str("other_title") || t("unknown")
@@ -132,6 +134,15 @@ export function JournalText({ entry, text }: { entry: JournalFact; text: string 
         </span>
       )
     case "manual":
+      // A Pendenz ticked off (block 27): a row of its own that repeats the Pendenz's wording.
+      if (entry.resolves_id) {
+        return (
+          <span>
+            <span className="font-medium text-success">✓ {t("done")}</span> {text}
+          </span>
+        )
+      }
+      return <span>{text}</span>
     default: // a kind this build does not know yet still shows its text
       return <span>{text}</span>
   }

@@ -141,6 +141,7 @@ const emptyForm = () => ({
     amWarten: false,
     amWartenNote: "",
     zuFuss: false,
+    abschnitt: null,
     statusChangedAt: null as Date | null,
     hasCompletedReko: false,
     rekoArrivedAt: null as Date | null,

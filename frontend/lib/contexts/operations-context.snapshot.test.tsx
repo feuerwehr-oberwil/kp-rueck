@@ -54,7 +54,7 @@ vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {
 
 const api = vi.hoisted(() => ({
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllSettings: vi.fn(),
   getVehicles: vi.fn(),
   getEventRestliste: vi.fn(),
@@ -103,6 +103,7 @@ const FULL: ApiIncident = {
   am_warten: true,
   am_warten_note: "wartet auf Pumpe",
   zu_fuss: true,
+  abschnitt: "Nord",
   created_at: "2026-09-23T08:00:00Z",
   updated_at: "2026-09-23T08:30:00Z",
   created_by: null,
@@ -124,6 +125,7 @@ const FULL: ApiIncident = {
   pickup_note: "4 Personen",
   pickup_requested_at: "2026-09-23T08:45:00Z",
   pickup_requested_by: "p-crew",
+  kp_front_handoff_at: null,
   leader_name: "Leader of record",
   effective_leader_id: "p-record",
   source_ref: null,
@@ -289,7 +291,7 @@ const RESTLISTE = {
 
 beforeEach(() => {
   api.getSyncVersion.mockReset().mockResolvedValue({ version: "v1" })
-  api.getIncidentsWithTotal.mockReset().mockResolvedValue({ incidents: [FULL, BARE], total: 7 })
+  api.getBoardIncidents.mockReset().mockResolvedValue([FULL, BARE])
   api.getAllSettings.mockReset().mockResolvedValue({ home_city: "Oberwil" })
   api.getVehicles.mockReset().mockResolvedValue(VEHICLES)
   api.getEventRestliste.mockReset().mockResolvedValue(RESTLISTE)
@@ -338,6 +340,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       amWarten: true,
       amWartenNote: "wartet auf Pumpe",
       zuFuss: true,
+      abschnitt: "Nord",
       groupId: "grp-1",
       groupPosition: 2,
       // No Auftrag in this snapshot: the route the incident names is not loaded.
@@ -357,6 +360,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       pickupNote: "4 Personen",
       pickupRequestedAt: new Date("2026-09-23T08:45:00Z"),
       pickupRequestedBy: "p-crew",
+      kpFrontHandoffAt: null,
       possibleDuplicateOf: null,
       fieldRequests: [],
       hasSchadenplatzRapport: true,
@@ -406,6 +410,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       amWarten: false,
       amWartenNote: "",
       zuFuss: false,
+      abschnitt: null,
       groupId: null,
       groupPosition: 0,
       auftragResources: null,
@@ -424,6 +429,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       pickupNote: "",
       pickupRequestedAt: null,
       pickupRequestedBy: null,
+      kpFrontHandoffAt: null,
       possibleDuplicateOf: null,
       fieldRequests: [],
       hasSchadenplatzRapport: false,
@@ -490,7 +496,6 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       ]),
     )
     expect(board.outOfServiceVehicleIds).toEqual(new Set(["v-dlk"]))
-    expect(board.incidentTotal).toBe(7)
     expect(board.homeCity).toBe("Oberwil")
     expect(board.settings).toEqual({ home_city: "Oberwil" })
     expect(board.vehicles).toBe(VEHICLES)

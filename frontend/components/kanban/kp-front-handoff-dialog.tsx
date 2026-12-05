@@ -1,0 +1,180 @@
+'use client'
+
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslations } from 'next-intl'
+import { Forward } from 'lucide-react'
+import { toast } from 'sonner'
+import { apiClient } from '@/lib/api-client'
+import type { ApiKpFrontHandoffResponse } from '@/lib/api/types'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { FormMessage } from '@/components/ui/form-message'
+import { useFieldSave } from '@/components/kanban/field-save-status'
+import { useEvent } from '@/lib/contexts/event-context'
+import { useOperations, type Operation } from '@/lib/contexts/operations-context'
+import { useIntlLocale } from '@/lib/date-locale'
+import { formatDateTime, formatTime } from '@/lib/format-time'
+import { useKpFrontHandoff } from '@/lib/hooks/use-integrations'
+import { incidentSubject } from '@/lib/incident-types'
+import { queryKeys } from '@/lib/query/keys'
+import { useReader } from '@/lib/query/reader'
+
+/**
+ * Whether the detail offers «An KP Front übergeben», and why it cannot send right now.
+ *
+ * `shown`: an editor, on a deployment where the hand-over is configured – or the demo, which
+ * shows it switched off. `offReason`: the sentence the confirm puts above a disabled «An KP
+ * Front senden» – the demo, an Übung, a deployment role that refuses it, or a card KP Front
+ * already has. `null` = it sends.
+ */
+export function useKpFrontHandoffOffer(operation: Operation, canEdit: boolean): { shown: boolean; offReason: string | null } {
+  const t = useTranslations('kanban.kpFront')
+  const locale = useIntlLocale()
+  const capability = useKpFrontHandoff()
+  const { selectedEvent } = useEvent()
+  const state = capability?.state
+  const shown = canEdit && (state === 'ready' || state === 'demo' || state === 'blocked')
+  const offReason = operation.kpFrontHandoffAt
+    ? t('done', { time: formatTime(operation.kpFrontHandoffAt, locale) })
+    : state === 'demo'
+      ? t('offDemo')
+      : state === 'blocked'
+        ? t('offBlocked')
+        : selectedEvent?.training_flag
+          ? t('offTraining')
+          : null
+  return { shown, offReason }
+}
+
+/**
+ * The confirm of «An KP Front übergeben» (owner pick 33 A, 04.12.2026): what KP Front gets and
+ * what stays here. The list is the server's preview – the alarm itself, as it would go now, in
+ * full – and the send carries the preview's fingerprint back: an Einsatz changed since (another
+ * operator typed into the Meldung) is refused with `kp_front_changed`, and the list reads again
+ * for a second look. What the operator reads is what goes.
+ *
+ * «An KP Front senden» waits for KP Front's answer; a refusal is said under the list and the
+ * question stays open for a second try (KP Front makes one Einsatz per reference, so a retry is
+ * safe). After a refusal the list is read anew before the send is offered again. When KP Front
+ * had the Einsatz already (the answer to an earlier send was lost), it keeps THAT version – a
+ * toast says so after the confirm closed. So does a card another desk handed over while this
+ * confirm was open: nothing went, and the toast says when the earlier send was. Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
+ * list still shows and the send is disabled, with the reason in words. While a Meldung edit of
+ * this tab is on its way the send waits and the list reads again once it landed; a Meldung that
+ * did not reach the server blocks it («Synchronisiert», lib/field-save.ts).
+ */
+export function KpFrontHandoffDialog({
+  operation,
+  offReason,
+  open,
+  onOpenChange,
+}: {
+  operation: Operation
+  offReason: string | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const t = useTranslations('kanban.kpFront')
+  const locale = useIntlLocale()
+  const reader = useReader()
+  const queryClient = useQueryClient()
+  const { refreshOperations } = useOperations()
+  const [error, setError] = useState<string | null>(null)
+  const meldung = useFieldSave(operation.id, 'notes', operation.notes)
+  const meldungSaving = meldung.entry?.status === 'pending' || meldung.entry?.status === 'saving'
+  // Off while a Meldung save is on its way: switched on again once it landed, the list reads
+  // the stored Meldung anew (a stale entry refetches when its query is enabled again).
+  const preview = useQuery({
+    queryKey: queryKeys.kpFrontPreview.of(reader, operation.id),
+    queryFn: () => apiClient.getKpFrontPreview(operation.id),
+    enabled: open && !meldungSaving,
+  })
+  const shown = preview.data
+  const blockedBy = offReason ?? (meldung.failed ? t('meldungUnsaved') : null)
+
+  const send = async () => {
+    if (!shown) return
+    setError(null)
+    let answer: ApiKpFrontHandoffResponse
+    try {
+      answer = await apiClient.handOverToKpFront(operation.id, shown.fingerprint)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      // Drop the list that was refused and read it anew – `kp_front_changed` shows the new
+      // version; until it is in, nothing can be sent with the old fingerprint.
+      void queryClient.resetQueries({ predicate: queryKeys.kpFrontPreview.byId(operation.id) })
+      throw e
+    }
+    if (answer.created === false) toast.warning(t('alreadyThere'))
+    // Marked before this send (another desk was quicker): this version did not go.
+    if (answer.created === null) {
+      const at = answer.incident.kp_front_handoff_at
+      toast.warning(at ? t('alreadySent', { time: formatTime(at, locale) }) : t('alreadySentUntimed'))
+    }
+    // The broadcast marks every board; this one does not wait for it.
+    void refreshOperations()
+  }
+
+  const rows: Array<[label: string, value: string, extra?: string]> = []
+  if (shown) {
+    const { alarm } = shown
+    const place = alarm.address ?? ''
+    // An alarm's keyword line goes as KP Front's title; on a card made here it is the place.
+    if (alarm.title !== place) rows.push([t('titleRow'), alarm.title])
+    rows.push(
+      // The pair itself: two pins at the same address differ only here.
+      [t('place'), place || '–', alarm.lat != null && alarm.lng != null ? `· ${alarm.lat.toFixed(5)}, ${alarm.lng.toFixed(5)}` : undefined],
+      // With the reference back under it («Übergeben von KP Rück · Einsatz 14»).
+      [t('meldung'), alarm.text],
+      // KP Front's own words: its German label, its two priorities.
+      [t('type'), alarm.type],
+      [t('priority'), alarm.priority === 'HIGH' ? t('priorityHigh') : t('priorityLow')],
+      [t('received'), alarm.started_at ? formatDateTime(alarm.started_at, locale) : '–'],
+    )
+  }
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setError(null)
+        onOpenChange(next)
+      }}
+      icon={<Forward className="size-5 text-muted-foreground" aria-hidden />}
+      title={t('title')}
+      subject={incidentSubject(operation)}
+      description={t('description')}
+      confirmText={t('confirm')}
+      confirmIcon={<Forward aria-hidden />}
+      // A list that could not be read again (`isError`, even with an older one cached) offers
+      // no send: the older one's fingerprint would only be refused.
+      confirmDisabled={
+        blockedBy !== null || (meldungSaving || preview.isFetching ? 'waiting' : !shown || preview.isError)
+      }
+      onConfirm={send}
+    >
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg bg-muted/60 px-3 py-2.5 text-sm">
+        {rows.map(([label, value, extra]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 max-h-40 overflow-y-auto whitespace-pre-line break-words">
+              {value}
+              {extra && <span className="text-muted-foreground"> {extra}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm text-muted-foreground">{t('staysHere')}</p>
+      <FormMessage tone="advice">{blockedBy}</FormMessage>
+      <FormMessage>{error}</FormMessage>
+      {preview.isError && !preview.isFetching && (
+        <FormMessage>
+          {preview.error.message}{' '}
+          <button type="button" className="font-medium underline underline-offset-2" onClick={() => void preview.refetch()}>
+            {t('reloadList')}
+          </button>
+        </FormMessage>
+      )}
+    </ConfirmDialog>
+  )
+}

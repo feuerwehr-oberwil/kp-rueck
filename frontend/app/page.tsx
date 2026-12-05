@@ -27,7 +27,7 @@ import { ProtectedRoute } from "@/components/protected-route"
 import { useBootGate } from "@/lib/boot-cover"
 import { TrainingBand } from "@/components/training-mode-chrome"
 import { toast } from "sonner"
-import { useOperations } from "@/lib/contexts/operations-context"
+import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useReleaseUndo } from "@/lib/hooks/use-release-undo"
 import { selectFiledRapports, selectOpenRapports } from "@/components/kanban/rapport-backlog-sheet"
@@ -74,6 +74,8 @@ import { SlideRail } from "@/components/ui/slide-rail"
 import { useResizableWidth } from "@/lib/hooks/use-resizable-width"
 import { BoardFooter } from "@/components/board/board-footer"
 import { BoardHeader } from "@/components/board/board-header"
+import { useAbschnittFilter } from "@/components/board/abschnitt-filter"
+import { abschnittCounts, matchesAbschnitt } from "@/lib/abschnitt"
 import { BoardDialogs } from "@/components/board/board-dialogs"
 import { useBoardDialogActions } from "@/components/board/use-board-dialog-actions"
 import { useBoardDispatch } from "@/components/board/use-board-dispatch"
@@ -231,7 +233,18 @@ export default function FireStationDashboard() {
   // the next machine — same hook, same reasoning as both wall boards.
   const collapsedColumns = useCollapsedSections(BOARD_COLUMN_COLLAPSE_KEY, DEFAULT_COLLAPSED_COLUMN_IDS)
 
-  const selection = useBoardSelection({ layout, expandColumn: collapsedColumns.expand })
+  // The Abschnitt filter (block 34 A, beside the board search): shown while any Einsatz of the
+  // Ereignis carries an Abschnitt, counted over all of them. Its choice narrows the desktop
+  // columns and the edge chips that count them – after the search, like a second filter. A jump to a card
+  // it hides (a notification, ⌘K, the sidebar) shows all again (`revealCard`).
+  const abschnitte = useMemo(() => abschnittCounts(operations), [operations])
+  const abschnitt = useAbschnittFilter(selectedEvent?.id ?? null, abschnitte)
+  const { filter: abschnittFilter, setFilter: setAbschnittFilter } = abschnitt
+  const revealCard = useCallback((op: Operation) => {
+    if (!matchesAbschnitt(op, abschnittFilter)) setAbschnittFilter(null)
+  }, [abschnittFilter, setAbschnittFilter])
+
+  const selection = useBoardSelection({ layout, expandColumn: collapsedColumns.expand, revealCard })
   const {
     selectedOperationId,
     setSelectedOperationId,
@@ -395,6 +408,17 @@ export default function FireStationDashboard() {
     [operations, searchQuery, materials, groupNames],
   )
 
+  const showAllCards = useCallback(() => {
+    setSearchQuery('')
+    setAbschnittFilter(null)
+  }, [setSearchQuery, setAbschnittFilter])
+  const boardOperations = useMemo(
+    () => abschnitt.filter === null
+      ? filteredOperations
+      : filteredOperations.filter((op) => matchesAbschnitt(op, abschnitt.filter)),
+    [filteredOperations, abschnitt.filter],
+  )
+
   /**
    * The event's normal case: the Einsatzart that a clear majority of the
    * board's incidents share. Cards suppress their type row when it matches —
@@ -422,8 +446,8 @@ export default function FireStationDashboard() {
   const resourceBindings = useResourceBindings({
     selection,
     sheets,
-    filteredOperations,
-    setSearchQuery,
+    boardOperations,
+    showAllCards,
     setBindingsPopover,
   })
   const { collectPersonPlaces, followBinding, followPersonNow, handlePersonClick } = resourceBindings
@@ -437,6 +461,7 @@ export default function FireStationDashboard() {
   const dispatchRef = useBoardDispatch({
     drops,
     holdStatusMove: statusWorkflow.holdStatusMove,
+    isMoveQuestionOpen: statusWorkflow.isMoveQuestionOpen,
     resourceBindings,
     layout,
     sheets,
@@ -549,14 +574,18 @@ export default function FireStationDashboard() {
         {/* Übung: the same warning strip the wall display, the Karte and the
             Übungs-Steuerung carry, at the top edge of the WINDOW. Chrome, not
             content — it is fixed and out of flow, so it stays put while the board
-            scrolls, lies over the Benachrichtigungen sidebar instead of pushing
+            scrolls, lies over the bell's «Meldungen» rail instead of pushing
             the board 3px below it, and never competes with a card's priority
             colour. */}
         {selectedEvent?.training_flag && <TrainingBand />}
         <BoardHeader
           isMobile={isMobile}
           boardEdge={boardEdge}
-          filteredOperations={filteredOperations}
+          filteredOperations={boardOperations}
+          abschnitte={abschnitte}
+          abschnittTotal={operations.length}
+          abschnittFilter={abschnitt.filter}
+          onAbschnittFilter={abschnitt.setFilter}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           selectedOperationId={selectedOperationId}
@@ -669,7 +698,7 @@ export default function FireStationDashboard() {
             ) : (
               <div className="flex h-full gap-3 animate-in fade-in duration-300">
                 {columns.map((column) => {
-                  const columnOps = filteredOperations.filter((op) => column.id === op.status)
+                  const columnOps = boardOperations.filter((op) => column.id === op.status)
                   return (
                     <DroppableColumn
                       key={column.id}
@@ -710,7 +739,7 @@ export default function FireStationDashboard() {
                       onSort={isEditor ? handleColumnSort : undefined}
                       isCollapsed={collapsedColumns.isCollapsed(column.id)}
                       onToggleCollapsed={collapsedColumns.toggle}
-                      searchActive={searchQuery.trim() !== ""}
+                      searchActive={searchQuery.trim() !== "" || abschnitt.filter !== null}
                     />
                   )
                 })}

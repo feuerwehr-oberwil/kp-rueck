@@ -18,6 +18,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from ..demo_activity import visitor_seen
 from ..environment import ROLE_STANDBY, deployment_role
 from ..models import Event
 from ..standby_sync import HOSTED, LINK_REVOKE_STEP, STANDBY
@@ -59,8 +60,11 @@ async def event_of(db: AsyncSession, kind: LinkKind, token: str, *, lock: bool =
         )
         # `read=True` + `key_share=True` is FOR KEY SHARE; `key_share` alone is FOR NO KEY UPDATE.
         query = query.with_for_update(read=True, key_share=True)
-    current = await db.scalar(query)
-    return claims.event_id if current == claims.generation else None
+    if await db.scalar(query) != claims.generation:
+        return None
+    # The public demo: a request through a link is its visitor being here (app/demo_activity.py).
+    visitor_seen(claims.event_id)
+    return claims.event_id
 
 
 def _lock_key(kind: LinkKind, event_id: UUID) -> str:

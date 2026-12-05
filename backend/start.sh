@@ -150,14 +150,39 @@ snapshot_before_migrate
 echo "Running database migrations..."
 uv run alembic upgrade head
 
-# Seed the database (will skip if already seeded)
-echo "Seeding database..."
-uv run python -m app.seeds
+# The public demo seeds itself: the app's boot reset (app/background/demo_reset.py) truncates
+# every table and seeds anew before the first request is answered. A seed here would be done
+# twice on every wake. It would also defeat the reset's guard: the demo seeder marks the
+# database it runs on as disposable, and the reset truncates a marked database – a station's
+# too, if DEMO_MODE is set there by mistake. The viewer account would be wiped again, and on
+# an empty demo database it would make the reset refuse (it finds a user and no marker).
+#
+# The app says whether this is the demo. It reads DEMO_MODE in any spelling and from a .env
+# file, so a second reading in this script could differ from it. The answer is the exit
+# status: 10 the demo, 20 a station – two numbers no failure produces. Anything else (settings
+# the app refuses, a process that was killed) stops the boot: on a guess, the seed below could
+# run on a demo and mark its database as disposable.
+mode=0
+uv run python -c 'from app.config import settings; raise SystemExit(10 if settings.demo_mode else 20)' || mode=$?
+case "$mode" in
+    10)
+        echo "Demo: the boot reset seeds the data - no seed and no service accounts here"
+        ;;
+    20)
+        # Seed the database (will skip if already seeded)
+        echo "Seeding database..."
+        uv run python -m app.seeds
 
-# Ensure shared accounts exist even on an already-seeded DB (no-op unless the
-# corresponding env vars are set). Creates/rotates the read-only viewer login.
-echo "Ensuring service accounts..."
-uv run python -m app.ensure_accounts
+        # Ensure shared accounts exist even on an already-seeded DB (no-op unless the
+        # corresponding env vars are set). Creates/rotates the read-only viewer login.
+        echo "Ensuring service accounts..."
+        uv run python -m app.ensure_accounts
+        ;;
+    *)
+        echo "ERROR: the app did not say whether this is the demo (exit status $mode). Not started." >&2
+        exit 1
+        ;;
+esac
 
 # Start the application
 echo "Starting Uvicorn server on 0.0.0.0:${PORT:-8000}..."

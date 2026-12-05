@@ -6,34 +6,50 @@
  * both apps (XAPP-03); the per-Einsatz history in the detail is the «Chronik».
  *
  * KP Front's Verlauf, simpler: one list, newest first, four filters, one line to write in.
- * No playback, no voice, no replay. The log itself is the server's (`journal_entries`):
- * the board writes its own rows as things happen, the operator adds what belongs to no
- * card. Append-only — a wrong line is corrected by a new one, and the line then says
- * «korrigiert» with the old wording one tap away, as on paper.
+ * No voice, no replay. The log itself is the server's (`journal_entries`): the board writes
+ * its own rows as things happen, the operator adds what belongs to no card. Append-only — a
+ * wrong line is corrected by a new one, and the line then says «korrigiert» with the old
+ * wording one tap away, as on paper.
+ *
+ * Pendenzen (block 27): the clock key in the entry line gives a line a due time. Open ones
+ * stand in a block on top of the list with «Erledigt» until somebody ticks them – a tick is a
+ * new row, «✓ Erledigt: …»; the bell warns when one is due. On the desk, «Zeitachse» (block 36)
+ * turns the list into one bar per Einsatz, drawn from its status rows (`journal-timeline.tsx`).
  */
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { useTranslations } from "next-intl"
-import { Filter, Hash, Link2, Pencil, SendHorizontal, Undo2, X } from "lucide-react"
+import { AlarmClock, Check, ChartNoAxesGantt, Filter, Hash, Link2, List, Pencil, SendHorizontal, Undo2, X } from "lucide-react"
+import { toast } from "sonner"
 
 import { detailTargetForJournalEntry, type DetailTarget } from "@/lib/detail-target"
 import { apiClient, type ApiJournalCategory, type ApiJournalEntry } from "@/lib/api-client"
 import type { Operation } from "@/lib/contexts/operations-context"
 import {
   JOURNAL_CATEGORIES,
+  dueFrom,
   filterJournal,
   foldJournal,
+  formatClock,
+  formatDay,
   formatJournalTime,
   incidentQuery,
+  isLaterDay,
   journalCounts,
   mergedInto,
   newClientId,
+  openPendenzen,
   stripIncidentQuery,
   suggestIncidents,
+  ticksByPendenz,
   type IncidentChoice,
   type JournalLine,
+  type OpenPendenz,
 } from "@/lib/journal"
+import { formatDuration, formatDurationLong } from "@/lib/duration"
+import { useCurrentTime } from "@/lib/hooks/use-current-time"
+import { JournalTimeline } from "@/components/journal/journal-timeline"
 import { restoreDeletedIncident } from "@/lib/restore-incident"
 import { JournalText } from "@/components/journal/journal-text"
 import { useJournal } from "@/lib/hooks/use-journal"
@@ -101,8 +117,24 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
   const canWrite = isEditor || canAddNew
   const { entries, isLoading, failed, reload, accept } = useJournal(eventId, open)
   const [ticked, setTicked] = useState<Set<ApiJournalCategory>>(new Set())
+  // «Zeitachse» is a desk view: on a phone the list stays.
+  const [view, setView] = useState<"list" | "timeline">("list")
+  const timeline = view === "timeline" && !isMobile
+  // «seit 11' offen», «in 34'» and the running bars move on while the drawer stands open.
+  const now = useCurrentTime(30_000).currentTime?.getTime() ?? null
 
   const lines = useMemo(() => foldJournal(entries), [entries])
+  const ticks = useMemo(() => ticksByPendenz(entries), [entries])
+  const pendenzen = useMemo(() => openPendenzen(lines, ticks), [lines, ticks])
+  const tickOff = async (line: JournalLine) => {
+    if (!eventId) return
+    try {
+      accept(await apiClient.tickOffPendenz(eventId, line.entry.id, newClientId()))
+    } catch (e) {
+      console.error("pendenz tick failed", e)
+      toast.error(t("pendenzen.doneFailed"))
+    }
+  }
   // A card can have several delete/restore cycles. Only its latest lifecycle
   // row offers recovery, even when a historical audit row was backfilled on boot.
   const recoverable = useMemo(() => {
@@ -132,6 +164,8 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
   const showAll = () => setTicked(new Set())
 
   const labels = useMemo(() => new Map(operations.map((op) => [op.id, operationLabel(op)])), [operations])
+  const priorities = useMemo(() => new Map(operations.map((op) => [op.id, op.priority])), [operations])
+  const boardStatus = useMemo(() => new Map(operations.map((op) => [op.id, op.status])), [operations])
   const merged = useMemo(() => mergedInto(entries), [entries])
   const [correcting, setCorrecting] = useState<JournalLine | null>(null)
   // A correction under way ends when the box takes the Ereignis over: adding stays, correcting not.
@@ -201,6 +235,8 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+          {!timeline && (
           <div role="group" aria-label={t("filter")} className="flex shrink-0 flex-wrap items-center gap-1">
             <Button
               size="xs"
@@ -224,6 +260,18 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
               </Button>
             ))}
           </div>
+          )}
+          <div role="group" aria-label={t("view.label")} className="flex shrink-0 items-center gap-1">
+            <Button size="xs" variant={timeline ? "outline" : "selected"} aria-pressed={!timeline} onClick={() => setView("list")}>
+              <List aria-hidden="true" />
+              {t("view.list")}
+            </Button>
+            <Button size="xs" variant={timeline ? "selected" : "outline"} aria-pressed={timeline} onClick={() => setView("timeline")}>
+              <ChartNoAxesGantt aria-hidden="true" />
+              {t("view.timeline")}
+            </Button>
+          </div>
+          </div>
         )}
       </SheetHeader>
 
@@ -240,6 +288,30 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
         </div>
       )}
 
+      {!timeline && pendenzen.length > 0 && now !== null && (
+        <section
+          aria-labelledby="journal-pendenzen-title"
+          className="mt-2 max-h-[40%] shrink-0 overflow-y-auto overscroll-contain border-b pb-1"
+          data-testid="journal-pendenzen"
+        >
+          <h3 id="journal-pendenzen-title" className="flex items-center gap-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t("pendenzen.title")}
+            <span className="rounded-full bg-muted px-1.5 tabular-nums text-foreground">{pendenzen.length}</span>
+          </h3>
+          <ol className="divide-y divide-border/60">
+            {pendenzen.map((p) => (
+              <PendenzRow
+                key={p.line.entry.id}
+                pendenz={p}
+                now={now}
+                incidentLabel={p.line.entry.incident_id ? (labels.get(p.line.entry.incident_id) ?? p.line.entry.incident_title ?? undefined) : undefined}
+                onDone={canWrite ? () => tickOff(p.line) : undefined}
+              />
+            ))}
+          </ol>
+        </section>
+      )}
+
       <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2" data-testid="journal-list">
         {isLoading && entries.length === 0 ? (
           <div className="flex justify-center py-8">
@@ -247,6 +319,15 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
           </div>
         ) : failed && entries.length === 0 ? (
           <EmptyState compact title={t("loadFailed")} action={{ label: t("retry"), onClick: reload }} />
+        ) : timeline && now !== null ? (
+          <JournalTimeline
+            entries={entries}
+            now={now}
+            labels={labels}
+            priorities={priorities}
+            boardStatus={boardStatus}
+            onOpenIncident={onOpenIncident ? (id) => onOpenIncident(id, undefined) : undefined}
+          />
         ) : lines.length === 0 ? (
           <EmptyState compact title={t("emptyTitle")} description={t(canWrite ? "emptyEditor" : "emptyViewer")} />
         ) : shown.length === 0 ? (
@@ -277,7 +358,9 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
                   onRestore={isEditor && refreshBoard && incidentId && recoverable.has(line.entry.id) && !labels.has(incidentId)
                     ? async () => { if (await restoreDeletedIncident(incidentId, refreshBoard)) reload() }
                     : undefined}
-                  onCorrect={isEditor && line.entry.kind === "manual" ? () => setCorrecting(line) : undefined}
+                  onCorrect={isEditor && line.entry.kind === "manual" && !line.entry.resolves_id ? () => setCorrecting(line) : undefined}
+                  now={now}
+                  tick={ticks.get(line.entry.id)}
                 />
               )
             })}
@@ -312,8 +395,14 @@ function JournalRow({
   onOpenIncident,
   onCorrect,
   onRestore,
+  now,
+  tick,
 }: {
   line: JournalLine
+  /** The drawer's clock (ms) – null before the first tick. */
+  now: number | null
+  /** A Pendenz's «Erledigt» row, once somebody ticked it. */
+  tick?: ApiJournalEntry
   incidentLabel?: string
   /** The card this Einsatz was merged into, when it was (and not unmerged since). */
   mergedInto?: string
@@ -391,8 +480,9 @@ function JournalRow({
             {t("restoreIncident")}
           </Button>
         )}
-        {(author || lastCorrection) && (
+        {(author || lastCorrection || entry.due_at) && (
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {entry.due_at && now !== null && <DueChip due={Date.parse(entry.due_at)} now={now} tick={tick} />}
             {author && <span>{author}</span>}
             {lastCorrection && (
               <button
@@ -434,6 +524,117 @@ function JournalRow({
   )
 }
 
+/** A Pendenz's due time under its line: «fällig 00:15 · in 34'», red «… · seit 11' offen»
+ *  once it is overdue, «… · ✓ erledigt 23:33» once ticked. */
+function DueChip({ due, now, tick }: { due: number; now: number; tick?: ApiJournalEntry }) {
+  const t = useTranslations("journal.pendenzen")
+  const overdue = !tick && due <= now
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-sm px-1.5",
+        overdue ? "bg-destructive/10 text-destructive" : "bg-muted",
+      )}
+      data-testid="journal-due"
+    >
+      <AlarmClock className="size-3 shrink-0" aria-hidden="true" />
+      {t("due", { time: formatClock(due) })}
+      {" · "}
+      {tick ? (
+        <span className="text-success">✓ {t("doneAt", { time: formatClock(tick.occurred_at) })}</span>
+      ) : (
+        <DueWait due={due} now={now} />
+      )}
+    </span>
+  )
+}
+
+/** «seit 11' offen» / «in 34'» – the board's short duration; the full one («seit 11 Minuten
+ *  offen») is the tooltip. */
+function DueWait({ due, now, className }: { due: number; now: number; className?: string }) {
+  const t = useTranslations("journal.pendenzen")
+  const tDuration = useTranslations("common.duration")
+  const key = due <= now ? "overdue" : "in"
+  const ms = Math.abs(now - due)
+  return (
+    <span className={className} title={t(key, { duration: formatDurationLong(ms, tDuration) })}>
+      {t(key, { duration: formatDuration(ms) })}
+    </span>
+  )
+}
+
+/** One open Pendenz in the block on top of the Verlauf: due time, Einsatz, text, «Erledigt». */
+function PendenzRow({
+  pendenz: { line, due },
+  now,
+  incidentLabel,
+  onDone,
+}: {
+  pendenz: OpenPendenz
+  now: number
+  incidentLabel?: string
+  /** Never rejects: a failed tick says so itself. */
+  onDone?: () => Promise<void>
+}) {
+  const t = useTranslations("journal.pendenzen")
+  const [busy, setBusy] = useState(false)
+  const overdue = due <= now
+  const { entry } = line
+  return (
+    <li className="flex items-start gap-3 py-2 text-sm" data-testid="journal-pendenz">
+      <span
+        className={cn(
+          "w-[12ch] shrink-0 whitespace-nowrap pt-px font-mono text-xs tabular-nums",
+          overdue ? "font-semibold text-destructive" : "text-muted-foreground",
+        )}
+      >
+        {t("due", { time: formatClock(due) })}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="break-words">
+          {incidentLabel && (
+            <span className="mr-1.5 inline-flex max-w-full items-center rounded-sm bg-muted px-1.5 align-baseline text-xs font-medium" title={incidentLabel}>
+              <span className="truncate">{incidentLabel}</span>
+            </span>
+          )}
+          {line.text}
+        </p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          {overdue ? (
+            <DueWait due={due} now={now} className="font-medium text-destructive" />
+          ) : (
+            <span>
+              <DueWait due={due} now={now} />
+              {isLaterDay(due, now) && ` · ${t("tomorrow", { date: formatDay(due) })}`}
+            </span>
+          )}
+          <span>
+            {entry.author_name ? `${entry.author_name}, ` : ""}
+            {formatClock(entry.occurred_at)}
+          </span>
+        </p>
+      </div>
+      {onDone && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="shrink-0"
+          disabled={busy}
+          aria-label={t("doneAria", { text: line.text ?? "" })}
+          onClick={() => {
+            setBusy(true)
+            void onDone().finally(() => setBusy(false))
+          }}
+        >
+          {busy ? <ShellLoader /> : <Check aria-hidden="true" />}
+          {t("done")}
+        </Button>
+      )}
+    </li>
+  )
+}
+
 function JournalComposer({
   eventId,
   operations,
@@ -458,6 +659,9 @@ function JournalComposer({
   const isPhone = useIsMobile()
   const [text, setText] = useState(correcting?.text ?? "")
   const [linked, setLinked] = useState<IncidentChoice | null>(null)
+  // A Pendenz's due time (block 27), set with the clock key; desk only.
+  const [due, setDue] = useState<Date | null>(null)
+  const [dueOpen, setDueOpen] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [highlight, setHighlight] = useState(0)
@@ -537,10 +741,12 @@ function JournalComposer({
             client_id: clientId.current,
             text: body,
             incident_id: linked?.id ?? null,
+            due_at: due?.toISOString() ?? null,
           })
       clientId.current = newClientId()
       setText("")
       setLinked(null)
+      setDue(null)
       onWritten(entry)
     } catch (e) {
       console.error("journal write failed", e)
@@ -740,6 +946,19 @@ function JournalComposer({
             </PopoverContent>
           </Popover>
         ) : null}
+        {!correcting && !isPhone && (
+          <DueKey
+            due={due}
+            open={dueOpen}
+            onOpenChange={setDueOpen}
+            disabled={sending}
+            onChange={(next) => {
+              clientId.current = newClientId() // another due time is another write
+              setDue(next)
+            }}
+            onBackToText={() => inputRef.current?.focus()}
+          />
+        )}
         <Input
           ref={inputRef}
           id={INPUT_ID}
@@ -785,5 +1004,138 @@ function JournalComposer({
         {error}
       </FormMessage>
     </div>
+  )
+}
+
+/**
+ * The clock key of the entry line (block 27): a popover with «in 15'», «in 30'», «in 1h» or a
+ * clock time – a time not later than now means tomorrow, and says so. Once set, the key is a
+ * chip «fällig 01:00 · morgen» with ✕.
+ */
+function DueKey({
+  due,
+  open,
+  onOpenChange,
+  disabled,
+  onChange,
+  onBackToText,
+}: {
+  due: Date | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** A line is being sent: its due time stays as it is (a retry reuses the same write). */
+  disabled: boolean
+  onChange: (due: Date | null) => void
+  /** A choice was made and the popover closed: the caret goes back into the text. */
+  onBackToText: () => void
+}) {
+  const t = useTranslations("journal.pendenzen")
+  const [clock, setClock] = useState("")
+  // Radix gives the focus back to the key on close; after a choice it goes to the text instead.
+  const backToText = useRef(false)
+  const onDone = () => {
+    backToText.current = true
+    onOpenChange(false)
+  }
+  const later = due !== null && isLaterDay(due.getTime(), Date.now())
+  const presets = [15, 30, 60] as const
+  return (
+    <Popover open={open} onOpenChange={(next) => {
+      onOpenChange(next)
+      if (next) setClock(due ? formatClock(due.getTime()) : "")
+    }}>
+      {due ? (
+        <span
+          className="inline-flex h-[var(--field-h,36px)] shrink-0 items-center gap-1 rounded-md border border-sel-edge bg-sel-wash pl-2 text-xs text-sel-foreground"
+          data-testid="journal-due-chip"
+        >
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex h-full cursor-pointer items-center gap-1 whitespace-nowrap disabled:cursor-default disabled:opacity-60"
+              disabled={disabled}
+              aria-label={t("dueKey")}
+            >
+              <AlarmClock className="size-3.5 shrink-0" aria-hidden="true" />
+              {t(later ? "dueChipTomorrow" : "dueChip", { time: formatClock(due.getTime()) })}
+            </button>
+          </PopoverTrigger>
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            disabled={disabled}
+            className="inline-flex h-full min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-r-md hover:bg-sel-edge/30 disabled:cursor-default disabled:opacity-60"
+            aria-label={t("dueClear")}
+            title={t("dueClear")}
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        </span>
+      ) : (
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-(--field-h) min-h-0 min-w-0 shrink-0 text-muted-foreground"
+            disabled={disabled}
+            aria-label={t("dueKey")}
+            title={t("dueKey")}
+          >
+            <AlarmClock className="size-4" aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+      )}
+      <PopoverContent
+        data-sheet-layer
+        side="top"
+        align="start"
+        className="w-72 p-3"
+        onCloseAutoFocus={(event) => {
+          if (!backToText.current) return
+          event.preventDefault()
+          backToText.current = false
+          onBackToText()
+        }}
+      >
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("dueTitle")}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {presets.map((minutes) => (
+            <Button
+              key={minutes}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                onChange(dueFrom({ minutes }, Date.now()))
+                onDone()
+              }}
+            >
+              {/* «in 1h», not the board's «1h 0'»: a round offer, not a measured time */}
+              {t("in", { duration: minutes % 60 === 0 ? `${minutes / 60}h` : formatDuration(minutes * 60_000) })}
+            </Button>
+          ))}
+        </div>
+        <label className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          {t("dueClock")}
+          <Input
+            type="time"
+            value={clock}
+            onChange={(e) => {
+              setClock(e.target.value)
+              const next = dueFrom({ clock: e.target.value }, Date.now())
+              if (next) onChange(next)
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return
+              e.preventDefault()
+              onDone()
+            }}
+            className="w-32 font-mono tabular-nums"
+          />
+          {due && later && <span>{t("tomorrow", { date: formatDay(due.getTime()) })}</span>}
+        </label>
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -1,7 +1,8 @@
 "use client"
 
+import { useState } from "react"
 import { useTranslations } from "next-intl"
-import { ArrowRightLeft, MessageCircle, Siren, Trash2, Waypoints, type LucideIcon } from 'lucide-react'
+import { ArrowRightLeft, Forward, MessageCircle, Siren, Trash2, Waypoints, type LucideIcon } from 'lucide-react'
 import { Button } from "@/components/ui/button"
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -9,6 +10,7 @@ import { type Material, type Operation } from "@/lib/contexts/operations-context
 import { useWhatsAppCopy } from "@/lib/hooks/use-whatsapp-copy"
 import { type VehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import { detailTabLayout, type DetailLayout } from "@/components/kanban/operation-detail-tab-layout"
+import { KpFrontHandoffDialog, useKpFrontHandoffOffer } from "@/components/kanban/kp-front-handoff-dialog"
 
 /**
  * One action on the detail's footer bar.
@@ -95,7 +97,13 @@ function ActionBarButton({
  * HOVER and the wide panel prints a short word beside the icon — see
  * `ActionBarButton`; `@container` is what its word asks about. Löschen is
  * pushed to the far end by `ml-auto`, away from the things that are merely
- * useful.
+ * useful. «An KP Front übergeben» opens its confirm even where it cannot send (the demo,
+ * an Übung, a card KP Front already has): the confirm says why, a grey button would not.
+ *
+ * Room in the 480px panel (447px for the bar, measured 05.12.2026): the three worded buttons
+ * take 107 + 111 + 98px, a bare icon 34–36px, a gap 8px. So KP Front – once per Einsatz, the
+ * rarest action – stays a bare icon there (418px), and when Divera ALSO shows (462px) the panel drops
+ * every word: a clipped «Löschen» is worse than icons with their hover label.
  */
 export function OperationDetailActionBar({
   operation,
@@ -126,13 +134,17 @@ export function OperationDetailActionBar({
   const { dense } = detailTabLayout(layout)
   const { isCopying: isCopyingWhatsApp, copy: handleCopyWhatsApp } =
     useWhatsAppCopy({ operation, materials, vehicleDrivers })
+  const kpFront = useKpFrontHandoffOffer(operation, canEdit)
+  const [kpFrontOpen, setKpFrontOpen] = useState(false)
+  const diveraShown = canEdit && diveraEnabled && onSendDivera !== undefined
+  const panelWord = (word: string) => (kpFront.shown && diveraShown ? undefined : word)
 
   return (
     <div className="@container flex-shrink-0 flex items-center gap-2 pt-3 mt-auto border-t">
       <ActionBarButton
         icon={MessageCircle}
         label={t('detail.copyWhatsapp')}
-        panelLabel={t('sidePanel.whatsapp')}
+        panelLabel={panelWord(t('sidePanel.whatsapp'))}
         visibleLabel={isCopyingWhatsApp ? t('common.copying') : undefined}
         dense={dense}
         disabled={isCopyingWhatsApp}
@@ -146,7 +158,7 @@ export function OperationDetailActionBar({
         <ActionBarButton
           icon={ArrowRightLeft}
           label={t('common.transferResources')}
-          panelLabel={t('sidePanel.transfer')}
+          panelLabel={panelWord(t('sidePanel.transfer'))}
           dense={dense}
           onClick={() => onTransferResources(operation.id)}
         />
@@ -157,13 +169,30 @@ export function OperationDetailActionBar({
         <ActionBarButton
           icon={Waypoints}
           label={t('common.distributeToAuftrag')}
-          panelLabel={t('sidePanel.distribute')}
+          panelLabel={panelWord(t('sidePanel.distribute'))}
           dense={dense}
           onClick={() => onDistributeToAuftrag(operation.id)}
         />
       )}
 
-      {canEdit && diveraEnabled && onSendDivera && operation && (
+      {kpFront.shown && (
+        <ActionBarButton
+          icon={Forward}
+          label={t('kpFront.action')}
+          dense={dense}
+          onClick={() => setKpFrontOpen(true)}
+        />
+      )}
+      {kpFront.shown && (
+        <KpFrontHandoffDialog
+          operation={operation}
+          offReason={kpFront.offReason}
+          open={kpFrontOpen}
+          onOpenChange={setKpFrontOpen}
+        />
+      )}
+
+      {diveraShown && onSendDivera && (
         <ActionBarButton
           icon={Siren}
           label={t('detail.diveraAlarm')}

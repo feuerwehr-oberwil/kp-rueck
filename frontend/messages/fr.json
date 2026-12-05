@@ -122,20 +122,20 @@
       "ribbon": "DÉMO",
       "ariaLabel": "Instance de démonstration avec des données synthétiques",
       "welcome": {
-        "title": "Bienvenue sur KP Rück",
-        "intro": "Ceci est une démo publique avec des données inventées. Tu peux essayer librement le tableau d’intervention.",
-        "sharedTitle": "Démo partagée",
-        "sharedDescription": "Une situation d’exercice est créée pour toi au démarrage. Elle n’est cependant pas privée : d’autres visiteurs peuvent la trouver, la consulter et la modifier. Ne modifie et ne supprime que les entrées que tu as créées toi-même.",
-        "resetDescription": "La démo se met en veille quand personne ne l’utilise et redémarre ensuite à neuf – elle est réinitialisée au plus tard à 00h00. Toutes les modifications sont alors supprimées.",
-        "canTitle": "Ce que tu peux essayer",
-        "canIncidents": "Saisir des interventions, les prioriser et les faire avancer dans les phases d’engagement",
-        "canResources": "Engager du personnel, des véhicules et du matériel",
-        "canMap": "Planifier des lieux et des missions sur la carte",
-        "canWorkflows": "Tester les rapports de reconnaissance et d’autres déroulements d’intervention",
-        "knowTitle": "Bon à savoir",
-        "knowDescription": "Toutes les données sont synthétiques et sans rapport avec de vraies interventions. L’alarmement externe et les systèmes raccordés sont désactivés dans la démo.",
+        "title": "Ta propre situation de démo",
+        "own": "Tu travailles dans ta propre situation avec des données inventées. Les autres visiteurs ne la voient pas.",
+        "reset": "La démo redémarre à neuf quand personne ne l’utilise pendant un moment, et à 00h00 (heure suisse) si quelqu’un est connecté à ce moment-là. Tes modifications sont alors perdues.",
+        "tryTitle": "Ça vaut le détour",
+        "feldTitle": "Ouvrir la vue terrain sur le téléphone",
+        "feldHint": "Scanner le QR dans « Liens & QR » et saisir le code terrain",
+        "trainingTitle": "Jouer un exercice",
+        "trainingHint": "La commande d’exercice injecte messages et rapports sur simple clic",
+        "wallTitle": "Ouvrir l’écran mural",
+        "wallHint": "Tableau, carte et état pour le mur",
         "cta": "C’est parti"
-      }
+      },
+      "site": "kp-rueck.ch – l’exploiter soi-même",
+      "siteUrl": "https://kp-rueck.ch/fr/#betrieb"
     },
     "staleDataBanner": {
       "connectionLost": "Liaison perdue – les données sont peut-être périmées.",
@@ -167,9 +167,6 @@
       "auditLog": "Chargement du journal …",
       "checklist": "Chargement de la check-list …",
       "templates": "Chargement des modèles …"
-    },
-    "incidentTruncation": {
-      "message": "{shown} interventions sur {total} sont affichées – la liste est incomplète."
     },
     "emptyState": {
       "noHits": "Aucun résultat",
@@ -213,7 +210,7 @@
       "groupView": "Vue",
       "personnelSidebar": "Barre latérale du personnel",
       "materialSidebar": "Barre latérale du matériel",
-      "notifications": "Notifications",
+      "notifications": "Annonces",
       "toggleSidePanel": "Basculer le panneau latéral",
       "sidePanelDetail": "Panneau latéral : détail",
       "sidePanelMap": "Ouvrir l’intervention sur la carte",
@@ -350,7 +347,7 @@
       "clear": "Effacer l’heure",
       "save": "Valider",
       "required": "Choisis une heure.",
-      "hintKp": "Les listes de sélection affichent « jusqu’à … ». 15 minutes avant, une notification arrive dans la cloche.",
+      "hintKp": "Les listes de sélection affichent « jusqu’à … ». 15 minutes avant, une annonce arrive dans la cloche.",
       "hintSelf": "Le PC voit jusqu’à quand tu es là. Une heure, pas une promesse.",
       "saveFailed": "Heure non enregistrée"
     },
@@ -733,7 +730,9 @@
       "notification_changed": "L’annonce a changé entre-temps. Veuillez la relire.",
       "event_not_found": "Événement introuvable",
       "demo_incident_limit": "Mode démo : nombre maximal d’interventions ({max}) atteint. La démo est réinitialisée régulièrement.",
+      "demo_event_limit": "La démo permet au plus {max} événements par visite.",
       "demo_full": "La démo est complète pour le moment. Veuillez réessayer plus tard.",
+      "demo_station_data": "Non modifiable en mode démo : le personnel, les véhicules, le matériel et les réglages sont partagés par tous les visiteurs.",
       "auftrag_not_found": "Mission introuvable ou supprimée",
       "auftrag_other_event": "La mission appartient à un autre événement",
       "coordinates_incomplete": "Coordonnées uniquement par paire : indiquer la latitude et la longitude, ou vider les deux.",
@@ -765,7 +764,14 @@
       "printer_address_missing": "Aucune adresse d’imprimante définie (Paramètres → Imprimante → Adresse)",
       "print_job_not_found": "Travail d’impression introuvable",
       "print_job_not_pending": "Le travail d’impression n’est pas en attente (statut : {status})",
-      "print_job_not_completable": "Le travail d’impression ne peut pas être terminé (statut : {status})"
+      "print_job_not_completable": "Le travail d’impression ne peut pas être terminé (statut : {status})",
+      "kp_front_not_configured": "Aucune liaison KP Front configurée",
+      "kp_front_off": "La transmission à KP Front est désactivée ici",
+      "kp_front_not_leading": "Cet événement est conduit sur l’autre système – transmettre à KP Front depuis là-bas",
+      "kp_front_changed": "L’intervention a été modifiée entre-temps – vérifier la nouvelle version, puis renvoyer",
+      "kp_front_unreachable": "Pas de réponse de KP Front. Renvoyer – KP Front ne crée pas de deuxième intervention",
+      "kp_front_refused": "KP Front refuse le secret. Rien n’a été transmis",
+      "kp_front_rejected": "KP Front n’a pas accepté l’intervention"
     }
   },
   "events": {
@@ -819,6 +825,7 @@
       "attendeesPresent": "{count, plural, one {# personne encore présente} other {# personnes encore présentes}}",
       "attendeesDetail": "départ jamais annoncé – sinon elles comptent toujours comme présentes",
       "autoCheckout": "Annoncer partantes toutes les personnes présentes lors de l’archivage (heure de départ = fin de l’événement)",
+      "checkoutStays": "« Restaurer » n’annule pas ces départs.",
       "showOnBoard": "Afficher sur le tableau",
       "moreItems": "+{count} autres",
       "confirmAnyway": "Archiver quand même",
@@ -847,7 +854,17 @@
       "createButton": "Nouvel événement",
       "allEvents": "Tous les événements",
       "viewButton": "Afficher les événements",
-      "loading": "Chargement des événements …"
+      "loading": "Chargement des événements …",
+      "offer": {
+        "title": "Préparer un événement ?",
+        "validFromTo": "valable {from} – {to}",
+        "validFrom": "valable dès {from}",
+        "body": "Aucun événement ouvert. Un clic crée <b>« {name} »</b> et ouvre la liste de contrôle de mise en place – d’abord le message de mise en attente. Rien n’est envoyé.",
+        "prepare": "Préparer l’événement",
+        "notNow": "Pas maintenant",
+        "failed": "L’événement n’a pas pu être créé",
+        "alreadyOpen": "« {name} » est déjà ouvert – aucun deuxième événement créé."
+      }
     },
     "restliste": {
       "missingRapport": "{count} sinistres sur {total} sans rapport",
@@ -863,14 +880,14 @@
     "figures": {
       "title": "Indicateurs",
       "titleTraining": "Évaluation de l’exercice",
-      "total": "Annonces",
+      "total": "Total",
       "waiting": "En attente",
       "waitingByPriority": "{high} haute · {medium} moyenne · {low} basse",
       "inProgress": "En cours",
       "done": "Terminées",
-      "oldestHigh": "Plus ancienne annonce « haute » en attente",
+      "oldestHigh": "Plus ancienne intervention « haute » en attente",
       "waitingSince": "depuis la réception {age}",
-      "noWaitingHigh": "Aucune annonce « haute » en attente.",
+      "noWaitingHigh": "Aucune intervention « haute » en attente.",
       "openIncident": "Ouvrir l’intervention",
       "reactionTitle": "Temps de réaction depuis la réception",
       "reactionHint": "Médiane, P90 en dessous",
@@ -882,15 +899,15 @@
       "priorityMedium": "Moyenne",
       "priorityLow": "Basse",
       "priorityAll": "Toutes",
-      "incidentCount": "{count, plural, one {# annonce} other {# annonces}}",
+      "incidentCount": "{count, plural, one {# intervention} other {# interventions}}",
       "p90": "P90 {value}",
       "cellTitle": "{priority}, {stage} : médiane {median}, P90 {p90} – sur {count, plural, one {# intervention} other {# interventions}}",
       "chartTitle": "Réception → Engagé par priorité",
       "legendMedian": "Médiane",
       "legendP90": "jusqu’au P90",
       "noneYet": "aucune encore",
-      "definitions": "Temps depuis la réception jusqu’à la première atteinte de l’étape ; une carte qui a sauté une colonne compte quand même. Une annonce créée déjà engagée (terrain « Nous prenons en charge ») compte pour 0′ ; un déplacement annulé dans les 2 minutes ne compte pas. Clôture = dernière clôture : une annonce rouverte ne compte qu’une fois clôturée à nouveau. P90 = 9 interventions sur 10 ont été aussi rapides ou plus rapides. Les mêmes valeurs que dans le rapport d’intervention (PDF).",
-      "empty": "Aucune annonce dans cet événement pour l’instant",
+      "definitions": "Temps depuis la réception jusqu’à la première atteinte de l’étape ; une carte qui a sauté une colonne compte quand même. Une intervention créée déjà engagée (terrain « Nous prenons en charge ») compte pour 0′ ; un déplacement annulé dans les 2 minutes ne compte pas. Clôture = dernière clôture : une intervention rouverte ne compte qu’une fois clôturée à nouveau. P90 = 9 interventions sur 10 ont été aussi rapides ou plus rapides. Les mêmes valeurs que dans le rapport d’intervention (PDF).",
+      "empty": "Aucune intervention dans cet événement pour l’instant",
       "loading": "Chargement des indicateurs …",
       "loadFailed": "Impossible de charger les indicateurs.",
       "stale": "La dernière mise à jour a échoué – les valeurs peuvent être dépassées.",
@@ -1388,7 +1405,7 @@
       "loadFailed": "Les demandes n’ont pas pu être chargées.",
       "retry": "Réessayer",
       "sidebarTitle": "Du terrain – ouvert",
-      "sidebarHint": "Reste ici jusqu’à ce que ce soit réglé. Fermer une notification ne règle rien.",
+      "sidebarHint": "Reste ici jusqu’à ce que ce soit réglé. Fermer une annonce ne règle rien.",
       "more": "+{count} autres",
       "cardTitle": "{count, plural, one {# demande ouverte du terrain} other {# demandes ouvertes du terrain}}",
       "markSeen": "Vu",
@@ -1423,7 +1440,8 @@
       "toc": "Sommaire",
       "loading": "Chargement …",
       "loadError": "# Erreur\n\nLe contenu de l’aide n’a pas pu être chargé.",
-      "searchPlaceholder": "Chercher dans l’aide …"
+      "searchPlaceholder": "Chercher dans l’aide …",
+      "clipLink": "Vidéo (en allemand) : {title} · {length}"
     }
   },
   "incidents": {
@@ -1756,7 +1774,9 @@
       "label": "{title} : {count, plural, one {# intervention} other {# interventions}}{high, plural, =0 {} other {, # haute}} – afficher la colonne",
       "high": "{count} haute",
       "navLeft": "Colonnes hors de la vue à gauche",
-      "navRight": "Colonnes hors de la vue à droite"
+      "navRight": "Colonnes hors de la vue à droite",
+      "summary": "{count, plural, one {# colonne} other {# colonnes}}",
+      "summaryLabel": "{columns} : {count, plural, one {# intervention} other {# interventions}}{high, plural, =0 {} other {, # haute}} – {side, select, left {page précédente} other {page suivante}}"
     },
     "columns": {
       "incoming": "Reçu",
@@ -2337,6 +2357,7 @@
       "sourceIncident": "Uniquement cette intervention",
       "sourceIncidentHint": "Libéré à la clôture",
       "rekoLinksLabel": "Liens",
+      "rekoDirectLinkValidity": "Qui ouvre le lien direct est connecté en tant que {name}. Le lien s’ouvre jusqu’à 72 h après la copie. Pour le retirer : « Déconnecter » dans « Liens & QR » – cela déconnecte tous les appareils.",
       "rekoEventWideLabel": "Tout l’événement"
     },
     "sidePanel": {
@@ -2568,6 +2589,7 @@
       "legendOtherRoute": "coloré = déjà dans une autre mission (sera déplacée)",
       "legendUnassigned": "gris = dans aucune mission",
       "hiddenCount": "{count} masqué(s)",
+      "nearestFirst": "Les plus proches d’abord · à vol d’oiseau depuis {stop}",
       "moveConfirm": "{count, plural, one {Cette intervention appartient déjà à une autre mission et sera déplacée} other {Ces # interventions appartiennent déjà à d’autres missions et seront déplacées}} dans la mission « {to} » : {names}. Cette action est irréversible.",
       "showCompleted": "Clôturées"
     },
@@ -2771,11 +2793,49 @@
       "emptyFilteredTitle": "Personne ne correspond à ce filtre",
       "resetFilter": "Réinitialiser le filtre",
       "searchScope": "Recherche dans le nom et le lieu."
+    },
+    "kpFront": {
+      "action": "Transmettre à KP Front",
+      "title": "Transmettre à KP Front ?",
+      "description": "KP Front en crée une intervention. L’intervention reste ici sur le tableau.",
+      "place": "Lieu",
+      "titleRow": "Titre",
+      "meldung": "Message",
+      "type": "Type d’intervention",
+      "priority": "Priorité",
+      "received": "Réception",
+      "priorityHigh": "Haute",
+      "priorityLow": "Normale",
+      "staysHere": "Reste ici : contact et numéro de téléphone, notes, forces – ce qui est écrit dans le message est transmis. Transmettre le numéro par radio.",
+      "confirm": "Envoyer à KP Front",
+      "offDemo": "Désactivé dans la démo – rien n’est envoyé à KP Front.",
+      "offTraining": "Désactivé pendant un exercice.",
+      "meldungUnsaved": "Le message n’est pas synchronisé – synchroniser d’abord, puis transmettre.",
+      "offBlocked": "Bloqué sur ce système.",
+      "done": "Transmis à {time}.",
+      "alreadyThere": "KP Front avait déjà cette intervention d’un envoi précédent et garde cette version. Reporter dans KP Front les modifications faites depuis.",
+      "alreadySent": "Cette intervention avait déjà été transmise à KP Front à {time} – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
+      "alreadySentUntimed": "Cette intervention avait déjà été transmise à KP Front – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
+      "reloadList": "Recharger",
+      "chip": "à KP Front {time}"
+    },
+    "abschnitt": {
+      "label": "Secteur",
+      "placeholder": "p. ex. Nord",
+      "chipTitle": "Secteur {label}",
+      "filterLabel": "Filtre par secteur : {current}",
+      "all": "Tous",
+      "without": "sans",
+      "withoutFull": "Sans secteur",
+      "option": "{label} : {count, plural, one {# intervention} other {# interventions}}",
+      "clear": "Afficher tous les secteurs"
     }
   },
   "login": {
     "page": {
       "demoBadge": "Mode démo",
+      "demoRoles": "Éditeur : tableau · Observateur : écran mural",
+      "demoRolesPhone": "Éditeur : tableau · Observateur : lecture seule",
       "loginFailed": "Échec de la connexion. Vérifie le nom d’utilisateur et le mot de passe.",
       "demoLoginFailed": "Échec de la connexion à la démo.",
       "loginAsEditor": "Se connecter comme éditeur",
@@ -2834,6 +2894,7 @@
       "groupRoutesColorHint": "Colore la carte par mission",
       "colorByRoutesOverride": "Défini par « Missions » – la coloration précédente est rétablie à la désactivation.",
       "routePlanning": "Éditeur de mission",
+      "routePlanningShort": "Missions",
       "view": "Vue",
       "viewMenuLabel": "Vue de la carte",
       "modes": "Mode",
@@ -2908,7 +2969,9 @@
       "pillOnline": "en ligne",
       "pillStale": "hors ligne · dernier signal (dès {minutes}')",
       "pillSpot": "même endroit · hors ligne",
-      "onlineOnly": "(en ligne seulement)"
+      "onlineOnly": "(en ligne seulement)",
+      "closures": "Fermetures",
+      "closure": "Fermeture / danger"
     },
     "assignmentLines": {
       "incidentFallback": "Intervention"
@@ -2923,6 +2986,9 @@
       "searchUnavailable": "Recherche d'adresse indisponible.",
       "useFreetext": "Reprendre « {query} »",
       "freetextNote": "Comme texte libre, sans coordonnées",
+      "freetextKeepsPin": "Comme texte libre, la position reste",
+      "freetextHint": "Texte libre – sans coordonnées, placer un repère sur la carte",
+      "outsideArea": "hors secteur",
       "minChars": "Saisis au moins 3 caractères",
       "pickOnMap": "Choisir sur la carte",
       "enterCoordinates": "Saisir des coordonnées",
@@ -2942,7 +3008,7 @@
       "locateUnavailable": "Aucune position GPS disponible – saisis l’adresse ou choisis sur la carte.",
       "locateTimeout": "Aucune position GPS en 10 secondes – réessaie ou saisis l’adresse.",
       "locateNoAddress": "Position reprise, mais aucune adresse trouvée – saisis l’adresse.",
-      "outsideRegion": "Ces coordonnées se trouvent hors de la région {region}",
+      "farFromStation": "Ces coordonnées se trouvent à {km} km du dépôt",
       "outsideSwitzerland": "Ces coordonnées se trouvent hors de Suisse"
     },
     "mapPicker": {
@@ -2975,6 +3041,7 @@
     },
     "rekoMode": {
       "title": "Éditeur de reconnaissance",
+      "short": "Reco",
       "exit": "Terminé",
       "exitLabel": "Quitter l’éditeur de reconnaissance",
       "hintSelect": "Choisis une personne de reconnaissance, puis touche les interventions sur la carte.",
@@ -3062,7 +3129,13 @@
       "level2": "Jaune – potentiellement dangereux",
       "level3": "Orange – dangereux",
       "level4": "Rouge – très dangereux",
-      "authorityNotice": "Communication des autorités"
+      "authorityNotice": "Communication des autorités",
+      "gaugeTitle": "Niveau {water}",
+      "gaugeLevel": "{level} m s. m.",
+      "gaugeTrend": "{trend} cm/h",
+      "gaugeTrendAria": "Tendance {trend} cm par heure",
+      "gaugeNoData": "Station {station} : pas de mesures pour le moment.",
+      "gaugeSource": "Niveau – source : OFEV"
     },
     "vehicles": {
       "online": "en ligne",
@@ -3076,6 +3149,26 @@
       "yesterday": "hier {time}",
       "assignedTo": "→ {target}",
       "scrollMore": "↓ défiler · {count} de plus"
+    },
+    "closures": {
+      "heading": "Fermetures",
+      "exitLabel": "Quitter l’éditeur des fermetures",
+      "onMap": "Sur la carte",
+      "count": "{count, plural, one {# fermeture} other {# fermetures}}",
+      "setAt": "posée à <mono>{time}</mono>",
+      "empty": "Aucune fermeture posée pour l’instant.",
+      "addRow": "Ajouter une fermeture",
+      "addHint": "Clic sur la carte",
+      "placeHint": "Cliquer l’endroit sur la carte",
+      "placeholder": "p. ex. Hauptstrasse fermée – arbre",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "rename": "Modifier le texte",
+      "remove": "Retirer",
+      "removed": "Fermeture « {text} » retirée",
+      "removeFailed": "La fermeture n’a pas pu être retirée",
+      "saveFailed": "La fermeture n’a pas pu être enregistrée",
+      "textMissing": "Il manque encore un texte court."
     }
   },
   "nav": {
@@ -3117,13 +3210,14 @@
       "commands": "Commandes et raccourcis",
       "help": "Aide",
       "openMenu": "Ouvrir le menu utilisateur",
-      "figures": "Indicateurs"
+      "figures": "Indicateurs",
+      "videoGuides": "Tutoriels vidéo"
     },
     "mobileBottomNav": {
       "incidents": "Interventions",
       "map": "Carte",
-      "notifications": "Messages",
-      "notificationsOpen": "Messages{count, plural, =0 {} one { – # ouvert} other { – # ouverts}}",
+      "notifications": "Annonces",
+      "notificationsOpen": "Annonces{count, plural, =0 {} one { – # ouverte} other { – # ouvertes}}",
       "moreOptions": "Plus d’options",
       "more": "Plus",
       "moreFunctions": "Autres fonctions",
@@ -3253,7 +3347,7 @@
     "rekoLinks": {
       "noRekoAssigned": "Aucune personne de reconnaissance attribuée",
       "directCopiedTitle": "Lien direct copié",
-      "directCopiedDescription": "Lien du formulaire pour {name}",
+      "directCopiedDescription": "Pour {name} · valable 72 h",
       "copyFailed": "Non copié",
       "noEventSelected": "Aucun événement sélectionné",
       "dashboardCopiedTitle": "Lien du tableau copié",
@@ -3310,7 +3404,7 @@
     "toasts": {
       "overflowTitle": "{count, plural, one {# autre annonce} other {# autres annonces}}",
       "stormTitle": "{count, plural, one {# annonce ouverte} other {# annonces ouvertes}}",
-      "overflowDescription": "À consulter dans le panneau des notifications.",
+      "overflowDescription": "À consulter sous « Annonces ».",
       "overflowAction": "Ouvrir",
       "openIncident": "Ouvrir l’intervention",
       "critical": "Critique",
@@ -3325,17 +3419,17 @@
       "fieldReportDirect": "Nouvelle place sinistrée – le groupe s’y rend directement"
     },
     "sidebar": {
-      "title": "Notifications",
-      "bellAria": "Notifications {unread}",
+      "title": "Annonces",
+      "bellAria": "Annonces {unread}",
       "bellUnread": "{count} non lues",
       "activeHeading": "Actives",
       "dismissAll": "Tout fermer",
       "historyHeading": "Fermées",
-      "emptyTitle": "Aucune notification active",
+      "emptyTitle": "Aucune annonce active",
       "emptySubtitle": "Tout est en ordre",
-      "dismissAria": "Fermer la notification",
+      "dismissAria": "Fermer l’annonce",
       "closePanel": "Fermer le panneau",
-      "bellTitle": "Notifications"
+      "bellTitle": "Annonces"
     },
     "card": {
       "severityCritical": "Critique",
@@ -3385,7 +3479,8 @@
       "trainingReinforcement": "Le terrain demande du renfort – {text}",
       "trainingVehicleDown": "Véhicule {vehicle} en panne – engager un remplacement",
       "gpsArrivalTodo": "{vehicle} sur place – passer « En intervention » ?",
-      "gpsReleaseTodo": "{vehicle} de retour au dépôt – libérer ?"
+      "gpsReleaseTodo": "{vehicle} de retour au dépôt – libérer ?",
+      "pendenzDue": "Tâche · échéance {time}"
     },
     "release": {
       "released": "{resource} libéré de {target}",
@@ -3413,7 +3508,7 @@
     "todo": {
       "heading": "À traiter",
       "bellLabel": "à traiter",
-      "bellAria": "{count} à traiter – ouvrir les notifications",
+      "bellAria": "{count} à traiter – ouvrir les annonces",
       "overdue": "ouvert depuis {duration}",
       "dismiss": "Écarter",
       "dismissedHeading": "Écartés",
@@ -3935,6 +4030,14 @@
           "firestation_longitude": {
             "label": "Dépôt – longitude",
             "description": "Degrés décimaux, p. ex. 7.561800. Détermine le centre de la carte et pondère la recherche d'adresses – la valeur d'exemple fait remonter des résultats hors secteur."
+          },
+          "abschnitte": {
+            "label": "Secteurs",
+            "description": "Propositions pour le champ « Secteur » d’une intervention, séparées par des virgules – par exemple les localités d’un corps à plusieurs sites. Le texte libre reste possible."
+          },
+          "weather_gauge_station": {
+            "label": "Niveau d’eau (station OFEV)",
+            "description": "Numéro de la station de mesure de l’OFEV dont le panneau Météo de la carte montre le niveau, p. ex. 2106 (Birse, Münchenstein). Les numéros figurent sur hydrodaten.admin.ch. Vide = pas de niveau."
           }
         },
         "logo": {
@@ -4950,13 +5053,50 @@
         "material_collected_cleared": "« Récupéré » annulé"
       },
       "itemsMoved": "Repris de {other}",
-      "itemsReturned": "Revenu de {other}"
+      "itemsReturned": "Revenu de {other}",
+      "kpFrontHandoff": "Transmis à KP Front",
+      "kpFrontHandoffKept": "Transmis à KP Front – KP Front l’avait déjà et garde une version antérieure",
+      "done": "Fait :"
     },
     "restoreIncident": "Restaurer l’intervention",
     "refDeleted": "{ref} (supprimée)",
     "refMerged": "{ref} → {target}",
     "linkHint": "Lier une intervention – ou # dans le texte",
-    "linkSearchScope": "Recherche dans le numéro et le lieu."
+    "linkSearchScope": "Recherche dans le numéro et le lieu.",
+    "pendenzen": {
+      "title": "Tâches ouvertes",
+      "done": "Fait",
+      "doneAria": "Fait : {text}",
+      "doneFailed": "« Fait » non synchronisé",
+      "due": "échéance {time}",
+      "overdue": "ouverte depuis {duration}",
+      "in": "dans {duration}",
+      "tomorrow": "demain, {date}",
+      "doneAt": "faite à {time}",
+      "dueKey": "Définir l'échéance",
+      "dueTitle": "Échéance",
+      "dueClock": "Heure",
+      "dueChip": "échéance {time}",
+      "dueChipTomorrow": "échéance {time} · demain",
+      "dueClear": "Retirer l'échéance"
+    },
+    "view": {
+      "label": "Affichage",
+      "list": "Liste",
+      "timeline": "Chronologie"
+    },
+    "timeline": {
+      "label": "Chronologie des interventions",
+      "waiting": "En attente",
+      "transit": "Aller / retour",
+      "unknown": "Non saisi",
+      "now": "maintenant",
+      "note": "Tiré de {count, plural, one {# changement de statut} other {# changements de statut}} du journal. Hachuré : un changement manque, son heure n'est pas connue.",
+      "emptyTitle": "Aucune intervention dans le journal pour l'instant",
+      "emptyText": "Chaque intervention reçoit ici une ligne dès sa création.",
+      "segment": "{status} · {from} – {to} · {duration}",
+      "completed": "{status} {time}"
+    }
   },
   "standby": {
     "mirror": {
@@ -5092,7 +5232,7 @@
       "personnel": "Largeur de la barre Personnel",
       "material": "Largeur de la barre Matériel",
       "detail": "Largeur du détail d’intervention",
-      "notifications": "Largeur des notifications",
+      "notifications": "Largeur des annonces",
       "alarmInbox": "Largeur de la réception des alarmes",
       "mapRail": "Largeur de la barre latérale"
     }

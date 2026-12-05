@@ -7,11 +7,14 @@ all day, or stops the work a connected visitor is looking at.
 
 import asyncio
 import time
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
+from uuid import uuid4
 
 import pytest
 
 from app import demo_activity
+from app.auth.socket_sessions import SocketIdentity
 from app.background import demo_reset
 from app.websocket_manager import ws_manager
 
@@ -81,6 +84,18 @@ async def test_a_boot_resets_the_demo_before_it_serves_then_schedules_midnight()
 
 
 @pytest.mark.asyncio
+async def test_a_boot_whose_reset_fails_does_not_go_on():
+    """After a failed seed the tables are empty: the demo must not come up healthy on them."""
+    with (
+        patch.object(demo_reset, "reset_demo", AsyncMock(side_effect=RuntimeError("seed"))),
+        patch.object(demo_reset, "schedule") as schedule,
+        pytest.raises(RuntimeError, match="seed"),
+    ):
+        await demo_reset.start(AsyncMock())
+    schedule.assert_not_called()
+
+
+@pytest.mark.asyncio
 @pytest.mark.usefixtures("demo")
 async def test_on_an_idle_demo_the_timed_jobs_touch_neither_database_nor_network(monkeypatch: pytest.MonkeyPatch):
     from app.background import notification_watch, telemetry_flush, weather
@@ -102,9 +117,66 @@ async def test_on_an_idle_demo_the_timed_jobs_touch_neither_database_nor_network
     await weather.poll_radar()
     await weather.poll_warnings()
     await demo_reset.scheduled_demo_reset()
-    # The notification loop: one turn with a zero interval, then stop it.
-    monkeypatch.setattr(notification_watch, "INTERVAL_SECONDS", 0)
+    # The notification loop: turns with a zero interval, then stop it.
+    monkeypatch.setattr(notification_watch, "NEW_EVENT_SECONDS", 0)
     notification_watch.start_notification_watch()
     await asyncio.sleep(0.05)
     await notification_watch.stop_notification_watch()
     assert reached == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("demo")
+async def test_a_visitor_is_here_until_the_grace_after_their_board_closed(monkeypatch: pytest.MonkeyPatch):
+    """At the demo's cap only a visitor who is away makes room (api/health.py)."""
+    board = SocketIdentity(uuid4(), "jti", "jti", time.time() + 60, "login-a")
+    monkeypatch.setattr(ws_manager, "session_identities", {"sid": board})
+    monkeypatch.setattr(demo_activity, "_last_seen", {})
+    assert demo_activity.visitor_here("login-a")
+
+    await ws_manager.disconnect("sid")
+    assert demo_activity.visitor_here("login-a")
+
+    closed = datetime.now(UTC)
+    monkeypatch.setattr(demo_activity, "_now", lambda: closed + demo_activity.AWAY_GRACE)
+    assert not demo_activity.visitor_here("login-a")
+
+
+@pytest.mark.usefixtures("demo")
+def test_the_signs_of_visitors_who_left_are_forgotten_by_the_next_sign(monkeypatch: pytest.MonkeyPatch):
+    """Nobody has to ask who is here: the map holds the signs of the last `AWAY_GRACE` only."""
+    monkeypatch.setattr(demo_activity, "_last_seen", {})
+    start = datetime.now(UTC)
+
+    def at(share_of_the_grace: float, sign: str) -> None:
+        monkeypatch.setattr(demo_activity, "_now", lambda: start + demo_activity.AWAY_GRACE * share_of_the_grace)
+        demo_activity.visitor_seen(sign)
+
+    at(0, "login-a")
+    at(0, "login-b")
+    at(0.5, "login-a")  # seen again
+    at(1, "login-c")
+
+    assert list(demo_activity._last_seen) == ["login-a", "login-c"]
+
+
+@pytest.mark.usefixtures("demo")
+def test_a_login_is_known_by_the_end_of_its_session_until_that_end(monkeypatch: pytest.MonkeyPatch):
+    """At the demo's cap the oldest login that is away makes room first (api/health.py)."""
+    monkeypatch.setattr(demo_activity, "_session_end", {})
+    start = datetime.now(UTC)
+    monkeypatch.setattr(demo_activity, "_now", lambda: start)
+
+    def ends_in(minutes: int) -> float:
+        return (start + timedelta(minutes=minutes)).timestamp()
+
+    demo_activity.visit_began("login-a", ends_in(10))
+    demo_activity.visit_began("login-b", ends_in(20))
+    demo_activity.visit_began("login-a", ends_in(99))  # its next Ereignis: nothing changes
+    assert demo_activity.session_end("login-a") < demo_activity.session_end("login-b")
+
+    # The session of login-a has ended when the next login makes an Ereignis.
+    monkeypatch.setattr(demo_activity, "_now", lambda: start + timedelta(minutes=15))
+    demo_activity.visit_began("login-c", ends_in(30))
+    assert demo_activity._session_end == {"login-b": ends_in(20), "login-c": ends_in(30)}
+    assert demo_activity.session_end("login-a") < demo_activity.session_end("login-b")

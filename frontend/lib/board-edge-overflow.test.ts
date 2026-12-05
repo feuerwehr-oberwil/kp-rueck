@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeEdgeOverflow, scrollTargetFor, type BoardScrollGeometry } from './board-edge-overflow'
+import { computeEdgeOverflow, pageTargetFor, scrollTargetFor, type BoardScrollGeometry } from './board-edge-overflow'
 
 // The live board at 1920×1080 with both sidebars (UX-DESKTOP-07): a 1408px scroller, 16px
 // padding, six 320px columns 12px apart and the 48px Abgeschlossen strip.
@@ -68,5 +68,30 @@ describe('scrollTargetFor', () => {
 
   it('scrolls back to the start for the first column', () => {
     expect(scrollTargetFor(board(400), 'incoming')).toBe(0)
+  })
+})
+
+describe('pageTargetFor', () => {
+  // A 1440 laptop with both sidebars: a 928px view shows Eingegangen to Reko abgeschlossen.
+  const laptop = (scrollLeft: number) => board(scrollLeft, { clientWidth: 928 })
+
+  it('one screen right puts the first hidden column at the left edge, and back again', () => {
+    expect(computeEdgeOverflow(laptop(0)).right[0]).toBe('enroute')
+    const right = pageTargetFor(laptop(0), 'right')!
+    expect(right).toBe(columns[3].left - 16)
+    expect(computeEdgeOverflow(laptop(right))).toEqual({ left: ['incoming', 'reko', 'reko_done'], right: ['complete'] })
+    // Back: nothing stays hidden on the left, so the page goes all the way to the start.
+    expect(pageTargetFor(laptop(right), 'left')).toBe(0)
+    // From further right a page back brings Reko abgeschlossen to the right edge.
+    const far = pageTargetFor(laptop(right + 400), 'left')!
+    expect(far).toBe(columns[3].right - 928 + 16)
+  })
+
+  it('stops at the end of the board, and is null with nothing hidden on that side', () => {
+    const g = laptop(0)
+    const end = g.scrollWidth - g.clientWidth
+    // 30px short of the end the folded strip is cut: the page stops at the end, not past it.
+    expect(pageTargetFor(laptop(end - 30), 'right')).toBe(end)
+    expect(pageTargetFor(laptop(0), 'left')).toBeNull()
   })
 })

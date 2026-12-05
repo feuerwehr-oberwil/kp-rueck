@@ -14,9 +14,10 @@ import type { BoardSheets } from "./use-board-sheets"
 export interface UseResourceBindingsInput {
   selection: Pick<BoardSelection, "scrollToCard" | "openIncidentDetail">
   sheets: Pick<BoardSheets, "setActiveFooterSheet" | "setAuftraegeFocusGroupId">
-  /** The board search's result: a binding to a card it hides clears the search first. */
-  filteredOperations: Operation[]
-  setSearchQuery: Dispatch<SetStateAction<string>>
+  /** The cards the board shows (search and Abschnitt filter applied): a binding to a card
+   *  they leave out calls `showAllCards` first. */
+  boardOperations: Operation[]
+  showAllCards: () => void
   setBindingsPopover: Dispatch<SetStateAction<BindingsPopoverState | null>>
 }
 
@@ -28,8 +29,8 @@ export interface UseResourceBindingsInput {
 export function useResourceBindings({
   selection: { scrollToCard, openIncidentDetail },
   sheets: { setActiveFooterSheet, setAuftraegeFocusGroupId },
-  filteredOperations,
-  setSearchQuery,
+  boardOperations,
+  showAllCards,
   setBindingsPopover,
 }: UseResourceBindingsInput) {
   const { operations } = useOperations()
@@ -173,14 +174,14 @@ export function useResourceBindings({
   /**
    * Follow one binding: a card to scroll to, or the Auftrag sheet to open.
    *
-   * A card the board's own search is currently hiding is not there to be scrolled
-   * to, and `scrollToCard` would quietly find nothing — so the query that hides it
-   * is cleared first. The rest of the "nothing happens" cases are gone at the
+   * A card the board's own search or Abschnitt filter is currently hiding is not there
+   * to be scrolled to, and `scrollToCard` would quietly find nothing — so both are
+   * cleared first. The rest of the "nothing happens" cases are gone at the
    * source: a binding that cannot be followed is not offered as a button.
    */
   const followBinding = useCallback((binding: Pick<ResourceBinding, "kind" | "targetId" | "target">, { allowModal = false }: { allowModal?: boolean } = {}) => {
     if (binding.kind === "incident" && binding.targetId) {
-      if (!filteredOperations.some((op) => op.id === binding.targetId)) setSearchQuery('')
+      if (!boardOperations.some((op) => op.id === binding.targetId)) showAllCards()
       scrollToCard(binding.targetId)
       // …and open it, on the tab of the binding's role. «Wo ist die Motorsäge?»
       // is answered by the card, but the operator asked in order to look at it.
@@ -191,7 +192,7 @@ export function useResourceBindings({
       setAuftraegeFocusGroupId(binding.targetId)
       setActiveFooterSheet('auftraege')
     }
-  }, [scrollToCard, filteredOperations, setSearchQuery, openIncidentDetail, setActiveFooterSheet, setAuftraegeFocusGroupId])
+  }, [scrollToCard, boardOperations, showAllCards, openIncidentDetail, setActiveFooterSheet, setAuftraegeFocusGroupId])
 
   /**
    * A sidebar person row answers «wo ist diese Person?» — always.

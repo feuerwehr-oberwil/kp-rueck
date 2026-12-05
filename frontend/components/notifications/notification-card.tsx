@@ -11,13 +11,21 @@
  * answer, given from the list — and deliberately still an answer, not an
  * automatic move: the crew reports a fact, the column is the KP's decision, and
  * it runs through the same gates a drag does.
+ *
+ * A due Pendenz from the Verlauf (`journal_due`, block 27) carries «Erledigt»: the same tick
+ * as in the Verlauf's block of open Pendenzen – a new Verlauf row – and it closes the card.
  */
 
 import { useTranslations } from 'next-intl'
 import { formatAgoSince } from '@/lib/duration'
-import { AlertTriangle, ArrowRight, Info, AlertCircle, X } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Check, Info, AlertCircle, X } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { ShellLoader } from '@/components/ui/shell-loader'
+import { apiClient } from '@/lib/api-client'
+import { newClientId } from '@/lib/journal'
 import { ShortcutTooltip } from '@/components/ui/shortcut-tooltip'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useNotifications } from '@/lib/contexts/notification-context'
@@ -98,6 +106,7 @@ export function NotificationCard({
   const t = useTranslations('notifications.card')
   const tSidebar = useTranslations('notifications.sidebar')
   const tDuration = useTranslations('common.duration')
+  const tJournal = useTranslations('journal.pendenzen')
   const tAll = useTranslations()
   const compact = variant === 'compact'
   const styles = severityStyles(notification.severity, compact)
@@ -128,6 +137,25 @@ export function NotificationCard({
   const operation = incidentId ? operations.find((op) => op.id === incidentId) : undefined
   const nudge = operation ? fieldNudgeForNotification(notification.type, operation) : null
   const showAction = !!incidentId && !!nudge && !!fieldAction && isEditor && !readOnly && !notification.dismissed
+
+  // A due Pendenz: «Erledigt» ticks it off in the Verlauf; the server closes this card with it
+  // and tells every board – no dismiss of our own, which a reworded card would refuse.
+  const pendenzId = notification.type === 'journal_due' ? notification.params?.entry_id : undefined
+  const eventId = notification.event_id
+  const canTick =
+    typeof pendenzId === 'string' && !!eventId && isEditor && !readOnly && !notification.dismissed
+  const [ticking, setTicking] = useState(false)
+  const tick = async (entryId: string, event: string) => {
+    setTicking(true)
+    try {
+      await apiClient.tickOffPendenz(event, entryId, newClientId())
+    } catch (e) {
+      console.error('pendenz tick failed', e)
+      toast.error(tJournal('doneFailed'))
+    } finally {
+      setTicking(false)
+    }
+  }
 
   return (
     <div
@@ -184,6 +212,22 @@ export function NotificationCard({
             >
               <ArrowRight className="size-3.5" />
               {t(nudge.kind === 'complete' ? 'moveToComplete' : 'moveToActive')}
+            </Button>
+          )}
+
+          {canTick && (
+            <Button
+              size="xs"
+              variant="outline"
+              className="mt-2"
+              disabled={ticking}
+              onClick={(event) => {
+                event.stopPropagation()
+                void tick(pendenzId, eventId)
+              }}
+            >
+              {ticking ? <ShellLoader /> : <Check className="size-3.5" />}
+              {tJournal('done')}
             </Button>
           )}
         </div>

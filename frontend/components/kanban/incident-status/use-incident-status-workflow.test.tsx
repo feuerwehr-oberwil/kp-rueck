@@ -234,6 +234,30 @@ describe("shared incident detail status workflow", () => {
     expect(result.current.returningVehicleOperation).toBeNull()
   })
 
+  it("says a move's question is open while its gate is shown or parked, not once a vehicle answers it", () => {
+    const stores = { materials: [], groups: [], changeStatusToTop: vi.fn(), removeMaterial: vi.fn(), unassignGroupResource: vi.fn() }
+    const { result, rerender } = renderHook(
+      ({ operations }: { operations: Operation[] }) => useIncidentStatusWorkflow({ ...stores, operations }),
+      { initialProps: { operations: [operation({ status: "returning" })] } },
+    )
+    expect(result.current.isMoveQuestionOpen("incident-1")).toBe(false)
+
+    act(() => result.current.triggerReturningVehicleCheck("incident-1", "active"))
+    expect(result.current.isMoveQuestionOpen("incident-1")).toBe(true)
+    expect(result.current.isMoveQuestionOpen("incident-2")).toBe(false)
+
+    // Parked behind «Fahrzeug zuweisen»: not answered yet.
+    act(() => result.current.suspendGateForAssignment())
+    expect(result.current.isMoveQuestionOpen("incident-1")).toBe(true)
+    act(() => result.current.resumeGateAfterAssignment())
+    expect(result.current.returningVehicleOperation?.id).toBe("incident-1")
+
+    // A vehicle on site answers it: the dialog closes itself, and the question with it.
+    rerender({ operations: [operation({ status: "returning", vehicles: [assignedVehicle("TLF", { driverStay: true })] })] })
+    expect(result.current.returningVehicleOperation).toBeNull()
+    expect(result.current.isMoveQuestionOpen("incident-1")).toBe(false)
+  })
+
   it("keeps the returning-vehicle return status across the assignment suspend/resume round-trip", () => {
     const { result, changeStatusToTop } = renderWorkflow(operation({ status: "reko_done" }))
 

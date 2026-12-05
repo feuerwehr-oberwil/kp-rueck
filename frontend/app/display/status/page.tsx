@@ -543,7 +543,7 @@ function SituationBoard({
           {/* Kennzahlen first: the Lage in four numbers and the oldest waiting
               «hoch», folded like every other section (search does not narrow them —
               they describe the whole Ereignis). No count chip: the section lists
-              no rows, and a bare «21» (Meldungen, Erledigt included) beside the
+              no rows, and a bare «21» (every Einsatz, Erledigt included) beside the
               head's 19 Einsätze read as a third total (hill climb r22). The
               Reaktionszeiten follow as a fold of their own, closed by default. */}
           {figures && figures.total > 0 && (

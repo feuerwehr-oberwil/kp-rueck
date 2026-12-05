@@ -28,6 +28,9 @@ interface UseBoardSelectionInput {
   layout: BoardLayout
   /** Unfold a board column (`useCollapsedSections(...).expand`, stable). */
   expandColumn: (columnId: string) => void
+  /** Show a card the board's Abschnitt filter hides (app/page.tsx). Read through a ref, so
+   *  `scrollToCard` stays stable. */
+  revealCard: (op: Operation) => void
 }
 
 /**
@@ -37,7 +40,7 @@ interface UseBoardSelectionInput {
  * a card from outside – a notification, a `?highlight=` deep link, the other
  * window, a highlight event. The board page calls it once and passes its pieces on.
  */
-export function useBoardSelection({ layout, expandColumn }: UseBoardSelectionInput) {
+export function useBoardSelection({ layout, expandColumn, revealCard }: UseBoardSelectionInput) {
   const { operations, updateOperation, assignVehicleToOperation, deleteOperation } = useOperations()
   const { registerNavigateHandler, closeSidebar: closeNotificationSidebar } = useNotifications()
   const { sidePanelMode, setSidePanelMode, showLeftSidebar, showRightSidebar } = layout
@@ -60,6 +63,8 @@ export function useBoardSelection({ layout, expandColumn }: UseBoardSelectionInp
   // operations list (to find the card's column).
   const operationsRef = useRef(operations)
   operationsRef.current = operations
+  const revealCardRef = useRef(revealCard)
+  revealCardRef.current = revealCard
   // Same trick for `moveSelection`: it reads the current selection without
   // taking a dependency on it, so the handler identity stays stable across the
   // selection changes it is itself causing. Assigned next to the state below.
@@ -91,11 +96,14 @@ export function useBoardSelection({ layout, expandColumn }: UseBoardSelectionInp
 
   // Scroll to and highlight a card by operation ID
   const scrollToCard = useCallback((operationId: string) => {
-    // Unfold the card's column FIRST: a spotlight inside a folded column is a
-    // spotlight nobody sees — the card is not even in the DOM to scroll to.
-    // A ref, not a dep: this callback stays stable while operations churn.
+    // Unfold the card's column and lift an Abschnitt filter that hides it FIRST: a
+    // spotlight on a card that is not drawn is a spotlight nobody sees.
+    // Refs, not deps: this callback stays stable while operations churn.
     const op = operationsRef.current.find((candidate) => candidate.id === operationId)
-    if (op) expandColumn(op.status)
+    if (op) {
+      expandColumn(op.status)
+      revealCardRef.current(op)
+    }
 
     // Clear any existing highlight timeout
     if (highlightTimeoutRef.current) {
@@ -250,6 +258,9 @@ export function useBoardSelection({ layout, expandColumn }: UseBoardSelectionInp
   const { broadcast } = useCrossWindowSync({
     onMessage: (msg) => {
       if (msg.type === "incident:selected" && msg.incidentId) {
+        // A Lagekarte window picked it: lift an Abschnitt filter that hides the card first.
+        const op = operationsRef.current.find((candidate) => candidate.id === msg.incidentId)
+        if (op) revealCardRef.current(op)
         setSelectedOperationId(msg.incidentId)
         setHighlightedOperationId(msg.incidentId)
       }

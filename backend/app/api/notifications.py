@@ -22,13 +22,12 @@ async def get_current_notifications(
     event_id: UUID = Query(..., description="Event ID to get notifications for"),
 ) -> list[Notification]:
     """
-    Get all active notifications for the specified event.
+    The bell's rows of the Ereignis as stored: every active one, then the last dismissed ones.
 
-    Evaluates all notification rules and returns active (non-dismissed) notifications. A standby
-    box evaluates only in an Ereignis it leads; elsewhere it returns the mirrored rows as they are.
+    Reads only. The rules are evaluated on a clock (background/notification_watch.py), which
+    sends `notification_update` when the list changed – a board reads again then.
     """
-    notifications = await notification_service.evaluate_notifications(db, event_id)
-    return notifications
+    return await notification_service.stored_notifications(db, event_id)
 
 
 @router.post("/{notification_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,6 +1,7 @@
 """Event CRUD operations."""
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 from fastapi import Request
@@ -249,17 +250,26 @@ async def delete_event(
         request=request,
     )
 
-    # Its print jobs go with it. The foreign keys only set NULL, which left a queued slip to
-    # print for an Ereignis that is gone, and kept its crew, Feld link and Feld-Code in the
-    # queue. A job not yet claimed is cancelled: the print agent takes a vanished job as «not
-    # ours» (404 on claim). One it claimed already still prints; its report then gets a 404.
-    doomed = select(Incident.id).where(Incident.event_id == event_id)
-    await db.execute(delete(PrintJob).where(or_(PrintJob.event_id == event_id, PrintJob.incident_id.in_(doomed))))
+    await purge_events(db, [event_id])
+    return True
+
+
+async def purge_events(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> None:
+    """Delete these Ereignisse with everything under them. Flushes. The caller holds their rows:
+    ``delete_event`` the one it checked, the demo's reclaim all of ``lock_events_for_delete``.
+
+    Their print jobs go with them. The foreign keys only set NULL, which left a queued slip to
+    print for an Ereignis that is gone, and kept its crew, Feld link and Feld-Code in the
+    queue. A job not yet claimed is cancelled: the print agent takes a vanished job as «not
+    ours» (404 on claim). One it claimed already still prints; its report then gets a 404.
+    """
+    doomed = select(Incident.id).where(Incident.event_id.in_(event_ids))
+    await db.execute(delete(PrintJob).where(or_(PrintJob.event_id.in_(event_ids), PrintJob.incident_id.in_(doomed))))
 
     # Cascade delete will handle all related incidents, assignments, etc.
-    await db.delete(event)
+    for event in (await db.scalars(select(Event).where(Event.id.in_(event_ids)))).all():
+        await db.delete(event)
     await db.flush()
-    return True
 
 
 async def get_event_incident_count(db: AsyncSession, event_id: uuid.UUID) -> int:

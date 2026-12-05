@@ -142,8 +142,12 @@ class ErrorCode(StrEnum):
     EVENT_NOT_FOUND = "event_not_found"
     # Demo mode: an Ereignis holds at most `max` Einsätze (403).
     DEMO_INCIDENT_LIMIT = "demo_incident_limit"
+    # Demo mode: one visit owns at most `max` Ereignisse (409).
+    DEMO_EVENT_LIMIT = "demo_event_limit"
     # Demo mode: every visitor sandbox is taken (503, `api/health.py` DEMO_SANDBOX_MAX).
     DEMO_FULL = "demo_full"
+    # Demo mode: a write to the station's data, which every visitor shares (403, `demo_station.py`).
+    DEMO_STATION_DATA = "demo_station_data"
     # An Einsatz put into an Auftrag that is gone or belongs to another Ereignis (400).
     AUFTRAG_NOT_FOUND = "auftrag_not_found"
     AUFTRAG_OTHER_EVENT = "auftrag_other_event"
@@ -179,6 +183,20 @@ class ErrorCode(StrEnum):
     ALERTING_DEMO = "alerting_demo"
     # The provider refused or failed (502); params: reason, the provider's own text.
     ALERTING_SEND_FAILED = "alerting_send_failed"
+    # «An KP Front übergeben» (services/kp_front_handoff.py).
+    KP_FRONT_NOT_CONFIGURED = "kp_front_not_configured"
+    # Off here: the demo, an Übung, or a deployment role that refuses it (403).
+    KP_FRONT_OFF = "kp_front_off"
+    # The other system (hosted board / standby box) leads this Ereignis and hands over (409).
+    KP_FRONT_NOT_LEADING = "kp_front_not_leading"
+    # The Einsatz changed since the operator's confirm showed it: nothing sent (409).
+    KP_FRONT_CHANGED = "kp_front_changed"
+    # KP Front gave no answer (timeout, no connection, 5xx) – 502.
+    KP_FRONT_UNREACHABLE = "kp_front_unreachable"
+    # KP Front refused the secret (401/403) – 502.
+    KP_FRONT_REFUSED = "kp_front_refused"
+    # KP Front refused the Einsatz itself (another 4xx, or an answer that is no confirmation) – 502.
+    KP_FRONT_REJECTED = "kp_front_rejected"
     # Printing (the print agent's token, the printer settings, the job queue).
     PRINT_AGENT_DISABLED = "print_agent_disabled"
     PRINT_AGENT_TOKEN_INVALID = "print_agent_token_invalid"  # noqa: S105 — an error code, not a secret

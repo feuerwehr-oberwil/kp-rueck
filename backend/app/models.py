@@ -14,6 +14,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     FetchedValue,
+    Float,
     ForeignKey,
     Identity,
     Index,
@@ -391,6 +392,22 @@ class Material(Base):
 # ============================================
 
 
+#: How many digits a new Feld-Code has. Six (12.2026): a guesser within the hourly budget of
+#: wrong codes (`crud/feld/access.py`) needs about a year instead of days. An Ereignis whose
+#: code is older keeps its four digits until the KP makes a new one, so the door asks for as
+#: many digits as the Ereignis's code has (`FeldContextResponse.code_length`).
+FELD_CODE_DIGITS = 6
+
+
+def new_feld_code() -> str:
+    """A new Feld-Code: `FELD_CODE_DIGITS` uniformly random digits, leading zeros kept.
+
+    ``secrets`` rather than ``random`` – this is a credential, however short. Used as the
+    column default of a new Ereignis and by «Neu» (`crud/feld/access.py`).
+    """
+    return f"{secrets.randbelow(10**FELD_CODE_DIGITS):0{FELD_CODE_DIGITS}d}"
+
+
 class Event(Base):
     """Event (Ereignis) - High-level container for emergency scenarios."""
 
@@ -400,7 +417,8 @@ class Event(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     training_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     auto_attach_divera: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    # The four digits under the QR poster (plan 26, decision 22). It does not
+    # The digits under the QR poster (plan 26, decision 22): six since 12.2026 (`new_feld_code`).
+    # A code from before keeps its four until «Neu» – its posters and slips stay valid. It does not
     # prove who somebody is — it proves they are at THIS Ereignis right now,
     # which is the whole threat model: the brigade is trusted, a link that has
     # been forwarded or left on a dashboard for three weeks is not.
@@ -409,7 +427,7 @@ class Event(Base):
     # already in the field: devices hold their own bound token and keep working
     # (decision 30). Throwing people out is the separate, deliberate act of
     # revoking the claims below.
-    feld_code: Mapped[str] = mapped_column(String(4), nullable=False, default=lambda: f"{secrets.randbelow(10000):04d}")
+    feld_code: Mapped[str] = mapped_column(String(FELD_CODE_DIGITS), nullable=False, default=new_feld_code)
     # The generation of each share link (services/share_links.py). A link carries the number
     # it was issued with and opens the Ereignis only while the two are equal. «Link neu erzeugen»
     # moves it on: every link of that kind issued before stops working, and the next one issued
@@ -451,10 +469,8 @@ class EventAttendance(Base):
     __tablename__ = "event_attendance"
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
-    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
-    personnel_id: Mapped[UUID] = mapped_column(
-        ForeignKey("personnel.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
+    personnel_id: Mapped[UUID] = mapped_column(ForeignKey("personnel.id", ondelete="CASCADE"), nullable=False)
     checked_in: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     checked_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -566,10 +582,8 @@ class EventSpecialFunction(Base):
     __tablename__ = "event_special_functions"
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
-    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
-    personnel_id: Mapped[UUID] = mapped_column(
-        ForeignKey("personnel.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
+    personnel_id: Mapped[UUID] = mapped_column(ForeignKey("personnel.id", ondelete="CASCADE"), nullable=False)
     # RESTRICT: deleting a function type with active assignments must fail loudly,
     # not quietly strip the Ereignis of its Reko (mirrors fk_special_function_type).
     function_type: Mapped[str] = mapped_column(
@@ -712,6 +726,10 @@ class Incident(Base):
     zu_fuss: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False
     )  # Personnel go by foot (not by vehicle)
+    # The Einsatzabschnitt («Nord», «Dorf») the Einsatzleiter put this Einsatz in – free short text,
+    # NULL for none. The Abschnitte of an Ereignis are the labels its Einsätze carry; the board
+    # shows the label on the card and filters by it (`INCIDENT_ABSCHNITT_MAX` in schemas).
+    abschnitt: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # Where the alarm originated: "operator" (created in the dashboard by a logged-in user),
     # "intake" (public token-gated alarm form), "divera", or the source slug of a
     # generic-webhook sender. source_ref is the alarm's id in that system (pool
@@ -758,6 +776,10 @@ class Incident(Base):
     field_complete_reported_by: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("personnel.id", ondelete="SET NULL"), nullable=True
     )
+
+    # «An KP Front übergeben» (services/kp_front_handoff.py): when KP Front confirmed that it
+    # has this Einsatz. Set once, on its first answer; the card shows «an KP Front hh:mm».
+    kp_front_handoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # "Abholung nötig": the crew is finished and cannot get back on its own —
     # zu Fuss, or the vehicle drove on. Shaped after am_warten / nachbarhilfe
@@ -1280,6 +1302,40 @@ class PlannedAssignment(Base):
         # A resource's queue, in order.
         Index("idx_planned_resource_queue", "resource_type", "resource_id", "planned_at"),
         Index("idx_planned_event", "event_id"),
+    )
+
+
+# ============================================
+# SPERRUNGEN (closures on the Lagekarte)
+# ============================================
+
+
+class Closure(Base):
+    """A «Sperrung / Gefahr» on the Lagekarte: one point with a short text, per Ereignis.
+
+    Owner pick 31 C (04.12.2026): «Hauptstrasse gesperrt – Baum» or «Unterführung überflutet»
+    is information for every crew's route, so it stands on the map and in the map's side list
+    instead of only in a Verlauf line. A point only – no line, no polygon, no symbol library
+    (that is KP Front's job). The row is deleted on «Entfernen»; the audit log keeps who did it.
+    """
+
+    __tablename__ = "closures"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    event_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=False
+    )
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    text: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    __table_args__ = (
+        CheckConstraint("latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180", name="closure_on_earth"),
+        Index("idx_closures_event", "event_id"),
     )
 
 
@@ -1809,6 +1865,16 @@ class JournalEntry(Base):
     # Manual rows: the client's id for the line, so a retried POST after a lost answer
     # does not write it twice. Derived rows: NULL.
     client_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # A Pendenz (sweep 04.12.2026, block 27): a manual line with a time by which somebody must
+    # have done it. Only on the original line – a correction keeps the original's due time. It
+    # is open until a row with ``resolves_id`` pointing here is written («Erledigt»); the bell
+    # rings when it is due (`services/notification_service._sync_due_pendenzen`).
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The «Erledigt» row of a Pendenz: a new manual row – the log stays append-only – whose
+    # text is the Pendenz's wording at the tick. Unique: a Pendenz is done once.
+    resolves_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("journal_entries.id", ondelete="CASCADE"), nullable=True, unique=True
+    )
     # Derived rows: where the fact came from (`status:<transition id>` …). The boot-time
     # backfill writes only keys the log does not hold yet. Deliberately NOT unique, so a
     # journal hiccup can never fail a board write.
@@ -1825,6 +1891,12 @@ class JournalEntry(Base):
             name="valid_journal_kind",
         ),
         CheckConstraint("kind = 'manual' OR corrects_id IS NULL", name="journal_only_manual_corrects"),
+        # A due time and an «Erledigt» sit on an original manual line, never both on one row.
+        CheckConstraint(
+            "(due_at IS NULL AND resolves_id IS NULL)"
+            " OR (kind = 'manual' AND corrects_id IS NULL AND (due_at IS NULL OR resolves_id IS NULL))",
+            name="journal_pendenz_manual",
+        ),
         UniqueConstraint("event_id", "client_id", name="uq_journal_event_client_id"),
         Index("idx_journal_event_occurred", "event_id", "occurred_at"),
         Index("idx_journal_incident", "incident_id"),
@@ -2038,10 +2110,10 @@ class Notification(Base):
 
     # Optional associations
     incident_id: Mapped[UUID | None] = mapped_column(
-        PG_UUID(as_uuid=True), ForeignKey("incidents.id", ondelete="CASCADE"), nullable=True, index=True
+        PG_UUID(as_uuid=True), ForeignKey("incidents.id", ondelete="CASCADE"), nullable=True
     )
     event_id: Mapped[UUID | None] = mapped_column(
-        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=True, index=True
+        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=True
     )
 
     # Timestamps
@@ -2083,7 +2155,9 @@ class Notification(Base):
             # 15' before a checked-in person's planned «geht um» (`planned_until`).
             "'personnel_leaving', "
             # «Zu erledigen» (24.11.2026): GPS questions as bell to-dos, not popups.
-            "'gps_arrival', 'gps_release'"
+            "'gps_arrival', 'gps_release', "
+            # A Pendenz in the Verlauf is due (`JournalEntry.due_at`) and nobody ticked it yet.
+            "'journal_due'"
             ")",
             name="valid_notification_type",
         ),
@@ -2238,7 +2312,9 @@ class DiveraEmergency(Base):
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
 
-    # Divera identifiers for deduplication (NULL for generic-webhook alarms)
+    # Divera identifiers for deduplication (NULL for generic-webhook alarms).
+    # `unique=True, index=True` is ONE unique index, `ix_divera_emergencies_divera_id`. Keep the
+    # name: standby_sync.SAME_THING reads it to tell the same alarm from a real clash.
     divera_id: Mapped[int | None] = mapped_column(Integer, nullable=True, unique=True, index=True)
     divera_number: Mapped[str | None] = mapped_column(String(50), nullable=True)  # e.g., "E-123"
 
@@ -2267,13 +2343,11 @@ class DiveraEmergency(Base):
     responses_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Timestamps
-    received_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
-    )
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Attachment tracking
     attached_to_event_id: Mapped[UUID | None] = mapped_column(
-        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="SET NULL"), nullable=True, index=True
+        PG_UUID(as_uuid=True), ForeignKey("events.id", ondelete="SET NULL"), nullable=True
     )
     attached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_incident_id: Mapped[UUID | None] = mapped_column(
@@ -2281,7 +2355,7 @@ class DiveraEmergency(Base):
     )
 
     # Archival
-    is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Simulated alarm injected by the Übungssteuerung: badge in the pool UI,
@@ -2289,7 +2363,6 @@ class DiveraEmergency(Base):
     is_training: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     __table_args__ = (
-        Index("idx_divera_emergencies_divera_id", "divera_id"),
         Index("idx_divera_emergencies_received_at", "received_at"),
         Index("idx_divera_emergencies_attached", "attached_to_event_id"),
         Index("idx_divera_emergencies_archived", "is_archived"),

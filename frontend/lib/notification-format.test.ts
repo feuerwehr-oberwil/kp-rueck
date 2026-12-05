@@ -216,6 +216,18 @@ describe('notificationParts — system notifications stay one line', () => {
     expect(parts({ type: 'personnel_leaving', params: { name: 'X', until: 'nonsense' }, message: 'Geht um 22:00: X' }).what).toBe('Geht um 22:00: X')
   })
 
+  it('journal_due (block 27): the Pendenz is what is asked, then where · «Pendenz · fällig»', () => {
+    const due = new Date(2026, 11, 4, 23, 30).toISOString()
+    const row = { type: 'journal_due', params: { text: 'Melderin zurückrufen', due, place: 'Mühlemattstrasse 12', entry_id: 'e1' } }
+    expect(parts(row)).toEqual({
+      what: 'Melderin zurückrufen',
+      where: 'Mühlemattstrasse 12',
+      who: 'Pendenz · fällig 23:30',
+      source: 'time',
+    })
+    expect(parts(row, fr)).toMatchObject({ who: 'Tâche · échéance 23:30' })
+  })
+
   it('resources, data quality, storage, the door', () => {
     expect(parts({ type: 'no_personnel', params: {} }, fr).what).toBe(
       'Plus de personnel disponible – toutes les personnes présentes sont attribuées',

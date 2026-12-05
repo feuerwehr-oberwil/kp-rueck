@@ -19,7 +19,7 @@ const prefersReducedMotion = () =>
 
 /**
  * An in-flow rail that pushes its neighbour: the board's Personen-, Material- and Detail-Leiste
- * and the Benachrichtigungen. Render it where the rail goes and pass the rail's content as
+ * and the bell's «Meldungen». Render it where the rail goes and pass the rail's content as
  * `children`, unconditionally – `open` decides.
  *
  * Opening and closing animate the rail's WIDTH (`--motion-panel`, globals.css), so the board

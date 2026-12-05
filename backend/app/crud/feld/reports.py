@@ -614,6 +614,46 @@ async def record_pickup(
     return True
 
 
+async def correct_pickup_time(
+    db: AsyncSession,
+    incident: Incident,
+    *,
+    actor: FieldActor,
+    at: datetime,
+    request: Request | None = None,
+) -> bool:
+    """The KP corrects WHEN an open Abholung was asked for (the time field beside «Abholung nötig»).
+
+    Only the clock moves, on the incident and on its work item. It is still the same request:
+    the note, who asked and its bell stay, and nothing is announced again. The audit row keeps
+    the old and the new time. False without an open Abholung, or when the time is the same.
+
+    Locks as ``record_pickup`` does, so a crew's «abgeholt» at the same moment is not re-opened.
+    """
+    await lock_incident_with_group(db, incident.id)
+    await db.refresh(incident)
+    previous = incident.pickup_requested_at
+    if not incident.pickup_needed or previous == at:
+        return False
+    incident.pickup_requested_at = at
+    if work_item := await open_pickup_request(db, incident.id):
+        work_item.created_at = at
+    await log_action(
+        db=db,
+        action_type="update",
+        resource_type="incident",
+        resource_id=incident.id,
+        user=actor.user,
+        changes={
+            "pickup_requested_at": {"before": previous.isoformat() if previous else None, "after": at.isoformat()}
+        },
+        request=request,
+    )
+    await db.flush()
+    _broadcast(db, incident)
+    return True
+
+
 async def _log_pickup(
     db: AsyncSession,
     incident: Incident,

@@ -20,6 +20,10 @@ const GLOBALS = new Set(["window", "globalThis", "self"]);
 const COPY_ATTRS = new Set(["aria-label", "aria-description", "title", "placeholder", "alt", "label", "sub", "hint"]);
 /** two letters in a row, any script: «OK» counts, «›» or «12» does not */
 const WORDS = /\p{L}{2,}/u;
+/** elements whose own text is a token, the same in every language: code and key caps */
+const TOKEN_ELEMENTS = new Set(["code", "kbd", "Kbd"]);
+/** the product's name is never translated */
+const BRAND = /KP Rück/gu;
 const DIRECTIVE = /^\s*eslint-disable(?:-next-line|-line)?(?=\s|$)/;
 /** ESLint's own separator between a directive's rules and its reason */
 const REASON = /\s-{2,}\s/u;
@@ -137,6 +141,8 @@ export default {
 
     // Words on a screen come from the catalogue: messages/de.json through useTranslations, with
     // fr/it as overlays (docs/FRONTEND.md › i18n). Text written into JSX is never translated.
+    // Not copy: the text directly inside `<code>`, `<kbd>` or `<Kbd>` (a placeholder, a variable
+    // name, a key cap) and the product's name. An attribute of such an element still counts.
     "no-literal-copy": {
       meta: {
         type: "suggestion",
@@ -146,16 +152,21 @@ export default {
       create: (context) => {
         // one report per literal (both branches of a `?:` count), one per template
         const reportWords = (pieces) => {
-          for (const node of new Set(pieces.filter((p) => WORDS.test(p.text)).map((p) => p.node))) {
+          const copy = pieces.filter((p) => WORDS.test(p.text.replace(BRAND, "")));
+          for (const node of new Set(copy.map((p) => p.node))) {
             context.report({ node, messageId: "literal" });
           }
         };
+        const inToken = ({ parent }) =>
+          parent.type === "JSXElement" &&
+          parent.openingElement.name.type === "JSXIdentifier" &&
+          TOKEN_ELEMENTS.has(parent.openingElement.name.name);
         return {
           JSXText(node) {
-            reportWords([{ node, text: node.value }]);
+            if (!inToken(node)) reportWords([{ node, text: node.value }]);
           },
           "JSXElement > JSXExpressionContainer, JSXFragment > JSXExpressionContainer"(node) {
-            reportWords(rendered(node.expression));
+            if (!inToken(node)) reportWords(rendered(node.expression));
           },
           JSXAttribute(node) {
             const name = node.name.type === "JSXIdentifier" ? node.name.name : undefined;

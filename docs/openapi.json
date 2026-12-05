@@ -108,7 +108,7 @@
           "health"
         ],
         "summary": "Create Demo Sandbox",
-        "description": "Create a fresh per-visitor sandbox event with the demo scenario.\n\nEach demo visitor gets their own board, owned by their login session: they see and touch\nonly that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay\nshared. At the cap the answer is 503: the login page then lands on an empty board, where the\nvisitor can still start an Ereignis of their own. A login that owns its few Ereignisse\nalready gets 409 (`demo_scope.EVENTS_PER_LOGIN`). Sandboxes are garbage-collected by the\nperiodic demo reset.\n\nAny authenticated demo user may call this — viewers too — so viewers land\non their own Demo-Lage instead of a shared base event. This is safe because\nthe endpoint 404s outside demo mode.",
+        "description": "Create a fresh per-visitor sandbox event with the demo scenario.\n\nEach demo visitor gets their own board, owned by their login session: they see and touch\nonly that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay\nshared. At the cap a visitor who is away makes room (`_make_room`); when nobody is, the\nanswer is 503 and the login page says so. A login that owns its few Ereignisse already gets\n409 (`demo_scope.EVENTS_PER_LOGIN`). The periodic demo reset removes every sandbox.\n\nAny authenticated demo user may call this — viewers too — so viewers land\non their own Demo-Lage instead of a shared base event. This is safe because\nthe endpoint 404s outside demo mode.",
         "operationId": "create_demo_sandbox_api_demo_sandbox_post",
         "parameters": [
           {
@@ -2677,7 +2677,7 @@
           "events"
         ],
         "summary": "Create Event",
-        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`).",
+        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an\naddress makes only so many per hour: every login is a new visitor, so the count per login\nalone would let one caller fill the demo.",
         "operationId": "create_event_api_events__post",
         "parameters": [
           {
@@ -3387,6 +3387,86 @@
         }
       }
     },
+    "/api/events/{event_id}/journal/{entry_id}/done": {
+      "post": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "Tick Off Pendenz",
+        "description": "«Erledigt» on a Pendenz, from the Verlauf or the bell: a new manual row with the\nPendenz's newest wording. A Pendenz is done once – a second tick (another board, a retry)\nanswers with the row the first one wrote. Its bell warning is dismissed with it.",
+        "operationId": "tick_off_pendenz_api_events__event_id__journal__entry_id__done_post",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalDoneCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/firehub/webhook": {
       "post": {
         "tags": [
@@ -3852,7 +3932,7 @@
           "incidents"
         ],
         "summary": "List Incidents",
-        "description": "List incidents for a specific event.\n\nSets `X-Total-Count` to the number of incidents matching the filters before\nskip/limit, so the client can tell a complete board from a truncated one. Without it\na truncated board is indistinguishable from a small one — the client sees a plain\narray either way and has nothing to warn the operator with.\n\nArgs:\n    event_id: Event ID to filter incidents (required)\n    status: Optional status filter\n    skip: Pagination offset\n    limit: Max number of results (default 500, max 500)",
+        "description": "List incidents for a specific event, one page of at most 500.\n\nSets `X-Total-Count` to the number of incidents matching the filters before\nskip/limit, so a caller can tell a full list from one page of it: the body is a\nplain array either way.\n\nArgs:\n    event_id: Event ID to filter incidents (required)\n    status: Optional status filter\n    skip: Pagination offset\n    limit: Max number of results (default 500, max 500)",
         "operationId": "list_incidents_api_incidents__get",
         "parameters": [
           {
@@ -3990,6 +4070,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/board": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "List Board Incidents",
+        "description": "Every Einsatz of an Ereignis in one read, the closed ones too: what the board draws.\n\nNo page and no limit. A board has no «next page», so a card that is not in the answer\ncannot be reached. One statement selects the rows: a card that another desk moves\nmeanwhile is neither left out nor returned twice, which pages over `position` could not\npromise. The token wall reads the same way (`api/viewer.py`). `GET /` is the paged list.",
+        "operationId": "list_board_incidents_api_incidents_board_get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentResponse"
+                  },
+                  "title": "Response List Board Incidents Api Incidents Board Get"
                 }
               }
             }
@@ -5870,6 +6014,134 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}/kp-front": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Kp Front Preview",
+        "description": "What «An KP Front übergeben» would send now – the confirm shows it, the send carries its\nfingerprint back. Answers also where the hand-over is off: the confirm still shows the list.",
+        "operationId": "kp_front_preview_api_incidents__incident_id__kp_front_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpFrontPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Hand Over To Kp Front",
+        "description": "«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).\n\nAnswers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on\na marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a\nrole that refuses it, 409 `kp_front_not_leading` where the other system leads the\nEreignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview\n(`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP\nFront said no; `kp_front_unreachable` when its answer did not come or could not be read –\nKP Front may have the Einsatz then, and a retry settles it without a second one.",
+        "operationId": "hand_over_to_kp_front_api_incidents__incident_id__kp_front_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KpFrontSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpFrontHandoffResponse"
                 }
               }
             }
@@ -7881,6 +8153,249 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/closures/": {
+      "get": {
+        "tags": [
+          "closures"
+        ],
+        "summary": "List Closures",
+        "description": "The Ereignis's Sperrungen, oldest first.",
+        "operationId": "list_closures_api_closures__get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClosureResponse"
+                  },
+                  "title": "Response List Closures Api Closures  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "closures"
+        ],
+        "summary": "Create Closure",
+        "description": "«+ Sperrung» (editor only). 404: no such Ereignis. 409 ``event_archived``.",
+        "operationId": "create_closure_api_closures__post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosureCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/closures/{closure_id}": {
+      "patch": {
+        "tags": [
+          "closures"
+        ],
+        "summary": "Update Closure",
+        "description": "«Text ändern» (editor only). 404 when it is gone.",
+        "operationId": "update_closure_api_closures__closure_id__patch",
+        "parameters": [
+          {
+            "name": "closure_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Closure Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosureUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "closures"
+        ],
+        "summary": "Remove Closure",
+        "description": "«Entfernen» (editor only). 404 when it is gone already.",
+        "operationId": "remove_closure_api_closures__closure_id__delete",
+        "parameters": [
+          {
+            "name": "closure_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Closure Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -12377,7 +12892,7 @@
           "feld"
         ],
         "summary": "Unlock Feld",
-        "description": "Step 2 of the door: trade the link token for an unlocked one.\n\n**An editor's Rück login counts instead of the code** (owner, 03.10.): a body without\n``code`` is let in on the caller's session when that account is an editor or admin – the\npeople who could read the code off the board anyway. The picker grant lets its holder\nwrite Meldungen into the Ereignis, which a viewer may not do, so a viewer session is\ntreated like no session. No qualifying session (anonymous, expired, logged out, viewer) →\n403 ``code_required``, which is not a failed attempt: the phone then shows the code screen\nand a viewer can still type the code like anyone else. A body WITH a code always takes the\ncode path, session or not.\n\nThe exchange is server-side on purpose (decision 13). A screen that merely\nasked for the code before rendering would be bypassed by anyone who kept the\nURL — the point is that the *link* stops being sufficient.\n\nReturns a single-use, five-minute picker grant in the same response, because the only thing the caller\ncan do next is find their own name, and a second round trip on a phone in\nthe rain buys nothing.\n\nRate limited hard: the limit counts every attempt, but a device unlocks once\nper Ereignis, so the ceiling only ever bites on repeated guessing.\n\n**The refusals are told apart in the body**, because the phone screen has to\nsay something different for each: 403 carries how many tries are left, 429\ncarries the seconds to wait (`Retry-After` says the same, but a browser is\nonly allowed to read that header cross-origin when CORS exposes it, and the\nsplit-origin deployments do not). A 429 with ``error: event_locked`` is the\nEreignis-wide budget: every phone and address together guessed too often, so\nno new phone gets in with a code until the hour is over or the KP makes a new\ncode – bound phones and the editor-session door above are untouched. An expired\nlink token never reaches here — it is the 401 from ``require_feld_claims``.",
+        "description": "Step 2 of the door: trade the link token for an unlocked one.\n\n**An editor's Rück login counts instead of the code** (owner, 03.10.): a body without\n``code`` is let in on the caller's session when that account is an editor or admin – the\npeople who could read the code off the board anyway. The picker grant lets its holder\nwrite Meldungen into the Ereignis, which a viewer may not do, so a viewer session is\ntreated like no session. No qualifying session (anonymous, expired, logged out, viewer) →\n403 ``code_required``, which is not a failed attempt: the phone then shows the code screen\nand a viewer can still type the code like anyone else. A body WITH a code always takes the\ncode path, session or not.\n\nThe exchange is server-side on purpose (decision 13). A screen that merely\nasked for the code before rendering would be bypassed by anyone who kept the\nURL — the point is that the *link* stops being sufficient.\n\nReturns a single-use, five-minute picker grant in the same response, because the only thing the caller\ncan do next is find their own name, and a second round trip on a phone in\nthe rain buys nothing.\n\nRate limited hard: the limit counts every attempt, but a device unlocks once\nper Ereignis, so the ceiling only ever bites on repeated guessing.\n\n**The refusals are told apart in the body**, because the phone screen has to\nsay something different for each: 409 ``code_length`` carries how many digits the code\nhas (a code of another length is no try), 403 carries how many tries are left, 429\ncarries the seconds to wait (`Retry-After` says the same, but a browser is\nonly allowed to read that header cross-origin when CORS exposes it, and the\nsplit-origin deployments do not). A 429 with ``error: event_locked`` is the\nEreignis-wide budget: every phone and address together guessed too often, so\nno new phone gets in with a code until the hour is over or the KP makes a new\ncode – bound phones and the editor-session door above are untouched. An expired\nlink token never reaches here — it is the 401 from ``require_feld_claims``.",
         "operationId": "unlock_feld_api_feld_unlock_post",
         "parameters": [
           {
@@ -15291,7 +15806,7 @@
           "notifications"
         ],
         "summary": "Get Current Notifications",
-        "description": "Get all active notifications for the specified event.\n\nEvaluates all notification rules and returns active (non-dismissed) notifications. A standby\nbox evaluates only in an Ereignis it leads; elsewhere it returns the mirrored rows as they are.",
+        "description": "The bell's rows of the Ereignis as stored: every active one, then the last dismissed ones.\n\nReads only. The rules are evaluated on a clock (background/notification_watch.py), which\nsends `notification_update` when the list changed – a board reads again then.",
         "operationId": "get_current_notifications_api_notifications__get",
         "parameters": [
           {
@@ -17521,7 +18036,7 @@
           "weather"
         ],
         "summary": "Get Weather",
-        "description": "Radar frames + warnings for the station, as last polled. `enabled: false` when the\ndeployment switched the layer off (WEATHER_ENABLED=false).",
+        "description": "Radar frames, the river gauge and warnings for the station, as last polled. `enabled: false` when the\ndeployment switched the layer off (WEATHER_ENABLED=false).",
         "operationId": "get_weather_api_weather__get",
         "parameters": [
           {
@@ -17738,7 +18253,7 @@
           "intake"
         ],
         "summary": "Create Intake Alarm",
-        "description": "Create an alarm from the public intake form (no authentication, token only).\n\nValidates the token, enforces the demo cap, creates the incident flagged as\nintake, then broadcasts and syncs exactly like the authenticated create path.",
+        "description": "Create an alarm from the public intake form (no authentication, token only).\n\nValidates the token, creates the incident flagged as intake, then broadcasts\nand syncs exactly like the authenticated create path.",
         "operationId": "create_intake_alarm_api_intake_alarm_post",
         "parameters": [
           {
@@ -18013,6 +18528,16 @@
           "attribution": {
             "type": "string",
             "title": "Attribution"
+          },
+          "exact": {
+            "type": "boolean",
+            "title": "Exact",
+            "description": "The one hit a client may pin without the operator picking it: the only address in the station's area whose street and house number are the typed text."
+          },
+          "outside_area": {
+            "type": "boolean",
+            "title": "Outside Area",
+            "description": "Not in the station's area – its own town (home_city) around the Magazin. Always false while no home city is set."
           }
         },
         "type": "object",
@@ -18022,7 +18547,9 @@
           "lat",
           "lon",
           "formattedAddress",
-          "attribution"
+          "attribution",
+          "exact",
+          "outside_area"
         ],
         "title": "AddressSuggestion"
       },
@@ -19488,6 +20015,97 @@
         "type": "object",
         "title": "ClientError",
         "description": "A bounded report of a frontend error. All fields optional/length-capped."
+      },
+      "ClosureCreate": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "latitude",
+          "longitude",
+          "text"
+        ],
+        "title": "ClosureCreate"
+      },
+      "ClosureResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_id",
+          "latitude",
+          "longitude",
+          "text",
+          "created_at"
+        ],
+        "title": "ClosureResponse"
+      },
+      "ClosureUpdate": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ClosureUpdate"
       },
       "ComponentFailure": {
         "properties": {
@@ -22341,16 +22959,21 @@
           "station_name": {
             "type": "string",
             "title": "Station Name"
+          },
+          "code_length": {
+            "type": "integer",
+            "title": "Code Length"
           }
         },
         "type": "object",
         "required": [
           "event_name",
           "training_flag",
-          "station_name"
+          "station_name",
+          "code_length"
         ],
         "title": "FeldContextResponse",
-        "description": "The door's proof of place — readable with the LINK token, before the code.\n\nSomeone who scanned a poster in the rain must be able to tell they reached\nthe right brigade and the right Ereignis; the code gates the roster and the\nwork, never the name of the drill. `station_name` is the Allgemein setting\nand may be empty on an unconfigured station."
+        "description": "The door's proof of place — readable with the LINK token, before the code.\n\nSomeone who scanned a poster in the rain must be able to tell they reached\nthe right brigade and the right Ereignis; the code gates the roster and the\nwork, never the name of the drill. `station_name` is the Allgemein setting\nand may be empty on an unconfigured station.\n\n`code_length` is how many digits the door asks for: six, or four for a code made before\nthe six-digit codes (`models.FELD_CODE_DIGITS`), so its posters and slips stay valid."
       },
       "FeldDuplicateCandidate": {
         "properties": {
@@ -23370,7 +23993,7 @@
         },
         "type": "object",
         "title": "FeldUnlockRequest",
-        "description": "The four digits from under the QR poster — or none at all from a phone that is logged in.\n\n``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person\nwho has a login on this station is not who the code keeps out. Without a valid session that\nis refused as ``code_required`` and counts as no attempt."
+        "description": "The digits from under the QR poster — or none at all from a phone that is logged in.\n\n``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person\nwho has a login on this station is not who the code keeps out. Without a valid session that\nis refused as ``code_required`` and counts as no attempt."
       },
       "FeldUnlockResponse": {
         "properties": {
@@ -24103,6 +24726,128 @@
         "title": "FireHubWebhook",
         "description": "A FireHub Einsatzstart/Einsatzende webhook payload (``POST /api/firehub/webhook``)."
       },
+      "GaugeOut": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "water": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "level_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level M"
+          },
+          "measured_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured At"
+          },
+          "trend_cm_per_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend Cm Per H"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "stale_after_seconds": {
+            "type": "integer",
+            "title": "Stale After Seconds"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WeatherSourceStatus"
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "name",
+          "water",
+          "latitude",
+          "longitude",
+          "level_m",
+          "measured_at",
+          "trend_cm_per_h",
+          "stale",
+          "stale_after_seconds",
+          "status",
+          "attribution",
+          "source_url"
+        ],
+        "title": "GaugeOut",
+        "description": "The one configured BAFU river gauge (block 35 B). Fields are None until a reading came in."
+      },
       "GenerateEmergencyRequest": {
         "properties": {
           "category": {
@@ -24660,6 +25405,18 @@
             "title": "Zu Fuss",
             "default": false
           },
+          "abschnitt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abschnitt"
+          },
           "group_id": {
             "anyOf": [
               {
@@ -25187,6 +25944,18 @@
             "title": "Zu Fuss",
             "default": false
           },
+          "abschnitt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abschnitt"
+          },
           "group_id": {
             "anyOf": [
               {
@@ -25429,6 +26198,18 @@
               }
             ],
             "title": "Pickup Requested By"
+          },
+          "kp_front_handoff_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Handoff At"
           },
           "field_requests": {
             "items": {
@@ -26008,6 +26789,18 @@
             ],
             "title": "Zu Fuss"
           },
+          "abschnitt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abschnitt"
+          },
           "group_id": {
             "anyOf": [
               {
@@ -26317,6 +27110,9 @@
             "type": "array",
             "title": "Known Providers"
           },
+          "kp_front": {
+            "$ref": "#/components/schemas/KpFrontHandoff"
+          },
           "deployment": {
             "$ref": "#/components/schemas/DeploymentRole"
           }
@@ -26354,6 +27150,22 @@
         "title": "JournalCorrectionCreate",
         "description": "The new wording of a manual line. The original stays."
       },
+      "JournalDoneCreate": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id"
+        ],
+        "title": "JournalDoneCreate",
+        "description": "Tick a Pendenz off. The server writes the «Erledigt» row with the Pendenz's wording."
+      },
       "JournalEntryCreate": {
         "properties": {
           "client_id": {
@@ -26379,6 +27191,18 @@
               }
             ],
             "title": "Incident Id"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
           }
         },
         "type": "object",
@@ -26387,7 +27211,7 @@
           "text"
         ],
         "title": "JournalEntryCreate",
-        "description": "A manual line. `client_id` makes a retried POST harmless."
+        "description": "A manual line. `client_id` makes a retried POST harmless. `due_at` makes it a Pendenz."
       },
       "JournalEntryOut": {
         "properties": {
@@ -26512,6 +27336,30 @@
               }
             ],
             "title": "Corrects Id"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "resolves_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolves Id"
           }
         },
         "type": "object",
@@ -26664,6 +27512,196 @@
         ],
         "title": "KpFieldMessageCreate",
         "description": "The KP's payload: one sentence, same length cap as the field's own."
+      },
+      "KpFrontAlarm": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "LOW"
+            ],
+            "title": "Priority"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "source_id",
+          "title",
+          "text",
+          "address",
+          "lat",
+          "lng",
+          "type",
+          "priority",
+          "started_at",
+          "number"
+        ],
+        "title": "KpFrontAlarm",
+        "description": "The alarm KP Front gets – the portable subset of both apps' `AlarmIn`."
+      },
+      "KpFrontHandoff": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "demo",
+              "blocked",
+              "ready"
+            ],
+            "title": "State",
+            "default": "off"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          }
+        },
+        "type": "object",
+        "title": "KpFrontHandoff",
+        "description": "«An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).\n\n``off``: not configured, the board shows no button. ``demo`` and ``blocked``: the button is\nshown switched off, with ``blocked_reason`` for a role that refuses it. ``ready``: it sends –\nexcept in an Übung and where the other system leads the Ereignis, both checked per send."
+      },
+      "KpFrontHandoffResponse": {
+        "properties": {
+          "incident": {
+            "$ref": "#/components/schemas/IncidentResponse"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident",
+          "created"
+        ],
+        "title": "KpFrontHandoffResponse",
+        "description": "«An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.\n\n`created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)\nand keeps that version – the board says so. None: the card was marked before, nothing sent."
+      },
+      "KpFrontPreview": {
+        "properties": {
+          "alarm": {
+            "$ref": "#/components/schemas/KpFrontAlarm"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alarm",
+          "fingerprint"
+        ],
+        "title": "KpFrontPreview",
+        "description": "What the confirm shows, and the fingerprint the send carries back (`hand_over`)."
+      },
+      "KpFrontSend": {
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fingerprint"
+        ],
+        "title": "KpFrontSend",
+        "description": "The send's body: the fingerprint of the preview the operator confirmed."
       },
       "LogoutResponse": {
         "properties": {
@@ -28048,7 +29086,8 @@
           "field_report",
           "feld_code_rotated",
           "feld_code_budget_spent",
-          "personnel_leaving"
+          "personnel_leaving",
+          "journal_due"
         ],
         "title": "NotificationType",
         "description": "Notification types.\n\nMust stay in sync with the ``valid_notification_type`` CHECK constraint on\n``models.Notification`` — this enum is the response model, so a type the DB\nhappily stores but this enum does not know is not a missing bell entry: it\nis a ``ResponseValidationError`` that fails the WHOLE ``GET /notifications``\nresponse and blanks the operator's bell. That is exactly how the five\n``/feld`` types (plan 25) went missing."
@@ -29218,7 +30257,7 @@
           "title"
         ],
         "title": "PrintQRCodeRequest",
-        "description": "Request to print a QR-code slip (shareable link as QR + text).\n\n``code`` and ``valid_until`` are the Feld slip's two extra fields. The\nscanned `/feld` page asks for four digits and says nothing about where they\nare written, because the answer is \"on this slip\" — so a slip that carries\nthe QR without the code strands whoever scans it at a prompt they cannot\nanswer, and one without an expiry looks exactly like a working slip long\nafter it stopped. Both optional: every other link (Check-In, Reko, Viewer)\nsends neither and prints exactly as before."
+        "description": "Request to print a QR-code slip (shareable link as QR + text).\n\n``code`` and ``valid_until`` are the Feld slip's two extra fields. The\nscanned `/feld` page asks for the code and says nothing about where they\nare written, because the answer is \"on this slip\" — so a slip that carries\nthe QR without the code strands whoever scans it at a prompt they cannot\nanswer, and one without an expiry looks exactly like a working slip long\nafter it stopped. Both optional: every other link (Check-In, Reko, Viewer)\nsends neither and prints exactly as before."
       },
       "PrinterConfigResponse": {
         "properties": {
@@ -35438,6 +36477,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/RadarOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gauge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GaugeOut"
               },
               {
                 "type": "null"

@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
-import type { ApiProviderCapability } from '@/lib/api/types'
+import type { ApiIntegrations, ApiKpFrontHandoff, ApiProviderCapability } from '@/lib/api/types'
 import { queryKeys } from '@/lib/query/keys'
 import { useReader } from '@/lib/query/reader'
 
@@ -23,13 +23,23 @@ import { useReader } from '@/lib/query/reader'
 export type IntegrationDomain = 'alarms' | 'alerting' | 'personnel' | 'vehicles'
 
 export function useIntegrationCapability(domain: IntegrationDomain): ApiProviderCapability | null {
+  return useIntegrations((integrations) => integrations[domain])
+}
+
+/** «An KP Front übergeben» auf diesem System (`kp_front`) – `null`, solange unbekannt. */
+export function useKpFrontHandoff(): ApiKpFrontHandoff | null {
+  return useIntegrations((integrations) => integrations.kp_front)
+}
+
+/** Die eine geteilte Abfrage der Registratur, `pick` wählt den Teil. */
+function useIntegrations<T>(pick: (integrations: ApiIntegrations) => T): T | null {
   // Keine Antwort heisst «unbekannt», nicht «nicht eingerichtet» – siehe oben.
   const reader = useReader()
   const query = useQuery({
     queryKey: queryKeys.integrations.for(reader),
     queryFn: () => apiClient.getIntegrations(),
     staleTime: Infinity,
-    select: (integrations) => integrations[domain],
+    select: pick,
   })
   return query.data ?? null
 }

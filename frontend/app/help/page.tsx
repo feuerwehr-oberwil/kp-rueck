@@ -16,6 +16,8 @@ import { useAuth } from '@/lib/contexts/auth-context';
 import { useIsMobile } from '@/components/ui/use-mobile';
 import { cn } from '@/lib/utils';
 import { getActiveLocale, DEFAULT_LOCALE } from '@/lib/i18n-messages';
+import { helpHeadingId } from '@/lib/help-clips';
+import { HelpClipLink } from '@/components/clip-links';
 
 interface TocItem {
   id: string;
@@ -161,15 +163,7 @@ export default function HelpPage() {
     matches.forEach((m, i) => {
       const bodyEnd = i + 1 < matches.length ? matches[i + 1].start : content.length;
       const body = content.slice(m.end, bodyEnd);
-      const id = m.text
-        .toLowerCase()
-        .replace(/[`]/g, '')
-        // Accented letters are KEPT, not stripped: the help text is translated
-        // per file, and a French heading whose id is «rglages» matches no anchor
-        // anyone would write by hand.
-        .replace(/[^a-z0-9äöüßàâçéèêëîïôùûÿœ\s-]/g, '')
-        .replace(/\s+/g, '-')
-        .trim();
+      const id = helpHeadingId(m.text);
 
       toc.push({ id, text: m.text, level: m.level, search: (m.text + ' ' + body).toLowerCase() });
     });
@@ -293,44 +287,33 @@ export default function HelpPage() {
         {children}
       </a>
     ),
-    // Headings with IDs for navigation
+    // Headings with IDs for navigation; a heading with a clip gets its «Video: …» line
+    // right under it (lib/help-clips.ts).
     h1: ({ children, ...props }) => (
       <h1 className="text-3xl font-bold mt-8 mb-4 pb-2 border-b first:mt-0" {...props}>
         {children}
       </h1>
     ),
     h2: ({ children, ...props }) => {
-      const text = getNodeText(children);
-      const id = text
-        .toLowerCase()
-        .replace(/[`]/g, '')
-        // Accented letters are KEPT, not stripped: the help text is translated
-        // per file, and a French heading whose id is «rglages» matches no anchor
-        // anyone would write by hand.
-        .replace(/[^a-z0-9äöüßàâçéèêëîïôùûÿœ\s-]/g, '')
-        .replace(/\s+/g, '-')
-        .trim();
+      const id = helpHeadingId(getNodeText(children));
       return (
-        <h2 id={id} className="text-2xl font-bold mt-8 mb-4 scroll-mt-20" {...props}>
-          {children}
-        </h2>
+        <>
+          <h2 id={id} className="text-2xl font-bold mt-8 mb-4 scroll-mt-20" {...props}>
+            {children}
+          </h2>
+          <HelpClipLink headingId={id} />
+        </>
       );
     },
     h3: ({ children, ...props }) => {
-      const text = getNodeText(children);
-      const id = text
-        .toLowerCase()
-        .replace(/[`]/g, '')
-        // Accented letters are KEPT, not stripped: the help text is translated
-        // per file, and a French heading whose id is «rglages» matches no anchor
-        // anyone would write by hand.
-        .replace(/[^a-z0-9äöüßàâçéèêëîïôùûÿœ\s-]/g, '')
-        .replace(/\s+/g, '-')
-        .trim();
+      const id = helpHeadingId(getNodeText(children));
       return (
-        <h3 id={id} className="text-lg font-semibold mt-6 mb-2 scroll-mt-20" {...props}>
-          {children}
-        </h3>
+        <>
+          <h3 id={id} className="text-lg font-semibold mt-6 mb-2 scroll-mt-20" {...props}>
+            {children}
+          </h3>
+          <HelpClipLink headingId={id} />
+        </>
       );
     },
     // Paragraphs
@@ -361,7 +344,7 @@ export default function HelpPage() {
     <div className="h-full flex flex-col">
       {/* Header – no Ereignis pill on a phone: nothing here belongs to the open Ereignis
           (owner, sign-off 24.11.2026). */}
-      <header className="flex items-center justify-between border-b border-border/50 bg-header px-4 md:px-6 py-2 min-h-14">
+      <header className="flex items-center justify-between border-b border-border/50 bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
         <div className="flex items-center gap-3">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('title')}</h1>
         </div>
