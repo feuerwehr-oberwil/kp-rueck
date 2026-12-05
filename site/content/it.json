@@ -82,22 +82,22 @@
     "h2": "Tre livelli di ridondanza.",
     "eyebrow": "Il metro",
     "quote": "«Quando la rete non c’è più, comanda la <em>carta</em>»",
-    "expl": "Un tavolo che si spegne durante un blackout non è uno strumento di condotta. Per questo la ridondanza è integrata su più livelli – <strong>ogni livello funziona senza quello sopra</strong>.",
+    "expl": "Un tavolo che si spegne durante un blackout non è uno strumento di condotta. Per questo la ridondanza è integrata – <strong>ogni livello funziona senza quello sopra</strong>.",
     "stages": [
       {
         "n": "Livello 1",
-        "h3": "Più dispositivi sempre sincronizzati",
-        "p": "Tablet, proiezioni a muro e telefoni sono collegati in tempo reale allo stesso tavolo. Se un dispositivo si guasta o si blocca, un altro prosegue – non c’è nulla da recuperare e nulla da riportare."
+        "h3": "Più dispositivi, un solo stato",
+        "p": "Tablet, proiettore e telefono sono collegati in tempo reale allo stesso tavolo. Se uno si guasta, un altro prosegue – nulla da riportare."
       },
       {
         "n": "Livello 2",
-        "h3": "Un mini PC di riserva in caserma",
-        "p": "Un mini PC in rimessa rispecchia il board di continuo. Se cade Internet, subentra lui: il board continua nella rete locale, con la mappa dal vostro server di mappe e la stampante nella rete locale. Quando la rete torna, quanto gestito lì viene di nuovo sincronizzato."
+        "h3": "KP Rück Offline in caserma",
+        "p": "Un mini PC rispecchia il tavolo di continuo. Se cade Internet, continuate a condurre lì nella rete locale, con la vostra mappa e la vostra stampante. Poi tutto viene risincronizzato."
       },
       {
         "n": "Livello 3",
         "h3": "Il cartaceo prende il comando",
-        "p": "Lo stato del tavolo viene stampato ogni pochi minuti sulla stampante termica e il foglio della situazione con la semplice pressione di un pulsante. Se tutto si ferma, l’ultimo foglio diventa il tavolo. Alla ripartenza <strong>una</strong> sola persona riporta nell’app quanto è stato fatto a mano."
+        "p": "Lo stato del tavolo viene stampato ogni pochi minuti sulla stampante termica. Se tutto si ferma, l’ultimo foglio diventa il tavolo."
       }
     ]
   },
@@ -106,64 +106,64 @@
       {
         "was": "Lavagna magnetica alla parete",
         "h2": "Un tavolo su ogni dispositivo.",
-        "p": "Le colonne sono le fasi dell’intervento: le schede passano da sinistra a destra con il trascinamento. Il proiettore nel posto di comando, il tablet sul tavolo e il telefono del furiere mostrano lo stesso stato – senza che nessuno prema «aggiorna».",
+        "p": "Le colonne sono le fasi dell’intervento, le schede si spostano con il trascinamento. Proiettore, tablet e telefono mostrano lo stesso stato – senza che nessuno prema «aggiorna».",
         "li": [
           "Assegnare personale, veicoli e materiale – KP Rück avvisa in caso di doppia assegnazione",
-          "Chi arriva si annuncia da sé con un codice QR; tempi di servizio e pause si registrano",
-          "Assegnare digitando: «14 tlf meier» nella palette dei comandi"
+          "Chi arriva si registra da sé con un codice QR",
+          "Carta della situazione con tutti gli interventi, veicoli via GPS a scelta"
         ],
         "alt": "Il tavolo operativo: interventi con priorità, durata, personale e veicoli"
       },
       {
         "was": "Appunti telefonici su foglietti",
         "h2": "Segnalazioni agganciate all’intervento.",
-        "p": "Dal modulo di segnalazione, per telefono o tramite l’interfaccia aperta del sistema di allertamento (per esempio Divera o FireHub). L’ufficiale di picchetto la prende in carico con un clic – la segnalazione diventa un intervento sul tavolo.",
+        "p": "Dal modulo di segnalazione, per telefono o tramite l’interfaccia aperta del sistema di allertamento. Il posto di comando la prende in carico con un clic – la segnalazione diventa un intervento sul tavolo.",
         "li": [
-          "Modulo di segnalazione via link o QR per il telefono e per chi si presenta di persona, senza account",
-          "Se qualcuno segnala una seconda volta la stessa piazza sinistrata, il tavolo chiede conferma",
-          "Interfaccia aperta – qualsiasi sistema di disposizione può aprire interventi"
+          "Modulo di segnalazione via link o QR – senza account",
+          "Segnalato due volte? Unire con un clic, «Separa» lo annulla",
+          "Divera, FireHub o qualsiasi sistema tramite l’interfaccia aperta"
         ],
         "alt": "Modulo di segnalazione sul telefono: luogo, segnalazione e dati di chi chiama"
       },
       {
-        "was": "Spilli sulla pianta del comune",
-        "h2": "Chi è dove.",
-        "p": "Tutti gli interventi su una mappa, con i veicoli e, se volete, la loro posizione GPS. Quando un veicolo arriva sul posto, il tavolo propone da sé il cambio di stato.",
-        "li": [
-          "Tutti gli interventi per priorità e stato su una mappa",
-          "Assegnazioni come linea – quale veicolo è assegnato a quale intervento",
-          "Radar delle precipitazioni e allerte ufficiali (MeteoSvizzera, Alertswiss)"
-        ],
-        "alt": "Carta della situazione: interventi per priorità, con i veicoli e le loro assegnazioni"
-      },
-      {
-        "was": "Gruppo WhatsApp e messaggio radio",
-        "h2": "La squadra riferisce dal telefono.",
-        "p": "Ogni squadra vede le proprie piazze sinistrate: arrivo, recupero, fine dell’intervento – senza radio. La squadra di ricognizione compila il proprio modulo con foto dal proprio telefono; la segnalazione resta agganciata all’intervento giusto invece di perdersi nella chat di gruppo.",
-        "li": [
-          "Vista sul campo senza account, con link e codice",
-          "Le richieste – materiale, rinforzi, recupero – restano aperte finché il posto di comando non le ha evase",
-          "Incarichi: più luoghi d’intervento in un percorso, ordine ottimizzato secondo la distanza"
-        ],
-        "alt": "Vista sul campo: il proprio luogo d’intervento con segnalazione, personale e «Segnala arrivo»"
-      },
-      {
         "was": "Rapporto il fine settimana dopo",
         "h2": "Il rapporto si scrive da sé.",
-        "p": "Il diario d’intervento e i tempi di reazione vengono generati durante l’intervento e diventano un PDF. Si corregge con nuove voci, non con la gomma – così la notte resta documentata.",
+        "p": "Il diario registra da sé cambi di stato, assegnazioni e segnalazioni. Ne nasce il rapporto d’intervento in PDF – quasi pronto al rientro in caserma.",
         "li": [
-          "Il diario registra da sé cambi di stato, assegnazioni e segnalazioni",
+          "Si corregge con nuove voci, non con la gomma",
           "Rapporto d’intervento in PDF con i tempi di reazione",
           "Elenco delle attività aperte: rapporti aperti, recuperi e materiale sul posto"
         ],
         "alt": "Diario: cambi di stato, assegnazioni e voci con l’ora"
+      },
+      {
+        "was": "Gruppo WhatsApp e messaggio radio",
+        "h2": "La squadra riferisce dal telefono.",
+        "p": "Ogni squadra vede le proprie piazze sinistrate e segnala arrivo, recupero e fine dell’intervento. La ricognizione invia il suo rapporto con foto – all’intervento giusto invece che nella chat di gruppo.",
+        "li": [
+          "Senza account, con link e codice",
+          "Incarichi: più luoghi d’intervento in un percorso – KP Rück scrive anche il messaggio radio",
+          "Le richieste – materiale, rinforzi, recupero – restano aperte finché il posto di comando non le ha evase"
+        ],
+        "alt": "Vista sul campo: il proprio luogo d’intervento con segnalazione, personale e «Segnala arrivo»"
+      },
+      {
+        "was": "I foglietti della direzione d’esercitazione",
+        "h2": "Esercitarsi sul vero tavolo.",
+        "p": "La regia fa entrare in gioco l’esercitazione: allarmi, imprevisti e le segnalazioni delle squadre. Così il posto di comando si esercita in una serata, anche senza nessuno sul campo – nettamente separato dal caso reale.",
+        "li": [
+          "Pilota automatico sul campo: segnala da sé ricognizione, trasferimenti, «terminato» e rapporti",
+          "Ritmo d’esercitazione Calmo, Normale o Tempesta",
+          "«Inserire un imprevisto» – su un intervento preciso o a caso"
+        ],
+        "alt": "Regia dell’esercitazione: pilota automatico sul campo, ritmo, il prossimo passo previsto e «Inserire un imprevisto»"
       }
     ]
   },
   "run": {
     "eyebrow": "Gestione",
     "h2": "I vostri dati restano vostri.",
-    "lede": "KP Rück è open source e gira su una macchina nella vostra caserma o nel vostro cloud. Interventi, personale, veicoli e materiale restano sotto il vostro controllo. Nessun costo di licenza, nessun vincolo con il fornitore.",
+    "lede": "KP Rück è open source e gira su una macchina nella vostra caserma o nel vostro cloud. Nessun costo di licenza, nessun vincolo con il fornitore – i dati restano sotto il vostro controllo.",
     "ways": [
       {
         "h3": "Doppio clic",
@@ -180,7 +180,7 @@
       {
         "h3": "In hosting",
         "tag": "Nessuna macchina da gestire",
-        "p": "Presso un fornitore di hosting a vostra scelta. Un mini PC di riserva in caserma può coprire la caduta della rete.",
+        "p": "Presso un fornitore di hosting a vostra scelta. KP Rück Offline, un mini PC di riserva in caserma, copre la caduta della rete.",
         "guide": "Alla guida hosting"
       }
     ],
@@ -238,7 +238,7 @@
       },
       {
         "h3": "Dopo l’intervento &amp; gestione",
-        "peek": "Rapporto in PDF · diario · indicatori · gestione · stampa termica · esercizio",
+        "peek": "Rapporto in PDF · diario · indicatori · gestione · stampa termica · regia",
         "items": [
           "<strong>Rapporto d’intervento in PDF</strong> con diario d’intervento e tempi di reazione – si forma durante l’intervento ed è già in gran parte preparato al rientro in caserma",
           "Diario d’intervento sul tavolo: registra da sé cambi di stato, assegnazioni e segnalazioni, le proprie voci con il tasto E – integrato, mai sovrascritto",
@@ -248,7 +248,7 @@
           "Importazione ed esportazione in Excel",
           "Stampa termica in rimessa tramite un agente di stampa proprio <span class=\"opt\">facoltativo</span>",
           "Ruoli: modificare oppure solo leggere, interfaccia scura per il posto di comando in penombra",
-          "Modalità esercitazione con generatore e viaggi simulati, nettamente separata dal caso reale"
+          "<strong>Regia</strong> per le esercitazioni: pilota automatico sul campo, ritmo d’esercitazione e «Inserire un imprevisto» – nettamente separata dal caso reale"
         ]
       }
     ]
@@ -295,10 +295,6 @@
         "a": "No. KP Rück funziona in modo del tutto autonomo – con banca dati, login e aggiornamenti propri. Dà il meglio di sé insieme a <a href=\"https://kp-front.ch/it/\">KP Front</a>, l’applicazione per il fronte sul luogo d’intervento: entrambe ricevono gli stessi allarmi dal sistema di disposizione, leggono lo stesso elenco del personale e classificano gli allarmi secondo la stessa lista di parole chiave, a scelta con lo stesso accesso Divera. In questo modo KP Front e KP Rück lavorano con gli stessi dati di partenza, senza dover gestire due volte il collegamento d’allarme e il personale."
       },
       {
-        "q": "A che cosa serve la stampante locale della caserma in KP Rück?",
-        "a": "La stampante della caserma mette su carta l’essenziale, direttamente in rimessa o al posto di comando. KP Rück stampa le schede d’intervento per squadre e conducenti a scelta automaticamente, non appena un intervento parte per la prima volta, oppure in qualsiasi momento a mano; la panoramica della situazione con interventi, stato dei veicoli e personale e la lista di ritiro del materiale ancora sulle piazze sinistrate, con un clic. Come soluzione di riserva, lo stato del tavolo può inoltre essere stampato regolarmente. Si collega una comune stampante termica da 80 mm (ESC/POS) nella rete locale – funziona per qualsiasi corpo pompieri, non solo in Svizzera."
-      },
-      {
         "q": "Possiamo adattarlo ai nostri processi?",
         "a": "Sì. Ogni corpo ha la propria area amministrativa: tipi d’intervento, priorità, personale, parco veicoli ed elenchi del materiale si impostano liberamente lì, e importazione ed esportazione passano da Excel. E poiché tutto il codice è su <a href=\"https://github.com/feuerwehr-oberwil/kp-rueck\" target=\"_blank\" rel=\"noopener\">GitHub <svg class=\"ico\" style=\"width:13px;height:13px;vertical-align:-2px\"><use href=\"#i-gh\"/></svg></a>, tutto il resto si può costruire – da voi o su mandato."
       },
@@ -308,7 +304,7 @@
       },
       {
         "q": "Come cominciamo?",
-        "a": "Con la <a href=\"https://kp-rueck.ch/it/demo/\" target=\"_blank\" rel=\"noopener\">demo</a>, senza account – scegliete un ruolo e via. Poi provatelo in un’esercitazione; la modalità esercitazione è nettamente separata dal caso reale. Se vi convince, la <a href=\"https://github.com/feuerwehr-oberwil/kp-rueck/blob/main/docs/SETUP.md\" target=\"_blank\" rel=\"noopener\">guida all’installazione</a> accompagna la configurazione e l’esercizio. Rispondiamo volentieri alle domande generali; i dati e l’esercizio restano sotto la responsabilità di ciascun corpo."
+        "a": "Con la <a href=\"https://kp-rueck.ch/it/demo/\" target=\"_blank\" rel=\"noopener\">demo</a>, senza account – scegliete un ruolo e via. Poi provatelo in un’esercitazione: la regia la fa entrare in gioco. Se vi convince, la <a href=\"https://github.com/feuerwehr-oberwil/kp-rueck/blob/main/docs/SETUP.md\" target=\"_blank\" rel=\"noopener\">guida all’installazione</a> accompagna la configurazione e l’esercizio. Rispondiamo volentieri alle domande generali; i dati e l’esercizio restano sotto la responsabilità di ciascun corpo."
       }
     ]
   },
