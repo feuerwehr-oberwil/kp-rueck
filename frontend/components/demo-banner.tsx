@@ -164,7 +164,7 @@ export function DemoBanner() {
     <>
       <div
         data-demo-ribbon
-        className="pointer-events-none fixed top-[calc(15px+env(safe-area-inset-top))] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-warning-foreground shadow-[0_1px_5px_rgba(20,28,40,0.35)]"
+        className="pointer-events-none fixed top-[15px] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-warning-foreground shadow-[0_1px_5px_rgba(20,28,40,0.35)]"
         role="note"
         aria-label={t('ariaLabel')}
       >
