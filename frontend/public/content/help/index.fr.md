@@ -23,7 +23,7 @@ Vue principale au chargement de l’application. Affiche toutes les intervention
 
 **« Journal » dans la barre du bas (`J`).** Le journal de l’événement (le « Verlauf » de KP Front), le plus récent en haut. Changements de statut, attributions et retraits, messages du terrain et vers l’équipe, rapports de reconnaissance, alarmes Divera, « sur place », « terminé » et récupérations s’y inscrivent d’eux-mêmes ; une intervention supprimée ou fusionnée garde ses lignes, marquées ; une intervention supprimée s’y [restaure](#restaurer-une-intervention-supprimée). En bas, une ligne pour tout ce qui n’appartient à aucune carte (« Syndic informé », « Courant coupé quartier nord ») – `#` suivi des premières lettres de l’adresse, ou le symbole de chaîne devant la ligne, lie une intervention ; elle s’affiche alors en tête de ligne, `⌫` dans la ligne vide la retire. **`E`** (« entrée », comme dans KP Front) ouvre le journal avec le curseur déjà dans la ligne, et si une carte est sélectionnée, elle est déjà liée (dans la palette de commandes : « Écrire dans le journal »). Chaque ligne porte la date et l’heure. Rien n’est effacé : une entrée erronée se corrige avec le crayon, la ligne indique alors « corrigé hh:mm » et, sur clic, l’ancien libellé. Filtres : Info (écrit à la main), Terrain, Statut, Ressources. Le journal PDF imprime exactement ces entrées. Ce qui est arrivé à une seule intervention se trouve dans son détail, onglet **Chronologie**. Sur le téléphone sous « Plus ».
 
-**« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – total, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne intervention « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » du rapport d’intervention (PDF) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
+**« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – total, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne intervention « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » (temps de réaction) du rapport d’intervention (PDF, imprimé en allemand) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
 
 ### Vue carte (`G M`)
 Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs indiquent la priorité (gris/jaune/rouge).
@@ -54,7 +54,7 @@ Sur les écrans larges (>1280 px), un panneau latéral apparaît à droite avec 
 - **Simple clic** : affiche les détails de l’intervention dans le panneau latéral
 - **Double clic** : ouvre la fenêtre de détail complète (modale)
 
-**Statut dans le détail :** sous les **Caractéristiques** se trouve la ligne **Statut** – une liste avec les colonnes du tableau, dans leur ordre. Un changement à cet endroit pose les mêmes questions que le déplacement de la carte (ressources manquantes au moment de disposer, Reko, «Modifié à l’instant»). Juste en dessous suivent les **Moyens**.
+**Statut dans le détail :** sous les **Caractéristiques** se trouve la ligne **Statut** – une liste avec les colonnes du tableau, dans leur ordre. Un changement à cet endroit pose les mêmes questions que le déplacement de la carte (ressources manquantes au moment d’engager, reconnaissance, « Le statut vient d’être modifié »). Juste en dessous suivent les **Moyens**.
 
 ### Événements (`G E`)
 Gérer, changer, archiver et exporter les événements.
@@ -233,22 +233,30 @@ Un clic droit sur une carte d’intervention ouvre un menu avec les options suiv
 ### Liste de contrôle (au démarrage du PC arrière)
 
 S’ouvre d’elle-même dès qu’un événement est sélectionné, puis reste accessible
-par **« Checklist n/m »** dans la barre du bas. Elle guide ce qui doit se passer
-dans les premières minutes : informer l’effectif, distribuer les liens d’arrivée,
-de reconnaissance, d’alarme et de terrain, attribuer les conducteurs, vérifier
-l’imprimante, armer le repli papier.
+par **« Checklist n/m »** dans la barre du bas. Elle guide, dans cet ordre, ce qui
+doit se passer dans les premières minutes :
 
-- **Certaines lignes se cochent toutes seules** dès que la situation le montre :
-  p. ex. au moins trois personnes présentes, autant de conducteurs que de
-  véhicules, imprimante joignable. Les autres lignes se cochent et se décochent
-  **à la main** – retenu par appareil. Une ligne cochée toute seule reste cochée.
+1. **Envoyer le message de mise en attente** – première information à l’effectif (WhatsApp ou message Divera)
+2. **Envoyer le message de rappel** – appel à rejoindre la caserne
+3. **Enregistrer l’arrivée du personnel** – distribuer le lien d’arrivée ; se coche toute seule dès 3 personnes présentes
+4. **Partager le lien d’alarme**
+5. **Partager le lien Terrain**
+6. **Désigner les personnes de reconnaissance** – se coche toute seule dès la première personne de reconnaissance
+7. **Attribuer les conducteurs aux véhicules** – se coche toute seule quand chaque véhicule a un conducteur
+8. **Attribuer le personnel de la caserne** – le cas échéant ; se coche toute seule dès la première personne
+9. **Imprimante prête** – se coche toute seule quand l’imprimante thermique est joignable ou désactivée dans les réglages
+10. **Activer le repli papier** – se coche toute seule dès qu’il est configuré
+
+- **Certaines lignes se cochent toutes seules** dès que la situation le montre (voir
+  ci-dessus). Toute autre ligne se coche et se décoche **à la main** – chaque
+  appareil le retient pour lui-même. Une ligne cochée toute seule le reste tant que
+  la situation le montre ; elle ne se décoche alors pas à la main.
 - **Sous les lignes de lien figure à qui il est destiné et combien d’exemplaires
-  imprimer** (« Pour chaque équipe qui part · 1 exemplaire par véhicule »). Si une
+  imprimer** (« Pour chaque équipe qui part · 1 impression par véhicule »). Si une
   imprimante thermique est joignable, la ligne imprime le code QR ; sinon elle
   copie le lien.
-- **Adaptable :** Réglages → Checklist. Chaque étape peut y être **masquée** (une
-  étape masquée ne compte plus dans la progression) et la note remplacée par vos
-  propres chiffres.
+- **Adaptable :** sous Réglages → Checklist, tu **masques** certaines étapes et
+  adaptes leur note. Les étapes masquées ne comptent pas dans la progression.
 
 ### Une nouvelle intervention arrive
 
@@ -276,8 +284,8 @@ pied. La carte demande d’abord et nomme ce qui suit.
 - **Même personne ou même véhicule sur les deux cartes :** une seule attribution reste (celle de la
   carte qui reste).
 - **Deux chefs d’intervention :** celui de la carte qui reste le reste.
-- **Deux rapports :** les deux sont conservés ; le rapport d’intervention (PDF) imprime le second sous
-  « Schadenplatz-Rapport von #7 (zusammengeführt) ».
+- **Deux rapports :** les deux sont conservés ; le rapport d’intervention (PDF, imprimé en allemand) imprime le second
+  sous « Schadenplatz-Rapport von #7 (zusammengeführt) ».
 - **Statut :** la carte qui reste garde son statut – sauf si l’autre était déjà plus avancée (p. ex.
   « En intervention »), elle reprend alors celui-ci.
 - **Récupération :** si les deux cartes attendent, une seule reste ouverte, avec les deux notes.
@@ -659,9 +667,9 @@ Ouvrir avec la touche `A` ou via la barre **Missions** en bas de l’écran.
 
 Une intervention qui appartient déjà à une autre mission est **déplacée** lors de l’ajout (une intervention appartient au plus à une mission).
 
-### Ordres standard
+### Missions standard
 
-Les missions qui reviennent à chaque situation n’ont pas à être ressaisies à chaque fois. Sous **Réglages → Ordres standard**, tu crées des modèles – nom, couleur, une note fixe et les véhicules/matériels que la mission emporte habituellement. Exemples typiques : « Bois de tempête », « Barrage », « Réserve TLF ».
+Les missions qui reviennent à chaque situation n’ont pas à être ressaisies à chaque fois. Sous **Réglages → Missions standard**, tu crées des modèles – nom, couleur, une note fixe et les véhicules/matériels que la mission emporte habituellement. Exemples typiques : « Bois de tempête », « Barrage », « Réserve TLF ».
 
 L’interrupteur de chaque modèle décide de la suite :
 
@@ -744,7 +752,7 @@ Pour qu’aucune étape ne soit oubliée dans les moments agités, le système a
 | Situation | Question |
 |-----------|---------|
 | **Attribuer un véhicule sans conducteur** | Le choix du conducteur apparaît directement à l’attribution – aussi pour une mission. Toucher une personne la coche, « Valider » en fait le conducteur ; le conducteur actuel porte « actuel », et le décocher propose « Sans conducteur ». « Annuler » laisse sciemment le véhicule sans conducteur ; la mission affiche alors « Pas de conducteur · Choisir un conducteur », et le texte d’engagement, le texte WhatsApp et l’impression A4 indiquent « sans conducteur ». |
-| **Déjà en intervention** (double affectation) | Une personne, un véhicule ou un appareil n’existe qu’une fois – lors d’une nouvelle attribution, choisir une carte à la main : **Déplacer ici** (`D`, le retirer des autres interventions) ou **Tenir sur les deux** (`T`, conserver sciemment la double affectation). Entrée et Échap ne changent rien. |
+| **Déjà en intervention** (double affectation) | Une personne, un véhicule ou un appareil n’existe qu’une fois – lors d’une nouvelle attribution, choisir une carte à la main : **Déplacer maintenant** (`D`, le retirer de l’autre carte) ou **Planifier ensuite** (`P`, il reste où il est ; la nouvelle carte le montre en pointillés sous « Ensuite », et dès qu’il est libre, « Attribuer » y apparaît). Entrée et Échap ne changent rien. |
 | **Vers la colonne Reconnaissance sans personne de reconnaissance** | Si une intervention est déplacée vers « Reconnaissance » sans qu’une personne de reconnaissance soit attribuée, le choix « Personne de reconnaissance pour … » s’ouvre aussitôt : choisir une personne et **Attribuer** – la carte reste en « Reconnaissance », la personne reçoit le formulaire. La ligne en pointillés « Déplacer sans personne de reconnaissance » laisse la carte sans attribution ; « Annuler » ou `Échap` la remet en place. |
 | **Vers « Reconnaissance terminée » sans rapport** | La carte attend et le formulaire « Rapport de reconnaissance · … » s’ouvre ; chaque champ est enregistré aussitôt. Le rapport est transmis avec la réponse à « Intervention pertinente ? » – c’est seulement ensuite que **Terminer la reconnaissance** déplace la carte en « Reconnaissance terminée ». Tant que la question est ouverte, « Terminer sans rapport » la déplace sans rapport ; ce qui a été saisi reste un brouillon. « Annuler » ou `Échap` laisse la carte où elle était. |
 | **Engager sans ressources** | S’il manque du **personnel, des véhicules ou des moyens** lors du passage à « Engagé » (les véhicules ne comptent pas en mode « à pied »), la question « Il manque des ressources » apparaît – s’il n’en manque qu’une sorte, elle s’appelle « Il manque l’effectif », « Il manque un véhicule » ou « Il manque du matériel ». Chaque ligne nomme ce qui est déjà là : l’équipe avec le CI en premier, chaque véhicule avec son conducteur et « reste sur place » ou « rentre à la caserne » à basculer, le matériel par son nom ; « Ajouter » ouvre l’attribution. Après l’attribution, la question revient ; s’il ne manque plus rien, elle s’appelle « Tout est prêt », et **Engager** mène à la fenêtre radio/alarme. Sans véhicule, la ligne propose **Attribuer** et **À pied** : « À pied » marque l’intervention « à pied », ce qui compte comme réponse. S’il ne manque plus que du matériel, **Engager** continue sans question. S’il manque de l’effectif ou un véhicule, le premier clic sur **Engager** demande confirmation : la ligne passe au jaune (« Aucun effectif – vraiment partir ainsi ? » ou « Aucun véhicule – vraiment partir ainsi ? »), et le bouton dit ce qu’il va faire – « Engager sans effectif », « Engager sans véhicule » ou « Engager sans effectif ni véhicule ». Seul le deuxième clic (ou `Entrée`) engage sous-doté. **Retour** ou `Échap` annule la question. |
@@ -1130,7 +1138,7 @@ L’instance locale tourne sur la machine qui héberge le serveur : `http://<cet
 
 ## Imprimante thermique
 
-Imprime les fiches d’intervention et les instantanés du tableau sur une imprimante thermique ESC/POS **80 mm** (p. ex. Epson TM-T20III ou compatible). La mise en forme est fixée sur 80 mm – 48 caractères par ligne en police A ; sur un appareil 58 mm, chaque ligne se renvoie à la ligne.
+Imprime les fiches d’intervention et les instantanés du tableau sur une imprimante thermique ESC/POS **80 mm** (p. ex. Epson TM-T20III ou compatible). La mise en page est conçue pour 80 mm : 48 caractères par ligne en police A. Sur une imprimante de 58 mm, chaque ligne déborde et continue sur la ligne suivante.
 
 ### Montage
 
@@ -1153,7 +1161,7 @@ Un **agent d’impression** tourne sur un Raspberry Pi dans le réseau du poste 
 
 ### Fiche code QR
 
-Chaque ligne du panneau « Liens & QR » (arrivée, terrain, saisir une alarme, écran mural) comporte, à côté de « Copier » et « Ouvrir », un symbole d’imprimante (visible uniquement si l’imprimante est activée). La fiche terrain porte en plus le code terrain et la date d’expiration du lien. Il imprime une fiche compacte avec le code QR et une brève description – pratique pour mettre le bon lien dans la main de quelqu’un sans devoir partager un appareil.
+Chaque ligne du panneau « Liens & QR » (arrivée, terrain, saisir une alarme, écran mural) comporte, à côté de « Copier » et « Ouvrir », un symbole d’imprimante (visible uniquement si l’imprimante est activée). La fiche terrain porte en plus le code terrain et la date d’expiration du lien. Un clic dessus imprime une fiche compacte avec le code QR et une brève description – pratique pour mettre le bon lien dans la main de quelqu’un sans devoir partager un appareil.
 
 ### Options de l’instantané du tableau
 
