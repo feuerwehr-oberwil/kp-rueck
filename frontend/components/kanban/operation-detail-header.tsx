@@ -1,6 +1,6 @@
 "use client"
 
-import { type ReactNode } from "react"
+import { type ReactNode, useRef } from "react"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { IncidentNumber } from "@/components/ui/incident-number"
@@ -14,6 +14,7 @@ import { OPERATION_DETAIL_TABS, type OperationDetailTab } from "@/lib/hooks/use-
 import { getIncidentTypeLabel } from "@/lib/incident-types"
 import { cn } from "@/lib/utils"
 import { detailTabLayout, type DetailLayout } from "@/components/kanban/operation-detail-tab-layout"
+import { useTabStripScroll } from "@/lib/hooks/use-tab-strip-scroll"
 
 /** The ← / → key caps beside the tab bar: hints, not buttons (the Kbd is
  *  `pointer-events-none`). A 24px cap, a 14px arrow; desktop only. */
@@ -51,6 +52,8 @@ export function OperationDetailHeader({
   // list into equal quarters — narrower than «Übersicht» itself, which then ran out of its
   // tab (overflow sweep, 03.10.).
   const tabTriggerClass = dense ? "flex-auto px-1.5" : "flex-none"
+  const tabListRef = useRef<HTMLDivElement>(null)
+  const tabListFade = useTabStripScroll(tabListRef, tab)
 
   return (
     <header
@@ -147,7 +150,17 @@ export function OperationDetailHeader({
         >
           <ArrowLeft className={TAB_ARROW_ICON} strokeWidth={1.75} aria-hidden="true" />
         </Kbd>
-        <TabsList className={cn(dense ? "min-w-0 flex-1" : "flex-shrink-0")}>
+        {/* In the panel the strip may be narrower than its labels (French). It used to stay
+            centred and spill past both ends, under the ← / → caps; now it starts at the left,
+            scrolls sideways without a bar, keeps the active tab whole and fades the cut edge
+            (useTabStripScroll). Where the labels fit, the triggers still fill it. */}
+        <TabsList
+          ref={tabListRef}
+          style={tabListFade}
+          className={dense
+            ? "relative min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "flex-shrink-0"}
+        >
           <TabsTrigger value="overview" className={tabTriggerClass}>{t('detail.tabs.overview')}</TabsTrigger>
           {/* Reko stands alone: it is written and read at a different moment
               than everything the crew sends from the Schadenplatz, and one
