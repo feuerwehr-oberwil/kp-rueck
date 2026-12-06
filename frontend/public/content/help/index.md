@@ -54,7 +54,7 @@ Auf breiten Bildschirmen (>1280px) erscheint rechts ein Seitenpanel mit den **De
 - **Einfach-Klick**: Zeigt Einsatz-Details im Seitenpanel
 - **Doppelklick**: Öffnet das Fenster zur Bearbeitung des ausgewählten Einsatzes (Modal)
 
-**Status im Detail:** Unter den **Merkmalen** steht die Zeile **Status** – eine Auswahl mit den Spalten des Boards in ihrer Reihenfolge. Ein Wechsel dort stellt dieselben Rückfragen wie das Verschieben der Karte (fehlende Ressourcen beim Disponieren, Reko, «Gerade geändert»). Darunter folgen gleich die **Kräfte**.
+**Status im Detail:** Unter den **Merkmalen** steht die Zeile **Status** – eine Auswahl mit den Spalten des Boards in ihrer Reihenfolge. Ein Wechsel dort stellt dieselben Rückfragen wie das Verschieben der Karte (fehlende Ressourcen beim Disponieren, Reko, «Status wurde gerade geändert»). Darunter folgen gleich die **Kräfte**.
 
 ### Ereignisse (`G E`)
 Ereignisse verwalten, wechseln, archivieren, exportieren.
@@ -250,7 +250,8 @@ ersten Minuten passieren muss, in dieser Reihenfolge:
 - **Einige Zeilen haken sich selbst ab**, sobald die Lage es zeigt (siehe oben).
   Jede andere Zeile hakst du **von Hand** ab und machst sie wieder
   auf – das merkt sich jedes Gerät für sich. Eine Zeile, die sich selbst
-  abgehakt hat, bleibt abgehakt.
+  abgehakt hat, bleibt abgehakt, solange die Lage es zeigt; von Hand lässt sie
+  sich dann nicht aufmachen.
 - **Unter den Link-Zeilen steht, für wen der Link ist und wie viele Ausdrucke es
   braucht** («Für jeden Trupp, der ausrückt · 1 Ausdruck pro Fahrzeug»). Ist ein
   Thermodrucker erreichbar, druckt die Zeile den QR-Code, sonst kopiert sie den
@@ -587,7 +588,7 @@ Gr. ×2» statt Prosa.
 
 ### Mehrere Einsätze gleichzeitig
 
-- Mit `S` oder `/` die richtige Karte suchen statt sie zu suchen
+- Mit `S` oder `/` die richtige Karte gezielt suchen, statt das Board von Auge abzusuchen
 - Prioritäten helfen beim Überblick (Rot = dringend)
 - Alters-Badges zeigen, welche Einsätze lange offen sind
 - Seitenpanel für die Details nutzen (auf breiten Bildschirmen), Karte auf `G M`

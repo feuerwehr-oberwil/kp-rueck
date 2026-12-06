@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
@@ -130,5 +132,21 @@ describe('ResourceConflictPrompt', () => {
       expect.stringContaining('Schon Danach für: Route West. Das hier kommt dahinter.'),
     )
     queue.plans = []
+  })
+})
+
+// The help's «Bereits im Einsatz» row once gave French answers the dialog no longer had
+// («Déplacer ici (D)», «Tenir sur les deux (T)», Manuel's review 04.12.2026): it names both
+// answers with the labels and keys of its own language.
+describe('the help names the dialog as it is', () => {
+  it.each([
+    ['de', 'index.md'],
+    ['fr', 'index.fr.md'],
+  ] as const)('%s', (locale, file) => {
+    const messages = JSON.parse(readFileSync(resolve(__dirname, '../messages', `${locale}.json`), 'utf8'))
+    const c = messages.incidents.resourceConflict
+    const help = readFileSync(resolve(__dirname, '../public/content/help', file), 'utf8')
+    expect(help).toContain(`**${c.moveHere}** (\`${c.moveKey}\``)
+    expect(help).toContain(`**${c.planNext}** (\`${c.planKey}\``)
   })
 })

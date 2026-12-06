@@ -103,7 +103,7 @@ export const HELP_CLIPS: readonly ({ de: string; fr: string } & HelpClip)[] = [
   { de: 'einsatz-workflow', fr: 'déroulement-dune-intervention', clip: 'das-board-spalten', title: 'Die Spalten', seconds: 98 },
   { de: 'aufträge-mehrere-stopps', fr: 'missions-plusieurs-étapes', clip: 'auftrage-ueberblick', title: 'Wozu Aufträge', seconds: 71 },
   { de: 'auftrag-erstellen-stopps-hinzufügen', fr: 'créer-une-mission-et-ajouter-des-étapes', clip: 'auftrage-anlegen', title: 'Einen Auftrag anlegen', seconds: 141 },
-  { de: 'standard-aufträge', fr: 'ordres-standard', clip: 'auftrage-vorlagen', title: 'Standard-Aufträge', seconds: 62 },
+  { de: 'standard-aufträge', fr: 'missions-standard', clip: 'auftrage-vorlagen', title: 'Standard-Aufträge', seconds: 62 },
   { de: 'ressourcen-des-auftrags', fr: 'ressources-propres-à-la-mission', clip: 'auftrage-trupp', title: 'Der Trupp des Auftrags', seconds: 91 },
   { de: 'auftrag-planen-optimieren', fr: 'planifier-et-optimiser-la-mission', clip: 'auftrage-editor', title: 'Der Auftrags-Editor', seconds: 101 },
   { de: 'funkdurchsage-für-einen-auftrag', fr: 'message-radio-pour-une-mission', clip: 'auftrage-durchsage', title: 'Die Funkdurchsage', seconds: 60 },
