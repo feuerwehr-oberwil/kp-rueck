@@ -112,7 +112,10 @@ export default async function RootLayout({
   const snailStanding = (await cookies()).get(SNAIL_STANDING_COOKIE)?.value === 'standing'
 
   return (
-    <html lang={locale} suppressHydrationWarning data-snail={snailStanding ? 'standing' : undefined}>
+    // `de-CH` / `fr-CH`, as the manifest says (lib/web-manifest.ts): the language as spoken
+    // here, for screen readers and hyphenation. Only this attribute – next-intl, the date
+    // formats and the language cookie keep the bare `de` / `fr`.
+    <html lang={`${locale}-CH`} suppressHydrationWarning data-snail={snailStanding ? 'standing' : undefined}>
       <head>
         {/* `suppressHydrationWarning`: the boot script below rewrites `content` before React
             hydrates — that difference is the point. */}
