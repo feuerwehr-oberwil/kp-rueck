@@ -9,21 +9,21 @@ Vue principale au chargement de l’application. Affiche toutes les intervention
 
 **La vue reste telle qu’on l’a réglée.** Les barres latérales repliées, le panneau latéral et une liste de contrôle de mise en place masquée survivent à un rechargement – mémorisés par appareil, comme les autres réglages d’affichage.
 
-**Les colonnes hors de l’écran apparaissent comme puces dans la barre du haut.** Avec les deux barres latérales, cinq colonnes tiennent entièrement sur 1920 px. Ce qui a disparu à droite est nommé par une puce devant le champ de recherche – par exemple « Retour 2 › », « Clôturé 0 › », « En intervention 2 · ^ 1 › » (le signe de priorité haute devant le nombre signale une priorité haute) ; une fois défilé vers la droite, les colonnes de gauche apparaissent en « ‹ … » juste après le nom de l’événement. Un clic (ou `Tab` + `Entrée`) amène la colonne à l’écran. Une colonne dont seule une bande étroite (moins d’environ 96 px) est visible compte comme masquée : la bande reste affichée et la colonne a quand même sa puce. Dès qu’on en voit davantage, la puce disparaît. On peut aussi glisser une carte directement sur une puce. Si la barre manque de place, le nom de la colonne est raccourci en premier (le nom complet figure dans l’infobulle). Si cela ne suffit pas (par exemple sur un portable avec les deux barres latérales), une puce par côté résume tout – « 4 colonnes · 11 · 2 haute › » ; un clic fait défiler le tableau d’une largeur d’écran. Le champ de recherche lui cède la place, au besoin aussi le nom de l’événement. On ne peut pas y glisser de carte, puisqu’elle représente plusieurs colonnes. Aucune colonne ne rétrécit pour autant ; quand tout tient (barres latérales fermées, écran plus large), il n’y a pas de puces.
+**Les colonnes hors de l’écran apparaissent comme puces dans la barre du haut.** Avec les deux barres latérales, cinq colonnes tiennent entièrement sur 1920 px. Ce qui a disparu à droite est nommé par une puce devant le champ de recherche – par exemple « Retour 2 › », « Clôturé 0 › », « En intervention 2 · ^ 1 › » (le signe de priorité haute devant le nombre signale une priorité haute) ; une fois défilé vers la droite, les colonnes de gauche apparaissent en « ‹ … » juste après le nom de l’événement. Un clic (ou `Tab` + `Entrée`) amène la colonne à l’écran. Une colonne dont seule une bande étroite (moins d’environ 96 px) est visible compte comme masquée : la bande reste affichée et la colonne a quand même sa puce. Dès qu’on en voit davantage, la puce disparaît. On peut aussi glisser une carte directement sur une puce. Si la barre manque de place, le nom de la colonne est raccourci en premier (le nom complet figure dans l’infobulle). Si cela ne suffit pas (par exemple sur un portable avec les deux barres latérales), une puce par côté résume tout – « 4 colonnes · 11 · 2 haute › » ; un clic fait défiler le tableau d’une largeur d’écran. Le champ de recherche lui cède la place, au besoin aussi le nom de l’événement. On ne peut pas y glisser de carte, puisqu’elle représente plusieurs colonnes. Aucune colonne ne rétrécit pour autant ; quand tout tient (barres latérales fermées, écran plus large), il n’y a pas de puces.
 
-**« 3 pièces de matériel sur place » en tête de la barre du matériel.** Le matériel qu’une équipe a laissé quelque part est autrement invisible sur le tableau – il n’est ni libre ni visiblement en service. La liste dépliante indique l’engin, l’adresse et depuis quand, le plus ancien en haut ; un clic ouvre l’intervention correspondante. Elle n’apparaît que s’il y a réellement quelque chose dehors.
+**« 3 pièces de matériel sur place » en tête de la barre du matériel.** Le matériel qu’une équipe a laissé quelque part est autrement invisible sur le tableau – il n’est ni libre ni visiblement en service. La liste dépliante indique l’engin, l’adresse et depuis quand, le plus ancien en haut ; un clic ouvre l’intervention correspondante. Elle n’apparaît que s’il y a réellement quelque chose dehors.
 
-**« Filtre et tri » à côté de la recherche du personnel.** Un bouton avec le nombre de filtres choisis ouvre d’abord le **Tri** – *Grade* (ordre des réglages), *Nom* (ces deux en une seule liste) ou *Libres d’abord* (par défaut, groupes Libres · Engagés) –, puis les filtres **Statut** (Tous · Libre · Engagé), **Grade** (l’un d’eux) et **Tags** (tous ceux choisis). Les filtres s’ajoutent à la recherche ; une ligne sous le champ de recherche les nomme, son ✕ remet tout à zéro. Mémorisé par appareil.
+**« Filtre et tri » à côté de la recherche du personnel.** Un bouton avec le nombre de filtres choisis ouvre d’abord le **Tri** – *Grade* (ordre des réglages), *Nom* (ces deux en une seule liste) ou *Libres d’abord* (par défaut, groupes Libres · Engagés) –, puis les filtres **Statut** (Tous · Libre · Engagé), **Grade** (l’un d’eux) et **Tags** (tous ceux choisis). Les filtres s’ajoutent à la recherche ; une ligne sous le champ de recherche les nomme, son ✕ remet tout à zéro. Mémorisé par appareil.
 
 **La même chose à côté de la recherche du matériel.** **Tri** : *Emplacement* (par défaut, les dépôts comme avant) ou *Type* (groupes par type, les dépôts à l’intérieur). Filtres : **Statut** (Tous · Libre · Engagé · Hors service), **Emplacement** et **Type** (l’un d’eux chacun). Résumé, ✕ et mémoire comme pour le personnel.
 
-**« Temps de service » au pied de la barre latérale du personnel.** Qui est là, depuis quand et combien il a déjà fait – toutes les personnes présentes, celle qui est là depuis le plus longtemps en haut. Colonnes : **Nom · Depuis · Présent · Engagé · Pause · Interventions · Actuellement**. *Présent* compte depuis l’arrivée (jaune à partir du réglage « Fatigue du personnel », 4 h par défaut, rouge à partir d’une fois et demie cette durée), *Engagé* le temps passé sur une intervention ou une mission, *Pause* le temps de présence sans intervention ni mission ; *Interventions* compte les interventions de cet événement (une mission une fois, un glisser annulé dans les deux minutes pas du tout). Un clic sur un en-tête de colonne trie selon celle-ci, un second clic inverse – « qui en a fait le plus, qui le moins » tient en un clic. **Tous · Libres · Engagés** et une recherche par nom ou lieu restreignent la liste. Aussi via `Cmd/Ctrl+K` et, sur le téléphone, dans la feuille Personnel (champ de recherche et un menu entonnoir qui contient aussi le tri). Une vue, pas un plan de service – depuis ici, personne n’est affecté ni alarmé.
+**« Temps de service » au pied de la barre latérale du personnel.** Qui est là, depuis quand et combien il a déjà fait – toutes les personnes présentes, celle qui est là depuis le plus longtemps en haut. Colonnes : **Nom · Depuis · Présent · Engagé · Pause · Interventions · Actuellement**. *Présent* compte depuis l’arrivée (jaune à partir du réglage « Fatigue du personnel », 4 h par défaut, rouge à partir d’une fois et demie cette durée), *Engagé* le temps passé sur une intervention ou une mission, *Pause* le temps de présence sans intervention ni mission ; *Interventions* compte les interventions de cet événement (une mission une fois, un glisser annulé dans les deux minutes pas du tout). Un clic sur un en-tête de colonne trie selon celle-ci, un second clic inverse – « qui en a fait le plus, qui le moins » tient en un clic. **Tous · Libres · Engagés** et une recherche par nom ou lieu restreignent la liste. Aussi via `Cmd/Ctrl+K` et, sur le téléphone, dans la feuille Personnel (champ de recherche et un menu entonnoir qui contient aussi le tri). Une vue, pas un plan de service – depuis ici, personne n’est affecté ni alarmé.
 
-**« Rapports » dans la barre du bas (`O`).** Compte les places sinistrées terminées pour lesquelles aucun rapport de place sinistrée n’a encore été saisi, et ouvre la liste – **En attente** (le plus ancien en haut, car à la fin plus personne ne s’en souvient) et **Saisis**. Un clic sur une ligne saute à l’intervention.
+**« Rapports » dans la barre du bas (`O`).** Compte les places sinistrées terminées pour lesquelles aucun rapport de place sinistrée n’a encore été saisi, et ouvre la liste – **En attente** (le plus ancien en haut, car à la fin plus personne ne s’en souvient) et **Saisis**. Un clic sur une ligne saute à l’intervention.
 
-**« Journal » dans la barre du bas (`J`).** Le journal de l’événement (le « Verlauf » de KP Front), le plus récent en haut. Changements de statut, attributions et retraits, messages du terrain et vers l’équipe, rapports de reconnaissance, alarmes Divera, « sur place », « terminé » et récupérations s’y inscrivent d’eux-mêmes ; une intervention supprimée ou fusionnée garde ses lignes, marquées ; une intervention supprimée s’y [restaure](#restaurer-une-intervention-supprimée). En bas, une ligne pour tout ce qui n’appartient à aucune carte (« Syndic informé », « Courant coupé quartier nord ») – `#` suivi des premières lettres de l’adresse, ou le symbole de chaîne devant la ligne, lie une intervention ; elle s’affiche alors en tête de ligne, `⌫` dans la ligne vide la retire. **`E`** (« entrée », comme dans KP Front) ouvre le journal avec le curseur déjà dans la ligne, et si une carte est sélectionnée, elle est déjà liée (dans la palette de commandes : « Écrire dans le journal »). Chaque ligne porte la date et l’heure. Rien n’est effacé : une entrée erronée se corrige avec le crayon, la ligne indique alors « corrigé hh:mm » et, sur clic, l’ancien libellé. Filtres : Info (écrit à la main), Terrain, Statut, Ressources. Le journal PDF imprime exactement ces entrées. Ce qui est arrivé à une seule intervention se trouve dans son détail, onglet **Chronologie**. Sur le téléphone sous « Plus ».
+**« Journal » dans la barre du bas (`J`).** Le journal de l’événement (le « Verlauf » de KP Front), le plus récent en haut. Changements de statut, attributions et retraits, messages du terrain et vers l’équipe, rapports de reconnaissance, alarmes Divera, « sur place », « terminé » et récupérations s’y inscrivent d’eux-mêmes ; une intervention supprimée ou fusionnée garde ses lignes, marquées ; une intervention supprimée s’y [restaure](#restaurer-une-intervention-supprimée). En bas, une ligne pour tout ce qui n’appartient à aucune carte (« Syndic informé », « Courant coupé quartier nord ») – `#` suivi des premières lettres de l’adresse, ou le symbole de chaîne devant la ligne, lie une intervention ; elle s’affiche alors en tête de ligne, `⌫` dans la ligne vide la retire. **`E`** (« entrée », comme dans KP Front) ouvre le journal avec le curseur déjà dans la ligne, et si une carte est sélectionnée, elle est déjà liée (dans la palette de commandes : « Écrire dans le journal »). Chaque ligne porte la date et l’heure. Rien n’est effacé : une entrée erronée se corrige avec le crayon, la ligne indique alors « corrigé hh:mm » et, sur clic, l’ancien libellé. Filtres : Info (écrit à la main), Terrain, Statut, Ressources. Le journal PDF imprime exactement ces entrées. Ce qui est arrivé à une seule intervention se trouve dans son détail, onglet **Chronologie**. Sur le téléphone sous « Plus ».
 
-**« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – total, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne intervention « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » (temps de réaction) du rapport d’intervention (PDF, imprimé en allemand) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
+**« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – total, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne intervention « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » (temps de réaction) du rapport d’intervention (PDF, imprimé en allemand) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
 
 ### Vue carte (`G M`)
 Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs indiquent la priorité (gris/jaune/rouge).
@@ -35,8 +35,8 @@ Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs
 **Légende de la carte :**
 - **Priorité (remplissage) :** gris = basse, jaune = moyenne, rouge = haute
 - **Statut (cadre) :** tirets = ouverte, trait plein = en cours, pointillés + estompé = retour et clôturées
-- **Véhicules (GPS) :** une pastille par emplacement. Foncée avec un point vert = en ligne (émet), creuse à tirets gris = hors ligne. Plusieurs au même endroit partagent une pastille (« 6 véhicules | 4 hors ligne »). L’heure du dernier signal n’apparaît sur la pastille que lorsqu’il date de plus que le seuil réglé sous Réglages → GPS (10' par défaut) ; le survol ou un toucher affiche la liste de chaque véhicule. Une pastille posée sur un marqueur d’intervention s’écarte – un trait fin mène au point où le véhicule se trouve vraiment. Les lignes d’attribution partent seulement des véhicules en ligne.
-- **Marqueur avec nombre :** plusieurs interventions à la même adresse – un marqueur à l’aspect de la plus urgente, une étiquette avec tous les numéros (« 6 · 7 · 9 Bahnhofstrasse 1 »). Le survol ou un clic affiche la liste ; un clic sur une ligne sélectionne cette intervention, un double-clic l’ouvre.
+- **Véhicules (GPS) :** une pastille par emplacement. Foncée avec un point vert = en ligne (émet), creuse à tirets gris = hors ligne. Plusieurs au même endroit partagent une pastille (« 6 véhicules | 4 hors ligne »). L’heure du dernier signal n’apparaît sur la pastille que lorsqu’il date de plus que le seuil réglé sous Réglages → GPS (10' par défaut) ; le survol ou un toucher affiche la liste de chaque véhicule. Une pastille posée sur un marqueur d’intervention s’écarte – un trait fin mène au point où le véhicule se trouve vraiment. Les lignes d’attribution partent seulement des véhicules en ligne.
+- **Marqueur avec nombre :** plusieurs interventions à la même adresse – un marqueur à l’aspect de la plus urgente, une étiquette avec tous les numéros (« 6 · 7 · 9 Bahnhofstrasse 1 »). Le survol ou un clic affiche la liste ; un clic sur une ligne sélectionne cette intervention, un double-clic l’ouvre.
 - **Bulle avec nombre :** plusieurs interventions dont les marqueurs se recouvrent ; marque et cadre de la plus urgente (priorité la plus haute). Un clic ou un toucher zoome sur le groupe. Dès le zoom de rue, les marqueurs se séparent à nouveau.
 
 **Étiquettes (ordinateur) :** chaque adresse se trouve à côté de son marqueur, normalement à droite. Si une autre étiquette ou un marqueur occupe déjà la droite, elle passe à gauche – si la gauche est prise aussi, elle reste à droite et celle que l’on survole passe devant.
@@ -45,7 +45,7 @@ Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs
 
 **Clavier :** `L` étiquettes, `I` lignes, `1-9` afficher un véhicule – voir [Raccourcis clavier](#raccourcis-clavier).
 
-**Météo.** Le commutateur « Météo » du menu « Vue » (sur `/map` et sur la carte murale `/display/map`) place le radar des précipitations de MétéoSuisse sous tous les marqueurs et lignes de mission. Le panneau en bas à gauche rejoue avec ▶ la dernière heure par pas de 5 minutes ; le curseur choisit une image et indique son âge (« il y a 40' »), avec l’opacité et l’échelle de couleurs. Les alertes officielles pour l’emplacement du corps – de MétéoSuisse et d’Alertswiss, p. ex. une interdiction cantonale de faire du feu – apparaissent comme pastille en haut à droite de la carte, même si le radar est éteint ; un toucher affiche le texte original avec la région, la validité et la source. Les données qui ne se mettent plus à jour apparaissent grisées avec leur heure (« Obsolète – état 17:05 ») au lieu de passer pour actuelles. La base est constituée des coordonnées sous Réglages → Général ; le serveur a besoin d’Internet pour cela.
+**Météo.** Le commutateur « Météo » du menu « Vue » (sur `/map` et sur la carte murale `/display/map`) place le radar des précipitations de MétéoSuisse sous tous les marqueurs et lignes de mission. Le panneau en bas à gauche rejoue avec ▶ la dernière heure par pas de 5 minutes ; le curseur choisit une image et indique son âge (« il y a 40' »), avec l’opacité et l’échelle de couleurs. Les alertes officielles pour l’emplacement du corps – de MétéoSuisse et d’Alertswiss, p. ex. une interdiction cantonale de faire du feu – apparaissent comme pastille en haut à droite de la carte, même si le radar est éteint ; un toucher affiche le texte original avec la région, la validité et la source. Les données qui ne se mettent plus à jour apparaissent grisées avec leur heure (« Obsolète – état 17:05 ») au lieu de passer pour actuelles. La base est constituée des coordonnées sous Réglages → Général ; le serveur a besoin d’Internet pour cela.
 
 ### Panneau latéral (kanban)
 Sur les écrans larges (>1280 px), un panneau latéral apparaît à droite avec les **détails** de l’intervention sélectionnée (édition de l’intervention). Se replie et se déplie avec `I` ou `\`. Il n’y a plus de mini-carte dans le panneau – la carte est une page à part (`G M`), et `K` y ouvre l’intervention sélectionnée.
@@ -54,14 +54,14 @@ Sur les écrans larges (>1280 px), un panneau latéral apparaît à droite avec 
 - **Simple clic** : affiche les détails de l’intervention dans le panneau latéral
 - **Double clic** : ouvre la fenêtre de détail complète (modale)
 
-**Statut dans le détail :** sous les **Caractéristiques** se trouve la ligne **Statut** – une liste avec les colonnes du tableau, dans leur ordre. Un changement à cet endroit pose les mêmes questions que le déplacement de la carte (ressources manquantes au moment d’engager, reconnaissance, « Le statut vient d’être modifié »). Juste en dessous suivent les **Moyens**.
+**Statut dans le détail :** sous les **Caractéristiques** se trouve la ligne **Statut** – une liste avec les colonnes du tableau, dans leur ordre. Un changement à cet endroit pose les mêmes questions que le déplacement de la carte (ressources manquantes au moment d’engager, reconnaissance, « Le statut vient d’être modifié »). Juste en dessous suivent les **Moyens**.
 
 ### Événements (`G E`)
 Gérer, changer, archiver et exporter les événements.
 
-**Sans événement choisi** (nouveau navigateur, après une déconnexion), le tableau montre les événements ouverts au cours des dernières 24 heures – le dernier actif en premier, « Ouvrir » ou `Entrée` y mène. On peut aussi y créer un nouvel événement, mais pas avec le bouton principal : à 3 h du matin, personne ne doit couper la soirée d’intempéries en cours en deux événements. Si aucun n’a été ouvert en 24 heures, « Choisir un événement » ne montre que deux boutons : « Nouvel événement » en crée un, « Afficher les événements » ouvre la liste de tous les événements. Sur le téléphone, il n’y a que « Afficher les événements ».
+**Sans événement choisi** (nouveau navigateur, après une déconnexion), le tableau montre les événements ouverts au cours des dernières 24 heures – le dernier actif en premier, « Ouvrir » ou `Entrée` y mène. On peut aussi y créer un nouvel événement, mais pas avec le bouton principal : à 3 h du matin, personne ne doit couper la soirée d’intempéries en cours en deux événements. Si aucun n’a été ouvert en 24 heures, « Choisir un événement » ne montre que deux boutons : « Nouvel événement » en crée un, « Afficher les événements » ouvre la liste de tous les événements. Sur le téléphone, il n’y a que « Afficher les événements ».
 
-**L’archivage dit ce qui est encore ouvert.** La fenêtre liste ce que l’archivage couperait : les interventions non clôturées (avec « Afficher sur le tableau »), les récupérations ouvertes, le matériel encore sur une place sinistrée et les personnes encore présentes. La case « annoncer partantes automatiquement », cochée par défaut, annonce le départ de tout le monde à l’archivage – heure de départ = fin de l’événement. Tant que quelque chose est ouvert, le bouton s’appelle « Archiver quand même ». Si des interventions sont encore ouvertes, la fenêtre démarre sur « Annuler » : Entrée n’archive alors pas.
+**L’archivage dit ce qui est encore ouvert.** La fenêtre liste ce que l’archivage couperait : les interventions non clôturées (avec « Afficher sur le tableau »), les récupérations ouvertes, le matériel encore sur une place sinistrée et les personnes encore présentes. La case « annoncer partantes automatiquement », cochée par défaut, annonce le départ de tout le monde à l’archivage – heure de départ = fin de l’événement. Tant que quelque chose est ouvert, le bouton s’appelle « Archiver quand même ». Si des interventions sont encore ouvertes, la fenêtre démarre sur « Annuler » : Entrée n’archive alors pas.
 
 ### Réglages (`G S`)
 Configuration du système : utilisateurs, imprimante, style de carte et plus encore. Les utilisateurs et le journal d’audit ne sont visibles que pour les admins. Les coordonnées de la caserne (Général) s’affichent et s’enregistrent avec 6 décimales (≈ 10 cm) ; au-delà, elles sont arrondies en quittant le champ.
@@ -69,11 +69,11 @@ Configuration du système : utilisateurs, imprimante, style de carte et plus enc
 ### Aide (`G H`)
 Cette page de documentation.
 
-**Réel vs exercice :** un événement peut être marqué « exercice ». Le badge « Exercice » apparaît et les données sont tenues séparément. Les interventions réelles arrivent par la réception des alarmes (Divera, FireHub, webhook, formulaire d’annonce) ou sont saisies à la main.
+**Réel vs exercice :** un événement peut être marqué « exercice ». Le badge « Exercice » apparaît et les données sont tenues séparément. Les interventions réelles arrivent par la réception des alarmes (Divera, FireHub, webhook, formulaire d’annonce) ou sont saisies à la main.
 
 **Export d’audit :** Réglages → Import/export → choisir un événement → export Excel. Contient toutes les interventions, les attributions (historique compris), les changements de statut et les rapports de reconnaissance. Pour la facturation et le débriefing. Le journal d’audit est conservé en entier. Il n’est nettoyé que si la personne qui gère le serveur a fixé une durée de conservation (`AUDIT_RETENTION_DAYS`).
 
-**Impression et export :** barre du bas → « Imprimer » ou touche `D` ouvre **un seul** panneau à trois colonnes – tout ce qui part sur papier ou dans un fichier au même endroit :
+**Impression et export :** barre du bas → « Imprimer » ou touche `D` ouvre **un seul** panneau à trois colonnes – tout ce qui part sur papier ou dans un fichier au même endroit :
 - **Impression thermique** – instantané du tableau sur l’[imprimante thermique](#imprimante-thermique)
 - **Imprimer l’état (A4)** – aperçu avant impression avec options : filtrer les interventions par statut, vue d’ensemble cartographique (montre tous les lieux d’intervention sur une carte), afficher l’état des véhicules
 - **Export** – rapport (PDF), feuille de situation (PDF) et audit (XLSX) comme fichier sur cet appareil
@@ -84,7 +84,7 @@ Cette page de documentation.
 
 Pour les postes de commandement dotés de plusieurs écrans, des pages d’affichage spéciales existent sous `/display`. Elles sont en lecture seule – aucune fonction d’édition.
 
-**Accès :** menu utilisateur → « Affichage » → **Vue d’ensemble des affichages** (s’ouvre dans un nouvel onglet), ou directement `/display`. On y trouve les trois écrans muraux – carte de situation, tableau, état –, la page « Piquet » et le choix de l’événement ; on passe d’une page à l’autre en haut à droite. La même section du menu utilisateur contient les [Indicateurs](#tableau-board-g-b) (`Z`).
+**Accès :** menu utilisateur → « Affichage » → **Vue d’ensemble des affichages** (s’ouvre dans un nouvel onglet), ou directement `/display`. On y trouve les trois écrans muraux – carte de situation, tableau, état –, la page « Piquet » et le choix de l’événement ; on passe d’une page à l’autre en haut à droite. La même section du menu utilisateur contient les [Indicateurs](#tableau-board-g-b) (`Z`).
 
 ### Carte de situation (`/display/map`)
 Carte plein écran sans barre latérale. Montre tous les lieux d’intervention, les positions GPS des véhicules et les lignes d’attribution animées (véhicule → intervention). Idéal pour un écran de situation central.
@@ -94,14 +94,14 @@ Tableau kanban sans possibilité d’édition. Les 7 colonnes de statut sont mis
 
 C’est **la même carte d’intervention qu’au poste de commandement**, seulement sans les commandes – mêmes blocs, même ordre, y compris la personne de reconnaissance, le marqueur de rapport, l’effectif et le matériel avec leurs noms, l’annonceur et une récupération en attente. Le détail montre en plus les messages radio du groupe.
 
-Le mur ne suit **pas** la « Vue » de l’opérateur : *Compact* existe pour caser plus de cartes sur un tableau auquel on travaille – un mur, lui, doit être lisible à cinq mètres. La page d’affichage n’a pas de commutateur pour cela et montre donc toujours la carte complète.
+Le mur ne suit **pas** la « Vue » de l’opérateur : *Compact* existe pour caser plus de cartes sur un tableau auquel on travaille – un mur, lui, doit être lisible à cinq mètres. La page d’affichage n’a pas de commutateur pour cela et montre donc toujours la carte complète.
 
-**Composé pour la distance :** adresse et âge en grand, le message en entier et en couleur de premier plan (jamais coupé après trois lignes), le tout plus serré qu’au pupitre. Quand plusieurs étapes d’une même mission se trouvent dans une colonne, seule la première nomme l’effectif ; les suivantes indiquent « Effectif comme à l’étape 2 ». **La taille du texte suit la situation :** le mur choisit en continu la plus grande taille à laquelle chaque colonne tient entièrement à l’écran – avec peu d’interventions tout grandit, par une nuit de tempête tout rétrécit, mais jamais sous une taille minimale ; si même celle-ci ne suffit pas, la colonne pleine défile comme avant.
+**Composé pour la distance :** adresse et âge en grand, le message en entier et en couleur de premier plan (jamais coupé après trois lignes), le tout plus serré qu’au pupitre. Quand plusieurs étapes d’une même mission se trouvent dans une colonne, seule la première nomme l’effectif ; les suivantes indiquent « Effectif comme à l’étape 2 ». **La taille du texte suit la situation :** le mur choisit en continu la plus grande taille à laquelle chaque colonne tient entièrement à l’écran – avec peu d’interventions tout grandit, par une nuit de tempête tout rétrécit, mais jamais sous une taille minimale ; si même celle-ci ne suffit pas, la colonne pleine défile comme avant.
 
-**Sur le téléphone** (les comptes lecteur arrivent ici), les colonnes sont empilées au lieu d’être côte à côte : les mêmes cartes, on fait défiler vers le bas, pas sur le côté. De même pour les quatre colonnes d’« État ».
+**Sur le téléphone** (les comptes lecteur arrivent ici), les colonnes sont empilées au lieu d’être côte à côte : les mêmes cartes, on fait défiler vers le bas, pas sur le côté. De même pour les quatre colonnes d’« État ».
 
 ### État (`/display/status`)
-Vue à quatre colonnes : véhicules, interventions (groupées par statut), personnel (groupé par grade) et matériel (groupé par emplacement). Pour les ressources attribuées, le lieu d’intervention est indiqué. S’agrandit automatiquement sur les grands écrans. Au-dessus des interventions figurent, repliables, les [indicateurs](#tableau-board-g-b) – les quatre chiffres et la plus ancienne intervention « haute » en attente ; les temps de réaction (tableau et diagramme) forment une section à part, repliée par défaut, pour laisser plus de place aux interventions.
+Vue à quatre colonnes : véhicules, interventions (groupées par statut), personnel (groupé par grade) et matériel (groupé par emplacement). Pour les ressources attribuées, le lieu d’intervention est indiqué. S’agrandit automatiquement sur les grands écrans. Au-dessus des interventions figurent, repliables, les [indicateurs](#tableau-board-g-b) – les quatre chiffres et la plus ancienne intervention « haute » en attente ; les temps de réaction (tableau et diagramme) forment une section à part, repliée par défaut, pour laisser plus de place aux interventions.
 
 ### Piquet (`/display/bereitschaft`)
 Pour l’équipe qui attend une intervention au local – pensée pour une tablette partagée tenue en main, pas pour un mur. De haut en bas : où se trouvent les véhicules, ce qui est **prêt à partir** (reconnaissance terminée, avec l’effectif, la durée et les dangers du rapport de reconnaissance), ce qui est encore **en attente** et qui est **sur le terrain**. Chaque liste est triée par priorité, puis par la plus longue attente. Un appui ouvre le détail de l’intervention ; rien ne peut être modifié.
@@ -113,7 +113,7 @@ Sur une tablette, la flèche de retour et la recherche restent affichées (pas d
 Dans les vues d’affichage, chaque section peut être repliée – colonnes du tableau, groupes de statut, fonctions pour le personnel, catégories pour le matériel. Dans un corps plus grand, on ne ferait sinon que défiler.
 
 - **L’état par défaut est déplié.** Rien ne se cache à quelqu’un qui vient de s’approcher. Seule exception : **CLÔTURÉ** démarre replié – c’est du travail fait.
-- **Un en-tête replié continue d’indiquer le nombre et l’état :** le nombre d’entrées, pour le personnel et le matériel combien sont libres, et, dès qu’une intervention y est en retard, un signe : sur le tableau la puce d’ancienneté « ⏱ 2 ≥ 60' » (combien, à partir de quand ; jaune dès 60 minutes, rouge dès 120), sur « État » un point rouge. Replier, c’est cacher – et à 3 heures du matin, rien d’important n’a le droit de se cacher.
+- **Un en-tête replié continue d’indiquer le nombre et l’état :** le nombre d’entrées, pour le personnel et le matériel combien sont libres, et, dès qu’une intervention y est en retard, un signe : sur le tableau la puce d’ancienneté « ⏱ 2 ≥ 60' » (combien, à partir de quand ; jaune dès 60 minutes, rouge dès 120), sur « État » un point rouge. Replier, c’est cacher – et à 3 heures du matin, rien d’important n’a le droit de se cacher.
 - **L’état est mémorisé par appareil**, comme les autres réglages d’affichage. L’écran mural, la tablette sur la table et le portable au fond ne sont pas à la même distance ; ce qui est replié appartient à l’écran, pas à l’intervention.
 
 ### Synchronisation entre fenêtres
@@ -133,15 +133,15 @@ Sous **Réglages → Mode de carte**, trois réglages sont possibles :
 
 Les tuiles hors ligne doivent être téléchargées une fois, et pour **votre** région – le réglage par défaut couvre Bâle-Campagne. C’est la personne qui s’occupe du serveur qui le fait, avec `just tiles-download` sur l’hôte Docker ; la marche à suivre est dans `docs/OFFLINE_MAPS.md`. Le téléchargement est volumineux et long : il se fait un après-midi calme, pas la veille d’un exercice.
 
-**Tant qu’aucune tuile n’est installée, « Hors ligne uniquement » n’est pas sélectionnable.** Au premier démarrage, un fichier de tuiles de départ vide est créé, uniquement pour que le serveur de tuiles démarre – il ne contient rien. La page des réglages le vérifie et indique directement à côté du choix ce qui est réellement installé ; sans tuiles, « Auto » reste aussi en ligne et ne se replie sur rien en cas de panne.
+**Tant qu’aucune tuile n’est installée, « Hors ligne uniquement » n’est pas sélectionnable.** Au premier démarrage, un fichier de tuiles de départ vide est créé, uniquement pour que le serveur de tuiles démarre – il ne contient rien. La page des réglages le vérifie et indique directement à côté du choix ce qui est réellement installé ; sans tuiles, « Auto » reste aussi en ligne et ne se replie sur rien en cas de panne.
 
-En ligne de commande, `just tiles-status` distingue « uniquement les tuiles minimales de départ » de « vraies données hors ligne pour la région ».
+En ligne de commande, `just tiles-status` distingue « uniquement les tuiles minimales de départ » de « vraies données hors ligne pour la région ».
 
 ---
 
 ## Recherche
 
-La barre de recherche (`S` ou `/`) parcourt toutes les interventions par adresse, genre, priorité et statut (tels qu’ils figurent sur la carte, p. ex. « haute », « En intervention »), texte de l’annonce et **nom de mission** ; « reko » ou « reconnaissance » trouve les interventions dont la reconnaissance est terminée – qui cherche la mission en trouve les étapes. Idéal pour retrouver rapidement la bonne carte quand il y a beaucoup d’interventions.
+La barre de recherche (`S` ou `/`) parcourt toutes les interventions par adresse, genre, priorité et statut (tels qu’ils figurent sur la carte, p. ex. « haute », « En intervention »), texte de l’annonce et **nom de mission** ; « reko » ou « reconnaissance » trouve les interventions dont la reconnaissance est terminée – qui cherche la mission en trouve les étapes. Idéal pour retrouver rapidement la bonne carte quand il y a beaucoup d’interventions.
 
 Sur les pages d’affichage [Tableau](#tableau-displayboard) et [État](#état-displaystatus), la même recherche se trouve dans l’en-tête, avec les deux mêmes touches – qui passe du PC à l’écran mural n’a rien de second à retenir. Elle ne réagit pas tant qu’un champ a le curseur ou qu’une fenêtre est ouverte. Après 10 secondes sans souris ni touche, le champ de recherche et la flèche de retour s’estompent sur place (rien ne se déplace) ; le premier mouvement de souris ou `S` les fait revenir. Une recherche en cours reste affichée.
 
@@ -169,9 +169,9 @@ Sur les pages d’affichage [Tableau](#tableau-displayboard) et [État](#état-d
 
 ## Cartes d’intervention
 
-Chaque carte montre : numéro (en petit devant l’adresse), adresse, genre, ressources attribuées, priorité et un temps. Le genre n’apparaît que s’il diffère de celui de l’événement. Un clic sur le temps choisit lequel, pour toutes les cartes de cet appareil : « Dans ce statut » (par défaut), « Depuis l’alarme » ou « Heure de début ». Le numéro est compté par événement, n’est jamais réattribué et figure partout où une intervention est nommée – au mur, sur la carte de situation et sur l’impression d’état A4.
+Chaque carte montre : numéro (en petit devant l’adresse), adresse, genre, ressources attribuées, priorité et un temps. Le genre n’apparaît que s’il diffère de celui de l’événement. Un clic sur le temps choisit lequel, pour toutes les cartes de cet appareil : « Dans ce statut » (par défaut), « Depuis l’alarme » ou « Heure de début ». Le numéro est compté par événement, n’est jamais réattribué et figure partout où une intervention est nommée – au mur, sur la carte de situation et sur l’impression d’état A4.
 
-**Secteurs lors d’un grand événement.** Dans le détail de l’intervention, le champ **Secteur** suit la priorité – un nom court comme « Nord » ou « Village », tapé librement ou choisi parmi les secteurs que l’événement a déjà. Il est enregistré avec `Entrée` ou en quittant le champ ; `Échap` annule la modification, un champ vide retire le secteur. La carte l’affiche en gris au début de la ligne du temps. Dès qu’une intervention a un secteur, **Secteur Tous** apparaît à côté du champ de recherche : la liste montre « Tous », chaque secteur avec son nombre et « Sans secteur ». Un choix n’affiche que ce secteur ; l’ordre dans les colonnes reste le même. Tant que le filtre est actif, le champ reste bleu, et « × » affiche à nouveau tout. Le choix ne vaut que dans cette fenêtre ; un autre événement ou un rechargement affiche à nouveau tout. Sur la feuille de situation (Lageblatt), le secteur figure sur sa propre ligne. Un corps qui travaille avec plusieurs sites saisit ses secteurs sous Réglages → Général → **Secteurs** (par exemple « Oberwil, Biel-Benken, Therwil ») ; le champ de l’intervention les propose en premier.
+**Secteurs lors d’un grand événement.** Dans le détail de l’intervention, le champ **Secteur** suit la priorité – un nom court comme « Nord » ou « Village », tapé librement ou choisi parmi les secteurs que l’événement a déjà. Il est enregistré avec `Entrée` ou en quittant le champ ; `Échap` annule la modification, un champ vide retire le secteur. La carte l’affiche en gris au début de la ligne du temps. Dès qu’une intervention a un secteur, **Secteur Tous** apparaît à côté du champ de recherche : la liste montre « Tous », chaque secteur avec son nombre et « Sans secteur ». Un choix n’affiche que ce secteur ; l’ordre dans les colonnes reste le même. Tant que le filtre est actif, le champ reste bleu, et « × » affiche à nouveau tout. Le choix ne vaut que dans cette fenêtre ; un autre événement ou un rechargement affiche à nouveau tout. Sur la feuille de situation (Lageblatt), le secteur figure sur sa propre ligne. Un corps qui travaille avec plusieurs sites saisit ses secteurs sous Réglages → Général → **Secteurs** (par exemple « Oberwil, Biel-Benken, Therwil ») ; le champ de l’intervention les propose en premier.
 
 ### Priorités
 
@@ -191,11 +191,11 @@ La couleur du temps montre depuis combien de temps une intervention est dans son
 
 ### Entraide
 
-Pour les interventions avec l’appui d’un corps voisin, « Entraide » peut être activée. Clic droit sur la carte → « Marquer comme entraide », ou le commutateur « Entraide » dans le détail. La carte affiche alors la mention « Entraide » avec une icône de bâtiment (et la note, s’il y en a une).
+Pour les interventions avec l’appui d’un corps voisin, « Entraide » peut être activée. Clic droit sur la carte → « Marquer comme entraide », ou le commutateur « Entraide » dans le détail. La carte affiche alors la mention « Entraide » avec une icône de bâtiment (et la note, s’il y en a une).
 
 ### Badge téléphone / guichet
 
-Les alarmes saisies via le [lien d’alarme](#lien-dalarme-téléphone-guichet) affichent un **symbole de téléphone**, à droite dans la ligne du temps. Une intervention saisie avec « Par téléphone » le reçoit aussi. Il signale les annonces provenant d’une source non vérifiée, que la conduite de l’intervention devrait contrôler.
+Les alarmes saisies via le [lien d’alarme](#lien-dalarme-téléphone-guichet) affichent un **symbole de téléphone**, à droite dans la ligne du temps. Une intervention saisie avec « Par téléphone » le reçoit aussi. Il signale les annonces provenant d’une source non vérifiée, que la conduite de l’intervention devrait contrôler.
 
 ### Vue – ce qui figure sur les cartes
 
@@ -220,7 +220,7 @@ Un clic droit sur une carte d’intervention ouvre un menu avec les options suiv
 | Action | Description |
 |--------|-------------|
 | Modifier | Ouvre la fenêtre de détail |
-| Attribuer la reconnaissance | Choisir un sapeur-pompier pour la reconnaissance (« Changer la reconnaissance » si quelqu’un est déjà attribué) |
+| Attribuer la reconnaissance | Choisir un sapeur-pompier pour la reconnaissance (« Changer la reconnaissance » si quelqu’un est déjà attribué) |
 | Attribuer un véhicule | Attribuer directement un véhicule |
 | Marquer comme entraide | Marque l’intervention comme impliquant un corps voisin |
 | Montrer sur la carte | Saute à la vue carte |
@@ -233,7 +233,7 @@ Un clic droit sur une carte d’intervention ouvre un menu avec les options suiv
 ### Liste de contrôle (au démarrage du PC arrière)
 
 S’ouvre d’elle-même dès qu’un événement est sélectionné, puis reste accessible
-par **« Checklist n/m »** dans la barre du bas. Elle guide, dans cet ordre, ce qui
+par **« Checklist n/m »** dans la barre du bas. Elle guide, dans cet ordre, ce qui
 doit se passer dans les premières minutes :
 
 1. **Envoyer le message de mise en attente** – première information à l’effectif (WhatsApp ou message Divera)
@@ -252,7 +252,7 @@ doit se passer dans les premières minutes :
   appareil le retient pour lui-même. Une ligne cochée toute seule le reste tant que
   la situation le montre ; elle ne se décoche alors pas à la main.
 - **Sous les lignes de lien figure à qui il est destiné et combien d’exemplaires
-  imprimer** (« Pour chaque équipe qui part · 1 impression par véhicule »). Si une
+  imprimer** (« Pour chaque équipe qui part · 1 impression par véhicule »). Si une
   imprimante thermique est joignable, la ligne imprime le code QR ; sinon elle
   copie le lien.
 - **Adaptable :** sous Réglages → Checklist, tu **masques** certaines étapes et
@@ -260,21 +260,21 @@ doit se passer dans les premières minutes :
 
 ### Une nouvelle intervention arrive
 
-1. Appuyer sur `N` ou cliquer sur « Nouvelle intervention »
+1. Appuyer sur `N` ou cliquer sur « Nouvelle intervention »
 2. Saisir l’adresse et le genre
-3. L’intervention apparaît dans « Reçu »
+3. L’intervention apparaît dans « Reçu »
 4. Définir la priorité (`Shift+1/2/3`)
 5. Décider : engager directement ou d’abord reconnaître ?
 
 Quand les annonces s’enchaînent : la flèche à côté de **Créer l’intervention** (ou `Ctrl ↵`) crée
 l’intervention et laisse la fenêtre ouverte et vide, le curseur de retour dans le lieu. Le type
-d’intervention et « Par téléphone » restent pour l’annonce suivante.
+d’intervention et « Par téléphone » restent pour l’annonce suivante.
 
 Si une intervention ouverte du même événement se trouve à moins de 50 m ou à la même adresse, la
-fenêtre l’indique sous le lieu : « Peut-être identique à … ». **Fusionner** ajoute le message et
+fenêtre l’indique sous le lieu : « Peut-être identique à … ». **Fusionner** ajoute le message et
 l’annonceur comme complément à cette intervention – sans deuxième carte. **Créer quand même** masque
 l’indication. Les alarmes reçues automatiquement (Divera, lien d’alarme) ne sont jamais fusionnées
-d’elles-mêmes : leur carte affiche « Doublon possible de … » avec **Fusionner** et **Pas un doublon**.
+d’elles-mêmes : leur carte affiche « Doublon possible de … » avec **Fusionner** et **Pas un doublon**.
 
 Toute intervention **ouverte** peut être fusionnée, même une qui est déjà en cours. Ce qui est sur la
 carte suit : équipe, véhicules, matériel, rapports de reconnaissance (avec photos), le rapport, les
@@ -285,15 +285,15 @@ pied. La carte demande d’abord et nomme ce qui suit.
   carte qui reste).
 - **Deux chefs d’intervention :** celui de la carte qui reste le reste.
 - **Deux rapports :** les deux sont conservés ; le rapport d’intervention (PDF, imprimé en allemand) imprime le second
-  sous « Schadenplatz-Rapport von #7 (zusammengeführt) ».
+  sous « Schadenplatz-Rapport von #7 (zusammengeführt) ».
 - **Statut :** la carte qui reste garde son statut – sauf si l’autre était déjà plus avancée (p. ex.
-  « En intervention »), elle reprend alors celui-ci.
+  « En intervention »), elle reprend alors celui-ci.
 - **Récupération :** si les deux cartes attendent, une seule reste ouverte, avec les deux notes.
 - **Numéro :** la carte fusionnée garde son numéro (il n’est pas réattribué) et revient avec lui
   après **Séparer**.
 
 Les interventions terminées ne sont jamais fusionnées, ni comme cible ni comme seconde carte. Le
-journal note ce qui a été repris (« Repris de … »). Pour annuler : « Annuler » dans le message en bas
+journal note ce qui a été repris (« Repris de … »). Pour annuler : « Annuler » dans le message en bas
 à droite, ou **Séparer** dans la chronologie de l’intervention – tout revient, sauf ce qui a été modifié
 à la main entre-temps. Séparer n’est plus possible si l’intervention qui reste est terminée ou a
 elle-même été fusionnée. Un lien de reconnaissance de la carte fusionnée continue de fonctionner et
@@ -305,26 +305,26 @@ copiées, jamais déplacées ; les temps de réaction comptent dès le premier m
 Les alarmes du système d’alarme – Divera ou un autre système via l’interface webhook
 ouverte (`docs/ALARM-INTEGRATIONS.md`) – arrivent d’abord dans les **Alarmes entrantes**.
 Si le rattachement automatique est activé pour un événement, elles figurent en plus directement
-comme carte dans « Reçu ».
+comme carte dans « Reçu ».
 
 - **Ouvrir :** le symbole de boîte de réception en haut, à côté de la cloche. Le chiffre qu’il
   porte compte les **nouvelles** alarmes des dernières 24 heures. Un deuxième clic dessus,
-  `Échap` ou ✕ les referme. Aussi dans le menu utilisateur sous « Administration » et, sur le
-  téléphone, sous « Plus » ; les anciens liens vers `/divera-pool` arrivent sur le tableau avec
+  `Échap` ou ✕ les referme. Aussi dans le menu utilisateur sous « Administration » et, sur le
+  téléphone, sous « Plus » ; les anciens liens vers `/divera-pool` arrivent sur le tableau avec
   les Alarmes entrantes ouvertes.
 - **À côté du tableau, pas devant :** sur l’ordinateur, le panneau se tient à droite entre la
   barre du haut et celle du bas, sans assombrir le tableau – on continue de travailler, et une
-  alarme rattachée apparaît aussitôt dans « Reçu ». Un clic sur le tableau ne le ferme pas.
+  alarme rattachée apparaît aussitôt dans « Reçu ». Un clic sur le tableau ne le ferme pas.
   Sur le téléphone, c’est un panneau qui monte du bas.
 - **Nouvelles** – ce qui n’est encore sur aucun tableau (24 heures au plus), la plus récente en
   haut, avec titre, adresse et message. **Rattacher** par ligne, **Tout rattacher** pour toutes
   les nouvelles d’un coup (sur le téléphone, en bas du panneau).
 - **Attribuées aujourd’hui** – rattachées depuis minuit, en ligne courte avec le numéro de
-  l’intervention qui en est issue (« → 14 »).
+  l’intervention qui en est issue (« → 14 »).
 - **Plus anciennes** – repliées : jours précédents et archivées. Une alarme que personne n’a
   rattachée pendant un jour se trouve ici et peut encore être rattachée depuis là.
 - **Recherche** sur le titre, le message, l’adresse, le numéro Divera et l’expéditeur ; pendant
-  une recherche, « Plus anciennes » est déplié. Tant que les Alarmes entrantes sont ouvertes,
+  une recherche, « Plus anciennes » est déplié. Tant que les Alarmes entrantes sont ouvertes,
   une nouvelle alarme s’annonce par un message et un son.
 
 **Rattacher** sur une ligne rattache l’alarme sans question à l’événement que montre cette
@@ -336,10 +336,10 @@ y est présélectionné. Les
 alarmes d’exercice ne vont qu’à un exercice. Une alarme réelle peut aller à un exercice, mais
 seulement après l’avertissement de ce que cela implique : l’alarme sortante est seulement
 simulée, et les seuils de retard sont 50 % plus longs. Pour **une seule** alarme, la fenêtre
-vérifie comme « Nouvelle intervention » s’il existe déjà une intervention ouverte à la même
-adresse ou à moins de 50 m – « Peut-être identique à … » avec **Fusionner** (l’alarme devient un
-complément de cette intervention) ou **Créer quand même**. Sans fusion, aussi avec « Tout
-rattacher », la nouvelle carte porte « Doublon possible de … », comme une alarme rattachée
+vérifie comme « Nouvelle intervention » s’il existe déjà une intervention ouverte à la même
+adresse ou à moins de 50 m – « Peut-être identique à … » avec **Fusionner** (l’alarme devient un
+complément de cette intervention) ou **Créer quand même**. Sans fusion, aussi avec « Tout
+rattacher », la nouvelle carte porte « Doublon possible de … », comme une alarme rattachée
 automatiquement.
 
 Les éditeurs et les admins peuvent rattacher ; les observateurs ne voient pas les Alarmes
@@ -348,10 +348,10 @@ disent.
 
 ### Faire une reconnaissance
 
-1. Déplacer l’intervention dans « Reconnaissance » (glisser ou `>`)
-2. Clic droit sur la carte d’intervention → « Attribuer la reconnaissance » : choisir un sapeur-pompier
-3. Au besoin, copier le lien (détail, onglet *Reconnaissance* → « Lien direct ») et l’envoyer p. ex. par WhatsApp
-4. Sur place, il touche « Je suis sur place » → le poste de commandement voit l’arrivée avec l’heure
+1. Déplacer l’intervention dans « Reconnaissance » (glisser ou `>`)
+2. Clic droit sur la carte d’intervention → « Attribuer la reconnaissance » : choisir un sapeur-pompier
+3. Au besoin, copier le lien (détail, onglet *Reconnaissance* → « Lien direct ») et l’envoyer p. ex. par WhatsApp
+4. Sur place, il touche « Je suis sur place » → le poste de commandement voit l’arrivée avec l’heure
 5. Remplir le formulaire de reconnaissance, téléverser des photos
 6. Sur la base du rapport : engager ou clôturer
 
@@ -361,48 +361,48 @@ disent.
 le même rapport est saisi au PC – voir
 [Tout saisir depuis le PC](#tout-saisir-depuis-le-pc-quand-les-téléphones-lâchent).
 
-**État de la reconnaissance sur les cartes** (bloc « Reconnaissance » dans « Vue ») :
+**État de la reconnaissance sur les cartes** (bloc « Reconnaissance » dans « Vue ») :
 - Pas de ligne reconnaissance : aucune reconnaissance attribuée
-- Ligne reconnaissance avec jumelles et nom : reconnaissance attribuée ; une fois sur place, « sur place HH:MM » suit le nom
-- Bouton jumelles dans la ligne du temps : rapport de reconnaissance remis (« Rapport de reconnaissance rempli ») ; un clic l’ouvre
+- Ligne reconnaissance avec jumelles et nom : reconnaissance attribuée ; une fois sur place, « sur place HH:MM » suit le nom
+- Bouton jumelles dans la ligne du temps : rapport de reconnaissance remis (« Rapport de reconnaissance rempli ») ; un clic l’ouvre
 
 ### Attribuer des ressources et envoyer
 
 1. Attribuer des véhicules : touches `1-9`
 2. Faire glisser personnel et matériel depuis les barres latérales sur la carte d’intervention (glisser-déposer)
-3. Déplacer l’intervention dans « Engagé »
-4. Cliquer sur « Copier pour WhatsApp » → envoyer les détails dans le chat de groupe
-5. Facultatif : cliquer sur « Convocation » → alarmer directement les personnes attribuées par push Divera
-6. Dès que les sapeurs-pompiers annoncent être sur place → déplacer la carte dans « En intervention »
+3. Déplacer l’intervention dans « Engagé »
+4. Cliquer sur « Copier pour WhatsApp » → envoyer les détails dans le chat de groupe
+5. Facultatif : cliquer sur « Convocation » → alarmer directement les personnes attribuées par push Divera
+6. Dès que les sapeurs-pompiers annoncent être sur place → déplacer la carte dans « En intervention »
 
 ### Alarmement par Divera
 
-En plus de WhatsApp et de l’imprimante, les personnes attribuées peuvent être alarmées directement via **Divera 24/7** (push). L’alarme contient comme **mot-clé** le genre d’intervention (p. ex. « KP: Événement naturel ») et comme texte les détails de l’intervention (annonce, véhicules, effectif, matériel) ; l’adresse est transmise comme champ Divera.
+En plus de WhatsApp et de l’imprimante, les personnes attribuées peuvent être alarmées directement via **Divera 24/7** (push). L’alarme contient comme **mot-clé** le genre d’intervention (p. ex. « KP: Événement naturel ») et comme texte les détails de l’intervention (annonce, véhicules, effectif, matériel) ; l’adresse est transmise comme champ Divera.
 
-- **Où :** bouton **« Convocation »** dans le détail de l’intervention et **« Envoyer la convocation »** dans la fenêtre d’engagement.
-- **Destinataires :** l’effectif attribué à l’intervention (présélectionné) ainsi que les **conducteurs** des véhicules attribués (listés, mais non présélectionnés). Vérifier la sélection, puis envoyer avec « Envoyer la convocation ».
-- **Liaison :** seules les personnes **liées** à Divera peuvent être alarmées – les autres sont grisées. La liaison se fait par la synchronisation des personnes Divera (Réglages → Personnel → « Synchroniser depuis Divera »).
-- **Activer :** sous Réglages → Alarmement sortant, tu actives « Alarmement ». Tu y envoies aussi une **alarme de test** à une seule personne. Si aucun fournisseur d’alarmement n’est configuré sur le serveur, le commutateur est **grisé** et la ligne le dit. Sans fournisseur ou avec l’alarmement désactivé, aucun bouton « Convocation » n’apparaît sur le tableau. Les domaines configurés figurent sous **Réglages → Intégrations**.
+- **Où :** bouton **« Convocation »** dans le détail de l’intervention et **« Envoyer la convocation »** dans la fenêtre d’engagement.
+- **Destinataires :** l’effectif attribué à l’intervention (présélectionné) ainsi que les **conducteurs** des véhicules attribués (listés, mais non présélectionnés). Vérifier la sélection, puis envoyer avec « Envoyer la convocation ».
+- **Liaison :** seules les personnes **liées** à Divera peuvent être alarmées – les autres sont grisées. La liaison se fait par la synchronisation des personnes Divera (Réglages → Personnel → « Synchroniser depuis Divera »).
+- **Activer :** sous Réglages → Alarmement sortant, tu actives « Alarmement ». Tu y envoies aussi une **alarme de test** à une seule personne. Si aucun fournisseur d’alarmement n’est configuré sur le serveur, le commutateur est **grisé** et la ligne le dit. Sans fournisseur ou avec l’alarmement désactivé, aucun bouton « Convocation » n’apparaît sur le tableau. Les domaines configurés figurent sous **Réglages → Intégrations**.
 - **Divera FREE ou ALARM/PRO :** KP Rück traite tous les plans Divera de la même façon – convocation, message et réponses passent par les mêmes appels. Ce qu’un plan permet, c’est Divera qui le fixe.
 - N’est **pas** déclenché en mode exercice ni en mode démo ; le pager n’est délibérément pas sollicité (push / pas de double alarmement).
 
 ### Message Divera (information, pas une alarme)
 
-Le message de mise en attente de la liste de contrôle – « le PC arrière est
-actif, prendre son téléphone » – peut partir directement comme **message
+Le message de mise en attente de la liste de contrôle – « le PC arrière est
+actif, prendre son téléphone » – peut partir directement comme **message
 Divera** au lieu de passer par WhatsApp. Un message n’est délibérément **pas une
 alarme** : il arrive comme notification dans l’app Divera, ne réveille personne
 comme une convocation et ne sollicite aucun pager.
 
-- **Où :** bouton **« Message Divera »** à côté de « Envoyer par WhatsApp » dans
+- **Où :** bouton **« Message Divera »** à côté de « Envoyer par WhatsApp » dans
   la liste de contrôle (sur les deux lignes de message). Il n’apparaît que si un
   fournisseur d’alarmement est configuré **et** que l’alarmement est activé.
 - **Destinataires :** **rien** n’est présélectionné. Dans la fenêtre de
-  confirmation, cocher les **groupes Divera** visés. « Tout le site » est aussi possible ;
-  un avertissement apparaît alors (« Va à tous les pompiers … ») – un message destiné
+  confirmation, cocher les **groupes Divera** visés. « Tout le site » est aussi possible ;
+  un avertissement apparaît alors (« Va à tous les pompiers … ») – un message destiné
   au piquet ne doit pas atteindre tout le corps par inadvertance.
-- **Texte :** vient du modèle sous Réglages → Alarmement sortant → « Messages
-  WhatsApp » et reste modifiable dans la fenêtre avant l’envoi.
+- **Texte :** vient du modèle sous Réglages → Alarmement sortant → « Messages
+  WhatsApp » et reste modifiable dans la fenêtre avant l’envoi.
 - N’est **pas** réellement envoyé en mode exercice ni en mode démo.
 - **Divera FREE :** un seul message toutes les cinq minutes.
 
@@ -413,9 +413,9 @@ ou ne peut pas scanner est annoncé depuis le PC dans l’**appel** – voir ci-
 
 **En route (Divera).** Si Divera est raccordé, l’appel et le haut de la liste de la barre latérale
 du personnel montrent qui a répondu à l’alarme Divera : une ligne de chiffres
-(« 4 viennent · 2 ne viennent pas »), puis toutes les personnes qui viennent et ne sont
-pas encore présentes, avec leur grade et un clic (« présent ») pour les annoncer.
-« Ne vient pas » figure en retrait dans un groupe à part, marqué ✕ – l’annonce reste
+(« 4 viennent · 2 ne viennent pas »), puis toutes les personnes qui viennent et ne sont
+pas encore présentes, avec leur grade et un clic (« présent ») pour les annoncer.
+« Ne vient pas » figure en retrait dans un groupe à part, marqué ✕ – l’annonce reste
 possible, au cas où quelqu’un se serait trompé de bouton. Seulement oui ou non : ni
 heure de réponse, ni estimation d’arrivée. **Une réponse Divera n’annonce personne
 d’elle-même.** Seules les alarmes des 6 dernières heures comptent ; qui est déjà présent
@@ -423,39 +423,39 @@ d’elle-même.** Seules les alarmes des 6 dernières heures comptent ; qui est 
 personne liée sont seulement comptées. Visible pour les éditeurs et les admins, pas pour
 les observateurs. Sans Divera ou sans alarme Divera récente, rien de tout cela n’apparaît.
 
-### Heures prévues : « arrive à » et « part à »
+### Heures prévues : « arrive à » et « part à »
 
 Qui arrive plus tard ou doit partir plus tôt le dit en général à l’avance. Dans l’appel, cela
 se note avec la petite **horloge** au bout de la ligne : pour une personne présente, elle
-règle **« Part à »**, pour une personne pas encore là, **« Arrive à »**. Saisir l’heure ou
-choisir « +1 h » / « +2 h » (à partir de maintenant, arrondi à la demi-heure supérieure),
-puis « Valider » ; « Effacer l’heure » l’enlève.
+règle **« Part à »**, pour une personne pas encore là, **« Arrive à »**. Saisir l’heure ou
+choisir « +1 h » / « +2 h » (à partir de maintenant, arrondi à la demi-heure supérieure),
+puis « Valider » ; « Effacer l’heure » l’enlève.
 
-Ce que **« Part à »** produit, la fenêtre le dit elle-même : « Les listes de sélection
-affichent « jusqu’à … ». 15 minutes avant, une annonce arrive dans la cloche. »
-**« Arrive à »** figure comme « dès 20:00 » chez la personne et n’envoie rien dans la cloche.
+Ce que **« Part à »** produit, la fenêtre le dit elle-même : « Les listes de sélection
+affichent « jusqu’à … ». 15 minutes avant, une annonce arrive dans la cloche. »
+**« Arrive à »** figure comme « dès 20:00 » chez la personne et n’envoie rien dans la cloche.
 
-- **Dans l’appel**, l’heure figure dans la ligne : « 18:47 – 22:00 » veut dire présent depuis
-  18:47, part à 22:00 ; « dès 20:00 » figure chez une personne qui doit encore arriver. Dans
-  la dernière heure avant « Part à », l’heure passe au jaune et décompte
-  (« 18:47 – 22:00 · dans 29' »), ensuite on lit « 22:00 · échu ».
+- **Dans l’appel**, l’heure figure dans la ligne : « 18:47 – 22:00 » veut dire présent depuis
+  18:47, part à 22:00 ; « dès 20:00 » figure chez une personne qui doit encore arriver. Dans
+  la dernière heure avant « Part à », l’heure passe au jaune et décompte
+  (« 18:47 – 22:00 · dans 29' »), ensuite on lit « 22:00 · échu ».
 - **À l’attribution**, les listes de sélection de l’équipe, du conducteur et de la
-  reconnaissance affichent « jusqu’à 22:00 » chez la personne. Si l’on choisit quelqu’un qui
-  part dans l’heure, on lit en dessous « Part à 22:00 – dans 29'. L’attribution reste
-  possible. » C’est un conseil, pas un blocage.
-- **La cloche** affiche dès 15 minutes avant l’heure « Part à 22:00 » avec le nom – seulement
+  reconnaissance affichent « jusqu’à 22:00 » chez la personne. Si l’on choisit quelqu’un qui
+  part dans l’heure, on lit en dessous « Part à 22:00 – dans 29'. L’attribution reste
+  possible. » C’est un conseil, pas un blocage.
+- **La cloche** affiche dès 15 minutes avant l’heure « Part à 22:00 » avec le nom – seulement
   pour les personnes annoncées présentes. La ligne se ferme d’elle-même quand la personne a
-  été annoncée partante ou que l’heure a été modifiée. Elle fait partie des « Avertissements
-  de ressources » (Réglages → Exploitation → Notifications) : s’ils sont désactivés, elle
+  été annoncée partante ou que l’heure a été modifiée. Elle fait partie des « Avertissements
+  de ressources » (Réglages → Exploitation → Notifications) : s’ils sont désactivés, elle
   n’arrive pas.
 
 L’heure est un plan, pas une inscription dans la présence : elle n’annonce personne, ni
 présent ni partant. Les mêmes heures se règlent aussi dans la fenêtre d’une personne de la
-liste du personnel, en bas, sous « dès » et « jusqu’à ». Le personnel les indique aussi
-lui-même : qui est présent sur le lien d’arrivée, par « jusqu’à » à côté de son nom ; qui
-n’est pas encore annoncé sur `/feld`, par « J’arrive à … ». Une fois l’heure réglée, le
-bouton la porte – dans la fenêtre de la personne « arrive 20:00 » et « part 22:00 », sur le
-lien d’arrivée « part 22:00 », sur `/feld` « J’arrive à 20:00 » –, et un toucher la modifie.
+liste du personnel, en bas, sous « dès » et « jusqu’à ». Le personnel les indique aussi
+lui-même : qui est présent sur le lien d’arrivée, par « jusqu’à » à côté de son nom ; qui
+n’est pas encore annoncé sur `/feld`, par « J’arrive à … ». Une fois l’heure réglée, le
+bouton la porte – dans la fenêtre de la personne « arrive 20:00 » et « part 22:00 », sur le
+lien d’arrivée « part 22:00 », sur `/feld` « J’arrive à 20:00 » –, et un toucher la modifie.
 
 ### Tout saisir depuis le PC (quand les téléphones lâchent)
 
@@ -468,32 +468,32 @@ n’ouvre aucune application – alors le groupe dicte par radio, et le PC est l
 appareil de saisie qu’il reste au système.
 
 **Appel (présence).** Barre du bas → *Liens & QR* → ligne **Présence** →
-« Ouvrir l’appel » (également accessible depuis la liste de contrôle de l’événement).
+« Ouvrir l’appel » (également accessible depuis la liste de contrôle de l’événement).
 
 - Une ligne par personne, par ordre alphabétique et **stable** – la liste ne se
   réordonne pas quand on coche. Un clic sur la ligne fait avancer :
   *absent → présent → parti* → de nouveau *absent*.
-- « Parti » veut dire : était là et s’est annoncé partant. Celui qui est rentré à
+- « Parti » veut dire : était là et s’est annoncé partant. Celui qui est rentré à
   20h40 n’est pas la même chose que quelqu’un qui n’est jamais venu. Le rapport
   d’événement ne liste que ceux qui étaient là – avec début et fin.
 - En-tête : `{présents} présents · {partis} partis · {total} effectif`.
-- **« Annoncer tous partants »** met, à la fin de l’événement, tous les présents sur
-  « parti ». Les affectations subsistent, les autres événements ne sont pas touchés.
+- **« Annoncer tous partants »** met, à la fin de l’événement, tous les présents sur
+  « parti ». Les affectations subsistent, les autres événements ne sont pas touchés.
 - Celui qui est encore affecté à une intervention reçoit une question à l’annonce de
   départ – ensuite il est annoncé partant, l’affectation reste. Le tableau est
   l’endroit qui peut la dissoudre ; une interdiction stricte obligerait à changer de
   vue pour annoncer un départ.
-- Celui qui est enregistré comme *indisponible* apparaît grisé avec « indisponible » et ne se clique pas.
-- **« Ajouter une nouvelle personne »** dans l’appel crée la personne **et l’annonce directement**.
+- Celui qui est enregistré comme *indisponible* apparaît grisé avec « indisponible » et ne se clique pas.
+- **« Ajouter une nouvelle personne »** dans l’appel crée la personne **et l’annonce directement**.
   Elle appartient **à cet événement seulement** (invitée) : elle n’apparaît ni dans
-  *Réglages → Personnel* ni dans d’autres événements. De même pour « Ajouter une
-  nouvelle personne » sur le lien d’arrivée et « Ajouter une personne » dans la fenêtre du conducteur. Qui fait partie de
+  *Réglages → Personnel* ni dans d’autres événements. De même pour « Ajouter une
+  nouvelle personne » sur le lien d’arrivée et « Ajouter une personne » dans la fenêtre du conducteur. Qui fait partie de
   l’effectif se saisit dans les réglages.
 
 > **L’entraide et la protection civile ne peuvent pas s’annoncer elles-mêmes.** L’arrivée
 > ne montre que l’effectif propre, et la visibilité vient des affectations. La marche à
-> suivre prévue est : les saisir dans l’appel (ou dans la barre latérale) via **« Ajouter
-> une nouvelle personne »**, puis les affecter à l’intervention. Ce n’est ni un défaut ni une
+> suivre prévue est : les saisir dans l’appel (ou dans la barre latérale) via **« Ajouter
+> une nouvelle personne »**, puis les affecter à l’intervention. Ce n’est ni un défaut ni une
 > fonction manquante – c’est le chemin de travail.
 
 **Rapport de reconnaissance par radio.** Dans le détail de l’intervention, onglet
@@ -502,37 +502,37 @@ pour une intervention où personne n’est jamais allé dehors. C’est le même
 sur le lien de reconnaissance : le groupe et le PC éditent le même rapport. Un rapport
 déjà remis par le groupe se complète directement ; il n’y a jamais de second rapport.
 Le chemin de saisie et l’expéditeur restent traçables : dans la chronologie de
-l’intervention et sur les impressions, avec « (Feld) » ou « (Funkmeldung) ». Les photos arrivées par WhatsApp ou autre se joignent sous « Photos », même après coup.
+l’intervention et sur les impressions, avec « (Feld) » ou « (Funkmeldung) ». Les photos arrivées par WhatsApp ou autre se joignent sous « Photos », même après coup.
 Il n’y a pas de bouton d’enregistrement : chaque réponse est enregistrée aussitôt, et
-« Synchronisé – hh:mm » s’affiche brièvement en haut à droite du bloc. Un
-nouveau rapport reste un brouillon jusqu’à ce que **« Intervention pertinente ? »** ait
+« Synchronisé – hh:mm » s’affiche brièvement en haut à droite du bloc. Un
+nouveau rapport reste un brouillon jusqu’à ce que **« Intervention pertinente ? »** ait
 une réponse (oui ou non) – il est alors transmis comme un rapport de l’équipe : cloche,
-reconnaissance faite, et si l’intervention est dans « Reconnaissance », elle passe à
-« Reconnaissance terminée ». Un changement
+reconnaissance faite, et si l’intervention est dans « Reconnaissance », elle passe à
+« Reconnaissance terminée ». Un changement
 de statut ne transmet rien.
 
-**« Reconnaissance sur place » par radio.** Si la reconnaissance annonce par radio qu’elle
-est sur place, tu règles « Reconnaissance sur place » dans le détail de l’intervention : en haut de
+**« Reconnaissance sur place » par radio.** Si la reconnaissance annonce par radio qu’elle
+est sur place, tu règles « Reconnaissance sur place » dans le détail de l’intervention : en haut de
 l’onglet *Reconnaissance*, ou dans la vue d’ensemble sous *Annonces radio*, où figure aussi
-« Récupération nécessaire ». « Arrivé » et « Intervention terminée » ne sont pas des
+« Récupération nécessaire ». « Arrivé » et « Intervention terminée » ne sont pas des
 commutateurs : ils arrivent comme annonces du terrain, et le statut se règle par les
 colonnes. Dans l’onglet *Reconnaissance*, l’heure est librement modifiable (une annonce notée cinq
-minutes plus tard appartient cinq minutes plus tôt). Désactiver « Reconnaissance sur
-place » l’efface (un message radio mal compris se corrige, il ne se complète pas).
+minutes plus tard appartient cinq minutes plus tôt). Désactiver « Reconnaissance sur
+place » l’efface (un message radio mal compris se corrige, il ne se complète pas).
 
-**« Par téléphone ».** Dans la fenêtre *Nouvelle intervention*, dans la ligne
+**« Par téléphone ».** Dans la fenêtre *Nouvelle intervention*, dans la ligne
 **Caractéristiques** tout en bas (après contact/annonceur et téléphone) – et corrigeable après coup
 dans le détail, dans la même ligne, parce que l’ordre réaliste
-est « d’abord taper, puis se rendre compte que c’était un appel ». L’intervention reçoit
+est « d’abord taper, puis se rendre compte que c’était un appel ». L’intervention reçoit
 le même [badge téléphone](#badge-téléphone-guichet) qu’une annonce arrivée par le
-lien d’alarme. « Par téléphone » est une affirmation, pas une preuve : cela signifie
+lien d’alarme. « Par téléphone » est une affirmation, pas une preuve : cela signifie
 seulement qu’une personne aux commandes l’a saisi ainsi. Pour la statistique, ce n’est
 pas un justificatif de provenance.
 
 **Comment on voit par quel chemin c’est passé.** Les documents imprimés et exportés
 (feuille de situation, PDF du rapport d’événement, export des interventions, instantané
-thermique du tableau ; tous imprimés en allemand) écrivent **« (Feld) »** à côté d’une
-saisie faite depuis le terrain et **« (Funkmeldung) »** à côté d’une saisie faite au PC. Un rapport remis par
+thermique du tableau ; tous imprimés en allemand) écrivent **« (Feld) »** à côté d’une
+saisie faite depuis le terrain et **« (Funkmeldung) »** à côté d’une saisie faite au PC. Un rapport remis par
 le groupe puis complété par le PC affiche les deux lignes. Dans le cas normal – quelqu’un
 s’annonce lui-même – rien n’est écrit, délibérément.
 
@@ -542,14 +542,14 @@ s’annonce lui-même – rien n’est écrit, délibérément.
   quelle personne, et cette saisie ne porte aucun nom. Seule une saisie au tableau est
   attribuée à une personne.
 - Un lien est arrivé chez les mauvaises personnes : barre du bas → *Liens & QR* → la
-  **flèche circulaire** de la ligne (Arrivée, Saisir une alarme, Écran mural) → « Recréer ».
+  **flèche circulaire** de la ligne (Arrivée, Saisir une alarme, Écran mural) → « Recréer ».
   Le nouveau lien et son code QR sont tout de suite dans la ligne ; l’ancien n’est plus valable.
-  L’accès Terrain se remplace par « Nouveau » à côté du code terrain.
-- Le tableau connaît **trois** états, l’arrivée sur le téléphone **deux** : « Présent »
-  et « Absent ». Un toucher sur une personne présente l’y annonce partante ; elle apparaît
-  ensuite comme « Absent », pas comme « parti », et revient d’un seul geste. Seul le tableau distingue « parti » de
-  « jamais venu ».
-- « Reconnaissance sur place » est une annonce radio : en haut de l’onglet
+  L’accès Terrain se remplace par « Nouveau » à côté du code terrain.
+- Le tableau connaît **trois** états, l’arrivée sur le téléphone **deux** : « Présent »
+  et « Absent ». Un toucher sur une personne présente l’y annonce partante ; elle apparaît
+  ensuite comme « Absent », pas comme « parti », et revient d’un seul geste. Seul le tableau distingue « parti » de
+  « jamais venu ».
+- « Reconnaissance sur place » est une annonce radio : en haut de l’onglet
   *Reconnaissance*, sous *Annonces radio* et dans le menu contextuel de la carte, on
   règle toujours la même information.
 
@@ -557,29 +557,29 @@ s’annonce lui-même – rien n’est écrit, délibérément.
 
 Ce qu’une équipe envoie sur `/feld` – une puce, une phrase tapée, une récupération – est une
 tâche, pas seulement une notification : **ouvert → en cours** (facultatif) **→ réglé**,
-avec qui et quand. « Matériel nécessaire » et « Renfort nécessaire » arrivent structurés
-(engin tiré de l’inventaire, nombre, note), donc « Matériel : Tauchpumpe Gr. ×2 » au lieu
+avec qui et quand. « Matériel nécessaire » et « Renfort nécessaire » arrivent structurés
+(engin tiré de l’inventaire, nombre, note), donc « Matériel : Tauchpumpe Gr. ×2 » au lieu
 d’une phrase.
 
 - **Où :** comme ligne courte sur la carte d’intervention, dans le détail de
-  l’intervention sous l’onglet **Terrain** et tout en haut sous « Annonces » (`B`, la
-  cloche), dans **« Du terrain – ouvert »**.
-- **En cours · Réglé · Rouvrir.** L’équipe voit l’état sur son téléphone (« PC : en
-  cours », « réglé · 14:32 · nom »). **Réglé** note l’heure et le nom de la personne qui
+  l’intervention sous l’onglet **Terrain** et tout en haut sous « Annonces » (`B`, la
+  cloche), dans **« Du terrain – ouvert »**.
+- **En cours · Réglé · Rouvrir.** L’équipe voit l’état sur son téléphone (« PC : en
+  cours », « réglé · 14:32 · nom »). **Réglé** note l’heure et le nom de la personne qui
   traite, retire la demande de la carte et de la barre latérale et ferme son annonce
-  dans la cloche. Dans l’onglet **Terrain**, elle reste en retrait, avec « Rouvrir ».
-- **Fermer une annonce dans la cloche ne règle rien :** la demande est alors « vue » (l’équipe lit
-  « Vu par le PC ») et reste ouverte. **Vu**, directement sur la demande, fait la même
-  chose. « Tout fermer » laisse les demandes en place ; la cloche compte celles qui sont
+  dans la cloche. Dans l’onglet **Terrain**, elle reste en retrait, avec « Rouvrir ».
+- **Fermer une annonce dans la cloche ne règle rien :** la demande est alors « vue » (l’équipe lit
+  « Vu par le PC ») et reste ouverte. **Vu**, directement sur la demande, fait la même
+  chose. « Tout fermer » laisse les demandes en place ; la cloche compte celles qui sont
   ouvertes.
 - **Attribuer du matériel / Attribuer de l’effectif** ouvre la fenêtre d’attribution
-  habituelle pour cette intervention et passe la demande à « en cours ». Pour le
+  habituelle pour cette intervention et passe la demande à « en cours ». Pour le
   matériel, la recherche est déjà limitée à l’engin demandé ; rien n’est encore
   sélectionné.
-- **Récupération :** *Réglé* ici et « Récupération organisée » sur le bandeau de récupération
+- **Récupération :** *Réglé* ici et « Récupération organisée » sur le bandeau de récupération
   sont la même action.
-- Si deux opérateurs touchent la même demande en même temps, le second reçoit « modifiée
-  entre-temps » au lieu d’écraser le premier. Quand l’intervention est clôturée, ses
+- Si deux opérateurs touchent la même demande en même temps, le second reçoit « modifiée
+  entre-temps » au lieu d’écraser le premier. Quand l’intervention est clôturée, ses
   messages ouverts se ferment ; matériel, renfort et récupération restent ouverts jusqu’à ce
   que quelqu’un les règle.
 
@@ -595,29 +595,29 @@ d’une phrase.
 
 Supprimer ne demande pas de confirmation : `Delete` sur la carte sélectionnée ou la corbeille
 dans le détail de l’intervention retire l’intervention du tableau tout de suite et libère ce
-qui lui était attribué. Le message en bas à droite (« Intervention supprimée ») dit combien de
-personnes et quels véhicules ont été libérés, et rétablit l’intervention avec **« Annuler »**.
+qui lui était attribué. Le message en bas à droite (« Intervention supprimée ») dit combien de
+personnes et quels véhicules ont été libérés, et rétablit l’intervention avec **« Annuler »**.
 
-Une fois le message parti, on passe par le **journal** (`J`) : sous la ligne « Intervention
-supprimée » se trouve le bouton **« Restaurer l’intervention »** – aussi après un rechargement
-et sur un autre appareil. Le filtre « Statut » raccourcit la recherche. Le bouton est visible
+Une fois le message parti, on passe par le **journal** (`J`) : sous la ligne « Intervention
+supprimée » se trouve le bouton **« Restaurer l’intervention »** – aussi après un rechargement
+et sur un autre appareil. Le filtre « Statut » raccourcit la recherche. Le bouton est visible
 pour les éditeurs et les admins.
 
 - L’intervention revient avec ses attributions, dans la colonne où elle se trouvait. Si elle
   était une étape d’une mission, elle se place ensuite à la fin de la mission. Le journal note
-  les deux : « Intervention supprimée » et « Intervention restaurée ».
-- Si l’une de ses ressources fait obstacle, rien ne revient. Le message « Non restauré » la
-  nomme : « … est indisponible. L’attribution actuelle est conservée. » Lever l’obstacle,
+  les deux : « Intervention supprimée » et « Intervention restaurée ».
+- Si l’une de ses ressources fait obstacle, rien ne revient. Le message « Non restauré » la
+  nomme : « … est indisponible. L’attribution actuelle est conservée. » Lever l’obstacle,
   puis appuyer encore une fois sur le bouton :
   - La ressource a depuis été attribuée ailleurs à nouveau (le matériel consommable ne compte
     pas) : retirer cette nouvelle attribution là-bas.
   - La personne est annoncée partante : l’annoncer de nouveau présente dans l’appel.
-  - La personne est marquée « Indisponible » : Réglages → Personnel → Modifier, mettre
-    « Disponibilité » sur « Disponible ».
-  - Le véhicule ou l’appareil est « Pas prêt à l’engagement » : Réglages → Véhicules ou
-    Matériel, décocher la case « Pas prêt à l’engagement ».
-  - Le véhicule ou l’appareil est archivé : au même endroit, « Afficher les archivés », puis
-    « Restaurer ».
+  - La personne est marquée « Indisponible » : Réglages → Personnel → Modifier, mettre
+    « Disponibilité » sur « Disponible ».
+  - Le véhicule ou l’appareil est « Pas prêt à l’engagement » : Réglages → Véhicules ou
+    Matériel, décocher la case « Pas prêt à l’engagement ».
+  - Le véhicule ou l’appareil est archivé : au même endroit, « Afficher les archivés », puis
+    « Restaurer ».
 - Une intervention **fusionnée** n’a pas ce bouton. Elle revient avec **Séparer** dans la
   chronologie de l’intervention qui reste – quand c’est possible, voir
   [Une nouvelle intervention arrive](#une-nouvelle-intervention-arrive).
@@ -643,7 +643,7 @@ Une intervention traverse 7 colonnes : **Reçu** → **Reconnaissance** → **Re
 - **Retour** – Les travaux sur le lieu du sinistre sont achevés. L’effectif et les véhicules sont sur le chemin du retour ou pas encore tous rentrés. Du matériel peut encore rester sur place.
 - **Clôturé** – L’intervention est entièrement réglée. L’effectif et les véhicules sont de nouveau disponibles. Pour le matériel, il est établi ce qui est revenu au magasin, a été consommé ou est resté sur place. Le rapport est arrivé, ou son absence a été vérifiée sciemment.
 
-Il n’existe pas d’« archive » pour une intervention isolée – c’est l’**événement** entier qui s’archive (`G E`).
+Il n’existe pas d’« archive » pour une intervention isolée – c’est l’**événement** entier qui s’archive (`G E`).
 
 **Déplacer :** faire glisser la carte dans une nouvelle colonne, ou utiliser les touches `>` / `<`.
 
@@ -651,9 +651,9 @@ Il n’existe pas d’« archive » pour une intervention isolée – c’est l�
 
 **Sauter des colonnes :** autorisé. Toutes les interventions n’ont pas besoin d’une reconnaissance.
 
-**« Le statut vient d’être modifié » – deux tableaux en même temps :** si quelqu’un d’autre a déplacé la carte juste avant que ton déplacement n’arrive, rien ne change. La carte revient là où le serveur l’a, et un petit dialogue dit qui l’a mise où et quand (« Maintenant » face à « Tu voulais »). Le bouton mis en avant (ou `Esc`) la laisse ainsi. « … quand même » exécute malgré tout ton déplacement et dit d’abord ce qu’il fait – par exemple qu’une intervention clôturée est rouverte et l’effectif libéré réattribué. La chronologie de l’intervention garde les deux étapes ; la tienne porte la marque « était déjà clôturé (à l’instant) ».
+**« Le statut vient d’être modifié » – deux tableaux en même temps :** si quelqu’un d’autre a déplacé la carte juste avant que ton déplacement n’arrive, rien ne change. La carte revient là où le serveur l’a, et un petit dialogue dit qui l’a mise où et quand (« Maintenant » face à « Tu voulais »). Le bouton mis en avant (ou `Esc`) la laisse ainsi. « … quand même » exécute malgré tout ton déplacement et dit d’abord ce qu’il fait – par exemple qu’une intervention clôturée est rouverte et l’effectif libéré réattribué. La chronologie de l’intervention garde les deux étapes ; la tienne porte la marque « était déjà clôturé (à l’instant) ».
 
-**Annonce du terrain « intervention terminée » :** l’indication sur la carte ou dans le détail déplace l’intervention d’un clic vers **Retour** – et s’arrête là. Elle ne lance **pas** la clôture (relevé du matériel, questions en retour) : le groupe est justement en train de rentrer, et c’est exactement cette colonne. La clôture vient après, comme d’habitude. Si le groupe a besoin d’être ramené, il annonce une **récupération** – qui apparaît comme bandeau propre dans le détail de l’intervention, juste à côté de l’annonce du terrain.
+**Annonce du terrain « intervention terminée » :** l’indication sur la carte ou dans le détail déplace l’intervention d’un clic vers **Retour** – et s’arrête là. Elle ne lance **pas** la clôture (relevé du matériel, questions en retour) : le groupe est justement en train de rentrer, et c’est exactement cette colonne. La clôture vient après, comme d’habitude. Si le groupe a besoin d’être ramené, il annonce une **récupération** – qui apparaît comme bandeau propre dans le détail de l’intervention, juste à côté de l’annonce du terrain.
 
 ---
 
@@ -667,7 +667,7 @@ Ouvrir avec la touche `A` ou via la barre **Missions** en bas de l’écran.
 
 1. **Nouvelle mission** dans la barre des missions (choisir un nom et une couleur – la couleur identifie la mission sur le tableau et sur la carte).
 2. **Ajouter des étapes (interventions)** – trois chemins :
-   - **Sélection d’interventions** (« Ajouter une étape ») : choisir des interventions existantes. La fenêtre s’ouvre sur la **Carte** – un clic sur un marqueur sélectionne l’intervention ; **Liste** les montre à cocher, avec en plus les interventions sans coordonnées, absentes de la carte. Si la mission a déjà une étape avec des coordonnées, la liste porte « Les plus proches d’abord · à vol d’oiseau depuis … » : d’abord les interventions les plus proches de la dernière de ces étapes, chacune avec sa distance (« ≈ 400 m ») ; puis les interventions sans coordonnées ; enfin, cochées, les étapes que la mission a déjà – ces deux groupes sans distance.
+   - **Sélection d’interventions** (« Ajouter une étape ») : choisir des interventions existantes. La fenêtre s’ouvre sur la **Carte** – un clic sur un marqueur sélectionne l’intervention ; **Liste** les montre à cocher, avec en plus les interventions sans coordonnées, absentes de la carte. Si la mission a déjà une étape avec des coordonnées, la liste porte « Les plus proches d’abord · à vol d’oiseau depuis … » : d’abord les interventions les plus proches de la dernière de ces étapes, chacune avec sa distance (« ≈ 400 m ») ; puis les interventions sans coordonnées ; enfin, cochées, les étapes que la mission a déjà – ces deux groupes sans distance.
    - **Carte** (`/map` → éditeur de mission) : cliquer sur un marqueur d’intervention ou sur un endroit libre.
    - **Glisser-déposer** : faire glisser une carte d’intervention directement sur la mission.
 
@@ -675,7 +675,7 @@ Une intervention qui appartient déjà à une autre mission est **déplacée** l
 
 ### Missions standard
 
-Les missions qui reviennent à chaque situation n’ont pas à être ressaisies à chaque fois. Sous **Réglages → Missions standard**, tu crées des modèles – nom, couleur, une note fixe et les véhicules/matériels que la mission emporte habituellement. Exemples typiques : « Bois de tempête », « Barrage », « Réserve TLF ».
+Les missions qui reviennent à chaque situation n’ont pas à être ressaisies à chaque fois. Sous **Réglages → Missions standard**, tu crées des modèles – nom, couleur, une note fixe et les véhicules/matériels que la mission emporte habituellement. Exemples typiques : « Bois de tempête », « Barrage », « Réserve TLF ».
 
 L’interrupteur de chaque modèle décide de la suite :
 
@@ -693,13 +693,13 @@ Le modèle de base : **une mission comprend plusieurs étapes que le même group
 Il en découle :
 
 - Une mission **possède ses ressources elle-même** : véhicule, personnel et matériel sont attribués **à la mission** et valent **pour toutes les étapes en commun** – le groupe les parcourt bien l’une après l’autre. Les étapes individuelles ne portent **aucune ressource propre** ; seule la reconnaissance appartient à l’étape. Le matériel d’une mission compte partout comme **engagé** – dans la barre du matériel, son compteur et sur l’écran de statut –, comme le personnel.
-- Une intervention est **entièrement dans la mission ou pas du tout** – il n’y a pas de « à moitié dedans ». Des ressources supplémentaires pour une seule étape (à moitié dans la mission) ne sont **pas** prises en charge. Si une place sinistrée a besoin de son propre groupe avec ses propres ressources, elle reste une intervention autonome ou entre dans sa propre mission.
+- Une intervention est **entièrement dans la mission ou pas du tout** – il n’y a pas de « à moitié dedans ». Des ressources supplémentaires pour une seule étape (à moitié dans la mission) ne sont **pas** prises en charge. Si une place sinistrée a besoin de son propre groupe avec ses propres ressources, elle reste une intervention autonome ou entre dans sa propre mission.
 - Quand la **dernière étape ouverte est clôturée**, les **véhicules et le personnel** de la mission sont libérés automatiquement. Le **matériel reste attribué** jusqu’à ce qu’on le reprenne. Rouvrir l’étape les réattribue.
 
 ### Planifier et optimiser la mission
 
 - **Éditeur de mission** (dans la barre des missions) : grande carte avec les étapes numérotées et la ligne de mission, à côté de la liste ordonnée des étapes. Réordonner les étapes par glisser-déposer ou par le **⋮** de l’étape (**Monter**, **Descendre**, **Placer au début** – de même dans la barre des missions). Le **statut d’une étape** est écrit en toutes lettres sur un bouton ; un clic ouvre le choix de tous les statuts et ne change rien de lui-même. Enfin, ajouter de nouvelles étapes par un clic sur la carte.
-- **Éditeur de mission** sur `/map` : la même planification sur la grande carte plein écran. Le panneau de droite présente l’ordre sous forme de **frise** : en haut le départ avec sa provenance (« Départ · Caserne » – l’emplacement défini dans les réglages ou, s’il n’y en a pas, « position de secours » ; après une optimisation, le départ réellement utilisé, p. ex. le GPS du véhicule avec l’heure du dernier signal), en dessous les étapes avec **les mêmes numéros que leurs repères sur la carte**, et pour finir « Ajouter une étape ». Les adresses longues passent à la ligne au lieu d’être coupées.
+- **Éditeur de mission** sur `/map` : la même planification sur la grande carte plein écran. Le panneau de droite présente l’ordre sous forme de **frise** : en haut le départ avec sa provenance (« Départ · Caserne » – l’emplacement défini dans les réglages ou, s’il n’y en a pas, « position de secours » ; après une optimisation, le départ réellement utilisé, p. ex. le GPS du véhicule avec l’heure du dernier signal), en dessous les étapes avec **les mêmes numéros que leurs repères sur la carte**, et pour finir « Ajouter une étape ». Les adresses longues passent à la ligne au lieu d’être coupées.
 - **Largeur du panneau :** les barres latérales s’élargissent ou se rétrécissent en tirant sur leur bord – celle de l’éditeur de mission aussi. Un double-clic sur le bord rétablit la largeur par défaut ; la largeur est mémorisée par appareil.
 - **Optimiser l’ordre** : propose, par heuristique du plus proche voisin et **à vol d’oiseau**, un ordre court à partir d’un point de départ (**caserne**, **GPS du véhicule** ou **première étape**) – le menu indique d’abord, pour chaque point de départ, d’où il vient et de quand il date. La proposition s’applique aussitôt ; **Annuler** dans le message rétablit l’ancien ordre tant que personne n’a modifié la mission entre-temps. Il faut au moins deux étapes avec coordonnées. Une aide à la planification, pas un itinéraire routier.
 
@@ -707,19 +707,19 @@ Il en découle :
 
 Une mission est **attribuée une fois, pas à nouveau à chaque étape**. L’application reconnaît elle-même le cas de figure – il n’y a pas de bouton supplémentaire, la fenêtre d’engagement reste le déclencheur, seul le texte diffère :
 
-- **La première étape qui passe sur « Engagé » constitue l’attribution de la mission.** Le message nomme la mission entière : effectif, véhicules et matériel d’abord, puis la liste numérotée de toutes les étapes.
-- **Chaque étape suivante est une continuation** et n’est annoncée que brièvement : « Mission ‹ Bois de tempête Oberwil ›, suite à l’étape 3 : Mühlemattstrasse 12. » L’effectif n’est pas relu une seconde fois.
+- **La première étape qui passe sur « Engagé » constitue l’attribution de la mission.** Le message nomme la mission entière : effectif, véhicules et matériel d’abord, puis la liste numérotée de toutes les étapes.
+- **Chaque étape suivante est une continuation** et n’est annoncée que brièvement : « Mission ‹ Bois de tempête Oberwil ›, suite à l’étape 3 : Mühlemattstrasse 12. » L’effectif n’est pas relu une seconde fois.
 - **Si la mission reçoit entre-temps de l’effectif, un véhicule ou du matériel**, le message complet est repris – celui qui vient d’arriver n’a jamais entendu la mission.
 
-**Les étapes faites disparaissent de la liste mais conservent leur numéro.** Une fois l’étape 1 traitée, on dit « 2 étapes : 2. …, 3. … ». Ainsi « étape 3 » désigne la même adresse pendant toute la durée de vie de la mission.
+**Les étapes faites disparaissent de la liste mais conservent leur numéro.** Une fois l’étape 1 traitée, on dit « 2 étapes : 2. …, 3. … ». Ainsi « étape 3 » désigne la même adresse pendant toute la durée de vie de la mission.
 
 **Les particularités** (dangers issus de la reconnaissance, entraide) figurent regroupées à la fin, chacune avec son adresse – et non éparpillées entre les étapes.
 
-**Répéter le message :** le trafic radio se perd. Dans la barre des missions, chaque mission dispose du bouton **Répéter le message** (dans la mission dépliée, à côté de « Éditeur de mission », ainsi que dans le menu ⋮ et par clic droit). Il affiche à nouveau le dernier message diffusé, mot pour mot – sans devoir rouvrir une fenêtre d’étape et sans le recompter.
+**Répéter le message :** le trafic radio se perd. Dans la barre des missions, chaque mission dispose du bouton **Répéter le message** (dans la mission dépliée, à côté de « Éditeur de mission », ainsi que dans le menu ⋮ et par clic droit). Il affiche à nouveau le dernier message diffusé, mot pour mot – sans devoir rouvrir une fenêtre d’étape et sans le recompter.
 
 ### Afficher sur la carte
 
-Le commutateur **« Missions »** du menu « Vue » sur `/map` dessine toutes les missions en lignes colorées avec des étapes numérotées. La coloration des marqueurs bascule automatiquement sur **Colorer par : mission**, de sorte que chaque intervention porte la couleur de sa mission (les interventions sans mission = « Aucune mission »).
+Le commutateur **« Missions »** du menu « Vue » sur `/map` dessine toutes les missions en lignes colorées avec des étapes numérotées. La coloration des marqueurs bascule automatiquement sur **Colorer par : mission**, de sorte que chaque intervention porte la couleur de sa mission (les interventions sans mission = « Aucune mission »).
 
 ---
 
@@ -727,7 +727,7 @@ Le commutateur **« Missions »** du menu « Vue » sur `/map` dessine toutes le
 
 **Glisser-déposer :** faire glisser une personne ou du matériel depuis la barre latérale sur une carte d’intervention.
 
-**Véhicules :** sélectionner l’intervention, puis la touche du véhicule (`1-9`). Le chiffre est son « Ordre (raccourci clavier) » sous Réglages → Véhicules ; un véhicule d’ordre 10 ou plus n’a pas de touche.
+**Véhicules :** sélectionner l’intervention, puis la touche du véhicule (`1-9`). Le chiffre est son « Ordre (raccourci clavier) » sous Réglages → Véhicules ; un véhicule d’ordre 10 ou plus n’a pas de touche.
 
 **Par fenêtre :** cliquer sur le bouton [+] à côté d’une catégorie de ressources, puis choisir la ressource.
 
@@ -737,11 +737,11 @@ Les points montrent si une ressource est libre :
 - **Anneau vide :** engagé – sur une intervention, une mission, en reconnaissance ou dans une fonction
 - **Point gris pâle :** indisponible
 
-L’**orange** signifie priorité moyenne. Le **jaune** n’est pas un état : il veut dire « regarde » – en attente, ouverte trop longtemps, attribuée deux fois.
+L’**orange** signifie priorité moyenne. Le **jaune** n’est pas un état : il veut dire « regarde » – en attente, ouverte trop longtemps, attribuée deux fois.
 
-**Annuler après une libération.** Quand une personne, un véhicule, du matériel, une étape de mission ou une ressource de mission est libéré, « … libéré · Annuler » apparaît. Annuler la réattribue par le chemin normal (avec les mêmes questions) ; si quelqu’un l’a placée ailleurs entre-temps, elle y reste, et le message dit où.
+**Annuler après une libération.** Quand une personne, un véhicule, du matériel, une étape de mission ou une ressource de mission est libéré, « … libéré · Annuler » apparaît. Annuler la réattribue par le chemin normal (avec les mêmes questions) ; si quelqu’un l’a placée ailleurs entre-temps, elle y reste, et le message dit où.
 
-**Sur un écran tactile**, un toucher sur une puce de personne ouvre un petit menu : « Ouvrir les détails », là où cela s’applique « Marquer comme chef d’intervention », et, à l’écart, le « Libérer de l’intervention » rouge. À la souris, rien ne change pour les personnes. Un toucher sur une puce de véhicule ouvre un menu avec « Ouvrir les détails », « Changer de conducteur … », « Le véhicule reste sur place » et « Libérer le véhicule » ; à la souris, par clic droit sur la puce.
+**Sur un écran tactile**, un toucher sur une puce de personne ouvre un petit menu : « Ouvrir les détails », là où cela s’applique « Marquer comme chef d’intervention », et, à l’écart, le « Libérer de l’intervention » rouge. À la souris, rien ne change pour les personnes. Un toucher sur une puce de véhicule ouvre un menu avec « Ouvrir les détails », « Changer de conducteur … », « Le véhicule reste sur place » et « Libérer le véhicule » ; à la souris, par clic droit sur la puce.
 
 ### Rôles spéciaux (clic ou clic droit sur une personne)
 
@@ -753,9 +753,9 @@ L’**orange** signifie priorité moyenne. Le **jaune** n’est pas un état : i
 
 Un nouveau clic droit retire l’attribution.
 
-**Un clic sur une personne dans la liste du personnel** ouvre une liste à cocher : en haut, coché, ce que la personne occupe (interventions, missions, fonctions), en dessous le reste. Cocher = attribuer, décocher = terminer (avec confirmation) ou libérer de l’intervention. Le retrait d’une attribution à une intervention se reprend par « Annuler ». Un clic sur une intervention l’ouvre, « Conducteur › » choisit le véhicule. Cela vaut aussi quand la personne n’est que sur une intervention. En bas, tu vois depuis quand la personne est présente, à côté **« Annoncer partant »**, et en dessous les heures prévues « dès » et « jusqu’à ». Si elle a encore des attributions (fonctions comprises), « Annoncer partant » demande confirmation ; l’attribution reste. Le clic droit sur une personne ouvre les fonctions (conducteur, reconnaissance, caserne …).
+**Un clic sur une personne dans la liste du personnel** ouvre une liste à cocher : en haut, coché, ce que la personne occupe (interventions, missions, fonctions), en dessous le reste. Cocher = attribuer, décocher = terminer (avec confirmation) ou libérer de l’intervention. Le retrait d’une attribution à une intervention se reprend par « Annuler ». Un clic sur une intervention l’ouvre, « Conducteur › » choisit le véhicule. Cela vaut aussi quand la personne n’est que sur une intervention. En bas, tu vois depuis quand la personne est présente, à côté **« Annoncer partant »**, et en dessous les heures prévues « dès » et « jusqu’à ». Si elle a encore des attributions (fonctions comprises), « Annoncer partant » demande confirmation ; l’attribution reste. Le clic droit sur une personne ouvre les fonctions (conducteur, reconnaissance, caserne …).
 
-**Conducteur : rentre-t-il ou reste-t-il sur place ?** Pour chaque véhicule attribué, un clic sur le badge du conducteur permet de basculer entre **rentre à la caserne** et **reste sur place** après la livraison. Le réglage par défaut est « rentre à la caserne » – dans ces interventions, nos véhicules ne doivent que faire la navette plutôt que de rester immobilisés sur le lieu d’intervention. Le badge est une indication, pas un automatisme : il figure ainsi dans le message radio, sur la fiche d’intervention et dans le message WhatsApp et Divera, et à la fin KP Rück demande confirmation si aucun véhicule ne reste sur place (« Aucun véhicule sur place »). Le véhicule se libère à la main.
+**Conducteur : rentre-t-il ou reste-t-il sur place ?** Pour chaque véhicule attribué, un clic sur le badge du conducteur permet de basculer entre **rentre à la caserne** et **reste sur place** après la livraison. Le réglage par défaut est « rentre à la caserne » – dans ces interventions, nos véhicules ne doivent que faire la navette plutôt que de rester immobilisés sur le lieu d’intervention. Le badge est une indication, pas un automatisme : il figure ainsi dans le message radio, sur la fiche d’intervention et dans le message WhatsApp et Divera, et à la fin KP Rück demande confirmation si aucun véhicule ne reste sur place (« Aucun véhicule sur place »). Le véhicule se libère à la main.
 
 ### Questions de sécurité – le filet
 
@@ -763,13 +763,13 @@ Pour qu’aucune étape ne soit oubliée dans les moments agités, le système a
 
 | Situation | Question |
 |-----------|---------|
-| **Attribuer un véhicule sans conducteur** | Le choix du conducteur apparaît directement à l’attribution – aussi pour une mission. Toucher une personne la coche, « Valider » en fait le conducteur ; le conducteur actuel porte « actuel », et le décocher propose « Sans conducteur ». « Annuler » laisse sciemment le véhicule sans conducteur ; la mission affiche alors « Pas de conducteur · Choisir un conducteur », et le texte d’engagement, le texte WhatsApp et l’impression A4 indiquent « sans conducteur ». |
-| **Déjà en intervention** (double affectation) | Une personne, un véhicule ou un appareil n’existe qu’une fois – lors d’une nouvelle attribution, choisir une carte à la main : **Déplacer maintenant** (`D`, le retirer de l’autre carte) ou **Planifier ensuite** (`P`, il reste où il est ; la nouvelle carte le montre en pointillés sous « Ensuite », et dès qu’il est libre, « Attribuer » y apparaît). Entrée et Échap ne changent rien. |
-| **Vers la colonne Reconnaissance sans personne de reconnaissance** | Si une intervention est déplacée vers « Reconnaissance » sans qu’une personne de reconnaissance soit attribuée, le choix « Attribuer la reconnaissance » s’ouvre aussitôt : choisir une personne et **Attribuer** – la carte reste en « Reconnaissance », la personne reçoit le formulaire. La ligne en pointillés « Déplacer sans personne de reconnaissance » laisse la carte sans attribution ; « Annuler » ou `Échap` la remet en place. |
-| **Vers « Reconnaissance terminée » sans rapport** | La carte attend et le formulaire « Rapport de reconnaissance · … » s’ouvre ; chaque champ est enregistré aussitôt. Le rapport est transmis avec la réponse à « Intervention pertinente ? » – c’est seulement ensuite que **Terminer la reconnaissance** déplace la carte en « Reconnaissance terminée ». Tant que la question est ouverte, « Terminer sans rapport » la déplace sans rapport ; ce qui a été saisi reste un brouillon. « Annuler » ou `Échap` laisse la carte où elle était. |
-| **Engager sans ressources** | S’il manque du **personnel, des véhicules ou des moyens** lors du passage à « Engagé » (les véhicules ne comptent pas en mode « à pied »), la question « Il manque des ressources » apparaît – s’il n’en manque qu’une sorte, elle s’appelle « Il manque l’effectif », « Il manque un véhicule » ou « Il manque du matériel ». Chaque ligne nomme ce qui est déjà là : l’équipe avec le CI en premier, chaque véhicule avec son conducteur et « reste sur place » ou « rentre à la caserne » à basculer, le matériel par son nom ; « Ajouter » ouvre l’attribution. Après l’attribution, la question revient ; s’il ne manque plus rien, elle s’appelle « Tout est prêt », et **Engager** mène à la fenêtre radio/alarme. Sans véhicule, la ligne propose **Attribuer** et **À pied** : « À pied » marque l’intervention « à pied », ce qui compte comme réponse. S’il ne manque plus que du matériel, **Engager** continue sans question. S’il manque de l’effectif ou un véhicule, le premier clic sur **Engager** demande confirmation : la ligne passe au jaune (« Aucun effectif – vraiment partir ainsi ? » ou « Aucun véhicule – vraiment partir ainsi ? »), et le bouton dit ce qu’il va faire – « Engager sans effectif », « Engager sans véhicule » ou « Engager sans effectif ni véhicule ». Seul le deuxième clic (ou `Entrée`) engage sous-doté. **Retour** ou `Échap` annule la question. |
-| **Ajouter une intervention clôturée comme étape** | Si une intervention déjà clôturée est rattachée à une mission – par la sélection d’étapes, « Répartir sur une mission » ou glisser-déposer –, le système demande confirmation. C’est **autorisé** (reprise, deuxième visite à la même adresse), mais cela ne doit pas passer inaperçu. |
-| **Clôturer avec du matériel attribué** | Si une intervention est clôturée alors que du matériel est encore attribué, le système demande « Matériel sur place ou à la caserne ? » : pour chaque pièce, **Caserne** (libérer) ou **Sur place** (la laisser attribuée, parce qu’elle y reste). « Confirmer » n’est possible que quand chaque pièce a une réponse. |
+| **Attribuer un véhicule sans conducteur** | Le choix du conducteur apparaît directement à l’attribution – aussi pour une mission. Toucher une personne la coche, « Valider » en fait le conducteur ; le conducteur actuel porte « actuel », et le décocher propose « Sans conducteur ». « Annuler » laisse sciemment le véhicule sans conducteur ; la mission affiche alors « Pas de conducteur · Choisir un conducteur », et le texte d’engagement, le texte WhatsApp et l’impression A4 indiquent « sans conducteur ». |
+| **Déjà en intervention** (double affectation) | Une personne, un véhicule ou un appareil n’existe qu’une fois – lors d’une nouvelle attribution, choisir une carte à la main : **Déplacer maintenant** (`D`, le retirer de l’autre carte) ou **Planifier ensuite** (`P`, il reste où il est ; la nouvelle carte le montre en pointillés sous « Ensuite », et dès qu’il est libre, « Attribuer » y apparaît). Entrée et Échap ne changent rien. |
+| **Vers la colonne Reconnaissance sans personne de reconnaissance** | Si une intervention est déplacée vers « Reconnaissance » sans qu’une personne de reconnaissance soit attribuée, le choix « Attribuer la reconnaissance » s’ouvre aussitôt : choisir une personne et **Attribuer** – la carte reste en « Reconnaissance », la personne reçoit le formulaire. La ligne en pointillés « Déplacer sans personne de reconnaissance » laisse la carte sans attribution ; « Annuler » ou `Échap` la remet en place. |
+| **Vers « Reconnaissance terminée » sans rapport** | La carte attend et le formulaire « Rapport de reconnaissance · … » s’ouvre ; chaque champ est enregistré aussitôt. Le rapport est transmis avec la réponse à « Intervention pertinente ? » – c’est seulement ensuite que **Terminer la reconnaissance** déplace la carte en « Reconnaissance terminée ». Tant que la question est ouverte, « Terminer sans rapport » la déplace sans rapport ; ce qui a été saisi reste un brouillon. « Annuler » ou `Échap` laisse la carte où elle était. |
+| **Engager sans ressources** | S’il manque du **personnel, des véhicules ou des moyens** lors du passage à « Engagé » (les véhicules ne comptent pas en mode « à pied »), la question « Il manque des ressources » apparaît – s’il n’en manque qu’une sorte, elle s’appelle « Il manque l’effectif », « Il manque un véhicule » ou « Il manque du matériel ». Chaque ligne nomme ce qui est déjà là : l’équipe avec le CI en premier, chaque véhicule avec son conducteur et « reste sur place » ou « rentre à la caserne » à basculer, le matériel par son nom ; « Ajouter » ouvre l’attribution. Après l’attribution, la question revient ; s’il ne manque plus rien, elle s’appelle « Tout est prêt », et **Engager** mène à la fenêtre radio/alarme. Sans véhicule, la ligne propose **Attribuer** et **À pied** : « À pied » marque l’intervention « à pied », ce qui compte comme réponse. S’il ne manque plus que du matériel, **Engager** continue sans question. S’il manque de l’effectif ou un véhicule, le premier clic sur **Engager** demande confirmation : la ligne passe au jaune (« Aucun effectif – vraiment partir ainsi ? » ou « Aucun véhicule – vraiment partir ainsi ? »), et le bouton dit ce qu’il va faire – « Engager sans effectif », « Engager sans véhicule » ou « Engager sans effectif ni véhicule ». Seul le deuxième clic (ou `Entrée`) engage sous-doté. **Retour** ou `Échap` annule la question. |
+| **Ajouter une intervention clôturée comme étape** | Si une intervention déjà clôturée est rattachée à une mission – par la sélection d’étapes, « Répartir sur une mission » ou glisser-déposer –, le système demande confirmation. C’est **autorisé** (reprise, deuxième visite à la même adresse), mais cela ne doit pas passer inaperçu. |
+| **Clôturer avec du matériel attribué** | Si une intervention est clôturée alors que du matériel est encore attribué, le système demande « Matériel sur place ou à la caserne ? » : pour chaque pièce, **Caserne** (libérer) ou **Sur place** (la laisser attribuée, parce qu’elle y reste). « Confirmer » n’est possible que quand chaque pièce a une réponse. |
 
 Le personnel et les véhicules sont libérés automatiquement à la clôture ; seul le matériel fait l’objet d’une question, parce qu’il peut sciemment rester sur place.
 
@@ -779,12 +779,12 @@ Le personnel et les véhicules sont libérés automatiquement à la clôture ; s
 
 Appuie sur `Cmd/Ctrl+K` pour la palette de commandes – elle liste toutes les commandes
 avec leur raccourci et est également accessible depuis le menu utilisateur
-(« Commandes et raccourcis »). Les raccourcis sont inactifs tant qu’un champ de
+(« Commandes et raccourcis »). Les raccourcis sont inactifs tant qu’un champ de
 saisie a le focus.
 
 Ce qu’une carte propose au clic droit s’y trouve aussi, sous **Intervention sélectionnée** :
 attribuer la reconnaissance, de l’effectif, un véhicule et du matériel, transférer les ressources,
-répartir sur une mission, basculer « entraide » et « en attente », clôturer l’intervention, imprimer
+répartir sur une mission, basculer « entraide » et « en attente », clôturer l’intervention, imprimer
 la fiche d’intervention. S’y ajoutent les vues **Alarmes entrantes**, **Appel** et **Checklist** –
 rien de tout cela ne demande la souris.
 
@@ -798,20 +798,20 @@ début `bachw`) ou son type ; le reste suit dans n’importe quel ordre :
 |--------|---------------|
 | `14 tlf meier` | attribuer le TLF et Meier à l’intervention 14 |
 | `bachweg 3 tlf meier` | idem, l’intervention nommée par son adresse |
-| `14 intervention`, `14 engagé` | passer l’intervention 14 à « En intervention » ou « Engagé / en route » |
+| `14 intervention`, `14 engagé` | passer l’intervention 14 à « En intervention » ou « Engagé / en route » |
 | `14 haute` | priorité haute |
 | `14` | ouvrir l’intervention 14 |
 | `meier`, `tlf` | montrer où se trouve Meier ou le TLF |
 
 Les noms se tapent par prénom, nom ou les deux, un début suffit (`must` pour Muster), les
 accents et trémas ne comptent pas (`muller`, `mueller`), une faute de frappe est reconnue – mais
-un nom trouvé ainsi n’est attribué qu’après un clic sur « tu voulais dire ? ». Les mots de statut
+un nom trouvé ainsi n’est attribué qu’après un clic sur « tu voulais dire ? ». Les mots de statut
 sont compris en allemand et en français. La ligne sous la saisie montre exactement ce que fera
 ↵ ; les mots inconnus sont grisés et ignorés. Si un mot correspond à plusieurs (deux Meier, ou
-« Hoch » comme nom et comme priorité, deux interventions au Bachweg), ils sont proposés en
+« Hoch » comme nom et comme priorité, deux interventions au Bachweg), ils sont proposés en
 dessous – rien n’est deviné. L’adresse s’arrête là où commence un véhicule, une personne ou un
 mot de statut ; un numéro de maison seul n’est jamais une adresse (`14` reste l’intervention 14). Sans
-numéro en tête, ↵ reste aux commandes habituelles (« nouvelle » reste « Nouvelle intervention »). Les mêmes questions
+numéro en tête, ↵ reste aux commandes habituelles (« nouvelle » reste « Nouvelle intervention »). Les mêmes questions
 qu’en glissant s’appliquent (double attribution, conducteur), et le message qui suit propose
 **Annuler**.
 
@@ -837,7 +837,7 @@ et les formulaires mobiles (terrain, reko, check-in), ils n’existent volontair
 | Raccourci | Action |
 |----------|--------|
 | `N` | Nouvelle intervention |
-| `Ctrl ↵` | Dans la fenêtre « Nouvelle intervention » : créer et saisir tout de suite la suivante |
+| `Ctrl ↵` | Dans la fenêtre « Nouvelle intervention » : créer et saisir tout de suite la suivante |
 | `A` | Ouvrir/fermer les missions |
 | `S` / `/` | Mettre le focus sur la recherche |
 | `D` | Ouvrir/fermer Impression et export |
@@ -847,7 +847,7 @@ et les formulaires mobiles (terrain, reko, check-in), ils n’existent volontair
 | `F` | État des véhicules |
 | `J` | Ouvrir/fermer le journal |
 | `E` | Nouvelle entrée du journal (liée à la carte sélectionnée) |
-| `⌘Z` / `Ctrl Z` | « Annuler » de la notification la plus récente encore affichée (partout, sauf en tapant dans un champ) |
+| `⌘Z` / `Ctrl Z` | « Annuler » de la notification la plus récente encore affichée (partout, sauf en tapant dans un champ) |
 | `Z` | Ouvrir/fermer les indicateurs (situation, temps de réaction) |
 
 ### Tableau kanban – intervention (carte sélectionnée)
@@ -860,10 +860,10 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 | `Entrée` / `Espace` | Ouvrir les détails (la carte sous la souris, sinon la sélectionnée) |
 | `1-9` | Attribuer/retirer un véhicule (touche = ordre du véhicule) |
 | `Shift+1-3` | Priorité : basse / moyenne / haute |
-| `0` | Basculer « à pied » |
+| `0` | Basculer « à pied » |
 | `>` / `.` | Statut suivant |
 | `<` / `,` | Statut précédent |
-| `Delete` / `Backspace` | Supprimer – tout de suite, « Annuler » dans le toast rétablit l’intervention, plus tard « Restaurer l’intervention » dans le journal |
+| `Delete` / `Backspace` | Supprimer – tout de suite, « Annuler » dans le toast rétablit l’intervention, plus tard « Restaurer l’intervention » dans le journal |
 
 `Shift+1-3`, `0` et `1-9` fonctionnent aussi dans la fenêtre de détail ouverte.
 
@@ -884,7 +884,7 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 | `↓` | De la recherche à la liste |
 | `↑` `↓` `←` `→` | Vers la tuile suivante (`↑` sur la première : retour à la recherche) |
 | `Espace` | Cocher ou décocher la tuile (dans la recherche : une espace) |
-| `Entrée` | Terminer le choix – « Valider » ou « Terminé », aussi depuis la recherche |
+| `Entrée` | Terminer le choix – « Valider » ou « Terminé », aussi depuis la recherche |
 | `1-9` | Dans la fenêtre d’attribution : cocher ou décocher la n-ième tuile |
 
 ### Vue carte (carte de situation)
@@ -903,33 +903,33 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 
 ## Mode exercice et démo
 
-Les événements peuvent être marqués **exercice** (badge « Exercice »). Les données d’exercice sont tenues séparément et ne se mélangent pas aux interventions réelles.
+Les événements peuvent être marqués **exercice** (badge « Exercice »). Les données d’exercice sont tenues séparément et ne se mélangent pas aux interventions réelles.
 
 ### Commande d’exercice
 
-Si l’événement sélectionné est un exercice, le bouton **« Commande d’exercice »** apparaît **dans la barre du bas du tableau** (à côté de « Imprimer ») ; sur le téléphone, elle se trouve sous « Plus ». Il ouvre la page `/training`. Qui dirige l’exercice y joue **le terrain** – le téléphone en main ou au pupitre –, et le PC travaille au tableau comme en cas réel.
+Si l’événement sélectionné est un exercice, le bouton **« Commande d’exercice »** apparaît **dans la barre du bas du tableau** (à côté de « Imprimer ») ; sur le téléphone, elle se trouve sous « Plus ». Il ouvre la page `/training`. Qui dirige l’exercice y joue **le terrain** – le téléphone en main ou au pupitre –, et le PC travaille au tableau comme en cas réel.
 
-**Pilote automatique du terrain.** Le commutateur du haut. Activé, il annonce de lui-même ce que les groupes annoncent d’ordinaire : « Reconnaissance sur place », le rapport de reconnaissance, la course vers l’intervention, « Intervention terminée », le retour à la caserne et, après la clôture, le rapport. Le retour n’existe qu’avec les coordonnées de la caserne saisies ; si elles manquent, on lit sous « Préparer » : « Les coordonnées de la caserne manquent – à saisir dans Réglages → GPS. » Convoquer la reconnaissance, engager et clôturer restent l’affaire du PC : quand la prochaine étape lui revient, le pilote automatique attend. Il tourne sur le serveur et continue donc quand le téléphone de la direction d’exercice est verrouillé.
+**Pilote automatique du terrain.** Le commutateur du haut. Activé, il annonce de lui-même ce que les groupes annoncent d’ordinaire : « Reconnaissance sur place », le rapport de reconnaissance, la course vers l’intervention, « Intervention terminée », le retour à la caserne et, après la clôture, le rapport. Le retour n’existe qu’avec les coordonnées de la caserne saisies ; si elles manquent, on lit sous « Préparer » : « Les coordonnées de la caserne manquent – à saisir dans Réglages → GPS. » Convoquer la reconnaissance, engager et clôturer restent l’affaire du PC : quand la prochaine étape lui revient, le pilote automatique attend. Il tourne sur le serveur et continue donc quand le téléphone de la direction d’exercice est verrouillé.
 
-**Automatisme.** Le deuxième commutateur : « Génère continuellement de nouvelles interventions. » L’intervalle et le nombre maximal se règlent sous « Préparer » ; le maximum atteint, l’automatisme s’arrête et le dit. Sur un ordinateur installé comme miroir de KP Rück en ligne, et dans la démo, le pilote automatique du terrain et l’automatisme ne tournent pas d’eux-mêmes.
+**Automatisme.** Le deuxième commutateur : « Génère continuellement de nouvelles interventions. » L’intervalle et le nombre maximal se règlent sous « Préparer » ; le maximum atteint, l’automatisme s’arrête et le dit. Sur un ordinateur installé comme miroir de KP Rück en ligne, et dans la démo, le pilote automatique du terrain et l’automatisme ne tournent pas d’eux-mêmes.
 
 **Rythme de l’exercice.** Les trois boutons en dessous : **Calme** divise le rythme par deux, **Tempête** le double, **Normal** est entre les deux. Il vaut pour l’attente avant chaque étape du terrain, la cadence de l’automatisme et la vitesse des courses simulées.
 
-**Pause.** Dès la première activation du pilote automatique ou de l’automatisme, le temps d’exercice compte tout en haut (« Exercice en cours · 12:40 »), avec **« Pause »** à côté. En pause, le pilote automatique, l’automatisme, les courses et les arrivées échelonnées attendent, et aucune attente ne s’écoule ; **« Reprendre »** relance.
+**Pause.** Dès la première activation du pilote automatique ou de l’automatisme, le temps d’exercice compte tout en haut (« Exercice en cours · 12:40 »), avec **« Pause »** à côté. En pause, le pilote automatique, l’automatisme, les courses et les arrivées échelonnées attendent, et aucune attente ne s’écoule ; **« Reprendre »** relance.
 
-**« Ensuite ».** La carte nomme la prochaine étape : où, quoi et quand (« Ensuite · dans 0:40 », puis « à échéance »). « Puis » liste les étapes suivantes, « Avant » ce qui s’est déjà passé – avec « Toi : » devant tout ce qui a été déclenché à la main.
+**« Ensuite ».** La carte nomme la prochaine étape : où, quoi et quand (« Ensuite · dans 0:40 », puis « à échéance »). « Puis » liste les étapes suivantes, « Avant » ce qui s’est déjà passé – avec « Toi : » devant tout ce qui a été déclenché à la main.
 
 | Bouton | Effet |
 |-------|---------|
-| **Maintenant** | Déclenche l’étape tout de suite, sans l’attente – aussi quand le pilote automatique est éteint. On joue ainsi un exercice étape par étape, à la main. Si la carte affiche « Automatisme : nouvelle alarme », « Maintenant » déclenche tout de suite une alarme, comme « Normale » sous « Injecter une perturbation » |
-| **Retenir** | « Le pilote automatique laisse cette intervention tranquille jusqu’à ce que tu la relâches. » L’intervention porte « retenue » et ne figure plus sous « Ensuite » ni sous « Puis ». Ses étapes se déclenchent toujours avec « Maintenant », et c’est là aussi qu’on la relâche : sous « Toutes les interventions », toucher sa ligne. Si la suite est une alarme de l’automatisme, le bouton s’appelle « Automatisme arrêté » et l’éteint |
-| **⋯** | Ouvre toutes les actions pour cette intervention – les mêmes que sous « Toutes les interventions » |
+| **Maintenant** | Déclenche l’étape tout de suite, sans l’attente – aussi quand le pilote automatique est éteint. On joue ainsi un exercice étape par étape, à la main. Si la carte affiche « Automatisme : nouvelle alarme », « Maintenant » déclenche tout de suite une alarme, comme « Normale » sous « Injecter une perturbation » |
+| **Retenir** | « Le pilote automatique laisse cette intervention tranquille jusqu’à ce que tu la relâches. » L’intervention porte « retenue » et ne figure plus sous « Ensuite » ni sous « Puis ». Ses étapes se déclenchent toujours avec « Maintenant », et c’est là aussi qu’on la relâche : sous « Toutes les interventions », toucher sa ligne. Si la suite est une alarme de l’automatisme, le bouton s’appelle « Automatisme arrêté » et l’éteint |
+| **⋯** | Ouvre toutes les actions pour cette intervention – les mêmes que sous « Toutes les interventions » |
 
-**Joueur.** Si une personne de l’équipe d’une intervention est connectée avec son téléphone sur `/feld` dans cet exercice, l’intervention porte « Joueur » : ce groupe annonce lui-même, et le pilote automatique laisse l’intervention tranquille. Elle ne figure donc pas sous « Ensuite » ; « Maintenant » dans ses actions reste possible.
+**Joueur.** Si une personne de l’équipe d’une intervention est connectée avec son téléphone sur `/feld` dans cet exercice, l’intervention porte « Joueur » : ce groupe annonce lui-même, et le pilote automatique laisse l’intervention tranquille. Elle ne figure donc pas sous « Ensuite » ; « Maintenant » dans ses actions reste possible.
 
-**« Toutes les interventions ».** Chaque intervention ouverte et chaque intervention clôturée dont le rapport manque encore, avec son statut et – s’il y en a une – la prochaine étape du terrain. Un toucher sur la ligne ouvre ses actions : le commutateur « Retenir », sous « Le terrain annonce » les étapes avec « Maintenant » (quand c’est au PC d’agir, on y lit « La prochaine étape revient au PC. »), sous « Sur le terrain » les perturbations pour cette intervention précise, et les véhicules avec leur course. « Intervention terminée » demande d’abord « Le groupe rentre-t-il par ses propres moyens ? » – « Rentre seul », « Récupération nécessaire » ou « La situation décide ».
+**« Toutes les interventions ».** Chaque intervention ouverte et chaque intervention clôturée dont le rapport manque encore, avec son statut et – s’il y en a une – la prochaine étape du terrain. Un toucher sur la ligne ouvre ses actions : le commutateur « Retenir », sous « Le terrain annonce » les étapes avec « Maintenant » (quand c’est au PC d’agir, on y lit « La prochaine étape revient au PC. »), sous « Sur le terrain » les perturbations pour cette intervention précise, et les véhicules avec leur course. « Intervention terminée » demande d’abord « Le groupe rentre-t-il par ses propres moyens ? » – « Rentre seul », « Récupération nécessaire » ou « La situation décide ».
 
-**« Injecter une perturbation ».** Le grand bouton du bas (au pupitre, dans la colonne de gauche) ouvre ce que la direction d’exercice présente au PC – d’abord les alarmes, puis les perturbations sur le terrain :
+**« Injecter une perturbation ».** Le grand bouton du bas (au pupitre, dans la colonne de gauche) ouvre ce que la direction d’exercice présente au PC – d’abord les alarmes, puis les perturbations sur le terrain :
 
 | Alarmes | Effet |
 |--------|---------|
@@ -937,7 +937,7 @@ Si l’événement sélectionné est un exercice, le bouton **« Commande d’ex
 | **Critique** | Une alarme au hasard, de priorité haute |
 | **Téléphone** | Une annonce comme par le lien d’alarme : l’intervention reçoit le **badge téléphone**, un annonceur inventé (nom + numéro) et une courte note de contexte. Volontairement des situations **non critiques** uniquement (eau, arbre, ascenseur, etc.) – pour un vrai incendie, on appelle la centrale d’alarme officielle, pas le PC |
 | **Vague** | 5 alarmes à la fois, presque toujours normales |
-| **Ciblée …** | Un scénario déterminé à un lieu déterminé : choisir le scénario, chercher l’adresse ou placer un repère sur la carte, puis « Déclencher » |
+| **Ciblée …** | Un scénario déterminé à un lieu déterminé : choisir le scénario, chercher l’adresse ou placer un repère sur la carte, puis « Déclencher » |
 
 | Sur le terrain | Effet |
 |----------|---------|
@@ -949,19 +949,19 @@ Si l’événement sélectionné est un exercice, le bouton **« Commande d’ex
 | **Nouvelle place sinistrée …** | Un groupe annonce en texte libre une nouvelle place sinistrée – elle arrive comme une vraie annonce du terrain |
 | **Faire arriver les rapports** | Pour tout l’exercice, sans cible : parmi les interventions clôturées sans rapport, 80 % reçoivent le leur, arrondi vers le bas – s’il n’en manque qu’un, aucun n’arrive. Le reste manque toujours ; relancer fait partie de l’exercice |
 
-Une perturbation touche l’intervention choisie comme cible au-dessus de la liste – ou, avec « Cible : au hasard », une intervention ouverte à laquelle elle convient. Si elle ne convient pas à la cible choisie, ou à aucune intervention ouverte, sa ligne est grisée. « Faire arriver les rapports » n’a pas de cible. Chaque alarme et chaque perturbation confirme par un court message (toast) ce qui a été déclenché.
+Une perturbation touche l’intervention choisie comme cible au-dessus de la liste – ou, avec « Cible : au hasard », une intervention ouverte à laquelle elle convient. Si elle ne convient pas à la cible choisie, ou à aucune intervention ouverte, sa ligne est grisée. « Faire arriver les rapports » n’a pas de cible. Chaque alarme et chaque perturbation confirme par un court message (toast) ce qui a été déclenché.
 
-**« Préparer ».** Pour le départ : « Enregistrer l’arrivée du personnel » (un nombre de personnes au hasard, tout de suite ou échelonné sur 5, 10 ou 15 minutes) et, pour l’automatisme, l’intervalle et le nombre maximal. Dès que le pilote automatique ou l’automatisme tourne, le bloc se replie – sauf si tu l’as ouvert ou replié à la main : il reste alors ainsi.
+**« Préparer ».** Pour le départ : « Enregistrer l’arrivée du personnel » (un nombre de personnes au hasard, tout de suite ou échelonné sur 5, 10 ou 15 minutes) et, pour l’automatisme, l’intervalle et le nombre maximal. Dès que le pilote automatique ou l’automatisme tourne, le bloc se replie – sauf si tu l’as ouvert ou replié à la main : il reste alors ainsi.
 
-**Un exercice à la fois.** Il y a une commande d’exercice par installation. Qui, dans un deuxième exercice, actionne le pilote automatique du terrain ou le rythme, active l’automatisme, déclenche une étape du terrain avec « Maintenant » ou retient une intervention l’y amène – dans le premier, le pilote automatique ne tourne alors plus. Les alarmes et les perturbations ne l’amènent pas. L’automatisme alimente l’exercice où il a été activé en dernier ; tant qu’il tourne, son commutateur porte dans tout autre exercice « Tourne actuellement pour un autre exercice. L’activer le ramène dans cet exercice. »
+**Un exercice à la fois.** Il y a une commande d’exercice par installation. Qui, dans un deuxième exercice, actionne le pilote automatique du terrain ou le rythme, active l’automatisme, déclenche une étape du terrain avec « Maintenant » ou retient une intervention l’y amène – dans le premier, le pilote automatique ne tourne alors plus. Les alarmes et les perturbations ne l’amènent pas. L’automatisme alimente l’exercice où il a été activé en dernier ; tant qu’il tourne, son commutateur porte dans tout autre exercice « Tourne actuellement pour un autre exercice. L’activer le ramène dans cet exercice. »
 
-**Sur le téléphone**, le bouton « Nouvelle intervention » sous la liste des interventions porte dans un exercice une flèche ▴ à côté (pour les éditeurs et les admins) : « Normale », « Critique » et « Téléphone » y déclenchent tout de suite une alarme, et « Ouvrir la commande d’exercice » mène à cette page.
+**Sur le téléphone**, le bouton « Nouvelle intervention » sous la liste des interventions porte dans un exercice une flèche ▴ à côté (pour les éditeurs et les admins) : « Normale », « Critique » et « Téléphone » y déclenchent tout de suite une alarme, et « Ouvrir la commande d’exercice » mène à cette page.
 
 ### Bac à sable de la démo
 
-En mode démo public, chaque connexion éditeur (`demo-editor`) reçoit une **situation d’exercice personnelle** (sa propre « Demo-Lage »), afin que des visiteurs simultanés ne partagent pas le même tableau. La bannière de démo signale un tel bac à sable et affiche le temps restant avant la réinitialisation.
+En mode démo public, chaque connexion éditeur (`demo-editor`) reçoit une **situation d’exercice personnelle** (sa propre « Demo-Lage »), afin que des visiteurs simultanés ne partagent pas le même tableau. La bannière de démo signale un tel bac à sable et affiche le temps restant avant la réinitialisation.
 
-La commande d’exercice y est propre à chaque visiteur, et l’on y joue à la main : les étapes se déclenchent avec « Maintenant », les alarmes par « Injecter une perturbation ». Le pilote automatique du terrain et l’automatisme ne tournent pas d’eux-mêmes dans la démo, et les courses simulées y sont bloquées.
+La commande d’exercice y est propre à chaque visiteur, et l’on y joue à la main : les étapes se déclenchent avec « Maintenant », les alarmes par « Injecter une perturbation ». Le pilote automatique du terrain et l’automatisme ne tournent pas d’eux-mêmes dans la démo, et les courses simulées y sont bloquées.
 
 ---
 
@@ -974,21 +974,21 @@ La commande d’exercice y est propre à chaque visiteur, et l’on y joue à la
 
 ### Lien observateur (lecture seule)
 
-Pour les personnes sans compte : barre du bas → « Liens & QR » → **Écran mural** – un lien valable 24 h. Il ouvre la vue d’ensemble `/display`, de là le tableau, la carte, l’état et le piquet, sans possibilité d’édition – la même carte d’intervention qu’au poste de commandement. Actualisation automatique toutes les 5 secondes.
+Pour les personnes sans compte : barre du bas → « Liens & QR » → **Écran mural** – un lien valable 24 h. Il ouvre la vue d’ensemble `/display`, de là le tableau, la carte, l’état et le piquet, sans possibilité d’édition – la même carte d’intervention qu’au poste de commandement. Actualisation automatique toutes les 5 secondes.
 
 **Le lien montre désormais aussi le résultat de la reconnaissance** : pertinent oui/non, dangers, estimation de l’engagement, rapport bref **et les photos de la place sinistrée**. Auparavant il n’y figurait que le fait *qu’*une reconnaissance avait eu lieu – ce qui rendait le lien peu utile pour la commune ou un corps voisin.
 
-> **Qui détient le lien voit cela.** Délibérément **non** inclus : le champ « Autres remarques » (texte libre dans lequel des riverains sont régulièrement nommés), **qui** a saisi le rapport, et les photos d’un brouillon non encore envoyé. Les photos du rapport de place sinistrée restent elles aussi derrière l’authentification. Le lien vaut pour **un** événement : un lien transmis n’ouvre rien d’un autre. À transmettre en connaissance de cause.
+> **Qui détient le lien voit cela.** Délibérément **non** inclus : le champ « Autres remarques » (texte libre dans lequel des riverains sont régulièrement nommés), **qui** a saisi le rapport, et les photos d’un brouillon non encore envoyé. Les photos du rapport de place sinistrée restent elles aussi derrière l’authentification. Le lien vaut pour **un** événement : un lien transmis n’ouvre rien d’un autre. À transmettre en connaissance de cause.
 
 ### Lien d’alarme (téléphone / guichet)
 
 Pour les personnes qui doivent **saisir** une alarme, sans connexion et sans connaître le reste du système – p. ex. quelqu’un au téléphone ou au guichet.
 
-**Créer :** barre du bas → « Liens & QR » → **Saisir une alarme** – un lien ou un code QR valable **30 jours** par événement. À générer une fois, puis à afficher au poste téléphonique ou à enregistrer en favori.
+**Créer :** barre du bas → « Liens & QR » → **Saisir une alarme** – un lien ou un code QR valable **30 jours** par événement. À générer une fois, puis à afficher au poste téléphonique ou à enregistrer en favori.
 
 **Utiliser :** qui ouvre le lien voit un formulaire épuré, optimisé pour le mobile, et peut saisir autant d’alarmes qu’il veut – aucune connexion nécessaire. Ordre des champs : d’abord le **lieu** (avec recherche d’adresse), puis l’**annonce** (ce qui a été annoncé – l’adresse figure déjà en haut, donc pas de double saisie), la **priorité** sous forme de trois touches de sélection rapide (basse / moyenne / haute), le genre d’intervention, d’autres indications et l’annonceur/appelant.
 
-**Sur le tableau :** les alarmes ainsi saisies atterrissent dans la colonne « Reçu » et portent un **badge « téléphone »** – afin que la conduite de l’intervention voie que l’annonce provient d’une source non vérifiée et puisse la contrôler. L’adresse et le lieu sont transmis directement.
+**Sur le tableau :** les alarmes ainsi saisies atterrissent dans la colonne « Reçu » et portent un **badge « téléphone »** – afin que la conduite de l’intervention voie que l’annonce provient d’une source non vérifiée et puisse la contrôler. L’adresse et le lieu sont transmis directement.
 
 > Le lien ne permet que la **création** d’alarmes (pas de lecture ni de modification) et est protégé par une limite de requêtes stricte. Comme il est valable 30 jours : ne le transmettre qu’à des endroits de confiance.
 
@@ -1001,7 +1001,7 @@ Pour les personnes qui doivent **saisir** une alarme, sans connexion et sans con
 
 ### État des liaisons (menu utilisateur)
 
-Dans le menu utilisateur (en haut à droite), la section « Liaison » montre l’état de tous les systèmes :
+Dans le menu utilisateur (en haut à droite), la section « Liaison » montre l’état de tous les systèmes :
 
 | Système | Signification |
 |--------|-----------|
@@ -1009,7 +1009,7 @@ Dans le menu utilisateur (en haut à droite), la section « Liaison » montre l�
 | **WebSocket** | Mises à jour en temps réel (repli sur l’interrogation si hors ligne) |
 | **Imprimante** | État de l’imprimante thermique : désactivée / prête / erreur |
 
-**Nouvelle version disponible.** Si le serveur fait tourner une version plus récente que la page ouverte, « Nouvelle version disponible · Recharger » apparaît discrètement – recharger quand cela convient. Les écrans muraux se rechargent d’eux-mêmes, une fois par nouvelle version. L’indication de version (« v‹version› · ‹commit› · ‹date› ») figure dans le menu utilisateur sous « Se déconnecter ».
+**Nouvelle version disponible.** Si le serveur fait tourner une version plus récente que la page ouverte, « Nouvelle version disponible · Recharger » apparaît discrètement – recharger quand cela convient. Les écrans muraux se rechargent d’eux-mêmes, une fois par nouvelle version. L’indication de version (« v‹version› · ‹commit› · ‹date› ») figure dans le menu utilisateur sous « Se déconnecter ».
 
 ---
 
@@ -1053,49 +1053,49 @@ travail appuie sur le bouton du bandeau (éditeurs et admins ; pas sur le télé
 
 | Bandeau | Où | Ce qu’il veut dire |
 |---------|----|--------------------|
-| **Miroir de KP Rück en ligne** – « État 19:30:12 · consultation seulement » (gris) | Ordinateur de secours | Il montre l’état de KP Rück en ligne, vieux de quelques secondes. Rien ne se modifie. Avec « pas de liaison avec KP Rück en ligne », c’est le dernier état avant la panne |
-| **Conduit hors ligne** – « depuis 19:42 · tout est transmis à KP Rück en ligne · état 19:58:10 » (jaune) | Ordinateur de secours | Il conduit cet événement, tu travailles comme d’habitude. Sans liaison, le bandeau dit combien de modifications attendent – elles partent d’elles-mêmes dès que KP Rück en ligne est de nouveau joignable |
-| **Conduit sur KP Rück hors ligne** – « ajouter est possible, modifier ne l’est pas » (gris) | KP Rück en ligne | L’ordinateur de secours conduit cet événement. Les nouvelles interventions, les entrées du journal et tout ce qui vient du terrain continuent d’arriver ici ; l’existant ne se modifie que là-bas |
-| **Conflits** – « veuillez décider » (gris) | KP Rück en ligne | KP Rück en ligne conduit de nouveau, et des conflits restent ouverts depuis le temps passé sur l’ordinateur de secours |
+| **Miroir de KP Rück en ligne** – « État 19:30:12 · consultation seulement » (gris) | Ordinateur de secours | Il montre l’état de KP Rück en ligne, vieux de quelques secondes. Rien ne se modifie. Avec « pas de liaison avec KP Rück en ligne », c’est le dernier état avant la panne |
+| **Conduit hors ligne** – « depuis 19:42 · tout est transmis à KP Rück en ligne · état 19:58:10 » (jaune) | Ordinateur de secours | Il conduit cet événement, tu travailles comme d’habitude. Sans liaison, le bandeau dit combien de modifications attendent – elles partent d’elles-mêmes dès que KP Rück en ligne est de nouveau joignable |
+| **Conduit sur KP Rück hors ligne** – « ajouter est possible, modifier ne l’est pas » (gris) | KP Rück en ligne | L’ordinateur de secours conduit cet événement. Les nouvelles interventions, les entrées du journal et tout ce qui vient du terrain continuent d’arriver ici ; l’existant ne se modifie que là-bas |
+| **Conflits** – « veuillez décider » (gris) | KP Rück en ligne | KP Rück en ligne conduit de nouveau, et des conflits restent ouverts depuis le temps passé sur l’ordinateur de secours |
 
 **Quand appuyer sur quoi :**
 
 - **Internet tombe à la caserne.** Les appareils ouvrent l’adresse de l’ordinateur de secours
-  sur le réseau local. Ouvrir l’événement en cours, **« Reprendre cet événement hors ligne … »**,
+  sur le réseau local. Ouvrir l’événement en cours, **« Reprendre cet événement hors ligne … »**,
   confirmer. Dès lors, il conduit cet événement ; tous les autres restent en miroir. Si
-  l’événement n’existait pas encore avant la panne : Événements → **« Créer un événement hors
-  ligne … »**.
-- **Lire la question avant de reprendre.** Elle démarre sur « Annuler » et dit, quand KP Rück
-  en ligne est encore joignable : « Qui continue d’y travailler ne pourra plus que consulter. »
+  l’événement n’existait pas encore avant la panne : Événements → **« Créer un événement hors
+  ligne … »**.
+- **Lire la question avant de reprendre.** Elle démarre sur « Annuler » et dit, quand KP Rück
+  en ligne est encore joignable : « Qui continue d’y travailler ne pourra plus que consulter. »
 - **Après la reprise, tout le PC passe tout de suite sur le système qui conduit.** L’autre
   n’apprend la reprise qu’à la prochaine transmission – lors d’une panne, donc seulement quand
   Internet est revenu –, et son bandeau montre jusque-là encore l’ancienne conduite. Ce qui y
-  est encore modifié pendant ce temps passe par la réunion décrite sous « Conflits » plus bas.
+  est encore modifié pendant ce temps passe par la réunion décrite sous « Conflits » plus bas.
 - **Les groupes continuent comme avant.** Leurs téléphones restent sur KP Rück en ligne. Ce
   qu’ils annoncent, ainsi que les alarmes du système d’alarme, arrive sur l’ordinateur de
   secours dès qu’Internet est revenu – d’ici là, c’est la radio qui fait foi.
 - **Internet est revenu.** Rien à reporter à la main : l’ordinateur de secours transmet son
-  travail de lui-même, jusqu’à ce que le bandeau dise « tout est transmis à KP Rück en ligne ».
+  travail de lui-même, jusqu’à ce que le bandeau dise « tout est transmis à KP Rück en ligne ».
   Qui continue reprend la conduite – rester sur l’ordinateur de secours, ou sur KP Rück en ligne
-  **« Reprendre ici … »** ; l’ordinateur de secours redevient un miroir pour cet événement. La
+  **« Reprendre ici … »** ; l’ordinateur de secours redevient un miroir pour cet événement. La
   question indique quand il a donné ses dernières nouvelles et combien il n’avait pas encore
   transmis à ce moment-là.
 
 **Conflits.** Ce qu’un seul des deux systèmes a modifié se réunit sans question, et presque
 toujours aussi ce qui est nouveau des deux côtés. Si les deux ont modifié le même champ, la
 version du système qui conduit s’applique, et l’autre attend dans la liste des conflits :
-**« n conflits › »** dans le bandeau. On décide sur le système qui conduit, par un choix par
-conflit – cette version ou l’autre, et quand seul du texte est concerné, aussi **« Les deux
-ensemble – modifiable librement »** – puis « Appliquer ». Si quelque chose a été supprimé d’un
-côté et modifié de l’autre, le choix s’appelle « Laisser supprimé » ou « Restaurer »,
-respectivement « Conserver (modifié depuis) » ou « Supprimer ». Si les deux ont saisi la même
+**« n conflits › »** dans le bandeau. On décide sur le système qui conduit, par un choix par
+conflit – cette version ou l’autre, et quand seul du texte est concerné, aussi **« Les deux
+ensemble – modifiable librement »** – puis « Appliquer ». Si quelque chose a été supprimé d’un
+côté et modifié de l’autre, le choix s’appelle « Laisser supprimé » ou « Restaurer »,
+respectivement « Conserver (modifié depuis) » ou « Supprimer ». Si les deux ont saisi la même
 chose – la même personne annoncée présente, la même ressource attribuée à la même
 intervention, le même rapport rédigé –, la version du système qui conduit reste, et l’autre
-n’est pas reprise : le conflit s’appelle « saisi deux fois » et n’a que ce seul choix,
-« Appliquer » le confirme. Ce qui ne peut pas se réunir – par exemple, les deux ont donné un
+n’est pas reprise : le conflit s’appelle « saisi deux fois » et n’a que ce seul choix,
+« Appliquer » le confirme. Ce qui ne peut pas se réunir – par exemple, les deux ont donné un
 conducteur différent au même véhicule – reste tel quel de chaque côté : pas de conflit dans la liste,
 mais, tant que l’ordinateur de secours conduit, des modifications en attente dans son bandeau
-(« … modifications attendent KP Rück en ligne »), jusqu’à ce que quelqu’un modifie l’un des
+(« … modifications attendent KP Rück en ligne »), jusqu’à ce que quelqu’un modifie l’un des
 deux. Les observateurs ne voient que le nombre de conflits ouverts.
 
 ### Quand le système tombe
@@ -1167,13 +1167,13 @@ Un **agent d’impression** tourne sur un Raspberry Pi dans le réseau du poste 
 
 | Travail | Déclencheur | Contenu |
 |---------|----------|--------|
-| **Fiche d’intervention** | Automatiquement au passage à **« Engagé / en route »** – une fois par intervention –, ou à tout moment à la main par clic droit → « Imprimer la fiche d’intervention » | Adresse, genre, priorité, description, véhicules, personnel, matériel |
-| **Instantané du tableau** | Barre du bas → « Imprimer » (ou touche `D`) → colonne **Impression thermique** → choisir les options → « Imprimer » | Vue d’ensemble de l’événement, interventions avec détails, état des véhicules, liste du personnel |
-| **Fiche code QR** | Barre du bas → « Liens & QR » (arrivée, terrain, alarme, écran mural) → symbole d’imprimante | Titre, brève description et code QR scannable du lien – à distribuer sur papier |
+| **Fiche d’intervention** | Automatiquement au passage à **« Engagé / en route »** – une fois par intervention –, ou à tout moment à la main par clic droit → « Imprimer la fiche d’intervention » | Adresse, genre, priorité, description, véhicules, personnel, matériel |
+| **Instantané du tableau** | Barre du bas → « Imprimer » (ou touche `D`) → colonne **Impression thermique** → choisir les options → « Imprimer » | Vue d’ensemble de l’événement, interventions avec détails, état des véhicules, liste du personnel |
+| **Fiche code QR** | Barre du bas → « Liens & QR » (arrivée, terrain, alarme, écran mural) → symbole d’imprimante | Titre, brève description et code QR scannable du lien – à distribuer sur papier |
 
 ### Fiche code QR
 
-Chaque ligne du panneau « Liens & QR » (arrivée, terrain, saisir une alarme, écran mural) comporte, à côté de « Copier » et « Ouvrir », un symbole d’imprimante (visible uniquement si l’imprimante est activée). La fiche terrain porte en plus le code terrain et la date d’expiration du lien. Un clic dessus imprime une fiche compacte avec le code QR et une brève description – pratique pour mettre le bon lien dans la main de quelqu’un sans devoir partager un appareil.
+Chaque ligne du panneau « Liens & QR » (arrivée, terrain, saisir une alarme, écran mural) comporte, à côté de « Copier » et « Ouvrir », un symbole d’imprimante (visible uniquement si l’imprimante est activée). La fiche terrain porte en plus le code terrain et la date d’expiration du lien. Un clic dessus imprime une fiche compacte avec le code QR et une brève description – pratique pour mettre le bon lien dans la main de quelqu’un sans devoir partager un appareil.
 
 ### Options de l’instantané du tableau
 
