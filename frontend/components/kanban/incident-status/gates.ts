@@ -37,8 +37,9 @@ export interface GateBase {
  * (or null), so two can't be open at once.
  *
  * - `missingResources`: «es fehlt noch etwas» before a dispatch – held: the card
- *   enters «Disponiert / Anfahrt» (status, broadcast, a possible Einsatzzettel) only
- *   with «Disponieren» (hunt 2026-11-24)
+ *   enters `dispatchTo` (status, broadcast, a possible Einsatzzettel) only with
+ *   «Disponieren» (hunt 2026-11-24). A first dispatch may skip Anfahrt and go straight
+ *   to «Im Einsatz», which prints the Einsatzzettel too (`isFirstDispatch`).
  * - `returningVehicle`: «Beendet / Rückfahrt» without a vehicle
  * - `rekoAssignment`: into Reko without a Reko person – the Reko picker opens
  *   at once (owner pick 19.11.2026, #4 A); backing out of it undoes the move
@@ -52,11 +53,23 @@ export interface GateBase {
  *   2026-11-24, owner pick «Dialog mit Freigabeliste»); the list is read live off the card
  */
 export type OpenGate =
-  | (GateBase & { kind: "missingResources" | "returningVehicle" | "rekoAssignment" | "rekoReport" })
+  | (GateBase & { kind: "missingResources"; dispatchTo: DispatchStatus })
+  | (GateBase & { kind: "returningVehicle" | "rekoAssignment" | "rekoReport" })
   | (GateBase & { kind: "statusCorrection"; returnStatus: OperationStatus })
   | (GateBase & { kind: "materialDecision"; release: CompletionRelease | null })
 
 export type GateKind = OpenGate["kind"]
+
+/** The two columns a dispatch lands in – the server's `AUTO_PRINT_STATUSES`. */
+type DispatchStatus = Extract<OperationStatus, "enroute" | "active">
+
+/** Nobody has been sent yet (the columns before «Disponiert / Anfahrt»). */
+const PRE_DISPATCH: readonly OperationStatus[] = ["incoming", "reko", "reko_done"]
+
+/** `from → to` sends the crew out for the first time: the move the dispatch gate holds. */
+export function isFirstDispatch(from: OperationStatus, to: OperationStatus): to is DispatchStatus {
+  return (to === "enroute" || to === "active") && PRE_DISPATCH.includes(from)
+}
 
 /**
  * What completing an incident is about to hand back — read off the card BEFORE

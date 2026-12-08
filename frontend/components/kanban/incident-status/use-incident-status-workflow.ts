@@ -9,7 +9,7 @@ import { findAuftragForStop, isBackwardTransition, remainingRouteStops, startabl
 import { vehicleOnSite } from "@/lib/vehicle-on-site"
 import { usePersonNaming } from "@/components/person-name"
 import { sortCrewByLeader } from "@/lib/crew-order"
-import type { CompletionRelease, GateBase, GateKind, OpenGate, ResourceCoverage, ResourceType } from "@/components/kanban/incident-status/gates"
+import { isFirstDispatch, type CompletionRelease, type GateBase, type GateKind, type OpenGate, type ResourceCoverage, type ResourceType } from "@/components/kanban/incident-status/gates"
 import { useCompletionMaterial } from "@/components/kanban/incident-status/use-completion-material"
 
 /** What a card lacks before it goes out: its own resources and its Auftrag's together. */
@@ -173,7 +173,7 @@ export function useIncidentStatusWorkflow({
     const operation = operationById(base.operationId)
     if (!operation) return
     if (getMissingResources(operation).length > 0) {
-      setGate({ ...base, kind: "missingResources" })
+      setGate({ ...base, kind: "missingResources", dispatchTo: "enroute" })
     } else {
       setDisponiertRepeat(false)
       setDisponiertOperationId(operation.id)
@@ -345,9 +345,9 @@ export function useIncidentStatusWorkflow({
       setGate({ ...completion, operationId, returnStatus: null, restoreAmWarten: false, held: true })
       return true
     }
-    if (targetStatus === "enroute" && !isBackwardTransition(operation.status, "enroute")) {
+    if (isFirstDispatch(operation.status, targetStatus)) {
       if (getMissingResources(operation).length === 0) return false
-      setGate({ kind: "missingResources", operationId, returnStatus: null, restoreAmWarten: false, held: true })
+      setGate({ kind: "missingResources", dispatchTo: targetStatus, operationId, returnStatus: null, restoreAmWarten: false, held: true })
       return true
     }
     if (targetStatus !== "reko_done") return false
@@ -530,7 +530,7 @@ export function useIncidentStatusWorkflow({
       if (gate?.kind === "missingResources") {
         setGate(null)
         // The held dispatch happens now, with «Disponieren» (see `holdStatusMove`).
-        if (gate.held) void changeStatusToTop(gate.operationId, "enroute")
+        if (gate.held) void changeStatusToTop(gate.operationId, gate.dispatchTo)
       }
       setDisponiertRepeat(false)
       setDisponiertOperationId(operationId)
@@ -552,7 +552,8 @@ export function useIncidentStatusWorkflow({
      * route, called both from the «Nächsten Stopp starten?» prompt and from the
      * same offer in the «Stopp abschliessen?» gate. The stop is passed in rather
      * than re-derived here so the card that starts is provably the card the
-     * operator just read the name of.
+     * operator just read the name of. A first dispatch like any other: with crew or
+     * vehicle missing, the dispatch gate holds it (`holdStatusMove`).
      */
     startNextStop: (stopId: string) => {
       setNextStopAfterId(null)

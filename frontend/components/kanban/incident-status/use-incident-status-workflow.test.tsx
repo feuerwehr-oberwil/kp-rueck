@@ -15,6 +15,12 @@ const applyRapportMaterialDecisions = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/api-client", () => ({ apiClient: { getRapportMaterialReturn, applyRapportMaterialDecisions } }))
 
 const emptyGroupResources: GroupResources = { personnel: [], vehicles: [], materials: [] }
+// A route with its squad and Geräte: its next stop goes out without the dispatch gate.
+const squadOnRoute: GroupResources = {
+  personnel: [{ assignmentId: "sq-p", resourceId: "p-squad", name: "Roth Til" }],
+  vehicles: [{ assignmentId: "sq-v", resourceId: "v-squad", name: "TLF" }],
+  materials: [{ assignmentId: "sq-m", resourceId: "m-squad", name: "Schlauch" }],
+}
 
 function rapport(overrides: Partial<{
   returned: unknown[]
@@ -153,6 +159,29 @@ describe("shared incident detail status workflow", () => {
     act(() => result.current.openDisponiert("incident-1"))
     expect(changeStatusToTop).toHaveBeenCalledWith("incident-1", "enroute")
     expect(result.current.disponiertOperation?.id).toBe("incident-1")
+  })
+
+  it("holds a first dispatch straight into «Im Einsatz» the same way (hunt follow-up 25.11.)", () => {
+    // Anfahrt is skippable, and the server prints the first Einsatzzettel on entering
+    // «Im Einsatz» too – so this move needs the same gate as «Disponiert / Anfahrt».
+    const { result, changeStatusToTop } = renderWorkflow(operation({ status: "reko_done" }))
+
+    act(() => result.current.requestStatusChange("incident-1", "active"))
+    expect(changeStatusToTop).not.toHaveBeenCalled()
+    expect(result.current.missingResourcesOperation?.id).toBe("incident-1")
+
+    act(() => result.current.openDisponiert("incident-1"))
+    expect(changeStatusToTop).toHaveBeenCalledWith("incident-1", "active")
+
+    // «Nächsten Stopp starten» is the same move, and waits the same way.
+    const nextStop = renderWorkflow(operation())
+    act(() => nextStop.result.current.startNextStop("incident-1"))
+    expect(nextStop.changeStatusToTop).not.toHaveBeenCalled()
+    expect(nextStop.result.current.missingResourcesOperation?.id).toBe("incident-1")
+
+    // Already out: «Anfahrt» → «Im Einsatz» is no dispatch, and asks nothing.
+    const out = renderWorkflow(operation({ status: "enroute" }))
+    expect(out.result.current.holdStatusMove("incident-1", "active")).toBe(false)
   })
 
   it("opens Disponiert directly when all effective resources are present", () => {
@@ -725,7 +754,7 @@ describe("the material gate takes the crew's word for it", () => {
     // already NAMES the next stop, so it carries the same offer.
     const { result, changeStatusToTop } = renderWorkflow(
       operation({ id: "stop-1", groupId: "g1", status: "returning", crew: [crewMember("AdF Eins")] }),
-      emptyGroupResources,
+      squadOnRoute,
       [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
       [],
       [operation({ id: "stop-2", groupId: "g1", status: "incoming" })],
@@ -778,7 +807,7 @@ describe("the material gate takes the crew's word for it", () => {
     // either way sends the squad to the same place.
     const { result, changeStatusToTop } = renderWorkflow(
       operation({ id: "stop-1", groupId: "g1", status: "active", zuFuss: true }),
-      emptyGroupResources,
+      squadOnRoute,
       [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
       [],
       [operation({ id: "stop-2", groupId: "g1", status: "incoming" })],
