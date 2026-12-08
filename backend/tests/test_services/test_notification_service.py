@@ -2193,3 +2193,59 @@ async def test_a_bell_poll_on_a_standby_box_writes_nothing_while_a_takeover_is_b
         await polling.commit()
         await syncing.rollback()
     assert await _bell_types(sessions, event_id) == []
+
+
+async def test_a_bell_poll_and_a_standby_sync_batch_lock_the_bell_rows_in_one_order(test_engine):
+    """The sync applies a batch in id order, each row locked until its commit
+    (`standby_sync.apply_ops`); the poll rewrites a Pendenz warning, then the time-on-duty row.
+    With the time-on-duty row lower, the batch held it and waited for the Pendenz row the poll
+    held – a deadlock, and one of them aborted. The poll locks the open rows it may rewrite in
+    id order up front, so it waits for the batch's first row and holds nothing the batch needs."""
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    event_id = uuid4()
+    fatigue_id, pendenz_id = UUID(int=1), UUID(int=(1 << 128) - 1)
+    async with sessions() as db:
+        db.add(Event(id=event_id, name="Unwetter", training_flag=False))
+        await db.flush()
+        db.add_all(
+            [
+                Notification(
+                    id=fatigue_id,
+                    type="personnel_fatigue",
+                    severity="warning",
+                    message="Lange im Einsatz",
+                    event_id=event_id,
+                ),
+                # Its Pendenz is gone: the poll resolves it before it reaches the time-on-duty row.
+                Notification(
+                    id=pendenz_id,
+                    type="journal_due",
+                    severity="warning",
+                    message="Pendenz fällig",
+                    params={"entry_id": str(uuid4())},
+                    event_id=event_id,
+                ),
+            ]
+        )
+        await db.commit()
+    try:
+        async with sessions() as syncing, sessions() as polling:
+            await syncing.execute(select(Notification.id).where(Notification.id == fatigue_id).with_for_update())
+            poll = asyncio.create_task(evaluate_notifications(polling, event_id))
+            await wait_until_blocked(sessions)
+            await syncing.execute(text("SET LOCAL lock_timeout = '3s'"))
+            try:
+                await syncing.execute(select(Notification.id).where(Notification.id == pendenz_id).with_for_update())
+                batch_went_on = True
+            except DBAPIError:
+                batch_went_on = False
+            await syncing.rollback()
+            await asyncio.wait_for(poll, timeout=10)
+            await polling.commit()
+        assert batch_went_on, "the poll held a row the sync batch needed"
+        async with sessions() as db:
+            assert await db.scalar(select(Notification.dismissed).where(Notification.id == pendenz_id))
+    finally:
+        async with sessions() as db:
+            await db.execute(delete(Event).where(Event.id == event_id))
+            await db.commit()

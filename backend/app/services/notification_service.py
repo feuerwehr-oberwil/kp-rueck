@@ -82,6 +82,17 @@ async def evaluate_notifications(db: AsyncSession, event_id: UUID) -> list[Notif
     """
     if not await _may_write(db, event_id):
         return await stored_notifications(db, event_id)
+    # Every open bell row the rules may rewrite, locked now and in id order – the order the
+    # standby sync locks them in (`standby_sync.apply_ops`). Locked as each rule reaches its rows,
+    # a Pendenz warning held while the time-on-duty step waits for a lower id the sync holds,
+    # and the sync waiting for that Pendenz row, is a deadlock.
+    await db.execute(
+        select(Notification.id)
+        .where(Notification.event_id == event_id)
+        .where(Notification.dismissed == False)  # noqa: E712
+        .order_by(Notification.id)
+        .with_for_update()
+    )
 
     notifications = []
     settings = await get_notification_settings(db)
