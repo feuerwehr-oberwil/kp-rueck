@@ -7,6 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
@@ -251,13 +252,14 @@ async def list_material_groups(
     current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
 ) -> Sequence[MaterialGroup]:
-    """List all material groups with their materials."""
-    result = await db.execute(select(MaterialGroup).order_by(MaterialGroup.location_sort_order, MaterialGroup.name))
-    groups = result.scalars().all()
-    # Eagerly load materials for each group
-    for group in groups:
-        await db.refresh(group, ["materials"])
-    return groups
+    """List all material groups with their materials (one query for all of them: every board
+    load reads this list)."""
+    result = await db.execute(
+        select(MaterialGroup)
+        .options(selectinload(MaterialGroup.materials))
+        .order_by(MaterialGroup.location_sort_order, MaterialGroup.name)
+    )
+    return result.scalars().all()
 
 
 @groups_router.post("/", response_model=schemas.MaterialGroupResponse, status_code=status.HTTP_201_CREATED)

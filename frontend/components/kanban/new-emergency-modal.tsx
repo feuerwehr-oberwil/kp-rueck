@@ -99,6 +99,7 @@ import { UnsavedChangesDialog } from "@/components/ui/unsaved-changes-dialog"
 import { Kbd } from "@/components/ui/kbd"
 import { ShellLoader } from "@/components/ui/shell-loader"
 import { useIsMac } from "@/lib/hooks/use-is-mac"
+import { useAuth } from "@/lib/contexts/auth-context"
 import { isPriority, type Priority } from "@/lib/priority"
 import { isRecord } from "@/lib/utils/safe-storage"
 
@@ -162,11 +163,13 @@ type FormData = ReturnType<typeof emptyForm>
  * The typed part of a create on its way, kept for this tab (hunt follow-up 25.11.): a 401
  * signs out and unmounts the dialog, and the caller's address and number would go with it.
  * Written when a create or merge starts, removed when the form is reset (created, merged,
- * discarded) in that Ereignis; the next open there starts from it. One key per Ereignis.
+ * discarded) in that Ereignis; the next open there starts from it. One key per user and
+ * Ereignis: whoever signs in next on this tab never gets another operator's caller and number.
  * sessionStorage: it never outlives the tab. The Auftrag is not kept: it comes from how the
  * dialog was opened («+ Stop» or not).
  */
-const draftKey = (eventId: string | null) => `kp-new-incident-draft:${eventId ?? "none"}`
+const draftKey = (userId: string | null, eventId: string | null) =>
+  `kp-new-incident-draft:${userId ?? "none"}:${eventId ?? "none"}`
 
 /** The typed fields – a Date or Map would not survive JSON, and nothing else is typed. */
 function pickDraft({ location, coordinates, notes, incidentType, priority, source, contact, contactPhone }: FormData) {
@@ -179,36 +182,36 @@ function hasTyped(form: Draft) {
   return [form.location, form.notes, form.contact, form.contactPhone].some((value) => value.trim() !== "")
 }
 
-function saveDraft(eventId: string | null, form: FormData) {
+function saveDraft(key: string, form: FormData) {
   try {
-    sessionStorage.setItem(draftKey(eventId), JSON.stringify(pickDraft(form)))
+    sessionStorage.setItem(key, JSON.stringify(pickDraft(form)))
   } catch {
     // storage full or blocked: the open dialog still holds the form
   }
 }
 
-function clearDraft(eventId: string | null) {
+function clearDraft(key: string) {
   try {
-    sessionStorage.removeItem(draftKey(eventId))
+    sessionStorage.removeItem(key)
   } catch {
     // nothing to clear
   }
 }
 
-/** What is stored for `eventId`, parsed; null when nothing or unreadable. */
-function parseDraft(eventId: string | null): unknown {
+/** What is stored under `key`, parsed; null when nothing or unreadable. */
+function parseDraft(key: string): unknown {
   try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(draftKey(eventId)) ?? "null")
+    const stored: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null")
     return stored
   } catch {
     return null
   }
 }
 
-/** The kept draft for `eventId`, or null (none, or unreadable). A missing field, or a
+/** The kept draft under `key`, or null (none, or unreadable). A missing field, or a
  *  choice of the wrong shape, is the blank form's; a text of the wrong shape drops it all. */
-function readDraft(eventId: string | null): Draft | null {
-  const stored = parseDraft(eventId)
+function readDraft(key: string): Draft | null {
+  const stored = parseDraft(key)
   if (!isRecord(stored)) return null
   const draft = pickDraft(emptyForm())
   for (const key of ["location", "notes", "contact", "contactPhone"] as const) {
@@ -238,6 +241,7 @@ export function NewEmergencyModal({
   const t = useTranslations('kanban')
   const isMobile = useIsMobile()
   const isMac = useIsMac()
+  const userId = useAuth().user?.id ?? null
   const [formData, setFormData] = useState(emptyForm)
   // The form as of the last edit, ahead of the render that shows it. Ctrl ↵ in the
   // Einsatzort creates in the same key event the field commits the typed address in;
@@ -262,14 +266,14 @@ export function NewEmergencyModal({
   useEffect(() => {
     if (!open) return
     const switched = formEventId.current !== eventId
-    if (switched && hasTyped(latestForm.current)) saveDraft(formEventId.current, latestForm.current)
+    if (switched && hasTyped(latestForm.current)) saveDraft(draftKey(userId, formEventId.current), latestForm.current)
     formEventId.current = eventId
-    const draft = readDraft(eventId)
+    const draft = readDraft(draftKey(userId, eventId))
     updateForm((prev) => {
       const current = switched ? emptyForm() : prev
       return { ...(draft && !hasTyped(current) ? { ...current, ...draft } : current), groupId: defaultGroupId }
     })
-  }, [open, defaultGroupId, eventId])
+  }, [open, defaultGroupId, eventId, userId])
 
   // Validation rules
   const isLocationValid = formData.location.trim().length > 0
@@ -316,7 +320,7 @@ export function NewEmergencyModal({
     if (inFlight.current || !validateForSubmit()) return false
     setCreateFailed(false)
     const data = latestForm.current
-    saveDraft(eventId, data)
+    saveDraft(draftKey(userId, eventId), data)
     const created = await whileLocked(() => onCreateOperation(data))
     setCreateFailed(!created)
     return created
@@ -344,20 +348,13 @@ export function NewEmergencyModal({
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
-      // The Einsatzort emptied and not left yet commits nothing (LocationInput keeps an
-      // empty text as no answer): what is on screen is no address and no pin, so the
-      // create refuses instead of using the ones committed before.
-      const field = event.target
-      if (field instanceof HTMLInputElement && field.id === LOCATION_FIELD_ID && !field.value.trim()) {
-        updateForm((prev) => ({ ...prev, location: "", coordinates: null }))
-      }
       void handleCreateAndNext()
     }
   }
 
   const resetForm = (keep: Partial<Pick<FormData, "incidentType" | "source" | "groupId">> = {}) => {
     updateForm(() => ({ ...emptyForm(), ...keep }))
-    clearDraft(eventId)
+    clearDraft(draftKey(userId, eventId))
     setTouched({})
     setShowValidationErrors(false)
     setDismissedKey(null)
@@ -407,7 +404,7 @@ export function NewEmergencyModal({
     setMergingId(candidate.id)
     try {
       const data = latestForm.current
-      saveDraft(eventId, data)
+      saveDraft(draftKey(userId, eventId), data)
       if (await whileLocked(() => onMergeInto(data, candidate.id))) resetAndClose()
     } finally {
       setMergingId(null)
@@ -434,7 +431,18 @@ export function NewEmergencyModal({
                 so it lays itself out as a row rather than being wrapped in one.
                 On the phone it takes the stacked DetailField's 6px padding below, so
                 the gap to «Meldung» is the gap between every other two fields. */}
-            <div className={isMobile ? "pb-1.5" : "space-y-1"}>
+            {/* An Einsatzort emptied by the operator is no address and no pin, at once: the
+                field commits no empty text (leaving it, or Ctrl ↵ there), so its last
+                address came back on a click on «Einsatz erstellen» or a Tab + Ctrl ↵. */}
+            <div
+              className={isMobile ? "pb-1.5" : "space-y-1"}
+              onChange={(event) => {
+                const field = event.target
+                if (field instanceof HTMLInputElement && field.id === LOCATION_FIELD_ID && !field.value.trim()) {
+                  updateForm((prev) => ({ ...prev, location: "", coordinates: null }))
+                }
+              }}
+            >
               <LocationInput
                 address={formData.location}
                 latitude={formData.coordinates?.[0] ?? null}

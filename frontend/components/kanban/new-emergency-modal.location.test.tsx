@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
@@ -28,6 +28,7 @@ vi.mock('@/lib/contexts/operations-context', () => {
 vi.mock('next/dynamic', () => ({ default: () => () => null }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))
+vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }))
 
 import { NewEmergencyModal } from '@/components/kanban/new-emergency-modal'
 
@@ -62,5 +63,29 @@ describe('NewEmergencyModal — Ctrl ↵ in the Einsatzort', () => {
     expect(onCreateOperation).toHaveBeenCalledWith(
       expect.objectContaining({ location: 'Bahnhofstrasse 4', coordinates: null }),
     )
+  })
+  // Leaving the emptied field (a click on the button, a Tab) commits nothing, so the field
+  // took its last address back – and the Einsatz went to the place no longer on screen.
+  it.each([
+    ['a click on «Einsatz erstellen»', async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole('button', { name: 'Einsatz erstellen' }))
+    }],
+    ['a Tab, then Ctrl ↵', async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.keyboard('{Tab}{Control>}{Enter}{/Control}')
+    }],
+  ])('an emptied Einsatzort refuses on %s', async (_, create) => {
+    const user = userEvent.setup()
+    const onCreateOperation = vi.fn().mockResolvedValue(true)
+    renderWithIntl(<NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={onCreateOperation} />)
+    const ort = document.getElementById('location_address') as HTMLInputElement
+
+    await user.type(ort, 'Hauptstrasse 12{Enter}')
+    await waitFor(() => expect(geocodeAddress).toHaveBeenCalledWith('Hauptstrasse 12', expect.anything()))
+    await user.clear(ort)
+    await create(user)
+
+    expect(onCreateOperation).not.toHaveBeenCalled()
+    expect(ort.value).toBe('')
+    expect(screen.getByText(/Einsatzort fehlt/)).toBeTruthy()
   })
 })

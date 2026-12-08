@@ -488,3 +488,31 @@ async def test_a_modul_rename_tells_connected_boards(editor_client: AsyncClient,
     assert renamed.status_code == 200
     assert renamed.json()["name"] == "Pumpenmodul"
     broadcast.assert_awaited_once_with({"group_id": group_id}, "update")
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_module_list_brings_each_moduls_materials(editor_client: AsyncClient):
+    """Every board load reads this list: in order, each Modul with its own materials."""
+
+    async def material(name: str) -> str:
+        created = await editor_client.post(
+            "/api/materials/", json={"name": name, "type": "Sonstiges", "location": "Depot"}
+        )
+        return created.json()["id"]
+
+    pump = await material("Tauchpumpe 1")
+    hose = await material("Schlauch B")
+    await editor_client.post(
+        "/api/material-groups/", json={"name": "Pumpen", "location_sort_order": 2, "material_ids": [pump]}
+    )
+    await editor_client.post(
+        "/api/material-groups/", json={"name": "Schläuche", "location_sort_order": 1, "material_ids": [hose]}
+    )
+    await editor_client.post("/api/material-groups/", json={"name": "Leer", "location_sort_order": 3})
+
+    response = await editor_client.get("/api/material-groups/")
+
+    assert response.status_code == 200
+    groups = [(group["name"], [m["id"] for m in group["materials"]]) for group in response.json()]
+    assert groups == [("Schläuche", [hose]), ("Pumpen", [pump]), ("Leer", [])]

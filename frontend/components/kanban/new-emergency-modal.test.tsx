@@ -44,11 +44,17 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.f
 // Desktop (the centred dialog) unless a test says phone — jsdom has no matchMedia.
 const viewport = vi.hoisted(() => ({ mobile: false }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => viewport.mobile }))
+// Who is signed in: the kept draft is theirs (readDraft).
+const auth = vi.hoisted(() => ({ user: { id: 'user-1' } }))
+vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => auth }))
 
 import { NewEmergencyModal } from '@/components/kanban/new-emergency-modal'
 
 // A failed create keeps its draft for the tab (readDraft): every case starts without one.
-beforeEach(() => sessionStorage.clear())
+beforeEach(() => {
+  sessionStorage.clear()
+  auth.user = { id: 'user-1' }
+})
 
 function renderModal() {
   const onCreateOperation = vi.fn().mockResolvedValue(true)
@@ -274,7 +280,35 @@ describe('NewEmergencyModal — Abmeldung während des Erstellens (hunt follow-u
     // Created: the draft is gone.
     await user.click(screen.getByRole('button', { name: 'Einsatz erstellen' }))
     expect(onCreateOperation).toHaveBeenCalledWith(expect.objectContaining({ location: 'Hauptstrasse 12' }))
-    expect(sessionStorage.getItem('kp-new-incident-draft:event-1')).toBeNull()
+    expect(sessionStorage.getItem('kp-new-incident-draft:user-1:event-1')).toBeNull()
+  })
+
+  it('the kept report is the operator\'s: whoever signs in next on the tab does not get it', async () => {
+    const user = userEvent.setup()
+    const answer = Promise.withResolvers<boolean>()
+    const first = renderWithIntl(
+      <NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={() => answer.promise} eventId="event-1" />,
+    )
+    await user.type(screen.getByLabelText('Telefonnummer'), '079 123 45 67')
+    await user.type(screen.getByLabelText('Ort'), 'Hauptstrasse 12')
+    await user.click(screen.getByRole('button', { name: 'Einsatz erstellen' }))
+    first.unmount()
+    await act(async () => answer.resolve(false))
+
+    // Another operator, same tab, same Ereignis: an empty form.
+    auth.user = { id: 'user-2' }
+    const other = renderWithIntl(
+      <NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={vi.fn()} eventId="event-1" />,
+    )
+    expect(screen.getByLabelText('Ort')).toHaveValue('')
+    expect(screen.getByLabelText('Telefonnummer')).toHaveValue('')
+    other.unmount()
+
+    // The first one back: their report is.
+    auth.user = { id: 'user-1' }
+    renderWithIntl(<NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={vi.fn()} eventId="event-1" />)
+    expect(screen.getByLabelText('Ort')).toHaveValue('Hauptstrasse 12')
+    expect(screen.getByLabelText('Telefonnummer')).toHaveValue('079 123 45 67')
   })
 
   it('what was typed in one Ereignis never opens in another – it waits as that one\'s draft', async () => {
