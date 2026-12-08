@@ -176,16 +176,16 @@ export function useBoardDispatch({
     labelOf: (operation) => getIncidentLocationLabel(operation),
     restore: release.restore,
     assign: assignFromPalette,
-    setPriority: (operationId, priority) => updateOperation(operationId, { priority }),
+    setPriority: (operationId, priority) => { void updateOperation(operationId, { priority }) },
     moveStatus: (operationId, status, previous) => {
       if (holdStatusMove(operationId, status)) return false
-      updateOperation(operationId, { status })
+      void updateOperation(operationId, { status })
       afterStatusMove(operationId, status, previous)
       return true
     },
     isMoveQuestionOpen,
-    revertPriority: (operationId, priority) => updateOperation(operationId, { priority }),
-    revertStatus: (operationId, status) => updateOperation(operationId, { status }),
+    revertPriority: (operationId, priority) => { void updateOperation(operationId, { priority }) },
+    revertStatus: (operationId, status) => { void updateOperation(operationId, { status }) },
     removeCrew,
     removeReko,
     removeVehicle,

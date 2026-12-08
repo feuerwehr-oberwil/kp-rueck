@@ -531,7 +531,7 @@ export function IncidentDialogs({
           : removeMaterial}
         zuFuss={assignmentOperation?.zuFuss ?? false}
         onToggleZuFuss={assignmentOperation
-          ? () => updateOperation(assignmentOperation.id, { zuFuss: !assignmentOperation.zuFuss })
+          ? () => { void updateOperation(assignmentOperation.id, { zuFuss: !assignmentOperation.zuFuss }) }
           : undefined}
         occupiedPersonnelIds={occupiedPersonnelIds}
         occupiedVehicleIds={occupiedVehicleIds}
@@ -592,7 +592,7 @@ export function IncidentDialogs({
         funkrufname={funkrufname}
         diveraEnabled={diveraEnabled}
         onOpenAssignment={dialogs.openAssignment}
-        onToggleZuFuss={(operation) => updateOperation(operation.id, { zuFuss: !operation.zuFuss })}
+        onToggleZuFuss={(operation) => { void updateOperation(operation.id, { zuFuss: !operation.zuFuss }) }}
         onOpenDetail={onOpenDetail}
         vehicleDrivers={gateDrivers}
         onSetDriverStay={(target, driverStay) => {

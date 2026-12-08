@@ -162,7 +162,7 @@ export function DisponierTransitionDialog({
   const offerBatch = !repeat && pendingStops.length > 0 && !siblingsAlreadyOut
 
   const dispatchWholeAuftrag = () => {
-    for (const stop of pendingStops) changeStatusToTop(stop.id, "enroute")
+    for (const stop of pendingStops) void changeStatusToTop(stop.id, "enroute")
     toast.success(t("disponiert.auftragBatchDone", { count: pendingStops.length }))
     onOpenChange(false)
   }

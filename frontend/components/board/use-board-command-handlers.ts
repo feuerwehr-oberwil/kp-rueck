@@ -276,7 +276,7 @@ export function useBoardCommandHandlers({
       // see `setOperationPriority`.
       onUpdateOperation: (opId, updates) => {
         if (updates.priority) setOperationPriority(opId, updates.priority)
-        else updateOperation(opId, updates)
+        else void updateOperation(opId, updates)
       },
       onMoveRight: moveOperationRight,
       onMoveLeft: moveOperationLeft,

@@ -147,7 +147,7 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
     if (!isEditor) return
     registerFieldActionHandler((incidentId, kind) => {
       storeFieldNudgeConfirmation(incidentId, kind)
-      changeStatusToTop(incidentId, kind === "complete" ? "returning" : "active")
+      void changeStatusToTop(incidentId, kind === "complete" ? "returning" : "active")
     })
     return () => registerFieldActionHandler(null)
   }, [isEditor, registerFieldActionHandler, changeStatusToTop])
@@ -174,7 +174,7 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   const handleToggleNachbarhilfe = (operationId: string) => {
     const operation = operations.find(op => op.id === operationId)
     if (operation) {
-      updateOperation(operationId, { nachbarhilfe: !operation.nachbarhilfe })
+      void updateOperation(operationId, { nachbarhilfe: !operation.nachbarhilfe })
     }
   }
 
@@ -182,7 +182,7 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   const handleToggleAmWarten = (operationId: string) => {
     const operation = operations.find(op => op.id === operationId)
     if (operation) {
-      updateOperation(operationId, { amWarten: !operation.amWarten })
+      void updateOperation(operationId, { amWarten: !operation.amWarten })
     }
   }
 
@@ -190,7 +190,7 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   const handleToggleZuFuss = (operationId: string) => {
     const operation = operations.find(op => op.id === operationId)
     if (operation) {
-      updateOperation(operationId, { zuFuss: !operation.zuFuss })
+      void updateOperation(operationId, { zuFuss: !operation.zuFuss })
     }
   }
 
