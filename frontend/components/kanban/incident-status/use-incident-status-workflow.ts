@@ -341,7 +341,11 @@ export function useIncidentStatusWorkflow({
       return true
     }
     if (isFirstDispatch(operation.status, targetStatus)) {
-      if (getMissingResources(operation).length === 0) return false
+      // «Anfahrt» also reminds of missing material (as before); straight into «Im Einsatz»
+      // only crew or vehicle hold the move – material alone never stopped it
+      const missing = getMissingResources(operation)
+      const holds = targetStatus === "active" ? missing.filter((r) => r !== "materials") : missing
+      if (holds.length === 0) return false
       setGate({ kind: "missingResources", dispatchTo: targetStatus, operationId, returnStatus: null, restoreAmWarten: false, held: true })
       return true
     }

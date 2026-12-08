@@ -187,6 +187,18 @@ describe("shared incident detail status workflow", () => {
     expect(out.result.current.holdStatusMove("incident-1", "active")).toBe(false)
   })
 
+  it("lets a crewed first dispatch into «Im Einsatz» through when only material is missing, as before", () => {
+    const crewed = { status: "reko_done" as const, crew: [crewMember("AdF Eins")], vehicles: [assignedVehicle("TLF")] }
+    const { result, changeStatusToTop } = renderWorkflow(operation(crewed))
+
+    act(() => result.current.requestStatusChange("incident-1", "active"))
+    expect(changeStatusToTop).toHaveBeenCalledWith("incident-1", "active")
+    expect(result.current.missingResourcesOperation).toBeNull()
+
+    // «Anfahrt» keeps its material reminder
+    expect(renderWorkflow(operation(crewed)).result.current.holdStatusMove("incident-1", "enroute")).toBe(true)
+  })
+
   it("opens Disponiert directly when all effective resources are present", () => {
     const { result } = renderWorkflow(operation({
       crew: [crewMember("AdF Eins")],
