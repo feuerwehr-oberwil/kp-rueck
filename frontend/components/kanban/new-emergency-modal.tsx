@@ -99,7 +99,8 @@ import { UnsavedChangesDialog } from "@/components/ui/unsaved-changes-dialog"
 import { Kbd } from "@/components/ui/kbd"
 import { ShellLoader } from "@/components/ui/shell-loader"
 import { useIsMac } from "@/lib/hooks/use-is-mac"
-import type { Priority } from "@/lib/priority"
+import { isPriority, type Priority } from "@/lib/priority"
+import { isRecord } from "@/lib/utils/safe-storage"
 
 /** LocationInput's own input id — the field a blocked submit focuses. */
 const LOCATION_FIELD_ID = "location_address"
@@ -194,16 +195,36 @@ function clearDraft(eventId: string | null) {
   }
 }
 
-/** The kept draft for `eventId`, or null (none, or unreadable). */
-function readDraft(eventId: string | null): Draft | null {
+/** What is stored for `eventId`, parsed; null when nothing or unreadable. */
+function parseDraft(eventId: string | null): unknown {
   try {
-    const stored: Partial<Draft> | null = JSON.parse(sessionStorage.getItem(draftKey(eventId)) ?? "null")
-    if (!stored) return null
-    const draft = { ...pickDraft(emptyForm()), ...stored }
-    return [draft.location, draft.notes, draft.contact, draft.contactPhone].every((text) => typeof text === "string") ? draft : null
+    const stored: unknown = JSON.parse(sessionStorage.getItem(draftKey(eventId)) ?? "null")
+    return stored
   } catch {
     return null
   }
+}
+
+/** The kept draft for `eventId`, or null (none, or unreadable). A missing field, or a
+ *  choice of the wrong shape, is the blank form's; a text of the wrong shape drops it all. */
+function readDraft(eventId: string | null): Draft | null {
+  const stored = parseDraft(eventId)
+  if (!isRecord(stored)) return null
+  const draft = pickDraft(emptyForm())
+  for (const key of ["location", "notes", "contact", "contactPhone"] as const) {
+    const text = stored[key] ?? draft[key]
+    if (typeof text !== "string") return null
+    draft[key] = text
+  }
+  const { incidentType, priority, source, coordinates } = stored
+  if (typeof incidentType === "string") draft.incidentType = incidentType
+  if (typeof priority === "string" && isPriority(priority)) draft.priority = priority
+  if (source === "operator" || source === "intake" || source === "feld") draft.source = source
+  if (Array.isArray(coordinates)) {
+    const [lat, lng]: unknown[] = coordinates
+    if (coordinates.length === 2 && typeof lat === "number" && typeof lng === "number") draft.coordinates = [lat, lng]
+  }
+  return draft
 }
 
 export function NewEmergencyModal({

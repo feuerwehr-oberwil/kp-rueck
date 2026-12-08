@@ -20,7 +20,11 @@ vi.mock('@/lib/geocoding', () => ({
   searchAddress,
   reverseGeocode: vi.fn().mockResolvedValue(null),
 }))
-vi.mock('@/lib/api-client', () => ({ apiClient: { getAllSettings: vi.fn().mockResolvedValue({}) } }))
+// No station point in the settings: no geocoder bias.
+vi.mock('@/lib/contexts/operations-context', () => {
+  const settings = {}
+  return { useOperations: () => ({ settings }) }
+})
 vi.mock('next/dynamic', () => ({ default: () => () => null }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))
