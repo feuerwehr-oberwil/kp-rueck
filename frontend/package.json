@@ -104,6 +104,8 @@
     "overrides": {
       "next-intl@4>@parcel/watcher": "-",
       "postcss@8": ">=8.5.18 <9",
+      "cross-spawn@7": ">=7.1.1 <8",
+      "minimatch@11": ">=11.0.10 <12",
       "brace-expansion@1": ">=1.1.21 <2",
       "brace-expansion@5": ">=5.0.12 <6",
       "js-yaml@4": ">=4.3.2 <5",
