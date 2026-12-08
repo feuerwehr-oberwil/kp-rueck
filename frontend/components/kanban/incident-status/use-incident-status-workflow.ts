@@ -34,7 +34,9 @@ interface UseIncidentStatusWorkflowOptions {
   /** The Aufträge — a stop's route is resolved through these, not through its
    *  own groupId, which lags a stop that was just added (findAuftragForStop). */
   groups: IncidentGroup[]
-  changeStatusToTop: (operationId: string, status: OperationStatus, extraUpdates?: Partial<Operation>) => void
+  /** Resolves true once the server took the status, false when it refused it (the store
+   *  has said so and reset the card). */
+  changeStatusToTop: (operationId: string, status: OperationStatus, extraUpdates?: Partial<Operation>) => Promise<boolean>
   removeMaterial: (operationId: string, materialId: string) => unknown
   unassignGroupResource: (groupId: string, assignmentId: string) => unknown
 }
@@ -106,8 +108,8 @@ export function useIncidentStatusWorkflow({
       if (!returnStatus) return
       // Called with two arguments when there is nothing to put back, so the
       // ordinary revert keeps exactly the call shape it always had.
-      if (restoreAmWarten) changeStatusToTop(operationId, returnStatus, { amWarten: true })
-      else changeStatusToTop(operationId, returnStatus)
+      if (restoreAmWarten) void changeStatusToTop(operationId, returnStatus, { amWarten: true })
+      else void changeStatusToTop(operationId, returnStatus)
     },
     [changeStatusToTop],
   )
@@ -360,7 +362,7 @@ export function useIncidentStatusWorkflow({
 
     if (holdStatusMove(operationId, targetStatus)) return
     const previousStatus = operation.status
-    changeStatusToTop(operationId, targetStatus)
+    void changeStatusToTop(operationId, targetStatus)
     if (targetStatus === "enroute") triggerDisponiertDialog(operationId, previousStatus)
     if (targetStatus === "reko") triggerRekoCheck(operationId, previousStatus)
     if (targetStatus === "returning") {
@@ -528,7 +530,7 @@ export function useIncidentStatusWorkflow({
       if (gate?.kind === "missingResources") {
         setGate(null)
         // The held dispatch happens now, with «Disponieren» (see `holdStatusMove`).
-        if (gate.held) changeStatusToTop(gate.operationId, "enroute")
+        if (gate.held) void changeStatusToTop(gate.operationId, "enroute")
       }
       setDisponiertRepeat(false)
       setDisponiertOperationId(operationId)
@@ -607,7 +609,7 @@ export function useIncidentStatusWorkflow({
     finishRekoReport: () => {
       if (gate?.kind !== "rekoReport") return
       setGate(null)
-      changeStatusToTop(gate.operationId, "reko_done")
+      void changeStatusToTop(gate.operationId, "reko_done")
     },
     materials,
   }

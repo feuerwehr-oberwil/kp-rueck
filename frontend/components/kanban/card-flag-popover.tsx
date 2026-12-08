@@ -69,7 +69,7 @@ function FlagNoteForm({ operation, edit, onDone }: { operation: Operation; edit:
   const copy = COPY[edit.flag]
 
   const write = (on: boolean, note?: string) => {
-    updateOperation(operation.id, flagUpdate(edit.flag, on, note))
+    void updateOperation(operation.id, flagUpdate(edit.flag, on, note))
     onDone()
   }
 

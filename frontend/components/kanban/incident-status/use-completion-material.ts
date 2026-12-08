@@ -16,7 +16,7 @@ interface UseCompletionMaterialOptions {
   midRoute: boolean
   groups: IncidentGroup[]
   materials: Material[]
-  changeStatusToTop: (operationId: string, status: OperationStatus, extraUpdates?: Partial<Operation>) => void
+  changeStatusToTop: (operationId: string, status: OperationStatus, extraUpdates?: Partial<Operation>) => Promise<boolean>
   removeMaterial: (operationId: string, materialId: string) => unknown
   unassignGroupResource: (groupId: string, assignmentId: string) => unknown
   /** Close the completion gate once its answers are written. */
@@ -158,7 +158,7 @@ export function useCompletionMaterial({
     if (!materialDecisionOperation) return { returned: [] as string[], kept: [] as string[] }
     // A held completion happens now: the status first (the server frees crew and
     // vehicles in that write), then the material answers below.
-    if (held) changeStatusToTop(materialDecisionOperation.id, "complete")
+    if (held) void changeStatusToTop(materialDecisionOperation.id, "complete")
     const returnedItems = materialDecisionItems.filter((item) => materialChoice(item) === "magazin")
     const kept = materialDecisionItems
       .filter((item) => materialChoice(item) === "vorort")

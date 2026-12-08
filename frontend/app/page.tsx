@@ -825,7 +825,7 @@ export default function FireStationDashboard() {
             materials={materials}
             onUpdate={(updates) => {
               if (selectedOperation) {
-                updateOperation(selectedOperation.id, updates)
+                void updateOperation(selectedOperation.id, updates)
               }
             }}
             onDelete={isEditor ? (operationId) => {

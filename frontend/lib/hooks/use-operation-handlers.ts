@@ -4,7 +4,7 @@ import type { Operation } from '@/lib/contexts/operations-context'
 
 interface UseOperationHandlersProps {
   selectedOperation: Operation | null
-  updateOperation: (id: string, updates: Partial<Operation>) => void
+  updateOperation: (id: string, updates: Partial<Operation>) => unknown
   /** Never rejects: a refusal or a failure toasts inside (`BoardActions`). */
   assignVehicleToOperation: (vehicleId: string, vehicleName: string, operationId: string) => Promise<boolean>
   deleteOperation: (operationId: string) => Promise<void>
