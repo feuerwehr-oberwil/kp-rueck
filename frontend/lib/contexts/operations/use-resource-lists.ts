@@ -143,13 +143,14 @@ export function useMaterialList(eventId: string | null) {
   const hasShownGroupsErrorRef = useRef(false)
   const hasEvent = !!eventId && isValidUUID(eventId)
 
-  /** The Module, or null when they could not be read (it toasts once per outage). Read by
-   *  the board load only, which applies them with the rest of its snapshot: a Modul renamed
-   *  in Einstellungen moves the sync version (hunt follow-up 25.11.), and the load it
-   *  starts must show the new name. */
+  /** The Module, or null when they could not be read (it toasts once per outage). Read
+   *  beside every board load (`readMaterialGroups` in use-board-sync): a Modul renamed in
+   *  Einstellungen moves the sync version (hunt follow-up 25.11.), and the load it starts
+   *  must show the new name. A lost answer marks no outage: the board's own reads speak for
+   *  the connection, and this one may end after they succeeded. */
   const loadMaterialGroups = useCallback(async (): Promise<MaterialGroup[] | null> => {
     try {
-      const apiGroups = await apiClient.getMaterialGroups()
+      const apiGroups = await apiClient.getMaterialGroups({ reportsOutage: false })
       hasShownGroupsErrorRef.current = false
       return apiGroups.map(apiGroupToGroup)
     } catch (error) {

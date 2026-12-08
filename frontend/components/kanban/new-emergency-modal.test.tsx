@@ -283,6 +283,27 @@ describe('NewEmergencyModal — Abmeldung während des Erstellens (hunt follow-u
     expect(sessionStorage.getItem('kp-new-incident-draft:user-1:event-1')).toBeNull()
   })
 
+  it('a reopen keeps the form as it was left – an Einsatzort emptied after a failed create stays empty', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    const onCreateOperation = vi.fn().mockResolvedValue(false)
+    const dialog = (open: boolean) => (
+      <NewEmergencyModal open={open} onOpenChange={onOpenChange} onCreateOperation={onCreateOperation} eventId="event-1" />
+    )
+    const { rerender } = renderWithIntl(dialog(true))
+    await user.type(screen.getByLabelText('Ort'), 'Hauptstrasse 12')
+    await user.click(screen.getByRole('button', { name: 'Einsatz erstellen' }))
+    expect(onCreateOperation).toHaveBeenCalledOnce()
+
+    await user.clear(screen.getByLabelText('Ort'))
+    await user.click(screen.getByRole('button', { name: 'Schliessen' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    rerender(dialog(false))
+    rerender(dialog(true))
+
+    expect(screen.getByLabelText('Ort')).toHaveValue('')
+  })
+
   it('the kept report is the operator\'s: whoever signs in next on the tab does not get it', async () => {
     const user = userEvent.setup()
     const answer = Promise.withResolvers<boolean>()

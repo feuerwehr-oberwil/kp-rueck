@@ -278,6 +278,25 @@ describe("OperationsProvider — reload scheduling", () => {
     expect(maxConcurrentIncidentFetches).toBe(1)
   })
 
+  it("a load whose version read outlives the Ereignis reads nothing more – not the Module either", async () => {
+    const { rerender } = await renderLoaded()
+
+    // A's next load waits on /sync-version while the operator switches to B.
+    let answerVersion = (_: { version: string }) => {}
+    api.getSyncVersion.mockClear().mockImplementationOnce(() => new Promise((resolve) => { answerVersion = resolve }))
+    act(() => ws.emit("incident_update"))
+    await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledOnce())
+    eventState.selectedEvent = { id: EVENT_B }
+    rerender()
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    expect(incidentCalls[0].eventId).toBe(EVENT_B)
+    loadMaterialGroups.mockClear()
+
+    await act(async () => answerVersion({ version: "v2" }))
+    expect(incidentCalls).toHaveLength(1)
+    expect(loadMaterialGroups).not.toHaveBeenCalled()
+  })
+
   it("drops a reload for the previous Ereignis that lands after the switch", async () => {
     const { result, rerender } = await renderLoaded()
 

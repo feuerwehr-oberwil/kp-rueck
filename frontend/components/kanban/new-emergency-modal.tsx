@@ -259,16 +259,20 @@ export function NewEmergencyModal({
 
   // When opened as an Auftrag "+ Stop", stamp the preset group so the created
   // incident is attached at creation. Cleared again by the reset on submit/close.
-  // An empty form starts from a draft a sign-out took away (`readDraft`).
+  // An empty form starts from a draft a sign-out took away (`readDraft`) – on the first open
+  // for this user and Ereignis only: a reopen keeps the form as it was left, emptied too.
   // The form belongs to one Ereignis: opened in another, what was typed for the first is
   // kept as ITS draft and the form starts from the new one's (never creates there).
   const formEventId = useRef(eventId)
+  const draftLoadedFor = useRef<string | null>(null)
   useEffect(() => {
     if (!open) return
     const switched = formEventId.current !== eventId
     if (switched && hasTyped(latestForm.current)) saveDraft(draftKey(userId, formEventId.current), latestForm.current)
     formEventId.current = eventId
-    const draft = readDraft(draftKey(userId, eventId))
+    const key = draftKey(userId, eventId)
+    const draft = draftLoadedFor.current === key ? null : readDraft(key)
+    draftLoadedFor.current = key
     updateForm((prev) => {
       const current = switched ? emptyForm() : prev
       return { ...(draft && !hasTyped(current) ? { ...current, ...draft } : current), groupId: defaultGroupId }

@@ -228,10 +228,14 @@ export function useBoardSync(input: BoardSyncInput) {
     // must show the new name). Station-wide and only labels: a failed or slow read neither
     // holds up nor fails the board – the last good ones stay, and the poll reads them again
     // until one gets through (`stopPollingIfSocketCarries`). The newest read wins; the poll
-    // asks again only when none is on its way.
+    // asks again only when none is on its way. None starts once this effect is cleaned up
+    // (`active`): a load or poll that resumes after an Ereignis switch must not supersede the
+    // new board's read, nor restart this effect's polling.
+    let active = true
     let materialGroupsStale = false
     let materialGroupsReading = false
     const readMaterialGroups = () => {
+      if (!active) return
       const readId = ++groupsReadIds.current
       materialGroupsReading = true
       void loadMaterialGroups().then((read) => {
@@ -295,6 +299,8 @@ export function useBoardSync(input: BoardSyncInput) {
         // reload — the old trailing fetch could store a version NEWER than the
         // data it was paired with, blinding the polling fallback to a change.
         const versionSnapshot = await apiClient.getSyncVersion(eventId).catch(() => null)
+        // Another Ereignis, or signed out, while the version was read: nothing more to read.
+        if (!isCurrentLoad()) return
         // Released while the version was read (lib/tab-release.ts): the reads below would go
         // out after the tab let go.
         if (isTabReleased()) return
@@ -590,6 +596,8 @@ export function useBoardSync(input: BoardSyncInput) {
       try {
         // Lightweight version check before full reload
         const { version } = await apiClient.getSyncVersion(eventId)
+        // This effect was cleaned up while the version was read (another Ereignis).
+        if (!active) return
         // The load records the version once its snapshot is on screen – recorded here,
         // a failed load left «same version» on the next tick, which certified the old board.
         if (version !== lastSyncVersionRef.current) {
@@ -697,6 +705,7 @@ export function useBoardSync(input: BoardSyncInput) {
       reloadScheduler.dispose()
       if (reloadSchedulerRef.current === reloadScheduler) reloadSchedulerRef.current = null
       // Invalidate the load and the Module read still in flight, if any (see `loadData`).
+      active = false
       loadIds.current++
       groupsReadIds.current++
       wsClient.disconnect()
