@@ -2134,9 +2134,9 @@ async def _bell_types(sessions: async_sessionmaker[AsyncSession], event_id: UUID
         return list(await db.scalars(select(Notification.type).where(Notification.event_id == event_id)))
 
 
-async def test_a_hosted_takeover_waits_for_each_write_phase_of_a_bell_poll_on_a_standby_box(box_led):
-    """A hosted takeover the sync brings in mid-poll waits for the phase that is writing, and the
-    poll's next phase sees it and writes nothing. A fatigue row widened after the box lost the
+async def test_a_hosted_takeover_waits_for_a_bell_poll_on_a_standby_box_up_to_its_commit(box_led):
+    """A hosted takeover the sync brings in mid-poll waits until the poll has committed: every
+    row the poll writes, it writes as the leader. A fatigue row widened after the box lost the
     lead would merge with the hosted dismissal and mark people acknowledged nobody saw. A status
     update's stamp on the Ereignis row does not wait for the poll."""
     sessions, event_id = box_led
@@ -2164,15 +2164,22 @@ async def test_a_hosted_takeover_waits_for_each_write_phase_of_a_bell_poll_on_a_
         except AssertionError:
             takeover_waited = False
         await fatigue.rollback()
+        shown = await asyncio.wait_for(poll, timeout=10)
+        # The poll is done but has not committed: the takeover still waits.
+        try:
+            await wait_until_blocked(sessions)
+            waited_for_commit = True
+        except AssertionError:
+            waited_for_commit = False
+        await polling.commit()
         await asyncio.wait_for(takeover, timeout=10)
         await syncing.commit()
-        shown = await asyncio.wait_for(poll, timeout=10)
-        await polling.commit()
 
     assert stamped, "a status update's stamp waited for the poll"
-    assert takeover_waited, "the takeover did not wait for the poll's fatigue write"
-    assert shown == []
-    assert await _bell_types(sessions, event_id) == []
+    assert takeover_waited, "the takeover did not wait for the poll"
+    assert waited_for_commit, "the takeover did not wait for the poll's commit"
+    assert [n.type for n in shown] == ["missing_location"]
+    assert await _bell_types(sessions, event_id) == ["missing_location"]
 
 
 async def test_a_bell_poll_on_a_standby_box_writes_nothing_while_a_takeover_is_being_applied(box_led):

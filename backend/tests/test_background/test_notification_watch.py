@@ -232,3 +232,39 @@ async def test_an_archived_ereignis_is_left_alone(db_session: AsyncSession, monk
     await notification_watch.evaluate_open_events(maker)
 
     assert event.id not in seen
+
+
+@pytest.mark.asyncio
+async def test_a_failed_evaluation_keeps_nothing_it_wrote(
+    db_session: AsyncSession, test_event, test_personnel, told, monkeypatch
+):
+    """The time-on-duty step no longer commits in the middle of an evaluation (hunt follow-up
+    25.11.): an evaluation that fails after it leaves no half of its result behind."""
+    from app.models import EventAttendance
+    from app.services import notification_service
+    from app.services.notification_service import NotificationSettings
+
+    monkeypatch.setattr(
+        notification_service, "get_notification_settings", AsyncMock(return_value=NotificationSettings(fatigue_hours=4))
+    )
+    db_session.add(
+        EventAttendance(
+            event_id=test_event.id,
+            personnel_id=test_personnel.id,
+            checked_in=True,
+            checked_in_at=datetime.now(UTC) - timedelta(hours=8),
+        )
+    )
+    await db_session.commit()
+    maker = async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    fatigue = select(Notification.id).where(
+        Notification.event_id == test_event.id, Notification.type == "personnel_fatigue"
+    )
+
+    with monkeypatch.context() as fault:
+        fault.setattr(notification_service, "_deduplicate_and_save", AsyncMock(side_effect=RuntimeError("injected")))
+        assert await notification_watch.evaluate_open_events(maker) == []
+    assert (await db_session.scalars(fatigue)).all() == []
+
+    assert await notification_watch.evaluate_open_events(maker) == [test_event.id]
+    assert len((await db_session.scalars(fatigue)).all()) == 1
