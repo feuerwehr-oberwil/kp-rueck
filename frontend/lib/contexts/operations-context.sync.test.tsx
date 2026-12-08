@@ -42,6 +42,8 @@ vi.mock("./event-context", () => ({ useEvent: () => eventState }))
 
 const refreshPersonnel = vi.hoisted(() => vi.fn())
 const refreshMaterials = vi.hoisted(() => vi.fn())
+const loadMaterialGroups = vi.hoisted(() => vi.fn())
+const setMaterialGroups = vi.hoisted(() => vi.fn())
 // The roster/depot loaders the provider owns: the board load calls their
 // refreshers (with skipStateUpdate) and writes the reconciled lists.
 const NO_GROUPS = vi.hoisted(() => [] as unknown[])
@@ -55,7 +57,7 @@ vi.mock("./operations/use-resource-lists", () => ({
   },
   useMaterialList: () => {
     const [materials, setMaterials] = useState<unknown[]>([])
-    return { materials, setMaterials, materialGroups: NO_GROUPS, refreshMaterials, setMaterialOutOfService }
+    return { materials, setMaterials, materialGroups: NO_GROUPS, refreshMaterials, loadMaterialGroups, setMaterialGroups, setMaterialOutOfService }
   },
 }))
 
@@ -181,6 +183,8 @@ beforeEach(() => {
   api.updateIncident.mockReset().mockResolvedValue({})
   refreshPersonnel.mockReset().mockResolvedValue([])
   refreshMaterials.mockReset().mockResolvedValue([])
+  loadMaterialGroups.mockReset().mockResolvedValue([])
+  setMaterialGroups.mockReset()
 })
 
 afterEach(() => {
@@ -272,6 +276,25 @@ describe("OperationsProvider — reload scheduling", () => {
     await waitFor(() => expect(refreshed).toBe(true))
     expect(result.current.operations.map((o) => o.id)).toEqual(["1", "9"])
     expect(maxConcurrentIncidentFetches).toBe(1)
+  })
+
+  it("a load whose version read outlives the Ereignis reads nothing more – not the Module either", async () => {
+    const { rerender } = await renderLoaded()
+
+    // A's next load waits on /sync-version while the operator switches to B.
+    let answerVersion = (_: { version: string }) => {}
+    api.getSyncVersion.mockClear().mockImplementationOnce(() => new Promise((resolve) => { answerVersion = resolve }))
+    act(() => ws.emit("incident_update"))
+    await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledOnce())
+    eventState.selectedEvent = { id: EVENT_B }
+    rerender()
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    expect(incidentCalls[0].eventId).toBe(EVENT_B)
+    loadMaterialGroups.mockClear()
+
+    await act(async () => answerVersion({ version: "v2" }))
+    expect(incidentCalls).toHaveLength(1)
+    expect(loadMaterialGroups).not.toHaveBeenCalled()
   })
 
   it("drops a reload for the previous Ereignis that lands after the switch", async () => {
@@ -479,6 +502,48 @@ describe("OperationsProvider — a failed load is not an empty board", () => {
     await answer([incident("1")])
 
     await waitFor(() => expect(result.current.ops.homeCity).toBe("Oberwil"))
+  })
+
+  it("every board load reads the Module; one that could not neither fails the board nor stays unread (hunt follow-up 25.11.)", async () => {
+    // A Modul renamed in Einstellungen moves the sync version; the load it starts must bring
+    // the new name. A failed read keeps the old Module and the board's «Aktualisiert», and the
+    // poll reads them again – with the socket up and no other change on the way.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    loadMaterialGroups.mockResolvedValueOnce(null)
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(result.current.ops.operations).toHaveLength(1))
+    expect(result.current.sync.lastSyncAt).not.toBeNull()
+    expect(loadMaterialGroups).toHaveBeenCalledTimes(1)
+    expect(setMaterialGroups).not.toHaveBeenCalled()
+
+    // Same version: the poll reads the Module alone, not the board.
+    await pass(6_500)
+    await waitFor(() => expect(setMaterialGroups).toHaveBeenCalledWith([]))
+    expect(loadMaterialGroups).toHaveBeenCalledTimes(2)
+    expect(incidentCalls).toHaveLength(0)
+
+    // Read: the next tick hands back to the socket, and no poll follows.
+    await pass(6_500)
+    api.getSyncVersion.mockClear()
+    await pass(30_000)
+    expect(api.getSyncVersion).not.toHaveBeenCalled()
+  })
+
+  it("a Modul read that hangs holds up no board load, and R / F5 says «Aktualisiert»", async () => {
+    const { result } = await renderLoaded()
+    loadMaterialGroups.mockImplementation(() => new Promise(() => {}))
+
+    let outcome: Promise<boolean> = Promise.resolve(false)
+    act(() => {
+      outcome = result.current.refreshOperations()
+    })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1"), incident("2")])
+
+    await expect(outcome).resolves.toBe(true)
+    expect(result.current.operations).toHaveLength(2)
   })
 
   it("retries by polling even with the socket up, and a good load clears the error", async () => {

@@ -7,6 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
@@ -251,19 +252,21 @@ async def list_material_groups(
     current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
 ) -> Sequence[MaterialGroup]:
-    """List all material groups with their materials."""
-    result = await db.execute(select(MaterialGroup).order_by(MaterialGroup.location_sort_order, MaterialGroup.name))
-    groups = result.scalars().all()
-    # Eagerly load materials for each group
-    for group in groups:
-        await db.refresh(group, ["materials"])
-    return groups
+    """List all material groups with their materials (one query for all of them: every board
+    load reads this list)."""
+    result = await db.execute(
+        select(MaterialGroup)
+        .options(selectinload(MaterialGroup.materials))
+        .order_by(MaterialGroup.location_sort_order, MaterialGroup.name)
+    )
+    return result.scalars().all()
 
 
 @groups_router.post("/", response_model=schemas.MaterialGroupResponse, status_code=status.HTTP_201_CREATED)
 async def create_material_group(
     group: schemas.MaterialGroupCreate,
     current_user: CurrentEditor,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ) -> MaterialGroup:
     """Create a material group and optionally assign materials to it."""
@@ -282,6 +285,7 @@ async def create_material_group(
 
     await db.flush()
     await db.refresh(db_group, ["materials"])
+    background_tasks.add_task(broadcast_material_update, {"group_id": str(db_group.id)}, "update")
     return db_group
 
 
@@ -290,6 +294,7 @@ async def update_material_group(
     group_id: uuid.UUID,
     group_update: schemas.MaterialGroupUpdate,
     current_user: CurrentEditor,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ) -> MaterialGroup:
     """Update a material group."""
@@ -313,7 +318,12 @@ async def update_material_group(
             )
 
     await db.flush()
-    await db.refresh(db_group, ["materials"])
+    # `updated_at` too: the flush expired it (onupdate), and reading it lazily while the
+    # response is built is IO outside the session's greenlet – every rename answered 500.
+    await db.refresh(db_group, ["updated_at", "materials"])
+    # A connected board does not poll /sync-version: the material event makes it reload, and
+    # every board load reads the Module (a rename on screen, hunt follow-up 25.11.).
+    background_tasks.add_task(broadcast_material_update, {"group_id": str(group_id)}, "update")
     return db_group
 
 
@@ -321,6 +331,7 @@ async def update_material_group(
 async def delete_material_group(
     group_id: uuid.UUID,
     current_user: CurrentEditor,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """Delete a material group. Materials are unlinked, not deleted."""
@@ -340,3 +351,4 @@ async def delete_material_group(
         # unlinked). Roll back and return a clear conflict instead of a raw 500.
         await db.rollback()
         raise HTTPException(status_code=409, detail="Materialgruppe wird noch verwendet") from None
+    background_tasks.add_task(broadcast_material_update, {"group_id": str(group_id)}, "delete")

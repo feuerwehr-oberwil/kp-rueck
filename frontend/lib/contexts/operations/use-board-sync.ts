@@ -40,6 +40,8 @@ export interface BoardSyncInput {
   isEventLoaded: boolean
   refreshPersonnel: ReturnType<typeof usePersonnelList>["refreshPersonnel"]
   refreshMaterials: ReturnType<typeof useMaterialList>["refreshMaterials"]
+  loadMaterialGroups: ReturnType<typeof useMaterialList>["loadMaterialGroups"]
+  setMaterialGroups: ReturnType<typeof useMaterialList>["setMaterialGroups"]
   setPersonnel: Dispatch<SetStateAction<Person[]>>
   setMaterials: Dispatch<SetStateAction<Material[]>>
   setOperations: Dispatch<SetStateAction<Operation[]>>
@@ -71,7 +73,9 @@ export function useBoardSync(input: BoardSyncInput) {
     isEventLoaded,
     refreshPersonnel,
     refreshMaterials,
+    loadMaterialGroups,
     setPersonnel,
+    setMaterialGroups,
     setMaterials,
     setOperations,
     setGroups,
@@ -125,6 +129,8 @@ export function useBoardSync(input: BoardSyncInput) {
   const lastSyncVersionRef = useRef<string | null>(null)
   // Id of the newest board load; see `loadData`.
   const loadIdRef = useRef<number>(0)
+  // Id of the newest Module read; see `readMaterialGroups` in the sync effect.
+  const groupsReadIdRef = useRef<number>(0)
   // The Ereignis whose board is in state — see the switch reset in the sync effect.
   const boardEventIdRef = useRef<string | null>(null)
 
@@ -215,6 +221,31 @@ export function useBoardSync(input: BoardSyncInput) {
     const eventId = selectedEvent.id
     // A counter, not a DOM ref — the cleanup below bumps the live value on purpose.
     const loadIds = loadIdRef
+    const groupsReadIds = groupsReadIdRef
+
+    // The Module (material groups) beside every board load, never part of it (hunt follow-up
+    // 25.11.: a Modul renamed in Einstellungen moves the sync version, and the load it starts
+    // must show the new name). Station-wide and only labels: a failed or slow read neither
+    // holds up nor fails the board – the last good ones stay, and the poll reads them again
+    // until one gets through (`stopPollingIfSocketCarries`). The newest read wins; the poll
+    // asks again only when none is on its way. None starts once this effect is cleaned up
+    // (`active`): a load or poll that resumes after an Ereignis switch must not supersede the
+    // new board's read, nor restart this effect's polling.
+    let active = true
+    let materialGroupsStale = false
+    let materialGroupsReading = false
+    const readMaterialGroups = () => {
+      if (!active) return
+      const readId = ++groupsReadIds.current
+      materialGroupsReading = true
+      void loadMaterialGroups().then((read) => {
+        if (readId !== groupsReadIds.current) return
+        materialGroupsReading = false
+        materialGroupsStale = read === null
+        if (read) setMaterialGroups(read)
+        else startPolling()
+      })
+    }
 
     // Another Ereignis: the board in state is the PREVIOUS one's, and it must go
     // before B's first load, not after it. «Keep the last good board» (a0f05021)
@@ -268,9 +299,12 @@ export function useBoardSync(input: BoardSyncInput) {
         // reload — the old trailing fetch could store a version NEWER than the
         // data it was paired with, blinding the polling fallback to a change.
         const versionSnapshot = await apiClient.getSyncVersion(eventId).catch(() => null)
+        // Another Ereignis, or signed out, while the version was read: nothing more to read.
+        if (!isCurrentLoad()) return
         // Released while the version was read (lib/tab-release.ts): the reads below would go
         // out after the tab let go.
         if (isTabReleased()) return
+        readMaterialGroups()
 
         // Fetch all data in parallel. skipStateUpdate keeps the raw personnel/material
         // list off the UI — we write reconciled, event-scoped state below in one go,
@@ -278,9 +312,9 @@ export function useBoardSync(input: BoardSyncInput) {
         //
         // A failed fetch never becomes an empty list: every read rejects (an
         // offline one with `NetworkError`), the reload fails as a whole and the
-        // board keeps its last good state. Settings and the
-        // Restliste are the exceptions — a failure there keeps the previous
-        // value instead of failing the board.
+        // board keeps its last good state. Settings and the Restliste are the
+        // exceptions — a failure there keeps the previous value instead of
+        // failing the board. The Module are not part of it (`readMaterialGroups`).
         //
         // ⚠️ Special functions, assignments, reko summaries and Aufträge are part of the snapshot,
         // not decoration: they used to be allSettled and «non-fatal», so a failed assignments
@@ -562,6 +596,8 @@ export function useBoardSync(input: BoardSyncInput) {
       try {
         // Lightweight version check before full reload
         const { version } = await apiClient.getSyncVersion(eventId)
+        // This effect was cleaned up while the version was read (another Ereignis).
+        if (!active) return
         // The load records the version once its snapshot is on screen – recorded here,
         // a failed load left «same version» on the next tick, which certified the old board.
         if (version !== lastSyncVersionRef.current) {
@@ -574,6 +610,7 @@ export function useBoardSync(input: BoardSyncInput) {
           // current, whatever a failed reload in between said.
           setLastSyncAt(new Date())
           setLoadError(null)
+          if (materialGroupsStale && !materialGroupsReading) readMaterialGroups()
           stopPollingIfSocketCarries()
         }
       } catch {
@@ -607,8 +644,9 @@ export function useBoardSync(input: BoardSyncInput) {
     // A failed load polls even with the socket up (see loadData's catch); the
     // first sync that gets through hands back to the socket.
     const onLoadFailed = () => startPolling()
+    // The socket carries the board, and no Module read waits for a retry.
     const stopPollingIfSocketCarries = () => {
-      if (wsClient.getStatus() === 'connected') stopPolling()
+      if (wsClient.getStatus() === 'connected' && !materialGroupsStale) stopPolling()
     }
 
     const statusUnsubscribe = wsClient.onStatusChange((status: WebSocketStatus) => {
@@ -666,8 +704,10 @@ export function useBoardSync(input: BoardSyncInput) {
       stopPolling()
       reloadScheduler.dispose()
       if (reloadSchedulerRef.current === reloadScheduler) reloadSchedulerRef.current = null
-      // Invalidate the load still in flight, if any (see `loadData`).
+      // Invalidate the load and the Module read still in flight, if any (see `loadData`).
+      active = false
       loadIds.current++
+      groupsReadIds.current++
       wsClient.disconnect()
     }
   }, [
@@ -677,7 +717,9 @@ export function useBoardSync(input: BoardSyncInput) {
     isEventLoaded,
     refreshPersonnel,
     refreshMaterials,
+    loadMaterialGroups,
     setPersonnel,
+    setMaterialGroups,
     setMaterials,
     // Stable (state setters and refs handed in by the provider): listed only
     // because they arrive as arguments now; they never re-run the effect.

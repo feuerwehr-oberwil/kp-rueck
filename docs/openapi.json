@@ -11258,7 +11258,7 @@
           "material-groups"
         ],
         "summary": "List Material Groups",
-        "description": "List all material groups with their materials.",
+        "description": "List all material groups with their materials (one query for all of them: every board\nload reads this list).",
         "operationId": "list_material_groups_api_material_groups__get",
         "parameters": [
           {

@@ -3796,7 +3796,8 @@ export interface paths {
         };
         /**
          * List Material Groups
-         * @description List all material groups with their materials.
+         * @description List all material groups with their materials (one query for all of them: every board
+         *     load reads this list).
          */
         get: operations["list_material_groups_api_material_groups__get"];
         put?: never;

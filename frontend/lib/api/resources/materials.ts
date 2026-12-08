@@ -5,7 +5,7 @@
  * the one client object). Methods go through the shared transport in `../http`.
  */
 
-import { request as httpRequest, requestVoid } from '../http'
+import { request as httpRequest, requestVoid, type RequestOptions } from '../http'
 import type {
   BulkCategorySortOrderUpdate,
   ApiMaterialResource,
@@ -73,8 +73,10 @@ export class MaterialsApi {
   }
 
   // Material Groups
-  async getMaterialGroups(): Promise<ApiMaterialGroup[]> {
-    return httpRequest<ApiMaterialGroup[]>('/api/material-groups/')
+  /** `reportsOutage: false` for the board's read beside its load: a lost answer is the
+   *  Module's news, not the board's connection (see `RequestOptions`). */
+  async getMaterialGroups(options: Pick<RequestOptions, 'reportsOutage'> = {}): Promise<ApiMaterialGroup[]> {
+    return httpRequest<ApiMaterialGroup[]>('/api/material-groups/', options)
   }
 
   async createMaterialGroup(data: { name: string; description?: string; location?: string; location_sort_order?: number; material_ids?: string[] }): Promise<ApiMaterialGroup> {
