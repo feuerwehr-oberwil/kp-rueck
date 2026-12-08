@@ -88,30 +88,6 @@ async def test_folders_and_files_that_are_not_photos_are_left_alone(db_session, 
     assert stray.exists() and top.exists()
 
 
-async def test_a_file_a_merge_attaches_meanwhile_stays(db_session, test_incident, photos_dir, monkeypatch):
-    """Listed as old, then a merge keeps it and attaches it anew (copy_photos refreshes its
-    change time) before its row commits: the re-check before removal spares it."""
-    from app.background import photo_orphans
-
-    source = _file(photos_dir / str(uuid4()), "kept.jpg")
-    target = _file(photos_dir / str(test_incident.id), "kept.jpg")
-    long_ago = time.time() - 30 * 24 * 3600
-    for path in (source, target):
-        os.utime(path, (long_ago, long_ago))
-    before = target.stat()
-
-    def listed_then_attached(_photos_dir, _cutoff):
-        photo_storage.copy_photos(UUID(source.parent.name), test_incident.id, ["kept.jpg"])
-        return [(str(test_incident.id), target)]
-
-    monkeypatch.setattr(photo_orphans, "_old_files", listed_then_attached)
-    assert await sweep_orphan_photos(db_session) == 0
-    assert target.exists()
-    after = target.stat()
-    assert after.st_mtime_ns == before.st_mtime_ns  # «taken at» unchanged
-    assert after.st_ctime_ns > before.st_ctime_ns
-
-
 async def test_the_sweep_waits_for_a_merge_that_attaches_photos(test_engine, photos_dir):
     """A merge holds the shared photo-files lock from its copy to its commit; the sweep takes
     it exclusively, so it reads the rows such a merge writes."""
@@ -185,3 +161,76 @@ async def test_an_open_standby_conflict_keeps_the_photos_it_can_put_back(db_sess
     assert await sweep_orphan_photos(db_session, now=LATER) == 1
     assert deleted_row.exists() and lost_field.exists()
     assert not decided.exists()
+
+
+async def test_a_restore_committed_while_the_sweep_reads_keeps_its_photo(test_engine, photos_dir, monkeypatch):
+    """«Wiederherstellen» writes the report back and resolves its conflict in one commit. The
+    sweep reads every reference in one statement, so a commit landing right after that read is
+    seen in neither half – the open conflict still holds the name. Read in separate statements,
+    the report read came before the commit and the conflict read after it, and the photo went."""
+    from sqlalchemy import delete, update
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.models import Event, EventConflict, Incident
+
+    maker = async_sessionmaker(bind=test_engine, expire_on_commit=False)
+    event_id, incident_id, conflict_id = uuid4(), uuid4(), uuid4()
+    async with maker() as setup:
+        setup.add(Event(id=event_id, name="Offline geführt", training_flag=False))
+        await setup.flush()
+        setup.add(
+            Incident(
+                id=incident_id,
+                event_id=event_id,
+                title="Keller",
+                type="elementarereignis",
+                priority="high",
+                status="incoming",
+            )
+        )
+        setup.add(
+            EventConflict(
+                id=conflict_id,
+                event_id=event_id,
+                table_name="reko_reports",
+                row_id=uuid4(),
+                kind="deleted",
+                kept_on="hosted",
+                deleted_on="hosted",
+                row={"photos_json": ["restored.jpg"]},
+            )
+        )
+        await setup.commit()
+    photo = _file(photos_dir / str(incident_id), "restored.jpg")
+
+    async def restore() -> None:
+        async with maker() as other:
+            other.add(RekoReport(incident_id=incident_id, token="t", is_draft=False, photos_json=["restored.jpg"]))
+            await other.execute(
+                update(EventConflict).where(EventConflict.id == conflict_id).values(resolved_at=datetime.now(UTC))
+            )
+            await other.commit()
+
+    try:
+        async with maker() as sweep:
+            execute = sweep.execute
+            calls = 0
+
+            async def restored_after_the_first_read(*args, **kwargs):
+                nonlocal calls
+                result = await execute(*args, **kwargs)
+                calls += 1
+                if calls == 2:  # the photo-files lock, then the first read of references
+                    await restore()
+                return result
+
+            monkeypatch.setattr(sweep, "execute", restored_after_the_first_read)
+            assert await sweep_orphan_photos(sweep, now=LATER) == 0
+            await sweep.rollback()
+        assert photo.exists()
+    finally:
+        async with maker() as cleanup:
+            await cleanup.execute(delete(RekoReport).where(RekoReport.incident_id == incident_id))
+            await cleanup.execute(delete(Incident).where(Incident.id == incident_id))
+            await cleanup.execute(delete(Event).where(Event.id == event_id))
+            await cleanup.commit()

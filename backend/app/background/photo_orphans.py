@@ -15,13 +15,15 @@ The folder of a card merged into another (`incidents.merged_into_id`) is never s
 photos are the originals «Trennen» copies back – and after a merge by an older build the
 only complete ones.
 Only files at least `MIN_AGE` old by BOTH their modification and their inode-change time
-are candidates: an upload whose commit is still on its way is seconds old, and a merge copy
-(`copy2` keeps the source's mtime) – or a file a merge keeps and attaches anew
-(`copy_photos` refreshes its change time) – is new by its change time. The age is checked
-again right before each removal, after the rows were read. A merge attaches existing files
-under the shared photo-files lock, held to its commit; the sweep holds it exclusively from
-listing to removal, so it reads every row such a merge writes
-(`photo_storage.PHOTO_FILES_LOCK`). Folders that are not an
+are candidates: an upload whose commit is still on its way is seconds old, and a copy
+(`copy2` keeps the source's mtime) is new by its change time.
+A merge attaches existing files under the shared photo-files lock, held to its commit
+(`photo_storage.PHOTO_FILES_LOCK`). The sweep takes it exclusively before it lists the files
+and holds it to the removal, then reads every reference in ONE statement: under READ
+COMMITTED each statement has its own snapshot, and with three reads a change committed
+between them (a «Wiederherstellen» that resolves its conflict and writes the report back, a
+«Trennen» the standby sync applies) could be missed by both. Not REPEATABLE READ either: its
+snapshot would date from the lock wait and miss the rows a merge committed meanwhile. Folders that are not an
 incident id, and files at the top of the photo folder, are not touched. A standby box does
 not run it: its photos follow the mirrored rows. Nor does the demo: its reset clears the
 photo folder. Never raises.
@@ -47,28 +49,29 @@ logger = get_logger(__name__)
 #: How old a file must be before it may go – far past any request still on its way.
 MIN_AGE = timedelta(hours=24)
 
+#: Every reference, in one statement (one snapshot, see the module header). `kind`:
+#: `report` – a file a report names under its incident's folder; `conflict` – a name an open
+#: standby conflict can put back (`api/standby._resolution`), kept in every folder; `merged` –
+#: the folder of a card merged into another.
 _REFERENCES = text(
     """
-    SELECT incident_id::text, jsonb_array_elements_text(photos_json) FROM reko_reports
-      WHERE jsonb_typeof(photos_json) = 'array'
-    UNION
-    SELECT incident_id::text, jsonb_array_elements_text(photos_json) FROM schadenplatz_reports
-      WHERE jsonb_typeof(photos_json) = 'array'
-    UNION
-    SELECT incident_id::text, jsonb_array_elements_text(row_json -> 'photos_json') FROM reko_reports_folded
-      WHERE jsonb_typeof(row_json -> 'photos_json') = 'array'
-    """
-)
-
-#: Names an open standby conflict can still put back on a report (`api/standby._resolution`).
-_CONFLICT_NAMES = text(
-    """
-    SELECT jsonb_array_elements_text(c."row" -> 'photos_json') FROM event_conflicts c
+    SELECT 'report' AS kind, incident_id::text AS folder, jsonb_array_elements_text(photos_json) AS name
+      FROM reko_reports WHERE jsonb_typeof(photos_json) = 'array'
+    UNION ALL
+    SELECT 'report', incident_id::text, jsonb_array_elements_text(photos_json)
+      FROM schadenplatz_reports WHERE jsonb_typeof(photos_json) = 'array'
+    UNION ALL
+    SELECT 'report', incident_id::text, jsonb_array_elements_text(row_json -> 'photos_json')
+      FROM reko_reports_folded WHERE jsonb_typeof(row_json -> 'photos_json') = 'array'
+    UNION ALL
+    SELECT 'conflict', NULL, jsonb_array_elements_text(c."row" -> 'photos_json') FROM event_conflicts c
       WHERE c.resolved_at IS NULL AND jsonb_typeof(c."row" -> 'photos_json') = 'array'
-    UNION
-    SELECT jsonb_array_elements_text(c.columns -> 'photos_json' -> side.name)
+    UNION ALL
+    SELECT 'conflict', NULL, jsonb_array_elements_text(c.columns -> 'photos_json' -> side.name)
       FROM event_conflicts c, (VALUES ('kept'), ('lost')) AS side(name)
       WHERE c.resolved_at IS NULL AND jsonb_typeof(c.columns -> 'photos_json' -> side.name) = 'array'
+    UNION ALL
+    SELECT 'merged', id::text, NULL FROM incidents WHERE merged_into_id IS NOT NULL
     """
 )
 
@@ -108,26 +111,24 @@ async def sweep_orphan_photos(db: AsyncSession, *, now: datetime | None = None) 
     cutoff = ((now or datetime.now(UTC)) - MIN_AGE).timestamp()
     # Until `db`'s transaction ends: no merge attaches a file between the listing and the unlink.
     await lock_photo_files(db, exclusive=True)
-    # Files first, rows second: a row committed in between can only name a file this list
-    # already holds if that file is old – and an old file named anew is a merge copy, which
-    # is new by its change time and so not in the list.
+    # Files first, references second: a report committed after the listing names an old file
+    # only when a merge attached it – and a merge waits for this lock.
     candidates = await asyncio.to_thread(_old_files, photo_storage.photos_dir, cutoff)
     if not candidates:
         return 0
-    referenced = {(incident_id, name) for incident_id, name in (await db.execute(_REFERENCES)).all()}
-    held_by_conflict = set((await db.execute(_CONFLICT_NAMES)).scalars())
-    merged_away = set(
-        (await db.execute(text("SELECT id::text FROM incidents WHERE merged_into_id IS NOT NULL"))).scalars()
-    )
+    referenced: set[tuple[str, str]] = set()
+    held_by_conflict: set[str] = set()
+    merged_away: set[str] = set()
+    for kind, folder, name in (await db.execute(_REFERENCES)).all():
+        if kind == "report":
+            referenced.add((folder, name))
+        elif kind == "conflict":
+            held_by_conflict.add(name)
+        else:
+            merged_away.add(folder)
     removed = 0
     for incident_id, path in candidates:
-        # Still old after the rows were read: a merge that attached it meanwhile made it new.
-        if (
-            incident_id in merged_away
-            or (incident_id, path.name) in referenced
-            or path.name in held_by_conflict
-            or not _is_old(path, cutoff)
-        ):
+        if incident_id in merged_away or (incident_id, path.name) in referenced or path.name in held_by_conflict:
             continue
         try:
             path.unlink()
