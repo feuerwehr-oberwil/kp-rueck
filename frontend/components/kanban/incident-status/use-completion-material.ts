@@ -12,14 +12,15 @@ interface UseCompletionMaterialOptions {
   materialDecisionOperation: Operation | null
   /** The completion waits for «Abschliessen» (`holdStatusMove`): resolving makes the move. */
   held: boolean
-  /** The Auftrag runs on after this stop (`completionContinuation`): no material question. */
-  midRoute: boolean
+  /** Closing this stop closes its Auftrag (`routeClosesWith`, the server's rule): only then is the
+   *  route's Geräte asked about. The stop's own are asked about on every stop. */
+  closesRoute: boolean
   groups: IncidentGroup[]
   materials: Material[]
   changeStatusToTop: (operationId: string, status: OperationStatus, extraUpdates?: Partial<Operation>) => Promise<boolean>
   removeMaterial: (operationId: string, materialId: string) => unknown
   unassignGroupResource: (groupId: string, assignmentId: string) => unknown
-  /** Close the completion gate once its answers are written. */
+  /** Close the completion gate: called as «Abschliessen» starts, before the completion write. */
   onResolved: () => void
 }
 
@@ -32,7 +33,7 @@ export function useCompletionMaterial({
   materialDecisionOperationId,
   materialDecisionOperation,
   held,
-  midRoute,
+  closesRoute,
   groups,
   materials,
   changeStatusToTop,
@@ -109,22 +110,25 @@ export function useCompletionMaterial({
 
   const materialDecisionItems = useMemo(() => {
     if (!materialDecisionOperation) return []
-    // Mid-route there is nothing to decide — see `asksAboutMaterial`. Empty
-    // here is what makes that true rather than merely written down:
-    // `resolveMaterialDecision` iterates this list, so an empty one returns
-    // and unassigns nothing, and the route's Geräte stay on the route.
-    if (midRoute) return []
-    // A stop's Geräte are its Auftrag's (`auftragResources`, resolved through the routes'
+    // A stop's route Geräte are its Auftrag's (`auftragResources`, resolved through the routes'
     // stopIds – a just-added stop has not been told about its group yet).
-    const route = materialDecisionOperation.auftragResources
-    const rows = route
-      ? route.materials.map((material) => ({
-          id: material.resourceId,
-          assignmentId: material.assignmentId,
-        }))
-      : materialDecisionOperation.materials.map((id) => ({ id, assignmentId: null }))
+    // Before the route closes its units are not asked about — see `asksAboutMaterial`.
+    // Leaving them out here is what makes that true rather than merely written
+    // down: `resolveMaterialDecision` iterates this list, so the route's Geräte
+    // stay on the route. The stop's own units are asked about on every stop.
+    const route = closesRoute ? materialDecisionOperation.auftragResources : null
+    // One row per physical unit: after «Wir übernehmen» a unit can be on the stop AND on the
+    // route (`mirror_to_auftrag` copies, it does not move), and one answer covers both rows –
+    // `assignmentId` is the route's row, `onStop` the stop's.
+    const rows = new Map<string, { id: string; assignmentId: string | null; onStop: boolean }>()
+    for (const material of route?.materials ?? []) {
+      rows.set(material.resourceId, { id: material.resourceId, assignmentId: material.assignmentId, onStop: false })
+    }
+    for (const id of materialDecisionOperation.materials) {
+      rows.set(id, { id, assignmentId: rows.get(id)?.assignmentId ?? null, onStop: true })
+    }
 
-    return rows.map((row) => {
+    return [...rows.values()].map((row) => {
       // A consumable has no "vor Ort" state at all — it was used or it was not,
       // and either way it does not come back (decision 26). So it is never an
       // open question, and it must not be one of the answers the operator is
@@ -138,7 +142,7 @@ export function useCompletionMaterial({
         source: consumable ? ("consumable" as const) : answer ? ("rapport" as const) : null,
       }
     })
-  }, [materialAnswers, materialDecisionOperation, materials, midRoute])
+  }, [closesRoute, materialAnswers, materialDecisionOperation, materials])
 
   /** How many units the operator genuinely still has to decide. */
   const materialDecisionOpenCount = materialDecisionItems.filter((item) => item.source === null).length
@@ -154,15 +158,23 @@ export function useCompletionMaterial({
   /** Units with no answer yet – «Abschliessen» waits for them (and for the rapport read). */
   const materialUnanswered = materialDecisionItems.filter((item) => materialChoice(item) === null).length
 
-  const resolveMaterialDecision = useCallback(() => {
+  /**
+   * «Abschliessen»: closes the gate, makes a held completion, and – only once the server took
+   * it – books the material answers. Resolves with what was booked, or null when the completion
+   * was refused: then nothing is written, the card is back where it was and the store's status
+   * toast says so (hunt follow-up 25.11.).
+   */
+  const resolveMaterialDecision = useCallback(async () => {
     if (!materialDecisionOperation) return { returned: [] as string[], kept: [] as string[] }
-    // A held completion happens now: the status first (the server frees crew and
-    // vehicles in that write), then the material answers below.
-    if (held) void changeStatusToTop(materialDecisionOperation.id, "complete")
-    const returnedItems = materialDecisionItems.filter((item) => materialChoice(item) === "magazin")
-    const kept = materialDecisionItems
-      .filter((item) => materialChoice(item) === "vorort")
-      .map((item) => item.id)
+    // Read before the gate closes and before the completion write empties the card.
+    const operationId = materialDecisionOperation.id
+    const auftrag = findAuftragForStop(groups, materialDecisionOperation)
+    const answered = materialDecisionItems.map((item) => ({ item, choice: materialChoice(item) }))
+    onResolved()
+
+    // A held completion happens now, and first: the server frees crew and vehicles in
+    // that write. A refused one leaves everything as it was.
+    if (held && !(await changeStatusToTop(operationId, "complete"))) return null
 
     // Write the confirmed answers back into the rapport: «Vor Ort» persists as
     // `left_on_site` (so the Restliste / Abholliste show the unit), «Magazin»
@@ -171,26 +183,23 @@ export function useCompletionMaterial({
     // `applied: false`), and the board release below is independent of it.
     // Consumables are excluded the same way the dialog excludes them: a used
     // consumable is gone and can never be "vor Ort".
-    const rapportDecisions = materialDecisionItems
-      .filter((item) => !item.consumable && materialChoice(item) !== null)
-      .map((item) => ({ material_id: item.id, left_on_site: materialChoice(item) === "vorort" }))
+    const rapportDecisions = answered
+      .filter(({ item, choice }) => !item.consumable && choice !== null)
+      .map(({ item, choice }) => ({ material_id: item.id, left_on_site: choice === "vorort" }))
     if (rapportDecisions.length > 0) {
       void apiClient
-        .applyRapportMaterialDecisions(materialDecisionOperation.id, rapportDecisions)
+        .applyRapportMaterialDecisions(operationId, rapportDecisions)
         .catch((error) => console.error("Failed to write material decisions back to the rapport:", error))
     }
 
-    // Route-owned units are released from the ROUTE — and the route is the one
-    // `materialDecisionItems` listed them from, so it is resolved the same way.
-    const auftrag = findAuftragForStop(groups, materialDecisionOperation)
+    // «Magazin» releases every row the answer covers: the route's – from the route
+    // `materialDecisionItems` listed it from, so it is resolved the same way – and the stop's.
+    const returnedItems = answered.filter(({ choice }) => choice === "magazin").map(({ item }) => item)
     for (const item of returnedItems) {
-      if (item.assignmentId && auftrag) {
-        void unassignGroupResource(auftrag.id, item.assignmentId)
-      } else {
-        void removeMaterial(materialDecisionOperation.id, item.id)
-      }
+      if (item.assignmentId && auftrag) void unassignGroupResource(auftrag.id, item.assignmentId)
+      if (item.onStop) void removeMaterial(operationId, item.id)
     }
-    onResolved()
+    const kept = answered.filter(({ choice }) => choice === "vorort").map(({ item }) => item.id)
     return { returned: returnedItems.map((item) => item.id), kept }
   }, [changeStatusToTop, groups, held, materialChoice, materialDecisionItems, materialDecisionOperation, onResolved, removeMaterial, unassignGroupResource])
 
@@ -200,7 +209,8 @@ export function useCompletionMaterial({
     materialUnanswered,
     materialAnswersLoading,
     // Confirming the completion gate goes through `resolveMaterialDecision`,
-    // which closes the gate itself (`onResolved`). Dismissing is a cancel.
+    // which closes the gate itself (`onResolved`) before the completion write.
+    // Dismissing is a cancel.
     materialDecisionItems,
     materialDecisions,
     /** Who filed the rapport the prefilled answers come from; null when none did. */

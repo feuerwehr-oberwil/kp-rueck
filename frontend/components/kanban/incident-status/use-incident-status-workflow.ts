@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { onStatusConflict } from "@/lib/status-conflict"
 import type { Material, Operation, OperationStatus } from "@/lib/contexts/operations-context"
 import type { IncidentGroup } from "@/lib/types/groups"
-import { findAuftragForStop, isBackwardTransition, remainingRouteStops, startableNextStop } from "@/lib/kanban-utils"
+import { findAuftragForStop, isBackwardTransition, remainingRouteStops, routeClosesWith, startableNextStop } from "@/lib/kanban-utils"
 import { vehicleOnSite } from "@/lib/vehicle-on-site"
 import { usePersonNaming } from "@/components/person-name"
 import { sortCrewByLeader } from "@/lib/crew-order"
@@ -266,11 +266,8 @@ export function useIncidentStatusWorkflow({
     // `auto_release_group_resources_if_last_stop`: every other stop `complete`), so the
     // list names them too – the gate is the confirmation for everybody it frees.
     const auftrag = findAuftragForStop(groups, operation)
-    const routeSquad = auftrag && auftrag.stopIds.every(
-      (stopId) => stopId === operation.id || (operations.find((o) => o.id === stopId)?.status ?? "complete") === "complete",
-    )
-      ? operation.auftragResources
-      : null
+    const closesRoute = Boolean(auftrag && routeClosesWith(auftrag, operations, operation.id))
+    const routeSquad = closesRoute ? operation.auftragResources : null
     const release: CompletionRelease = {
       operationId: operation.id,
       // The Reko is held apart from the crew on the board, and the server frees it too.
@@ -282,16 +279,14 @@ export function useIncidentStatusWorkflow({
       vehicles: [...operation.vehicles.map(vehicleLabel), ...(routeSquad?.vehicles.map((vehicle) => vehicle.name) ?? [])],
     }
 
-    // «Vor Ort oder ins Magazin?» has two answers, and mid-route both are
-    // wrong: the squad is not driving back to the Magazin, it is driving to
-    // the next stop, and the Geräte go with it. So the question belongs to the
-    // LAST stop of an Auftrag only — everywhere else the route keeps its
-    // material exactly as it is (nothing here unassigns it).
-    const asksAboutMaterial = routeContinuationFor(operation)
-      ? false
-      : auftrag
-        ? (operation.auftragResources?.materials.length ?? 0) > 0
-        : operation.materials.length > 0
+    // «Vor Ort oder ins Magazin?» has two answers, and before the route closes both
+    // are wrong for the ROUTE's Geräte: the squad is not driving back to the Magazin,
+    // it is driving to the next stop (or another stop is still in Rückfahrt), and they
+    // go with it. So the route's question belongs to the stop that closes the Auftrag
+    // – the server's rule, `routeClosesWith`. The stop's OWN material («Nur dieser
+    // Einsatz») stays with this stop – the server keeps it assigned – so it is asked
+    // about on every stop, as on a lone incident (`materialDecisionItems`).
+    const asksAboutMaterial = operation.materials.length > 0 || (closesRoute && (operation.auftragResources?.materials.length ?? 0) > 0)
 
     // The third reason to open, and on a standard Auftrag the only one: the
     // squad is free and the route has a stop it may be sent to. Same rule as
@@ -310,7 +305,7 @@ export function useIncidentStatusWorkflow({
       kind: "materialDecision",
       release: release.crew.length > 0 || release.vehicles.length > 0 ? release : null,
     }
-  }, [groups, operations, routeContinuationFor, personInline])
+  }, [groups, operations, personInline])
 
   /** The completion gate after a move that was NOT held (see `holdStatusMove`, which
    *  asks the same `completionGateFor` first – so this opens nothing for those paths). */
@@ -463,6 +458,7 @@ export function useIncidentStatusWorkflow({
    * `nextStopPrompt` is: a route edited while the dialog is open must not
    * leave the dialog naming a stop that has since been closed.
    */
+  const completionAuftrag = materialDecisionOperation ? findAuftragForStop(groups, materialDecisionOperation) : undefined
   const completionContinuation = useMemo(
     () => (materialDecisionOperation ? routeContinuationFor(materialDecisionOperation) : null),
     [materialDecisionOperation, routeContinuationFor],
@@ -490,7 +486,7 @@ export function useIncidentStatusWorkflow({
     materialDecisionOperationId,
     materialDecisionOperation,
     held: Boolean(materialDecisionGate?.held),
-    midRoute: completionContinuation !== null,
+    closesRoute: Boolean(materialDecisionOperation && completionAuftrag && routeClosesWith(completionAuftrag, operations, materialDecisionOperation.id)),
     groups,
       materials,
     changeStatusToTop,
@@ -576,7 +572,8 @@ export function useIncidentStatusWorkflow({
     /** The Auftrag this completion does NOT end, plus the stop it continues
      *  with — null for the last stop of a route and for an incident that is in
      *  none. Non-null turns the gate from «Einsatz abschliessen» into «Stopp
-     *  abschliessen – weiter zu …», and takes the material question off it. */
+     *  abschliessen – weiter zu …». (Whether the route's Geräte are asked about is the
+     *  server's closure rule instead, `routeClosesWith`.) */
     completionContinuation,
     /** The stop that gate may offer to start, or null when the offer must not
      *  appear at all (last stop, no Auftrag, squad already working). */
