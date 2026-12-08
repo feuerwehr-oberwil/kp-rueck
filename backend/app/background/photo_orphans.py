@@ -8,6 +8,9 @@ once shortly after start.
 Never a file a row points at. A file counts as referenced when any of these name it under
 its incident's folder: a Reko report, a Schadenplatz-Rapport (KP and /feld), or a Reko row
 the one-report migration parked in `reko_reports_folded` (its downgrade puts them back).
+A name an open standby conflict holds (`event_conflicts`: the lost row, or a clashing
+`photos_json`) is kept in every folder: «Wiederherstellen» or «die andere» puts it back on a
+report, whose Einsatz may have changed since.
 The folder of a card merged into another (`incidents.merged_into_id`) is never swept: its
 photos are the originals «Trennen» copies back – and after a merge by an older build the
 only complete ones.
@@ -57,6 +60,18 @@ _REFERENCES = text(
     """
 )
 
+#: Names an open standby conflict can still put back on a report (`api/standby._resolution`).
+_CONFLICT_NAMES = text(
+    """
+    SELECT jsonb_array_elements_text(c."row" -> 'photos_json') FROM event_conflicts c
+      WHERE c.resolved_at IS NULL AND jsonb_typeof(c."row" -> 'photos_json') = 'array'
+    UNION
+    SELECT jsonb_array_elements_text(c.columns -> 'photos_json' -> side.name)
+      FROM event_conflicts c, (VALUES ('kept'), ('lost')) AS side(name)
+      WHERE c.resolved_at IS NULL AND jsonb_typeof(c.columns -> 'photos_json' -> side.name) = 'array'
+    """
+)
+
 
 def _is_old(path: Path, cutoff: float) -> bool:
     """Older than `cutoff` by both modification and change time; False once it is gone."""
@@ -100,13 +115,19 @@ async def sweep_orphan_photos(db: AsyncSession, *, now: datetime | None = None) 
     if not candidates:
         return 0
     referenced = {(incident_id, name) for incident_id, name in (await db.execute(_REFERENCES)).all()}
+    held_by_conflict = set((await db.execute(_CONFLICT_NAMES)).scalars())
     merged_away = set(
         (await db.execute(text("SELECT id::text FROM incidents WHERE merged_into_id IS NOT NULL"))).scalars()
     )
     removed = 0
     for incident_id, path in candidates:
         # Still old after the rows were read: a merge that attached it meanwhile made it new.
-        if incident_id in merged_away or (incident_id, path.name) in referenced or not _is_old(path, cutoff):
+        if (
+            incident_id in merged_away
+            or (incident_id, path.name) in referenced
+            or path.name in held_by_conflict
+            or not _is_old(path, cutoff)
+        ):
             continue
         try:
             path.unlink()

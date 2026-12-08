@@ -153,3 +153,35 @@ async def test_a_merged_away_card_keeps_its_originals(db_session, test_incident,
 
     assert await sweep_orphan_photos(db_session, now=LATER) == 0
     assert original.exists()
+
+
+async def test_an_open_standby_conflict_keeps_the_photos_it_can_put_back(db_session, test_incident, photos_dir):
+    """«Wiederherstellen» or «die andere» writes the lost version back – with its photo names.
+    A decided conflict puts nothing back."""
+    from app.models import EventConflict
+
+    folder = photos_dir / str(test_incident.id)
+    deleted_row, lost_field, decided = (_file(folder, name) for name in ("row.jpg", "lost.jpg", "decided.jpg"))
+
+    def conflict(**fields) -> EventConflict:
+        return EventConflict(
+            event_id=test_incident.event_id, table_name="reko_reports", row_id=uuid4(), kept_on="hosted", **fields
+        )
+
+    db_session.add_all(
+        [
+            conflict(kind="deleted", deleted_on="hosted", row={"photos_json": ["row.jpg"]}),
+            conflict(kind="field", columns={"photos_json": {"kept": [], "lost": ["lost.jpg"]}}),
+            conflict(
+                kind="field",
+                columns={"photos_json": {"kept": [], "lost": ["decided.jpg"]}},
+                resolved_at=datetime.now(UTC),
+                resolution="kept",
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    assert await sweep_orphan_photos(db_session, now=LATER) == 1
+    assert deleted_row.exists() and lost_field.exists()
+    assert not decided.exists()
