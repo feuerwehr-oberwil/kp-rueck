@@ -407,10 +407,20 @@ async def store_snapshots(db: AsyncSession, parsed_alarms: Mapping[int, dict[str
     if not parsed_alarms:
         return set(), set()
     cutoff = _now() - RETENTION
+    # The alarm rows first, in ascending id (`crud/locking.py`), and only then the archive
+    # state: an archive under way holds these rows for its purge, so this waits for its commit
+    # and then reads it – read before the lock, the purged answers came back.
+    ids = await db.scalars(
+        select(models.DiveraEmergency.id)
+        .where(models.DiveraEmergency.divera_id.in_(list(parsed_alarms.keys())))
+        .order_by(models.DiveraEmergency.id)
+        .with_for_update()
+    )
     result = await db.execute(
         select(models.DiveraEmergency, models.Event.archived_at)
         .outerjoin(models.Event, models.Event.id == models.DiveraEmergency.attached_to_event_id)
-        .where(models.DiveraEmergency.divera_id.in_(list(parsed_alarms.keys())))
+        .where(models.DiveraEmergency.id.in_(list(ids.all())))
+        .execution_options(populate_existing=True)
     )
     rows = [
         emergency

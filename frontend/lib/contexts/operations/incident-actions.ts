@@ -308,6 +308,12 @@ export function createIncidentActions(board: BoardMutationContext) {
             // Somebody else moved the card first; nothing changed on the server.
             // «Gerade geändert» asks – the card goes back to where the server has it.
             await refreshOperations()
+          } else if (ApiError.archivedReason(err)) {
+            // A reopen on an Ereignis archived meanwhile: not «somebody changed it» – say why.
+            toast.error(translateOutsideReact('notifications.operations.statusNotChangedTitle'), {
+              description: ApiError.archivedReason(err),
+            })
+            await refreshOperations()
           } else if (ApiError.isConflictError(err)) {
             if (!failureShownAtField()) {
               toast.info(translateOutsideReact('notifications.operations.conflictTitle'), {
@@ -476,7 +482,8 @@ export function createIncidentActions(board: BoardMutationContext) {
     } catch (error) {
       console.error("Failed to create operation:", error)
       toast.error(translateOutsideReact('notifications.operations.createFailedTitle'), {
-        description: translateOutsideReact('notifications.operations.createFailedDescription'),
+        description:
+          ApiError.archivedReason(error) ?? translateOutsideReact('notifications.operations.createFailedDescription'),
       })
       return false
     }

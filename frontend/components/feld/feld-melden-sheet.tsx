@@ -384,8 +384,7 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
       const tooLate =
         error instanceof ApiError && (error.code === 'feld_report_taken_over' || error.isConflict)
       // An archived Ereignis takes nothing new: a retry fails the same way, so say why.
-      const archived = error instanceof ApiError && error.code === 'event_archived_no_new'
-      toast.error(archived ? error.message : props.editing && tooLate ? t('editTooLate') : t('failed'))
+      toast.error(ApiError.archivedReason(error) ?? (props.editing && tooLate ? t('editTooLate') : t('failed')))
     } finally {
       setSending(false)
     }

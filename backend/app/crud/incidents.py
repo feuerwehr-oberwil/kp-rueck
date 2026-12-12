@@ -727,6 +727,9 @@ async def _undo_completion_release(
 
     Only the most recent completion is undone, and only once — its record is
     cleared as it is consumed, so a later reopen cannot replay it.
+
+    Raises:
+        DomainError: ``event_archived_no_new`` – the Ereignis is archived
     """
     from . import assignments as assignments_crud
     from . import group_assignments as group_assignments_crud
@@ -743,18 +746,22 @@ async def _undo_completion_release(
         .limit(1)
     )
     completion = result.scalar_one_or_none()
-    if completion is None:
-        return
-
-    entries = completion.released_assignments_json
-    await assignments_crud.restore_released_assignments(db, entries, current_user, request)
-    group_restored = await group_assignments_crud.restore_released_group_resources(db, entries, current_user, request)
-    await planned_crud.restore_dropped(db, entries, incident.event_id)
-    completion.released_assignments_json = None
-    # Same flag the release sets: it is what makes the caller broadcast the
-    # Auftrag, and the route's card changed here just as much as it did there.
-    incident.group_resources_released = group_restored > 0
-    await db.flush()
+    if completion is not None:
+        entries = completion.released_assignments_json
+        await assignments_crud.restore_released_assignments(db, entries, current_user, request)
+        group_restored = await group_assignments_crud.restore_released_group_resources(
+            db, entries, current_user, request
+        )
+        await planned_crud.restore_dropped(db, entries, incident.event_id)
+        completion.released_assignments_json = None
+        # Same flag the release sets: it is what makes the caller broadcast the
+        # Auftrag, and the route's card changed here just as much as it did there.
+        incident.group_resources_released = group_restored > 0
+        await db.flush()
+    # A reopened card is open work again, like a new one: it waits for an archive under way
+    # and is refused on an archived Ereignis, so the archive's check cannot miss it. After
+    # the resource locks above (`crud/locking.py`).
+    await events_crud.ensure_event_open(db, incident.event_id)
 
 
 async def update_incident(

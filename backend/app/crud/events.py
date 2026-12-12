@@ -152,8 +152,8 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str 
         revision: The Restliste ``revision`` the archive dialog showed. Compared again after
             the lock: anything committed since (a new card, a late check-in) refuses the
             archive with ``event_archive_check_changed`` and the dialog checks again. None
-            (older clients, scripts) archives without the comparison. New cards and Aufträge
-            wait for the lock (``ensure_event_open``); a check-in, a Pendenz, a pickup request
+            (older clients, scripts) archives without the comparison. New cards, Aufträge and a
+            reopened card wait for the lock (``ensure_event_open``); a check-in, a Pendenz, a pickup request
             or a restore takes no lock and does not refuse an archived Ereignis, so one
             committing in the same moment can still slip past the comparison. An alarm
             attached while the archive waited refuses it with the same 409.
