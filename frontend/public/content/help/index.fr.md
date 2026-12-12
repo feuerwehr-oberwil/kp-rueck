@@ -76,7 +76,7 @@ Cette page de documentation.
 **Impression et export :** barre du bas → « Imprimer » ou touche `D` ouvre **un seul** panneau à trois colonnes – tout ce qui part sur papier ou dans un fichier au même endroit :
 - **Impression thermique** – instantané du tableau sur l’[imprimante thermique](#imprimante-thermique)
 - **Imprimer l’état (A4)** – aperçu avant impression avec options : filtrer les interventions par statut, vue d’ensemble cartographique (montre tous les lieux d’intervention sur une carte), afficher l’état des véhicules
-- **Export** – rapport (PDF), feuille de situation (PDF) et audit (XLSX) comme fichier sur cet appareil
+- **Export** – journal d’intervention (PDF), feuille de situation (PDF) et audit (XLSX) comme fichier sur cet appareil
 
 ---
 

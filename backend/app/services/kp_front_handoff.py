@@ -49,6 +49,7 @@ from ..models import Event, Incident, User
 from ..utils.error_codes import DomainError, ErrorCode
 from .audit import log_action
 from .event_lead import system_leads
+from .merge_links import merged_into_ids
 from .rapport_rows import TYPE_LABELS
 
 #: KP Front's `source` slug for us: ≤16 characters, `^[a-z0-9][a-z0-9_-]*$`, none of its reserved ones.
@@ -153,14 +154,15 @@ async def upstream(db: AsyncSession, incident: Incident) -> tuple[str, str] | tu
     """The alarm this Einsatz came from: its own, else the one alarm merged into it.
 
     A card typed in from a phone call often gets its Divera alarm merged in afterwards
-    (services/duplicates.py): the report keeps the alarm's identity, the card does not. Two
-    different alarms merged in name no single one – then neither goes, and KP Front opens an
-    Einsatz as before.
+    (services/duplicates.py): the report keeps the alarm's identity, the card does not. Every
+    card merged in counts, along a chain too (A into B, B into this one). Two different alarms
+    merged in name no single one – then neither goes, and KP Front opens an Einsatz as before.
     """
     own = _pair(incident)
     if own != (None, None):
         return own
-    reports = await db.scalars(select(Incident).where(Incident.merged_into_id == incident.id))
+    merged = await merged_into_ids(db, incident.id)
+    reports = await db.scalars(select(Incident).where(Incident.id.in_(merged)))
     pairs = {pair for report in reports if (pair := _pair(report)) != (None, None)}
     return pairs.pop() if len(pairs) == 1 else (None, None)
 

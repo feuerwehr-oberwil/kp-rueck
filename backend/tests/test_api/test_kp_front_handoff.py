@@ -419,8 +419,13 @@ async def test_a_typed_in_card_names_the_one_alarm_merged_into_it(db_session: As
     preview = await kp_front_handoff.preview(db_session, test_incident)
     assert (preview.alarm.upstream_source, preview.alarm.upstream_id) == ("divera", "36591264")
 
-    # Two different alarms in one card name no single one.
-    db_session.add(report("36591265"))
+    # Two different alarms in one card name no single one – also when the second came along a
+    # chain: merged into a card that was merged into this one.
+    middle = report("")
+    middle.source, middle.source_ref = "operator", None
+    second = report("36591265")
+    second.merged_into_id = middle.id
+    db_session.add_all([middle, second])
     await db_session.commit()
     assert await kp_front_handoff.upstream(db_session, test_incident) == (None, None)
 
