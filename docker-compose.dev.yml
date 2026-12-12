@@ -112,6 +112,8 @@ services:
       - "3000:3000"
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
+      # Hosts other than localhost that may open the dev server (phone, tailnet name), comma-separated.
+      DEV_ALLOWED_ORIGINS: ${DEV_ALLOWED_ORIGINS:-}
       # Server-side API URL (for Next.js server)
       INTERNAL_API_URL: http://backend:8000
       CARTO_API_KEY: ${CARTO_API_KEY:-}

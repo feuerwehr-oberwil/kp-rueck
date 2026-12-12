@@ -31,7 +31,7 @@ Without Docker:
 cd backend && uv sync && uv run python -m app.seeds   # tables + seed data
 cd backend && uv run uvicorn app.main:app --reload   # API on :8000 (Swagger at /docs)
 cd backend && uv run ruff check . && uv run ruff format .
-cd frontend && pnpm install && pnpm dev              # app on :3000
+cd frontend && pnpm install && pnpm dev              # app on :3000; from a phone or the tailnet: DEV_ALLOWED_ORIGINS=<host>
 cd frontend && pnpm lint                             # ratchet per rule on warnings AND eslint-disable comments: eslint-ratchet.json
 cd frontend && pnpm build
 just hooks                                           # once per clone: every push runs `just ci-static` first

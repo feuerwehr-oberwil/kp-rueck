@@ -49,6 +49,11 @@ const nextConfig = {
   // dependency upgrades go through Dependabot.
   agentRules: false,
 
+  // `next dev` opened from another host – a phone on the LAN, the PC's tailnet name: Next 16
+  // refuses that origin its dev assets and hot reload unless it is listed here. Hostnames,
+  // comma-separated: DEV_ALLOWED_ORIGINS=pc.example.ts.net,192.168.1.20. Dev only.
+  allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? '').split(',').map((host) => host.trim()).filter(Boolean),
+
   // Performance optimizations
   compiler: {
     // Remove console.log in production (except error, warn, and log for debugging)
