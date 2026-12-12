@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest"
+import { act, renderHook } from "@testing-library/react"
+import { useTickChanges } from "@/components/kanban/use-tick-changes"
+
+describe("useTickChanges", () => {
+  it("compares a late tick with the board as it is then, not when the handler was made", () => {
+    // A confirm dialog holds the handler of an older render; meanwhile another desk released Anna.
+    const { result, rerender } = renderHook(({ assigned }) => useTickChanges(assigned), {
+      initialProps: { assigned: ["anna"] },
+    })
+    const staleSet = result.current.set
+    rerender({ assigned: [] })
+    act(() => staleSet(["anna"], true))
+    expect(result.current.selected.has("anna")).toBe(true)
+    expect(result.current.pending()).toEqual({ add: ["anna"], remove: [] })
+  })
+
+  it("drops a tick that goes back to what the board shows, so the board leads again", () => {
+    const { result, rerender } = renderHook(({ assigned }) => useTickChanges(assigned), {
+      initialProps: { assigned: ["anna"] },
+    })
+    act(() => result.current.set(["anna"], false))
+    act(() => result.current.set(["anna"], true))
+    rerender({ assigned: [] })
+    expect(result.current.selected.has("anna")).toBe(false)
+    expect(result.current.pending()).toEqual({ add: [], remove: [] })
+  })
+})

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 
 /**
  * The crew and material picker's ticks, kept as the operator's explicit changes over the
@@ -10,11 +10,16 @@ import { useCallback, useMemo, useState } from "react"
  * board, and «Fertig» commits only `pending()`: the changes the board does not already show.
  *
  * `selected` is what the tiles show. `set` records a tick; a tick back to what the board
- * shows drops the change. `reset` on every open.
+ * shows drops the change. `set` compares with the board at the moment it runs, not at the
+ * render that made the handler: a confirm dialog can resolve after the other desk changed it.
+ * `reset` on every open.
  */
 export function useTickChanges(assigned: readonly string[]) {
   const [changes, setChanges] = useState<ReadonlyMap<string, boolean>>(() => new Map())
   const onBoard = useMemo(() => new Set(assigned), [assigned])
+  // The latest board for `set`, which a confirm dialog may call from an older render.
+  const latestBoard = useRef(onBoard)
+  latestBoard.current = onBoard
 
   const selected = useMemo(() => {
     const ticks = new Set(assigned)
@@ -25,15 +30,17 @@ export function useTickChanges(assigned: readonly string[]) {
     return ticks
   }, [assigned, changes])
 
-  const set = (ids: readonly string[], on: boolean) =>
+  const set = (ids: readonly string[], on: boolean) => {
+    const board = latestBoard.current
     setChanges((prev) => {
       const next = new Map(prev)
       for (const id of ids) {
-        if (on === onBoard.has(id)) next.delete(id)
+        if (on === board.has(id)) next.delete(id)
         else next.set(id, on)
       }
       return next
     })
+  }
 
   /** What «Fertig» still has to do: ids to assign and ids to release. */
   const pending = () => {

@@ -603,6 +603,10 @@ describe("another desk while the picker is open", () => {
     const h = handlers()
     const { rerender } = renderWithIntl(picker(h, { crew: adding ? [] : ["p1"] }))
     rerender(picker(h, { crew: adding ? ["p1"] : [] }))
+    // The tiles show the board as it is now, and nothing is pending.
+    expect(screen.getByRole("button", { name: /Anna Muster/ })).toHaveAttribute("aria-pressed", String(adding))
+    expect(screen.getByText(new RegExp(`^${adding ? 1 : 0} ausgewählt`))).toBeDefined()
+    expect(screen.queryByText("Änderungen")).toBeNull()
     await user.click(screen.getByRole("button", { name: /Fertig/ }))
     expect(h.add).not.toHaveBeenCalled()
     expect(h.remove).not.toHaveBeenCalled()

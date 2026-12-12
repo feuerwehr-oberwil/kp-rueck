@@ -344,9 +344,14 @@ export function ResourceAssignmentDialog({
   // occupied-elsewhere items are excluded and stay individual-confirm-only)
   const handleToggleGroupSelection = (groupMaterialIds: string[]) => {
     if (groupMaterialIds.length === 0 || committing.current) return
+    // Only the members whose tick flips: an untouched tick stays the operator's own change.
     const allSelected = groupMaterialIds.every(id => selectedMaterials.has(id))
-    materialTicks.set(groupMaterialIds, !allSelected)
-    if (!allSelected) flashJustAssigned(`group-${groupMaterialIds[0]}`)
+    if (allSelected) {
+      materialTicks.set(groupMaterialIds, false)
+    } else {
+      materialTicks.set(groupMaterialIds.filter(id => !selectedMaterials.has(id)), true)
+      flashJustAssigned(`group-${groupMaterialIds[0]}`)
+    }
   }
 
   const { crewSections, vehicleSections, ungroupedMaterialSections, allBusyText } = useAssignmentSections({
