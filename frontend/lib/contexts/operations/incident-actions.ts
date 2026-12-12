@@ -11,7 +11,7 @@ import { toast } from "sonner"
 import { undoToast } from "@/lib/toast-undo"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { restoreDeletedIncident } from "@/lib/restore-incident"
-import { carriesNewestText, classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
+import { carriesNewestText, classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isFieldTicketOfThisSession, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
 import { coordinatesToApiFields } from "@/lib/coordinate-parser"
 import { reportStatusConflict } from "@/lib/status-conflict"
 import type { NewOperation, Operation, OperationStatus, StatusWriteGuard } from "./types"
@@ -93,7 +93,6 @@ export function createIncidentActions(board: BoardMutationContext) {
     armAssignmentCooldown,
     releaseAssignmentCooldown,
     refreshOperations,
-    reloadWhenSettled,
   } = board
 
   const updateOperation = (operationId: string, updates: Partial<Operation>, confirm?: Required<StatusWriteGuard>): Promise<boolean> => {
@@ -283,6 +282,8 @@ export function createIncidentActions(board: BoardMutationContext) {
               // debounce or behind an earlier PATCH: not this session's write.
               // The scope change has already dropped the drafts it carried.
               if (fieldSaveUser(getFieldSaveScope()) !== userAtEdit) return false
+              // Signed out and back in meanwhile: the text would go without its base.
+              if (textFields.length > 0 && !isFieldTicketOfThisSession(queued)) return false
               sent.ticket = noteFieldSend(queued)
               const { textBase } = sent.ticket
               await apiClient.updateIncident(
@@ -328,9 +329,11 @@ export function createIncidentActions(board: BoardMutationContext) {
                 description: translateOutsideReact('notifications.operations.conflictDescription')
               })
             }
-            // Once every write still out has settled: a reload now would read the board before
-            // another field's PATCH commits and paint that field's old text back.
-            reloadWhenSettled()
+            // Behind the writes still queued for this card: a reload now would read the board
+            // before another field's PATCH commits and paint that field's old text back. Not
+            // held by the board's cooldowns (a drag flag left on would hold it for good). A card
+            // of the Ereignis left meanwhile: the board on screen loads on its own.
+            if (scopeAtEdit === getFieldSaveScope()) void patchQueueRef.current.run(operationId, refreshOperations)
           } else if (batchedUpdates.status !== undefined) {
             // Status changes are usually drag-drops between columns. If the
             // backend rejects the change, the card visually sits in the wrong

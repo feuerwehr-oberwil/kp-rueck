@@ -394,6 +394,42 @@ describe("text field save state", () => {
     expect(getFieldSave("1", "contact")).toMatchObject({ status: "failed", draft: "Frau Meier" })
   })
 
+  // Sol review r3: the reload after a 409 waited for the board's cooldowns, and a drag flag left
+  // on (its card unmounted mid-drag) held it for good.
+  it("reloads after a conflict even while a drag flag is left on", async () => {
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    act(() => result.current.setBoardDragging(true))
+
+    const loadsBefore = api.getBoardIncidents.mock.calls.length
+    await act(async () => patches[0].reject(textConflict()))
+
+    await waitFor(() => expect(api.getBoardIncidents.mock.calls.length).toBeGreaterThan(loadsBefore))
+  })
+
+  // Sol review r3: a note queued behind a slow PATCH went out after a sign-out and back in as the
+  // same user – without its `text_base`, so it could overwrite a newer text.
+  it("does not send a text queued before a sign-out and back in", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { result, rerender } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { location: "Hauptstrasse 9" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await pass(EDIT_DEBOUNCE_MS.text)
+
+    authState.user = null
+    authState.isAuthenticated = false
+    rerender()
+    authState.user = { id: "user-a" }
+    authState.isAuthenticated = true
+    rerender()
+    await act(async () => patches[0].resolve())
+    await pass(EDIT_DEBOUNCE_MS.text)
+
+    expect(patches).toHaveLength(1)
+  })
+
   // Sol review: the 409 of a card in the previous Ereignis discarded the next Ereignis's first load.
   it("a conflict from the previous Ereignis leaves the next Ereignis's first load alone", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })

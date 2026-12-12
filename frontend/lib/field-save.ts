@@ -366,6 +366,12 @@ export function fieldTextsAtRiskOnUnload(isBusy: (incidentId: string) => boolean
   return false
 }
 
+/** Whether `ticket` was cut in this sign-in: a batch queued before a sign-out and back in must
+ *  not go out – its `text_base` belongs to the earlier session. */
+export function isFieldTicketOfThisSession(ticket: FieldSaveTicket): boolean {
+  return ticket.session === session
+}
+
 /** Whether `ticket` carried the newest edit of `field` – an older request's answer must not
  *  replace a text typed after it on the board. */
 export function carriesNewestText(ticket: FieldSaveTicket, field: SavedTextField): boolean {
