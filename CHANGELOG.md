@@ -209,6 +209,10 @@ will keep holding.
 
 ### Fixed
 
+- **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
+  copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
+  whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips
+  those the board already shows.
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and
