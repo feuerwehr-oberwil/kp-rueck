@@ -60,6 +60,7 @@ from ...services import notification_params as texts
 from ...services.audit import log_action
 from ...services.duplicates import merge_report
 from ...services.notification_service import create_field_notification
+from .. import events as events_crud
 from ..assignments import ResourceNotAssignableError, ensure_assignable
 from ..group_assignments import auftrag_is_closed, mirror_to_auftrag
 from ..locking import lock_incidents_with_groups, lock_resources
@@ -248,6 +249,8 @@ async def create_field_report(
     taking_over = payload.take_over and merge_target is None
     # Before the insert below – see `_lock_takeover_target`.
     current, group_id = await _lock_takeover_target(db, event_id, person.id) if taking_over else (None, None)
+    # Nothing new on an archived Ereignis – the crew's page may still be open.
+    await events_crud.ensure_event_open(db, event_id)
 
     incident = Incident(
         title=payload.title,

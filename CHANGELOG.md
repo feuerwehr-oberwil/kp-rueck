@@ -212,12 +212,14 @@ will keep holding.
 - **Archiving an Ereignis decides on what is there now.**
   - An archived Ereignis takes no new Einsatz or Auftrag: a desk that still shows the board gets
     «Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.» (409 `event_archived_no_new`).
+    The same holds for a Meldung from `/feld`, the public alarm link and the Übungs-Generator.
     Corrections to what is there stay allowed.
   - The archive dialog sends the check it showed (Restliste `revision`, new). Changed since – a
     new card, a late check-in, an open Pendenz – nothing is archived: the dialog shows the new
     check, «Seit der Prüfung geändert – bitte erneut prüfen.» (409 `event_archive_check_changed`).
   - The dialog names open Rapporte of closed cards, «2 Rapporte offen · 1 Entwurf», with
-    «Rapporte prüfen» to the board's Rapporte.
+    «Rapporte prüfen» to the board's Rapporte. Like open Einsätze, they put the focus on
+    «Abbrechen»: Enter does not archive.
 
 - **Storm night: what one operator sees, the next one sees too.**
   - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under

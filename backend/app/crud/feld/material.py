@@ -239,9 +239,14 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
         "open_pendenzen": open_pendenzen,
         "revision": _restliste_revision(
             open_incidents=[(row["incident_id"], row["status"]) for row in open_incidents],
-            missing_rapport=[(row["incident_id"], row["rapport_state"]) for row in missing_rapport],
-            open_pickups=[row["incident_id"] for row in open_pickups],
-            material_on_site=[(row["incident_id"], row["assignment_id"], row["name"]) for row in material_on_site],
+            # What the dialog counts: the Rapporte of closed cards (a running card is open anyway),
+            # a pickup by when it was asked for (cleared and asked again is a new one), a tracked
+            # unit by its assignment (a rename is no new work), an untracked one by its name.
+            missing_rapport=[
+                (row["incident_id"], row["rapport_state"]) for row in missing_rapport if row["status"] == "complete"
+            ],
+            open_pickups=[(row["incident_id"], row["since"]) for row in open_pickups],
+            material_on_site=[(row["incident_id"], row["assignment_id"] or row["name"]) for row in material_on_site],
             attendees=attendee_ids,
             open_pendenzen=[entry.id for entry in open_pendenzen],
         ),

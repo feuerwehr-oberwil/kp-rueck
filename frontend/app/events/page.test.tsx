@@ -418,12 +418,17 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
       ...EMPTY_RESTLISTE,
       missing_rapport: [card('i-1', 1, 'complete', 'draft'), card('i-2', 2, 'complete', 'none'), card('i-3', 3, 'reko', 'none')],
     })
-    const { dialog } = await openDialog('Archivieren')
+    const { user, dialog } = await openDialog('Archivieren')
 
     expect(await within(dialog).findByText('2 Rapporte offen · 1 Entwurf')).toBeInTheDocument()
     expect(within(dialog).getByText('1 · Weg 1, 2 · Weg 2')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Rapporte prüfen' })).toBeInTheDocument()
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' })).toBeEnabled())
+    // Open Rapporte alone are open work too (Sol review): Enter does not archive.
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(archiveEvent).not.toHaveBeenCalled()
   })
 
   // Sol review: Railway rolls the frontend out before or after the backend.

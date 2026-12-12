@@ -10,6 +10,7 @@ from fastapi import Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.crud import events as events_crud
 from app.crud import feld as feld_crud
 from app.models import (
     DiveraEmergency,
@@ -104,6 +105,8 @@ class TrainingGenerator:
             caller = generate_intake_caller()
             contact = caller["contact"]
             description = f"{description} {caller['context']}"
+        # Not on an archived Übung (generate, dispatch and the Automatik all come through here).
+        await events_crud.ensure_event_open(self.db, event_id)
         incident = Incident(
             event_id=event_id,
             title=self._pick_title(template),

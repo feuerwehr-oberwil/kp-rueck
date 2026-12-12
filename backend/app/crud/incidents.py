@@ -32,7 +32,7 @@ from ..utils.error_codes import DomainError, ErrorCode
 from . import events as events_crud
 from . import feld as feld_crud
 from .active_resources import active_deployments
-from .locking import lock_groups, lock_incident_numbering, lock_incident_with_group, lock_resources
+from .locking import lock_groups, lock_incident_with_group, lock_resources
 
 
 class StatusChangedError(Exception):
@@ -575,9 +575,8 @@ async def create_incident(
         )
         group_position = (max_pos + 1) if max_pos is not None else 0
 
-    # The INSERT takes this lock anyway; taken before the check, an archive running at the same
-    # time (`events.archive_event` takes it too) is either committed and seen here, or waits.
-    await lock_incident_numbering(db, incident.event_id)
+    # Takes the numbering lock the INSERT takes anyway, so a concurrent archive is either
+    # committed and seen here, or waits.
     await events_crud.ensure_event_open(db, incident.event_id)
 
     incident_data = incident.model_dump()
@@ -626,7 +625,11 @@ async def create_public_incident(
     No authenticated user: ``created_by`` is None and ``source`` is "intake" so
     operators can see the alarm came from an untrusted source and verify it. The
     audit log records the action with IP/user-agent but no user_id.
+
+    Refuses an archived Ereignis (``events.ensure_event_open``): the caller's own check ran
+    before the numbering lock, and an archive may have committed since.
     """
+    await events_crud.ensure_event_open(db, event_id)
     db_incident = Incident(
         **incident.model_dump(),
         event_id=event_id,

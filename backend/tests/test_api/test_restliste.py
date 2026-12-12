@@ -238,6 +238,41 @@ class TestRestliste:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_the_check_changes_with_what_the_dialog_counts_only(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+    ):
+        """Sol review: a pickup cleared and asked for again is new work; a Rapport draft on a
+        running card (open anyway) and a renamed unit on site are not."""
+        incidents = await _mixed_event(editor_client, db_session, test_event, test_user)
+
+        async def revision() -> str:
+            return (await editor_client.get(f"/api/events/{test_event.id}/restliste")).json()["revision"]
+
+        shown = await revision()
+        running = await _incident(db_session, test_event, test_user, "Neu")
+        with_running = await revision()
+        assert with_running != shown
+
+        draft = await editor_client.put(f"/api/incidents/{running.id}/rapport", json={"is_draft": True})
+        assert draft.status_code == 200, draft.text
+        pump = await db_session.scalar(select(Material).where(Material.name == "Tauchpumpe TP-4"))
+        assert pump is not None
+        pump.name = "Tauchpumpe TP-4 (neu beschriftet)"
+        await db_session.commit()
+        assert await revision() == with_running
+
+        pickup = incidents["pickup"].id
+        for needed in (False, True):
+            answer = await editor_client.post(f"/api/incidents/{pickup}/field-report", json={"pickup_needed": needed})
+            assert answer.status_code == 200, answer.text
+        assert await revision() != with_running
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_the_three_counts_against_a_deliberate_mix(
         self,
         editor_client: AsyncClient,

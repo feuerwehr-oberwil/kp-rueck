@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
-from ..models import Event, Incident, PrintJob, User
+from ..models import DiveraEmergency, Event, Incident, PrintJob, User
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
 from . import auftrag_templates as auftrag_templates_crud
@@ -57,7 +57,13 @@ async def ensure_event_open(db: AsyncSession, event_id: uuid.UUID) -> None:
     """Refuse a new Einsatz or Auftrag on an archived Ereignis (Astra hunt 2026-12-12,
     kp-rueck-12): another desk can still show the board it had open. Editing what is there
     stays allowed – a correction after the archive is deliberate. A missing Ereignis is the
-    caller's 404."""
+    caller's 404.
+
+    Takes the Ereignis' numbering lock first (``lock_incident_numbering``), which
+    ``archive_event`` takes too: an archive running at the same time is either committed and
+    seen here, or waits for this writer's commit. Call it where a card INSERT would take that
+    lock anyway – after the writer's row locks, right before its insert (``crud/locking.py``)."""
+    await lock_incident_numbering(db, event_id)
     archived_at = await db.scalar(select(Event.archived_at).where(Event.id == event_id))
     if archived_at is not None:
         raise DomainError(
@@ -144,9 +150,12 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str 
         db: Database session
         event_id: Event ID to archive
         revision: The Restliste ``revision`` the archive dialog showed. Compared again after
-            the lock: anything that changed since (a new card, a late check-in) refuses the
+            the lock: anything committed since (a new card, a late check-in) refuses the
             archive with ``event_archive_check_changed`` and the dialog checks again. None
-            (older clients, scripts) archives without the comparison.
+            (older clients, scripts) archives without the comparison. New cards and Aufträge
+            wait for the lock (``ensure_event_open``); a check-in, a Pendenz or a restore
+            takes no lock and does not refuse an archived Ereignis, so one committing in the
+            same moment can still slip past the comparison.
 
     Returns:
         Archived event (with its original timestamp if it was already archived), or None if
@@ -159,9 +168,20 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str 
     if event.archived_at is not None:
         return event
 
-    # The lock every card INSERT takes: a card created at the same moment is either committed
-    # before the archive, or sees it (`ensure_event_open`).
+    # Lock order (`crud/locking.py`): the alarm rows the purge below writes come before the
+    # numbering lock – a bulk attach holds its alarms while it waits for that lock.
+    from .divera import lock_divera_emergencies
+
+    attached = await db.scalars(select(DiveraEmergency.id).where(DiveraEmergency.attached_to_event_id == event_id))
+    await lock_divera_emergencies(db, attached.all())
+    # The lock every new card and Auftrag takes (`ensure_event_open`): one created at the same
+    # moment is either committed before the archive, or sees it.
     await lock_incident_numbering(db, event_id)
+    # A second archive that waited here for the first finds it done: no stale-check 409.
+    archived_at = await db.scalar(select(Event.archived_at).where(Event.id == event_id))
+    if archived_at is not None:
+        await db.refresh(event)
+        return event
     if revision is not None:
         from . import feld as feld_crud
 
