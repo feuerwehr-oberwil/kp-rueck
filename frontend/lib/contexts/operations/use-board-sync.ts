@@ -102,9 +102,10 @@ export function useBoardSync(input: BoardSyncInput) {
   }, [homeCity])
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null)
   const [loadError, setLoadError] = useState<Error | null>(null)
-  // A snapshot of this Ereignis is on screen – a partial one too, which does not move
+  // The Ereignis whose snapshot is on screen – a partial one too, which does not move
   // `lastSyncAt`. Without it, a failed load after a partial first one read as «never loaded».
-  const [painted, setPainted] = useState(false)
+  // An id, not a flag: right after a switch the previous Ereignis's board is still in state.
+  const [paintedEventId, setPaintedEventId] = useState<string | null>(null)
   const [liveSince, setLiveSince] = useState<Date | null>(null)
   // Mirrors for the socket status handler, which lives in the long-lived sync
   // effect and must not take these as dependencies.
@@ -207,7 +208,7 @@ export function useBoardSync(input: BoardSyncInput) {
       // No Ereignis, no board to be fresh or stale about.
       boardEventIdRef.current = null
       setLastSyncAt(null)
-      setPainted(false)
+      setPaintedEventId(null)
       setLoadError(null)
       setIsLoading(false)
       // Only declare "loaded" once events have actually resolved. While the
@@ -266,7 +267,7 @@ export function useBoardSync(input: BoardSyncInput) {
       setMaterialOnSite(new Map())
       setSpecialFunctions([])
       setLastSyncAt(null)
-      setPainted(false)
+      setPaintedEventId(null)
       setLoadError(null)
       setIsLoaded(false)
       isInitialLoadRef.current = true
@@ -434,7 +435,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // the next poll tick to reload – fails toward freshness).
         const complete = settings !== undefined && restliste !== undefined
         setIsLoaded(true)
-        setPainted(true)
+        setPaintedEventId(eventId)
         if (complete) setLastSyncAt(new Date())
         setLoadError(null)
         isInitialLoadRef.current = false
@@ -740,7 +741,8 @@ export function useBoardSync(input: BoardSyncInput) {
   return {
     homeCity,
     /** A load failed and no snapshot of this Ereignis was ever on screen (`OperationsContextType`). */
-    boardNeverLoaded: loadError !== null && !painted,
+    boardNeverLoaded: loadError !== null && paintedEventId === null,
+    paintedEventId,
     lastSyncAt,
     loadError,
     liveSince,

@@ -365,14 +365,13 @@ async def test_open_pendenzen_reach_the_footer_the_archive_check_and_the_lagebla
     sooner = await pendenz("Melderin zurückrufen", 20)
     ticked = await pendenz("Strom Quartier prüfen", 10)
     await editor_client.post(url, json={"client_id": _cid(), "text": "Gemeindepräsident informiert"})
-    await editor_client.post(
-        f"{url}/{sooner}/corrections", json={"client_id": _cid(), "text": "Melderin Huber zurückrufen"}
-    )
+    for text in ("Melderin Huber zurückrufen", "Melderin Huber 079 zurückrufen"):
+        await editor_client.post(f"{url}/{sooner}/corrections", json={"client_id": _cid(), "text": text})
     await editor_client.post(f"{url}/{ticked}/done", json={"client_id": _cid()})
 
     footer = (await editor_client.get(f"{url}/pendenzen")).json()
     assert [(row["id"], row["text"]) for row in footer] == [
-        (sooner, "Melderin Huber zurückrufen"),
+        (sooner, "Melderin Huber 079 zurückrufen"),
         (later, "Nachkontrolle Keller"),
     ]
     restliste = (await editor_client.get(f"/api/events/{test_event.id}/restliste")).json()
@@ -381,7 +380,7 @@ async def test_open_pendenzen_reach_the_footer_the_archive_check_and_the_lagebla
     pdf = await editor_client.get(f"/api/exports/events/{test_event.id}/lageblatt")
     page_one = PdfReader(io.BytesIO(pdf.content)).pages[0].extract_text()
     assert "Offene Pendenzen (2)" in page_one
-    assert "Melderin Huber zurückrufen" in page_one
+    assert "Melderin Huber 079 zurückrufen" in page_one
     assert "Strom Quartier prüfen" not in page_one
 
 
@@ -391,12 +390,14 @@ async def test_the_lageblatt_prints_long_pendenzen_in_full_across_pages(editor_c
     url = f"/api/events/{test_event.id}/journal"
     long_text = "Hydrant Bielstrasse prüfen " * 70 + "ENDE-DER-ANWEISUNG"
     assert len(long_text) <= 2000
-    for minutes in range(5, 45):
-        text = long_text if minutes == 44 else f"Pendenz {minutes}"
+    for minutes in range(5, 85):
+        text = long_text if minutes == 84 else f"Pendenz {minutes}"
         await editor_client.post(url, json={"client_id": _cid(), "text": text, "due_at": _in(minutes)})
 
     pdf = await editor_client.get(f"/api/exports/events/{test_event.id}/lageblatt")
     assert pdf.status_code == 200
     pages = [page.extract_text() for page in PdfReader(io.BytesIO(pdf.content)).pages]
-    assert "Offene Pendenzen (40)" in pages[0]
-    assert "ENDE-DER-ANWEISUNG" in "".join(pages)
+    assert "Offene Pendenzen (80)" in pages[0]
+    # The long one is due last: it ends on a later page, its final words included.
+    assert len(pages) > 1
+    assert "ENDE-DER-ANWEISUNG" in pages[-1]

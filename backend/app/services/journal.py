@@ -683,29 +683,26 @@ def open_pendenzen(rows: list[JournalEntryOut]) -> list[JournalEntryOut]:
 
 async def event_open_pendenzen(db: AsyncSession, event_id: uuid.UUID) -> list[JournalEntryOut]:
     """`open_pendenzen` of one Ereignis, filtered in SQL: the Pendenzen without an «Erledigt»
-    row, then only their corrections. Read on every board load (the Restliste), so the
-    resolved history of a long night is not read at all."""
-    tick = aliased(JournalEntry)
+    row and their corrections, in ONE statement – two reads could pair a Pendenz still open in
+    the first with a wording that only came after its tick. Read on every board load (the
+    Restliste), so the resolved history of a long night is not read at all."""
+    pendenz, tick = aliased(JournalEntry), aliased(JournalEntry)
+    still_open = select(pendenz.id).where(
+        pendenz.event_id == event_id,
+        pendenz.kind == "manual",
+        pendenz.due_at.is_not(None),
+        ~exists().where(tick.resolves_id == pendenz.id),
+    )
     result = await db.execute(
         select(JournalEntry, Incident.title, Incident.deleted_at)
         .outerjoin(Incident, Incident.id == JournalEntry.incident_id)
         .where(
             JournalEntry.event_id == event_id,
-            JournalEntry.kind == "manual",
-            JournalEntry.due_at.is_not(None),
-            ~exists().where(tick.resolves_id == JournalEntry.id),
+            or_(JournalEntry.id.in_(still_open), JournalEntry.corrects_id.in_(still_open)),
         )
     )
-    pending = [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in result.all()]
-    if not pending:
-        return []
-    corrections = await db.execute(
-        select(JournalEntry, Incident.title, Incident.deleted_at)
-        .outerjoin(Incident, Incident.id == JournalEntry.incident_id)
-        .where(JournalEntry.event_id == event_id, JournalEntry.corrects_id.in_([row.id for row in pending]))
-    )
     return open_pendenzen(
-        pending + [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in corrections.all()]
+        [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in result.all()]
     )
 
 

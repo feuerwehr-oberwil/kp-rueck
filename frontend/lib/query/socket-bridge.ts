@@ -45,6 +45,10 @@ const ROUTES: readonly Route[] = [
   refetch("closure_update", [queryKeys.eventClosures.all], (message) =>
     message.event_id ? [queryKeys.eventClosures.byId(message.event_id)] : [queryKeys.eventClosures.all],
   ),
+  // The same signal brings the standby sync's journal rows, which send no `journal_update`.
+  refetch("closure_update", [queryKeys.eventPendenzen.all], (message) =>
+    message.event_id ? [] : [queryKeys.eventPendenzen.all],
+  ),
 ]
 
 /**

@@ -260,6 +260,10 @@ export interface OperationsContextType {
    * the board page must not re-render on every tick to learn a boolean.
    */
   boardNeverLoaded: boolean
+  /** The Ereignis whose board is on screen: set by the first load that got through (a partial
+   *  one counts), null before it and after a switch. Right after a switch the previous
+   *  Ereignis's board is still in state – compare with the selected one before deciding on it. */
+  paintedEventId: string | null
   formatLocation: (fullAddress: string) => string
   /** Resolves true once the board is the server's, false when the load failed. */
   refreshOperations: () => Promise<boolean>

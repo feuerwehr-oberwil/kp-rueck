@@ -97,12 +97,13 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
   // board – and one paste sends the crew the message again (Fable hunt 11.12.2026,
   // kp-rueck-5). The footer's «Checkliste n/m» stays. The facts – and so the progress – come
   // from the same board load as the Einsätze; a failed first load also flips `isLoaded` with an
-  // empty list, so nothing is decided until one load got through (`boardNeverLoaded`).
+  // empty list, and right after a switch the previous Ereignis's board is still in state – so
+  // nothing is decided until a load of THIS Ereignis got through (`paintedEventId`).
   const alarmInboxOpen = useAlarmInboxOpen()
-  const { operations, boardNeverLoaded } = useOperations()
+  const { operations, paintedEventId } = useOperations()
   const hasIncidents = operations.length > 0
   useEffect(() => {
-    if (!selectedEvent || !isMounted || boardNeverLoaded) return
+    if (!selectedEvent || !isMounted || paintedEventId !== selectedEvent.id) return
     if (checklistProgress.total === 0) return
     if (checklistProgress.completed >= checklistProgress.total) return
     if (autoOpenedEventRef.current === selectedEvent.id) return
@@ -110,7 +111,7 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
     autoOpenedEventRef.current = selectedEvent.id
     if (alarmInboxOpen || hasIncidents) return
     setChecklistPopoverOpen(true)
-  }, [selectedEvent, isMounted, boardNeverLoaded, checklistProgress, dismissedChecklistEvents, alarmInboxOpen, hasIncidents])
+  }, [selectedEvent, isMounted, paintedEventId, checklistProgress, dismissedChecklistEvents, alarmInboxOpen, hasIncidents])
 
   return {
     checklistPopoverOpen,
