@@ -153,9 +153,10 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str 
             the lock: anything committed since (a new card, a late check-in) refuses the
             archive with ``event_archive_check_changed`` and the dialog checks again. None
             (older clients, scripts) archives without the comparison. New cards and Aufträge
-            wait for the lock (``ensure_event_open``); a check-in, a Pendenz or a restore
-            takes no lock and does not refuse an archived Ereignis, so one committing in the
-            same moment can still slip past the comparison.
+            wait for the lock (``ensure_event_open``); a check-in, a Pendenz, a pickup request
+            or a restore takes no lock and does not refuse an archived Ereignis, so one
+            committing in the same moment can still slip past the comparison. An alarm
+            attached while the archive waited refuses it with the same 409.
 
     Returns:
         Archived event (with its original timestamp if it was already archived), or None if
@@ -172,11 +173,19 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str 
     # numbering lock – a bulk attach holds its alarms while it waits for that lock.
     from .divera import lock_divera_emergencies
 
-    attached = await db.scalars(select(DiveraEmergency.id).where(DiveraEmergency.attached_to_event_id == event_id))
-    await lock_divera_emergencies(db, attached.all())
+    attached_query = select(DiveraEmergency.id).where(DiveraEmergency.attached_to_event_id == event_id)
+    attached = set((await db.scalars(attached_query)).all())
+    await lock_divera_emergencies(db, attached)
     # The lock every new card and Auftrag takes (`ensure_event_open`): one created at the same
     # moment is either committed before the archive, or sees it.
     await lock_incident_numbering(db, event_id)
+    # An alarm attached in between is not locked, and the purge must not wait for it while it
+    # holds the numbering lock (a bulk attach holding that alarm waits for this lock – Sol
+    # review): the dialog checks again instead.
+    if set((await db.scalars(attached_query)).all()) - attached:
+        raise DomainError(
+            ErrorCode.EVENT_ARCHIVE_CHECK_CHANGED, "Seit der Prüfung hat sich etwas geändert – bitte erneut prüfen."
+        )
     # A second archive that waited here for the first finds it done: no stale-check 409.
     archived_at = await db.scalar(select(Event.archived_at).where(Event.id == event_id))
     if archived_at is not None:

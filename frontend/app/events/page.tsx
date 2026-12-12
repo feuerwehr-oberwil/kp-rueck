@@ -96,10 +96,11 @@ function RestlisteRowChips({ eventId }: { eventId: string }) {
 }
 
 /** A Restliste with every part the archive dialog reads. Railway rolls the frontend and the
- *  backend out one by one: the new page can meet the old backend, whose answer has no
- *  `open_pendenzen` yet – that check is not whole («Prüfung fehlgeschlagen»). */
+ *  backend out one by one: the new page can meet an old backend, whose answer has no
+ *  `open_pendenzen` or no `revision` yet (no recheck at the archive) – that check is not whole
+ *  («Prüfung fehlgeschlagen»). */
 function isWholeRestliste(restliste: ApiEventRestliste | null): restliste is ApiEventRestliste {
-  return restliste !== null && Array.isArray(restliste.open_pendenzen)
+  return restliste !== null && Array.isArray(restliste.open_pendenzen) && Boolean(restliste.revision)
 }
 
 /** Hand a fetched blob to the browser as a download, then clean up the object URL. */

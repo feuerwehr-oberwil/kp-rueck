@@ -440,6 +440,14 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     await within(dialog).findByText('Restliste konnte nicht geladen werden')
   })
 
+  // Sol review round 2: an older backend without `revision` does not recheck at the archive.
+  it('takes an answer without a revision (an older backend) as a failed check', async () => {
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({ ...EMPTY_RESTLISTE, revision: '' })
+    const { dialog } = await openDialog('Archivieren')
+
+    await within(dialog).findByText('Restliste konnte nicht geladen werden')
+  })
+
   it('sagt, wenn die Prüfung fehlschlägt, und archiviert dann nur ausdrücklich ohne sie', async () => {
     vi.mocked(apiClient.getEventRestliste).mockRejectedValue(new Error('offline'))
     archiveEvent.mockReturnValue(pending())

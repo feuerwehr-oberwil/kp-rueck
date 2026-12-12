@@ -734,3 +734,30 @@ async def test_a_second_archive_that_waited_returns_the_first(db_session: AsyncS
     archived = await archive_event(db_session, test_event.id, revision="shown-before-the-first")
 
     assert archived is not None and archived.archived_at is not None
+
+
+@pytest.mark.asyncio
+async def test_an_alarm_attached_while_the_archive_waits_sends_the_dialog_back(
+    db_session: AsyncSession, test_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """Sol review round 2: an alarm attached between the archive's alarm lock and its numbering
+    lock is not locked, and the purge must not wait for it – the archive refuses with the
+    stale-check 409 instead, and nothing is archived."""
+    from app.crud import events as events_crud
+    from app.models import DiveraEmergency
+    from app.utils.error_codes import DomainError
+
+    real_lock = events_crud.lock_incident_numbering
+
+    async def attach_meanwhile(db: AsyncSession, event_id) -> None:
+        db.add(DiveraEmergency(id=uuid4(), divera_id=4242, title="Spät", attached_to_event_id=event_id))
+        await db.flush()
+        await real_lock(db, event_id)
+
+    monkeypatch.setattr(events_crud, "lock_incident_numbering", attach_meanwhile)
+
+    with pytest.raises(DomainError) as refused:
+        await events_crud.archive_event(db_session, test_event.id, revision=None)
+
+    assert refused.value.code == "event_archive_check_changed"
+    assert await db_session.scalar(select(Event.archived_at).where(Event.id == test_event.id)) is None

@@ -262,6 +262,8 @@ class TestRestliste:
         pump = await db_session.scalar(select(Material).where(Material.name == "Tauchpumpe TP-4"))
         assert pump is not None
         pump.name = "Tauchpumpe TP-4 (neu beschriftet)"
+        # Reko → Anfahrt: the dialog lists the same open card (Sol review round 2).
+        running.status = "enroute"
         await db_session.commit()
         assert await revision() == with_running
 

@@ -238,7 +238,9 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
         "attendees_present": len(attendee_ids),
         "open_pendenzen": open_pendenzen,
         "revision": _restliste_revision(
-            open_incidents=[(row["incident_id"], row["status"]) for row in open_incidents],
+            # Which cards, not their column: the dialog lists the cards, and Reko → Anfahrt is no
+            # new open work (Sol review).
+            open_incidents=[row["incident_id"] for row in open_incidents],
             # What the dialog counts: the Rapporte of closed cards (a running card is open anyway),
             # a pickup by when it was asked for (cleared and asked again is a new one), a tracked
             # unit by its assignment (a rename is no new work), an untracked one by its name.
@@ -254,8 +256,7 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
 
 
 def _restliste_revision(**facts: list[Any]) -> str:
-    """A short fingerprint of what the archive dialog decides on: which cards are open (and in
-    which state), the rapports, pickups and units still out, who is checked in, which Pendenzen
+    """A short fingerprint of what the archive dialog decides on: which cards are open, the rapports, pickups and units still out, who is checked in, which Pendenzen
     are open. Titles and texts are left out – an edit there is no new open work. The archive
     sends the fingerprint it was shown and the server compares it again (Astra hunt
     2026-12-12, kp-rueck-13)."""
