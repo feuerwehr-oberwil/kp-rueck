@@ -7539,8 +7539,8 @@ export interface components {
             consecutive_failures: number;
             /** Started */
             started: boolean;
-            /** Stale After Seconds */
-            stale_after_seconds: number;
+            /** Stale */
+            stale: boolean;
         };
         /**
          * DiveraResponseKindCounts

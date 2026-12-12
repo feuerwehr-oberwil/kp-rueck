@@ -21068,9 +21068,9 @@
             "type": "boolean",
             "title": "Started"
           },
-          "stale_after_seconds": {
-            "type": "integer",
-            "title": "Stale After Seconds"
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
           }
         },
         "type": "object",
@@ -21082,7 +21082,7 @@
           "error_count",
           "consecutive_failures",
           "started",
-          "stale_after_seconds"
+          "stale"
         ],
         "title": "DiveraPollingStatus",
         "description": "The polling fallback, for the Verbindung indicator."

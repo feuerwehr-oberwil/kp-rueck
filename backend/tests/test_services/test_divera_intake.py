@@ -16,6 +16,7 @@ runs (params, `raise_for_status`, timeouts) but no socket is opened — which th
 import asyncio
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -35,7 +36,7 @@ from app.services.divera_members import (
     fetch_divera_groups,
     fetch_divera_members,
 )
-from app.services.divera_poller import DiveraPoller, DiveraRefusedError
+from app.services.divera_poller import DiveraPoller, DiveraRefusedError, _failure_detail
 
 # ============================================
 # Stubbing the Divera HTTP layer
@@ -643,7 +644,7 @@ async def test_a_station_without_a_key_never_starts_polling(monkeypatch):
         "error_count": 0,
         "consecutive_failures": 0,
         "started": False,
-        "stale_after_seconds": round(3 * (settings.divera_poll_interval_seconds + 30)),
+        "stale": False,
     }
 
 
@@ -666,20 +667,20 @@ async def test_a_poller_without_a_client_does_not_call_the_sink():
 # ============================================
 
 
-async def test_a_server_error_is_logged_with_its_status_and_re_raised(caplog):
-    """The loop counts the error and keeps polling; the status code has to be in the log,
+async def test_a_server_error_is_re_raised_and_named_by_its_status():
+    """The loop counts the error and keeps polling; the status code has to be in its log line,
     because a 403 (key revoked) and a 502 (Divera down) call for different reactions."""
     poller = _poller_with(_json_handler({}, status=503))
     sink = _Sink()
 
-    with caplog.at_level(logging.ERROR, logger="app.services.divera_poller"), pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(httpx.HTTPStatusError) as raised:
         await poller._fetch_and_process_alarms(sink)
 
-    assert "503" in caplog.text
+    assert _failure_detail(raised.value) == "HTTP 503"
     assert sink.received == []
 
 
-async def test_a_timeout_is_logged_as_a_request_failure(caplog):
+async def test_a_timeout_is_a_request_failure_named_without_the_url():
     """A hanging Divera is the common failure — it must not be swallowed as "no alarms"."""
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -688,10 +689,10 @@ async def test_a_timeout_is_logged_as_a_request_failure(caplog):
     poller = _poller_with(handler)
     sink = _Sink()
 
-    with caplog.at_level(logging.ERROR, logger="app.services.divera_poller"), pytest.raises(httpx.RequestError):
+    with pytest.raises(httpx.RequestError) as raised:
         await poller._fetch_and_process_alarms(sink)
 
-    assert "request failed" in caplog.text
+    assert _failure_detail(raised.value) == f"ReadTimeout ({httpx.URL(settings.divera_api_url).host})"
     assert sink.received == []
 
 
@@ -703,7 +704,7 @@ async def test_a_rejected_key_is_a_failed_poll_not_an_empty_one(caplog):
 
     with (
         caplog.at_level(logging.WARNING, logger="app.services.divera_poller"),
-        pytest.raises(DiveraRefusedError, match="invalid accesskey"),
+        pytest.raises(DiveraRefusedError),
     ):
         await poller._fetch_and_process_alarms(sink)
 
@@ -927,15 +928,17 @@ async def test_a_failing_poll_is_counted_and_the_loop_keeps_running(monkeypatch,
     await poller.stop_polling()
 
 
-async def test_a_refused_key_fails_the_poll_once_in_the_log_and_recovers(monkeypatch, divera_key, caplog):
+async def test_failing_polls_log_once_and_recover(monkeypatch, divera_key, caplog):
     """A refused key used to count as a good, empty poll, so the indicator showed «Verbunden»
-    while no alarm came through (Astra hunt 2026-12-12, kp-rueck-5). Two refusals, then Divera
-    answers: the stats say so, and the log has one failure line and one recovery line."""
+    while no alarm came through (Astra hunt 2026-12-12, kp-rueck-5). A refusal and two HTTP
+    500s, then Divera answers: the stats say so, and the log has one failure line (the first
+    failure's type, never Divera's message, which may echo the key) and one recovery line."""
     monkeypatch.setattr(settings, "divera_poll_interval_seconds", 0)
-    answers = [{"success": False, "message": "invalid accesskey"}, {"success": False}]
+    answers = [(200, {"success": False, "message": "invalid accesskey sk-echoed"}), (500, {}), (500, {})]
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=answers.pop(0) if answers else _alarm_payload())
+        status, body = answers.pop(0) if answers else (200, _alarm_payload())
+        return httpx.Response(status, json=body)
 
     monkeypatch.setattr(httpx, "AsyncClient", _stub_client_class(handler))
     poller = DiveraPoller()
@@ -946,11 +949,30 @@ async def test_a_refused_key_fails_the_poll_once_in_the_log_and_recovers(monkeyp
         await poller.stop_polling()
 
     assert poller.stats["consecutive_failures"] == 0
-    assert poller.stats["error_count"] == 2
+    assert poller.stats["error_count"] == 3
     assert poller.stats["last_poll"] is not None
-    assert caplog.text.count("Divera poll failing: DiveraRefusedError: invalid accesskey") == 1
-    assert caplog.text.count("Divera poll failing") == 1
-    assert caplog.text.count("Divera poll recovered after 2 failed poll(s)") == 1
+    assert caplog.text.count("Divera poll failing: DiveraRefusedError (") == 1
+    assert caplog.text.count("ERROR") == 1
+    assert "sk-echoed" not in caplog.text
+    assert caplog.text.count("Divera poll recovered after 3 failed poll(s)") == 1
+
+
+async def test_stale_is_judged_on_the_server_clock(monkeypatch):
+    """«gestört» after three regular gaps without a success (pause plus request timeout each),
+    measured here – not on a board whose clock may be off by minutes (Sol review)."""
+    monkeypatch.setattr(settings, "divera_poll_interval_seconds", 30)
+    poller = DiveraPoller()
+    monkeypatch.setattr(type(poller), "is_polling", property(lambda self: True))
+    now = datetime.now(UTC)
+
+    poller._started_at = now - timedelta(seconds=500)
+    poller._last_poll_time = now - timedelta(seconds=170)
+    assert poller.stats["stale"] is False
+    poller._last_poll_time = now - timedelta(seconds=190)
+    assert poller.stats["stale"] is True
+    # No success yet: counted from the start.
+    poller._last_poll_time = None
+    assert poller.stats["stale"] is True
 
 
 async def test_stopping_mid_request_is_a_shutdown_not_an_error(monkeypatch, divera_key):

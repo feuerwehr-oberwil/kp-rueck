@@ -348,8 +348,9 @@ class DiveraPollingStatus(BaseModel):
     consecutive_failures: int
     #: True once the loop was started (it may have stopped since; see `polling`).
     started: bool
-    #: No success for this long = polls are missing (the pause plus the request timeout, ×3).
-    stale_after_seconds: int
+    #: True when no poll succeeded for three regular gaps (pause plus request timeout), on the
+    #: server clock. False while the loop is not running.
+    stale: bool
 
 
 class DiveraWebhookDuplicate(BaseModel):

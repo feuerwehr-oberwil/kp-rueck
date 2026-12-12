@@ -251,7 +251,7 @@ export function UserMenu({
   };
 
   // The alarm polling fallback (lib/divera-poll-state): green only while polls go through.
-  const divera = diveraStatus ? diveraPollState(diveraStatus, Date.now()) : ({ kind: 'off' } as const);
+  const divera = diveraStatus ? diveraPollState(diveraStatus) : ({ kind: 'off' } as const);
   const getDiveraStatusColor = () => {
     switch (divera.kind) {
       case 'off':

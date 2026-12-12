@@ -109,7 +109,7 @@ async def test_divera_polling_status(editor_client: AsyncClient, monkeypatch: py
         "error_count": divera_poller.stats["error_count"],
         "consecutive_failures": divera_poller.stats["consecutive_failures"],
         "started": divera_poller.stats["started"],
-        "stale_after_seconds": divera_poller.stats["stale_after_seconds"],
+        "stale": False,
     }
 
 
