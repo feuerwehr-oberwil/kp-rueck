@@ -115,7 +115,7 @@ export default function EventsPage() {
   const tTraining = useTranslations('kanban')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { events, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  const { events, eventsTotal, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
   // Permanent delete is admin-only (DELETE /api/events/{id}); archiving stays with editors, and
   // so do the exports (CurrentEditor). A viewer reaches this page on a phone only, to switch.
   const { isAdmin, isViewer } = useAuth()
@@ -721,6 +721,13 @@ export default function EventsPage() {
                   </div>
                 )}
               </div>
+            )}
+            {/* The list asks for the server's maximum; older Ereignisse beyond it are not lost,
+                only not listed – say so instead of hiding them (Sol review, kp-rueck-22). */}
+            {eventsTotal > events.length && (
+              <p data-testid="events-capped" className="mt-4 text-center text-sm text-muted-foreground">
+                {t('page.cappedHint', { shown: events.length, total: eventsTotal })}
+              </p>
             )}
           </div>
         </main>

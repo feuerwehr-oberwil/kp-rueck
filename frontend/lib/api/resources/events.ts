@@ -18,13 +18,14 @@ import type {
   ApiEventRestliste,
 } from '../types'
 
-/** The most Ereignisse one list request asks for (the server's maximum). */
-const EVENTS_LIMIT = 2000
+/** The most Ereignisse one list request asks for: the server's maximum, the same in every
+ *  release since the list had `limit`, so a new frontend never gets a 422 from an old backend. */
+const EVENTS_LIMIT = 500
 
 export class EventsApi {
-  /** Every Ereignis, the most recently active first – in one request, up to `EVENTS_LIMIT`.
-   *  The server's default page is 100, and the Ereignis list and its search used to stop
-   *  there (Astra hunt 2026-12-12, kp-rueck-22). `total` says how many there are. */
+  /** The `EVENTS_LIMIT` most recently active Ereignisse, in one request. The server's default
+   *  page is 100, and the Ereignis list and its search used to stop there without a word (Astra
+   *  hunt 2026-12-12, kp-rueck-22). `total` counts all of them: the list says when it shows fewer. */
   async getEvents(includeArchived: boolean = false): Promise<ApiEventListResponse> {
     const params = new URLSearchParams({ limit: String(EVENTS_LIMIT) })
     if (includeArchived) {

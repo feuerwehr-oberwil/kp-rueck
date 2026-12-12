@@ -34,6 +34,19 @@ describe('searching by Einsatz number and by the resources of the Auftrag', () =
     }
     expect(filterIncidents([stop], 'MTW', NO_MATERIALS, routes)).toEqual([])
   })
+
+  it('finds a stop just added to the Auftrag, before its card has the groupId', () => {
+    // Adding a stop updates the route's stopIds first; the card's groupId follows on refresh.
+    const fresh = makeOperation({ id: 'new', groupId: null, location: 'Feldweg 5', vehicles: [] })
+    const routes = routeSearchIndex([{ id: 'g-1', name: 'Sturmtour Nord', stopIds: ['new'] }], () => ({
+      vehicles: [item('TLF 16')],
+      personnel: [],
+      materials: [],
+    }))
+
+    expect(filterIncidents([fresh], 'TLF', NO_MATERIALS, routes).map((op) => op.id)).toEqual(['new'])
+    expect(filterIncidents([fresh], 'Sturmtour', NO_MATERIALS, routes).map((op) => op.id)).toEqual(['new'])
+  })
 })
 
 describe('searching by Auftrag name', () => {

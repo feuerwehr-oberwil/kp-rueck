@@ -21,6 +21,8 @@ const archiveEvent = vi.hoisted(() => vi.fn())
 const deleteEvent = vi.hoisted(() => vi.fn())
 const createEvent = vi.hoisted(() => vi.fn())
 const role = vi.hoisted(() => ({ isAdmin: true }))
+/** What the server says it has; null = exactly the listed ones. */
+const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
 const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   event_id: 'evt-active',
   missing_rapport: [],
@@ -42,6 +44,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
     events: EVENTS,
+    eventsTotal: serverTotal.current ?? EVENTS.length,
     selectedEvent: null,
     setSelectedEvent: vi.fn(),
     createEvent,
@@ -132,6 +135,24 @@ async function openDialog(name: 'Archivieren' | 'Löschen') {
 beforeEach(() => {
   role.isAdmin = true
   phone.current = false
+  serverTotal.current = null
+})
+
+describe('Ereignisse — a capped list says so', () => {
+  afterEach(() => cleanup())
+
+  it('names how many it shows of how many there are, and says nothing when it shows all', async () => {
+    serverTotal.current = 640
+    renderWithIntl(<EventsPage />)
+    expect(await screen.findByTestId('events-capped')).toHaveTextContent(
+      'Es werden die 2 zuletzt aktiven von 640 Ereignissen gezeigt.',
+    )
+    cleanup()
+    serverTotal.current = null
+    renderWithIntl(<EventsPage />)
+    await screen.findAllByTestId('event-card')
+    expect(screen.queryByTestId('events-capped')).toBeNull()
+  })
 })
 
 describe('Ereignisse — auf dem Telefon nur wechseln', () => {

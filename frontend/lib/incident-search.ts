@@ -15,14 +15,17 @@ export interface RouteSearch {
  * route's name only.
  */
 export function routeSearchIndex(
-  groups: readonly { id: string; name: string }[],
+  groups: readonly { id: string; name: string; stopIds?: readonly string[] }[],
   resourcesOf?: (groupId: string) => GroupResources,
 ): ReadonlyMap<string, RouteSearch> {
   return new Map(
-    groups.map((group) => {
+    groups.flatMap((group) => {
       const owned = resourcesOf?.(group.id)
       const resources = owned ? [...owned.vehicles, ...owned.personnel, ...owned.materials].map((r) => r.name) : []
-      return [group.id, { name: group.name, resources }]
+      const route: RouteSearch = { name: group.name, resources }
+      // Under each stop's id too: a stop just added is in `stopIds` before its card has the
+      // `groupId` (Sol review) – the card shows the route's vehicles already.
+      return [group.id, ...(group.stopIds ?? [])].map((id) => [id, route] as const)
     }),
   )
 }
@@ -174,7 +177,7 @@ export function filterIncidents(
       operation,
       query,
       materials,
-      operation.groupId ? routes?.get(operation.groupId) : undefined,
+      (operation.groupId ? routes?.get(operation.groupId) : undefined) ?? routes?.get(operation.id),
     ),
   )
 }

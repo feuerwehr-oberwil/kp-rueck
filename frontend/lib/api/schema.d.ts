@@ -1154,13 +1154,13 @@ export interface paths {
          * @description List all events (excluding archived by default), the most recently active first.
          *
          *     ``total`` counts every event the filter matches, not only this page: the Ereignis list
-         *     asks for all of them in one request (``limit`` up to 2000) and can tell when it got fewer
-         *     (Astra hunt 2026-12-12, kp-rueck-22 – it used to stop at the 100 most recent).
+         *     asks for the 500 most recent in one request and says when there are more (Astra hunt
+         *     2026-12-12, kp-rueck-22 – it used to stop at the 100 most recent, without a word).
          *
          *     Args:
          *         include_archived: Include archived events in results
          *         skip: Pagination offset
-         *         limit: Max number of results (max 2000)
+         *         limit: Max number of results (max 500)
          */
         get: operations["list_events_api_events__get"];
         put?: never;
@@ -14001,6 +14001,8 @@ export interface components {
              * Format: uuid
              */
             event_id: string;
+            /** Number */
+            number?: number | null;
             /** Title */
             title: string;
             type: components["schemas"]["IncidentType"];

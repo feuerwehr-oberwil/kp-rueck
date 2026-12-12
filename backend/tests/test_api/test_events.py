@@ -152,13 +152,13 @@ async def test_list_events_pagination(editor_client: AsyncClient, db_session: As
 @pytest.mark.asyncio
 @pytest.mark.api
 async def test_the_ereignis_list_asks_for_all_of_them_at_once(editor_client: AsyncClient, archived_event: Event):
-    """kp-rueck-22: the Ereignis list asks for up to 2000 in one request (it stopped at 100);
-    `total` honours the archive filter like the list."""
-    everything = await editor_client.get("/api/events/?limit=2000&include_archived=true")
+    """kp-rueck-22: the Ereignis list asks for the server's maximum of 500 in one request (it
+    stopped at 100); `total` honours the archive filter like the list."""
+    everything = await editor_client.get("/api/events/?limit=500&include_archived=true")
     assert everything.status_code == 200, everything.text
     assert everything.json()["total"] == 1
     assert (await editor_client.get("/api/events/")).json()["total"] == 0
-    assert (await editor_client.get("/api/events/?limit=2001")).status_code == 422
+    assert (await editor_client.get("/api/events/?limit=501")).status_code == 422
 
 
 @pytest.mark.asyncio

@@ -149,6 +149,21 @@ async def test_viewer_data_keeps_the_situation(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_viewer_data_carries_the_einsatz_number(
+    client: AsyncClient, db_session, test_event: Event, melder_incident: Incident
+):
+    """kp-rueck-15: the share-link search finds «#14» – the number is the radio's name for it."""
+    melder_incident.number = 14
+    await db_session.commit()
+    token = generate_link_token("viewer", test_event.id)
+    response = await client.get(f"/api/viewer/data?token={token}")
+
+    incident = next(i for i in response.json()["incidents"] if i["id"] == str(melder_incident.id))
+    assert incident["number"] == 14
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_viewer_data_carries_the_kennzahlen(
     client: AsyncClient,
     test_event: Event,

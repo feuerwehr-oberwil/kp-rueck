@@ -36,19 +36,19 @@ async def list_events(
     current_user: CurrentUser,
     include_archived: bool = False,
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=100, ge=1, le=2000),
+    limit: int = Query(default=100, ge=1, le=500),
 ) -> schemas.EventListResponse:
     """
     List all events (excluding archived by default), the most recently active first.
 
     ``total`` counts every event the filter matches, not only this page: the Ereignis list
-    asks for all of them in one request (``limit`` up to 2000) and can tell when it got fewer
-    (Astra hunt 2026-12-12, kp-rueck-22 – it used to stop at the 100 most recent).
+    asks for the 500 most recent in one request and says when there are more (Astra hunt
+    2026-12-12, kp-rueck-22 – it used to stop at the 100 most recent, without a word).
 
     Args:
         include_archived: Include archived events in results
         skip: Pagination offset
-        limit: Max number of results (max 2000)
+        limit: Max number of results (max 500)
     """
     events = await crud.get_events(db, include_archived=include_archived, skip=skip, limit=limit)
     total = await crud.count_events(db, include_archived=include_archived)
