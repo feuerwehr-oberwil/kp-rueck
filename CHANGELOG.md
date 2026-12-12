@@ -209,6 +209,13 @@ will keep holding.
 
 ### Fixed
 
+- **Divera in the Verbindung menu says when the alarm poll is not getting through.** A refused
+  access key (Divera answers 200 with `success: false`) counted as a good, empty poll, and one
+  good poll ever kept the dot green – also after the loop had stopped. A refusal is a failed poll
+  now; the menu shows «Abruf gestört · letzter Erfolg 02:11» after two failed polls or two missed
+  intervals, and «Noch kein Abruf» until the first one. The log has one line when the poll starts
+  failing and one when it recovers. `GET /api/divera/polling/status` adds `consecutive_failures`
+  and `interval_seconds`.
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

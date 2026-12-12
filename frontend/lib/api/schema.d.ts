@@ -7535,6 +7535,10 @@ export interface components {
             poll_count: number;
             /** Error Count */
             error_count: number;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Interval Seconds */
+            interval_seconds: number;
         };
         /**
          * DiveraResponseKindCounts

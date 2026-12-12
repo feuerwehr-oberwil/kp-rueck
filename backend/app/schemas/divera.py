@@ -344,6 +344,10 @@ class DiveraPollingStatus(BaseModel):
     last_poll: str | None
     poll_count: int
     error_count: int
+    #: Failed polls since the last successful one (a refused key counts); 0 while healthy.
+    consecutive_failures: int
+    #: The poll cadence, so the indicator can tell a missed interval.
+    interval_seconds: int
 
 
 class DiveraWebhookDuplicate(BaseModel):

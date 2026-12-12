@@ -35,7 +35,7 @@ from app.services.divera_members import (
     fetch_divera_groups,
     fetch_divera_members,
 )
-from app.services.divera_poller import DiveraPoller
+from app.services.divera_poller import DiveraPoller, DiveraRefusedError
 
 # ============================================
 # Stubbing the Divera HTTP layer
@@ -641,6 +641,8 @@ async def test_a_station_without_a_key_never_starts_polling(monkeypatch):
         "last_poll": None,
         "poll_count": 0,
         "error_count": 0,
+        "consecutive_failures": 0,
+        "interval_seconds": settings.divera_poll_interval_seconds,
     }
 
 
@@ -692,12 +694,13 @@ async def test_a_timeout_is_logged_as_a_request_failure(caplog):
     assert sink.received == []
 
 
-async def test_a_rejected_key_produces_a_warning_and_no_alarms(caplog):
-    """Divera answers a rejected accesskey with 200 + `success: false`."""
+async def test_a_rejected_key_is_a_failed_poll_not_an_empty_one(caplog):
+    """Divera answers a rejected accesskey with 200 + `success: false`. No alarm came
+    through, so the loop must count it as a failure (Astra hunt 2026-12-12, kp-rueck-5)."""
     poller = _poller_with(_json_handler({"success": False, "message": "invalid accesskey"}))
     sink = _Sink()
 
-    with caplog.at_level(logging.WARNING, logger="app.services.divera_poller"):
+    with caplog.at_level(logging.WARNING, logger="app.services.divera_poller"), pytest.raises(DiveraRefusedError):
         await poller._fetch_and_process_alarms(sink)
 
     assert "success=false" in caplog.text
@@ -917,6 +920,31 @@ async def test_a_failing_poll_is_counted_and_the_loop_keeps_running(monkeypatch,
     assert poller.stats["last_poll"] is None
 
     await poller.stop_polling()
+
+
+async def test_a_refused_key_fails_the_poll_once_in_the_log_and_recovers(monkeypatch, divera_key, caplog):
+    """A refused key used to count as a good, empty poll, so the indicator showed «Verbunden»
+    while no alarm came through (Astra hunt 2026-12-12, kp-rueck-5). Two refusals, then Divera
+    answers: the stats say so, and the log has one failure line and one recovery line."""
+    monkeypatch.setattr(settings, "divera_poll_interval_seconds", 0)
+    answers = [{"success": False}, {"success": False}]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=answers.pop(0) if answers else _alarm_payload())
+
+    monkeypatch.setattr(httpx, "AsyncClient", _stub_client_class(handler))
+    poller = DiveraPoller()
+
+    with caplog.at_level(logging.INFO, logger="app.services.divera_poller"):
+        await poller.start_polling(_Sink())
+        await _wait_until(lambda: poller._poll_count >= 1)
+        await poller.stop_polling()
+
+    assert poller.stats["consecutive_failures"] == 0
+    assert poller.stats["error_count"] == 2
+    assert poller.stats["last_poll"] is not None
+    assert caplog.text.count("Divera poll failing: DiveraRefusedError") == 1
+    assert caplog.text.count("Divera poll recovered after 2 failed poll(s)") == 1
 
 
 async def test_stopping_mid_request_is_a_shutdown_not_an_error(monkeypatch, divera_key):
