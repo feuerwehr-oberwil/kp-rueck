@@ -3342,7 +3342,9 @@
       "resourceNotMovedTitle": "{name} non déplacé",
       "resourceNotMovedDescription": "Toutes les interventions n’ont pas pu être nettoyées – à vérifier.",
       "resourceMovedTitle": "{name} déplacé",
-      "resourceMovedDescription": "Libéré de {labels}."
+      "resourceMovedDescription": "Libéré de {labels}.",
+      "resourceReleasedNotAssignedTitle": "{name} libéré, mais pas attribué",
+      "resourceReleasedNotAssignedDescription": "{name} n’est sur aucune intervention – à réattribuer."
     },
     "rekoLinks": {
       "noRekoAssigned": "Aucune personne de reconnaissance attribuée",

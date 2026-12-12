@@ -209,6 +209,16 @@ will keep holding.
 
 ### Fixed
 
+- **«Jetzt verschieben» moves in one step.** A resource held by one Einsatz moves through the
+  transfer: either it lands on the target or it stays where it was, with the reason
+  («… nicht verschoben»). It used to be released first and said «verschoben» before the assign
+  – a target closed in between left it on no card. Where it still takes two steps (several
+  holders, an Auftrag, a Reko, a closed source), a failed assign now says «… freigegeben, aber
+  nicht zugewiesen».
+- **Reopening an Einsatz leaves what moved on to an Auftrag.** «Wieder öffnen» puts back only
+  the resources that are not Jetzt anywhere else – an Auftrag counted too. A vehicle that went
+  to an Auftrag after the close used to come back onto the reopened card as well: on two at once.
+
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

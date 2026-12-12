@@ -17,6 +17,23 @@ import { isOpenReko, mergeOpenOrder, rekosOf } from "@/lib/reko-order"
 import type { Operation, OperationsContextType } from "./types"
 import type { BoardMutationContext } from "./board-context"
 
+/** Transfer refusals that only mean «not this way»: the Reko is not transferred
+ *  (`transfer_changed`), a closed Einsatz is no source (`transfer_source_closed`). */
+const TWO_STEP_CODES = new Set(["transfer_changed", "transfer_source_closed"])
+
+/** The assignment row through which `operation` holds the resource directly – a crew member, a
+ *  vehicle or a unit of material. Undefined for anything else (a Reko, a Fahrer only through
+ *  the vehicle, a row still being written): those move in two steps. */
+function heldRow(operation: Operation, resourceType: "personnel" | "vehicle" | "material", resourceId: string): string | undefined {
+  const row =
+    resourceType === "personnel"
+      ? operation.crew.find((member) => member.personnelId === resourceId)?.assignmentId
+      : resourceType === "vehicle"
+        ? operation.vehicles.find((vehicle) => vehicle.vehicleId === resourceId)?.assignmentId
+        : operation.materialAssignments.get(resourceId)
+  return row ?? undefined
+}
+
 export function createResourceActions(board: BoardMutationContext) {
   const {
     operations,
@@ -531,6 +548,31 @@ export function createResourceActions(board: BoardMutationContext) {
   }
 
   // Settling until the driver check below has answered — see `beginAssignmentSettling`.
+  /** Prompt for a driver if the vehicle just put on `operationId` has none yet. Drivers are
+   *  event-scoped (EventSpecialFunction), so a vehicle that already has a driver from elsewhere
+   *  in the event isn't prompted again. Non-fatal: if we can't determine the driver state, we
+   *  simply skip the prompt. Used after an assign and after a «Jetzt verschieben» transfer. */
+  const askForDriverIfNone = async (vehicleId: string, vehicleName: string, operationId: string) => {
+    if (!selectedEvent?.id) return
+    try {
+      const functions = await apiClient.getEventSpecialFunctions(selectedEvent.id)
+      const hasDriver = functions.some((f) => f.function_type === "driver" && f.vehicle_id === vehicleId)
+      // Guard against the assign→remove race: this runs two network round-trips after the
+      // assignment, so the operator may have already unassigned the vehicle. Only prompt if
+      // it's still on this incident, otherwise the prompt appears to fire on *un*assignment.
+      const stillAssigned = operationsRef.current
+        .find((op) => op.id === operationId)
+        ?.vehicles.some((v) => v.vehicleId === vehicleId)
+      if (!hasDriver && stillAssigned) {
+        // Carrying the incident is what lets the prompt offer to take the vehicle back off
+        // it when nobody is found to drive it.
+        setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
+      }
+    } catch (err) {
+      console.error("Failed to check vehicle driver state:", err)
+    }
+  }
+
   const performVehicleAssign = async (vehicleId: string, vehicleName: string, operationId: string): Promise<boolean> => {
     const end = beginAssignmentSettling()
     try {
@@ -576,32 +618,7 @@ export function createResourceActions(board: BoardMutationContext) {
           )
         )
 
-        // Prompt for a driver if this vehicle doesn't have one yet. Drivers are
-        // event-scoped (EventSpecialFunction), so a vehicle that already has a
-        // driver from elsewhere in the event isn't prompted again. Non-fatal:
-        // if we can't determine the driver state, we simply skip the prompt.
-        if (selectedEvent?.id) {
-          try {
-            const functions = await apiClient.getEventSpecialFunctions(selectedEvent.id)
-            const hasDriver = functions.some(
-              (f) => f.function_type === "driver" && f.vehicle_id === vehicleId
-            )
-            // Guard against the assign→remove race: this runs two network
-            // round-trips after the assignment, so the operator may have already
-            // unassigned the vehicle. Only prompt if it's still on this incident,
-            // otherwise the prompt appears to fire on *un*assignment.
-            const stillAssigned = operationsRef.current
-              .find((op) => op.id === operationId)
-              ?.vehicles.some((v) => v.vehicleId === vehicleId)
-            if (!hasDriver && stillAssigned) {
-              // Carrying the incident is what lets the prompt offer to take the
-              // vehicle back off it when nobody is found to drive it.
-              setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
-            }
-          } catch (err) {
-            console.error("Failed to check vehicle driver state:", err)
-          }
-        }
+        await askForDriverIfNone(vehicleId, vehicleName, operationId)
         return true
       } catch (err) {
         console.error("Failed to assign vehicle:", err)
@@ -730,10 +747,24 @@ export function createResourceActions(board: BoardMutationContext) {
     }
 
     if (action === "move") {
-      // Remove it from every other incident before assigning it here — and WAIT
-      // for the removals: toasting "verschoben" before they were confirmed left
-      // the resource double-booked on failure despite the operator explicitly
-      // choosing "move".
+      // One Einsatz holds it on a row of its own: move that row in ONE transaction
+      // (POST /transfer with its id). A target that was closed meanwhile refuses the whole
+      // move, and the resource stays where it was (Astra hunt 2026-12-12, kp-rueck-6).
+      const [only, ...more] = conflict.conflicts
+      const source = more.length === 0 ? operations.find((op) => op.id === only?.operationId) : undefined
+      const row = source && heldRow(source, resourceType, resourceId)
+      const moved = source && row ? await transferRow(resourceType, resourceId, resourceName, source.id, row, targetOperationId) : "two-step"
+      if (moved === "moved") {
+        toast.info(translateOutsideReact('notifications.operations.resourceMovedTitle', { name: resourceName }), {
+          description: translateOutsideReact('notifications.operations.resourceMovedDescription', { labels: `"${only?.operationLabel}"` }),
+        })
+      }
+      if (moved !== "two-step") return
+
+      // Several holders, an Auftrag, a Fahrer without a crew row, a Reko or a closed source
+      // (the transfer moves neither): release, then assign – two steps. Remove it from every other incident before assigning it here, and WAIT
+      // for the removals: toasting "verschoben" before they were confirmed left the resource
+      // double-booked on failure despite the operator explicitly choosing "move".
       const results = await Promise.all(
         conflict.conflicts.map((c) =>
           resourceType === "vehicle"
@@ -753,20 +784,65 @@ export function createResourceActions(board: BoardMutationContext) {
         })
         return
       }
-      const labels = conflict.conflicts.map(c => `"${c.operationLabel}"`).join(", ")
-      toast.info(translateOutsideReact('notifications.operations.resourceMovedTitle', { name: resourceName }), {
-        description: translateOutsideReact('notifications.operations.resourceMovedDescription', { labels }),
-      })
+      // «verschoben» only once the assign went through: a refused one (the target closed in
+      // between) leaves the resource on no card, and the operator has to hear exactly that.
+      if (await assignHere(resourceType, resourceId, resourceName, targetOperationId)) {
+        const labels = conflict.conflicts.map(c => `"${c.operationLabel}"`).join(", ")
+        toast.info(translateOutsideReact('notifications.operations.resourceMovedTitle', { name: resourceName }), {
+          description: translateOutsideReact('notifications.operations.resourceMovedDescription', { labels }),
+        })
+      } else {
+        toast.error(translateOutsideReact('notifications.operations.resourceReleasedNotAssignedTitle', { name: resourceName }), {
+          description: translateOutsideReact('notifications.operations.resourceReleasedNotAssignedDescription', { name: resourceName }),
+        })
+      }
+      return
     }
 
-    if (resourceType === "vehicle") {
-      await performVehicleAssign(resourceId, resourceName, targetOperationId)
-    } else if (resourceType === "personnel") {
-      await assignPersonToOperation(resourceId, resourceName, targetOperationId, true)
-    } else {
-      await assignMaterialToOperation(resourceId, targetOperationId, true)
-    }
+    await assignHere(resourceType, resourceId, resourceName, targetOperationId)
   }
+
+  /** One row from `sourceId` to the target through POST /transfer. "two-step" when the server
+   *  will not transfer this row (a Reko person, a closed source) and the caller releases and
+   *  assigns instead; "refused" has already said why in a toast. */
+  const transferRow = async (
+    resourceType: "personnel" | "vehicle" | "material",
+    resourceId: string,
+    resourceName: string,
+    sourceId: string,
+    row: string,
+    targetOperationId: string,
+  ): Promise<"moved" | "refused" | "two-step"> => {
+    // `resolveResourceConflict` holds the settling mark until the driver check has answered.
+    armAssignmentCooldown()
+    try {
+      await apiClient.transferAssignments(sourceId, targetOperationId, [row])
+    } catch (error) {
+      if (ApiError.isConflictError(error) && error.code !== undefined && TWO_STEP_CODES.has(error.code)) return "two-step"
+      toast.error(translateOutsideReact('notifications.operations.resourceNotMovedTitle', { name: resourceName }), {
+        description: assignFailureDescription(error, resourceName),
+      })
+      void refreshOperations()
+      return "refused"
+    } finally {
+      releaseAssignmentCooldown()
+    }
+    await refreshOperations()
+    if (resourceType === "vehicle") await askForDriverIfNone(resourceId, resourceName, targetOperationId)
+    return "moved"
+  }
+
+  const assignHere = (
+    resourceType: "personnel" | "vehicle" | "material",
+    resourceId: string,
+    resourceName: string,
+    targetOperationId: string,
+  ): Promise<boolean> =>
+    resourceType === "vehicle"
+      ? performVehicleAssign(resourceId, resourceName, targetOperationId)
+      : resourceType === "personnel"
+        ? assignPersonToOperation(resourceId, resourceName, targetOperationId, true)
+        : assignMaterialToOperation(resourceId, targetOperationId, true)
 
   /**
    * «bleibt vor Ort» ↔ «kehrt zurück» for a vehicle on an incident. The flag is read out in the

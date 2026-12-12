@@ -110,17 +110,22 @@ async def _guard_text_base(
         raise TextConflictError(field, current, changed_at, changed_by)
 
 
-async def _released_names(db: AsyncSession, transition: StatusTransition) -> list[str]:
-    """Who and what a completion released and a reopen would put back: people first, then vehicles."""
+async def _released_resources(db: AsyncSession, entries: list[Any] | None) -> list[tuple[str, uuid.UUID]]:
+    """``(resource_type, resource_id)`` of every row a completion released, from both tables."""
     from .assignments import parse_released_entries
 
-    entries = transition.released_assignments_json
     pairs: list[tuple[str, uuid.UUID]] = []
     for model, kind in ((IncidentAssignment, "incident"), (IncidentGroupAssignment, "group")):
         ids = parse_released_entries(entries, kind)
         if ids:
             rows = await db.execute(select(model.resource_type, model.resource_id).where(model.id.in_(ids)))
             pairs.extend((resource_type, resource_id) for resource_type, resource_id in rows.all())
+    return pairs
+
+
+async def _released_names(db: AsyncSession, transition: StatusTransition) -> list[str]:
+    """Who and what a completion released and a reopen would put back: people first, then vehicles."""
+    pairs = await _released_resources(db, transition.released_assignments_json)
     names: list[str] = []
     for resource_model, resource_type in ((Personnel, "personnel"), (Vehicle, "vehicle")):
         ids_of_type = {resource_id for kind, resource_id in pairs if kind == resource_type}
@@ -739,8 +744,14 @@ async def _undo_completion_release(
         return
 
     entries = completion.released_assignments_json
-    await assignments_crud.restore_released_assignments(db, entries, current_user, request)
-    group_restored = await group_assignments_crud.restore_released_group_resources(db, entries, current_user, request)
+    # One lock over every released resource, in the global order, before either table is read:
+    # an assign of one of them that runs meanwhile is seen, not raced (Astra hunt 2026-12-12,
+    # kp-rueck-3). Both restores then skip what is Jetzt on another Einsatz or Auftrag.
+    await lock_resources(db, await _released_resources(db, entries))
+    await assignments_crud.restore_released_assignments(db, entries, incident.event_id, current_user, request)
+    group_restored = await group_assignments_crud.restore_released_group_resources(
+        db, entries, incident.event_id, current_user, request
+    )
     await planned_crud.restore_dropped(db, entries, incident.event_id)
     completion.released_assignments_json = None
     # Same flag the release sets: it is what makes the caller broadcast the

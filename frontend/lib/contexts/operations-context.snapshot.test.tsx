@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { useState, type ReactNode } from "react"
 
-import type { ApiIncident } from "@/lib/api-client"
+import { ApiError, type ApiIncident } from "@/lib/api-client"
 
 // The board's snapshot, golden: one fully populated incident and one bare one,
 // run through the provider's load with every fetch answered, and the resulting
@@ -68,13 +68,23 @@ const api = vi.hoisted(() => ({
   assignResource: vi.fn(),
   unassignResource: vi.fn(),
   unassignSpecialFunction: vi.fn(),
+  transferAssignments: vi.fn(),
 }))
+const toast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn(), warning: vi.fn(), success: vi.fn() }))
+vi.mock("sonner", () => ({ toast }))
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
   apiClient: api,
 }))
 
 import { OperationsProvider, useOperations } from "./operations-context"
+
+/** A promise the test resolves when it chooses. */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((done) => { resolve = done })
+  return { promise, resolve }
+}
 
 const wrapper = ({ children }: { children: ReactNode }) => <OperationsProvider>{children}</OperationsProvider>
 
@@ -507,13 +517,13 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
 })
 
 describe("OperationsProvider — assignment work that may still ask (⌘K waits on it)", () => {
-  it("a resolved Doppelbelegung settles only after the re-assign and its driver check", async () => {
+  it("a resolved Doppelbelegung settles only after the transfer and its driver check", async () => {
     const rendered = renderHook(() => useOperations(), { wrapper })
     await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
-    api.assignResource.mockResolvedValue({ id: "as-new", driver_stay: false })
-    api.unassignResource.mockReset().mockResolvedValue(undefined)
-    let answer: (functions: unknown[]) => void = () => {}
-    api.getEventSpecialFunctions.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    const transfer = deferred<unknown>()
+    api.transferAssignments.mockReset().mockReturnValue(transfer.promise)
+    // Answered in a later task, as a fetch is: the reloaded board has rendered by then.
+    api.getEventSpecialFunctions.mockImplementation(() => new Promise((done) => setTimeout(() => done(SPECIAL_FUNCTIONS))))
 
     // MTW is on inc-full: assigning it to inc-bare asks first.
     await act(async () => {
@@ -527,17 +537,89 @@ describe("OperationsProvider — assignment work that may still ask (⌘K waits 
     act(() => {
       resolving = Promise.resolve(rendered.result.current.resolveResourceConflict("move"))
     })
-    // The release on the other Einsatz first, then the re-assign and its driver check.
-    await waitFor(() => expect(api.assignResource).toHaveBeenCalled())
-    await waitFor(() => expect(api.getEventSpecialFunctions).toHaveBeenCalled())
+    await waitFor(() => expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", ["a-mtw"]))
     expect(rendered.result.current.resourceConflict).toBeNull()
     expect(rendered.result.current.isAssignmentSettling()).toBe(true)
 
-    await act(async () => {
-      answer([])
-      await resolving
+    // The server moved the row; the reload shows MTW on inc-bare, without a driver.
+    const { "inc-full": full } = ASSIGNMENTS
+    api.getAssignmentsByEvent.mockResolvedValue({
+      "inc-full": full.filter((row) => row.id !== "a-mtw"),
+      "inc-bare": [assignment("a-mtw-2", "vehicle", "v-mtw")],
     })
+    transfer.resolve({ transferred_count: 1, assignment_ids: ["a-mtw-2"] })
+    await waitFor(() =>
+      expect(rendered.result.current.vehicleNeedingDriver).toEqual({ vehicleId: "v-mtw", vehicleName: "MTW", incidentId: "inc-bare" })
+    )
+    await act(() => resolving)
     expect(rendered.result.current.isAssignmentSettling()).toBe(false)
+  })
+})
+
+// Astra hunt 2026-12-12, kp-rueck-6: «Jetzt verschieben» released the resource, said
+// «verschoben», and only then assigned it – a target closed in between left it on no card.
+describe("OperationsProvider — «Jetzt verschieben» moves in one step", () => {
+  async function askedToMoveTheMtw() {
+    api.assignResource.mockReset()
+    api.unassignResource.mockReset().mockResolvedValue(undefined)
+    toast.info.mockReset()
+    toast.error.mockReset()
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
+    await act(async () => {
+      await rendered.result.current.assignVehicleToOperation("v-mtw", "MTW", "inc-bare")
+    })
+    return rendered
+  }
+  const conflict409 = (code: string, detail: string) => new ApiError(detail, 409, true, code)
+
+  it.each([
+    ["the crew row of a person", (board: ReturnType<typeof useOperations>) => board.assignPersonToOperation("p-crew", "Anna Crew", "inc-bare"), "a-crew"],
+    ["the row of a pump", (board: ReturnType<typeof useOperations>) => board.assignMaterialToOperation("m-pump", "inc-bare"), "a-pump"],
+  ])("moves %s through the transfer", async (_what, assign, row) => {
+    api.transferAssignments.mockReset().mockResolvedValue({ transferred_count: 1, assignment_ids: ["new"] })
+    api.unassignResource.mockReset()
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
+    await act(async () => {
+      await assign(rendered.result.current)
+    })
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+    expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", [row])
+    expect(api.unassignResource).not.toHaveBeenCalled()
+  })
+
+  it("leaves the vehicle where it was when the target refuses, and says why", async () => {
+    const rendered = await askedToMoveTheMtw()
+    api.transferAssignments.mockReset().mockRejectedValue(conflict409("resource_not_assignable", "Der Einsatz ist abgeschlossen."))
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(api.unassignResource).not.toHaveBeenCalled()
+    expect(api.assignResource).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith("MTW nicht verschoben", { description: "Der Einsatz ist abgeschlossen." })
+  })
+
+  it("releases and assigns when the source is closed, and says when the assign fails", async () => {
+    const rendered = await askedToMoveTheMtw()
+    api.transferAssignments.mockReset().mockRejectedValue(conflict409("transfer_source_closed", "Der Einsatz ist abgeschlossen …"))
+    api.assignResource.mockRejectedValue(conflict409("resource_not_assignable", "Der Einsatz ist abgeschlossen."))
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(api.unassignResource).toHaveBeenCalledWith("inc-full", "a-mtw")
+    expect(api.assignResource).toHaveBeenCalledWith("inc-bare", expect.objectContaining({ resource_id: "v-mtw" }))
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith("MTW freigegeben, aber nicht zugewiesen", {
+      description: "MTW ist auf keinem Einsatz – bitte neu zuteilen.",
+    })
   })
 })
 

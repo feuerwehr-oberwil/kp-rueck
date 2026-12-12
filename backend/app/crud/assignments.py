@@ -37,7 +37,7 @@ from .locking import (
     lock_resource,
     lock_resources,
 )
-from .planned_assignments import ensure_not_busy, fulfil
+from .planned_assignments import ensure_not_busy, fulfil, jetzt_holders
 
 
 def not_on_board_error() -> DomainError:
@@ -826,6 +826,7 @@ async def auto_release_incident_resources(
 async def restore_released_assignments(
     db: AsyncSession,
     entries: list[Any] | None,
+    event_id: uuid.UUID,
     current_user: User | None,
     request: Request | None,
 ) -> int:
@@ -836,12 +837,14 @@ async def restore_released_assignments(
     the commit, so the reopen and the restore land in one transaction and a crash
     between them is impossible.
 
-    A row is skipped when the resource has since been assigned somewhere else.
+    A row is skipped when the resource has since been assigned somewhere else: on
+    another incident, or on an Auftrag of this Ereignis (Astra hunt 2026-12-12,
+    kp-rueck-3 – the TLF released by A's last stop and sent to B came back to A too).
     An undo seconds after the completion finds nothing reassigned and restores
     everything; a reopen an hour later must not silently put a person back on two
     incidents at once behind the operator's back. The skip is deliberate and
     quiet — the board shows what came back, and what did not is visibly on the
-    other incident.
+    other incident. The caller holds the resource locks (`_undo_completion_release`).
 
     Only ``kind == "incident"`` entries are this module's business; the Auftrag's
     shared rows live in another table and are restored by the group twin.
@@ -867,7 +870,9 @@ async def restore_released_assignments(
                 IncidentAssignment.unassigned_at.is_(None),
             )
         )
-        if conflict is not None:
+        if conflict is not None or await jetzt_elsewhere(
+            db, event_id, assignment.resource_type, assignment.resource_id
+        ):
             continue
         assignment.unassigned_at = None
         assignment.is_leader = False  # claimed below, once the incident is known to be free
@@ -924,6 +929,12 @@ async def restore_released_assignments(
 
     await db.flush()
     return restored
+
+
+async def jetzt_elsewhere(db: AsyncSession, event_id: uuid.UUID, resource_type: str, resource_id: uuid.UUID) -> bool:
+    """Whether a reopen must leave this resource where it is now: Jetzt on any Einsatz or
+    Auftrag of the Ereignis (`jetzt_holders`, Reko rows excluded as everywhere)."""
+    return bool((await jetzt_holders(db, event_id, resource_type, [resource_id]))[resource_id])
 
 
 def parse_released_entries(entries: list[Any] | None, kind: str) -> dict[uuid.UUID, bool]:

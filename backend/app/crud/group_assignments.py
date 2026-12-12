@@ -371,6 +371,7 @@ async def auto_release_group_resources_if_last_stop(
 async def restore_released_group_resources(
     db: AsyncSession,
     entries: list[Any] | None,
+    event_id: uuid.UUID,
     current_user: User | None,
     request: Request | None,
 ) -> int:
@@ -379,10 +380,11 @@ async def restore_released_group_resources(
 
     Simpler than the per-incident one: the release here only stamps
     ``unassigned_at`` and never touches ``is_leader``, so putting the row back is
-    literally clearing the stamp. Rows whose resource is active somewhere else are
-    skipped for the same reason as there. Flushes only.
+    literally clearing the stamp. Rows whose resource is Jetzt on any Einsatz or
+    Auftrag of the Ereignis are skipped for the same reason as there – the other
+    table included (kp-rueck-3). Flushes only; the caller holds the resource locks.
     """
-    from .assignments import parse_released_entries
+    from .assignments import jetzt_elsewhere, parse_released_entries
 
     wanted = parse_released_entries(entries, "group")
     if not wanted:
@@ -394,15 +396,7 @@ async def restore_released_group_resources(
     for assignment in result.scalars().all():
         if assignment.unassigned_at is None:
             continue
-        conflict = await db.scalar(
-            select(IncidentGroupAssignment.id).where(
-                IncidentGroupAssignment.incident_group_id == assignment.incident_group_id,
-                IncidentGroupAssignment.resource_type == assignment.resource_type,
-                IncidentGroupAssignment.resource_id == assignment.resource_id,
-                IncidentGroupAssignment.unassigned_at.is_(None),
-            )
-        )
-        if conflict is not None:
+        if await jetzt_elsewhere(db, event_id, assignment.resource_type, assignment.resource_id):
             continue
         assignment.unassigned_at = None
         restored += 1

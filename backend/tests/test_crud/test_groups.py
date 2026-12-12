@@ -548,6 +548,61 @@ class TestReleaseOnLastStop:
         await incidents_crud.update_incident_status(db_session, incident.id, "complete", test_user, mock_request)
         assert await group_assignments_crud.get_group_assignments(db_session, group.id) == []
 
+    async def test_reopen_leaves_a_vehicle_that_went_to_another_auftrag(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Astra hunt 2026-12-12, kp-rueck-3: A's last stop releases the TLF, B takes it, A's stop
+        reopens – the TLF stays on B alone."""
+        from app.crud import incidents as incidents_crud
+
+        route_a = await _make_group(db_session, test_event, test_user, mock_request, name="A")
+        route_b = await _make_group(db_session, test_event, test_user, mock_request, name="B")
+        stop_a = await _make_incident(db_session, test_event, test_user, title="A1", status="active")
+        stop_b = await _make_incident(db_session, test_event, test_user, title="B1", status="active")
+        await groups_crud.add_stops_to_group(db_session, route_a.id, [stop_a.id], test_user, mock_request)
+        await groups_crud.add_stops_to_group(db_session, route_b.id, [stop_b.id], test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route_a.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await incidents_crud.update_incident_status(db_session, stop_a.id, "complete", test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route_b.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+
+        await incidents_crud.update_incident_status(db_session, stop_a.id, "active", test_user, mock_request)
+
+        assert await group_assignments_crud.get_group_assignments(db_session, route_a.id) == []
+        assert len(await group_assignments_crud.get_group_assignments(db_session, route_b.id)) == 1
+
+    async def test_reopen_leaves_a_person_who_went_to_an_auftrag(
+        self, db_session, test_event, test_user, mock_request, test_personnel
+    ):
+        """The direct twin: a card's crew member, released by its completion, now on an Auftrag."""
+        from app.crud import assignments as assignments_crud
+        from app.crud import incidents as incidents_crud
+
+        card = await _make_incident(db_session, test_event, test_user, title="Karte", status="active")
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="B")
+        stop = await _make_incident(db_session, test_event, test_user, title="B1", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id], test_user, mock_request)
+        await assignments_crud.assign_resource(
+            db_session, card.id, "personnel", test_personnel.id, test_user, mock_request
+        )
+        await incidents_crud.update_incident_status(db_session, card.id, "complete", test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route.id, "personnel", test_personnel.id, test_user, mock_request
+        )
+
+        await incidents_crud.update_incident_status(db_session, card.id, "active", test_user, mock_request)
+
+        on_card = await db_session.scalar(
+            select(IncidentAssignment.id).where(
+                IncidentAssignment.incident_id == card.id, IncidentAssignment.unassigned_at.is_(None)
+            )
+        )
+        assert on_card is None
+        assert len(await group_assignments_crud.get_group_assignments(db_session, route.id)) == 1
+
 
 # ============================================
 # Restore a deleted stop without colliding on the

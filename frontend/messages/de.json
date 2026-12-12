@@ -3537,7 +3537,9 @@
       "resourceNotMovedTitle": "{name} nicht verschoben",
       "resourceNotMovedDescription": "Nicht alle Einsätze konnten bereinigt werden – bitte prüfen.",
       "resourceMovedTitle": "{name} verschoben",
-      "resourceMovedDescription": "Von {labels} freigegeben."
+      "resourceMovedDescription": "Von {labels} freigegeben.",
+      "resourceReleasedNotAssignedTitle": "{name} freigegeben, aber nicht zugewiesen",
+      "resourceReleasedNotAssignedDescription": "{name} ist auf keinem Einsatz – bitte neu zuteilen."
     },
     "rekoLinks": {
       "noRekoAssigned": "Keine Reko-Person zugewiesen",
