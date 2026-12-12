@@ -14,7 +14,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Event, EventAttendance, Personnel
+from app.models import Event, EventAttendance, Personnel, User
 from app.services import notification_service
 from app.services.tokens import generate_link_token
 from tests.conftest import feld_device_token
@@ -113,7 +113,7 @@ async def test_a_first_arrival_keeps_the_plan_a_return_after_leaving_drops_it(
 @pytest.mark.asyncio
 @pytest.mark.api
 async def test_a_return_keeps_the_first_stint_and_clears_the_departure(
-    editor_client: AsyncClient, db_session: AsyncSession, plan_event: Event, person: Personnel
+    editor_client: AsyncClient, db_session: AsyncSession, plan_event: Event, person: Personnel, test_user: User
 ):
     """Astra hunt 2026-12-12, kp-rueck-7: 01–03, a rest, back at 04 – the first stint stays for
     the hours, and the row reads «here since 04» without the old departure."""
@@ -126,6 +126,8 @@ async def test_a_return_keeps_the_first_stint_and_clears_the_departure(
             checked_in=False,
             checked_in_at=first_in,
             checked_out_at=first_out,
+            # Who sent them home: cleared with the departure (Sol review).
+            checked_out_by_user_id=test_user.id,
         )
     )
     await db_session.commit()

@@ -668,11 +668,13 @@ def _attendance_totals_line(data: EventReportData) -> str:
     rounded = 0
     for record in data.attendance:
         # Per person over all their stints, then rounded: somebody who left and came back is
-        # one person with one total (kp-rueck-7), not two rounded halves.
-        minutes = sum(
-            int(max(0.0, (_as_utc(left or data.event.archived_at) - _as_utc(arrived)).total_seconds()) // 60)
+        # one person with one total (kp-rueck-7), not two rounded halves. Seconds are summed
+        # before the minutes are cut, so two stints of 3½ min make 6, not 5.
+        seconds = sum(
+            max(0.0, (_as_utc(left or data.event.archived_at) - _as_utc(arrived)).total_seconds())
             for arrived, left in record.stints()
         )
+        minutes = int(seconds // 60)
         raw += minutes
         rounded += _rounded_minutes(minutes)
     return LABELS["attendance_totals"].format(

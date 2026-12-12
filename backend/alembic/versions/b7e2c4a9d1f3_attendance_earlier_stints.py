@@ -28,6 +28,13 @@ def upgrade() -> None:
         "event_attendance",
         sa.Column("earlier_stints", JSONB(), nullable=False, server_default=sa.text("'[]'::jsonb")),
     )
+    # The old check-in kept the departure of the first stint on a member who came back: present
+    # with a departure before the arrival. That departure is stale – the current stint is open
+    # (Sol review). The first stint itself is gone; nothing recorded it.
+    op.execute(
+        "UPDATE event_attendance SET checked_out_at = NULL, checked_out_by_user_id = NULL "
+        "WHERE checked_in AND checked_out_at IS NOT NULL AND checked_out_at < checked_in_at"
+    )
 
 
 def downgrade() -> None:

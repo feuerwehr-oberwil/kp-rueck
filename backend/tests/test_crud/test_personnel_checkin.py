@@ -680,3 +680,51 @@ class TestStatusGatesCheckIn:
 
         assert assignment.unassigned_at is None, "they stay on the Einsatz"
         assert attendance.checked_in is True, "and stay checked in — they are still here"
+
+
+class TestReturningMember:
+    """Sol review of kp-rueck-7: a member who left and came back keeps their earlier hours."""
+
+    async def test_clearing_a_return_keeps_the_earlier_stints(
+        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
+    ):
+        """The Appell's «nicht anwesend» undoes the latest stint only – the first one stays in
+        the row and in the report, and there is no check-out left to undo."""
+        from app.services.audit_export_service import collect_event_report_data
+
+        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
+        await checkin_crud.check_in_personnel(**ids)
+        await checkin_crud.check_out_personnel(**ids)
+        await checkin_crud.check_in_personnel(**ids)
+        second_out = await checkin_crud.check_out_personnel(**ids)
+        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
+        assert row is not None
+        first = row.stints()[0]
+
+        await checkin_crud.clear_personnel_attendance(**ids)
+
+        await db_session.refresh(row)
+        assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, None, None)
+        assert row.stints() == [first]
+        with pytest.raises(checkin_crud.CheckOutChangedError):
+            await checkin_crud.check_in_personnel(**ids, resume=second_out.checked_out_at)
+        data = await collect_event_report_data(db_session, test_event.id)
+        assert [a.personnel_id for a in data.attendance] == [test_personnel.id]
+
+    async def test_the_sweep_never_departs_before_an_arrival(
+        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel, test_user: User
+    ):
+        """«Alle abmelden» read its clock before a member came back: the departure is the
+        arrival, never before it."""
+        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
+        await checkin_crud.check_in_personnel(**ids)
+        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
+        assert row is not None and row.checked_in_at is not None
+        arrived = row.checked_in_at
+
+        await checkin_crud.check_out_all_personnel(
+            db_session, test_event.id, test_user, at=arrived - timedelta(minutes=2)
+        )
+
+        await db_session.refresh(row)
+        assert not row.checked_in and row.checked_out_at == arrived

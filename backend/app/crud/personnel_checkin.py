@@ -471,7 +471,9 @@ async def clear_personnel_attendance(
 
     Deletes the attendance row rather than blanking its timestamps: "nicht
     anwesend" is the absence of a record. A plan («kommt um», `set_attendance_plan`)
-    goes with it – the correction is "this person is not part of tonight".
+    goes with it – the correction is "this person is not part of tonight". Somebody
+    who left and came back keeps the row with their earlier stints (``earlier_stints``):
+    the correction undoes the latest stint, not the hours before it.
 
     Unlike check-out this does not consult the assignment: an assignment is a
     reason to warn before sending somebody home, not a reason to refuse undoing a
@@ -498,7 +500,17 @@ async def clear_personnel_attendance(
     attendance = attendance_result.scalar_one_or_none()
 
     if attendance is not None:
-        await db.delete(attendance)
+        if attendance.earlier_stints:
+            # Somebody who left and came back: the correction takes the latest stint only, the
+            # earlier ones stay in the report (Sol review, kp-rueck-7). Not here now.
+            attendance.checked_in = False
+            attendance.checked_in_at = None
+            attendance.checked_out_at = None
+            attendance.checked_out_by_user_id = None
+            attendance.planned_from = None
+            attendance.planned_until = None
+        else:
+            await db.delete(attendance)
         if current_user and request:
             await log_action(
                 db=db,
@@ -609,18 +621,24 @@ async def check_out_all_personnel(
     """
     now = at or datetime.now(UTC)
 
+    # The attendance rows locked (in name order, the same for two sweeps at once): a check-out
+    # and return in the same moment is committed before the sweep reads the row, not written
+    # over by it (Sol review, kp-rueck-7).
     result = await db.execute(
         select(EventAttendance, Personnel)
         .join(Personnel, EventAttendance.personnel_id == Personnel.id)
         .where(EventAttendance.event_id == event_id, EventAttendance.checked_in)
         .order_by(Personnel.name.asc())
+        .with_for_update(of=EventAttendance)
     )
     rows = list(result.all())
 
     checked_out: list[schemas.PersonnelCheckInResponse] = []
     for attendance, person in rows:
         attendance.checked_in = False
-        attendance.checked_out_at = now
+        # Somebody who arrived after the sweep's clock leaves at their arrival, never before it.
+        arrived = attendance.checked_in_at
+        attendance.checked_out_at = max(now, arrived) if arrived is not None else now
         attendance.checked_out_by_user_id = current_user.id
         attendance.updated_at = now
 
