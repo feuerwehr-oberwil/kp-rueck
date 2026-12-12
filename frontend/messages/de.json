@@ -3914,7 +3914,7 @@
       "open": "Öffnen",
       "create": "Neue Übung starten",
       "back": "Zurück zum Board",
-      "openNamed": "Übung «{name}» öffnen",
+      "openNamed": "Übung «{name}» öffnen, eröffnet {at}",
       "loading": "Übungen werden geladen …",
       "loadFailed": "Die Übungen konnten nicht geladen werden."
     },

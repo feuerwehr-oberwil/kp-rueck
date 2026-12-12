@@ -4736,7 +4736,7 @@
       "open": "Ouvrir",
       "create": "Démarrer un nouvel exercice",
       "back": "Retour au tableau",
-      "openNamed": "Ouvrir l’exercice « {name} »",
+      "openNamed": "Ouvrir l’exercice « {name} », ouvert le {at}",
       "loading": "Chargement des exercices …",
       "loadFailed": "Les exercices n’ont pas pu être chargés."
     },

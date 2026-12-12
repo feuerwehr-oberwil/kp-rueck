@@ -4,11 +4,15 @@ import { TrainingBadge } from "@/components/training-mode-chrome"
 import { Button } from "@/components/ui/button"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 import { useIsMobile } from "@/components/ui/use-mobile"
+import { apiClient } from "@/lib/api-client"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { apiEventToEvent, useEvent } from "@/lib/contexts/event-context"
 import { useIntlLocale } from "@/lib/date-locale"
 import { formatDateTime } from "@/lib/format-time"
-import { useFreshEvents } from "@/lib/hooks/use-fresh-events"
+import { queryKeys } from "@/lib/query/keys"
+import { useReader } from "@/lib/query/reader"
 import type { Event } from "@/lib/types/incidents"
+import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft, Plus } from "lucide-react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
@@ -19,19 +23,25 @@ import { useTranslations } from "next-intl"
  * «Öffnen» selects that Übung and the page turns into the Regie in place. «Neue Übung starten»
  * opens the create dialog on /events with «Übung» set; it comes back here after the create.
  * The phone and a viewer only switch: creating an Ereignis is the desk's (see /events).
- * The list is read again on open (`useFreshEvents`), so an Übung archived elsewhere drops out.
+ * The list is its own read of the Ereignisse not archived, made each time the picker opens
+ * (and on «Erneut versuchen»); rows show only once that read is in. So an Übung archived on
+ * another desk is not offered, and no older answer – the context's list included – brings it back.
  */
 export function TrainingEventPicker({ current }: { current: Event }) {
   const t = useTranslations("training.picker")
   const tKanban = useTranslations("kanban")
   const tEvents = useTranslations("events")
   const tRegie = useTranslations("training.regie")
-  const { events, fresh, isLoading, error, refreshEvents, setSelectedEvent } = useFreshEvents()
+  const { setSelectedEvent } = useEvent()
+  const openEvents = useQuery({
+    queryKey: queryKeys.openEvents.for(useReader()),
+    queryFn: async () => (await apiClient.getEvents(false)).events.map(apiEventToEvent),
+  })
   const { isViewer } = useAuth()
   const isMobile = useIsMobile()
   const locale = useIntlLocale()
   const canCreate = !isMobile && !isViewer
-  const openTrainings = events.filter((event) => event.training_flag && !event.archived_at)
+  const openTrainings = (openEvents.data ?? []).filter((event) => event.training_flag && !event.archived_at)
 
   return (
     // `m-auto` centres it in the page's scroll box; a long list scrolls from its top.
@@ -45,14 +55,13 @@ export function TrainingEventPicker({ current }: { current: Event }) {
         </p>
       </div>
 
-      {/* Rows only from a read made since this opened: a cached row can be an Übung archived
-          elsewhere meanwhile. */}
-      {!fresh || isLoading ? (
+      {/* No rows while a read is out (also a retry): only its answer counts. */}
+      {openEvents.isFetching ? (
         <LoadingStatus size="surface" className="text-sm">{t("loading")}</LoadingStatus>
-      ) : error ? (
+      ) : openEvents.isError ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
           <p className="text-muted-foreground">{t("loadFailed")}</p>
-          <Button variant="outline" size="sm" onClick={() => void refreshEvents()}>
+          <Button variant="outline" size="sm" onClick={() => void openEvents.refetch()}>
             {tRegie("retry")}
           </Button>
         </div>
@@ -73,7 +82,7 @@ export function TrainingEventPicker({ current }: { current: Event }) {
               <Button
                 variant="outline"
                 size="sm"
-                aria-label={t("openNamed", { name: event.name })}
+                aria-label={t("openNamed", { name: event.name, at: formatDateTime(event.created_at, locale) })}
                 onClick={() => setSelectedEvent(event)}
               >
                 {t("open")}

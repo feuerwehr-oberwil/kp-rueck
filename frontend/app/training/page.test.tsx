@@ -17,17 +17,11 @@ const live = vi.hoisted(
   }),
 )
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/training' }))
-vi.mock('@/lib/contexts/event-context', () => ({
-  useEvent: () => ({
-    selectedEvent: live,
-    isEventLoaded: true,
-    events: [live],
-    isLoading: false,
-    error: null,
-    refreshEvents: async () => {},
-    setSelectedEvent: vi.fn(),
-  }),
+vi.mock('@/lib/contexts/event-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/contexts/event-context')>()),
+  useEvent: () => ({ selectedEvent: live, isEventLoaded: true, setSelectedEvent: vi.fn() }),
 }))
+vi.mock('@/lib/api-client', () => ({ apiClient: { getEvents: async () => ({ events: [], total: 0 }) } }))
 vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ isViewer: false }) }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))
 // Chrome around the page – this test is about what /training shows on a real Ereignis.
