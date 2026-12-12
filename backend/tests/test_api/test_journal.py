@@ -1,9 +1,11 @@
 """Einsatztagebuch API: read, append a manual line, correct one — append-only."""
 
+import io
 import uuid
 
 import pytest
 from httpx import AsyncClient
+from pypdf import PdfReader
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Event, Incident
@@ -345,3 +347,39 @@ async def test_a_retried_pendenz_finds_its_row_after_the_due_time(editor_client:
     again = await editor_client.post(url, json=body)
     assert first.status_code == again.status_code == 201, again.text
     assert again.json()["id"] == first.json()["id"]
+
+
+async def test_open_pendenzen_reach_the_footer_the_archive_check_and_the_lageblatt(
+    editor_client: AsyncClient, test_event: Event
+):
+    """Fable hunt 11.12.2026 (kp-rueck-2): an open Pendenz was only in the Verlauf. The board's
+    count, the archive dialog's Restliste and the Lageblatt (the outage paper) read the same
+    list: open ones, soonest due first, in their newest wording – a ticked one is gone."""
+    url = f"/api/events/{test_event.id}/journal"
+
+    async def pendenz(text: str, minutes: int) -> str:
+        body = {"client_id": _cid(), "text": text, "due_at": _in(minutes)}
+        return (await editor_client.post(url, json=body)).json()["id"]
+
+    later = await pendenz("Nachkontrolle Keller", 90)
+    sooner = await pendenz("Melderin zurückrufen", 20)
+    ticked = await pendenz("Strom Quartier prüfen", 10)
+    await editor_client.post(url, json={"client_id": _cid(), "text": "Gemeindepräsident informiert"})
+    await editor_client.post(
+        f"{url}/{sooner}/corrections", json={"client_id": _cid(), "text": "Melderin Huber zurückrufen"}
+    )
+    await editor_client.post(f"{url}/{ticked}/done", json={"client_id": _cid()})
+
+    footer = (await editor_client.get(f"{url}/pendenzen")).json()
+    assert [(row["id"], row["text"]) for row in footer] == [
+        (sooner, "Melderin Huber zurückrufen"),
+        (later, "Nachkontrolle Keller"),
+    ]
+    restliste = (await editor_client.get(f"/api/events/{test_event.id}/restliste")).json()
+    assert [row["id"] for row in restliste["open_pendenzen"]] == [sooner, later]
+
+    pdf = await editor_client.get(f"/api/exports/events/{test_event.id}/lageblatt")
+    page_one = PdfReader(io.BytesIO(pdf.content)).pages[0].extract_text()
+    assert "Offene Pendenzen (2)" in page_one
+    assert "Melderin Huber zurückrufen" in page_one
+    assert "Strom Quartier prüfen" not in page_one

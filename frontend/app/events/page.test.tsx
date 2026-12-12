@@ -29,6 +29,7 @@ const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   open_incidents: [],
   attendees_present: 0,
   incident_total: 0,
+  open_pendenzen: [],
 }))
 
 vi.mock('next/navigation', () => ({
@@ -334,6 +335,39 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(archiveEvent).not.toHaveBeenCalled()
+  })
+
+  // Fable hunt 11.12.2026 (kp-rueck-2): an archived Ereignis never rings for a due Pendenz.
+  it('names the open Pendenzen with the way to the Verlauf, and archives only «trotzdem»', async () => {
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({
+      ...EMPTY_RESTLISTE,
+      open_pendenzen: [
+        {
+          id: 'j-1',
+          seq: 4,
+          event_id: 'evt-active',
+          incident_id: null,
+          incident_title: null,
+          incident_deleted: false,
+          kind: 'manual',
+          category: 'manual',
+          text: 'Melderin zurückrufen',
+          data: null,
+          occurred_at: '2026-12-11T20:00:00Z',
+          created_at: '2026-12-11T20:00:00Z',
+          author_name: 'Huber',
+          corrects_id: null,
+          due_at: '2026-12-11T21:00:00Z',
+          resolves_id: null,
+        },
+      ],
+    })
+    const { dialog } = await openDialog('Archivieren')
+
+    expect(await within(dialog).findByText('1 Pendenz offen')).toBeInTheDocument()
+    expect(within(dialog).getByText('Melderin zurückrufen')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Im Verlauf zeigen' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' })).toBeEnabled()
   })
 
   it('sagt, wenn die Prüfung fehlschlägt, und archiviert dann nur ausdrücklich ohne sie', async () => {

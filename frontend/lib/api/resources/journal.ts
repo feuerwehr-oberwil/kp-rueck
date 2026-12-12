@@ -21,6 +21,11 @@ export class JournalApi {
     return httpRequest<ApiJournalPage>(`/api/events/${eventId}/journal?since_seq=${sinceSeq}`)
   }
 
+  /** The Pendenzen nobody has ticked off, soonest due first, in their newest wording. */
+  async getOpenPendenzen(eventId: string): Promise<ApiJournalEntry[]> {
+    return httpRequest<ApiJournalEntry[]>(`/api/events/${eventId}/journal/pendenzen`)
+  }
+
   /** A manual Verlauf line. `clientId` makes a retry after a lost answer harmless; `due_at`
    *  makes it a Pendenz. */
   async appendJournal(eventId: string, body: In<'JournalEntryCreate'>): Promise<ApiJournalEntry> {

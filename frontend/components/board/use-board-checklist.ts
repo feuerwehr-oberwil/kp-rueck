@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { apiClient } from "@/lib/api-client"
 import { summarizeChecklist } from "@/lib/checklist-tasks"
 import { useChecklistFacts } from "@/lib/hooks/use-checklist-facts"
+import { useOperations } from "@/lib/contexts/operations-context"
 import { usePersistedState } from "@/lib/hooks/use-persisted-state"
 import { isStringArray } from "@/lib/utils/safe-storage"
 import { useAlarmInboxOpen } from "@/components/alarm-inbox/alarm-inbox-store"
@@ -82,8 +83,8 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- checklistOverridesVersion: the summary reads the overrides from localStorage
   }, [checklistEnabled, selectedEvent, checklistFacts, checklistOverridesVersion])
 
-  // Auto-open the checklist once per event whenever setup is still incomplete
-  // (regardless of event age), then hand off to the persistent button so it
+  // Auto-open the checklist once per event while setup is still incomplete and the
+  // Ereignis has no Einsatz yet, then hand off to the persistent button so it
   // never re-nags after the user has dismissed it — not this session (the ref)
   // and not on the next reload either (the persisted dismissal). The dismissal
   // list is read from localStorage on mount, well before `checklistProgress`
@@ -91,7 +92,13 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
   // An operator who came for the Alarmeingang (its icon, or a /divera-pool link) is not
   // interrupted: the checklist then skips its one auto-open for this event and stays on the
   // footer button.
+  // A board with an Einsatz on it is past its setup: the ticks live in this browser only, so a
+  // second operator's device would show «Standby-Nachricht senden» unticked over a running
+  // board – and one paste sends the crew the message again (Fable hunt 11.12.2026,
+  // kp-rueck-5). The footer's «Checkliste n/m» stays. The facts – and so the progress – come
+  // from the same first board load as the Einsätze, so this never sees an empty pre-load list.
   const alarmInboxOpen = useAlarmInboxOpen()
+  const hasIncidents = useOperations().operations.length > 0
   useEffect(() => {
     if (!selectedEvent || !isMounted) return
     if (checklistProgress.total === 0) return
@@ -99,9 +106,9 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
     if (autoOpenedEventRef.current === selectedEvent.id) return
     if (dismissedChecklistEvents.includes(selectedEvent.id)) return
     autoOpenedEventRef.current = selectedEvent.id
-    if (alarmInboxOpen) return
+    if (alarmInboxOpen || hasIncidents) return
     setChecklistPopoverOpen(true)
-  }, [selectedEvent, isMounted, checklistProgress, dismissedChecklistEvents, alarmInboxOpen])
+  }, [selectedEvent, isMounted, checklistProgress, dismissedChecklistEvents, alarmInboxOpen, hasIncidents])
 
   return {
     checklistPopoverOpen,

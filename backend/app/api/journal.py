@@ -27,7 +27,7 @@ from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..database import get_db
 from ..models import Event, Incident, JournalEntry, Notification, User
-from ..services.journal import entry_out, journal_rows
+from ..services.journal import entry_out, event_open_pendenzen, journal_rows
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_journal_update, broadcast_notification_update
 
@@ -117,6 +117,18 @@ async def _write_once(db: AsyncSession, event_id: uuid.UUID, entry: JournalEntry
     if not _same_write(existing, entry):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CLIENT_ID_REUSED)
     return existing
+
+
+@router.get("/{event_id}/journal/pendenzen", response_model=list[schemas.JournalEntryOut])
+async def read_open_pendenzen(
+    event_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _user: CurrentUser,
+) -> list[schemas.JournalEntryOut]:
+    """The Pendenzen nobody has ticked off yet, soonest due first, in their newest wording –
+    the count on the board's «Verlauf» button, without reading the whole log."""
+    await _event_or_404(db, event_id)
+    return await event_open_pendenzen(db, event_id)
 
 
 @router.get("/{event_id}/journal", response_model=schemas.JournalPage)

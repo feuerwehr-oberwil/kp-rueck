@@ -50,6 +50,7 @@ from . import paper_palette as paper
 from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
 from .incident_leader import effective_leader_ids
+from .journal import open_pendenzen
 from .notification_params import DANGER_LABELS_DE, duration_hours_de
 from .pdf_report_service import logo_flowable, photo_grid
 from .photo_storage import ExportPhoto
@@ -530,6 +531,44 @@ def _detail_block(
     return flow
 
 
+def _pendenzen_block(data: EventReportData, usable: float) -> list[Any]:
+    """«Offene Pendenzen» on page 1: due time, text, Einsatz, author. The Lageblatt is the paper
+    for an outage – then the bell that rings at the due time is gone too (Fable hunt
+    11.12.2026, kp-rueck-2). Nothing when none is open."""
+    pending = open_pendenzen(data.journal)
+    if not pending:
+        return []
+    rows: list[list[Any]] = [
+        [_p("Fällig", bold=True), _p("Pendenz", bold=True), _p("Einsatz", bold=True), _p("Von", bold=True)]
+    ]
+    for row in pending:
+        incident = data.incident_map.get(row.incident_id) if row.incident_id else None
+        number = f"{incident.number} · " if incident is not None and incident.number is not None else ""
+        rows.append(
+            [
+                _p(_dt_cell(row.due_at), bold=True),
+                _p(_clip(row.text, 200)),
+                _p(_clip(f"{number}{row.incident_title}", 60) if row.incident_title else ""),
+                _p(_clip(row.author_name, 30)),
+            ]
+        )
+    table = Table(rows, colWidths=[usable * f for f in (0.1, 0.55, 0.23, 0.12)], repeatRows=1, hAlign="LEFT")
+    table.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.5, _BORDER),
+                ("BACKGROUND", (0, 0), (-1, 0), _HEADER_BG),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ]
+        )
+    )
+    return [Paragraph(f"Offene Pendenzen ({len(pending)})", _DETAIL_HEAD), Spacer(1, 1 * mm), table, Spacer(1, 3 * mm)]
+
+
 def build_lageblatt_pdf(
     data: EventReportData,
     home_city: str = "",
@@ -591,6 +630,7 @@ def build_lageblatt_pdf(
         )
         story = [head]
     story.append(Spacer(1, 3 * mm))
+    story.extend(_pendenzen_block(data, usable))
 
     # Two header rows: group labels with SPANs, then the sub-columns —
     # mirroring the cantonal Führungsformular so crews recognise the layout.

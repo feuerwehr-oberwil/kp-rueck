@@ -827,6 +827,8 @@
       "autoCheckout": "Annoncer partantes toutes les personnes présentes lors de l’archivage (heure de départ = fin de l’événement)",
       "checkoutStays": "« Restaurer » n’annule pas ces départs.",
       "showOnBoard": "Afficher sur le tableau",
+      "openPendenzen": "{count, plural, one {# tâche ouverte} other {# tâches ouvertes}}",
+      "showInJournal": "Afficher dans le journal",
       "moreItems": "+{count} autres",
       "confirmAnyway": "Archiver quand même",
       "checking": "Vérification des interventions ouvertes, des retraits et des présences …",
@@ -2110,7 +2112,8 @@
       "distributeConfirmTransfer": "« {incident} » appartient déjà à la mission « {from} » et sera déplacé dans la mission « {to} ». Cette action est irréversible.",
       "distributeConfirmDispatched": "« {incident} » est déjà engagé. L’ajout à la mission est irréversible.",
       "distributeConfirmAction": "Ajouter à la mission",
-      "journal": "Journal"
+      "journal": "Journal",
+      "journalOpenTitle": "Journal · {count, plural, one {# tâche ouverte} other {# tâches ouvertes}}"
     },
     "missingResources": {
       "title": "Il manque des ressources",
@@ -2827,6 +2830,7 @@
       "all": "Tous",
       "without": "sans",
       "withoutFull": "Sans secteur",
+      "withIncoming": "{label} · +{count} sans secteur",
       "option": "{label} : {count, plural, one {# intervention} other {# interventions}}",
       "clear": "Afficher tous les secteurs"
     }

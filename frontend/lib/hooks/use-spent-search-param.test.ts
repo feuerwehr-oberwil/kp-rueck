@@ -15,4 +15,15 @@ describe('useSpentSearchParam', () => {
     expect(window.history.state).toEqual({ kept: true })
     expect(window.history.length).toBe(entries)
   })
+
+  it('hands the value to the page once before it goes', () => {
+    window.history.replaceState(null, '', '/?verlauf=1')
+    const seen: string[] = []
+
+    const { rerender } = renderHook(() => useSpentSearchParam('verlauf', (value) => seen.push(value)))
+    rerender()
+
+    expect(seen).toEqual(['1'])
+    expect(window.location.search).toBe('')
+  })
 })

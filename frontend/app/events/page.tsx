@@ -47,6 +47,7 @@ import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
+import { OPEN_JOURNAL_PARAM } from '@/components/board/use-board-sheets'
 
 /**
  * The two open-work counts as quiet amber chips on a list row. The full
@@ -824,6 +825,7 @@ export default function EventsPage() {
           (archiveRestliste.open_incidents.length > 0 ||
             archiveRestliste.open_pickups.length > 0 ||
             archiveRestliste.material_on_site.length > 0 ||
+            archiveRestliste.open_pendenzen.length > 0 ||
             archiveRestliste.attendees_present > 0)
             ? t('archiveDialog.confirmAnyway')
             : t('archiveDialog.confirm')
@@ -859,6 +861,8 @@ export default function EventsPage() {
             const openPickups = archiveRestliste.open_pickups
             const materialOnSite = archiveRestliste.material_on_site
             const attendees = archiveRestliste.attendees_present
+            // An archived Ereignis never rings for a due Pendenz (Fable hunt 11.12.2026, kp-rueck-2).
+            const openPendenzen = archiveRestliste.open_pendenzen
             const summarize = (names: string[]) =>
               names.slice(0, 3).join(', ') +
               (names.length > 3 ? ` ${t('archiveDialog.moreItems', { count: names.length - 3 })}` : '')
@@ -891,6 +895,22 @@ export default function EventsPage() {
                 key: 'material',
                 label: t('archiveDialog.materialOnSite', { count: materialOnSite.length }),
                 detail: summarize(materialOnSite.map((u) => u.name)),
+              })
+            }
+            if (openPendenzen.length > 0) {
+              rows.push({
+                key: 'pendenzen',
+                label: t('archiveDialog.openPendenzen', { count: openPendenzen.length }),
+                detail: summarize(openPendenzen.map((p) => p.text ?? '')),
+                action: {
+                  label: t('archiveDialog.showInJournal'),
+                  onClick: () => {
+                    if (!targetEvent) return
+                    setSelectedEvent(targetEvent)
+                    setShowArchiveDialog(false)
+                    router.push(`/?${OPEN_JOURNAL_PARAM}=1`)
+                  },
+                },
               })
             }
             if (attendees > 0) {

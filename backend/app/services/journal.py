@@ -664,6 +664,38 @@ async def journal_rows(db: AsyncSession, event_id: uuid.UUID, since_seq: int = 0
     return [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in result.all()]
 
 
+def open_pendenzen(rows: list[JournalEntryOut]) -> list[JournalEntryOut]:
+    """The Pendenzen nobody has ticked off yet, soonest due first, each with its newest
+    wording (a correction is a row of its own). Read by the board's footer count, the
+    archive dialog's Restliste and the Lageblatt – the same answer the Verlauf gives
+    (`openPendenzen` in `frontend/lib/journal.ts`)."""
+    done = {row.resolves_id for row in rows if row.resolves_id is not None}
+    newest: dict[uuid.UUID, JournalEntryOut] = {}
+    for row in sorted(rows, key=lambda r: r.seq):
+        if row.corrects_id is not None:
+            newest[row.corrects_id] = row
+    pending = [row for row in rows if row.due_at is not None and row.id not in done]
+    return [
+        row.model_copy(update={"text": newest[row.id].text}) if row.id in newest else row
+        for row in sorted(pending, key=lambda r: (r.due_at, r.seq))
+    ]
+
+
+async def event_open_pendenzen(db: AsyncSession, event_id: uuid.UUID) -> list[JournalEntryOut]:
+    """`open_pendenzen` of one Ereignis, read from its manual lines only – a Pendenz, its
+    corrections and its «Erledigt» are all manual rows, and a storm night has thousands of
+    the board's own."""
+    result = await db.execute(
+        select(JournalEntry, Incident.title, Incident.deleted_at)
+        .outerjoin(Incident, Incident.id == JournalEntry.incident_id)
+        .where(JournalEntry.event_id == event_id, JournalEntry.kind == "manual")
+        .order_by(JournalEntry.seq.asc())
+    )
+    return open_pendenzen(
+        [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in result.all()]
+    )
+
+
 def merged_into(rows: list[JournalEntryOut]) -> dict[uuid.UUID, str]:
     """Einsätze that were merged into another one and not unmerged since → the title of the
     card they went into. Read from the log itself, so it holds for whatever the board's

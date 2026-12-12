@@ -1306,6 +1306,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/{event_id}/journal/pendenzen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Open Pendenzen
+         * @description The Pendenzen nobody has ticked off yet, soonest due first, in their newest wording –
+         *     the count on the board's «Verlauf» button, without reading the whole log.
+         */
+        get: operations["read_open_pendenzen_api_events__event_id__journal_pendenzen_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/{event_id}/journal": {
         parameters: {
             query?: never;
@@ -8002,6 +8023,11 @@ export interface components {
              * @default 0
              */
             attendees_present?: number;
+            /**
+             * Open Pendenzen
+             * @default []
+             */
+            open_pendenzen?: components["schemas"]["JournalEntryOut"][];
         };
         /**
          * EventSpecialFunctionCreate
@@ -16171,6 +16197,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_open_pendenzen_api_events__event_id__journal_pendenzen_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
