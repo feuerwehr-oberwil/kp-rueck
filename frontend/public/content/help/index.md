@@ -942,7 +942,7 @@ Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boar
 | Ins Feld | Wirkung |
 |----------|---------|
 | **Lage verschärft sich** | Lagemeldung vom Feld; die Priorität geht auf Hoch |
-| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt aus – das KP muss Ersatz disponieren |
+| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt in der Übung aus – das KP muss Ersatz disponieren. Die Einsatzbereitschaft des echten Fahrzeugs bleibt, wie sie ist |
 | **Verstärkung anfordern** | Der Trupp fordert Leute oder Material an; was kommt, entscheidet das KP |
 | **Gestrandet** | Der Trupp steht ohne Fahrzeug da und braucht eine Abholung |
 | **Meldung vom Feld** | Eine kurze Meldung des Trupps ans KP |

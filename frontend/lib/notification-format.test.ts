@@ -186,7 +186,7 @@ describe('notificationParts — Übung', () => {
       'Feld fordert Verstärkung – 2 Pumpen',
     )
     expect(parts({ type: 'training_emergency', params: { variant: 'vehicle_down', title: 'Wasser im Keller', vehicle: 'TLF' } }, fr).what).toBe(
-      'Véhicule TLF en panne – engager un remplacement',
+      'Exercice · TLF en panne – engager un remplacement',
     )
   })
 })

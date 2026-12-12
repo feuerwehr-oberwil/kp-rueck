@@ -630,10 +630,17 @@ async def test_simulate_reinforcement_is_a_real_field_request(
 @pytest.mark.asyncio
 @pytest.mark.api
 async def test_simulate_vehicle_breakdown(
-    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event, active_incident: Incident
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    training_event: Event,
+    active_incident: Incident,
+    test_event: Event,
 ):
-    """Breakdown makes an assigned vehicle unavailable and keeps the assignment."""
-    from app.models import IncidentAssignment, Vehicle
+    """Breakdown is the Übung's alone: the shared vehicle row stays ready for real alarms."""
+    from sqlalchemy import select
+
+    from app.crud.assignments import ensure_assignable
+    from app.models import AuditLog, IncidentAssignment, Notification, Vehicle
 
     vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
     db_session.add(vehicle)
@@ -648,24 +655,26 @@ async def test_simulate_vehicle_breakdown(
     )
     await db_session.commit()
 
-    response = await editor_client.post(
-        f"/api/training/events/{training_event.id}/simulate/vehicle-breakdown/{active_incident.id}"
-    )
+    url = f"/api/training/events/{training_event.id}/simulate/vehicle-breakdown/{active_incident.id}"
+    response = await editor_client.post(url)
     assert response.status_code == 200
-    data = response.json()
-    assert data["vehicle_name"] == "TLF 1"
+    assert response.json()["vehicle_name"] == "TLF 1"
 
+    # A drill that marked the real TLF defect kept it out of every real Ereignis until
+    # someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1).
     await db_session.refresh(vehicle)
-    # Readiness is the timestamp; `status` is its legacy mirror, and the exercise
-    # has to leave the row exactly as a real breakdown would — never one of the
-    # two on its own, or the fleet list shows a defect with no «seit».
-    assert vehicle.out_of_service is True
-    assert vehicle.out_of_service_since is not None
-    assert vehicle.status == "unavailable"
+    assert vehicle.out_of_service_since is None
+    assert vehicle.status == "available"
+    ensure_assignable(vehicle, event=test_event)
+
+    notification = (
+        await db_session.execute(select(Notification).where(Notification.incident_id == active_incident.id))
+    ).scalar_one()
+    assert notification.message == "Übung · TLF 1 fällt aus: Wassereinbruch Keller – Ersatz disponieren"
+    fact = (await db_session.execute(select(AuditLog).where(AuditLog.action_type == "vehicle_down"))).scalar_one()
+    assert fact.resource_id == active_incident.id
 
     # Assignment deliberately stays — cleaning up is the trainee's job.
-    from sqlalchemy import select
-
     assignment = (
         (
             await db_session.execute(
@@ -676,6 +685,9 @@ async def test_simulate_vehicle_breakdown(
         .first()
     )
     assert assignment.unassigned_at is None
+
+    # The fact marks it down in this Übung: a second inject does not break it down twice.
+    assert (await editor_client.post(url)).status_code == 409
 
 
 @pytest.mark.asyncio

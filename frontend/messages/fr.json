@@ -3477,7 +3477,7 @@
       "trainingNew": "Nouvelle intervention d’exercice",
       "trainingEscalation": "Situation aggravée – {text}",
       "trainingReinforcement": "Le terrain demande du renfort – {text}",
-      "trainingVehicleDown": "Véhicule {vehicle} en panne – engager un remplacement",
+      "trainingVehicleDown": "Exercice · {vehicle} en panne – engager un remplacement",
       "gpsArrivalTodo": "{vehicle} sur place – passer « En intervention » ?",
       "gpsReleaseTodo": "{vehicle} de retour au dépôt – libérer ?",
       "pendenzDue": "Tâche · échéance {time}"
@@ -4790,7 +4790,7 @@
       "escalatedDescription": "Priorité haute – l’annonce de situation est sur la carte et dans les annonces.",
       "reinforcementRequested": "Renfort demandé",
       "vehicleBrokenDown": "Véhicule {name} en panne",
-      "vehicleBrokenDownDescription": "L’opérateur doit engager un remplacement.",
+      "vehicleBrokenDownDescription": "Seulement dans l’exercice – l’opérateur doit engager un remplacement.",
       "injectArrived": "Annoncer l’arrivée",
       "injectArrivedDesc": "Le groupe s’annonce sur la place sinistrée – fixe l’heure d’arrivée.",
       "injectRapport": "Rapport arrivé",

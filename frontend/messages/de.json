@@ -3672,7 +3672,7 @@
       "trainingNew": "Neuer Übungs-Einsatz",
       "trainingEscalation": "Lage verschärft – {text}",
       "trainingReinforcement": "Feld fordert Verstärkung – {text}",
-      "trainingVehicleDown": "Fahrzeug {vehicle} ausgefallen – Ersatz disponieren",
+      "trainingVehicleDown": "Übung · {vehicle} fällt aus – Ersatz disponieren",
       "gpsArrivalTodo": "{vehicle} vor Ort – auf «Im Einsatz»?",
       "gpsReleaseTodo": "{vehicle} zurück im Magazin – freigeben?",
       "pendenzDue": "Pendenz · fällig {time}"
@@ -3968,7 +3968,7 @@
       "escalatedDescription": "Priorität hoch – Lagemeldung ist auf der Karte und in den Meldungen.",
       "reinforcementRequested": "Verstärkung angefordert",
       "vehicleBrokenDown": "Fahrzeug {name} ausgefallen",
-      "vehicleBrokenDownDescription": "Der Operator muss Ersatz disponieren.",
+      "vehicleBrokenDownDescription": "Nur in der Übung – der Operator muss Ersatz disponieren.",
       "injectArrived": "Angekommen melden",
       "injectArrivedDesc": "Der Trupp meldet sich am Schadenplatz – setzt die Ankunftszeit.",
       "injectRapport": "Rapport eingetroffen",

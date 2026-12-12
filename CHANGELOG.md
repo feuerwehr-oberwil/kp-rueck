@@ -209,6 +209,11 @@ will keep holding.
 
 ### Fixed
 
+- **«Fahrzeug fällt aus» in der Übung leaves the real vehicle ready.** The inject marked the
+  shared vehicle row «Nicht einsatzbereit», and nothing cleared it: the real TLF stayed out of
+  every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
+  disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
+  one assignment.
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

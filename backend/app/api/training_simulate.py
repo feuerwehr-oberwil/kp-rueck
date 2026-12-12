@@ -13,7 +13,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import String, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import CurrentEditor
@@ -21,9 +21,9 @@ from ..config import settings
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
 from ..crud.locking import lock_incidents_with_groups
-from ..crud.materials import apply_out_of_service
 from ..database import after_commit, async_session_maker, get_db
 from ..models import (
+    AuditLog,
     Event,
     EventAttendance,
     Incident,
@@ -66,7 +66,6 @@ from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
     broadcast_incident_update,
     broadcast_personnel_update,
-    broadcast_vehicle_update,
 )
 
 logger = logging.getLogger(__name__)
@@ -657,14 +656,18 @@ async def simulate_vehicle_breakdown(
     event_id: UUID,
     incident_id: UUID,
     current_user: CurrentEditor,
-    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ) -> SimulateVehicleBreakdownResponse:
-    """Inject "Fahrzeug fällt aus": a random assigned vehicle becomes unavailable.
+    """Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
 
-    Stops the vehicle's simulated GPS drive (if any) and raises a critical
-    notification — the trainee has to unassign it and dispatch a replacement.
-    The assignment is deliberately left in place: cleaning up is the exercise.
+    Raises a critical exercise notification, writes the fact on the incident and stops the
+    vehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The
+    assignment is deliberately left in place: cleaning up is the exercise.
+
+    The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
+    is never touched: a drill that marked the real TLF defect kept it out of every real
+    alarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,
+    keyed by the assignment, is what marks the vehicle as down in this Übung.
     """
     from ..services.gps_simulation import gps_simulation
 
@@ -673,37 +676,50 @@ async def simulate_vehicle_breakdown(
 
     # Readiness is `out_of_service_since`, not the legacy `status` mirror, and an
     # archived vehicle is retired inventory that must not be picked as a victim.
-    vehicles_result = await db.execute(
-        select(Vehicle)
+    # A vehicle that already broke down on this assignment is not picked twice.
+    already_down = (
+        select(AuditLog.id)
+        .where(AuditLog.resource_type == "incident")
+        .where(AuditLog.resource_id == incident_id)
+        .where(AuditLog.action_type == "vehicle_down")
+        .where(AuditLog.changes_json["assignment_id"].astext == cast(IncidentAssignment.id, String))
+        .exists()
+    )
+    candidates_result = await db.execute(
+        select(Vehicle, IncidentAssignment.id)
         .join(IncidentAssignment, IncidentAssignment.resource_id == Vehicle.id)
         .where(IncidentAssignment.incident_id == incident_id)
         .where(IncidentAssignment.resource_type == "vehicle")
         .where(IncidentAssignment.unassigned_at.is_(None))
         .where(Vehicle.out_of_service_since.is_(None))
         .where(Vehicle.archived_at.is_(None))
+        .where(~already_down)
     )
-    candidates = list(vehicles_result.scalars().all())
+    candidates = list(candidates_result.tuples().all())
     if not candidates:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Kein einsatzbereites Fahrzeug diesem Einsatz zugewiesen",
         )
 
-    vehicle = random.choice(candidates)
-    # Through the helper, so the exercise leaves the same row a real breakdown
-    # would: `out_of_service_since` stamped and `status` mirrored, never one of
-    # the two on its own — the drift `crud/materials.py` exists to prevent.
-    apply_out_of_service(vehicle, True)
+    vehicle, assignment_id = random.choice(candidates)
 
-    # The bell is dismissible; the fact stays on the incident (Journal, Chronik).
-    await record_vehicle_fact(
+    # The bell is dismissible; the fact stays on the incident (Journal, Chronik). Once per
+    # assignment: a second trainer clicking at the same moment gets the 409, not a double.
+    written = await record_vehicle_fact(
         db,
         incident_id=incident.id,
         fact="vehicle_down",
         vehicle_name=vehicle.name,
         source="training",
+        assignment_id=assignment_id,
         user=current_user,
     )
+    if not written:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Kein einsatzbereites Fahrzeug diesem Einsatz zugewiesen",
+        )
     message, params = notification_params.training_vehicle_down(vehicle.name, incident.title)
     db.add(
         Notification(
@@ -720,26 +736,10 @@ async def simulate_vehicle_breakdown(
         db, event_id, f"Fahrzeug fällt aus · {vehicle.name} · {place(incident)}", incident_id=incident.id
     )
     # Flushed: the request's commit is the one commit. A failure before it rolls the breakdown
-    # back with the 500, so a retry does not take a SECOND vehicle out (hunt 2026-11-24).
+    # back with the 500, so a retry does not break a SECOND vehicle down (hunt 2026-11-24).
     await db.flush()
-    await db.refresh(vehicle)
 
     # A broken-down vehicle stops rolling – once the breakdown is committed.
     after_commit(db, gps_simulation.stop, vehicle.name)
-
-    # Plain dict instead of schemas.Vehicle: its validator rejects the empty
-    # radio_call_sign the DB default allows, and this is a broadcast, not input.
-    background_tasks.add_task(
-        broadcast_vehicle_update,
-        {
-            "id": str(vehicle.id),
-            "name": vehicle.name,
-            "type": vehicle.type,
-            "display_order": vehicle.display_order,
-            "status": vehicle.status,
-            "radio_call_sign": vehicle.radio_call_sign,
-        },
-        "update",
-    )
 
     return SimulateVehicleBreakdownResponse(vehicle_name=vehicle.name, message=message)
