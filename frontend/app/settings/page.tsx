@@ -230,7 +230,7 @@ function resolveSection(param: string | null, visible: readonly Section[], fallb
 /**
  * «Allgemein» in three headed groups (`SettingGroup`, heading `settings.page.general.groups.*`),
  * so ten rows are not one undivided card: who the station is and where its Magazin stands,
- * what the map and the incident clock show, and what the printed Einsatzrapport carries – the
+ * what the map and the incident clock show, and what the printed Einsatztagebuch carries – the
  * Stationslogo row (`BrandingSettings`) closes that last group. Every config names its group,
  * so a new key cannot fall out of the card.
  */
@@ -257,7 +257,7 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
     group: 'station',
     type: 'text',
   },
-  // Pre-printed next to the «Kommandant» signature line on the Einsatzrapport
+  // Pre-printed next to the «Kommandant» signature line on the Einsatztagebuch
   // (mirrors KP Front). Empty = the line stays blank.
   {
     key: 'kommandant_name',

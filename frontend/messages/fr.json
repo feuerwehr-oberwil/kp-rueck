@@ -791,10 +791,10 @@
       "archive": "Archiver",
       "restore": "Restaurer",
       "delete": "Supprimer",
-      "exportReport": "Rapport d’intervention (PDF)",
+      "exportReport": "Journal d’intervention (PDF)",
       "exportAudit": "Audit (XLSX)",
       "exportEinsaetze": "Interventions (XLSX)",
-      "reportExportFailed": "Échec de l’export du rapport d’intervention",
+      "reportExportFailed": "Échec de l’export du journal d’intervention",
       "auditExportFailed": "Échec de l’export de l’audit",
       "einsaetzeExportFailed": "Échec de l’export des interventions",
       "createFailed": "Échec de la création de l’événement",
@@ -906,7 +906,7 @@
       "legendMedian": "Médiane",
       "legendP90": "jusqu’au P90",
       "noneYet": "aucune encore",
-      "definitions": "Temps depuis la réception jusqu’à la première atteinte de l’étape ; une carte qui a sauté une colonne compte quand même. Une intervention créée déjà engagée (terrain « Nous prenons en charge ») compte pour 0′ ; un déplacement annulé dans les 2 minutes ne compte pas. Clôture = dernière clôture : une intervention rouverte ne compte qu’une fois clôturée à nouveau. P90 = 9 interventions sur 10 ont été aussi rapides ou plus rapides. Les mêmes valeurs que dans le rapport d’intervention (PDF).",
+      "definitions": "Temps depuis la réception jusqu’à la première atteinte de l’étape ; une carte qui a sauté une colonne compte quand même. Une intervention créée déjà engagée (terrain « Nous prenons en charge ») compte pour 0′ ; un déplacement annulé dans les 2 minutes ne compte pas. Clôture = dernière clôture : une intervention rouverte ne compte qu’une fois clôturée à nouveau. P90 = 9 interventions sur 10 ont été aussi rapides ou plus rapides. Les mêmes valeurs que dans le journal d’intervention (PDF).",
       "empty": "Aucune intervention dans cet événement pour l’instant",
       "loading": "Chargement des indicateurs …",
       "loadFailed": "Impossible de charger les indicateurs.",
@@ -2813,7 +2813,7 @@
       "meldungUnsaved": "Le message n’est pas synchronisé – synchroniser d’abord, puis transmettre.",
       "offBlocked": "Bloqué sur ce système.",
       "done": "Transmis à {time}.",
-      "alreadyThere": "KP Front avait déjà cette intervention d’un envoi précédent et garde cette version. Reporter dans KP Front les modifications faites depuis.",
+      "alreadyThere": "KP Front avait déjà cette intervention – d’un envoi précédent ou comme alarme – et garde cette version. Reporter dans KP Front ce qui a été ajouté ici.",
       "alreadySent": "Cette intervention avait déjà été transmise à KP Front à {time} – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
       "alreadySentUntimed": "Cette intervention avait déjà été transmise à KP Front – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
       "reloadList": "Recharger",
@@ -3204,7 +3204,7 @@
       "diveraPool": "Alarmes entrantes",
       "export": "Export",
       "noEventSelected": "Aucun événement sélectionné",
-      "reportPdf": "Rapport d’intervention (PDF)",
+      "reportPdf": "Journal d’intervention (PDF)",
       "auditXlsx": "Export d’audit (XLSX)",
       "lageblattPdf": "Feuille de situation (PDF)",
       "commands": "Commandes et raccourcis",
@@ -3567,7 +3567,7 @@
       "description": "Choisis comment mettre la situation sur papier.",
       "exportHeading": "Export",
       "exportHint": "Télécharger le fichier sur cet appareil.",
-      "exportReport": "Rapport d’intervention (PDF)",
+      "exportReport": "Journal d’intervention (PDF)",
       "exportLageblatt": "Feuille de situation (PDF)",
       "exportAutomatic": "Configurer l’export automatique",
       "exportAudit": "Audit (XLSX)",
@@ -3976,7 +3976,7 @@
         "groups": {
           "station": "Caserne",
           "map": "Carte et affichage",
-          "rapport": "Rapport d’intervention"
+          "rapport": "Journal d’intervention"
         },
         "configs": {
           "home_city": {
@@ -3989,7 +3989,7 @@
           },
           "kommandant_name": {
             "label": "Commandant",
-            "description": "Nom du commandant – préimprimé sur le rapport d’intervention à côté de la ligne de signature « Commandant ». Vide = seulement le libellé."
+            "description": "Nom du commandant – préimprimé sur le journal d’intervention à côté de la ligne de signature « Commandant ». Vide = seulement le libellé."
           },
           "map_mode": {
             "label": "Mode de carte",
@@ -4042,7 +4042,7 @@
         },
         "logo": {
           "label": "Logo de la station",
-          "description": "Apparaît en en-tête du rapport d’intervention (PNG, JPEG ou WebP, max. 5 Mo)",
+          "description": "Apparaît en en-tête du journal d’intervention (PNG, JPEG ou WebP, max. 5 Mo)",
           "upload": "Téléverser",
           "replace": "Remplacer",
           "remove": "Supprimer",

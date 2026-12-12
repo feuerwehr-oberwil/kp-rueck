@@ -364,7 +364,7 @@ export default function EventsPage() {
     try {
       const blob = await apiClient.exportEventReport(event.id)
       const date = new Date().toISOString().slice(0, 10)
-      downloadBlob(blob, `einsatzbericht-${slugifyEventName(event.name)}-${date}.pdf`)
+      downloadBlob(blob, `einsatztagebuch-${slugifyEventName(event.name)}-${date}.pdf`)
     } catch (err) {
       // German first, technical detail second. `apiClient` ALWAYS throws an Error, so the
       // old `err instanceof Error ? err.message : t(…)` never reached the translation — the

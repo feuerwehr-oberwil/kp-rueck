@@ -62,6 +62,8 @@ const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
     priority: 'HIGH',
     started_at: '2026-07-11T16:40:00Z',
     number: '14',
+    upstream_source: null,
+    upstream_id: null,
   },
 })
 

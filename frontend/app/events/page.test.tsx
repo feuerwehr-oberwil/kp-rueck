@@ -146,7 +146,7 @@ describe('Ereignisse — auf dem Telefon nur wechseln', () => {
     const active = screen.getAllByTestId('event-card').find((c) => within(c).queryByText('Sturm Ost')) as HTMLElement
     expect(within(active).getByRole('button', { name: 'Auswählen' })).toBeInTheDocument()
     await user.click(within(active).getByRole('button', { name: 'Aktionen' }))
-    expect(await screen.findByRole('menuitem', { name: 'Einsatzrapport (PDF)' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Einsatztagebuch (PDF)' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Archivieren' })).toBeNull()
     await user.keyboard('{Escape}')
 
@@ -154,7 +154,7 @@ describe('Ereignisse — auf dem Telefon nur wechseln', () => {
     const archived = screen.getAllByTestId('event-card').find((c) => within(c).queryByText('Hochwasser Alt')) as HTMLElement
     expect(within(archived).queryByRole('button', { name: 'Wiederherstellen' })).toBeNull()
     await user.click(within(archived).getByRole('button', { name: 'Aktionen' }))
-    expect(await screen.findByRole('menuitem', { name: 'Einsatzrapport (PDF)' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Einsatztagebuch (PDF)' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Löschen' })).toBeNull()
   })
 })
@@ -221,7 +221,7 @@ describe('Ereignisse — Archivieren/Löschen bestätigen', () => {
       .getAllByTestId('event-card')
       .find((c) => within(c).queryByText('Hochwasser Alt')) as HTMLElement
     await user.click(within(card).getByRole('button', { name: 'Aktionen' }))
-    expect(await screen.findByRole('menuitem', { name: 'Einsatzrapport (PDF)' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Einsatztagebuch (PDF)' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Löschen' })).not.toBeInTheDocument()
   })
 })

@@ -82,7 +82,7 @@ MIN_EMPTY_ROWS = 2
 # (field test 07.09.).
 ROW_HEIGHT = 9 * mm
 
-# Photos on the detail pages: smaller than the Einsatzrapport's — this is the
+# Photos on the detail pages: smaller than the Einsatztagebuch's — this is the
 # dense operational sheet, so four to a row at postcard-thumb height, after the
 # textual details of each incident.
 _PHOTO_PER_ROW = 4
@@ -542,7 +542,7 @@ def build_lageblatt_pdf(
     ``photos``: pre-loaded Reko/Rapport photos per incident id (the caller reads
     the files — this builder stays free of I/O). ``None`` renders no photos.
     ``logo``: station logo bytes (``services.branding.get_report_logo``) — same
-    letterhead as the Einsatzrapport, so the two sheets a station files for one
+    letterhead as the Einsatztagebuch, so the two sheets a station files for one
     night carry the same mark.
     ``station_name``: the organization (``firestation_name`` setting) for the
     footer line — the logo must not be the only thing naming the Feuerwehr.
@@ -569,7 +569,7 @@ def build_lageblatt_pdf(
             meta_style,
         ),
     ]
-    # Letterhead like the Einsatzrapport's: mark left, title block beside it.
+    # Letterhead like the Einsatztagebuch's: mark left, title block beside it.
     logo_img = logo_flowable(logo)
     usable = A4[0] - 16 * mm
     story: list[Any]

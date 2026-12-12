@@ -312,9 +312,12 @@ async def test_the_payload_stays_in_the_portable_subset(test_incident: Incident)
     """What KP Rück sends is what the shared corpus says both apps accept."""
     test_incident.description = "x" * 20_000
     test_incident.location_address = "y" * 600
+    test_incident.source, test_incident.source_ref = "divera", "36591264"
     payload = kp_front_handoff.alarm_payload(test_incident).model_dump(mode="json")
-    portable = next(c for c in json.loads(CORPUS.read_text())["cases"] if c["name"] == "full portable payload")
-    assert set(payload) <= set(portable["payload"])
+    cases = {c["name"]: c["payload"] for c in json.loads(CORPUS.read_text())["cases"]}
+    assert set(payload) <= set(cases["full portable payload"]) | set(
+        cases["hand-over with the upstream alarm's identity"]
+    )
     assert payload["source"] not in RESERVED_ALARM_SOURCES
     assert len(str(payload["address"])) <= 255
     AlarmIn(**payload)  # KP Rück's own intake takes it too: the same seam serves a neighbour's KP Rück
@@ -341,3 +344,50 @@ def test_the_url_and_the_secret_come_as_a_pair():
     assert Settings(kp_front_alarm_url="http://127.0.0.1:18700/api/alarms", kp_front_alarm_secret=SECRET)
     # Nor through a proxy the environment names.
     assert kp_front_handoff._client().trust_env is False
+
+
+@pytest.mark.asyncio
+async def test_an_einsatz_from_an_alarm_joins_the_one_kp_front_holds(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """A Divera alarm reaches both apps: the hand-over names it, and KP Front answers with its Einsatz."""
+    held = str(uuid4())
+
+    def holds_the_alarm(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if (body.get("upstream_source"), body.get("upstream_id")) == ("divera", "36591264"):
+            return httpx.Response(200, json={"incident_id": held, "created": False})
+        return httpx.Response(201, json={"incident_id": str(uuid4()), "created": True})
+
+    front.answer = holds_the_alarm
+    test_incident.source, test_incident.source_ref = "divera", " 36591264 "
+    await db_session.commit()
+
+    resp = await _send(editor_client, test_incident)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["created"] is False
+    rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
+    assert [r.data.get("kept_earlier") for r in rows if (r.data or {}).get("action") == "kp_front_handoff"] == [True]
+
+
+@pytest.mark.parametrize(
+    ("source", "ref", "expected"),
+    [
+        ("divera", "36591264", ("divera", "36591264")),
+        ("firehub", "FH-1", ("firehub", "FH-1")),
+        ("operator", None, (None, None)),
+        # Typed in, or a ref KP Front's intake would refuse: neither, so the hand-over still works.
+        ("intake", "abc", (None, None)),
+        ("feld", "abc", (None, None)),
+        ("divera", "   ", (None, None)),
+        ("divera", "9" * 129, (None, None)),
+        ("Divera", "1", (None, None)),
+    ],
+)
+def test_the_upstream_pair_is_both_or_neither(source: str, ref: str | None, expected: tuple[str | None, str | None]):
+    incident = Incident(
+        id=uuid4(), title="Brand", type="brandbekaempfung", priority="high", source=source, source_ref=ref
+    )
+    assert kp_front_handoff.upstream(incident) == expected
+    payload = kp_front_handoff.alarm_payload(incident).model_dump(mode="json")
+    AlarmIn(**payload)

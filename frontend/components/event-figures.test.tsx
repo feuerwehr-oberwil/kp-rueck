@@ -89,9 +89,9 @@ describe("EventFiguresView", () => {
 
   it("keeps the definitions behind an (i) button, and off the wall", async () => {
     const { unmount } = renderWithIntl(<EventFiguresView figures={figures()} />)
-    expect(screen.queryByText(/Dieselben Werte wie im Einsatzbericht/)).toBeNull()
+    expect(screen.queryByText(/Dieselben Werte wie im Einsatztagebuch/)).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Wie wird gerechnet?" }))
-    expect(await screen.findByText(/Dieselben Werte wie im Einsatzbericht/)).toBeTruthy()
+    expect(await screen.findByText(/Dieselben Werte wie im Einsatztagebuch/)).toBeTruthy()
     unmount()
     renderWithIntl(<EventFiguresView figures={figures()} density="wall" />)
     expect(screen.queryByRole("button", { name: "Wie wird gerechnet?" })).toBeNull()

@@ -98,6 +98,7 @@ wollen.
 | `type`      | string (≤50)   | nein    | Einsatzart, einer der 13 Werte `brandbekaempfung`, `elementarereignis`, `strassenrettung`, `technische_hilfeleistung`, `oelwehr`, `chemiewehr`, `strahlenwehr`, `einsatz_bahnanlagen`, `bma_unechte_alarme`, `dienstleistungen`, `diverse_einsaetze`, `gerettete_menschen`, `gerettete_tiere`. **Schlägt die Stichwort-Erkennung**; ein unbekannter Wert fällt auf die Erkennung zurück, statt den Alarm abzulehnen. |
 | `priority`  | string (≤20)   | nein    | `low` / `medium` / `high` (Gross/Klein egal). Schlägt die Erkennung ebenso; unbekannt → Erkennung. |
 | `started_at`| ISO-8601-Zeit  | nein    | Wann der Alarm beim Sender losging. Wird mit der Nutzlast gespeichert. |
+| `upstream_source` + `upstream_id` | string (≤16, Slug) + string (≤128) | nein | Der Alarm, aus dem eine Übergabe stammt (z.B. `divera` + Divera-ID). **Beide oder keiner** – einer allein ergibt 422. KP Rück nimmt das Paar an und ignoriert es; KP Front antwortet damit mit dem Einsatz, der diesen Alarm schon hat. |
 
 `address` ist in der Webhook-API bewusst optional (ein Dispatchsystem liefert nicht immer eine);
 das In-App-Telefonformular unter `/alarm` verlangt dagegen vor dem Senden einen Einsatzort –
@@ -156,6 +157,7 @@ bricht):
 | `number` | ✅ angenommen | KP Rück zeigt ihn im Pool («E-123»); KP Front hat kein Feld dafür und **ignoriert ihn bewusst** |
 | `type`, `priority` | ✅ angenommen | KP Rück nimmt sie seit 2026-08-11 und **lässt sie die Stichwort-Erkennung schlagen**. Unbekannte Werte fallen auf die Erkennung zurück, statt den Alarm abzulehnen – ein Tippfehler in einem optionalen Feld darf keinen Alarm kosten. Werte: `type` = die 13 Einsatzarten (siehe [Payload](#payload)), `priority` = `low`/`medium`/`high`; KP Front nimmt `HIGH`/`LOW` |
 | `started_at` | ✅ angenommen | Wann der Alarm beim Sender losging. KP Front setzt damit `started_at`, KP Rück legt ihn zur Nutzlast |
+| `upstream_source` + `upstream_id` | ✅ angenommen | Beide oder keiner (sonst 422 bei beiden); ein reservierter Slug ist hier erlaubt. KP Front sucht damit den Einsatz, der den Alarm schon hat; KP Rück ignoriert das Paar |
 
 Reservierte `source`-Slugs beider Seiten meiden: `divera`, `feld`, `intake`, `manual`,
 `migrated`, `operator`, `training` (KP Rück reserviert bewusst die Vereinigung beider Listen).
@@ -183,7 +185,9 @@ synchronisiert.
   «Übergeben von KP Rück · Einsatz 14»), `address`, `lat`/`lng`, `type` (die Einsatzart als
   deutsches Label, wie KP Front sie führt), `priority` (`HIGH` bei «Hoch», sonst `LOW`),
   `started_at` (wann der Einsatz hier einging), `number`, `source` = `kp-rueck` und `source_id` =
-  die ID des Einsatzes.
+  die ID des Einsatzes. Kam der Einsatz als Alarm (eine Karte aus dem Pool), dazu
+  `upstream_source` + `upstream_id` = Sender und Alarm-ID von damals, z.B. `divera` + die
+  Divera-ID.
 - **Was hier bleibt:** Kontakt und Telefonnummer (die Nutzlast hat kein Feld dafür – per Funk
   weitergeben), Notizen, Kräfte. Was in der Meldung steht, geht mit – die Bestätigung sagt es.
 - **Was bestätigt wird, geht:** die Bestätigung zeigt die Nutzlast selbst
@@ -197,6 +201,9 @@ synchronisiert.
   bleibt hier alles, wie es war: nochmals senden. Hatte KP Front den Einsatz schon (die Antwort
   auf ein früheres Senden ging verloren), behält KP Front jene Fassung – die App sagt es, und
   Änderungen seither werden in KP Front nachgetragen.
+- **Kein zweiter Einsatz für denselben Alarm:** ein Divera-Alarm erreicht beide Apps. Hat KP
+  Front den Alarm (`upstream_source` + `upstream_id`) schon in einem Einsatz, antwortet es
+  `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.
 - **Aus:** im Demo, in einer Übung, auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
   Ereignis gerade nicht führt (Standby, [`STANDBY.md`](STANDBY.md)) – dort übergibt das andere.
   `GET /api/integrations` meldet den Zustand unter `kp_front` (`off`, `demo`, `blocked`, `ready`).
