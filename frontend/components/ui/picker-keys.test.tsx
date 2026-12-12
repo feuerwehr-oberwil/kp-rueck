@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 
 import { Button } from '@/components/ui/button'
 import { PickerDialog } from '@/components/ui/picker-dialog'
 import { SearchInput } from '@/components/ui/search-input'
 import { PersonPickTile } from '@/components/kanban/assignment-list-section'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
-import { PICK_TILE, visiblePickTiles } from '@/components/ui/picker-keys'
+import { onPickerKeyDown, PICK_TILE, visiblePickTiles } from '@/components/ui/picker-keys'
 
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))
 
@@ -123,5 +123,21 @@ describe('visiblePickTiles', () => {
       </div>,
     )
     expect(visiblePickTiles(container).map((t) => t.textContent)).toEqual(['Zu Fuss', 'Modul Wasser', 'Stromerzeuger'])
+  })
+
+  it('lets ↓ from a closed module\'s header go to the next tile, not into the module', () => {
+    render(
+      <div onKeyDown={onPickerKeyDown}>
+        <button {...PICK_TILE}>Modul Wasser</button>
+        <div inert>
+          <button {...PICK_TILE}>Tauchpumpe</button>
+        </div>
+        <button {...PICK_TILE}>Stromerzeuger</button>
+      </div>,
+    )
+    const header = screen.getByText('Modul Wasser')
+    header.focus()
+    fireEvent.keyDown(header, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(screen.getByText('Stromerzeuger'))
   })
 })

@@ -387,7 +387,7 @@ export function ResourceAssignmentDialog({
   // scene. Depots are free text, so this one match is by name on purpose.
   const assignedVehicleNames = vehicles.filter((v) => assignedVehicleIds.includes(v.id)).map((v) => v.name)
 
-  // Quick number-key assignment (1..9): press the Nth tile on screen – «Zu Fuss», a module's
+  // Quick number-key assignment (1..9): press the Nth tile of the list – «Zu Fuss», a module's
   // header and the tiles of an open module count, the tiles of a closed one do not – the same
   // action as clicking it. The onAssign*/onRemove* callbacks are wired by the parent, so in
   // route-assign mode this assigns to the Auftrag (via assignResource) exactly like clicking.
@@ -399,6 +399,9 @@ export function ResourceAssignmentDialog({
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
     // The compact «Filtern» menu has type-ahead of its own.
     if (target?.closest?.('[role="menu"]')) return
+    // A question over the picker (the driver prompt, a confirm) owns its keys (Sol review).
+    const layer = target?.closest?.('[role="dialog"], [role="alertdialog"]')
+    if (layer && listRef.current && !layer.contains(listRef.current)) return
     if (e.key.length !== 1 || e.key < "1" || e.key > "9") return
     const tile = visiblePickTiles(listRef.current)[Number(e.key) - 1]
     if (tile) {

@@ -577,7 +577,7 @@ describe("vor Ort / zurück in the vehicle assignment", () => {
   })
 })
 
-describe("1–9 press the Nth tile on screen", () => {
+describe("1–9 press the Nth tile of the list", () => {
   it("counts «Zu Fuss» as the first tile, so «2» is the first vehicle drawn", async () => {
     const user = userEvent.setup()
     const onToggleZuFuss = vi.fn()
@@ -610,6 +610,16 @@ describe("1–9 press the Nth tile on screen", () => {
     expect(onAssignVehicle).toHaveBeenCalledWith("v1", "TLF", "incident-1")
     expect(onToggleZuFuss).not.toHaveBeenCalled()
     await user.keyboard("1")
+    expect(onToggleZuFuss).toHaveBeenCalledTimes(1)
+
+    // A question over the picker (the driver prompt) owns its keys: «1» there changes nothing.
+    const question = document.createElement("div")
+    question.setAttribute("role", "alertdialog")
+    const answer = document.createElement("button")
+    question.append(answer)
+    document.body.append(question)
+    fireEvent.keyDown(answer, { key: "1" })
+    question.remove()
     expect(onToggleZuFuss).toHaveBeenCalledTimes(1)
   })
 })
