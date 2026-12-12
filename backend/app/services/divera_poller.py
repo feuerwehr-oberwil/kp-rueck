@@ -209,7 +209,12 @@ class DiveraPoller:
         alarms = self._parse_alarms_response(data)
         new_count = 0
 
-        for alarm in alarms[: settings.divera_poll_max_alarms]:
+        # Newest first; the cap counts the alarms taken IN, so a poll after an outage does not
+        # replay a whole shift at once. Known ones cost no budget: with more open alarms than the
+        # cap, the oldest one a webhook missed still gets in (Astra hunt 2026-12-12, kp-rueck-21).
+        for alarm in alarms:
+            if new_count >= settings.divera_poll_max_alarms:
+                break
             try:
                 is_new = await on_alarm_callback(alarm)
                 if is_new:

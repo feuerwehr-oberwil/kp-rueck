@@ -793,6 +793,34 @@ async def test_alarms_arrive_newest_first_and_capped_at_the_configured_maximum(m
     assert [a.id for a in sink.received] == [2, 3]
 
 
+async def test_known_alarms_do_not_use_up_the_cap(monkeypatch):
+    """kp-rueck-21: with more open alarms than the cap, the oldest one a webhook missed still
+    gets in – the alarms already in the pool cost no budget."""
+    monkeypatch.setattr(settings, "divera_poll_max_alarms", 2)
+    poller = _poller_with(
+        _json_handler(
+            _alarm_payload(
+                {"id": 1, "title": "Verpasst", "ts_create": 100},
+                {"id": 2, "title": "Bekannt", "ts_create": 300},
+                {"id": 3, "title": "Bekannt", "ts_create": 200},
+                {"id": 4, "title": "Auch verpasst", "ts_create": 50},
+                {"id": 5, "title": "Zu alt für diesen Poll", "ts_create": 10},
+            )
+        )
+    )
+    taken: list[int] = []
+
+    async def pool(payload: schemas.DiveraWebhookPayload) -> bool:
+        if payload.id in (2, 3):
+            return False
+        taken.append(payload.id)
+        return True
+
+    await poller._fetch_and_process_alarms(pool)
+
+    assert taken == [1, 4]
+
+
 async def test_alarm_fields_are_mapped_from_both_divera_spellings():
     """`foreign_id`/`number` and `ts_create`/`date` are the same field under two names,
     depending on how the alarm was raised in Divera."""

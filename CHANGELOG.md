@@ -209,6 +209,11 @@ will keep holding.
 
 ### Fixed
 
+- **The Divera poll finds a missed alarm behind 50 known ones.** Each poll took the 50 newest
+  open alarms and stopped, known or not: with more open alarms than that (a storm night), the
+  oldest one a webhook missed never reached the pool. The cap now counts only the alarms a poll
+  takes in. `DIVERA_POLL_MAX_ALARMS` keeps its name and default.
+
 - **Divera in the Verbindung menu says when the alarm poll is not getting through.** A refused
   access key (Divera answers 200 with `success: false`) counted as a good, empty poll, and one
   good poll ever kept the dot green – also after the loop had stopped. A refusal is a failed poll
