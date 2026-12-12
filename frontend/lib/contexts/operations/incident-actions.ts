@@ -11,7 +11,7 @@ import { toast } from "sonner"
 import { undoToast } from "@/lib/toast-undo"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { restoreDeletedIncident } from "@/lib/restore-incident"
-import { classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
+import { carriesNewestText, classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
 import { coordinatesToApiFields } from "@/lib/coordinate-parser"
 import { reportStatusConflict } from "@/lib/status-conflict"
 import type { NewOperation, Operation, OperationStatus, StatusWriteGuard } from "./types"
@@ -298,14 +298,18 @@ export function createIncidentActions(board: BoardMutationContext) {
           // A 409 is somebody else's newer write – an answer the UI states, not a fault to log.
           if (!ApiError.isConflictError(err)) console.error("Failed to update operation:", err)
           const textConflict = textConflictOf(err)
+          // Read before the settle below: an older request's 409 must not overwrite a newer draft.
+          const conflictIsNewest = textConflict !== null && sent.ticket !== undefined && carriesNewestText(sent.ticket, textConflict.field)
           if (sent.ticket) {
             noteFieldSettled(sent.ticket, { ok: false, reason: classifySaveFailure(err), conflict: textConflict })
           }
-          if (textConflict) {
+          if (textConflict && conflictIsNewest) {
             // The 409 names the server's text: the board holds it now, not the refused optimistic
             // one – «Diese Fassung übernehmen» shows it even when the refresh below fails
             // (Astra hunt 2026-12-12, kp-rueck-10). The draft stays in the field until answered.
+            // A reload already in flight read the board before the 409: it is discarded.
             const { field, conflict } = textConflict
+            mutationEpochRef.current++
             setOperations((ops) => ops.map((op) => (op.id === operationId ? { ...op, [field]: conflict.text } : op)))
           }
           if (

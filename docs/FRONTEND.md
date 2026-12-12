@@ -297,8 +297,9 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
     The draft is sent again only via «Erneut synchronisieren». There is no automatic resend (the
     HTTP client never retries a mutation) and no offline queue.
   - Closing or reloading the window asks first while a text failed or waits behind a PATCH in
-    flight (`fieldTextsAtRiskOnUnload`). A debounced text is flushed on `pagehide`, and a PATCH in
-    flight is keepalive: neither asks.
+    flight (`fieldTextsAtRiskOnUnload`), or a text too long for the keepalive flush (60 kB with
+    its base). Any other debounced text is flushed on `pagehide`, and a PATCH in flight is
+    keepalive: neither asks.
   - Drafts are scoped to user + Ereignis. A user switch drops them, and a queued write of the
     previous user is not sent.
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's

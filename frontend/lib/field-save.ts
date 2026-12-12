@@ -326,11 +326,18 @@ export function unsavedFieldDrafts(incidentId?: string): Array<{ incidentId: str
   return out
 }
 
+/** What a `keepalive` request may carry, with room for the rest of the body: browsers refuse
+ *  more than 64 KiB in flight across the page's keepalive requests. */
+const KEEPALIVE_TEXT_BYTES = 60_000
+const utf8 = new TextEncoder()
+
 /**
- * Whether closing or reloading the window loses a text of the current user: a failed one, or
- * one still waiting behind a request in flight for its incident (`isBusy`, the per-incident
- * queue) – that queue dies with the page. A text only in the debounce is flushed on `pagehide`,
- * and a request in flight is keepalive: neither asks (Astra hunt 2026-12-12, kp-rueck-11).
+ * Whether closing or reloading the window loses a text of the current user: a failed one, one
+ * still waiting behind a request in flight for its incident (`isBusy`, the per-incident queue –
+ * it dies with the page), or one too long for the `pagehide` flush (it goes with its
+ * `text_base`, and a keepalive request over the browser's limit is refused). Any other text in
+ * the debounce is flushed on `pagehide`, and a request in flight is keepalive: neither asks
+ * (Astra hunt 2026-12-12, kp-rueck-11).
  */
 export function fieldTextsAtRiskOnUnload(isBusy: (incidentId: string) => boolean): boolean {
   if (unsavedFieldDrafts().length > 0) return true
@@ -338,8 +345,15 @@ export function fieldTextsAtRiskOnUnload(isBusy: (incidentId: string) => boolean
   for (const [key, entry] of entries) {
     if (entry.status !== "pending" || entry.draft === null || userOfKey(key) !== user) continue
     if (isBusy(key.split("|")[1])) return true
+    if (utf8.encode(entry.draft).length + utf8.encode(entry.acked).length > KEEPALIVE_TEXT_BYTES) return true
   }
   return false
+}
+
+/** Whether `ticket` carried the newest edit of `field` – an older request's answer must not
+ *  replace a text typed after it on the board. */
+export function carriesNewestText(ticket: FieldSaveTicket, field: SavedTextField): boolean {
+  return entries.get(keyOf(ticket.scope, ticket.incidentId, field))?.version === ticket.versions[field]
 }
 
 /**

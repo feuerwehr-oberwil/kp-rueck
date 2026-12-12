@@ -268,6 +268,63 @@ describe("text field save state", () => {
     expect(notesState()).toBeUndefined()
   })
 
+  const textConflict = () =>
+    new ApiError("Inzwischen geändert", 409, true, "text_conflict", {
+      field: "description",
+      current: "Keller unter Wasser (Nachtrag KP)",
+      changed_by: "Anna Crew",
+    })
+
+  // Sol review: the 409 of an older PATCH answers a text the operator has typed past.
+  it("an older request's conflict does not replace a newer text on the board", async () => {
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft, 2. Pumpe" }) })
+    expect(result.current.operations[0].notes).toBe("Pumpe läuft, 2. Pumpe")
+
+    api.getBoardIncidents.mockRejectedValue(new NetworkError())
+    await act(async () => patches[0].reject(textConflict()))
+
+    expect(result.current.operations[0].notes).toBe("Pumpe läuft, 2. Pumpe")
+  })
+
+  // Sol review: a board reload that read the old text before the 409 must not put it back.
+  it("a reload that started before the conflict does not undo its text", async () => {
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+
+    let answerReload: (incidents: ApiIncident[]) => void = () => {}
+    api.getBoardIncidents
+      .mockImplementationOnce(() => new Promise<ApiIncident[]>((done) => (answerReload = done)))
+      .mockRejectedValue(new NetworkError())
+    const staleReload = result.current.refreshOperations()
+    await waitFor(() => expect(api.getBoardIncidents).toHaveBeenCalledTimes(2))
+    await act(async () => patches[0].reject(textConflict()))
+    await act(async () => {
+      answerReload([incident("1", { description: "Keller unter Wasser", internal_notes: "" })])
+      await staleReload
+    })
+
+    expect(result.current.operations[0].notes).toBe("Keller unter Wasser (Nachtrag KP)")
+  })
+
+  // Sol review: the `pagehide` flush is a keepalive request, and the browser refuses one over
+  // 64 KiB – a long note in the debounce would be lost without a word.
+  it("asks before unload while a text too long for the pagehide flush is in the debounce", async () => {
+    const { result } = await renderLoaded()
+    const unloadAsks = () => {
+      const event = new Event("beforeunload", { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    act(() => { void result.current.updateOperation("1", { notes: "x".repeat(61_000) }) })
+
+    expect(unloadAsks()).toBe(true)
+  })
+
   // Astra hunt 2026-12-12, kp-rueck-11: a text queued behind a PATCH in flight dies with the page.
   it("asks before unload while a text waits behind a save in flight", async () => {
     const { result } = await renderLoaded()
