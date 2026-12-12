@@ -655,6 +655,28 @@ describe("OperationsProvider — «Jetzt verschieben» moves in one step", () =>
     expect(vehiclesOf("inc-full")).not.toContain("v-mtw")
   })
 
+  // Sol review r3: only the Restliste failed, and the reload showed a newer MTW row on the
+  // source (another desk moved it back). The fallback took that row to the target and asked there.
+  it("leaves a newer row of the vehicle alone when the reload got through in part", async () => {
+    const rendered = await askedToMoveTheMtw()
+    api.transferAssignments.mockReset().mockResolvedValue({ transferred_count: 1, assignment_ids: ["a-mtw-2"] })
+    api.getEventSpecialFunctions.mockResolvedValue(SPECIAL_FUNCTIONS)
+    api.getEventRestliste.mockRejectedValue(new Error("offline"))
+    const { "inc-full": full } = ASSIGNMENTS
+    api.getAssignmentsByEvent.mockResolvedValue({
+      "inc-full": [...full.filter((row) => row.resource_id !== "v-mtw"), assignment("a-mtw-3", "vehicle", "v-mtw")],
+    })
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    const vehiclesOf = (id: string) => rendered.result.current.operations.find((op) => op.id === id)?.vehicles.map((v) => v.vehicleId)
+    expect(vehiclesOf("inc-full")).toContain("v-mtw")
+    expect(vehiclesOf("inc-bare")).not.toContain("v-mtw")
+    expect(rendered.result.current.vehicleNeedingDriver).toBeNull()
+  })
+
   // Sol review r2: the operator switched Ereignis while the driver check ran – the prompt would
   // write to the new Ereignis, so it does not open.
   it("asks for no driver once the operator is on another Ereignis", async () => {
@@ -790,6 +812,45 @@ describe("OperationsProvider — Doppelbelegung of a Fahrer", () => {
     })
 
     expect(api.unassignSpecialFunction).not.toHaveBeenCalled()
+  })
+})
+
+// Sol review r3: the operator switched Ereignis while the move ran. The role check read the
+// new Ereignis's board and deleted the Fahrer role in the original one.
+describe("OperationsProvider — driver role after an Ereignis switch", () => {
+  it("keeps the role once the operator is on another Ereignis", async () => {
+    api.getAssignmentsByEvent.mockResolvedValue({
+      ...ASSIGNMENTS,
+      "inc-full": [...ASSIGNMENTS["inc-full"], assignment("a-driver", "personnel", "p-driver")],
+    })
+    api.unassignSpecialFunction.mockReset().mockResolvedValue(undefined)
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
+    const driver = rendered.result.current.personnel.find((p) => p.id === "p-driver")!
+    await act(async () => {
+      await rendered.result.current.assignPersonToOperation("p-driver", driver.name, "inc-bare")
+    })
+    const transfer = deferred<{ transferred_count: number; assignment_ids: string[] }>()
+    api.transferAssignments.mockReset().mockReturnValue(transfer.promise)
+    const before = eventState.selectedEvent
+    try {
+      let resolving: Promise<void> = Promise.resolve()
+      act(() => {
+        resolving = Promise.resolve(rendered.result.current.resolveResourceConflict("move"))
+      })
+      await waitFor(() => expect(api.transferAssignments).toHaveBeenCalled())
+      act(() => {
+        eventState.selectedEvent = { id: "22222222-2222-2222-2222-222222222222" }
+        rendered.rerender()
+      })
+      await act(async () => {
+        transfer.resolve({ transferred_count: 1, assignment_ids: ["new"] })
+        await resolving
+      })
+      expect(api.unassignSpecialFunction).not.toHaveBeenCalled()
+    } finally {
+      eventState.selectedEvent = before
+    }
   })
 })
 

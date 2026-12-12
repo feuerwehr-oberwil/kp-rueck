@@ -751,8 +751,10 @@ export function createResourceActions(board: BoardMutationContext) {
     // Released once the move went through: a refused move keeps the vehicle's Fahrer (Sol review).
     // Asked again on the board as it is now: another desk may have moved the vehicle to the
     // target meanwhile, and then the person drives it there.
+    // Not once the operator is on another Ereignis: the board would answer for that one.
+    const eventAtStart = selectedEventIdRef.current
     const releaseDriverAfterMove = async () => {
-      if (!driving) return
+      if (!driving || selectedEventIdRef.current !== eventAtStart) return
       const stillElsewhere = drivenElsewhere(
         personnel.find((p) => p.id === conflict.resourceId),
         operationsRef.current,
@@ -873,17 +875,26 @@ export function createResourceActions(board: BoardMutationContext) {
     }
     const fresh = await refreshOperations()
     if (resourceType === "vehicle") {
-      // The move is committed; a failed reload must not hide it from the driver check.
-      if (!fresh) moveVehicleLocally(resourceId, sourceId, targetOperationId, newRow ?? null)
-      await askForDriverIfNone(resourceId, resourceName, targetOperationId, !fresh)
+      // The move is committed; a failed reload must not hide it from the driver check. Only while
+      // the board still shows the row that moved: a reload that got through in part may show a
+      // newer row of the vehicle already (another desk moved it back), and that one stays.
+      const showsMovedRow = operationsRef.current
+        .find((op) => op.id === sourceId)
+        ?.vehicles.some((v) => v.vehicleId === resourceId && v.assignmentId === row)
+      const moveHere = !fresh && showsMovedRow === true
+      if (moveHere) moveVehicleLocally(resourceId, row, sourceId, targetOperationId, newRow ?? null)
+      await askForDriverIfNone(resourceId, resourceName, targetOperationId, moveHere)
     }
     return "moved"
   }
 
-  /** The board's copy of a committed vehicle transfer, for when the reload after it failed. */
-  const moveVehicleLocally = (vehicleId: string, sourceId: string, targetId: string, assignmentId: string | null) => {
+  /** The board's copy of a committed vehicle transfer of row `movedRow`, for when the reload
+   *  after it failed. */
+  const moveVehicleLocally = (vehicleId: string, movedRow: string, sourceId: string, targetId: string, assignmentId: string | null) => {
     setOperations((ops) => {
-      const entry = ops.find((op) => op.id === sourceId)?.vehicles.find((v) => v.vehicleId === vehicleId)
+      const entry = ops
+        .find((op) => op.id === sourceId)
+        ?.vehicles.find((v) => v.vehicleId === vehicleId && v.assignmentId === movedRow)
       if (!entry) return ops
       return ops.map((op) =>
         op.id === sourceId
