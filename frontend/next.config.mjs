@@ -44,10 +44,15 @@ const nextConfig = {
   // Build errors still show in the overlay.
   devIndicators: false,
 
-  // Disable ESLint during build (we run it separately in CI)
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
+  // `next dev` would write a managed block of Next rules and upgrade nudges into
+  // frontend/AGENTS.md. The repo's agent instructions live in the root AGENTS.md and docs/;
+  // dependency upgrades go through Dependabot.
+  agentRules: false,
+
+  // `next dev` opened from another host – a phone on the LAN, the PC's tailnet name: Next 16
+  // refuses that origin its dev assets and hot reload unless it is listed here. Hostnames,
+  // comma-separated: DEV_ALLOWED_ORIGINS=pc.example.ts.net,192.168.1.20. Dev only.
+  allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? '').split(',').map((host) => host.trim()).filter(Boolean),
 
   // Performance optimizations
   compiler: {
@@ -67,6 +72,7 @@ const nextConfig = {
   experimental: {
     // Enable faster runtime
     optimizePackageImports: ['lucide-react'],
+    agentUpgrade: false,
   },
 
   // Security headers for all routes.
@@ -107,9 +113,9 @@ const nextConfig = {
     ]
   },
 
-  // Webpack config to improve CSS hot reload stability
-  turbopack: { resolveAlias: { 'next-intl/config': requestConfig } },
-
+  // Webpack only (`next build --webpack`, `next dev --webpack`): Turbopack ignores the `?raw`
+  // rule below. With no `turbopack` key, a bare `next build` stops on this function instead of
+  // building a bundle whose boot screen throws.
   webpack: (config, { dev }) => {
     config.resolve.alias['next-intl/config'] = fileURLToPath(new URL(requestConfig, import.meta.url))
 
