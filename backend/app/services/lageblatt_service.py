@@ -549,7 +549,7 @@ def _pendenzen_block(data: EventReportData, usable: float) -> list[Any]:
         rows.append(
             [
                 _p(_dt_cell(row.due_at), bold=True),
-                _p(row.text),
+                _p(row.text or ""),
                 _p(_clip(f"{number}{row.incident_title}", 60) if row.incident_title else ""),
                 _p(_clip(row.author_name, 30)),
             ]
