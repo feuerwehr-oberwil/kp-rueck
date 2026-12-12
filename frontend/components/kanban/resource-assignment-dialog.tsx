@@ -25,7 +25,7 @@ import { AssignmentConfirmDialogs } from "@/components/kanban/assignment-confirm
 import { CrewAssignmentList } from "@/components/kanban/crew-assignment-list"
 import { type AssignableVehicle, VehicleAssignmentList } from "@/components/kanban/vehicle-assignment-list"
 import { usePersonNaming } from "@/components/person-name"
-import { onPickerKeyDown, PICKER_FOOTER } from "@/components/ui/picker-keys"
+import { onPickerKeyDown, PICKER_FOOTER, visiblePickTiles } from "@/components/ui/picker-keys"
 
 interface ResourceAssignmentDialogProps {
   open: boolean
@@ -387,11 +387,12 @@ export function ResourceAssignmentDialog({
   // scene. Depots are free text, so this one match is by name on purpose.
   const assignedVehicleNames = vehicles.filter((v) => assignedVehicleIds.includes(v.id)).map((v) => v.name)
 
-  // Quick number-key assignment (1..9): toggle the Nth visible item of the active
-  // resource type — the same action as clicking it. The onAssign*/onRemove*
-  // callbacks are wired by the parent, so in route-assign mode this assigns to the
-  // Auftrag (via assignResource) exactly like clicking, not to a single incident.
-  // An effect event, so a key always sees the lists and handlers of the latest render.
+  // Quick number-key assignment (1..9): press the Nth tile on screen – «Zu Fuss», a module's
+  // header and the tiles of an open module count, the tiles of a closed one do not – the same
+  // action as clicking it. The onAssign*/onRemove* callbacks are wired by the parent, so in
+  // route-assign mode this assigns to the Auftrag (via assignResource) exactly like clicking.
+  // An effect event, so a key always sees the list of the latest render.
+  const listRef = useRef<HTMLDivElement>(null)
   const onNumberKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const target = e.target as HTMLElement | null
@@ -399,32 +400,10 @@ export function ResourceAssignmentDialog({
     // The compact «Filtern» menu has type-ahead of its own.
     if (target?.closest?.('[role="menu"]')) return
     if (e.key.length !== 1 || e.key < "1" || e.key > "9") return
-    const idx = Number(e.key) - 1
-    // Indexed in the order the grid DRAWS them (free block, then the
-    // spoken-for block) — «3» has to be the third tile on screen.
-    if (resourceType === "vehicles") {
-      const v = vehicleSections.ordered[idx]
-      if (v) {
-        e.preventDefault()
-        handleToggleVehicle(v)
-      }
-    } else if (resourceType === "crew") {
-      const p = crewSections.ordered[idx]
-      if (p) {
-        e.preventDefault()
-        handleTogglePersonSelection(p)
-      }
-    } else if (resourceType === "materials") {
-      const flat = [
-        ...groupedFilteredMaterials.groups.flatMap((g) => g.materials),
-        ...ungroupedMaterialSections.free,
-        ...ungroupedMaterialSections.busy,
-      ]
-      const m = flat[idx]
-      if (m) {
-        e.preventDefault()
-        handleToggleMaterialSelection(m)
-      }
+    const tile = visiblePickTiles(listRef.current)[Number(e.key) - 1]
+    if (tile) {
+      e.preventDefault()
+      tile.click()
     }
   })
   useEffect(() => {
@@ -561,7 +540,7 @@ export function ResourceAssignmentDialog({
   }, [resourceType, selectedPersonnel, selectedMaterials, assignedPersonnelIds, assignedMaterials])
 
   const resourceList = (
-    <div className="space-y-2">
+    <div ref={listRef} className="space-y-2">
       {resourceType === 'crew' && (
         <CrewAssignmentList
           free={crewSections.free}

@@ -8,6 +8,16 @@ export const PICKER_FOOTER_ATTR = 'data-picker-footer'
 export const PICK_TILE = { [PICK_TILE_ATTR]: '' } as const
 export const PICKER_FOOTER = { [PICKER_FOOTER_ATTR]: '' } as const
 
+/** The tiles of a picker a person can see and press, in the order they are drawn – a tile in a
+ *  closed module (`inert` while collapsed) is not one. The arrows walk this list, and the
+ *  assignment dialog's 1–9 keys press its Nth entry. */
+export function visiblePickTiles(root: ParentNode | null): HTMLElement[] {
+  if (!root) return []
+  return [...root.querySelectorAll<HTMLElement>(`[${PICK_TILE_ATTR}]:not(:disabled)`)].filter(
+    (tile) => !tile.closest('[inert]'),
+  )
+}
+
 const STEPS: Partial<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
 
 /**
@@ -51,7 +61,7 @@ export function onPickerKeyDown(event: KeyboardEvent<HTMLElement>): void {
 
   const step = STEPS[event.key]
   if (step === undefined) return
-  const tiles = [...picker.querySelectorAll<HTMLElement>(`[${PICK_TILE_ATTR}]:not(:disabled)`)]
+  const tiles = visiblePickTiles(picker)
   let next: HTMLElement | null | undefined
   if (tile) {
     const at = tiles.indexOf(tile)

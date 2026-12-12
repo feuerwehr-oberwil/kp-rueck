@@ -576,3 +576,40 @@ describe("vor Ort / zurück in the vehicle assignment", () => {
     expect(screen.queryByRole("button", { name: /Fertig|Abbrechen/ })).toBeNull()
   })
 })
+
+describe("1–9 press the Nth tile on screen", () => {
+  it("counts «Zu Fuss» as the first tile, so «2» is the first vehicle drawn", async () => {
+    const user = userEvent.setup()
+    const onToggleZuFuss = vi.fn()
+    const onAssignVehicle = vi.fn()
+    renderWithIntl(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="vehicles"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[{ id: "v1", name: "TLF", type: "Tanklöschfahrzeug" }]}
+        materials={[]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={onAssignVehicle}
+        onAssignMaterial={vi.fn()}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+        onToggleZuFuss={onToggleZuFuss}
+      />,
+    )
+
+    // Number keys are not taken from the search field, where the dialog puts the focus.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await user.keyboard("2")
+    expect(onAssignVehicle).toHaveBeenCalledWith("v1", "TLF", "incident-1")
+    expect(onToggleZuFuss).not.toHaveBeenCalled()
+    await user.keyboard("1")
+    expect(onToggleZuFuss).toHaveBeenCalledTimes(1)
+  })
+})

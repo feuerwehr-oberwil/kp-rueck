@@ -11,4 +11,9 @@ describe("Progress", () => {
     expect(bar.getAttribute("aria-valuenow")).toBe("40")
     expect(bar.getAttribute("aria-valuemax")).toBe("100")
   })
+
+  it("clamps a value past 100, so the full bar is announced as 100, not as unknown", () => {
+    render(<Progress value={140} />)
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100")
+  })
 })
