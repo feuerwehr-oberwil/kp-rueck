@@ -7,13 +7,14 @@ import { renderWithIntl } from '@/test-utils/render-with-intl'
 
 const ctx = vi.hoisted(() => ({
   events: [] as Event[],
+  fresh: true,
   isLoading: false,
   error: null as string | null,
   refreshEvents: vi.fn(async () => {}),
   setSelectedEvent: vi.fn(),
   phone: false,
 }))
-vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ctx }))
+vi.mock('@/lib/hooks/use-fresh-events', () => ({ useFreshEvents: () => ctx }))
 vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ isViewer: false }) }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => ctx.phone }))
 
@@ -38,15 +39,15 @@ const archived = event({ id: 'u0', name: 'Übung Alt', training_flag: true, arch
 beforeEach(() => {
   vi.clearAllMocks()
   ctx.events = [live, open, archived]
+  ctx.fresh = true
   ctx.isLoading = false
   ctx.error = null
   ctx.phone = false
 })
 
 describe('«Welche Übung?» on a real Ereignis', () => {
-  it('reads the list again, lists only the open Übungen, and «Öffnen» switches to that one', async () => {
+  it('lists only the open Übungen, and «Öffnen» switches to that one', async () => {
     renderWithIntl(<TrainingEventPicker current={live} />)
-    expect(ctx.refreshEvents).toHaveBeenCalledTimes(1)
 
     expect(screen.getByRole('heading', { name: 'Welche Übung?' })).toBeInTheDocument()
     const rows = screen.getAllByTestId('training-picker-row')
@@ -77,17 +78,17 @@ describe('«Welche Übung?» on a real Ereignis', () => {
     expect(screen.getByText(/eine neue wird am Desktop gestartet/)).toBeInTheDocument()
   })
 
-  it('says it is loading, or that the list failed with a retry – never «Keine Übung offen»', async () => {
-    ctx.events = [live]
-    ctx.isLoading = true
+  it('offers no cached row before its own read is in, nor after it failed – then a retry', async () => {
+    ctx.fresh = false
     const { rerender } = renderWithIntl(<TrainingEventPicker current={live} />)
     expect(screen.getByText('Übungen werden geladen …')).toBeInTheDocument()
+    expect(screen.queryByTestId('training-picker-row')).not.toBeInTheDocument()
 
-    ctx.isLoading = false
+    ctx.fresh = true
     ctx.error = 'down'
     rerender(<TrainingEventPicker current={live} />)
-    expect(screen.queryByText('Keine Übung offen.')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('training-picker-row')).not.toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Erneut versuchen' }))
-    expect(ctx.refreshEvents).toHaveBeenCalledTimes(2)
+    expect(ctx.refreshEvents).toHaveBeenCalledTimes(1)
   })
 })

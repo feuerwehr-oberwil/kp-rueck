@@ -26,7 +26,7 @@ export function TrainingEventPicker({ current }: { current: Event }) {
   const tKanban = useTranslations("kanban")
   const tEvents = useTranslations("events")
   const tRegie = useTranslations("training.regie")
-  const { events, isLoading, error, refreshEvents, setSelectedEvent } = useFreshEvents()
+  const { events, fresh, isLoading, error, refreshEvents, setSelectedEvent } = useFreshEvents()
   const { isViewer } = useAuth()
   const isMobile = useIsMobile()
   const locale = useIntlLocale()
@@ -40,12 +40,23 @@ export function TrainingEventPicker({ current }: { current: Event }) {
         <h2 id="training-picker-title" className="text-xl font-bold tracking-tight">
           {t("title")}
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="break-words text-sm text-muted-foreground">
           {t("intro", { name: current.name })} {canCreate ? t("pickOrCreate") : t("pickOnly")}
         </p>
       </div>
 
-      {openTrainings.length > 0 ? (
+      {/* Rows only from a read made since this opened: a cached row can be an Übung archived
+          elsewhere meanwhile. */}
+      {!fresh || isLoading ? (
+        <LoadingStatus size="surface" className="text-sm">{t("loading")}</LoadingStatus>
+      ) : error ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
+          <p className="text-muted-foreground">{t("loadFailed")}</p>
+          <Button variant="outline" size="sm" onClick={() => void refreshEvents()}>
+            {tRegie("retry")}
+          </Button>
+        </div>
+      ) : openTrainings.length > 0 ? (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {openTrainings.map((event) => (
             <li key={event.id} data-testid="training-picker-row" className="flex items-center gap-3 px-4 py-3">
@@ -54,7 +65,9 @@ export function TrainingEventPicker({ current }: { current: Event }) {
                 <p className="break-words font-semibold">{event.name}</p>
                 <p className="text-xs tabular-nums text-muted-foreground">
                   {t("opened", { at: formatDateTime(event.created_at, locale) })} ·{" "}
-                  {tEvents("page.incidentCountShort", { count: event.incident_count })}
+                  <span className="whitespace-nowrap">
+                    {tEvents("page.incidentCountShort", { count: event.incident_count })}
+                  </span>
                 </p>
               </div>
               <Button
@@ -68,15 +81,6 @@ export function TrainingEventPicker({ current }: { current: Event }) {
             </li>
           ))}
         </ul>
-      ) : isLoading ? (
-        <LoadingStatus size="surface" className="text-sm">{t("loading")}</LoadingStatus>
-      ) : error ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
-          <p className="text-muted-foreground">{t("loadFailed")}</p>
-          <Button variant="outline" size="sm" onClick={() => void refreshEvents()}>
-            {tRegie("retry")}
-          </Button>
-        </div>
       ) : (
         <p className="rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
           {t("none")}

@@ -32,7 +32,7 @@ const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   open_pendenzen: [],
 }))
 
-const nav = vi.hoisted(() => ({ query: '', push: vi.fn() }))
+const nav = vi.hoisted(() => ({ query: '', push: vi.fn(), select: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.query),
@@ -45,7 +45,7 @@ vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
     events: EVENTS,
     selectedEvent: null,
-    setSelectedEvent: vi.fn(),
+    setSelectedEvent: nav.select,
     createEvent,
     archiveEvent,
     unarchiveEvent: vi.fn(),
@@ -299,6 +299,9 @@ describe('Ereignisse — Fehlschläge sind sichtbar', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Erstellen' }))
       await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/training'))
       expect(createEvent).toHaveBeenCalledWith('Übung Dez', true, false)
+      // Selected before /training opens: else it asks «Welche Übung?» for the old Ereignis.
+      expect(nav.select).toHaveBeenCalledWith(expect.objectContaining({ id: 'evt-new' }))
+      expect(nav.select.mock.invocationCallOrder[0]).toBeLessThan(nav.push.mock.invocationCallOrder.at(-1)!)
     } finally {
       nav.query = ''
     }
