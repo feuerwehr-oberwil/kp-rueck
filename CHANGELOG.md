@@ -209,6 +209,12 @@ will keep holding.
 
 ### Fixed
 
+- **Text fields: what the server holds, and no silent loss on reload.** After «Inzwischen
+  geändert», the board shows the other writer's text at once, so «Diese Fassung übernehmen» shows
+  it even when the board could not reload (it used to show the refused text). Closing or reloading
+  the window now also asks while a text waits behind a save still in flight – that text used to be
+  lost without a question.
+
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

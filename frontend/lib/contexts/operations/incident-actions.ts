@@ -297,8 +297,16 @@ export function createIncidentActions(board: BoardMutationContext) {
         } catch (err) {
           // A 409 is somebody else's newer write – an answer the UI states, not a fault to log.
           if (!ApiError.isConflictError(err)) console.error("Failed to update operation:", err)
+          const textConflict = textConflictOf(err)
           if (sent.ticket) {
-            noteFieldSettled(sent.ticket, { ok: false, reason: classifySaveFailure(err), conflict: textConflictOf(err) })
+            noteFieldSettled(sent.ticket, { ok: false, reason: classifySaveFailure(err), conflict: textConflict })
+          }
+          if (textConflict) {
+            // The 409 names the server's text: the board holds it now, not the refused optimistic
+            // one – «Diese Fassung übernehmen» shows it even when the refresh below fails
+            // (Astra hunt 2026-12-12, kp-rueck-10). The draft stays in the field until answered.
+            const { field, conflict } = textConflict
+            setOperations((ops) => ops.map((op) => (op.id === operationId ? { ...op, [field]: conflict.text } : op)))
           }
           if (
             statusGuard &&

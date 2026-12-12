@@ -106,8 +106,8 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   apiClient: api,
 }))
 
-import { NetworkError } from "@/lib/api-client"
-import { getFieldSave, resetFieldSaveForTests, unsavedFieldDrafts, watchFieldSave } from "@/lib/field-save"
+import { ApiError, NetworkError } from "@/lib/api-client"
+import { getFieldSave, resetFieldSaveForTests, resolveFieldConflict, unsavedFieldDrafts, watchFieldSave } from "@/lib/field-save"
 import { OperationsProvider, useOperations } from "./operations-context"
 import { MUTATION_COOLDOWN_GRACE_MS } from "./operations/board-context"
 import { EDIT_DEBOUNCE_MS } from "./operations/incident-actions"
@@ -244,6 +244,53 @@ describe("text field save state", () => {
 
     // The board shows the server; the draft is still held for the field.
     expect(notesState()).toMatchObject({ status: "failed", draft: "Pumpe läuft", base: "Keller unter Wasser" })
+  })
+
+  // Astra hunt 2026-12-12, kp-rueck-10: the board kept the refused optimistic text until a
+  // refresh succeeded, and «Diese Fassung übernehmen» showed exactly that text.
+  it("a text conflict puts the server's text on the board, even when the refresh fails", async () => {
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(result.current.operations[0].notes).toBe("Pumpe läuft")
+
+    api.getBoardIncidents.mockRejectedValue(new NetworkError())
+    const conflict = new ApiError("Inzwischen geändert", 409, true, "text_conflict", {
+      field: "description",
+      current: "Keller unter Wasser (Nachtrag KP)",
+      changed_by: "Anna Crew",
+    })
+    await act(async () => patches[0].reject(conflict))
+
+    expect(notesState()).toMatchObject({ status: "failed", draft: "Pumpe läuft" })
+    expect(result.current.operations[0].notes).toBe("Keller unter Wasser (Nachtrag KP)")
+    act(() => resolveFieldConflict("1", "notes", "theirs"))
+    expect(notesState()).toBeUndefined()
+  })
+
+  // Astra hunt 2026-12-12, kp-rueck-11: a text queued behind a PATCH in flight dies with the page.
+  it("asks before unload while a text waits behind a save in flight", async () => {
+    const { result } = await renderLoaded()
+    const unloadAsks = () => {
+      const event = new Event("beforeunload", { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    // Only in the debounce: `pagehide` flushes it.
+    expect(unloadAsks()).toBe(false)
+    await waitFor(() => expect(patches).toHaveLength(1))
+    // In flight alone: the request is keepalive and outlives the page.
+    expect(unloadAsks()).toBe(false)
+
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft, 2. Pumpe" }) })
+    expect(unloadAsks()).toBe(true)
+
+    await act(async () => patches[0].resolve())
+    await waitFor(() => expect(patches).toHaveLength(2))
+    await act(async () => patches[1].resolve())
+    expect(unloadAsks()).toBe(false)
   })
 
   it("«Erneut synchronisieren» sends exactly the kept field, and only that", async () => {

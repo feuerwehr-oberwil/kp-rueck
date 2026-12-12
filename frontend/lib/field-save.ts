@@ -327,6 +327,22 @@ export function unsavedFieldDrafts(incidentId?: string): Array<{ incidentId: str
 }
 
 /**
+ * Whether closing or reloading the window loses a text of the current user: a failed one, or
+ * one still waiting behind a request in flight for its incident (`isBusy`, the per-incident
+ * queue) – that queue dies with the page. A text only in the debounce is flushed on `pagehide`,
+ * and a request in flight is keepalive: neither asks (Astra hunt 2026-12-12, kp-rueck-11).
+ */
+export function fieldTextsAtRiskOnUnload(isBusy: (incidentId: string) => boolean): boolean {
+  if (unsavedFieldDrafts().length > 0) return true
+  const user = userOf(scope)
+  for (const [key, entry] of entries) {
+    if (entry.status !== "pending" || entry.draft === null || userOfKey(key) !== user) continue
+    if (isBusy(key.split("|")[1])) return true
+  }
+  return false
+}
+
+/**
  * A field display is on screen for this incident. While one is, a failure is
  * said THERE — the context skips its own toast, because two red notices for
  * one fact is noise. Nobody watching (panel closed): the toast is the only
