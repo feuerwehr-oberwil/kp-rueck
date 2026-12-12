@@ -1491,7 +1491,7 @@ export interface paths {
         };
         /**
          * Export Event Report
-         * @description Generate a presentable PDF after-action report (Einsatzrapport) for an event.
+         * @description Generate a presentable PDF after-action report (Einsatztagebuch) for an event.
          *
          *     Unlike the Excel audit export (built for billing), this is a formatted debrief
          *     /handover document: cover block, summary counts, an incident overview table and
@@ -6422,6 +6422,10 @@ export interface components {
             priority?: string | null;
             /** Started At */
             started_at?: string | null;
+            /** Upstream Source */
+            upstream_source?: string | null;
+            /** Upstream Id */
+            upstream_id?: string | null;
         };
         /**
          * AlarmWebhookSecret
@@ -10327,6 +10331,10 @@ export interface components {
             started_at: string | null;
             /** Number */
             number: string | null;
+            /** Upstream Source */
+            upstream_source?: string | null;
+            /** Upstream Id */
+            upstream_id?: string | null;
         };
         /**
          * KpFrontHandoff

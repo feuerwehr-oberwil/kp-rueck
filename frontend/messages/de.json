@@ -280,7 +280,7 @@
       "diveraPool": "Alarmeingang",
       "export": "Export",
       "noEventSelected": "Kein Ereignis ausgewählt",
-      "reportPdf": "Einsatzrapport (PDF)",
+      "reportPdf": "Einsatztagebuch (PDF)",
       "auditXlsx": "Audit-Export (XLSX)",
       "lageblattPdf": "Lageblatt (PDF)",
       "commands": "Befehle & Kürzel",
@@ -1364,12 +1364,14 @@
       "action": "An KP Front übergeben",
       "title": "An KP Front übergeben?",
       "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",
+      "descriptionAlarm": "Kam als Alarm: Hat KP Front diesen Alarm schon, bleibt es bei seinem Einsatz – sonst legt es einen an. Der Einsatz bleibt hier auf dem Board.",
       "place": "Einsatzort",
       "titleRow": "Titel",
       "meldung": "Meldung",
       "type": "Einsatzart",
       "priority": "Priorität",
       "received": "Eingang",
+      "alarm": "Alarm",
       "priorityHigh": "Hoch",
       "priorityLow": "Normal",
       "staysHere": "Bleibt hier: Kontakt und Telefonnummer, Notizen, Kräfte – was in der Meldung steht, geht mit. Die Telefonnummer per Funk weitergeben.",
@@ -1379,7 +1381,7 @@
       "meldungUnsaved": "Die Meldung ist nicht synchronisiert – zuerst synchronisieren, dann übergeben.",
       "offBlocked": "Auf diesem System gesperrt.",
       "done": "Übergeben um {time}.",
-      "alreadyThere": "KP Front hatte diesen Einsatz schon von einem früheren Senden und behält jene Fassung. Änderungen seither in KP Front nachtragen.",
+      "alreadyThere": "KP Front hatte diesen Einsatz schon – von einem früheren Senden oder als Alarm – und behält jene Fassung. Was hier dazukam, in KP Front nachtragen.",
       "alreadySent": "Dieser Einsatz war schon um {time} an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "alreadySentUntimed": "Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "reloadList": "Nochmals laden",
@@ -2095,7 +2097,7 @@
         "groups": {
           "station": "Station",
           "map": "Karte und Anzeige",
-          "rapport": "Einsatzrapport"
+          "rapport": "Einsatztagebuch"
         },
         "configs": {
           "home_city": {
@@ -2108,7 +2110,7 @@
           },
           "kommandant_name": {
             "label": "Kommandant",
-            "description": "Name des Kommandanten – wird auf dem Einsatzrapport neben der Unterschriftszeile «Kommandant» vorgedruckt. Leer = nur die Beschriftung."
+            "description": "Name des Kommandanten – wird auf dem Einsatztagebuch neben der Unterschriftszeile «Kommandant» vorgedruckt. Leer = nur die Beschriftung."
           },
           "map_mode": {
             "label": "Karten-Modus",
@@ -2161,7 +2163,7 @@
         },
         "logo": {
           "label": "Stationslogo",
-          "description": "Erscheint als Briefkopf auf dem Einsatzrapport (PNG, JPEG oder WebP, max. 5 MB)",
+          "description": "Erscheint als Briefkopf auf dem Einsatztagebuch (PNG, JPEG oder WebP, max. 5 MB)",
           "upload": "Hochladen",
           "replace": "Ersetzen",
           "remove": "Löschen",
@@ -2881,10 +2883,10 @@
       "archive": "Archivieren",
       "restore": "Wiederherstellen",
       "delete": "Löschen",
-      "exportReport": "Einsatzrapport (PDF)",
+      "exportReport": "Einsatztagebuch (PDF)",
       "exportAudit": "Audit (XLSX)",
       "exportEinsaetze": "Einsätze (XLSX)",
-      "reportExportFailed": "Einsatzrapport-Export fehlgeschlagen",
+      "reportExportFailed": "Einsatztagebuch-Export fehlgeschlagen",
       "auditExportFailed": "Audit-Export fehlgeschlagen",
       "einsaetzeExportFailed": "Einsätze-Export fehlgeschlagen",
       "createFailed": "Ereignis erstellen fehlgeschlagen",
@@ -2996,7 +2998,7 @@
       "legendMedian": "Median",
       "legendP90": "bis P90",
       "noneYet": "noch keine",
-      "definitions": "Zeit ab Eingang bis zum ersten Erreichen der Stufe; eine Karte, die eine Spalte übersprungen hat, zählt trotzdem. Ein Einsatz, der schon disponiert angelegt wurde (Feld «Wir übernehmen»), zählt mit 0′; eine Verschiebung, die innert 2 Minuten zurückgenommen wurde, zählt nicht. Abschluss = letzter Abschluss: ein wieder geöffneter Einsatz zählt erst, wenn er erneut abgeschlossen ist. P90 = 9 von 10 Einsätzen waren gleich schnell oder schneller. Dieselben Werte wie im Einsatzbericht (PDF).",
+      "definitions": "Zeit ab Eingang bis zum ersten Erreichen der Stufe; eine Karte, die eine Spalte übersprungen hat, zählt trotzdem. Ein Einsatz, der schon disponiert angelegt wurde (Feld «Wir übernehmen»), zählt mit 0′; eine Verschiebung, die innert 2 Minuten zurückgenommen wurde, zählt nicht. Abschluss = letzter Abschluss: ein wieder geöffneter Einsatz zählt erst, wenn er erneut abgeschlossen ist. P90 = 9 von 10 Einsätzen waren gleich schnell oder schneller. Dieselben Werte wie im Einsatztagebuch (PDF).",
       "empty": "Noch keine Einsätze in diesem Ereignis",
       "loading": "Kennzahlen werden geladen …",
       "loadFailed": "Kennzahlen konnten nicht geladen werden.",
@@ -3235,7 +3237,7 @@
       "description": "Wähle, wie die Lage auf Papier kommt.",
       "exportHeading": "Export",
       "exportHint": "Datei auf dieses Gerät laden.",
-      "exportReport": "Einsatzrapport (PDF)",
+      "exportReport": "Einsatztagebuch (PDF)",
       "exportLageblatt": "Lageblatt (PDF)",
       "exportAutomatic": "Automatisch exportieren einrichten",
       "exportAudit": "Audit (XLSX)",

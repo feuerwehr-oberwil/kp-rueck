@@ -2,7 +2,7 @@
 
 Shared in spirit with the KP-Front Einsatzrapport (kp-front `backend/app/report_pdf.py`), so
 the documents a station files for one night look like they come from one house: a cool slate
-family, ink for text, no hue except the ÜBUNG marker. The Einsatzrapport
+family, ink for text, no hue except the ÜBUNG marker. The Einsatztagebuch
 (`pdf_report_service`) and the Lageblatt (`lageblatt_service`) both read it; before
 17.11.2026 the Lageblatt drew in zinc and reportlab's stock grey and the report's own footer
 was zinc too (sweep COL-13). The browser print view mirrors these values in app/globals.css
