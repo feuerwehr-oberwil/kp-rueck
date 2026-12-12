@@ -209,6 +209,13 @@ will keep holding.
 
 ### Fixed
 
+- **Search finds an Einsatz by its number and by its Auftrag's resources; the Ereignis list shows
+  them all.** On the board, the phone, the wall screens and a share link, «14» or «#14» finds
+  Einsatz 14 (the whole number – «1» does not find it), and a stop of an Auftrag is found by the
+  route's vehicles, people and devices («TLF»), not only by its name; a share link knows the
+  route's name only. The Ereignis list (and its search) stopped at the 100 most recently active
+  Ereignisse: it asks for up to 2000 now, and `GET /api/events/` reports the real `total`.
+
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

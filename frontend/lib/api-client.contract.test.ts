@@ -144,8 +144,9 @@ const rows: Row[] = [
   // Settings / events
   ['getAllSettings', () => apiClient.getAllSettings(), 'GET', '/api/settings/'],
   ['updateSetting', () => apiClient.updateSetting('home_city', 'Oberwil'), 'PATCH', '/api/settings/home_city', { value: 'Oberwil' }],
-  ['getEvents', () => apiClient.getEvents(), 'GET', '/api/events/'],
-  ['getEvents(archived)', () => apiClient.getEvents(true), 'GET', '/api/events/?include_archived=true'],
+  // All Ereignisse in one request – the server's default page of 100 cut the list (kp-rueck-22).
+  ['getEvents', () => apiClient.getEvents(), 'GET', '/api/events/?limit=2000'],
+  ['getEvents(archived)', () => apiClient.getEvents(true), 'GET', '/api/events/?limit=2000&include_archived=true'],
   ['archiveEvent', () => apiClient.archiveEvent('e1', { checkoutAttendees: true }), 'POST', '/api/events/e1/archive?checkout_attendees=true'],
   ['unassignSpecialFunction', () => apiClient.unassignSpecialFunction('e1', { personnel_id: 'p1', function_type: 'driver' }), 'DELETE', '/api/events/e1/special-functions/', { personnel_id: 'p1', function_type: 'driver' }],
   // Incidents

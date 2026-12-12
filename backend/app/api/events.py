@@ -36,17 +36,22 @@ async def list_events(
     current_user: CurrentUser,
     include_archived: bool = False,
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=100, ge=1, le=500),
+    limit: int = Query(default=100, ge=1, le=2000),
 ) -> schemas.EventListResponse:
     """
-    List all events (excluding archived by default).
+    List all events (excluding archived by default), the most recently active first.
+
+    ``total`` counts every event the filter matches, not only this page: the Ereignis list
+    asks for all of them in one request (``limit`` up to 2000) and can tell when it got fewer
+    (Astra hunt 2026-12-12, kp-rueck-22 – it used to stop at the 100 most recent).
 
     Args:
         include_archived: Include archived events in results
         skip: Pagination offset
-        limit: Max number of results (max 500)
+        limit: Max number of results (max 2000)
     """
     events = await crud.get_events(db, include_archived=include_archived, skip=skip, limit=limit)
+    total = await crud.count_events(db, include_archived=include_archived)
 
     # Batch load incident counts for all events in one query
     event_ids = [event.id for event in events]
@@ -68,7 +73,7 @@ async def list_events(
         }
         event_responses.append(schemas.EventResponse.model_validate(event_dict))
 
-    return schemas.EventListResponse(events=event_responses, total=len(events))
+    return schemas.EventListResponse(events=event_responses, total=total)
 
 
 @router.get("/{event_id}", response_model=schemas.EventResponse)

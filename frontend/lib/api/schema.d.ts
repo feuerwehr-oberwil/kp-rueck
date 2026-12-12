@@ -1151,12 +1151,16 @@ export interface paths {
         };
         /**
          * List Events
-         * @description List all events (excluding archived by default).
+         * @description List all events (excluding archived by default), the most recently active first.
+         *
+         *     ``total`` counts every event the filter matches, not only this page: the Ereignis list
+         *     asks for all of them in one request (``limit`` up to 2000) and can tell when it got fewer
+         *     (Astra hunt 2026-12-12, kp-rueck-22 – it used to stop at the 100 most recent).
          *
          *     Args:
          *         include_archived: Include archived events in results
          *         skip: Pagination offset
-         *         limit: Max number of results (max 500)
+         *         limit: Max number of results (max 2000)
          */
         get: operations["list_events_api_events__get"];
         put?: never;

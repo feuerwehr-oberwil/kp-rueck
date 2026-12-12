@@ -1,25 +1,54 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Material, Operation } from '@/lib/contexts/operations-context'
-import { filterIncidents, matchesIncidentQuery } from '@/lib/incident-search'
+import { filterIncidents, matchesIncidentQuery, routeSearchIndex } from '@/lib/incident-search'
+import type { GroupResourceItem } from '@/lib/types/groups'
 import { assignedVehicle, makeOperation } from "@/test-utils/operation-fixtures"
 import { setTestLanguage } from '@/test-utils/page-language'
 
 const NO_MATERIALS: Material[] = []
+const route = (name: string, resources: string[] = []) => ({ name, resources })
+const item = (name: string): GroupResourceItem => ({ assignmentId: `a-${name}`, resourceId: `r-${name}`, name })
+
+// Astra hunt 2026-12-12, kp-rueck-15: the card says «14», the radio says «TLF» – neither found it.
+describe('searching by Einsatz number and by the resources of the Auftrag', () => {
+  it('finds an Einsatz by its whole number, with or without #', () => {
+    const card = makeOperation({ number: 14, location: 'Schulstrasse 9' })
+
+    expect(matchesIncidentQuery(card, '14', NO_MATERIALS)).toBe(true)
+    expect(matchesIncidentQuery(card, '#14', NO_MATERIALS)).toBe(true)
+    expect(matchesIncidentQuery(card, '1', NO_MATERIALS)).toBe(false)
+    expect(matchesIncidentQuery(makeOperation({ number: null }), '14', NO_MATERIALS)).toBe(false)
+  })
+
+  it('finds a stop by a vehicle, person or device the Auftrag owns', () => {
+    const stop = makeOperation({ id: 's', groupId: 'g-1', location: 'Feldweg 3', vehicles: [] })
+    const routes = routeSearchIndex([{ id: 'g-1', name: 'Sturmtour Nord' }], () => ({
+      vehicles: [item('TLF 16')],
+      personnel: [item('Brunner Marco')],
+      materials: [item('Motorsäge')],
+    }))
+
+    for (const query of ['TLF', 'brunner', 'Motorsäge']) {
+      expect(filterIncidents([stop], query, NO_MATERIALS, routes).map((op) => op.id), query).toEqual(['s'])
+    }
+    expect(filterIncidents([stop], 'MTW', NO_MATERIALS, routes)).toEqual([])
+  })
+})
 
 describe('searching by Auftrag name', () => {
   it('finds a stop by the name of the route it belongs to', () => {
     const stop = makeOperation({ groupId: 'g-1', location: 'Feldweg 3' })
 
-    expect(matchesIncidentQuery(stop, 'Sturm', NO_MATERIALS, 'Sturmtour Nord')).toBe(true)
+    expect(matchesIncidentQuery(stop, 'Sturm', NO_MATERIALS, route('Sturmtour Nord'))).toBe(true)
     // Case-insensitive, like every other field.
-    expect(matchesIncidentQuery(stop, 'NORD', NO_MATERIALS, 'Sturmtour Nord')).toBe(true)
+    expect(matchesIncidentQuery(stop, 'NORD', NO_MATERIALS, route('Sturmtour Nord'))).toBe(true)
   })
 
   it('does not match an unrelated route name', () => {
     const stop = makeOperation({ groupId: 'g-1' })
 
-    expect(matchesIncidentQuery(stop, 'Sturm', NO_MATERIALS, 'Kellertour Süd')).toBe(false)
+    expect(matchesIncidentQuery(stop, 'Sturm', NO_MATERIALS, route('Kellertour Süd'))).toBe(false)
   })
 
   it('still matches the other fields when no route name is given', () => {
@@ -33,7 +62,7 @@ describe('searching by Auftrag name', () => {
 describe('filterIncidents with a route lookup', () => {
   const inRoute = makeOperation({ id: 'a', groupId: 'g-1', location: 'Feldweg 3' })
   const ungrouped = makeOperation({ id: 'b', groupId: null, location: 'Bahnhofplatz 2' })
-  const groupNames = new Map([['g-1', 'Sturmtour Nord']])
+  const groupNames = routeSearchIndex([{ id: 'g-1', name: 'Sturmtour Nord' }])
 
   it('keeps only the stops of the matching route', () => {
     const result = filterIncidents([inRoute, ungrouped], 'Sturmtour', NO_MATERIALS, groupNames)
