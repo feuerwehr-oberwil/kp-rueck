@@ -44,6 +44,11 @@ const nextConfig = {
   // Build errors still show in the overlay.
   devIndicators: false,
 
+  // `next dev` would write a managed block of Next rules and upgrade nudges into
+  // frontend/AGENTS.md. The repo's agent instructions live in the root AGENTS.md and docs/;
+  // dependency upgrades go through Dependabot.
+  agentRules: false,
+
   // Performance optimizations
   compiler: {
     // Remove console.log in production (except error, warn, and log for debugging)
@@ -62,6 +67,7 @@ const nextConfig = {
   experimental: {
     // Enable faster runtime
     optimizePackageImports: ['lucide-react'],
+    agentUpgrade: false,
   },
 
   // Security headers for all routes.
@@ -102,9 +108,9 @@ const nextConfig = {
     ]
   },
 
-  // Webpack config to improve CSS hot reload stability
-  turbopack: { resolveAlias: { 'next-intl/config': requestConfig } },
-
+  // Webpack only (`next build --webpack`, `next dev --webpack`): Turbopack ignores the `?raw`
+  // rule below. With no `turbopack` key, a bare `next build` stops on this function instead of
+  // building a bundle whose boot screen throws.
   webpack: (config, { dev }) => {
     config.resolve.alias['next-intl/config'] = fileURLToPath(new URL(requestConfig, import.meta.url))
 
