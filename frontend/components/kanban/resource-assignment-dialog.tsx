@@ -263,9 +263,10 @@ export function ResourceAssignmentDialog({
   const isVehicleAssigned = (vehicleId: string) => assignedVehicleIds.includes(vehicleId)
   const isMaterialSelected = (materialId: string) => selectedMaterials.has(materialId)
 
-  // Toggle selection for crew (local state only, doesn't call API)
-  const addPersonToSelection = (person: Person) => {
-    crewTicks.set([person.id], true)
+  // Toggle selection for crew (local state only, doesn't call API). `confirmed`: the tick came
+  // through a confirm dialog and stays the operator's (`useTickChanges`).
+  const addPersonToSelection = (person: Person, { confirmed = false } = {}) => {
+    crewTicks.set([person.id], true, { confirmed })
     flashJustAssigned(person.id)
   }
 
@@ -281,7 +282,7 @@ export function ResourceAssignmentDialog({
     // Takes precedence over the special-function confirm — one question is enough.
     const bindings = personOccupancy.get(person.id)
     if (bindings?.length) {
-      askConflict('personnel', person.id, naming.inline(person), bindings, () => addPersonToSelection(person))
+      askConflict('personnel', person.id, naming.inline(person), bindings, () => addPersonToSelection(person, { confirmed: true }))
       return
     }
     // Bound elsewhere but not resolvable to a concrete incident/route: nothing
@@ -312,9 +313,9 @@ export function ResourceAssignmentDialog({
     }
   }
 
-  // Add a material to the local selection (free path or after the confirm).
-  const addMaterialToSelection = (materialId: string) => {
-    materialTicks.set([materialId], true)
+  // Add a material to the local selection (free path or, `confirmed`, after the confirm).
+  const addMaterialToSelection = (materialId: string, { confirmed = false } = {}) => {
+    materialTicks.set([materialId], true, { confirmed })
     flashJustAssigned(materialId)
   }
 
@@ -331,7 +332,7 @@ export function ResourceAssignmentDialog({
     if (occupiedElsewhereMaterialIds.has(material.id)) {
       const bindings = materialOccupancy.get(material.id)
       if (bindings?.length) {
-        askConflict('material', material.id, material.name, bindings, () => addMaterialToSelection(material.id))
+        askConflict('material', material.id, material.name, bindings, () => addMaterialToSelection(material.id, { confirmed: true }))
         return
       }
       setConfirmMaterial(material)
@@ -696,8 +697,8 @@ export function ResourceAssignmentDialog({
       confirmOccupiedPerson={confirmOccupiedPerson}
       setConfirmOccupiedPerson={setConfirmOccupiedPerson}
       personElsewhereLabel={personElsewhereLabel}
-      addPersonToSelection={addPersonToSelection}
-      addMaterialToSelection={addMaterialToSelection}
+      addPersonToSelection={(person) => addPersonToSelection(person, { confirmed: true })}
+      addMaterialToSelection={(materialId) => addMaterialToSelection(materialId, { confirmed: true })}
     />
     </>
   )

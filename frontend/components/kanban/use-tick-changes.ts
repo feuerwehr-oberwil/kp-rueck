@@ -11,9 +11,11 @@ import { useCallback, useMemo, useRef, useState } from "react"
  *
  * `selected` is what the tiles show. `set` records a tick and keeps it, also when the board
  * already shows it (a confirmed move stays the operator's, should the other desk reverse it).
- * Only a tick that undoes the operator's own change back to the board drops it, so the board
- * leads again. `set` compares with the board at the moment it runs, not at the render that
- * made the handler: a confirm dialog can resolve after the other desk changed it.
+ * Only a plain tick that undoes the operator's own change back to the board drops it, so the
+ * board leads again – never one `confirmed` in a dialog («Verschieben», a special function):
+ * that one is the operator's decision even if the other desk meanwhile made the board agree.
+ * `set` compares with the board at the moment it runs, not at the render that made the
+ * handler: a confirm dialog can resolve after the other desk changed it.
  * `reset` on every open.
  */
 export function useTickChanges(assigned: readonly string[]) {
@@ -32,12 +34,12 @@ export function useTickChanges(assigned: readonly string[]) {
     return ticks
   }, [assigned, changes])
 
-  const set = (ids: readonly string[], on: boolean) => {
+  const set = (ids: readonly string[], on: boolean, { confirmed = false } = {}) => {
     const board = latestBoard.current
     setChanges((prev) => {
       const next = new Map(prev)
       for (const id of ids) {
-        const undo = next.has(id) && next.get(id) !== on
+        const undo = !confirmed && next.has(id) && next.get(id) !== on
         if (undo && on === board.has(id)) next.delete(id)
         else next.set(id, on)
       }

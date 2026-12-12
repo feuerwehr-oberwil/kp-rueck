@@ -39,4 +39,20 @@ describe("useTickChanges", () => {
     expect(result.current.selected.has("anna")).toBe(true)
     expect(result.current.pending()).toEqual({ add: ["anna"], remove: [] })
   })
+
+  it("never takes a confirmed tick for an undo of the operator's own untick", () => {
+    // Sol review: untick the pump, the other desk moves it away, «Jetzt verschieben» is asked;
+    // before the confirm the other desk moves it back, after it releases it again.
+    const { result, rerender } = renderHook(({ assigned }) => useTickChanges(assigned), {
+      initialProps: { assigned: ["pump"] },
+    })
+    act(() => result.current.set(["pump"], false))
+    rerender({ assigned: [] })
+    const confirm = result.current.set
+    rerender({ assigned: ["pump"] })
+    act(() => confirm(["pump"], true, { confirmed: true }))
+    rerender({ assigned: [] })
+    expect(result.current.selected.has("pump")).toBe(true)
+    expect(result.current.pending()).toEqual({ add: ["pump"], remove: [] })
+  })
 })

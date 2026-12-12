@@ -216,6 +216,53 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
     operationsState.operations = []
   })
 
+  // Astra review (#487 round 3): a confirmed «Jetzt verschieben» is the operator's decision –
+  // not an undo of their own earlier untick, whatever the other desk does meanwhile.
+  it("keeps a confirmed move when the other desk moves the pump back and releases it", async () => {
+    operationsState.operations = []
+    operationsState.requestResourceConflict.mockClear()
+    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
+    const user = userEvent.setup()
+    const dialog = (assigned: string[]) => (
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="materials"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[]}
+        materials={[PUMP]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={assigned}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={vi.fn()}
+        onAssignMaterial={onAssignMaterial}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+      />
+    )
+    const { rerender } = renderWithIntl(dialog([PUMP.id]))
+    const pump = () => screen.getByRole("button", { name: /Tauchpumpe Gr\./ })
+    await user.click(pump()) // untick
+    // The other desk moves the pump to Einsatz 11; ticking it again asks «Jetzt verschieben».
+    operationsState.operations = [holder]
+    rerender(dialog([]))
+    await user.click(pump())
+    const [[conflict]] = operationsState.requestResourceConflict.mock.calls
+    // Before the confirm, the other desk moves it back here …
+    operationsState.operations = []
+    rerender(dialog([PUMP.id]))
+    await conflict.customResolve("move")
+    // … and after it releases it again.
+    rerender(dialog([]))
+
+    expect(pump()).toHaveAttribute("aria-pressed", "true")
+    await user.click(screen.getByRole("button", { name: /^Fertig/ }))
+    await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
+  })
+
   // Sol review E round 3, S3: while «Fertig» waits for the release the picker is frozen – no
   // tick, no close – and the save closes it once done.
   it("takes no edit and no close while «Fertig» waits for the release", async () => {
@@ -617,6 +664,10 @@ describe("another desk while the picker is open", () => {
     const h = handlers()
     const { rerender } = renderWithIntl(picker(h, { type: "materials", materials: adding ? [] : ["mat-1"] }))
     rerender(picker(h, { type: "materials", materials: adding ? ["mat-1"] : [] }))
+    // The tile and the count show the board as it is now, and nothing is pending.
+    expect(screen.getByRole("button", { name: /Tauchpumpe Gr\./ })).toHaveAttribute("aria-pressed", String(adding))
+    expect(screen.getByText(new RegExp(`^${adding ? 1 : 0} ausgewählt`))).toBeDefined()
+    expect(screen.queryByText("Änderungen")).toBeNull()
     await user.click(screen.getByRole("button", { name: /Fertig/ }))
     expect(h.addMaterial).not.toHaveBeenCalled()
     expect(h.removeMaterial).not.toHaveBeenCalled()
