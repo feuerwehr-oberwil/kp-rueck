@@ -118,6 +118,12 @@ will keep holding.
 
 ### Changed
 
+- **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
+  open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
+  setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks
+  «Welche Übung?»: the open Übungen to switch to, «Neue Übung starten» (desk only; the new Übung
+  opens the Übungs-Steuerung) and the way back to the board – instead of a red dead end.
+
 - **The board's questions take the next step instead of asking.** Moving a card into «Reko»
   without a Reko person opens the Reko picker (the Reko people, then everybody else checked in);
   into «Reko abgeschlossen» without a report opens the Reko form. «Ressourcen fehlen» lists the

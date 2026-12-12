@@ -828,6 +828,8 @@
       "dropHere": "Einsatz hier ablegen",
       "empty": "Noch keine Einsätze.",
       "noMatches": "Keine Treffer.",
+      "trainingEmpty": "In einer Übung spielt die Übungs-Steuerung die Einsätze ein. Sie erscheinen hier.",
+      "trainingEmptyOwn": "Einen Einsatz selbst erfassen: «Neuer Einsatz» unten links.",
       "collapsedHint": "{title} – {count} – zum Aufklappen klicken",
       "statusDistinctionHint": "Rückfahrt: Arbeiten am Schadenplatz beendet, Ressourcen noch auf der Rückfahrt. Abgeschlossen: Einsatz vollständig erledigt, Ressourcen freigegeben, offene Rückmeldungen geprüft.",
       "overdueTitle": "{count} überfällig: {titles}",
@@ -3900,8 +3902,18 @@
       "error": "Fehler"
     },
     "page": {
-      "loading": "Wird geladen …",
-      "notTraining": "Die Übungs-Steuerung ist nur für Übungsereignisse verfügbar. Das aktuelle Ereignis ist keine Übung."
+      "loading": "Wird geladen …"
+    },
+    "picker": {
+      "title": "Welche Übung?",
+      "intro": "«{name}» ist ein Einsatz – die Übungs-Steuerung läuft nur in einer Übung.",
+      "pickOrCreate": "Wähle eine offene Übung oder starte eine neue.",
+      "pickOnly": "Wähle eine offene Übung – eine neue wird am Desktop gestartet.",
+      "none": "Keine Übung offen.",
+      "opened": "eröffnet {at}",
+      "open": "Öffnen",
+      "create": "Neue Übung starten",
+      "back": "Zurück zum Board"
     },
     "controls": {
       "normal": "Normal",

@@ -32,9 +32,10 @@ const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   open_pendenzen: [],
 }))
 
+const nav = vi.hoisted(() => ({ query: '', push: vi.fn() }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: nav.push, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.query),
   // the page mounts useGlobalNavigation, which reads the path to know which
   // g-prefix key means «already here»
   usePathname: () => '/events',
@@ -284,6 +285,23 @@ describe('Ereignisse — Fehlschläge sind sichtbar', () => {
     // Offen bleiben heisst: der eingetippte Name ist nicht weg.
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(within(dialog).getByRole('textbox')).toHaveValue('Sturm West')
+  })
+
+  it('«Neue Übung starten» from /training: the dialog has «Übung» set, and the new Übung opens /training', async () => {
+    nav.query = 'action=create-training'
+    createEvent.mockResolvedValue(event({ id: 'evt-new', name: 'Übung Dez', training_flag: true }))
+    const user = userEvent.setup()
+    try {
+      renderWithIntl(<EventsPage />)
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByRole('button', { name: 'Übung' })).toHaveAttribute('aria-pressed', 'true')
+      await user.type(within(dialog).getByRole('textbox'), 'Übung Dez')
+      await user.click(within(dialog).getByRole('button', { name: 'Erstellen' }))
+      await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/training'))
+      expect(createEvent).toHaveBeenCalledWith('Übung Dez', true, false)
+    } finally {
+      nav.query = ''
+    }
   })
 
   it('zeigt «Löschen fehlgeschlagen» und lässt den Dialog offen', async () => {
