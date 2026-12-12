@@ -202,6 +202,42 @@ class TestRestliste:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_archive_refuses_a_check_that_changed(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_personnel,
+    ):
+        """kp-rueck-13: the dialog showed «nobody present»; a late check-in after that refuses
+        the archive until the dialog checks again."""
+        from app.models import EventAttendance
+
+        shown = (await editor_client.get(f"/api/events/{test_event.id}/restliste")).json()["revision"]
+        db_session.add(
+            EventAttendance(
+                event_id=test_event.id,
+                personnel_id=test_personnel.id,
+                checked_in=True,
+                checked_in_at=datetime.now(UTC),
+            )
+        )
+        await db_session.commit()
+
+        refused = await editor_client.post(f"/api/events/{test_event.id}/archive?revision={shown}")
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["code"] == "event_archive_check_changed"
+        await db_session.refresh(test_event)
+        assert test_event.archived_at is None
+
+        again = (await editor_client.get(f"/api/events/{test_event.id}/restliste")).json()["revision"]
+        assert again != shown
+        archived = await editor_client.post(f"/api/events/{test_event.id}/archive?revision={again}")
+        assert archived.status_code == 200, archived.text
+        assert archived.json()["archived_at"] is not None
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_the_three_counts_against_a_deliberate_mix(
         self,
         editor_client: AsyncClient,

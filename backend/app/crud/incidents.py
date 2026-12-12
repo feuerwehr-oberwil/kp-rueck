@@ -32,7 +32,7 @@ from ..utils.error_codes import DomainError, ErrorCode
 from . import events as events_crud
 from . import feld as feld_crud
 from .active_resources import active_deployments
-from .locking import lock_groups, lock_incident_with_group, lock_resources
+from .locking import lock_groups, lock_incident_numbering, lock_incident_with_group, lock_resources
 
 
 class StatusChangedError(Exception):
@@ -574,6 +574,11 @@ async def create_incident(
             )
         )
         group_position = (max_pos + 1) if max_pos is not None else 0
+
+    # The INSERT takes this lock anyway; taken before the check, an archive running at the same
+    # time (`events.archive_event` takes it too) is either committed and seen here, or waits.
+    await lock_incident_numbering(db, incident.event_id)
+    await events_crud.ensure_event_open(db, incident.event_id)
 
     incident_data = incident.model_dump()
     editor_source = incident_data.pop("source")

@@ -12,6 +12,7 @@ import { useEvent } from '@/lib/contexts/event-context'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useStandby } from '@/lib/contexts/standby-context'
 import { apiClient } from '@/lib/api-client'
+import { ApiError } from '@/lib/api/types/common'
 import type { ApiEventRestliste } from '@/lib/api/types/feld'
 import type { Event } from '@/lib/types/incidents'
 import { Button } from '@/components/ui/button'
@@ -47,7 +48,7 @@ import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
-import { OPEN_JOURNAL_PARAM } from '@/components/board/use-board-sheets'
+import { OPEN_JOURNAL_PARAM, OPEN_RAPPORTE_PARAM } from '@/components/board/use-board-sheets'
 
 /**
  * The two open-work counts as quiet amber chips on a list row. The full
@@ -328,27 +329,28 @@ export default function EventsPage() {
   // ConfirmDialog onConfirm: it shows the busy state and closes on success; a rethrow
   // keeps the question open after the toast.
   // The check is from when the dialog opened, and an archived Ereignis rings for no Pendenz
-  // (notification_watch skips it). So a check that found nothing open is read again here: what
-  // another desk opened meanwhile is shown, and the next press is «Trotzdem archivieren». A
-  // failed second read does not block – the first one was whole.
+  // (notification_watch skips it). So the archive sends the check's `revision` and the server
+  // compares it again (Astra hunt 2026-12-12, kp-rueck-13): changed since – a new card, a late
+  // check-in – it archives nothing, the dialog shows the new check and the next press decides on
+  // that. A failed reload does not block: the dialog then says the check failed.
   const handleArchive = async () => {
     if (!targetEvent) return
-    if (archiveRestliste !== null && archiveOpenWork === 0) {
-      const now = await apiClient.getEventRestliste(targetEvent.id).catch(() => null)
-      if (isWholeRestliste(now) && now.open_incidents.length + now.open_pendenzen.length > 0) {
-        setArchiveCheck({ state: 'done', eventId: targetEvent.id, restliste: now })
-        toast.warning(t('archiveDialog.openedMeanwhile'))
-        throw new Error('opened meanwhile')
-      }
-    }
+    const eventId = targetEvent.id
     try {
-      await archiveEvent(targetEvent.id, {
+      await archiveEvent(eventId, {
         // Unknown attendance (failed check): the checkbox is the whole answer.
         checkoutAttendees:
           archiveCheckout && (archiveCheckState === 'failed' || (archiveRestliste?.attendees_present ?? 0) > 0),
+        revision: archiveRestliste?.revision || undefined,
       })
       setTargetEvent(null)
     } catch (error) {
+      if (ApiError.isConflictError(error) && error.code === 'event_archive_check_changed') {
+        const now = await apiClient.getEventRestliste(eventId).catch(() => null)
+        setArchiveCheck(isWholeRestliste(now) ? { state: 'done', eventId, restliste: now } : { state: 'failed', eventId })
+        toast.warning(t('archiveDialog.changedSinceCheck'))
+        throw error
+      }
       console.error('Failed to archive event:', error)
       toast.error(t('page.archiveFailed'), {
         description: error instanceof Error ? error.message : undefined,
@@ -849,6 +851,7 @@ export default function EventsPage() {
             archiveRestliste.open_pickups.length > 0 ||
             archiveRestliste.material_on_site.length > 0 ||
             archiveRestliste.open_pendenzen.length > 0 ||
+            archiveRestliste.missing_rapport.some((i) => i.status === 'complete') ||
             archiveRestliste.attendees_present > 0)
             ? t('archiveDialog.confirmAnyway')
             : t('archiveDialog.confirm')
@@ -886,6 +889,10 @@ export default function EventsPage() {
             const attendees = archiveRestliste.attendees_present
             // An archived Ereignis never rings for a due Pendenz (Fable hunt 11.12.2026, kp-rueck-2).
             const openPendenzen = archiveRestliste.open_pendenzen
+            // Rapporte of closed cards only – the board's backlog rule (`isOpenRapport`): a running
+            // Schadenplatz owes none yet (Astra hunt 2026-12-12, kp-rueck-14).
+            const openRapporte = archiveRestliste.missing_rapport.filter((i) => i.status === 'complete')
+            const rapportDrafts = openRapporte.filter((i) => i.rapport_state === 'draft').length
             const summarize = (names: string[]) =>
               names.slice(0, 3).join(', ') +
               (names.length > 3 ? ` ${t('archiveDialog.moreItems', { count: names.length - 3 })}` : '')
@@ -932,6 +939,24 @@ export default function EventsPage() {
                     setSelectedEvent(targetEvent)
                     setShowArchiveDialog(false)
                     router.push(`/?${OPEN_JOURNAL_PARAM}=1`)
+                  },
+                },
+              })
+            }
+            if (openRapporte.length > 0) {
+              rows.push({
+                key: 'rapporte',
+                label:
+                  t('archiveDialog.openRapporte', { count: openRapporte.length }) +
+                  (rapportDrafts > 0 ? ` · ${t('archiveDialog.rapportDrafts', { count: rapportDrafts })}` : ''),
+                detail: summarize(openRapporte.map((i) => restlisteRef(i, i.title))),
+                action: {
+                  label: t('archiveDialog.checkRapporte'),
+                  onClick: () => {
+                    if (!targetEvent) return
+                    setSelectedEvent(targetEvent)
+                    setShowArchiveDialog(false)
+                    router.push(`/?${OPEN_RAPPORTE_PARAM}=1`)
                   },
                 },
               })

@@ -654,3 +654,25 @@ async def test_event_response_structure(editor_client: AsyncClient, test_event: 
     ]
     for field in expected_fields:
         assert field in data, f"Missing field: {field}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_archived_event_takes_no_new_einsatz_or_auftrag(editor_client: AsyncClient, archived_event: Event):
+    """A desk that still shows the archived board cannot add to it (Astra hunt 2026-12-12, kp-rueck-12)."""
+    einsatz = await editor_client.post(
+        "/api/incidents/",
+        json={
+            "event_id": str(archived_event.id),
+            "title": "Nachzügler",
+            "type": "brandbekaempfung",
+            "priority": "medium",
+        },
+    )
+    auftrag = await editor_client.post(
+        "/api/incident-groups/", json={"event_id": str(archived_event.id), "name": "Route West"}
+    )
+
+    for refused in (einsatz, auftrag):
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["code"] == "event_archived_no_new"

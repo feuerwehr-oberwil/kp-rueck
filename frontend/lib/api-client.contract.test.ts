@@ -147,6 +147,7 @@ const rows: Row[] = [
   ['getEvents', () => apiClient.getEvents(), 'GET', '/api/events/'],
   ['getEvents(archived)', () => apiClient.getEvents(true), 'GET', '/api/events/?include_archived=true'],
   ['archiveEvent', () => apiClient.archiveEvent('e1', { checkoutAttendees: true }), 'POST', '/api/events/e1/archive?checkout_attendees=true'],
+  ['archiveEvent', () => apiClient.archiveEvent('e1', { checkoutAttendees: true, revision: 'r1' }), 'POST', '/api/events/e1/archive?checkout_attendees=true&revision=r1'],
   ['unassignSpecialFunction', () => apiClient.unassignSpecialFunction('e1', { personnel_id: 'p1', function_type: 'driver' }), 'DELETE', '/api/events/e1/special-functions/', { personnel_id: 'p1', function_type: 'driver' }],
   // Incidents
   ['getBoardIncidents', () => apiClient.getBoardIncidents('e 1'), 'GET', '/api/incidents/board?event_id=e%201'],

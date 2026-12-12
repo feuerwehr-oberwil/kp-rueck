@@ -3002,6 +3002,24 @@
             "description": "Also check out everyone still present; Abmeldezeit = archived_at (Ereignisende)."
           },
           {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The Restliste `revision` the archive dialog showed. Changed since: 409 `event_archive_check_changed`, nothing archived.",
+              "title": "Revision"
+            },
+            "description": "The Restliste `revision` the archive dialog showed. Changed since: 409 `event_archive_check_changed`, nothing archived."
+          },
+          {
             "name": "access_token",
             "in": "cookie",
             "required": false,
@@ -22097,6 +22115,11 @@
             "type": "array",
             "title": "Open Pendenzen",
             "default": []
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision",
+            "default": ""
           }
         },
         "type": "object",

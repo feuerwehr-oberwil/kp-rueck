@@ -13,6 +13,7 @@ from ..models import Event, Incident, PrintJob, User
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
 from . import auftrag_templates as auftrag_templates_crud
+from .locking import lock_incident_numbering
 
 
 async def get_events(
@@ -50,6 +51,18 @@ async def get_event_by_id(db: AsyncSession, event_id: uuid.UUID) -> Event | None
     query = select(Event).where(Event.id == event_id)
     result = await db.execute(query)
     return result.scalar_one_or_none()
+
+
+async def ensure_event_open(db: AsyncSession, event_id: uuid.UUID) -> None:
+    """Refuse a new Einsatz or Auftrag on an archived Ereignis (Astra hunt 2026-12-12,
+    kp-rueck-12): another desk can still show the board it had open. Editing what is there
+    stays allowed – a correction after the archive is deliberate. A missing Ereignis is the
+    caller's 404."""
+    archived_at = await db.scalar(select(Event.archived_at).where(Event.id == event_id))
+    if archived_at is not None:
+        raise DomainError(
+            ErrorCode.EVENT_ARCHIVED_NO_NEW, "Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu."
+        )
 
 
 async def create_event(
@@ -113,7 +126,7 @@ async def update_event(db: AsyncSession, event_id: uuid.UUID, event_data: schema
     return event
 
 
-async def archive_event(db: AsyncSession, event_id: uuid.UUID) -> Event | None:
+async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str | None = None) -> Event | None:
     """
     Archive an event (soft delete). Idempotent — archiving twice does not move the timestamp.
 
@@ -130,6 +143,10 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID) -> Event | None:
     Args:
         db: Database session
         event_id: Event ID to archive
+        revision: The Restliste ``revision`` the archive dialog showed. Compared again after
+            the lock: anything that changed since (a new card, a late check-in) refuses the
+            archive with ``event_archive_check_changed`` and the dialog checks again. None
+            (older clients, scripts) archives without the comparison.
 
     Returns:
         Archived event (with its original timestamp if it was already archived), or None if
@@ -142,6 +159,17 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID) -> Event | None:
     if event.archived_at is not None:
         return event
 
+    # The lock every card INSERT takes: a card created at the same moment is either committed
+    # before the archive, or sees it (`ensure_event_open`).
+    await lock_incident_numbering(db, event_id)
+    if revision is not None:
+        from . import feld as feld_crud
+
+        current = await feld_crud.event_restliste(db, event_id)
+        if current["revision"] != revision:
+            raise DomainError(
+                ErrorCode.EVENT_ARCHIVE_CHECK_CHANGED, "Seit der Prüfung hat sich etwas geändert – bitte erneut prüfen."
+            )
     now = datetime.now(UTC)
     await db.execute(
         update(Event).where(Event.id == event_id, Event.archived_at.is_(None)).values(archived_at=now, updated_at=now)

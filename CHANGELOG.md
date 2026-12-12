@@ -209,6 +209,16 @@ will keep holding.
 
 ### Fixed
 
+- **Archiving an Ereignis decides on what is there now.**
+  - An archived Ereignis takes no new Einsatz or Auftrag: a desk that still shows the board gets
+    «Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.» (409 `event_archived_no_new`).
+    Corrections to what is there stay allowed.
+  - The archive dialog sends the check it showed (Restliste `revision`, new). Changed since – a
+    new card, a late check-in, an open Pendenz – nothing is archived: the dialog shows the new
+    check, «Seit der Prüfung geändert – bitte erneut prüfen.» (409 `event_archive_check_changed`).
+  - The dialog names open Rapporte of closed cards, «2 Rapporte offen · 1 Entwurf», with
+    «Rapporte prüfen» to the board's Rapporte.
+
 - **Storm night: what one operator sees, the next one sees too.**
   - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under
     every filter until somebody sorts it; the pill says «Nord · +1 ohne Abschnitt».

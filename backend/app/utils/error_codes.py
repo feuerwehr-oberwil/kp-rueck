@@ -104,6 +104,10 @@ class ErrorCode(StrEnum):
     RESOURCE_ARCHIVED = "resource_archived"
     RESOURCE_OUT_OF_SERVICE = "resource_out_of_service"
     EVENT_ARCHIVED = "event_archived"
+    # A new Einsatz or Auftrag on an archived Ereignis (409; a desk that missed the archive).
+    EVENT_ARCHIVED_NO_NEW = "event_archived_no_new"
+    # The archive check the dialog showed is out of date (409): the dialog checks again.
+    EVENT_ARCHIVE_CHECK_CHANGED = "event_archive_check_changed"
     PERSON_GUEST_ELSEWHERE = "person_guest_elsewhere"
     INCIDENT_CLOSED = "incident_closed"
     AUFTRAG_CLOSED = "auftrag_closed"

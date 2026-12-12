@@ -16,6 +16,7 @@ import { toast } from 'sonner'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { Event } from '@/lib/types/incidents'
 import type { ApiEventRestliste } from '@/lib/api/types/feld'
+import { ApiError } from '@/lib/api/types/common'
 
 const archiveEvent = vi.hoisted(() => vi.fn())
 const deleteEvent = vi.hoisted(() => vi.fn())
@@ -30,6 +31,7 @@ const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   attendees_present: 0,
   incident_total: 0,
   open_pendenzen: [],
+  revision: 'r-0',
 }))
 
 vi.mock('next/navigation', () => ({
@@ -65,7 +67,7 @@ vi.mock('@/lib/api-client', () => ({
   },
 }))
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
 
 // Chrome around the cards — this test is about the two confirmation dialogs.
 vi.mock('@/components/protected-route', () => ({
@@ -216,7 +218,7 @@ describe('Ereignisse — Archivieren/Löschen bestätigen', () => {
 
     await waitFor(() => expect(archiveEvent).toHaveBeenCalledTimes(1))
     // No open attendance in the mocked Restliste, so the sweep stays off.
-    expect(archiveEvent).toHaveBeenCalledWith('evt-active', { checkoutAttendees: false })
+    expect(archiveEvent).toHaveBeenCalledWith('evt-active', { checkoutAttendees: false, revision: 'r-0' })
   })
 
   it('sperrt beide Wege aus dem Löschdialog, solange der Request läuft', async () => {
@@ -373,11 +375,15 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     expect(archiveEvent).not.toHaveBeenCalled()
   })
 
-  // Sol review: the check is from when the dialog opened – another desk may add a Pendenz.
-  it('reads the Restliste again on «Archivieren»: what was opened meanwhile is shown first', async () => {
+  // Astra hunt 2026-12-12 (kp-rueck-13): the check is from when the dialog opened – another desk
+  // may add work. The server compares the check's revision; a changed one archives nothing.
+  it('sends the revision it showed; a changed check is shown again before anything is archived', async () => {
     let deskBAdded = false
     vi.mocked(apiClient.getEventRestliste).mockImplementation(async () =>
-      deskBAdded ? { ...EMPTY_RESTLISTE, open_pendenzen: [PENDENZ] } : EMPTY_RESTLISTE,
+      deskBAdded ? { ...EMPTY_RESTLISTE, open_pendenzen: [PENDENZ], revision: 'r-1' } : EMPTY_RESTLISTE,
+    )
+    archiveEvent.mockRejectedValueOnce(
+      new ApiError('Seit der Prüfung geändert', 409, true, 'event_archive_check_changed'),
     )
     archiveEvent.mockResolvedValue(undefined)
     const { user, dialog } = await openDialog('Archivieren')
@@ -386,10 +392,38 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     deskBAdded = true
     await user.click(within(dialog).getByRole('button', { name: 'Archivieren' }))
     expect(await within(dialog).findByText('1 Pendenz offen')).toBeInTheDocument()
-    expect(archiveEvent).not.toHaveBeenCalled()
+    expect(archiveEvent).toHaveBeenLastCalledWith('evt-active', { checkoutAttendees: false, revision: 'r-0' })
+    expect(toast.warning).toHaveBeenCalledWith('Seit der Prüfung geändert – bitte erneut prüfen.')
+    expect(toast.error).not.toHaveBeenCalled()
 
     await user.click(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' }))
-    await waitFor(() => expect(archiveEvent).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(archiveEvent).toHaveBeenCalledTimes(2))
+    expect(archiveEvent).toHaveBeenLastCalledWith('evt-active', { checkoutAttendees: false, revision: 'r-1' })
+  })
+
+  // Astra hunt 2026-12-12 (kp-rueck-14): a draft rapport is easy to forget at the last step.
+  it('names the open Rapporte of closed cards, with the drafts and the way to them', async () => {
+    const card = (id: string, number: number, status: string, rapport_state: 'none' | 'draft') => ({
+      incident_id: id,
+      title: `Karte ${number}`,
+      number,
+      location_address: null,
+      location_display: `Weg ${number}`,
+      status,
+      rapport_state,
+      pickup_note: null,
+      since: null,
+    })
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({
+      ...EMPTY_RESTLISTE,
+      missing_rapport: [card('i-1', 1, 'complete', 'draft'), card('i-2', 2, 'complete', 'none'), card('i-3', 3, 'reko', 'none')],
+    })
+    const { dialog } = await openDialog('Archivieren')
+
+    expect(await within(dialog).findByText('2 Rapporte offen · 1 Entwurf')).toBeInTheDocument()
+    expect(within(dialog).getByText('1 · Weg 1, 2 · Weg 2')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Rapporte prüfen' })).toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' })).toBeEnabled())
   })
 
   // Sol review: Railway rolls the frontend out before or after the backend.

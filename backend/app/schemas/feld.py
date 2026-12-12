@@ -973,6 +973,9 @@ class EventRestliste(BaseModel):
     # Also for the archive dialog: Pendenzen nobody has ticked off – an archived Ereignis
     # never rings for them (Fable hunt 11.12.2026, kp-rueck-2).
     open_pendenzen: list[JournalEntryOut] = []
+    # A fingerprint of the facts above (not of titles or texts). The archive sends back the one
+    # it was shown; a different one now means «Seit der Prüfung geändert» (kp-rueck-13).
+    revision: str = ""
 
 
 class RapportPhotosResponse(BaseModel):

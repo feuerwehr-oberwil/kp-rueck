@@ -188,6 +188,11 @@ async def archive_event(
         False,
         description="Also check out everyone still present; Abmeldezeit = archived_at (Ereignisende).",
     ),
+    revision: str | None = Query(
+        None,
+        description="The Restliste `revision` the archive dialog showed. Changed since: 409 "
+        "`event_archive_check_changed`, nothing archived.",
+    ),
 ) -> schemas.EventResponse:
     """Archive an event (soft delete, editor only).
 
@@ -196,7 +201,7 @@ async def archive_event(
     «angemeldet» counts them as present forever. Idempotent like the archive
     itself — a re-archive finds nobody left to check out.
     """
-    event = await crud.archive_event(db, event_id)
+    event = await crud.archive_event(db, event_id, revision=revision)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
 

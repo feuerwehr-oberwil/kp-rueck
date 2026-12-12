@@ -8028,6 +8028,11 @@ export interface components {
              * @default []
              */
             open_pendenzen?: components["schemas"]["JournalEntryOut"][];
+            /**
+             * Revision
+             * @default
+             */
+            revision?: string;
         };
         /**
          * EventSpecialFunctionCreate
@@ -16113,6 +16118,8 @@ export interface operations {
             query?: {
                 /** @description Also check out everyone still present; Abmeldezeit = archived_at (Ereignisende). */
                 checkout_attendees?: boolean;
+                /** @description The Restliste `revision` the archive dialog showed. Changed since: 409 `event_archive_check_changed`, nothing archived. */
+                revision?: string | null;
             };
             header?: never;
             path: {
