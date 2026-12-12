@@ -44,11 +44,6 @@ const nextConfig = {
   // Build errors still show in the overlay.
   devIndicators: false,
 
-  // Disable ESLint during build (we run it separately in CI)
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-
   // Performance optimizations
   compiler: {
     // Remove console.log in production (except error, warn, and log for debugging)

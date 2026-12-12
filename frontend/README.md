@@ -4,7 +4,7 @@ Next.js frontend for the KP Rück firefighting operations dashboard.
 
 ## Stack
 
-- **Next.js 15** - React framework with App Router
+- **Next.js 16** - React framework with App Router
 - **React 19** - UI library
 - **TypeScript** - Type safety
 - **Tailwind CSS 4** + **shadcn/ui** - Styling and UI components

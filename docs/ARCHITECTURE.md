@@ -6,7 +6,7 @@ This document describes the components that make up KP Rück, how they communica
 
 ## At a glance
 
-- **Frontend**: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS 4, pnpm.
+- **Frontend**: Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS 4, pnpm.
 - **Backend**: FastAPI (async) + SQLAlchemy 2.0 async ORM + PostgreSQL 16, uv. `schemas/`,
   `crud/` and `api/` are packages, one module per area.
 - **Map**: MapLibre GL; vector tiles from a self-hosted TileServer GL offline, raster OSM online.
@@ -31,7 +31,7 @@ graph TB
         public["Public Pages<br/><small>Check-In / Viewer / Feld / Alarm / Reko</small>"]
     end
 
-    subgraph frontend["Frontend – Next.js 15"]
+    subgraph frontend["Frontend – Next.js 16"]
         app["App Router<br/><small>React 19 + TypeScript</small>"]
         contexts["Context Providers<br/><small>Operations, Personnel, Materials,<br/>Groups, Notifications, Auth, Events</small>"]
         ws_client["Socket.IO Client<br/><small>Real-time sync</small>"]
@@ -99,7 +99,7 @@ graph TB
 
 ## Component Details
 
-### Frontend (Next.js 15)
+### Frontend (Next.js 16)
 
 | Component | Responsibility |
 |-----------|---------------|
@@ -654,7 +654,7 @@ count apart, and the other system follows at the next sync (`standby_sync.LINK_G
 | **Real-time sync** | Socket.IO + polling fallback | WebSocket for speed, polling for reliability in unstable field networks |
 | **Database** | PostgreSQL | Robust, widely supported, async driver available (asyncpg) |
 | **ORM** | SQLAlchemy 2.0 async | Type-safe, eager loading, migration support via Alembic |
-| **Frontend framework** | Next.js 15 App Router | React 19, great DX – used as an all-client app: every page is `'use client'`, because the board is a live surface |
+| **Frontend framework** | Next.js 16 App Router | React 19, great DX – used as an all-client app: every page is `'use client'`, because the board is a live surface |
 | **State management** | React Context | Sufficient for this scale, no external state library needed |
 | **UI components** | shadcn/ui + Tailwind CSS 4 | Composable, accessible, easy to customize |
 | **Map tiles** | MapLibre GL + self-hosted TileServer GL | Offline-capable (vector tiles), free OSM data, no vendor lock-in |
