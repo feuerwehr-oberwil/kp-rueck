@@ -25,4 +25,18 @@ describe("useTickChanges", () => {
     expect(result.current.selected.has("anna")).toBe(false)
     expect(result.current.pending()).toEqual({ add: [], remove: [] })
   })
+
+  it("keeps a confirmed tick the board already shows, should the other desk reverse it", () => {
+    // «Jetzt verschieben» is open; meanwhile another desk assigns Anna here, then releases her.
+    const { result, rerender } = renderHook(({ assigned }) => useTickChanges(assigned), {
+      initialProps: { assigned: [] as string[] },
+    })
+    const confirm = result.current.set
+    rerender({ assigned: ["anna"] })
+    act(() => confirm(["anna"], true))
+    expect(result.current.pending()).toEqual({ add: [], remove: [] })
+    rerender({ assigned: [] })
+    expect(result.current.selected.has("anna")).toBe(true)
+    expect(result.current.pending()).toEqual({ add: ["anna"], remove: [] })
+  })
 })
