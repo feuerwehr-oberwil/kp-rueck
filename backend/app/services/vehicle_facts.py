@@ -19,6 +19,7 @@ tick. The caller commits.
 """
 
 import uuid
+from collections.abc import Collection
 from typing import Literal
 
 from sqlalchemy import ColumnElement, String, cast, select
@@ -46,6 +47,20 @@ def broke_down_in_exercise() -> ColumnElement[bool]:
         .where(AuditLog.changes_json["assignment_id"].astext == cast(IncidentAssignment.id, String))
         .exists()
     )
+
+
+async def exercise_breakdowns(db: AsyncSession, incident_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """The assignment ids on these incidents whose vehicle broke down in the Übung – the
+    same fact as `broke_down_in_exercise`, read once for a whole Regie state."""
+    if not incident_ids:
+        return set()
+    result = await db.execute(
+        select(AuditLog.changes_json["assignment_id"].astext)
+        .where(AuditLog.resource_type == "incident")
+        .where(AuditLog.resource_id.in_(incident_ids))
+        .where(AuditLog.action_type == "vehicle_down")
+    )
+    return {uuid.UUID(value) for value in result.scalars() if value}
 
 
 async def record_vehicle_fact(
