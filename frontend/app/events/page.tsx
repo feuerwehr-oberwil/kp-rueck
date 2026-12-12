@@ -723,7 +723,7 @@ export default function EventsPage() {
               </div>
             )}
             {/* The list asks for the server's maximum; older Ereignisse beyond it are not lost,
-                only not listed – say so instead of hiding them (Sol review, kp-rueck-22). */}
+                only not listed – say so instead of hiding them. */}
             {eventsTotal > events.length && (
               <p data-testid="events-capped" className="mt-4 text-center text-sm text-muted-foreground">
                 {t('page.cappedHint', { shown: events.length, total: eventsTotal })}

@@ -23,9 +23,8 @@ import type {
 const EVENTS_LIMIT = 500
 
 export class EventsApi {
-  /** The `EVENTS_LIMIT` most recently active Ereignisse, in one request. The server's default
-   *  page is 100, and the Ereignis list and its search used to stop there without a word (Astra
-   *  hunt 2026-12-12, kp-rueck-22). `total` counts all of them: the list says when it shows fewer. */
+  /** The `EVENTS_LIMIT` most recently active Ereignisse, in one request (the server's default
+   *  page is 100). `total` counts all of them: the list says when it shows fewer. */
   async getEvents(includeArchived: boolean = false): Promise<ApiEventListResponse> {
     const params = new URLSearchParams({ limit: String(EVENTS_LIMIT) })
     if (includeArchived) {

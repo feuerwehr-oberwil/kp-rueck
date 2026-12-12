@@ -78,7 +78,7 @@ function viewerRekoSummary(summary: ApiViewerRekoSummary): RekoSummary {
 function viewerIncidentToOperation(a: ApiViewerIncident, reko?: ApiViewerRekoSummary): Operation {
   return {
     id: a.id,
-    // The search finds «#14» on a share link too (Sol review, kp-rueck-15).
+    // The search finds «#14» on a share link too.
     number: a.number ?? null,
     location: a.location_address || a.title,
     locationDisplay: a.location_display ?? undefined,

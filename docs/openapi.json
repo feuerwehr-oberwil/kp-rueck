@@ -2596,7 +2596,7 @@
           "events"
         ],
         "summary": "List Events",
-        "description": "List all events (excluding archived by default), the most recently active first.\n\n``total`` counts every event the filter matches, not only this page: the Ereignis list\nasks for the 500 most recent in one request and says when there are more (Astra hunt\n2026-12-12, kp-rueck-22 – it used to stop at the 100 most recent, without a word).\n\nArgs:\n    include_archived: Include archived events in results\n    skip: Pagination offset\n    limit: Max number of results (max 500)",
+        "description": "List all events (excluding archived by default), the most recently active first.\n\n``total`` counts every event the filter matches, not only this page: the Ereignis list\nasks for the 500 most recent in one request and says when there are more.\n\nArgs:\n    include_archived: Include archived events in results\n    skip: Pagination offset\n    limit: Max number of results (max 500)",
         "operationId": "list_events_api_events__get",
         "parameters": [
           {

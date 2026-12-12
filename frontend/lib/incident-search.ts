@@ -24,7 +24,7 @@ export function routeSearchIndex(
       const resources = owned ? [...owned.vehicles, ...owned.personnel, ...owned.materials].map((r) => r.name) : []
       const route: RouteSearch = { name: group.name, resources }
       // Under each stop's id too: a stop just added is in `stopIds` before its card has the
-      // `groupId` (Sol review) – the card shows the route's vehicles already.
+      // `groupId` – the card shows the route's vehicles already.
       return [group.id, ...(group.stopIds ?? [])].map((id) => [id, route] as const)
     }),
   )
@@ -107,7 +107,7 @@ function matchesCodedField(code: string, labels: Readonly<Record<string, string>
  * `route` is the Auftrag this stop belongs to (`routeSearchIndex`). The operation
  * itself only carries a `groupId`, so the caller resolves it — pass nothing and
  * the incident is simply not searchable by its route. A stop rides on the route's
- * vehicles and crew, so «TLF» finds it too (Astra hunt 2026-12-12, kp-rueck-15).
+ * vehicles and crew, so «TLF» finds it too.
  *
  * Priority and status match their displayed label (see `SearchLabels`); the
  * English code still matches, but only as the whole word.

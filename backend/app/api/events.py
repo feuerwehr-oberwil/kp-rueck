@@ -42,8 +42,7 @@ async def list_events(
     List all events (excluding archived by default), the most recently active first.
 
     ``total`` counts every event the filter matches, not only this page: the Ereignis list
-    asks for the 500 most recent in one request and says when there are more (Astra hunt
-    2026-12-12, kp-rueck-22 – it used to stop at the 100 most recent, without a word).
+    asks for the 500 most recent in one request and says when there are more.
 
     Args:
         include_archived: Include archived events in results
