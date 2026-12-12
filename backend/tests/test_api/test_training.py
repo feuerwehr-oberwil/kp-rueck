@@ -635,30 +635,41 @@ async def test_simulate_vehicle_breakdown(
     training_event: Event,
     active_incident: Incident,
     test_event: Event,
+    monkeypatch: pytest.MonkeyPatch,
 ):
     """Breakdown is the Übung's alone: the shared vehicle row stays ready for real alarms."""
     from sqlalchemy import select
 
+    from app.api import training_simulate
     from app.crud.assignments import ensure_assignable
     from app.models import AuditLog, IncidentAssignment, Notification, Vehicle
+    from app.services.training_steps import assigned_vehicles
 
-    vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
-    db_session.add(vehicle)
+    pushed: list[dict] = []
+
+    async def push(data: dict, action: str) -> None:
+        pushed.append(data)
+
+    monkeypatch.setattr(training_simulate, "broadcast_notification_update", push)
+    # Always the first candidate: a repeat that ignored the fact would pick the same vehicle again.
+    monkeypatch.setattr(training_simulate.random, "choice", lambda seq: seq[0])
+    tlf = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
+    pio = Vehicle(id=uuid4(), name="Pio 1", type="Pio", status="available", display_order=2)
+    db_session.add_all([tlf, pio])
     await db_session.flush()
-    db_session.add(
-        IncidentAssignment(
-            id=uuid4(),
-            incident_id=active_incident.id,
-            resource_type="vehicle",
-            resource_id=vehicle.id,
+    for vehicle in (tlf, pio):
+        db_session.add(
+            IncidentAssignment(
+                id=uuid4(), incident_id=active_incident.id, resource_type="vehicle", resource_id=vehicle.id
+            )
         )
-    )
     await db_session.commit()
 
     url = f"/api/training/events/{training_event.id}/simulate/vehicle-breakdown/{active_incident.id}"
     response = await editor_client.post(url)
     assert response.status_code == 200
-    assert response.json()["vehicle_name"] == "TLF 1"
+    down = response.json()["vehicle_name"]
+    vehicle, other = (tlf, pio) if down == "TLF 1" else (pio, tlf)
 
     # A drill that marked the real TLF defect kept it out of every real Ereignis until
     # someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1).
@@ -670,24 +681,33 @@ async def test_simulate_vehicle_breakdown(
     notification = (
         await db_session.execute(select(Notification).where(Notification.incident_id == active_incident.id))
     ).scalar_one()
-    assert notification.message == "Übung · TLF 1 fällt aus: Wassereinbruch Keller – Ersatz disponieren"
+    assert notification.message == f"Übung · {down} fällt aus: Wassereinbruch Keller – Ersatz disponieren"
+    assert pushed == [
+        {"id": str(notification.id), "type": "training_emergency", "incident_id": str(active_incident.id)}
+    ]
     fact = (await db_session.execute(select(AuditLog).where(AuditLog.action_type == "vehicle_down"))).scalar_one()
     assert fact.resource_id == active_incident.id
 
-    # Assignment deliberately stays — cleaning up is the trainee's job.
-    assignment = (
+    # Assignment deliberately stays — cleaning up is the trainee's job – but it no longer drives.
+    assignments = (
         (
             await db_session.execute(
                 select(IncidentAssignment).where(IncidentAssignment.incident_id == active_incident.id)
             )
         )
         .scalars()
-        .first()
+        .all()
     )
-    assert assignment.unassigned_at is None
+    assert all(a.unassigned_at is None for a in assignments)
+    assert [v.id for v in await assigned_vehicles(db_session, active_incident.id)] == [other.id]
 
-    # The fact marks it down in this Übung: a second inject does not break it down twice.
-    assert (await editor_client.post(url)).status_code == 409
+    # The fact marks it down in this Übung: the next inject takes the other vehicle, then none.
+    response = await editor_client.post(url)
+    assert response.status_code == 200
+    assert response.json()["vehicle_name"] == other.name
+    response = await editor_client.post(url)
+    assert response.status_code == 409
+    assert response.json()["code"] == "training_no_vehicle_to_break"
 
 
 @pytest.mark.asyncio

@@ -747,6 +747,7 @@
       "alarm_not_found": "Alarme Divera introuvable",
       "alarm_already_attached": "L’alarme est déjà attribuée à cet événement",
       "alarm_training_only": "Une alarme d’exercice ne peut être rattachée qu’à un exercice",
+      "training_no_vehicle_to_break": "Aucun véhicule de cette intervention ne peut encore tomber en panne dans l’exercice",
       "alarm_detach_changed": "L’intervention a été modifiée entre-temps – l’alarme reste rattachée.",
       "divera_not_configured": "Clé d’accès Divera non configurée (DIVERA_ACCESS_KEY)",
       "personnel_sync_demo": "La synchronisation du personnel est désactivée en mode démo",

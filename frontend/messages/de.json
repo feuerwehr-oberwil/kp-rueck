@@ -3862,6 +3862,7 @@
       "alarm_not_found": "Divera-Alarm nicht gefunden",
       "alarm_already_attached": "Alarm ist diesem Ereignis bereits zugeordnet",
       "alarm_training_only": "Übungs-Alarm kann nur an eine Übung angehängt werden",
+      "training_no_vehicle_to_break": "Kein Fahrzeug dieses Einsatzes kann in der Übung noch ausfallen",
       "alarm_detach_changed": "Der Einsatz wurde inzwischen bearbeitet – der Alarm bleibt angehängt.",
       "divera_not_configured": "Divera-Zugangsschlüssel nicht konfiguriert (DIVERA_ACCESS_KEY)",
       "personnel_sync_demo": "Personalabgleich ist im Demo-Modus deaktiviert",

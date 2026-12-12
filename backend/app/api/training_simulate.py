@@ -13,7 +13,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
-from sqlalchemy import String, cast, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import CurrentEditor
@@ -23,7 +23,6 @@ from ..crud import personnel_checkin as checkin_crud
 from ..crud.locking import lock_incidents_with_groups
 from ..database import after_commit, async_session_maker, get_db
 from ..models import (
-    AuditLog,
     Event,
     EventAttendance,
     Incident,
@@ -61,10 +60,12 @@ from ..services.training_simulation_data import (
     generate_field_message,
     generate_reinforcement_request,
 )
-from ..services.vehicle_facts import record_vehicle_fact
+from ..services.vehicle_facts import broke_down_in_exercise, record_vehicle_fact
+from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
     broadcast_incident_update,
+    broadcast_notification_update,
     broadcast_personnel_update,
 )
 
@@ -648,6 +649,15 @@ async def simulate_pickup(
     return SimulateInjectResponse(message=f"Abholung erledigt: {where}{actor.suffix}")
 
 
+def _no_vehicle_to_break() -> CodedHTTPException:
+    """Every assigned, ready vehicle already broke down in this Übung (or two trainers raced)."""
+    return CodedHTTPException(
+        status.HTTP_409_CONFLICT,
+        ErrorCode.TRAINING_NO_VEHICLE_TO_BREAK,
+        "Kein Fahrzeug dieses Einsatzes kann in der Übung noch ausfallen",
+    )
+
+
 @router.post(
     "/events/{event_id}/simulate/vehicle-breakdown/{incident_id}",
     response_model=SimulateVehicleBreakdownResponse,
@@ -677,14 +687,6 @@ async def simulate_vehicle_breakdown(
     # Readiness is `out_of_service_since`, not the legacy `status` mirror, and an
     # archived vehicle is retired inventory that must not be picked as a victim.
     # A vehicle that already broke down on this assignment is not picked twice.
-    already_down = (
-        select(AuditLog.id)
-        .where(AuditLog.resource_type == "incident")
-        .where(AuditLog.resource_id == incident_id)
-        .where(AuditLog.action_type == "vehicle_down")
-        .where(AuditLog.changes_json["assignment_id"].astext == cast(IncidentAssignment.id, String))
-        .exists()
-    )
     candidates_result = await db.execute(
         select(Vehicle, IncidentAssignment.id)
         .join(IncidentAssignment, IncidentAssignment.resource_id == Vehicle.id)
@@ -693,14 +695,11 @@ async def simulate_vehicle_breakdown(
         .where(IncidentAssignment.unassigned_at.is_(None))
         .where(Vehicle.out_of_service_since.is_(None))
         .where(Vehicle.archived_at.is_(None))
-        .where(~already_down)
+        .where(~broke_down_in_exercise())
     )
     candidates = list(candidates_result.tuples().all())
     if not candidates:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Kein einsatzbereites Fahrzeug diesem Einsatz zugewiesen",
-        )
+        raise _no_vehicle_to_break()
 
     vehicle, assignment_id = random.choice(candidates)
 
@@ -716,22 +715,18 @@ async def simulate_vehicle_breakdown(
         user=current_user,
     )
     if not written:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Kein einsatzbereites Fahrzeug diesem Einsatz zugewiesen",
-        )
+        raise _no_vehicle_to_break()
     message, params = notification_params.training_vehicle_down(vehicle.name, incident.title)
-    db.add(
-        Notification(
-            type="training_emergency",
-            severity="critical",
-            message=message,
-            params=params,
-            incident_id=incident.id,
-            event_id=event_id,
-            dismissed=False,
-        )
+    notification = Notification(
+        type="training_emergency",
+        severity="critical",
+        message=message,
+        params=params,
+        incident_id=incident.id,
+        event_id=event_id,
+        dismissed=False,
     )
+    db.add(notification)
     await record_history(
         db, event_id, f"Fahrzeug fällt aus · {vehicle.name} · {place(incident)}", incident_id=incident.id
     )
@@ -739,7 +734,14 @@ async def simulate_vehicle_breakdown(
     # back with the 500, so a retry does not break a SECOND vehicle down (hunt 2026-11-24).
     await db.flush()
 
-    # A broken-down vehicle stops rolling – once the breakdown is committed.
+    # A broken-down vehicle stops rolling – once the breakdown is committed. The bell is the
+    # board's only cue, so it is pushed, not left for the notification watch.
     after_commit(db, gps_simulation.stop, vehicle.name)
+    after_commit(
+        db,
+        broadcast_notification_update,
+        {"id": str(notification.id), "type": notification.type, "incident_id": str(incident.id)},
+        "create",
+    )
 
     return SimulateVehicleBreakdownResponse(vehicle_name=vehicle.name, message=message)

@@ -29,6 +29,7 @@ from app.services.tokens import generate_form_token
 from app.services.training import simulated_filer, stranded_pickup_note
 from app.services.training_photos import attach_training_photos
 from app.services.training_simulation_data import generate_reko_report_data, scene_type
+from app.services.vehicle_facts import broke_down_in_exercise
 
 DriveTarget = DriveKind
 
@@ -227,13 +228,15 @@ async def start_vehicle_drive(
 
 
 async def assigned_vehicles(db: AsyncSession, incident_id: UUID) -> list[Vehicle]:
-    """The vehicles on the incident now (active assignments), by name."""
+    """The vehicles on the incident now (active assignments), by name – without one that broke
+    down in the Übung: it stays assigned for the trainee to replace, and does not drive."""
     result = await db.execute(
         select(Vehicle)
         .join(IncidentAssignment, IncidentAssignment.resource_id == Vehicle.id)
         .where(IncidentAssignment.incident_id == incident_id)
         .where(IncidentAssignment.resource_type == "vehicle")
         .where(IncidentAssignment.unassigned_at.is_(None))
+        .where(~broke_down_in_exercise())
         .order_by(Vehicle.name)
     )
     return list(result.scalars().unique().all())
