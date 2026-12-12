@@ -31,7 +31,7 @@ Without Docker:
 cd backend && uv sync && uv run python -m app.seeds   # tables + seed data
 cd backend && uv run uvicorn app.main:app --reload   # API on :8000 (Swagger at /docs)
 cd backend && uv run ruff check . && uv run ruff format .
-cd frontend && pnpm install && pnpm dev              # app on :3000; from a phone or the tailnet: DEV_ALLOWED_ORIGINS=<host>
+cd frontend && pnpm install && pnpm dev              # app on :3000
 cd frontend && pnpm lint                             # ratchet per rule on warnings AND eslint-disable comments: eslint-ratchet.json
 cd frontend && pnpm build
 just hooks                                           # once per clone: every push runs `just ci-static` first
@@ -68,6 +68,11 @@ cd frontend && pnpm test:e2e tests/e2e/01-auth/ # one suite; add --headed via `p
   Self-hosting is `docs/DEPLOYMENT.md`, Railway is `docs/RAILWAY.md`: two supported paths on the
   same images. Pick by who runs the server. Compose survives an internet outage; Railway means
   nobody has to look after a box.
+- **The dev server from a phone or the tailnet name:** Next 16 answers its dev assets and hot
+  reload with 403 for any host but localhost. List the host in `DEV_ALLOWED_ORIGINS`
+  (comma-separated; `frontend/.env.local`, or the environment of `just dev`). The phone also
+  needs a backend it can reach: `NEXT_PUBLIC_API_URL` with that host, not `localhost`, and the
+  host's origin in the backend's `CORS_ORIGINS`.
 - **`NEXT_PUBLIC_*` is inlined at BUILD time**, so it is a development convenience only.
   Published images are built without it. On Railway, `NEXT_PUBLIC_API_URL` must stay unset (it
   breaks mobile logins via third-party cookies). At runtime the server-side proxy route reads
