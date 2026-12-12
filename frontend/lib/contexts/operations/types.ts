@@ -263,6 +263,9 @@ export interface OperationsContextType {
   formatLocation: (fullAddress: string) => string
   /** Resolves true once the board is the server's, false when the load failed. */
   refreshOperations: () => Promise<boolean>
+  /** The board page's open: joins the provider's first load while it is out, otherwise
+   *  `refreshOperations`. */
+  refreshOperationsOnOpen: () => Promise<void>
   /** Resolves true when the removal was persisted (or ran local-only), false
    * when it failed and was rolled back — callers that chain a follow-up
    * action (e.g. "remove from incident, then make driver") must check it. */

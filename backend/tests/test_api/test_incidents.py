@@ -17,7 +17,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AuditLog, Event, Incident, IncidentAssignment, StatusTransition, User
+from app.crud.external_identities import set_identity
+from app.models import AuditLog, Event, FieldRequest, Incident, IncidentAssignment, StatusTransition, User
 
 # ============================================
 # Fixtures
@@ -217,6 +218,43 @@ async def test_sync_version_sees_readiness_and_attendance(
     assert response.status_code == 200
 
     assert await version() != before
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_sync_version_sees_a_new_divera_link(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_personnel
+):
+    """A roster sync that only links a person to Divera touches no personnel row, but the board
+    shows them as alarmable from then on: a board that resyncs by version must reload."""
+    url = f"/api/incidents/sync-version?event_id={test_event.id}"
+    before = (await editor_client.get(url)).json()["version"]
+
+    await set_identity(db_session, test_personnel.id, "divera", "4711")
+    await db_session.commit()
+
+    assert (await editor_client.get(url)).json()["version"] != before
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_sync_version_sees_a_field_request_change(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_incident: Incident
+):
+    """A Feld request («Material nötig») lives on the card but moves no incident row: a new one
+    and one marked «erledigt» must both change the version."""
+    url = f"/api/incidents/sync-version?event_id={test_event.id}"
+    before = (await editor_client.get(url)).json()["version"]
+
+    request = FieldRequest(incident_id=test_incident.id, kind="material", item="Tauchpumpe", quantity=2)
+    db_session.add(request)
+    await db_session.commit()
+    opened = (await editor_client.get(url)).json()["version"]
+    assert opened != before
+
+    request.status = "done"
+    await db_session.commit()
+    assert (await editor_client.get(url)).json()["version"] != opened
 
 
 @pytest.mark.asyncio

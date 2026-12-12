@@ -44,3 +44,13 @@ describe('/login?lang=', () => {
     },
   )
 })
+
+describe('a trailing slash on a page', () => {
+  // The redirect Next did itself before `skipTrailingSlashRedirect` (kept off for the API proxy).
+  it('goes to the page without it, query and all', () => {
+    const response = middleware(new NextRequest(new URL('/map/?lang=fr', 'https://demo.example')))
+    expect(response.status).toBe(308)
+    expect(response.headers.get('location')).toBe('https://demo.example/map?lang=fr')
+    expect(middleware(new NextRequest(new URL('/', 'https://demo.example'))).status).toBe(200)
+  })
+})

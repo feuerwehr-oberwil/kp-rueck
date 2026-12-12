@@ -95,6 +95,9 @@ export interface WsEvents {
   training_autogen: WsMessage<'training_autogen', ApiAutogenState>
   /** The demo sandbox was wiped and re-seeded (nightly or by hand). */
   demo_reset: WsMessage<'demo_reset', object>
+  /** Not a broadcast: the server's answer to this socket's `join` – from here on, the room's
+   *  events reach it. */
+  joined: { room: string }
 }
 
 export type WsEventName = keyof WsEvents
