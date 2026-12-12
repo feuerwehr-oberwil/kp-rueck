@@ -18,6 +18,8 @@ const CHECKLIST_DISMISSED_LIMIT = 30
 export interface UseBoardChecklistInput {
   selectedEvent: Event | null
   isMounted: boolean
+  /** A footer sheet is open (the Verlauf from «Im Verlauf zeigen», say): no auto-open over it. */
+  footerSheetOpen: boolean
 }
 
 /**
@@ -29,6 +31,7 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
   const {
     selectedEvent,
     isMounted,
+    footerSheetOpen,
   } = input
 
   // Checklist popover state and live readiness progress (persistent reference)
@@ -89,9 +92,9 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
   // and not on the next reload either (the persisted dismissal). The dismissal
   // list is read from localStorage on mount, well before `checklistProgress`
   // arrives from the API, so it always gets the first word.
-  // An operator who came for the Alarmeingang (its icon, or a /divera-pool link) is not
-  // interrupted: the checklist then skips its one auto-open for this event and stays on the
-  // footer button.
+  // An operator who came for the Alarmeingang (its icon, or a /divera-pool link) or for a footer
+  // sheet (the archive dialog's «Im Verlauf zeigen» opens the Verlauf) is not interrupted: the
+  // checklist then skips its one auto-open for this event and stays on the footer button.
   // A board with an Einsatz on it is past its setup: the ticks live in this browser only, so a
   // second operator's device would show «Standby-Nachricht senden» unticked over a running
   // board – and one paste sends the crew the message again (Fable hunt 11.12.2026,
@@ -109,9 +112,9 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
     if (autoOpenedEventRef.current === selectedEvent.id) return
     if (dismissedChecklistEvents.includes(selectedEvent.id)) return
     autoOpenedEventRef.current = selectedEvent.id
-    if (alarmInboxOpen || hasIncidents) return
+    if (alarmInboxOpen || hasIncidents || footerSheetOpen) return
     setChecklistPopoverOpen(true)
-  }, [selectedEvent, isMounted, paintedEventId, checklistProgress, dismissedChecklistEvents, alarmInboxOpen, hasIncidents])
+  }, [selectedEvent, isMounted, paintedEventId, checklistProgress, dismissedChecklistEvents, alarmInboxOpen, hasIncidents, footerSheetOpen])
 
   return {
     checklistPopoverOpen,

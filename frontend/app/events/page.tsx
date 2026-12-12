@@ -94,6 +94,13 @@ function RestlisteRowChips({ eventId }: { eventId: string }) {
   )
 }
 
+/** A Restliste with every part the archive dialog reads. Railway rolls the frontend and the
+ *  backend out one by one: the new page can meet the old backend, whose answer has no
+ *  `open_pendenzen` yet – that check is not whole («Prüfung fehlgeschlagen»). */
+function isWholeRestliste(restliste: ApiEventRestliste | null): restliste is ApiEventRestliste {
+  return restliste !== null && Array.isArray(restliste.open_pendenzen)
+}
+
 /** Hand a fetched blob to the browser as a download, then clean up the object URL. */
 function downloadBlob(blob: Blob, filename: string) {
   const url = window.URL.createObjectURL(blob)
@@ -203,7 +210,9 @@ export default function EventsPage() {
       .then((restliste) => {
         if (current) {
           setArchiveCheck(
-            restliste ? { state: 'done', eventId: targetEvent.id, restliste } : { state: 'failed', eventId: targetEvent.id },
+            isWholeRestliste(restliste)
+              ? { state: 'done', eventId: targetEvent.id, restliste }
+              : { state: 'failed', eventId: targetEvent.id },
           )
         }
       })
@@ -318,8 +327,20 @@ export default function EventsPage() {
 
   // ConfirmDialog onConfirm: it shows the busy state and closes on success; a rethrow
   // keeps the question open after the toast.
+  // The check is from when the dialog opened, and an archived Ereignis rings for no Pendenz
+  // (notification_watch skips it). So a check that found nothing open is read again here: what
+  // another desk opened meanwhile is shown, and the next press is «Trotzdem archivieren». A
+  // failed second read does not block – the first one was whole.
   const handleArchive = async () => {
     if (!targetEvent) return
+    if (archiveRestliste !== null && archiveOpenWork === 0) {
+      const now = await apiClient.getEventRestliste(targetEvent.id).catch(() => null)
+      if (isWholeRestliste(now) && now.open_incidents.length + now.open_pendenzen.length > 0) {
+        setArchiveCheck({ state: 'done', eventId: targetEvent.id, restliste: now })
+        toast.warning(t('archiveDialog.openedMeanwhile'))
+        throw new Error('opened meanwhile')
+      }
+    }
     try {
       await archiveEvent(targetEvent.id, {
         // Unknown attendance (failed check): the checkbox is the whole answer.

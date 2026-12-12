@@ -99,6 +99,26 @@ function event(overrides: Partial<Event> = {}): Event {
   }
 }
 
+/** An open Pendenz without an Einsatz, as the Restliste lists it. */
+const PENDENZ: ApiEventRestliste['open_pendenzen'][number] = {
+  id: 'j-1',
+  seq: 4,
+  event_id: 'evt-active',
+  incident_id: null,
+  incident_title: null,
+  incident_deleted: false,
+  kind: 'manual',
+  category: 'manual',
+  text: 'Melderin zurückrufen',
+  data: null,
+  occurred_at: '2026-12-11T20:00:00Z',
+  created_at: '2026-12-11T20:00:00Z',
+  author_name: 'Huber',
+  corrects_id: null,
+  due_at: '2026-12-11T21:00:00Z',
+  resolves_id: null,
+}
+
 const EVENTS: Event[] = [
   event(),
   event({
@@ -194,7 +214,7 @@ describe('Ereignisse — Archivieren/Löschen bestätigen', () => {
 
     await user.dblClick(within(dialog).getByRole('button', { name: 'Archivieren' }))
 
-    expect(archiveEvent).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(archiveEvent).toHaveBeenCalledTimes(1))
     // No open attendance in the mocked Restliste, so the sweep stays off.
     expect(archiveEvent).toHaveBeenCalledWith('evt-active', { checkoutAttendees: false })
   })
@@ -339,29 +359,7 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
 
   // Fable hunt 11.12.2026 (kp-rueck-2): an archived Ereignis never rings for a due Pendenz.
   it('names the open Pendenzen with the way to the Verlauf, and archives only «trotzdem»', async () => {
-    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({
-      ...EMPTY_RESTLISTE,
-      open_pendenzen: [
-        {
-          id: 'j-1',
-          seq: 4,
-          event_id: 'evt-active',
-          incident_id: null,
-          incident_title: null,
-          incident_deleted: false,
-          kind: 'manual',
-          category: 'manual',
-          text: 'Melderin zurückrufen',
-          data: null,
-          occurred_at: '2026-12-11T20:00:00Z',
-          created_at: '2026-12-11T20:00:00Z',
-          author_name: 'Huber',
-          corrects_id: null,
-          due_at: '2026-12-11T21:00:00Z',
-          resolves_id: null,
-        },
-      ],
-    })
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({ ...EMPTY_RESTLISTE, open_pendenzen: [PENDENZ] })
     const { user, dialog } = await openDialog('Archivieren')
 
     expect(await within(dialog).findByText('1 Pendenz offen')).toBeInTheDocument()
@@ -373,6 +371,34 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(archiveEvent).not.toHaveBeenCalled()
+  })
+
+  // Sol review: the check is from when the dialog opened – another desk may add a Pendenz.
+  it('reads the Restliste again on «Archivieren»: what was opened meanwhile is shown first', async () => {
+    let deskBAdded = false
+    vi.mocked(apiClient.getEventRestliste).mockImplementation(async () =>
+      deskBAdded ? { ...EMPTY_RESTLISTE, open_pendenzen: [PENDENZ] } : EMPTY_RESTLISTE,
+    )
+    archiveEvent.mockResolvedValue(undefined)
+    const { user, dialog } = await openDialog('Archivieren')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Archivieren' })).toBeEnabled())
+
+    deskBAdded = true
+    await user.click(within(dialog).getByRole('button', { name: 'Archivieren' }))
+    expect(await within(dialog).findByText('1 Pendenz offen')).toBeInTheDocument()
+    expect(archiveEvent).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' }))
+    await waitFor(() => expect(archiveEvent).toHaveBeenCalledTimes(1))
+  })
+
+  // Sol review: Railway rolls the frontend out before or after the backend.
+  it('takes an answer without Pendenzen (an older backend) as a failed check', async () => {
+    const { open_pendenzen: _, ...older } = EMPTY_RESTLISTE
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue(older as typeof EMPTY_RESTLISTE)
+    const { dialog } = await openDialog('Archivieren')
+
+    await within(dialog).findByText('Restliste konnte nicht geladen werden')
   })
 
   it('sagt, wenn die Prüfung fehlschlägt, und archiviert dann nur ausdrücklich ohne sie', async () => {

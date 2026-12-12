@@ -2923,6 +2923,7 @@
       "showInJournal": "Im Verlauf zeigen",
       "moreItems": "+{count} weitere",
       "confirmAnyway": "Trotzdem archivieren",
+      "openedMeanwhile": "Seit dem Öffnen kam Offenes dazu – bitte prüfen.",
       "checking": "Offene Einsätze, Abholungen und Anwesenheit werden geprüft …",
       "checkFailed": "Restliste konnte nicht geladen werden",
       "retryCheck": "Erneut laden",

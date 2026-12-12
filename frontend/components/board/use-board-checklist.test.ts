@@ -24,15 +24,23 @@ describe("useBoardChecklist auto-open", () => {
   })
 
   it("opens an unfinished checklist on a board that has no Einsatz yet", async () => {
-    const { result } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true }))
+    const { result } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true, footerSheetOpen: false }))
     await waitFor(() => expect(result.current.checklistPopoverOpen).toBe(true))
+  })
+
+  // Sol review: «Im Verlauf zeigen» opens the board with the Verlauf – no Checkliste over it.
+  it("does not open over a footer sheet that is already open", async () => {
+    const { result } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true, footerSheetOpen: true }))
+    await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(result.current.checklistPopoverOpen).toBe(false)
   })
 
   // Fable hunt 11.12.2026 (kp-rueck-5): a second device over a running board saw the
   // message rows unticked – the ticks live in one browser.
   it("stays on the footer button once the Ereignis has an Einsatz", async () => {
     board.operations = [makeOperation()]
-    const { result } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true }))
+    const { result } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true, footerSheetOpen: false }))
     await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
     expect(result.current.checklistPopoverOpen).toBe(false)
   })
@@ -41,7 +49,7 @@ describe("useBoardChecklist auto-open", () => {
   // «empty board». The first load that gets through decides.
   it("decides on the first load that got through, not on a failed one", async () => {
     board.paintedEventId = null
-    const { result, rerender } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true }))
+    const { result, rerender } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true, footerSheetOpen: false }))
     await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
     expect(result.current.checklistPopoverOpen).toBe(false)
 
@@ -56,7 +64,7 @@ describe("useBoardChecklist auto-open", () => {
   // state – it must not open the checklist over the new one's running board.
   it("does not decide on the previous Ereignis's board after a switch", async () => {
     const busy = { id: "ev-2", name: "Hochwasser" } as Pick<Event, "id" | "name"> as Event
-    const { result, rerender } = renderHook(({ selected }) => useBoardChecklist({ selectedEvent: selected, isMounted: true }), {
+    const { result, rerender } = renderHook(({ selected }) => useBoardChecklist({ selectedEvent: selected, isMounted: true, footerSheetOpen: false }), {
       initialProps: { selected: busy },
     })
     await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))

@@ -831,6 +831,7 @@
       "showInJournal": "Afficher dans le journal",
       "moreItems": "+{count} autres",
       "confirmAnyway": "Archiver quand même",
+      "openedMeanwhile": "Depuis l’ouverture, de nouveaux points sont ouverts – merci de vérifier.",
       "checking": "Vérification des interventions ouvertes, des retraits et des présences …",
       "checkFailed": "Impossible de charger la liste des points ouverts",
       "retryCheck": "Recharger",
