@@ -338,8 +338,8 @@ describe("text field save state", () => {
     // Only in the debounce: `pagehide` flushes it.
     expect(unloadAsks()).toBe(false)
     await waitFor(() => expect(patches).toHaveLength(1))
-    // In flight alone: the request is keepalive and outlives the page.
-    expect(unloadAsks()).toBe(false)
+    // In flight: a 409 after the page is gone would have nobody to show the conflict to.
+    expect(unloadAsks()).toBe(true)
 
     act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft, 2. Pumpe" }) })
     expect(unloadAsks()).toBe(true)
@@ -348,6 +348,31 @@ describe("text field save state", () => {
     await waitFor(() => expect(patches).toHaveLength(2))
     await act(async () => patches[1].resolve())
     expect(unloadAsks()).toBe(false)
+  })
+
+  // Sol review: the reload after one field's 409 read the board before the other field's
+  // PATCH committed, painted its old text back and then said «Synchronisiert».
+  it("a conflict on one field reloads only once the other field's save has settled", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    act(() => { void result.current.updateOperation("1", { internalNotes: "Strom aus" }) })
+    await pass(EDIT_DEBOUNCE_MS.text)
+
+    const loadsBefore = api.getBoardIncidents.mock.calls.length
+    await act(async () => patches[0].reject(textConflict()))
+    await waitFor(() => expect(patches).toHaveLength(2))
+    await pass(MUTATION_COOLDOWN_GRACE_MS)
+    expect(api.getBoardIncidents.mock.calls.length).toBe(loadsBefore)
+    expect(result.current.operations[0].internalNotes).toBe("Strom aus")
+
+    serverIncidents = [incident("1", { description: "Keller unter Wasser (Nachtrag KP)", internal_notes: "Strom aus" })]
+    await act(async () => patches[1].resolve())
+    await pass(MUTATION_COOLDOWN_GRACE_MS)
+    await waitFor(() => expect(api.getBoardIncidents.mock.calls.length).toBeGreaterThan(loadsBefore))
+    expect(result.current.operations[0].internalNotes).toBe("Strom aus")
+    expect(getFieldSave("1", "internalNotes")).toMatchObject({ status: "saved" })
   })
 
   it("«Erneut synchronisieren» sends exactly the kept field, and only that", async () => {
@@ -367,6 +392,26 @@ describe("text field save state", () => {
     expect(notesState()?.status).toBe("saved")
     // The other failed field is untouched — not resent behind the operator's back.
     expect(getFieldSave("1", "contact")).toMatchObject({ status: "failed", draft: "Frau Meier" })
+  })
+
+  // Sol review: the 409 of a card in the previous Ereignis discarded the next Ereignis's first load.
+  it("a conflict from the previous Ereignis leaves the next Ereignis's first load alone", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { result, rerender } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+
+    const EVENT_B = "22222222-2222-2222-2222-222222222222"
+    let answerB: (incidents: ApiIncident[]) => void = () => {}
+    api.getBoardIncidents.mockImplementationOnce(() => new Promise<ApiIncident[]>((done) => (answerB = done)))
+    eventState.selectedEvent = { id: EVENT_B }
+    rerender()
+    await waitFor(() => expect(api.getBoardIncidents).toHaveBeenLastCalledWith(EVENT_B))
+
+    await act(async () => patches[0].reject(textConflict()))
+    await act(async () => answerB([incident("2", { event_id: EVENT_B })]))
+
+    await waitFor(() => expect(result.current.operations.map((op) => op.id)).toEqual(["2"]))
   })
 
   it("a user switch drops the previous operator's drafts and never sends their queued write", async () => {

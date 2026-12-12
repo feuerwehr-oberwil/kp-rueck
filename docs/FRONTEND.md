@@ -291,15 +291,17 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
   - Each text goes out with `text_base` (the text this window last saw the server confirm).
     Somebody else's newer text is a 409 `text_conflict`. It shows in amber under the field,
     with «Meinen Text behalten» / «Diese Fassung übernehmen». The board takes the server's text
-    from the 409 at once, so «übernehmen» shows it even when the refresh fails.
+    from the 409 at once, so «übernehmen» shows it even when the reload fails. The reload waits
+    until every write still out has settled, or it paints another field's old text back.
   - A failed text stays as a draft in the field. Render the control's `value` from
     `useFieldSave(...).value`, never straight from `operation`, or a reload replaces the draft.
     The draft is sent again only via «Erneut synchronisieren». There is no automatic resend (the
     HTTP client never retries a mutation) and no offline queue.
-  - Closing or reloading the window asks first while a text failed or waits behind a PATCH in
-    flight (`fieldTextsAtRiskOnUnload`), or a text too long for the keepalive flush (60 kB with
-    its base). Any other debounced text is flushed on `pagehide`, and a PATCH in flight is
-    keepalive: neither asks.
+  - Closing or reloading the window asks first while a text failed, is in a PATCH that has not
+    answered (a 409 would have nobody to show it to) or waits behind one
+    (`fieldTextsAtRiskOnUnload`). It also asks when the debounced texts together, each with its
+    base, exceed 60 kB of JSON: the browser refuses larger keepalive bodies. Any other debounced
+    text is flushed on `pagehide` and does not ask.
   - Drafts are scoped to user + Ereignis. A user switch drops them, and a queued write of the
     previous user is not sent.
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's

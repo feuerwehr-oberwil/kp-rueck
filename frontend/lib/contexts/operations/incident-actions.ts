@@ -93,6 +93,7 @@ export function createIncidentActions(board: BoardMutationContext) {
     armAssignmentCooldown,
     releaseAssignmentCooldown,
     refreshOperations,
+    reloadWhenSettled,
   } = board
 
   const updateOperation = (operationId: string, updates: Partial<Operation>, confirm?: Required<StatusWriteGuard>): Promise<boolean> => {
@@ -303,11 +304,12 @@ export function createIncidentActions(board: BoardMutationContext) {
           if (sent.ticket) {
             noteFieldSettled(sent.ticket, { ok: false, reason: classifySaveFailure(err), conflict: textConflict })
           }
-          if (textConflict && conflictIsNewest) {
+          if (textConflict && conflictIsNewest && sent.ticket?.scope === getFieldSaveScope()) {
             // The 409 names the server's text: the board holds it now, not the refused optimistic
-            // one – «Diese Fassung übernehmen» shows it even when the refresh below fails
+            // one – «Diese Fassung übernehmen» shows it even when the reload below fails
             // (Astra hunt 2026-12-12, kp-rueck-10). The draft stays in the field until answered.
-            // A reload already in flight read the board before the 409: it is discarded.
+            // A reload already in flight read the board before the 409: it is discarded. A 409
+            // for a card of another Ereignis leaves this board and its loads alone.
             const { field, conflict } = textConflict
             mutationEpochRef.current++
             setOperations((ops) => ops.map((op) => (op.id === operationId ? { ...op, [field]: conflict.text } : op)))
@@ -326,7 +328,9 @@ export function createIncidentActions(board: BoardMutationContext) {
                 description: translateOutsideReact('notifications.operations.conflictDescription')
               })
             }
-            await refreshOperations()
+            // Once every write still out has settled: a reload now would read the board before
+            // another field's PATCH commits and paint that field's old text back.
+            reloadWhenSettled()
           } else if (batchedUpdates.status !== undefined) {
             // Status changes are usually drag-drops between columns. If the
             // backend rejects the change, the card visually sits in the wrong

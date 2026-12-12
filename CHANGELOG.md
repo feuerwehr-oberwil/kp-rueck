@@ -212,7 +212,8 @@ will keep holding.
 - **Text fields: what the server holds, and no silent loss on reload.** After «Inzwischen
   geändert», the board shows the other writer's text at once, so «Diese Fassung übernehmen» shows
   it even when the board could not reload (it used to show the refused text). Closing or reloading
-  the window now also asks while a text waits behind a save still in flight – that text used to be
+  the window now also asks while a text is still being saved or waits behind such a save, and
+  when the texts not yet sent are too long to go out as the page closes – such a text used to be
   lost without a question.
 
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
