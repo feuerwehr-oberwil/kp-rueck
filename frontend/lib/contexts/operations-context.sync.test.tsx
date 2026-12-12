@@ -259,38 +259,54 @@ describe("OperationsProvider — reload scheduling", () => {
   // Fable hunt 11.12.2026 (kp-rueck-8): the board page mounted during the provider's first
   // load and queued a second one – every snapshot endpoint twice on each open.
   it("the board page's open joins the first load instead of queueing a second", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
     const rendered = renderHook(() => useOperations(), { wrapper })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
-    void rendered.result.current.refreshOperationsIfStale()
+    let opened = false
+    void rendered.result.current.refreshOperationsOnOpen().then(() => {
+      opened = true
+    })
     await answer([incident("1")])
-    await pass(1_000)
+    await waitFor(() => expect(opened).toBe(true))
     expect(api.getBoardIncidents).toHaveBeenCalledTimes(1)
 
-    // Just loaded: still fresh. Later it is a normal refresh.
-    await act(() => rendered.result.current.refreshOperationsIfStale())
-    expect(api.getBoardIncidents).toHaveBeenCalledTimes(1)
-    await pass(5_000)
-    void rendered.result.current.refreshOperationsIfStale()
+    // Every later open refreshes: a change made elsewhere (Einstellungen) sends no board event.
+    void rendered.result.current.refreshOperationsOnOpen()
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
     await answer([incident("1")])
     expect(api.getBoardIncidents).toHaveBeenCalledTimes(2)
   })
 
-  // Same hunt: the socket's resync on connect was the other half of the second load.
-  it("a socket that comes up during the first load checks the version and loads only on a change", async () => {
-    renderHook(() => useOperations(), { wrapper })
+  // Same hunt: the socket's resync was the other half of the second load.
+  it("a room join checks the version and loads only on a change", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    // «connected» is not yet the join: a change before the join is in no event.
     act(() => ws.setStatus("connected"))
     await answer([incident("1")])
+    await pass(1_000)
+    expect(api.getSyncVersion).toHaveBeenCalledTimes(1)
+
+    act(() => ws.emit("joined", { room: "operations" }))
     await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledTimes(2))
-    await act(async () => {})
+    await pass(1_000)
     expect(api.getBoardIncidents).toHaveBeenCalledTimes(1)
 
-    // A reconnect after another desk changed the board: that one loads.
+    // A rejoin on a quiet board confirms it as current after the new connection came up.
+    act(() => ws.setStatus("disconnected"))
+    await pass(1_000)
+    act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() =>
+      expect(result.current.sync.lastSyncAt!.getTime()).toBeGreaterThanOrEqual(result.current.sync.liveSince!.getTime()),
+    )
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(1)
+
+    // A rejoin after another desk changed the board loads.
     api.getSyncVersion.mockResolvedValue({ version: "v2" })
     act(() => ws.setStatus("disconnected"))
     act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
   })
 
@@ -693,6 +709,16 @@ describe("OperationsProvider — the board never looks current when it is not", 
     expect(result.current.ops.operations).toHaveLength(1)
   })
 
+  it("a room join after a partial load loads again, though the version did not move", async () => {
+    api.getEventRestliste.mockRejectedValueOnce(new Error("500"))
+    renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+  })
+
   it("a socket that drops after a partial load does not stamp the board as current", async () => {
     const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
@@ -701,6 +727,7 @@ describe("OperationsProvider — the board never looks current when it is not", 
     api.getEventRestliste.mockRejectedValueOnce(new Error("500"))
     api.getSyncVersion.mockResolvedValue({ version: "v2" })
     act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
     await answer([incident("1")])
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
     await answer([incident("1")])

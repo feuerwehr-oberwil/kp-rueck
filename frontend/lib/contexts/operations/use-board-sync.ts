@@ -30,9 +30,6 @@ function keepIfSame<T>(prev: T, next: T): T {
   return JSON.stringify(prev) === JSON.stringify(next) ? prev : next
 }
 
-/** How old the last sync may be for the board page's open to skip its own load. */
-const FRESH_ON_MOUNT_MS = 5_000
-
 /** What the board's loader needs from the provider: who is signed in, which
  *  Ereignis, the roster/depot loaders, and the provider's own state
  *  setters plus the mutation-cooldown refs it must respect. */
@@ -186,16 +183,15 @@ export function useBoardSync(input: BoardSyncInput) {
     return true
   }, [selectedEvent, setOperations, setGroups, setIsLoading])
 
-  // The board page's open (Fable hunt 11.12.2026, kp-rueck-8): the provider's own first load
-  // is usually running when the page mounts, and a refresh then queued a second full load
-  // right behind it – every snapshot endpoint twice. A load running or queued paints the board
-  // anyway, and one that got through within `FRESH_ON_MOUNT_MS` is fresh enough.
-  const refreshOperationsIfStale = useCallback(async (): Promise<void> => {
+  // The board page's open (Fable hunt 11.12.2026, kp-rueck-8): the page mounts while the
+  // provider's own first load is out, and a refresh then queued a second full load right behind
+  // it – every snapshot endpoint twice. That first load is joined. Every later open refreshes:
+  // a change made elsewhere (a checklist step hidden in Einstellungen) sends no board event.
+  const refreshOperationsOnOpen = useCallback(async (): Promise<void> => {
     const scheduler = reloadSchedulerRef.current
-    if (scheduler?.busy) return
-    if (lastSyncAt && Date.now() - lastSyncAt.getTime() < FRESH_ON_MOUNT_MS) return
+    if (scheduler && isInitialLoadRef.current && scheduler.loading) return scheduler.settled()
     await refreshOperations()
-  }, [lastSyncAt, refreshOperations])
+  }, [refreshOperations])
 
   // A reload that waits its turn like a socket event: held while a mutation's cooldown holds,
   // then run once. For an action that learnt the server differs from what it showed (a 409),
@@ -608,29 +604,35 @@ export function useBoardSync(input: BoardSyncInput) {
         return
       }
       try {
-        // Lightweight version check before full reload
-        const { version } = await apiClient.getSyncVersion(eventId)
+        await syncByVersion()
         // This effect was cleaned up while the version was read (another Ereignis).
         if (!active) return
-        // The load records the version once its snapshot is on screen – recorded here,
-        // a failed load left «same version» on the next tick, which certified the old board.
-        if (version !== lastSyncVersionRef.current) {
-          await reloadScheduler.requestAuto()
-        } else {
-          // Confirmed fresh — keep the stale-data banner honest. Without
-          // this, a healthy polling session with no changes let lastSyncAt
-          // age past the threshold and showed "Verbindung verloren".
-          // Same version as the last GOOD load: the board on screen is
-          // current, whatever a failed reload in between said.
-          setLastSyncAt(new Date())
-          setLoadError(null)
-          if (materialGroupsStale && !materialGroupsReading) readMaterialGroups()
-          stopPollingIfSocketCarries()
-        }
       } catch {
         pollingBackoffRef.current = Math.min(pollingBackoffRef.current * 2, POLLING_MAX_BACKOFF)
       }
       if (isPollingActive) schedulePoll()
+    }
+
+    // Lightweight version check before a full reload: a poll tick, and the resync after a
+    // room join. Rejects when the version read fails.
+    const syncByVersion = async () => {
+      const { version } = await apiClient.getSyncVersion(eventId)
+      if (!active) return
+      // The load records the version once its snapshot is on screen – recorded here,
+      // a failed load left «same version» on the next tick, which certified the old board.
+      if (version !== lastSyncVersionRef.current) {
+        await reloadScheduler.requestAuto()
+        return
+      }
+      // Confirmed fresh — keep the stale-data banner honest. Without
+      // this, a healthy polling session with no changes let lastSyncAt
+      // age past the threshold and showed "Verbindung verloren".
+      // Same version as the last GOOD load: the board on screen is
+      // current, whatever a failed reload in between said.
+      setLastSyncAt(new Date())
+      setLoadError(null)
+      if (materialGroupsStale && !materialGroupsReading) readMaterialGroups()
+      stopPollingIfSocketCarries()
     }
 
     const schedulePoll = () => {
@@ -663,22 +665,24 @@ export function useBoardSync(input: BoardSyncInput) {
       if (wsClient.getStatus() === 'connected' && !materialGroupsStale) stopPolling()
     }
 
-    // Resync once per (re)connect: events broadcast while we weren't in the room are gone
-    // for good – without this the board stays stale until the next unrelated mutation
-    // triggers an event. A version check first, as a poll tick does (the version covers
-    // everything the snapshot reads), after any load that is out, which may have read
-    // before the join. A socket that comes up during or just after the board's first load
-    // so costs one cheap read, not a second board load (Fable hunt 11.12.2026,
-    // kp-rueck-8). Respects the cooldown queue like any other remote update.
-    const resyncAfterConnect = async () => {
+    // Resync once per room join: events broadcast while we weren't in the room are gone for
+    // good – without this the board stays stale until the next unrelated mutation triggers an
+    // event. On the server's «joined», not on «connected»: a change between the two is in no
+    // event, so the version is read after it. A version check, not a load (the version
+    // covers everything the snapshot reads), after any load that is out, which may have read
+    // before the join: a socket that comes up during or just after the board's first load
+    // costs one cheap read, not a second board load (Fable hunt 11.12.2026, kp-rueck-8).
+    // A failed read loads. Respects the cooldown queue like any other remote update.
+    const resyncAfterJoin = async () => {
       await reloadScheduler.settled()
       if (!active || isTabReleased()) return
-      const unchanged = await apiClient.getSyncVersion(eventId).then(
-        ({ version }) => version === lastSyncVersionRef.current,
-        () => false,
-      )
-      if (active && !unchanged) void reloadScheduler.requestAuto()
+      await syncByVersion().catch(() => {
+        if (active) void reloadScheduler.requestAuto()
+      })
     }
+    const unsubscribeJoined = wsClient.on('joined', ({ room }) => {
+      if (room === 'operations') void resyncAfterJoin()
+    })
 
     const statusUnsubscribe = wsClient.onStatusChange((status: WebSocketStatus) => {
       // When the socket came up (see `BoardSyncStatus.liveSince`). And when a
@@ -704,7 +708,6 @@ export function useBoardSync(input: BoardSyncInput) {
         startPolling()
       } else if (status === 'connected') {
         stopPolling()
-        void resyncAfterConnect()
       }
     })
 
@@ -717,6 +720,7 @@ export function useBoardSync(input: BoardSyncInput) {
 
     return () => {
       document.removeEventListener('visibilitychange', handleWake)
+      unsubscribeJoined()
       unsubscribeIncidentUpdate()
       unsubscribePersonnelUpdate()
       unsubscribeVehicleUpdate()
@@ -777,7 +781,7 @@ export function useBoardSync(input: BoardSyncInput) {
     vehicles,
     settings,
     refreshOperations,
-    refreshOperationsIfStale,
+    refreshOperationsOnOpen,
     reloadWhenSettled,
   }
 }

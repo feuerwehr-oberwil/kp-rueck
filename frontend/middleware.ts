@@ -37,11 +37,11 @@ export const config = {
 export function middleware(request: NextRequest) {
   // Pages keep the redirect `/map/` → `/map` that `skipTrailingSlashRedirect` (next.config.mjs)
   // turned off for the `/backend-api` proxy, which this matcher skips: the app compares
-  // pathnames exactly.
-  const { pathname } = request.nextUrl
-  if (pathname.length > 1 && pathname.endsWith('/')) {
-    const url = new URL(request.url) // not `nextUrl`: it puts the slash it saw back on
-    url.pathname = pathname.replace(/\/+$/, '') || '/'
+  // pathnames exactly. The full URL, not `nextUrl`: that one leaves out a `basePath` and puts
+  // the slash it saw back on.
+  const url = new URL(request.url)
+  if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
+    url.pathname = url.pathname.replace(/\/+$/, '') || '/'
     return NextResponse.redirect(url, 308)
   }
 

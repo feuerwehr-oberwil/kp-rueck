@@ -95,7 +95,7 @@ export default function FireStationDashboard() {
     operations,
     formatLocation,
     refreshOperations,
-    refreshOperationsIfStale,
+    refreshOperationsOnOpen,
     removeReko,
     updateOperation,
     setBoardDragging,
@@ -338,8 +338,8 @@ export default function FireStationDashboard() {
   }, [activeFooterSheet])
 
   // Refresh operations when the Kanban page opens – once, whatever identity the function has
-  // later, and not on top of the provider's own first load (`refreshOperationsIfStale`).
-  const refreshOnMount = useEffectEvent(() => refreshOperationsIfStale())
+  // later, and not on top of the provider's own first load (`refreshOperationsOnOpen`).
+  const refreshOnMount = useEffectEvent(() => refreshOperationsOnOpen())
   useEffect(() => {
     void refreshOnMount()
   }, [])

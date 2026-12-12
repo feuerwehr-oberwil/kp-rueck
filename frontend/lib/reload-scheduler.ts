@@ -69,9 +69,14 @@ export class ReloadScheduler {
     this.onAutoLoadHeld = options.onAutoLoadHeld ?? (() => {})
   }
 
+  /** A load is running or queued behind the running one. */
+  get loading(): boolean {
+    return this.inFlight !== null || this.followUp !== null
+  }
+
   /** A load is running, queued behind the running one, or waiting on the debounce. */
   get busy(): boolean {
-    return this.inFlight !== null || this.followUp !== null || this.debounceTimer !== null
+    return this.loading || this.debounceTimer !== null
   }
 
   /** Resolves once no load runs or waits behind one. A pending debounce is not waited for. */

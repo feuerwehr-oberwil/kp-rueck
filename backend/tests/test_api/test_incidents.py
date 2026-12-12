@@ -17,6 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.crud.external_identities import set_identity
 from app.models import AuditLog, Event, Incident, IncidentAssignment, StatusTransition, User
 
 # ============================================
@@ -217,6 +218,22 @@ async def test_sync_version_sees_readiness_and_attendance(
     assert response.status_code == 200
 
     assert await version() != before
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_sync_version_sees_a_new_divera_link(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_personnel
+):
+    """A roster sync that only links a person to Divera touches no personnel row, but the board
+    shows them as alarmable from then on: a board that resyncs by version must reload."""
+    url = f"/api/incidents/sync-version?event_id={test_event.id}"
+    before = (await editor_client.get(url)).json()["version"]
+
+    await set_identity(db_session, test_personnel.id, "divera", "4711")
+    await db_session.commit()
+
+    assert (await editor_client.get(url)).json()["version"] != before
 
 
 @pytest.mark.asyncio
