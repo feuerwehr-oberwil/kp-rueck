@@ -3913,7 +3913,10 @@
       "opened": "eröffnet {at}",
       "open": "Öffnen",
       "create": "Neue Übung starten",
-      "back": "Zurück zum Board"
+      "back": "Zurück zum Board",
+      "openNamed": "Übung «{name}» öffnen",
+      "loading": "Übungen werden geladen …",
+      "loadFailed": "Die Übungen konnten nicht geladen werden."
     },
     "controls": {
       "normal": "Normal",

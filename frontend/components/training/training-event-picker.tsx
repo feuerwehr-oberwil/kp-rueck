@@ -2,11 +2,12 @@
 
 import { TrainingBadge } from "@/components/training-mode-chrome"
 import { Button } from "@/components/ui/button"
+import { LoadingStatus } from "@/components/ui/shell-loader"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import { useAuth } from "@/lib/contexts/auth-context"
-import { useEvent } from "@/lib/contexts/event-context"
 import { useIntlLocale } from "@/lib/date-locale"
 import { formatDateTime } from "@/lib/format-time"
+import { useFreshEvents } from "@/lib/hooks/use-fresh-events"
 import type { Event } from "@/lib/types/incidents"
 import { ArrowLeft, Plus } from "lucide-react"
 import Link from "next/link"
@@ -18,12 +19,14 @@ import { useTranslations } from "next-intl"
  * «Öffnen» selects that Übung and the page turns into the Regie in place. «Neue Übung starten»
  * opens the create dialog on /events with «Übung» set; it comes back here after the create.
  * The phone and a viewer only switch: creating an Ereignis is the desk's (see /events).
+ * The list is read again on open (`useFreshEvents`), so an Übung archived elsewhere drops out.
  */
 export function TrainingEventPicker({ current }: { current: Event }) {
   const t = useTranslations("training.picker")
   const tKanban = useTranslations("kanban")
   const tEvents = useTranslations("events")
-  const { events, setSelectedEvent } = useEvent()
+  const tRegie = useTranslations("training.regie")
+  const { events, isLoading, error, refreshEvents, setSelectedEvent } = useFreshEvents()
   const { isViewer } = useAuth()
   const isMobile = useIsMobile()
   const locale = useIntlLocale()
@@ -31,7 +34,8 @@ export function TrainingEventPicker({ current }: { current: Event }) {
   const openTrainings = events.filter((event) => event.training_flag && !event.archived_at)
 
   return (
-    <section aria-labelledby="training-picker-title" className="w-full max-w-lg space-y-4">
+    // `m-auto` centres it in the page's scroll box; a long list scrolls from its top.
+    <section aria-labelledby="training-picker-title" className="m-auto w-full max-w-lg space-y-4">
       <div className="space-y-1">
         <h2 id="training-picker-title" className="text-xl font-bold tracking-tight">
           {t("title")}
@@ -53,12 +57,26 @@ export function TrainingEventPicker({ current }: { current: Event }) {
                   {tEvents("page.incidentCountShort", { count: event.incident_count })}
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={() => setSelectedEvent(event)}>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={t("openNamed", { name: event.name })}
+                onClick={() => setSelectedEvent(event)}
+              >
                 {t("open")}
               </Button>
             </li>
           ))}
         </ul>
+      ) : isLoading ? (
+        <LoadingStatus size="surface" className="text-sm">{t("loading")}</LoadingStatus>
+      ) : error ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
+          <p className="text-muted-foreground">{t("loadFailed")}</p>
+          <Button variant="outline" size="sm" onClick={() => void refreshEvents()}>
+            {tRegie("retry")}
+          </Button>
+        </div>
       ) : (
         <p className="rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
           {t("none")}

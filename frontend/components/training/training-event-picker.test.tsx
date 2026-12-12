@@ -5,10 +5,15 @@ import userEvent from '@testing-library/user-event'
 import type { Event } from '@/lib/types/incidents'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
-const ctx = vi.hoisted(() => ({ events: [] as Event[], setSelectedEvent: vi.fn(), phone: false }))
-vi.mock('@/lib/contexts/event-context', () => ({
-  useEvent: () => ({ events: ctx.events, setSelectedEvent: ctx.setSelectedEvent }),
+const ctx = vi.hoisted(() => ({
+  events: [] as Event[],
+  isLoading: false,
+  error: null as string | null,
+  refreshEvents: vi.fn(async () => {}),
+  setSelectedEvent: vi.fn(),
+  phone: false,
 }))
+vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ctx }))
 vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ isViewer: false }) }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => ctx.phone }))
 
@@ -33,12 +38,15 @@ const archived = event({ id: 'u0', name: 'Übung Alt', training_flag: true, arch
 beforeEach(() => {
   vi.clearAllMocks()
   ctx.events = [live, open, archived]
+  ctx.isLoading = false
+  ctx.error = null
   ctx.phone = false
 })
 
 describe('«Welche Übung?» on a real Ereignis', () => {
-  it('lists only the open Übungen, and «Öffnen» switches to that one', async () => {
+  it('reads the list again, lists only the open Übungen, and «Öffnen» switches to that one', async () => {
     renderWithIntl(<TrainingEventPicker current={live} />)
+    expect(ctx.refreshEvents).toHaveBeenCalledTimes(1)
 
     expect(screen.getByRole('heading', { name: 'Welche Übung?' })).toBeInTheDocument()
     const rows = screen.getAllByTestId('training-picker-row')
@@ -46,7 +54,7 @@ describe('«Welche Übung?» on a real Ereignis', () => {
     expect(rows[0]).toHaveTextContent('Übung Dez')
     expect(rows[0]).toHaveTextContent('4 Einsätze')
 
-    await userEvent.setup().click(within(rows[0]).getByRole('button', { name: 'Öffnen' }))
+    await userEvent.setup().click(within(rows[0]).getByRole('button', { name: 'Übung «Übung Dez» öffnen' }))
     expect(ctx.setSelectedEvent).toHaveBeenCalledWith(open)
   })
 
@@ -67,5 +75,19 @@ describe('«Welche Übung?» on a real Ereignis', () => {
     expect(screen.queryByRole('link', { name: 'Neue Übung starten' })).not.toBeInTheDocument()
     expect(screen.getByText('Keine Übung offen.')).toBeInTheDocument()
     expect(screen.getByText(/eine neue wird am Desktop gestartet/)).toBeInTheDocument()
+  })
+
+  it('says it is loading, or that the list failed with a retry – never «Keine Übung offen»', async () => {
+    ctx.events = [live]
+    ctx.isLoading = true
+    const { rerender } = renderWithIntl(<TrainingEventPicker current={live} />)
+    expect(screen.getByText('Übungen werden geladen …')).toBeInTheDocument()
+
+    ctx.isLoading = false
+    ctx.error = 'down'
+    rerender(<TrainingEventPicker current={live} />)
+    expect(screen.queryByText('Keine Übung offen.')).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(ctx.refreshEvents).toHaveBeenCalledTimes(2)
   })
 })

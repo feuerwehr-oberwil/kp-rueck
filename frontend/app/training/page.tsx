@@ -112,7 +112,7 @@ export default function TrainingPage() {
             />
           </header>
 
-          <main className="flex flex-1 items-start justify-center overflow-y-auto p-4 pb-nav-reserve sm:items-center md:pb-4">
+          <main className="flex flex-1 overflow-y-auto p-4 pb-nav-reserve md:pb-4">
             <TrainingEventPicker current={selectedEvent} />
           </main>
 
