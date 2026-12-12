@@ -18,16 +18,26 @@ export function routeSearchIndex(
   groups: readonly { id: string; name: string; stopIds?: readonly string[] }[],
   resourcesOf?: (groupId: string) => GroupResources,
 ): ReadonlyMap<string, RouteSearch> {
-  return new Map(
-    groups.flatMap((group) => {
-      const owned = resourcesOf?.(group.id)
-      const resources = owned ? [...owned.vehicles, ...owned.personnel, ...owned.materials].map((r) => r.name) : []
-      const route: RouteSearch = { name: group.name, resources }
-      // Under each stop's id too: a stop just added is in `stopIds` before its card has the
-      // `groupId` – the card shows the route's vehicles already.
-      return [group.id, ...(group.stopIds ?? [])].map((id) => [id, route] as const)
-    }),
-  )
+  const index = new Map<string, RouteSearch>()
+  for (const group of groups) {
+    const owned = resourcesOf?.(group.id)
+    const resources = owned ? [...owned.vehicles, ...owned.personnel, ...owned.materials].map((r) => r.name) : []
+    const route: RouteSearch = { name: group.name, resources }
+    index.set(group.id, route)
+    // Under each stop's id too: a stop just added is in `stopIds` before its card has the
+    // `groupId` – the card shows the route's vehicles already. The first route that lists it
+    // wins, as on the card (`findAuftragForStop`).
+    for (const stopId of group.stopIds ?? []) if (!index.has(stopId)) index.set(stopId, route)
+  }
+  return index
+}
+
+/** The Auftrag a card is searched with: its `groupId`'s, else a route that lists it as a stop. */
+export function routeOf(
+  operation: Pick<Operation, 'id' | 'groupId'>,
+  routes: ReadonlyMap<string, RouteSearch> | undefined,
+): RouteSearch | undefined {
+  return (operation.groupId ? routes?.get(operation.groupId) : undefined) ?? routes?.get(operation.id)
 }
 
 /**
@@ -177,7 +187,7 @@ export function filterIncidents(
       operation,
       query,
       materials,
-      (operation.groupId ? routes?.get(operation.groupId) : undefined) ?? routes?.get(operation.id),
+      routeOf(operation, routes),
     ),
   )
 }

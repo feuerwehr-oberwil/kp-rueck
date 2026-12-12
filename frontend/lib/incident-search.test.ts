@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Material, Operation } from '@/lib/contexts/operations-context'
-import { filterIncidents, matchesIncidentQuery, routeSearchIndex } from '@/lib/incident-search'
+import { filterIncidents, matchesIncidentQuery, routeOf, routeSearchIndex } from '@/lib/incident-search'
 import type { GroupResourceItem } from '@/lib/types/groups'
 import { assignedVehicle, makeOperation } from "@/test-utils/operation-fixtures"
 import { setTestLanguage } from '@/test-utils/page-language'
@@ -46,6 +46,18 @@ describe('searching by Einsatz number and by the resources of the Auftrag', () =
 
     expect(filterIncidents([fresh], 'TLF', NO_MATERIALS, routes).map((op) => op.id)).toEqual(['new'])
     expect(filterIncidents([fresh], 'Sturmtour', NO_MATERIALS, routes).map((op) => op.id)).toEqual(['new'])
+  })
+
+  it('takes the first route that lists a stop, as the card does', () => {
+    const fresh = makeOperation({ id: 'new', groupId: null })
+    const routes = routeSearchIndex([
+      { id: 'g-1', name: 'Nord', stopIds: ['new'] },
+      { id: 'g-2', name: 'Süd', stopIds: ['new'] },
+    ])
+
+    expect(routeOf(fresh, routes)?.name).toBe('Nord')
+    // Its own groupId wins over a route that lists it (a move in between).
+    expect(routeOf({ ...fresh, groupId: 'g-2' }, routes)?.name).toBe('Süd')
   })
 })
 

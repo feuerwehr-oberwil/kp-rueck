@@ -214,8 +214,8 @@ will keep holding.
   Einsatz 14 (the whole number – «1» does not find it), and a stop of an Auftrag is found by the
   route's vehicles, people and devices («TLF»), not only by its name; a share link knows the
   route's name only. The Ereignis list (and its search) stopped at the 100 most recently active
-  Ereignisse without a word: it shows the 500 most recent now, says «Es werden die 500 zuletzt
-  aktiven von 640 Ereignissen gezeigt.» when there are more, and `GET /api/events/` reports the
+  Ereignisse without a word: it shows the 500 most recent now, says «Liste und Suche umfassen die
+  500 zuletzt aktiven von 640 Ereignissen.» when there are more, and `GET /api/events/` reports the
   real `total`.
 
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for

@@ -649,7 +649,8 @@ export default function EventsPage() {
                           <span className="min-w-0 break-words text-[15px] font-medium">{event.name}</span>
                           {event.training_flag && <TrainingBadge label={tTraining('dashboard.training')} />}
                         </div>
-                        <RestlisteRowChips eventId={event.id} />
+                        {/* Not on the phone: the chips are desk-only (lg), and each one is a request. */}
+                        {!isMobile && <RestlisteRowChips eventId={event.id} />}
                         <span className="hidden w-24 shrink-0 text-right text-sm tabular-nums text-muted-foreground sm:block">
                           {t('page.incidentCountShort', { count: event.incident_count })}
                         </span>

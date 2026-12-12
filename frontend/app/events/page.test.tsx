@@ -145,7 +145,7 @@ describe('Ereignisse — a capped list says so', () => {
     serverTotal.current = 640
     renderWithIntl(<EventsPage />)
     expect(await screen.findByTestId('events-capped')).toHaveTextContent(
-      'Es werden die 2 zuletzt aktiven von 640 Ereignissen gezeigt.',
+      'Liste und Suche umfassen die 2 zuletzt aktiven von 640 Ereignissen.',
     )
     cleanup()
     serverTotal.current = null

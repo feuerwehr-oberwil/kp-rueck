@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
 import { useVehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import { useGroups } from "@/lib/contexts/groups-context"
-import { matchesIncidentQuery, routeSearchIndex } from "@/lib/incident-search"
+import { matchesIncidentQuery, routeOf, routeSearchIndex } from "@/lib/incident-search"
 import { usePersistedState } from "@/lib/hooks/use-persisted-state"
 import {
   MOBILE_INCIDENT_SORTS,
@@ -98,7 +98,7 @@ export function MobileIncidentListView({
   // list can tell «the search found nothing» from «the status filter hides what it found».
   const matchesSearch = useCallback(
     (op: Operation, query: string) =>
-      matchesIncidentQuery(op, query, materials, op.groupId ? routeIndex.get(op.groupId) : undefined),
+      matchesIncidentQuery(op, query, materials, routeOf(op, routeIndex)),
     [materials, routeIndex],
   )
   const [searchQuery, setSearchQuery] = useState("")

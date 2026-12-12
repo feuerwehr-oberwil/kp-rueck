@@ -2874,7 +2874,7 @@
       "lastActivityRelative": "zuletzt {rel}",
       "toBoard": "Zum Board",
       "archiveDisclosure": "Archiv ({count})",
-      "cappedHint": "Es werden die {shown} zuletzt aktiven von {total} Ereignissen gezeigt.",
+      "cappedHint": "Liste und Suche umfassen die {shown} zuletzt aktiven von {total} Ereignissen.",
       "rowActions": "Aktionen",
       "rowMissingRapport": "{count} ohne Rapport",
       "rowOpenPickups": "{count, plural, one {# Abholung} other {# Abholungen}}",
