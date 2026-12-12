@@ -3541,7 +3541,7 @@
       "driverRoleKeptTitle": "Fahrer-Rolle von {name} nicht entfernt",
       "driverRoleKeptDescription": "{name} ist verschoben, gilt aber noch als Fahrer von {vehicle} – dort den Fahrer neu wählen.",
       "resourceReleasedNotAssignedTitle": "{name} freigegeben, aber nicht zugewiesen",
-      "resourceReleasedNotAssignedDescription": "{name} ist auf keinem Einsatz – bitte neu zuteilen."
+      "resourceReleasedNotAssignedDescription": "{name} ist auf keinem Einsatz – bitte neu zuweisen."
     },
     "rekoLinks": {
       "noRekoAssigned": "Keine Reko-Person zugewiesen",

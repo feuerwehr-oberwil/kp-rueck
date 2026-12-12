@@ -829,6 +829,7 @@ async def restore_released_assignments(
     event_id: uuid.UUID,
     current_user: User | None,
     request: Request | None,
+    own_group_id: uuid.UUID | None = None,
 ) -> int:
     """Undo the release a completion performed — the other half of the record above.
 
@@ -845,6 +846,8 @@ async def restore_released_assignments(
     incidents at once behind the operator's back. The skip is deliberate and
     quiet — the board shows what came back, and what did not is visibly on the
     other incident. The caller holds the resource locks (`_undo_completion_release`).
+    ``own_group_id``: the reopened card's Auftrag. Its row is the mirror of the card's own row
+    (the Auftrag keeps it while another stop is open), not somewhere else.
 
     Only ``kind == "incident"`` entries are this module's business; the Auftrag's
     shared rows live in another table and are restored by the group twin.
@@ -871,7 +874,7 @@ async def restore_released_assignments(
             )
         )
         if conflict is not None or await jetzt_elsewhere(
-            db, event_id, assignment.resource_type, assignment.resource_id
+            db, event_id, assignment.resource_type, assignment.resource_id, except_group_id=own_group_id
         ):
             continue
         assignment.unassigned_at = None
@@ -937,12 +940,18 @@ async def jetzt_elsewhere(
     resource_type: str,
     resource_id: uuid.UUID,
     except_incident_id: uuid.UUID | None = None,
+    except_group_id: uuid.UUID | None = None,
 ) -> bool:
     """Whether a reopen must leave this resource where it is now: Jetzt on any Einsatz or
     Auftrag of the Ereignis (`jetzt_holders`, Reko rows excluded as everywhere) other than
-    ``except_incident_id`` – the reopened card, whose own rows were just put back."""
+    ``except_incident_id`` – the reopened card, whose own rows were just put back – and
+    ``except_group_id`` – the reopened card's own Auftrag."""
     holders = (await jetzt_holders(db, event_id, resource_type, [resource_id]))[resource_id]
-    return any(not (h.kind == "incident" and h.holder_id == except_incident_id) for h in holders)
+    return any(
+        not (h.kind == "incident" and h.holder_id == except_incident_id)
+        and not (h.kind == "group" and h.holder_id == except_group_id)
+        for h in holders
+    )
 
 
 async def _ensure_held_only_by(

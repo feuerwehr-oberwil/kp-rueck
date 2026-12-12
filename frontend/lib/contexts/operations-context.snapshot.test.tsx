@@ -718,7 +718,7 @@ describe("OperationsProvider — «Jetzt verschieben» moves in one step", () =>
     expect(api.assignResource).toHaveBeenCalledWith("inc-bare", expect.objectContaining({ resource_id: "v-mtw" }))
     expect(toast.info).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith("MTW freigegeben, aber nicht zugewiesen", {
-      description: "MTW ist auf keinem Einsatz – bitte neu zuteilen.",
+      description: "MTW ist auf keinem Einsatz – bitte neu zuweisen.",
     })
   })
 })
@@ -794,6 +794,56 @@ describe("OperationsProvider — Doppelbelegung of a Fahrer", () => {
       vehicle_id: "v-tlf",
     })
     expect(api.transferAssignments.mock.invocationCallOrder[0]).toBeLessThan(api.unassignSpecialFunction.mock.invocationCallOrder[0])
+  })
+
+  // CodeRabbit: the toast named no person – the message needs `name` too, and showed its key.
+  it("names the person when the role could not be released after the move", async () => {
+    const rendered = await askedToMoveTheDrivingCrewMember()
+    api.transferAssignments.mockReset().mockResolvedValue({ transferred_count: 1, assignment_ids: ["new"] })
+    api.unassignSpecialFunction.mockReset().mockRejectedValue(new Error("offline"))
+    const driver = rendered.result.current.personnel.find((p) => p.id === "p-driver")!
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(toast.error).toHaveBeenCalledWith(`Fahrer-Rolle von ${driver.name} nicht entfernt`, {
+      description: `${driver.name} ist verschoben, gilt aber noch als Fahrer von TLF – dort den Fahrer neu wählen.`,
+    })
+  })
+
+  // CodeRabbit: on a board that could not reload, the TLF may have reached the target meanwhile.
+  it("keeps the role while the board could not reload after the move", async () => {
+    const rendered = await askedToMoveTheDrivingCrewMember()
+    api.transferAssignments.mockReset().mockResolvedValue({ transferred_count: 1, assignment_ids: ["new"] })
+    api.getAssignmentsByEvent.mockRejectedValue(new Error("offline"))
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(api.unassignSpecialFunction).not.toHaveBeenCalled()
+  })
+
+  // CodeRabbit: a Fahrer with no crew row loses nothing in the release step. When the assign is
+  // refused, «freigegeben … auf keinem Einsatz» was wrong on both counts.
+  it("says «nicht verschoben» when a Fahrer without a crew row cannot be assigned", async () => {
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
+    const driver = rendered.result.current.personnel.find((p) => p.id === "p-driver")!
+    api.unassignSpecialFunction.mockReset().mockResolvedValue(undefined)
+    await act(async () => {
+      await rendered.result.current.assignPersonToOperation("p-driver", driver.name, "inc-bare")
+    })
+    api.assignResource.mockReset().mockRejectedValue(new ApiError("Der Einsatz ist abgeschlossen.", 409, true, "resource_not_assignable"))
+    vi.mocked(toast.error).mockClear()
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(toast.error).toHaveBeenLastCalledWith(`${driver.name} nicht verschoben`, expect.anything())
+    expect(api.unassignSpecialFunction).not.toHaveBeenCalled()
   })
 
   // Sol review r2: another desk moved the TLF to inc-bare while this move ran – the Fahrer

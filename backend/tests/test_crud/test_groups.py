@@ -630,6 +630,32 @@ class TestReleaseOnLastStop:
         )
         assert on_card is not None
 
+    async def test_reopen_gives_a_stop_back_the_vehicle_its_auftrag_still_mirrors(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """The Auftrag keeps the mirrored TLF while another stop is open. The reopened stop gets its
+        own row back: the Auftrag's row is the mirror of it, not a holder somewhere else."""
+        from app.crud import incidents as incidents_crud
+
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="G")
+        stop = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        other = await _make_incident(db_session, test_event, test_user, title="B", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id, other.id], test_user, mock_request)
+        await assignment_crud.assign_resource(db_session, stop.id, "vehicle", test_vehicle.id, test_user, mock_request)
+        await group_assignments_crud.mirror_to_auftrag(db_session, route.id, stop.id)
+        await db_session.flush()
+        await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
+        assert len(await group_assignments_crud.get_group_assignments(db_session, route.id)) == 1
+
+        await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
+
+        on_card = await db_session.scalar(
+            select(IncidentAssignment.id).where(
+                IncidentAssignment.incident_id == stop.id, IncidentAssignment.unassigned_at.is_(None)
+            )
+        )
+        assert on_card is not None
+
     async def test_a_detached_stop_reopen_locks_the_auftrag_it_writes_to(
         self, db_session, test_event, test_user, mock_request, test_vehicle, monkeypatch
     ):

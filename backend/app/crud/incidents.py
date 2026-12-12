@@ -811,7 +811,9 @@ async def _undo_completion_release(
     # an assign of one of them that runs meanwhile is seen, not raced (Astra hunt 2026-12-12,
     # kp-rueck-3). Both restores then skip what is Jetzt on another Einsatz or Auftrag.
     await lock_resources(db, await _released_resources(db, entries))
-    await assignments_crud.restore_released_assignments(db, entries, incident.event_id, current_user, request)
+    await assignments_crud.restore_released_assignments(
+        db, entries, incident.event_id, current_user, request, own_group_id=incident.group_id
+    )
     group_restored = await group_assignments_crud.restore_released_group_resources(
         db, entries, incident.event_id, current_user, request, reopened_incident_id=incident.id
     )

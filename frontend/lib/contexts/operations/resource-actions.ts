@@ -705,7 +705,7 @@ export function createResourceActions(board: BoardMutationContext) {
       console.error("Failed to release driver role:", err)
       if (afterMove) {
         toast.error(translateOutsideReact('notifications.operations.driverRoleKeptTitle', { name: personName }), {
-          description: translateOutsideReact('notifications.operations.driverRoleKeptDescription', { vehicle: driving.vehicleName }),
+          description: translateOutsideReact('notifications.operations.driverRoleKeptDescription', { name: personName, vehicle: driving.vehicleName }),
         })
       } else {
         toast.error(translateOutsideReact('notifications.operations.resourceNotMovedTitle', { name: personName }), {
@@ -753,8 +753,11 @@ export function createResourceActions(board: BoardMutationContext) {
     // target meanwhile, and then the person drives it there.
     // Not once the operator is on another Ereignis: the board would answer for that one.
     const eventAtStart = selectedEventIdRef.current
+    // And only on a board that reloaded after the move: a stale one may still show the vehicle
+    // on its source when another desk has moved it to the target meanwhile.
     const releaseDriverAfterMove = async () => {
       if (!driving || selectedEventIdRef.current !== eventAtStart) return
+      if (!(await refreshOperations()) || selectedEventIdRef.current !== eventAtStart) return
       const stillElsewhere = drivenElsewhere(
         personnel.find((p) => p.id === conflict.resourceId),
         operationsRef.current,
@@ -803,13 +806,16 @@ export function createResourceActions(board: BoardMutationContext) {
       // (the transfer moves none of them): release, then assign – two steps. Remove it from every other incident before assigning it here, and WAIT
       // for the removals: toasting "verschoben" before they were confirmed left the resource
       // double-booked on failure despite the operator explicitly choosing "move".
+      // A row that is only the driven vehicle's Einsatz has no crew row to remove.
+      const onlyDriven = (operationId: string) =>
+        resourceType === "personnel" &&
+        operations.find((op) => op.id === operationId)?.crew.some((m) => m.personnelId === resourceId) === false
       const results = await Promise.all(
         conflict.conflicts.map((c) =>
           resourceType === "vehicle"
             ? removeVehicle(c.operationId, resourceId)
             : resourceType === "personnel"
-              // A row that is only the driven vehicle's Einsatz has no crew row to remove.
-              ? operations.find((op) => op.id === c.operationId)?.crew.some((m) => m.personnelId === resourceId) === false
+              ? onlyDriven(c.operationId)
                 ? Promise.resolve(true)
                 : removeCrew(c.operationId, resourceId)
               : removeMaterial(c.operationId, resourceId)
@@ -830,9 +836,14 @@ export function createResourceActions(board: BoardMutationContext) {
         toast.info(translateOutsideReact('notifications.operations.resourceMovedTitle', { name: resourceName }), {
           description: translateOutsideReact('notifications.operations.resourceMovedDescription', { labels }),
         })
-      } else {
+      } else if (conflict.conflicts.some((c) => !onlyDriven(c.operationId))) {
         toast.error(translateOutsideReact('notifications.operations.resourceReleasedNotAssignedTitle', { name: resourceName }), {
           description: translateOutsideReact('notifications.operations.resourceReleasedNotAssignedDescription', { name: resourceName }),
+        })
+      } else {
+        // Nothing was released (a Fahrer without a crew row): it stays where it was.
+        toast.error(translateOutsideReact('notifications.operations.resourceNotMovedTitle', { name: resourceName }), {
+          description: translateOutsideReact('notifications.operations.resourceNotMovedDescription'),
         })
       }
       return
@@ -900,7 +911,8 @@ export function createResourceActions(board: BoardMutationContext) {
         op.id === sourceId
           ? { ...op, vehicles: op.vehicles.filter((v) => v.vehicleId !== vehicleId) }
           : op.id === targetId && !op.vehicles.some((v) => v.vehicleId === vehicleId)
-            ? { ...op, vehicles: [...op.vehicles, { ...entry, assignmentId }] }
+            // A new row: the server starts it without «bleibt vor Ort».
+            ? { ...op, vehicles: [...op.vehicles, { ...entry, assignmentId, driverStay: false }] }
             : op,
       )
     })
