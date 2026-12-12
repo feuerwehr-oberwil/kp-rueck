@@ -55,7 +55,8 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: postgresql+asyncpg://kprueck:kprueck@postgres:5432/kprueck
-      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+      # DEV_* from the shell of `just dev`: the dev server from a phone or the tailnet (docs/DEVELOPMENT.md).
+      CORS_ORIGINS: ${DEV_CORS_ORIGINS:-http://localhost:3000,http://localhost:3001}
       # Overridable, and that matters: with the bypass on, EVERY session is an admin, so
       # every role-dependent assertion silently passes for the wrong reason. CI runs without
       # it. Set AUTH_BYPASS_AUTH_DEV=false before `just dev` when testing viewer/editor
@@ -111,7 +112,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_API_URL: ${DEV_API_URL:-http://localhost:8000}
       # Hosts other than localhost that may open the dev server (phone, tailnet name), comma-separated.
       DEV_ALLOWED_ORIGINS: ${DEV_ALLOWED_ORIGINS:-}
       # Server-side API URL (for Next.js server)
