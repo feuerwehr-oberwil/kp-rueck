@@ -209,6 +209,11 @@ will keep holding.
 
 ### Fixed
 
+- **The vehicle picker says a tap is the assignment.** Vehicles apply on the tap, crew and
+  material on «Fertig» – the vehicle dialog now reads «… zugewiesen · Antippen gilt sofort» and
+  closes with «Schliessen» instead of a «Fertig» that commits nothing. Progress bars tell a
+  screen reader their value (Astra kp-rueck-18, kp-rueck-24).
+
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

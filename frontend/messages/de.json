@@ -980,6 +980,7 @@
       "selectedCountCrew": "{selected} ausgewählt · {total, plural, one {# Person} other {# Personen}}",
       "selectedCountMaterials": "{selected} ausgewählt · {total} insgesamt",
       "vehiclesAssigned": "{count, plural, one {# Fahrzeug zugewiesen} other {# Fahrzeuge zugewiesen}}",
+      "vehiclesApplyAtOnce": " · Antippen gilt sofort",
       "zuFussSuffix": ", Zu Fuss",
       "quickSelectByType": "Nach Typ:",
       "vehicleOnSceneHint": "{name} ist bereits diesem Einsatz zugewiesen",

@@ -2414,6 +2414,7 @@
       "selectedCountCrew": "{selected} sélectionnés · {total, plural, one {# personne} other {# personnes}}",
       "selectedCountMaterials": "{selected} sélectionnés · {total} au total",
       "vehiclesAssigned": "{count, plural, one {# véhicule attribué} other {# véhicules attribués}}",
+      "vehiclesApplyAtOnce": " · un appui s’applique tout de suite",
       "zuFussSuffix": ", à pied",
       "quickSelectByType": "Par genre :",
       "vehicleOnSceneHint": "{name} est déjà attribué à cette intervention",

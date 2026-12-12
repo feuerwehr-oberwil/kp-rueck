@@ -526,7 +526,12 @@ export function ResourceAssignmentDialog({
       case 'crew':
         return t('assignmentDialog.selectedCountCrew', { selected: selectedPersonnel.size, total: selectablePersonnel.length })
       case 'vehicles':
-        return t('assignmentDialog.vehiclesAssigned', { count: assignedVehicleIds.length }) + (zuFuss ? t('assignmentDialog.zuFussSuffix') : '')
+        // Says what the footer cannot: a tap here is already the assignment (Astra kp-rueck-18).
+        return (
+          t('assignmentDialog.vehiclesAssigned', { count: assignedVehicleIds.length }) +
+          (zuFuss ? t('assignmentDialog.zuFussSuffix') : '') +
+          t('assignmentDialog.vehiclesApplyAtOnce')
+        )
       case 'materials':
         return t('assignmentDialog.selectedCountMaterials', { selected: selectedMaterials.size, total: selectableMaterials.length })
       default:
@@ -626,8 +631,8 @@ export function ResourceAssignmentDialog({
     <AssignmentFilterControls filters={filters} resourceType={resourceType} assignedVehicleNames={assignedVehicleNames} />
   )
 
-  // «Abbrechen» only where «Fertig» commits a selection (crew, material); a vehicle is
-  // assigned on the tap, so «Fertig» just closes.
+  // «Abbrechen» / «Fertig» only where «Fertig» commits a selection (crew, material); a vehicle
+  // is assigned on the tap, so its one button is «Schliessen» – nothing waits to be taken over.
   const footerButtons = (
     <>
       {(resourceType === 'crew' || resourceType === 'materials') && (
@@ -641,7 +646,7 @@ export function ResourceAssignmentDialog({
         className="hover-delight"
       >
         {saving && <ShellLoader className="size-4" />}
-        {t('common.done')}
+        {resourceType === 'vehicles' ? t('common.close') : t('common.done')}
         {hasPendingChanges && (resourceType === 'crew' || resourceType === 'materials') && (
           <span className="ml-1.5 px-1.5 py-0.5 text-2xs bg-action-foreground/20 rounded">
             {t('assignmentDialog.changes')}

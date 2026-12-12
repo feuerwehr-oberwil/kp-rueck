@@ -565,4 +565,14 @@ describe("vor Ort / zurück in the vehicle assignment", () => {
     renderVehicles(undefined)
     expect(screen.queryByRole("button", { name: /zurück|bleibt/ })).toBeNull()
   })
+
+  // Astra kp-rueck-18: a vehicle tap is the assignment, unlike the staged crew and material
+  // ticks – the dialog says so instead of offering a «Fertig» that commits nothing.
+  it("says a tap applies at once and closes with «Schliessen», not «Fertig»", () => {
+    renderVehicles(undefined)
+    expect(screen.getByText(/1 Fahrzeug zugewiesen · Antippen gilt sofort/)).toBeInTheDocument()
+    // The footer button, beside the ✕ that is called «Schliessen» too.
+    expect(screen.getAllByRole("button", { name: "Schliessen" }).some((b) => b.textContent === "Schliessen")).toBe(true)
+    expect(screen.queryByRole("button", { name: /Fertig|Abbrechen/ })).toBeNull()
+  })
 })

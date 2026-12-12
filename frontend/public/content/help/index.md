@@ -884,8 +884,8 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 | `↓` | Aus der Suche in die Liste |
 | `↑` `↓` `←` `→` | Zur nächsten Kachel (`↑` auf der ersten: zurück in die Suche) |
 | `Leertaste` | Kachel an- oder abwählen (in der Suche: ein Leerzeichen) |
-| `Enter` | Auswahl abschliessen – «Übernehmen» bzw. «Fertig», auch aus der Suche |
-| `1-9` | Im Zuweisen-Dialog: die n-te Kachel an- oder abwählen |
+| `Enter` | Auswahl abschliessen – «Übernehmen», «Fertig» bzw. «Schliessen», auch aus der Suche |
+| `1-9` | Im Zuweisen-Dialog: die n-te Kachel an- oder abwählen – ein Fahrzeug gilt sofort, Mannschaft und Material erst mit «Fertig» |
 
 ### Kartenansicht (Lagekarte)
 | Shortcut | Aktion |

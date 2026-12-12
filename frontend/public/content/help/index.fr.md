@@ -884,8 +884,8 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 | `↓` | De la recherche à la liste |
 | `↑` `↓` `←` `→` | Vers la tuile suivante (`↑` sur la première : retour à la recherche) |
 | `Espace` | Cocher ou décocher la tuile (dans la recherche : une espace) |
-| `Entrée` | Terminer le choix – « Valider » ou « Terminé », aussi depuis la recherche |
-| `1-9` | Dans la fenêtre d’attribution : cocher ou décocher la n-ième tuile |
+| `Entrée` | Terminer le choix – « Valider », « Terminé » ou « Fermer », aussi depuis la recherche |
+| `1-9` | Dans la fenêtre d’attribution : cocher ou décocher la n-ième tuile – un véhicule s’applique tout de suite, l’équipage et le matériel seulement avec « Terminé » |
 
 ### Vue carte (carte de situation)
 | Raccourci | Action |

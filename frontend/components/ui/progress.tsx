@@ -5,6 +5,7 @@ import * as ProgressPrimitive from '@radix-ui/react-progress'
 
 import { cn } from '@/lib/utils'
 
+// The thin shadcn bar over Radix Progress: `value` 0–100 fills the bar and is announced.
 function Progress({
   className,
   value,
@@ -17,6 +18,9 @@ function Progress({
         'bg-muted relative h-2 w-full overflow-hidden rounded-full',
         className,
       )}
+      // Radix reads the value for aria-valuenow / aria-valuetext; without it a screen reader
+      // hears a progress bar with no progress (Astra kp-rueck-24).
+      value={value}
       {...props}
     >
       <ProgressPrimitive.Indicator
