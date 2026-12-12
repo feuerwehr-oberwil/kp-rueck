@@ -317,6 +317,40 @@ describe("OperationsProvider — reload scheduling", () => {
     )
   })
 
+  // Sol review, round 3: an outage before the first join is an outage.
+  it("a socket that drops before its first join reloads in full when it joins", async () => {
+    ws.setStatus("connecting")
+    renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    act(() => ws.setStatus("connected"))
+    act(() => ws.setStatus("disconnected"))
+    act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+  })
+
+  it("a version read of a connection that dropped confirms nothing", async () => {
+    ws.setStatus("connecting")
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(result.current.sync.lastSyncAt).not.toBeNull())
+    const loadedAt = result.current.sync.lastSyncAt
+
+    let answerVersion: (value: { version: string }) => void = () => {}
+    api.getSyncVersion.mockImplementationOnce(() => new Promise((resolve) => (answerVersion = resolve)))
+    act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledTimes(2))
+    act(() => ws.setStatus("disconnected"))
+    const afterDrop = result.current.sync.lastSyncAt
+    await act(async () => answerVersion({ version: "v1" }))
+
+    expect(result.current.sync.lastSyncAt).toBe(afterDrop)
+    expect(afterDrop).toBe(loadedAt)
+  })
+
   it("an explicit refresh waits for a reload that started after it was asked for", async () => {
     const { result } = await renderLoaded()
 

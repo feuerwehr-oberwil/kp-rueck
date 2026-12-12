@@ -618,10 +618,11 @@ export function useBoardSync(input: BoardSyncInput) {
     }
 
     // Lightweight version check before a full reload: a poll tick, and the resync after the
-    // board's first room join. Rejects when the version read fails.
-    const syncByVersion = async () => {
+    // board's first room join, which passes `stillCurrent` (its connection is still the one).
+    // Rejects when the version read fails.
+    const syncByVersion = async (stillCurrent: () => boolean = () => true) => {
       const { version } = await apiClient.getSyncVersion(eventId)
-      if (!active) return
+      if (!active || !stillCurrent()) return
       // The load records the version once its snapshot is on screen – recorded here,
       // a failed load left «same version» on the next tick, which certified the old board.
       if (version !== lastSyncVersionRef.current) {
@@ -679,12 +680,18 @@ export function useBoardSync(input: BoardSyncInput) {
     // version does not see (`get_sync_version`, backend/app/api/incidents.py) would matter.
     // A socket already up when this effect runs needs neither: the effect's own first load
     // reads after that join. Respects the cooldown queue like any other remote update.
+    // A socket that drops before that first join ends the shortcut: what follows is a rejoin
+    // after an outage. `connectionsLost` ties a version read to the connection it was made on –
+    // an answer that lands after the drop confirms nothing for the next one.
     let firstJoinPending = wsClient.getStatus() !== 'connected'
+    let connectionsLost = 0
     const resyncFirstJoin = async () => {
+      const atJoin = connectionsLost
+      const stillCurrent = () => connectionsLost === atJoin
       await reloadScheduler.settled()
-      if (!active || isTabReleased()) return
-      await syncByVersion().catch(() => {
-        if (active) void reloadScheduler.requestAuto()
+      if (!active || !stillCurrent() || isTabReleased()) return
+      await syncByVersion(stillCurrent).catch(() => {
+        if (active && stillCurrent()) void reloadScheduler.requestAuto()
       })
     }
     const unsubscribeJoined = wsClient.on('joined', ({ room }) => {
@@ -715,6 +722,8 @@ export function useBoardSync(input: BoardSyncInput) {
         setLiveSince(null)
       }
       if (status === 'disconnected' || status === 'error') {
+        firstJoinPending = false
+        connectionsLost++
         startPolling()
       } else if (status === 'connected') {
         stopPolling()

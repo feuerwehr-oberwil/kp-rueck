@@ -251,7 +251,7 @@ async def get_sync_version(
     # A flag-only edit of a live assignment («bleibt vor Ort», a new EL, the Reko's purpose)
     # moves no count and no timestamp: a fingerprint of those fields does.
     ia, ga = models.IncidentAssignment, models.IncidentGroupAssignment
-    mg, pei = models.MaterialGroup, models.PersonnelExternalIdentity
+    mg, pei, fr = models.MaterialGroup, models.PersonnelExternalIdentity, models.FieldRequest
     inputs += [
         # The material groups (Module) the depot list is grouped by: a rename touches no
         # material row (station-wide, like the depot).
@@ -259,6 +259,13 @@ async def get_sync_version(
         # Who is linked to Divera and so can be alarmed (`divera_linked`): a roster sync that
         # only links a person touches no personnel row.
         _fingerprint(pei.id, [pei.personnel_id, pei.provider]),
+        # The Feld requests on the cards («Material nötig», gesehen, in Arbeit, erledigt): a
+        # request has no `updated_at`, and the incident row does not move with it.
+        _fingerprint(
+            fr.id,
+            [fr.status, fr.item, fr.quantity, fr.text, fr.seen_at, fr.in_progress_at],
+            fr.incident_id.in_(select(models.Incident.id).where(models.Incident.event_id == event_id)),
+        ),
         _fingerprint(
             ia.id,
             [ia.driver_stay, ia.is_leader, ia.purpose, ia.reko_position],

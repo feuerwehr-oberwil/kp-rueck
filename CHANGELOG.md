@@ -212,7 +212,8 @@ will keep holding.
 - **The board loads once when it opens.** The page's own refresh joins the provider's first load
   instead of queueing a second one behind it; later opens refresh as before. The socket's first
   room join checks the sync version instead of loading; a rejoin after an outage reloads in full
-  as before. The version now also sees who is linked to Divera. A request to a collection route (`/api/personnel/`) no longer goes 308 → 307 through
+  as before. The version now also sees who is linked to Divera and the Feld requests on the
+  cards. A request to a collection route (`/api/personnel/`) no longer goes 308 → 307 through
   the proxy: Next keeps the trailing slash; a page address with one (`/map/`) still gets a 308
   to the one without. One board open on the local stack: 88 API responses → 46 (29 redirects →
   0, the board snapshot 2 → 1).
