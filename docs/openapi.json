@@ -34604,6 +34604,11 @@
               }
             ],
             "title": "Assignment Ids"
+          },
+          "exclusive": {
+            "type": "boolean",
+            "title": "Exclusive",
+            "default": false
           }
         },
         "type": "object",

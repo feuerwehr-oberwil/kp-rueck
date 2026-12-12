@@ -551,7 +551,7 @@ describe("OperationsProvider — assignment work that may still ask (⌘K waits 
         answeredWhenDone = lastAnswered
       })
     })
-    await waitFor(() => expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", ["a-mtw"]))
+    await waitFor(() => expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", ["a-mtw"], { exclusive: true }))
     expect(rendered.result.current.resourceConflict).toBeNull()
     expect(rendered.result.current.isAssignmentSettling()).toBe(true)
 
@@ -602,7 +602,7 @@ describe("OperationsProvider — «Jetzt verschieben» moves in one step", () =>
     await act(async () => {
       await rendered.result.current.resolveResourceConflict("move")
     })
-    expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", [row])
+    expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", [row], { exclusive: true })
     expect(api.unassignResource).not.toHaveBeenCalled()
   })
 
@@ -653,6 +653,34 @@ describe("OperationsProvider — «Jetzt verschieben» moves in one step", () =>
     const vehiclesOf = (id: string) => rendered.result.current.operations.find((op) => op.id === id)?.vehicles.map((v) => v.vehicleId)
     expect(vehiclesOf("inc-bare")).toEqual(["v-mtw"])
     expect(vehiclesOf("inc-full")).not.toContain("v-mtw")
+  })
+
+  // Sol review r2: the operator switched Ereignis while the driver check ran – the prompt would
+  // write to the new Ereignis, so it does not open.
+  it("asks for no driver once the operator is on another Ereignis", async () => {
+    const rendered = await askedToMoveTheMtw()
+    api.transferAssignments.mockReset().mockResolvedValue({ transferred_count: 1, assignment_ids: ["a-mtw-2"] })
+    const functions = deferred<unknown>()
+    api.getEventSpecialFunctions.mockReset().mockReturnValue(functions.promise)
+    const before = eventState.selectedEvent
+    try {
+      let resolving: Promise<void> = Promise.resolve()
+      act(() => {
+        resolving = Promise.resolve(rendered.result.current.resolveResourceConflict("move"))
+      })
+      await waitFor(() => expect(api.getEventSpecialFunctions).toHaveBeenCalled())
+      act(() => {
+        eventState.selectedEvent = { id: "22222222-2222-2222-2222-222222222222" }
+        rendered.rerender()
+      })
+      await act(async () => {
+        functions.resolve(SPECIAL_FUNCTIONS)
+        await resolving
+      })
+      expect(rendered.result.current.vehicleNeedingDriver).toBeNull()
+    } finally {
+      eventState.selectedEvent = before
+    }
   })
 
   it("releases and assigns when the source is closed, and says when the assign fails", async () => {
@@ -726,7 +754,7 @@ describe("OperationsProvider — Doppelbelegung of a Fahrer", () => {
       await rendered.result.current.resolveResourceConflict("move")
     })
 
-    expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", ["a-driver"])
+    expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", ["a-driver"], { exclusive: true })
     expect(api.unassignSpecialFunction).not.toHaveBeenCalled()
   })
 
@@ -744,6 +772,24 @@ describe("OperationsProvider — Doppelbelegung of a Fahrer", () => {
       vehicle_id: "v-tlf",
     })
     expect(api.transferAssignments.mock.invocationCallOrder[0]).toBeLessThan(api.unassignSpecialFunction.mock.invocationCallOrder[0])
+  })
+
+  // Sol review r2: another desk moved the TLF to inc-bare while this move ran – the Fahrer
+  // drives it there now, and the role stays.
+  it("keeps the role when the vehicle reached the target meanwhile", async () => {
+    const rendered = await askedToMoveTheDrivingCrewMember()
+    api.transferAssignments.mockReset().mockResolvedValue({ transferred_count: 1, assignment_ids: ["new"] })
+    const { "inc-full": full } = ASSIGNMENTS
+    api.getAssignmentsByEvent.mockResolvedValue({
+      "inc-full": full.filter((row) => row.resource_id !== "v-tlf"),
+      "inc-bare": [assignment("a-tlf-2", "vehicle", "v-tlf"), assignment("new", "personnel", "p-driver")],
+    })
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(api.unassignSpecialFunction).not.toHaveBeenCalled()
   })
 })
 

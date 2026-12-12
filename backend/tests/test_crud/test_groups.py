@@ -631,7 +631,7 @@ class TestReleaseOnLastStop:
         assert on_card is not None
 
     async def test_a_detached_stop_reopen_locks_the_auftrag_it_writes_to(
-        self, db_session, test_event, test_user, mock_request, test_vehicle
+        self, db_session, test_event, test_user, mock_request, test_vehicle, monkeypatch
     ):
         """Sol review: the stop left the Auftrag after its completion; the reopen still restores
         the Auftrag's rows, so it names that Auftrag for the lock it takes with the card."""
@@ -647,6 +647,52 @@ class TestReleaseOnLastStop:
         await groups_crud.remove_stop_from_group(db_session, route.id, stop.id, test_user, mock_request)
 
         assert await incidents_crud._reopen_group_ids(db_session, stop.id) == {route.id}
+        # The card's own save (`update_incident`) brings it to the lock it takes with the card
+        # (`update_incident_status`: the next test).
+        locked: list[set] = []
+        real_lock = incidents_crud.lock_incident_with_group
+
+        async def spy(db, incident_id, extra_group_ids=()):
+            extra = list(extra_group_ids)
+            locked.append({g for g in extra if g is not None})
+            return await real_lock(db, incident_id, extra_group_ids=extra)
+
+        monkeypatch.setattr(incidents_crud, "lock_incident_with_group", spy)
+        await incidents_crud.update_incident(
+            db_session, stop.id, schemas.IncidentUpdate(status="active"), test_user, mock_request
+        )
+        assert route.id in locked[0]
+
+    async def test_a_reopen_refuses_a_completion_that_landed_after_its_lock_read(
+        self, db_session, test_event, test_user, mock_request, test_vehicle, monkeypatch
+    ):
+        """Sol review r2: the reopen read its Aufträge before the card's lock, and the card was
+        completed (and the stop detached) in between. Restoring would write to an Auftrag it did
+        not lock – it answers «Gerade geändert» instead, and nothing changes."""
+        from app.crud import incidents as incidents_crud
+
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="G")
+        stop = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id], test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
+        await groups_crud.remove_stop_from_group(db_session, route.id, stop.id, test_user, mock_request)
+
+        real_read = incidents_crud._reopen_group_ids
+        calls = 0
+
+        async def before_then_now(db, incident_id):
+            nonlocal calls
+            calls += 1
+            # The first read (before the card's lock) predates the completion.
+            return set() if calls == 1 else await real_read(db, incident_id)
+
+        monkeypatch.setattr(incidents_crud, "_reopen_group_ids", before_then_now)
+        with pytest.raises(incidents_crud.StatusChangedError):
+            await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
+        assert await group_assignments_crud.get_group_assignments(db_session, route.id) == []
 
 
 class TestJetztVerschieben:
@@ -678,10 +724,32 @@ class TestJetztVerschieben:
 
         with pytest.raises(DomainError) as refused:
             await assignment_crud.transfer_assignments(
-                db_session, source.id, target.id, test_user, mock_request, only_assignment_ids=[row.id]
+                db_session, source.id, target.id, test_user, mock_request, only_assignment_ids=[row.id], exclusive=True
             )
 
         assert refused.value.code == "resource_busy"
+        assert await self._row(db_session, source.id, test_vehicle.id) is not None
+        assert await self._row(db_session, target.id, test_vehicle.id) is None
+
+    async def test_a_transfer_and_its_undo_leave_a_third_holder_as_they_found_it(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Sol review r2: the Auftrag also holds A's TLF. «Übertragen» A → B moves it; the undo
+        of exactly that is not refused for the holder the transfer itself left in place."""
+        source = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        target = await _make_incident(db_session, test_event, test_user, title="B", status="active")
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="G")
+        await assignment_crud.assign_resource(
+            db_session, source.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await group_assignments_crud.mirror_to_auftrag(db_session, route.id, source.id)
+        await db_session.flush()
+
+        moved = await assignment_crud.transfer_assignments(db_session, source.id, target.id, test_user, mock_request)
+        await assignment_crud.transfer_assignments(
+            db_session, target.id, source.id, test_user, mock_request, only_assignment_ids=moved["assignment_ids"]
+        )
+
         assert await self._row(db_session, source.id, test_vehicle.id) is not None
         assert await self._row(db_session, target.id, test_vehicle.id) is None
 

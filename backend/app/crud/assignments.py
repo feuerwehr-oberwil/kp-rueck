@@ -1027,6 +1027,7 @@ async def transfer_assignments(
     current_user: User,
     request: Request,
     only_assignment_ids: list[uuid.UUID] | None = None,
+    exclusive: bool = False,
 ) -> dict[str, Any]:
     """
     Transfer all active assignments from source incident to target incident.
@@ -1054,15 +1055,19 @@ async def transfer_assignments(
     each resource (a closed or archived target, a vehicle now «nicht einsatzbereit»)
     and refuses the whole transfer. A closed source is refused too (``closed_source_error``).
     Lock order (``crud/locking.py``): both Einsätze
-    with their Aufträge, then all resource rows (``lock_resources``) – the moved ones and every
-    person on either crew, whom the leader re-derivation may stamp. A moved resource's Danach on
-    the target is fulfilled (``fulfil``).
+    with their Aufträge, then all resource rows (``lock_resources``) – every resource on the
+    source and every person on the target's crew, whom the leader re-derivation may stamp – and
+    only then the rows and the Reko roster are read. A moved resource's Danach on the target is
+    fulfilled (``fulfil``).
 
     ``only_assignment_ids`` is the undo of a transfer, or the board's «Jetzt verschieben» of
     one row: exactly those rows move, and only if every one of them is still active on the
     source – an undo is a new write that must still be valid now, so a crew somebody has since
-    released or re-sorted stays put – and no third Einsatz or Auftrag holds the resource Jetzt
-    (``resource_busy``).
+    released or re-sorted stays put.
+
+    ``exclusive`` (the board's «Jetzt verschieben»): also refused when a third Einsatz or
+    Auftrag holds a moved resource Jetzt (``resource_busy``) – the move must not leave it on
+    two. A transfer and its undo leave such a holder as they found it.
 
     Raises ``DomainError``: an Einsatz is gone (404), the source is closed or has nothing to
     move, a resource is on the target already, the undo's rows are no longer all there, or
@@ -1079,9 +1084,23 @@ async def transfer_assignments(
     if target_incident is None or target_incident.deleted_at is not None or target_incident.merged_into_id is not None:
         raise _incident_not_found()
 
-    # Get all active assignments from source
     source_rows = await get_incident_assignments(db, source_incident_id)
-    source_assignments = source_rows
+    target_assignments = await get_incident_assignments(db, target_incident_id)
+    target_event = await db.get(Event, target_incident.event_id)
+    if target_event is None:
+        raise _incident_not_found()
+
+    # Every resource on the source and the target's crew, locked in the global order before any
+    # of them is checked: `sync_auto_leader` below stamps a staying person as leader (a foreign
+    # key on their row), and a role granted meanwhile (Reko) is written under the person lock –
+    # so the roster below is read after it (Sol review).
+    resources = await lock_resources(
+        db,
+        [
+            *((a.resource_type, a.resource_id) for a in source_rows),
+            *(("personnel", a.resource_id) for a in target_assignments if a.resource_type == "personnel"),
+        ],
+    )
 
     # Exclude reko personnel: a reko person is stored as a normal personnel
     # IncidentAssignment, but their reko role belongs to the event (not the incident).
@@ -1095,16 +1114,13 @@ async def transfer_assignments(
         )
     )
     reko_personnel_ids = set(reko_result.scalars().all())
-    if reko_personnel_ids:
-        source_assignments = [
-            a
-            for a in source_assignments
-            if not (a.resource_type == "personnel" and a.resource_id in reko_personnel_ids)
-        ]
+    source_assignments = [
+        a for a in source_rows if not (a.resource_type == "personnel" and a.resource_id in reko_personnel_ids)
+    ]
 
     if only_assignment_ids is not None:
-        # Named rows (the board's «Jetzt verschieben», an undo) move only if no third holder
-        # has the resource Jetzt (`_ensure_held_only_by`, after the locks below).
+        # Named rows (the board's «Jetzt verschieben», an undo) move only if every one is still
+        # there; `exclusive` (the board) also refuses a resource a third holder has Jetzt.
         wanted = set(only_assignment_ids)
         source_assignments = [a for a in source_assignments if a.id in wanted]
         if len(source_assignments) != len(wanted):
@@ -1114,7 +1130,6 @@ async def transfer_assignments(
         raise DomainError(ErrorCode.TRANSFER_NOTHING, "Der Einsatz hat keine aktiven Ressourcen zum Übertragen.")
 
     # Check for conflicts - resources already assigned to target
-    target_assignments = await get_incident_assignments(db, target_incident_id)
     target_resources = {(a.resource_type, a.resource_id) for a in target_assignments}
 
     conflicts = []
@@ -1131,22 +1146,12 @@ async def transfer_assignments(
             params={"names": names},
         )
 
-    target_event = await db.get(Event, target_incident.event_id)
-    if target_event is None:
-        raise _incident_not_found()
     moved_keys = [(a.resource_type, a.resource_id) for a in source_assignments]
-    # The crews that stay are locked too, in the same global order: `sync_auto_leader` below
-    # stamps one of them as leader (a foreign key on their row), and a transfer holding the
-    # outgoing leader must not wait on a person another transfer already holds (Sol review).
-    staying_crew = [
-        ("personnel", a.resource_id) for a in [*source_rows, *target_assignments] if a.resource_type == "personnel"
-    ]
-    resources = await lock_resources(db, [*moved_keys, *staying_crew])
     # A row pointing at a deleted resource is absent here and moves as it is.
     moved = {key: resources[key] for key in moved_keys if key in resources}
     for resource in moved.values():
         ensure_assignable(resource, event=target_event, incident=target_incident)
-    if only_assignment_ids is not None:
+    if exclusive:
         await _ensure_held_only_by(db, moved, target_event.id, {source_incident_id, target_incident_id})
 
     # Transfer assignments

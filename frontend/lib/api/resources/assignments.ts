@@ -24,6 +24,7 @@ export class AssignmentsApi {
     sourceIncidentId: string,
     targetIncidentId: string,
     assignmentIds?: string[],
+    options?: { exclusive?: boolean },
   ): Promise<ApiTransferAssignmentsResponse> {
     return httpRequest<ApiTransferAssignmentsResponse>(
       `/api/incidents/${sourceIncidentId}/transfer`,
@@ -32,6 +33,7 @@ export class AssignmentsApi {
         body: JSON.stringify({
           target_incident_id: targetIncidentId,
           ...(assignmentIds ? { assignment_ids: assignmentIds } : {}),
+          ...(options?.exclusive ? { exclusive: true } : {}),
         }),
         // The caller says a refused undo in its own toast.
         ...(assignmentIds ? { skipToast: true } : {}),

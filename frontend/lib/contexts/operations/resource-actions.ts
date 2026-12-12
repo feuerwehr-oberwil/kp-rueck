@@ -44,6 +44,7 @@ export function createResourceActions(board: BoardMutationContext) {
     materials,
     isLoaded,
     selectedEvent,
+    selectedEventIdRef,
     resourceConflict,
     outOfServiceVehicleIds,
     setOperations,
@@ -557,9 +558,12 @@ export function createResourceActions(board: BoardMutationContext) {
    *  simply skip the prompt. Used after an assign and after a «Jetzt verschieben» transfer
    *  (`onTargetPerServer` when the board could not reload after it). */
   const askForDriverIfNone = async (vehicleId: string, vehicleName: string, operationId: string, onTargetPerServer = false) => {
-    if (!selectedEvent?.id) return
+    const eventId = selectedEvent?.id
+    if (!eventId) return
     try {
-      const functions = await apiClient.getEventSpecialFunctions(selectedEvent.id)
+      const functions = await apiClient.getEventSpecialFunctions(eventId)
+      // The operator switched Ereignis meanwhile: the prompt would write to that one (Sol review).
+      if (selectedEventIdRef.current !== eventId) return
       const hasDriver = functions.some((f) => f.function_type === "driver" && f.vehicle_id === vehicleId)
       // Guard against the assign→remove race: this runs two network round-trips after the
       // assignment, so the operator may have already unassigned the vehicle. Only prompt if
@@ -745,8 +749,16 @@ export function createResourceActions(board: BoardMutationContext) {
         ? drivenElsewhere(personnel.find((p) => p.id === conflict.resourceId), operations, conflict.targetOperationId)
         : null
     // Released once the move went through: a refused move keeps the vehicle's Fahrer (Sol review).
+    // Asked again on the board as it is now: another desk may have moved the vehicle to the
+    // target meanwhile, and then the person drives it there.
     const releaseDriverAfterMove = async () => {
-      if (driving) await releaseDriverRole(conflict.resourceId, conflict.resourceName, driving, true)
+      if (!driving) return
+      const stillElsewhere = drivenElsewhere(
+        personnel.find((p) => p.id === conflict.resourceId),
+        operationsRef.current,
+        conflict.targetOperationId,
+      )
+      if (stillElsewhere) await releaseDriverRole(conflict.resourceId, conflict.resourceName, stillElsewhere, true)
     }
 
     if (conflict.customResolve) {
@@ -842,7 +854,8 @@ export function createResourceActions(board: BoardMutationContext) {
     armAssignmentCooldown()
     let newRow: string | undefined
     try {
-      newRow = (await apiClient.transferAssignments(sourceId, targetOperationId, [row])).assignment_ids[0]
+      // `exclusive`: a holder that took it meanwhile refuses the move instead of keeping it too.
+      newRow = (await apiClient.transferAssignments(sourceId, targetOperationId, [row], { exclusive: true })).assignment_ids[0]
     } catch (error) {
       const code = ApiError.isConflictError(error) ? error.code : undefined
       if (code === SOURCE_CLOSED_CODE) return "two-step"

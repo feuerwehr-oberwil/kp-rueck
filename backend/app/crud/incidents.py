@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -195,7 +196,12 @@ async def _guard_seen_status(
         return None
     if override_status == current:
         return seen_status
+    raise await _status_changed_error(db, incident)
 
+
+async def _status_changed_error(db: AsyncSession, incident: Incident) -> StatusChangedError:
+    """«Gerade geändert» for this card: where it is now, who put it there and when."""
+    current = incident.status
     result = await db.execute(
         select(StatusTransition, User)
         .outerjoin(User, StatusTransition.user_id == User.id)
@@ -205,11 +211,32 @@ async def _guard_seen_status(
     )
     row = result.first()
     if row is None:
-        raise StatusChangedError(current, None, None, [])
+        return StatusChangedError(current, None, None, [])
     last, user = row
     released = await _released_names(db, last) if current == "complete" and last.to_status == "complete" else []
     changed_by = (user.display_name or user.username) if user is not None else None
-    raise StatusChangedError(current, last.timestamp, changed_by, released)
+    return StatusChangedError(current, last.timestamp, changed_by, released)
+
+
+async def _lock_for_status_write(
+    db: AsyncSession, incident_id: uuid.UUID, new_status: str | None, extra_group_ids: Iterable[uuid.UUID | None] = ()
+) -> None:
+    """The locks of a status write: the card's Aufträge, those a reopen would write to
+    (`_reopen_group_ids`), then the card – in the order of `crud/locking.py`.
+
+    The reopen's Aufträge are read before the card's lock. A completion that lands in between
+    (the card closed, a stop detached) would be undone with an Auftrag nobody locked, so a
+    reopen that finds it under the lock is refused as «Gerade geändert» (Sol review) – the
+    board shows the closed card, and the next reopen locks the right Auftrag."""
+    reopen_groups = await _reopen_group_ids(db, incident_id)
+    await lock_incident_with_group(db, incident_id, extra_group_ids=[*extra_group_ids, *reopen_groups])
+    if new_status is None or new_status == "complete":
+        return
+    if await _reopen_group_ids(db, incident_id) <= reopen_groups:
+        return
+    incident = await get_incident(db, incident_id)
+    if incident is not None and incident.status == "complete":
+        raise await _status_changed_error(db, incident)
 
 
 #: The two statuses whose FIRST entry auto-prints the Einsatzzettel. Narrower than
@@ -819,9 +846,7 @@ async def update_incident(
         # `update_incident_status` takes, in the order of `crud/locking.py`: the Auftrag it
         # is on and the one the body moves it into, then the incident. Completion releases
         # the route's squad under that lock.
-        await lock_incident_with_group(
-            db, incident_id, extra_group_ids=[incident_update.group_id, *await _reopen_group_ids(db, incident_id)]
-        )
+        await _lock_for_status_write(db, incident_id, incident_update.status, [incident_update.group_id])
     incident = await get_incident(db, incident_id)
     if not incident:
         return None
@@ -1046,7 +1071,7 @@ async def update_incident_status(
     # (populate_existing), so a copy the caller loaded earlier cannot hide a commit
     # that landed while this request waited. A reopen also writes to the Aufträge its
     # completion released (`_reopen_group_ids`), so they are locked here too.
-    await lock_incident_with_group(db, incident_id, extra_group_ids=await _reopen_group_ids(db, incident_id))
+    await _lock_for_status_write(db, incident_id, new_status)
     incident = await get_incident(db, incident_id)
     if not incident:
         return None
