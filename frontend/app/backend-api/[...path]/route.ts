@@ -31,14 +31,14 @@ async function proxyRequest(request: NextRequest) {
 
   // Get the path after /backend-api/
   const url = new URL(request.url)
-  // Forward the path as received. We used to append a trailing slash here, on the theory
-  // that FastAPI wants one — but only 76 of the backend's 346 routes are declared with a
-  // slash. For the other 270 the append bought a guaranteed 307 plus a second request for
-  // every single call, which the redirect-following below then silently absorbed: the edge
-  // logs for the demo backend showed exactly 48x 307 and 48x 200 for 48 status polls.
-  // Requests arrive here already stripped of any trailing slash (Next 308s them away), so
-  // sending the path unchanged is the right default; the minority of slash-declared routes
-  // still redirect once and are picked up by the loop below.
+  // Forward the path as received, trailing slash and all. We used to append a trailing slash
+  // here, on the theory that FastAPI wants one — but only 76 of the backend's 346 routes are
+  // declared with a slash. For the other 270 the append bought a guaranteed 307 plus a second
+  // request for every single call, which the redirect-following below then silently absorbed:
+  // the edge logs for the demo backend showed exactly 48x 307 and 48x 200 for 48 status polls.
+  // Next no longer strips the slash (`skipTrailingSlashRedirect` in next.config.mjs), so the
+  // client's `/api/personnel/` reaches the backend as written; a path a caller writes wrong
+  // still redirects once and is picked up by the loop below.
   const targetPath = url.pathname.replace('/backend-api', '')
   const targetUrl = `${backendUrl}${targetPath}${url.search}`
 

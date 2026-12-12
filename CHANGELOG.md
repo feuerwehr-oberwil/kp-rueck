@@ -209,6 +209,13 @@ will keep holding.
 
 ### Fixed
 
+- **The board loads once when it opens.** The page's own refresh no longer queues a second load
+  behind the first, and the socket's resync on connect checks the sync version before it loads.
+  A request to a collection route (`/api/personnel/`) no longer goes 308 → 307 through the proxy:
+  Next keeps the trailing slash; a page address with one (`/map/`) still gets a 308 to the one
+  without. One board open on the local stack: 88 API responses → 48 (29 redirects → 0, the
+  board snapshot 2 → 1).
+
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

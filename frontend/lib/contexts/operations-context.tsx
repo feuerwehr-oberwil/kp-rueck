@@ -217,6 +217,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     vehicles,
     settings,
     refreshOperations,
+    refreshOperationsIfStale,
     reloadWhenSettled,
   } = useBoardSync({
     authLoading,
@@ -466,6 +467,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       boardNeverLoaded,
       formatLocation,
       refreshOperations,
+      refreshOperationsIfStale,
       setBoardDragging,
       vehicleNeedingDriver,
       clearVehicleNeedingDriver,
@@ -501,6 +503,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       boardNeverLoaded,
       formatLocation,
       refreshOperations,
+      refreshOperationsIfStale,
       setBoardDragging,
       vehicleNeedingDriver,
       clearVehicleNeedingDriver,

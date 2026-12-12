@@ -44,6 +44,12 @@ const nextConfig = {
   // Build errors still show in the overlay.
   devIndicators: false,
 
+  // No 308 that strips a trailing slash (Fable hunt 11.12.2026, kp-rueck-8). The backend's
+  // collection routes want theirs (docs/BACKEND.md), so `/backend-api/api/personnel/` went
+  // browser → 308 → proxy → 307 from FastAPI → proxy again: 29 extra round trips on one board
+  // open. The proxy now forwards the path as the client wrote it.
+  skipTrailingSlashRedirect: true,
+
   // Disable ESLint during build (we run it separately in CI)
   eslint: {
     ignoreDuringBuilds: true,

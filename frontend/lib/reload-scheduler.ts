@@ -74,6 +74,12 @@ export class ReloadScheduler {
     return this.inFlight !== null || this.followUp !== null || this.debounceTimer !== null
   }
 
+  /** Resolves once no load runs or waits behind one. A pending debounce is not waited for. */
+  settled(): Promise<void> {
+    const pending = this.followUp ?? this.inFlight
+    return pending ? pending.then(() => this.settled()) : Promise.resolve()
+  }
+
   /** Explicit reload: now, or right after the one in flight. Never gated. */
   request(): Promise<void> {
     return this.enqueue(true)

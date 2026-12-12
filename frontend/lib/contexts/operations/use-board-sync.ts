@@ -30,6 +30,9 @@ function keepIfSame<T>(prev: T, next: T): T {
   return JSON.stringify(prev) === JSON.stringify(next) ? prev : next
 }
 
+/** How old the last sync may be for the board page's open to skip its own load. */
+const FRESH_ON_MOUNT_MS = 5_000
+
 /** What the board's loader needs from the provider: who is signed in, which
  *  Ereignis, the roster/depot loaders, and the provider's own state
  *  setters plus the mutation-cooldown refs it must respect. */
@@ -182,6 +185,17 @@ export function useBoardSync(input: BoardSyncInput) {
     }
     return true
   }, [selectedEvent, setOperations, setGroups, setIsLoading])
+
+  // The board page's open (Fable hunt 11.12.2026, kp-rueck-8): the provider's own first load
+  // is usually running when the page mounts, and a refresh then queued a second full load
+  // right behind it – every snapshot endpoint twice. A load running or queued paints the board
+  // anyway, and one that got through within `FRESH_ON_MOUNT_MS` is fresh enough.
+  const refreshOperationsIfStale = useCallback(async (): Promise<void> => {
+    const scheduler = reloadSchedulerRef.current
+    if (scheduler?.busy) return
+    if (lastSyncAt && Date.now() - lastSyncAt.getTime() < FRESH_ON_MOUNT_MS) return
+    await refreshOperations()
+  }, [lastSyncAt, refreshOperations])
 
   // A reload that waits its turn like a socket event: held while a mutation's cooldown holds,
   // then run once. For an action that learnt the server differs from what it showed (a 409),
@@ -649,6 +663,23 @@ export function useBoardSync(input: BoardSyncInput) {
       if (wsClient.getStatus() === 'connected' && !materialGroupsStale) stopPolling()
     }
 
+    // Resync once per (re)connect: events broadcast while we weren't in the room are gone
+    // for good – without this the board stays stale until the next unrelated mutation
+    // triggers an event. A version check first, as a poll tick does (the version covers
+    // everything the snapshot reads), after any load that is out, which may have read
+    // before the join. A socket that comes up during or just after the board's first load
+    // so costs one cheap read, not a second board load (Fable hunt 11.12.2026,
+    // kp-rueck-8). Respects the cooldown queue like any other remote update.
+    const resyncAfterConnect = async () => {
+      await reloadScheduler.settled()
+      if (!active || isTabReleased()) return
+      const unchanged = await apiClient.getSyncVersion(eventId).then(
+        ({ version }) => version === lastSyncVersionRef.current,
+        () => false,
+      )
+      if (active && !unchanged) void reloadScheduler.requestAuto()
+    }
+
     const statusUnsubscribe = wsClient.onStatusChange((status: WebSocketStatus) => {
       // When the socket came up (see `BoardSyncStatus.liveSince`). And when a
       // socket that vouched for the board goes away, the board WAS current up
@@ -673,11 +704,7 @@ export function useBoardSync(input: BoardSyncInput) {
         startPolling()
       } else if (status === 'connected') {
         stopPolling()
-        // Resync once per (re)connect: events broadcast while we weren't in
-        // the room are gone for good — without this the board stays stale
-        // until the next unrelated mutation triggers an event. Respects the
-        // cooldown queue like any other remote update.
-        handleRemoteUpdate()
+        void resyncAfterConnect()
       }
     })
 
@@ -750,6 +777,7 @@ export function useBoardSync(input: BoardSyncInput) {
     vehicles,
     settings,
     refreshOperations,
+    refreshOperationsIfStale,
     reloadWhenSettled,
   }
 }
