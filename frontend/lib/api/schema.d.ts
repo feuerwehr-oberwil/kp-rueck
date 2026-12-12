@@ -7537,8 +7537,10 @@ export interface components {
             error_count: number;
             /** Consecutive Failures */
             consecutive_failures: number;
-            /** Interval Seconds */
-            interval_seconds: number;
+            /** Started */
+            started: boolean;
+            /** Stale After Seconds */
+            stale_after_seconds: number;
         };
         /**
          * DiveraResponseKindCounts

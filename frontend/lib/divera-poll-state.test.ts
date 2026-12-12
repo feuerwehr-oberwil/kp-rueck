@@ -10,7 +10,8 @@ const status = (over: Partial<ApiDiveraPollingStatus> = {}): ApiDiveraPollingSta
   poll_count: 40,
   error_count: 0,
   consecutive_failures: 0,
-  interval_seconds: 30,
+  started: true,
+  stale_after_seconds: 180,
   ...over,
 })
 
@@ -28,19 +29,22 @@ describe('diveraPollState', () => {
     })
   })
 
-  it('says «gestört» when no success came for the interval plus two missed ones', () => {
+  it('says «gestört» when no success came for the stale deadline the server names', () => {
     const at = (ago: number) => new Date(NOW - ago * 1000).toISOString()
-    expect(diveraPollState(status({ last_poll: at(90) }), NOW).kind).toBe('ok')
-    expect(diveraPollState(status({ last_poll: at(91) }), NOW)).toEqual({ kind: 'broken', lastSuccess: at(91) })
+    // A poll that ran into the timeout and is retried is not yet «gestört».
+    expect(diveraPollState(status({ last_poll: at(180) }), NOW).kind).toBe('ok')
+    expect(diveraPollState(status({ last_poll: at(181) }), NOW)).toEqual({ kind: 'broken', lastSuccess: at(181) })
   })
 
-  it('says «gestört» when a loop that ran has stopped, «noch kein Abruf» when none ever ran', () => {
+  it('says «gestört» when a loop that started has stopped, «noch kein Abruf» when none ever started', () => {
     expect(diveraPollState(status({ polling: false }), NOW).kind).toBe('broken')
-    // Startup, and a standby or demo that never polls.
-    const never = { polling: false, last_poll: null, poll_count: 0, error_count: 0 }
+    // Standby and demo never start it.
+    const never = { polling: false, started: false, last_poll: null, poll_count: 0, error_count: 0 }
     expect(diveraPollState(status(never), NOW)).toEqual({ kind: 'waiting' })
-    expect(diveraPollState(status({ ...never, polling: true }), NOW)).toEqual({ kind: 'waiting' })
-    expect(diveraPollState(status({ ...never, polling: true, consecutive_failures: 2, error_count: 2 }), NOW)).toEqual({
+    // Stopped during its first request: no result, but not «noch kein Abruf».
+    expect(diveraPollState(status({ ...never, started: true }), NOW)).toEqual({ kind: 'broken', lastSuccess: null })
+    expect(diveraPollState(status({ ...never, started: true, polling: true }), NOW)).toEqual({ kind: 'waiting' })
+    expect(diveraPollState(status({ ...never, started: true, polling: true, consecutive_failures: 2, error_count: 2 }), NOW)).toEqual({
       kind: 'broken',
       lastSuccess: null,
     })

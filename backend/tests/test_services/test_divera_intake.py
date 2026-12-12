@@ -642,7 +642,8 @@ async def test_a_station_without_a_key_never_starts_polling(monkeypatch):
         "poll_count": 0,
         "error_count": 0,
         "consecutive_failures": 0,
-        "interval_seconds": settings.divera_poll_interval_seconds,
+        "started": False,
+        "stale_after_seconds": round(3 * (settings.divera_poll_interval_seconds + 30)),
     }
 
 
@@ -700,10 +701,14 @@ async def test_a_rejected_key_is_a_failed_poll_not_an_empty_one(caplog):
     poller = _poller_with(_json_handler({"success": False, "message": "invalid accesskey"}))
     sink = _Sink()
 
-    with caplog.at_level(logging.WARNING, logger="app.services.divera_poller"), pytest.raises(DiveraRefusedError):
+    with (
+        caplog.at_level(logging.WARNING, logger="app.services.divera_poller"),
+        pytest.raises(DiveraRefusedError, match="invalid accesskey"),
+    ):
         await poller._fetch_and_process_alarms(sink)
 
-    assert "success=false" in caplog.text
+    # The loop logs it, once per failure streak – not the fetch on every poll.
+    assert caplog.text == ""
     assert sink.received == []
 
 
@@ -927,7 +932,7 @@ async def test_a_refused_key_fails_the_poll_once_in_the_log_and_recovers(monkeyp
     while no alarm came through (Astra hunt 2026-12-12, kp-rueck-5). Two refusals, then Divera
     answers: the stats say so, and the log has one failure line and one recovery line."""
     monkeypatch.setattr(settings, "divera_poll_interval_seconds", 0)
-    answers = [{"success": False}, {"success": False}]
+    answers = [{"success": False, "message": "invalid accesskey"}, {"success": False}]
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=answers.pop(0) if answers else _alarm_payload())
@@ -943,7 +948,8 @@ async def test_a_refused_key_fails_the_poll_once_in_the_log_and_recovers(monkeyp
     assert poller.stats["consecutive_failures"] == 0
     assert poller.stats["error_count"] == 2
     assert poller.stats["last_poll"] is not None
-    assert caplog.text.count("Divera poll failing: DiveraRefusedError") == 1
+    assert caplog.text.count("Divera poll failing: DiveraRefusedError: invalid accesskey") == 1
+    assert caplog.text.count("Divera poll failing") == 1
     assert caplog.text.count("Divera poll recovered after 2 failed poll(s)") == 1
 
 
@@ -970,3 +976,5 @@ async def test_stopping_mid_request_is_a_shutdown_not_an_error(monkeypatch, dive
     assert poller.is_polling is False
     assert poller.stats["error_count"] == 0
     assert poller.stats["poll_count"] == 0
+    # Stopped before its first result: «started», so the menu does not read it as «noch kein Abruf».
+    assert poller.stats["started"] is True

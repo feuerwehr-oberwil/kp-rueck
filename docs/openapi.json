@@ -21064,9 +21064,13 @@
             "type": "integer",
             "title": "Consecutive Failures"
           },
-          "interval_seconds": {
+          "started": {
+            "type": "boolean",
+            "title": "Started"
+          },
+          "stale_after_seconds": {
             "type": "integer",
-            "title": "Interval Seconds"
+            "title": "Stale After Seconds"
           }
         },
         "type": "object",
@@ -21077,7 +21081,8 @@
           "poll_count",
           "error_count",
           "consecutive_failures",
-          "interval_seconds"
+          "started",
+          "stale_after_seconds"
         ],
         "title": "DiveraPollingStatus",
         "description": "The polling fallback, for the Verbindung indicator."
