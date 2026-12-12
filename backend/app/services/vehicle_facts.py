@@ -63,6 +63,17 @@ async def exercise_breakdowns(db: AsyncSession, incident_ids: Collection[uuid.UU
     return {uuid.UUID(value) for value in result.scalars() if value}
 
 
+async def exercise_breakdown_names(db: AsyncSession, incident_id: uuid.UUID) -> set[str]:
+    """The names of the vehicles that broke down in the Übung on this incident (any stint)."""
+    result = await db.execute(
+        select(AuditLog.changes_json["vehicle_name"].astext)
+        .where(AuditLog.resource_type == "incident")
+        .where(AuditLog.resource_id == incident_id)
+        .where(AuditLog.action_type == "vehicle_down")
+    )
+    return {name for name in result.scalars() if name}
+
+
 async def record_vehicle_fact(
     db: AsyncSession,
     *,

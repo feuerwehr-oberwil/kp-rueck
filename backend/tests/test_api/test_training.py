@@ -712,6 +712,40 @@ async def test_simulate_vehicle_breakdown(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_field_complete_after_a_breakdown_asks_for_a_pickup(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    training_event: Event,
+    active_incident: Incident,
+    test_editor: User,
+):
+    """The TLF «bleibt vor Ort» broke down in the Übung: «Einsatz beendet» must not answer
+    «fährt selbst» in it – the KP gets the pickup request."""
+    from app.models import IncidentAssignment, Vehicle
+
+    vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
+    db_session.add(vehicle)
+    await db_session.flush()
+    db_session.add(
+        IncidentAssignment(
+            id=uuid4(),
+            incident_id=active_incident.id,
+            resource_type="vehicle",
+            resource_id=vehicle.id,
+            driver_stay=True,
+        )
+    )
+    await db_session.commit()
+    url = f"/api/training/events/{training_event.id}/simulate/vehicle-breakdown/{active_incident.id}"
+    assert (await editor_client.post(url)).status_code == 200
+
+    await report_field_complete(db_session, active_incident, user=test_editor, pickup_needed=None, request=None)
+    await db_session.refresh(active_incident)
+    assert active_incident.pickup_needed is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_simulate_vehicle_breakdown_without_vehicle_conflicts(
     editor_client: AsyncClient, training_event: Event, active_incident: Incident
 ):

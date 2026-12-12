@@ -194,6 +194,7 @@ def _facts(incident: Incident, broken_down: Set[UUID]) -> IncidentFacts:
         has_rapport=incident.has_schadenplatz_rapport,
         has_coordinates=incident.location_lat is not None and incident.location_lng is not None,
         vehicle_ids=tuple(v.vehicle_id for v in incident.assigned_vehicles if v.assignment_id not in broken_down),
+        vehicle_down=any(v.assignment_id in broken_down for v in incident.assigned_vehicles),
     )
 
 

@@ -209,8 +209,9 @@ async def test_an_inject_writes_vorhin(editor_client: AsyncClient, db_session: A
 async def test_a_vehicle_that_broke_down_plans_no_drive(
     editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
 ):
-    """The only TLF broke down en route: it stays assigned for the trainee to replace, but the
-    Regie does not plan its drive – the Autopilot would retry a refused step every tick."""
+    """The only TLF broke down en route: it stays assigned for the trainee to replace. The Regie
+    plans neither its drive (the Autopilot would retry a refused step every tick) nor «Fahrzeug
+    vor Ort» (nothing may arrive before the replacement): the KP is next."""
     vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
     incident = await _reko_incident(db_session, training_event, "Rebgasse")
     incident.status = "enroute"
@@ -227,8 +228,7 @@ async def test_a_vehicle_that_broke_down_plans_no_drive(
 
     assert (await editor_client.post(f"{base}/simulate/vehicle-breakdown/{incident.id}")).status_code == 200
 
-    [step] = _incident((await editor_client.get(f"{base}/regie")).json(), incident)["steps"]
-    assert step["key"] == "vehicle_on_scene"
+    assert _incident((await editor_client.get(f"{base}/regie")).json(), incident)["steps"] == []
 
 
 @pytest_asyncio.fixture
