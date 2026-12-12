@@ -213,7 +213,7 @@ will keep holding.
   material on «Fertig» – the vehicle dialog now reads «… zugewiesen · Antippen gilt sofort» and
   closes with «Schliessen» instead of a «Fertig» that commits nothing. The keys 1–9 press the
   Nth tile of the list: with «Zu Fuss» first, «2» is the first vehicle (it was the second), and a
-  closed module's items no longer count. Progress bars tell a screen reader their value
+  closed module's items no longer count, and a disabled tile counts but does nothing. Progress bars tell a screen reader their value
   (Astra kp-rueck-18, kp-rueck-24).
 
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for

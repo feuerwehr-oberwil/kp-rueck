@@ -619,7 +619,53 @@ describe("1–9 press the Nth tile of the list", () => {
     question.append(answer)
     document.body.append(question)
     fireEvent.keyDown(answer, { key: "1" })
+    // Sol review r3: its focused button went disabled while it works, and the key lands on the
+    // page body – the question still owns it.
+    fireEvent.keyDown(document.body, { key: "1" })
     question.remove()
     expect(onToggleZuFuss).toHaveBeenCalledTimes(1)
+  })
+
+  // Sol review r3: the help counts every tile on screen. Skipping a disabled one shifted the
+  // number of each tile after it.
+  it("counts a disabled tile, and its key does nothing", async () => {
+    const user = userEvent.setup()
+    const onAssignVehicle = vi.fn()
+    renderWithIntl(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="vehicles"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[
+          { id: "v1", name: "TLF", type: "Tanklöschfahrzeug" },
+          { id: "v2", name: "MTW", type: "Mannschaftstransporter" },
+        ]}
+        materials={[]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={onAssignVehicle}
+        onAssignMaterial={vi.fn()}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+        onToggleZuFuss={vi.fn()}
+      />,
+    )
+    const drawn = [...document.querySelectorAll<HTMLButtonElement>("[data-pick-tile]")]
+    const keyOf = (tile: HTMLButtonElement) => String(drawn.indexOf(tile) + 1)
+    // The first vehicle drawn cannot be pressed (like a defective item in a module).
+    const [blocked, free] = drawn.filter((tile) => /TLF|MTW/.test(tile.textContent ?? ""))
+    blocked.disabled = true
+    ;(document.activeElement as HTMLElement | null)?.blur()
+
+    await user.keyboard(keyOf(blocked))
+    expect(onAssignVehicle).not.toHaveBeenCalled()
+    await user.keyboard(keyOf(free))
+    expect(onAssignVehicle).toHaveBeenCalledTimes(1)
+    expect(free.textContent).toContain(onAssignVehicle.mock.calls[0][1])
   })
 })

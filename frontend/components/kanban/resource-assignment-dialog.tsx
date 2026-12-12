@@ -25,7 +25,7 @@ import { AssignmentConfirmDialogs } from "@/components/kanban/assignment-confirm
 import { CrewAssignmentList } from "@/components/kanban/crew-assignment-list"
 import { type AssignableVehicle, VehicleAssignmentList } from "@/components/kanban/vehicle-assignment-list"
 import { usePersonNaming } from "@/components/person-name"
-import { onPickerKeyDown, PICKER_FOOTER, visiblePickTiles } from "@/components/ui/picker-keys"
+import { drawnPickTiles, onPickerKeyDown, PICKER_FOOTER } from "@/components/ui/picker-keys"
 
 interface ResourceAssignmentDialogProps {
   open: boolean
@@ -388,8 +388,8 @@ export function ResourceAssignmentDialog({
   const assignedVehicleNames = vehicles.filter((v) => assignedVehicleIds.includes(v.id)).map((v) => v.name)
 
   // Quick number-key assignment (1..9): press the Nth tile of the list – «Zu Fuss», a module's
-  // header and the tiles of an open module count, the tiles of a closed one do not – the same
-  // action as clicking it. The onAssign*/onRemove* callbacks are wired by the parent, so in
+  // header and the tiles of an open module count, a disabled tile too (its key does nothing),
+  // the tiles of a closed one do not – the same action as clicking it. The onAssign*/onRemove* callbacks are wired by the parent, so in
   // route-assign mode this assigns to the Auftrag (via assignResource) exactly like clicking.
   // An effect event, so a key always sees the list of the latest render.
   const listRef = useRef<HTMLDivElement>(null)
@@ -399,12 +399,14 @@ export function ResourceAssignmentDialog({
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
     // The compact «Filtern» menu has type-ahead of its own.
     if (target?.closest?.('[role="menu"]')) return
-    // A question over the picker (the driver prompt, a confirm) owns its keys (Sol review).
-    const layer = target?.closest?.('[role="dialog"], [role="alertdialog"]')
-    if (layer && listRef.current && !layer.contains(listRef.current)) return
+    // A question over the picker (the driver prompt, a confirm) owns its keys – also when its
+    // focused button went disabled while it works and the key lands on the page body.
+    const list = listRef.current
+    const layers = document.querySelectorAll('[role="dialog"], [role="alertdialog"]')
+    if (list && [...layers].some((layer) => !layer.contains(list))) return
     if (e.key.length !== 1 || e.key < "1" || e.key > "9") return
-    const tile = visiblePickTiles(listRef.current)[Number(e.key) - 1]
-    if (tile) {
+    const tile = drawnPickTiles(list)[Number(e.key) - 1]
+    if (tile && !tile.matches(":disabled")) {
       e.preventDefault()
       tile.click()
     }
