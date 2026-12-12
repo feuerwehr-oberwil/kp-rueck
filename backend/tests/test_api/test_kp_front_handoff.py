@@ -8,7 +8,7 @@ on a known one. A send goes like the board's: the preview first, then its finger
 import asyncio
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -206,7 +206,9 @@ async def test_a_change_after_the_preview_sends_nothing(
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("real_commits")
 async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch):
-    """Two operators click within the same second: both reach KP Front, one mark, one Verlauf line."""
+    """Two operators click within the same second: both reach KP Front, one mark, one Verlauf line.
+    The «had it already» answer comes back first and marks; the «opened it» answer still records
+    the version KP Front opened (Sol review)."""
     sessions = async_sessionmaker(test_engine, expire_on_commit=False)
     user_id, event_id, incident_id = uuid4(), uuid4(), uuid4()
     async with sessions() as db:
@@ -235,7 +237,10 @@ async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkey
     async def held(request: httpx.Request) -> httpx.Response:
         # KP Front answers only once both requests are in flight – the sends overlap for sure.
         await asyncio.wait_for(both_sent.wait(), timeout=5)
-        return front(request)
+        response = front(request)
+        if json.loads(response.content)["created"]:
+            await asyncio.sleep(0.3)  # the «created: false» send locks and marks first
+        return response
 
     monkeypatch.setattr(kp_front_handoff, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(held)))
     request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 0)})
@@ -252,7 +257,9 @@ async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkey
 
     assert len(front.requests) == 2 and len(front.known) == 1
     async with sessions() as db:
-        assert (await db.get(Incident, incident_id)).kp_front_handoff_at is not None
+        marked = await db.get(Incident, incident_id)
+        assert marked is not None and marked.kp_front_handoff_at is not None
+        assert (await kp_front_handoff.preview(db, marked)).sent == "same"
         rows = (await db.scalars(select(JournalEntry).where(JournalEntry.incident_id == incident_id))).all()
         assert len([r for r in rows if (r.data or {}).get("action") == "kp_front_handoff"]) == 1
 
@@ -469,6 +476,84 @@ async def test_the_alarm_time_is_the_alarms_not_the_cards(db_session: AsyncSessi
     await db_session.commit()
 
     assert (await kp_front_handoff.preview(db_session, test_incident)).alarm.started_at == alarm_at
+
+
+@pytest.mark.asyncio
+async def test_the_alarm_time_of_a_merged_alarm_survives_a_reattach_and_a_bad_stamp(
+    db_session: AsyncSession, test_incident: Incident
+):
+    """Sol review of kp-rueck-X3: the Divera alarm (`ts_create`) came in on a card merged into
+    this one; it keeps its time when the alarm is attached to another Ereignis (the pool row's
+    link moves), and a millisecond stamp no clock reads falls back instead of a 500."""
+    from app.models import DiveraEmergency
+
+    alarm_at = datetime(2026, 12, 12, 2, 0, tzinfo=UTC)
+    report = Incident(
+        id=uuid4(),
+        event_id=test_incident.event_id,
+        title="Brand",
+        type="brandbekaempfung",
+        priority="high",
+        status="incoming",
+        source="divera",
+        source_ref="36591264",
+        merged_into_id=test_incident.id,
+        deleted_at=datetime.now(UTC),
+    )
+    db_session.add(report)
+    await db_session.flush()
+    alarm = DiveraEmergency(
+        source="divera",
+        source_id="36591264",
+        title="Brand",
+        created_incident_id=report.id,
+        raw_payload_json={"ts_create": int(alarm_at.timestamp())},
+    )
+    db_session.add_all(
+        [
+            alarm,
+            DiveraEmergency(
+                source="bma",
+                source_id="BMA-8",
+                title="BMA",
+                created_incident_id=test_incident.id,
+                raw_payload_json={"ts_create": int(alarm_at.timestamp()) * 1000},
+            ),
+        ]
+    )
+    await db_session.commit()
+    preview = await kp_front_handoff.preview(db_session, test_incident)
+    assert preview.alarm.started_at == alarm_at and preview.alarm_time_known
+
+    alarm.created_incident_id = None  # attached elsewhere: the link went with it
+    await db_session.commit()
+    assert (await kp_front_handoff.preview(db_session, test_incident)).alarm.started_at == alarm_at
+
+
+def test_an_alarm_time_is_one_instant_in_utc_and_without_an_offset_station_time():
+    """The same instant spelt two ways hashes the same; «02:00» from a Swiss sender is 01:00 UTC
+    in winter, not 02:00 UTC."""
+    from app.models import DiveraEmergency
+
+    def at(started: str) -> datetime | None:
+        return kp_front_handoff._alarm_time(DiveraEmergency(title="x", raw_payload_json={"started_at": started}))
+
+    utc = datetime(2026, 12, 12, 1, 0, tzinfo=UTC)
+    for spelling in ("2026-12-12T02:00:00+01:00", "2026-12-12T01:00:00Z", "2026-12-12T02:00:00"):
+        parsed = at(spelling)
+        assert parsed == utc and parsed is not None and parsed.utcoffset() == timedelta(0), spelling
+
+
+@pytest.mark.asyncio
+async def test_the_preview_names_the_cards_priority_and_whether_the_time_is_the_alarms(
+    db_session: AsyncSession, test_incident: Incident
+):
+    """The confirm says «Mittel → Normal» from the server's card, not a stale local one, and
+    labels a card's creation as such when no alarm time came (Sol review)."""
+    test_incident.priority = "low"
+    await db_session.commit()
+    preview = await kp_front_handoff.preview(db_session, test_incident)
+    assert (preview.source_priority, preview.alarm.priority, preview.alarm_time_known) == ("low", "LOW", False)
 
 
 @pytest.mark.asyncio

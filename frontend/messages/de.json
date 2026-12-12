@@ -1371,6 +1371,7 @@
       "type": "Einsatzart",
       "priority": "Priorität",
       "received": "Alarmierung",
+      "receivedHere": "Erfasst",
       "alarm": "Alarm",
       "priorityHigh": "Hoch",
       "priorityLow": "Normal",

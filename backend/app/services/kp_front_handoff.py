@@ -40,7 +40,7 @@ from typing import Literal, NamedTuple
 import httpx
 from fastapi import Request
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import select
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
@@ -51,7 +51,7 @@ from ..utils.error_codes import DomainError, ErrorCode
 from .audit import log_action
 from .event_lead import system_leads
 from .merge_links import merged_into_ids
-from .rapport_rows import TYPE_LABELS
+from .rapport_rows import LOCAL_TZ, TYPE_LABELS
 
 #: KP Front's `source` slug for us: ≤16 characters, `^[a-z0-9][a-z0-9_-]*$`, none of its reserved ones.
 SOURCE = "kp-rueck"
@@ -116,6 +116,10 @@ class KpFrontPreview(BaseModel):
 
     alarm: KpFrontAlarm
     fingerprint: str
+    #: The card's own priority now: KP Front's «LOW» is «Mittel» or «Niedrig» here.
+    source_priority: str
+    #: True: `alarm.started_at` is the alarm's time; False: the card's creation stands in.
+    alarm_time_known: bool
     #: After a hand-over: is the card still the version KP Front got? «changed» – say it by radio
     #: (kp-rueck-X4); «unknown» – KP Front kept an earlier version. None before a hand-over.
     sent: Literal["same", "changed", "unknown"] | None = None
@@ -129,9 +133,16 @@ class KpFrontSend(BaseModel):
 
 async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
     """The alarm this Einsatz would send now, with its fingerprint."""
-    alarm = alarm_payload(incident, await upstream(db, incident), started_at=await alarm_started_at(db, incident))
+    started_at = await alarm_started_at(db, incident)
+    alarm = alarm_payload(incident, await upstream(db, incident), started_at=started_at)
     fingerprint = hashlib.sha256(alarm.model_dump_json().encode()).hexdigest()
-    return KpFrontPreview(alarm=alarm, fingerprint=fingerprint, sent=_sent_state(incident, fingerprint))
+    return KpFrontPreview(
+        alarm=alarm,
+        fingerprint=fingerprint,
+        source_priority=incident.priority,
+        alarm_time_known=started_at is not None,
+        sent=_sent_state(incident, fingerprint),
+    )
 
 
 def _sent_state(incident: Incident, fingerprint: str) -> Literal["same", "changed", "unknown"] | None:
@@ -146,17 +157,20 @@ def _sent_state(incident: Incident, fingerprint: str) -> Literal["same", "change
 
 
 def _alarm_time(emergency: DiveraEmergency) -> datetime | None:
-    """When the alarm went out, as its sender said: `started_at` (the generic intake) or
-    Divera's `ts_create` (Unix seconds). None when the sender gave neither."""
+    """When the alarm went out, as its sender said, in UTC: `started_at` (the generic intake;
+    without an offset it is station time) or Divera's `ts_create` (Unix seconds). None when the
+    sender gave neither, or a value no clock reads – the card's creation then stands in."""
     raw = emergency.raw_payload_json or {}
     started = raw.get("started_at")
     if isinstance(started, str):
         with contextlib.suppress(ValueError):
             parsed = datetime.fromisoformat(started)
-            return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+            return (parsed if parsed.tzinfo else parsed.replace(tzinfo=LOCAL_TZ)).astimezone(UTC)
     created = raw.get("ts_create")
     if isinstance(created, int | float) and created > 0:
-        return datetime.fromtimestamp(created, UTC)
+        # A millisecond stamp is past the year 9999 and raises: no time, not a 500.
+        with contextlib.suppress(ValueError, OverflowError, OSError):
+            return datetime.fromtimestamp(created, UTC)
     return None
 
 
@@ -165,7 +179,13 @@ async def alarm_started_at(db: AsyncSession, incident: Incident) -> datetime | N
     the earliest when several. None for a card typed in here (Astra hunt 2026-12-12,
     kp-rueck-X3: the hand-over sent the card's creation as the alarm time)."""
     cards = [incident.id, *await merged_into_ids(db, incident.id)]
-    alarms = await db.scalars(select(DiveraEmergency).where(DiveraEmergency.created_incident_id.in_(cards)))
+    # By the card's link, and by the alarm each card names (`source`, `source_ref`): attaching
+    # the alarm to another Ereignis moves the link, but this card still came from that alarm.
+    reports = await db.scalars(select(Incident).where(Incident.id.in_(cards)))
+    pairs = [pair for report in reports if (pair := _pair(report)) != (None, None)]
+    named = tuple_(DiveraEmergency.source, DiveraEmergency.source_id).in_(pairs) if pairs else None
+    linked = DiveraEmergency.created_incident_id.in_(cards)
+    alarms = await db.scalars(select(DiveraEmergency).where(or_(linked, named) if named is not None else linked))
     times = [time for alarm in alarms if (time := _alarm_time(alarm)) is not None]
     return min(times) if times else None
 
@@ -357,7 +377,12 @@ async def hand_over(
     locked = await lock_incident(db, incident_id)
     if locked is None:
         return None
-    if locked.kp_front_handoff_at is None:
+    if locked.kp_front_handoff_at is not None:
+        # Another desk's send marked it while this one was out. KP Front opened the Einsatz from
+        # THIS payload (`created`) – a version to keep, even if the other answer named none.
+        if answer.created and locked.kp_front_handoff_fingerprint is None:
+            locked.kp_front_handoff_fingerprint = fingerprint
+    else:
         locked.kp_front_handoff_at = datetime.now(UTC)
         # The version KP Front holds now – unless it kept an earlier one (`created` False).
         locked.kp_front_handoff_fingerprint = fingerprint if answer.created else None

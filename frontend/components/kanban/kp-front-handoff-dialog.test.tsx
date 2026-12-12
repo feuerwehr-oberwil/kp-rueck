@@ -51,6 +51,8 @@ const op = makeOperation({
 const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
   fingerprint,
   sent: null,
+  source_priority: 'high',
+  alarm_time_known: true,
   alarm: {
     source: 'kp-rueck',
     source_id: 'op-14',
@@ -204,17 +206,29 @@ describe('KpFrontHandoffDialog', () => {
     expect(
       screen.getByText('Nur Übung · In KP Front ‹Übung› wählen. Ort und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.'),
     ).toBeInTheDocument()
+    // Still off once the list is in – not only while it loads.
+    expect(await screen.findByText('Brand Dachstock')).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
   })
 
   // kp-rueck-X8: KP Front knows only Hoch and Normal – the confirm says where «Mittel» goes.
   it('says that a «Mittel» card arrives as «Normal» in KP Front', async () => {
-    api.getKpFrontPreview.mockResolvedValue({ ...preview('Rauch', 'fp-1'), alarm: { ...preview('Rauch', 'fp-1').alarm, priority: 'LOW' } })
-    renderWithIntl(<Footer operation={{ ...op, priority: 'medium' }} />)
+    const low = preview('Rauch', 'fp-1')
+    api.getKpFrontPreview.mockResolvedValue({ ...low, source_priority: 'medium', alarm: { ...low.alarm, priority: 'LOW' } })
+    // The local card is stale («Niedrig»): the label follows the server's card, read with the list.
+    renderWithIntl(<Footer operation={{ ...op, priority: 'low' }} />)
 
     expect(await screen.findByText('Mittel → Normal in KP Front')).toBeInTheDocument()
     // The row is the alarm time now, not the card's arrival (kp-rueck-X3).
     expect(screen.getByText('Alarmierung')).toBeInTheDocument()
+  })
+
+  it('labels the card\'s creation «Erfasst» when no alarm time came', async () => {
+    api.getKpFrontPreview.mockResolvedValue({ ...preview('Rauch', 'fp-1'), alarm_time_known: false })
+    renderWithIntl(<Footer operation={op} />)
+
+    expect(await screen.findByText('Erfasst')).toBeInTheDocument()
+    expect(screen.queryByText('Alarmierung')).not.toBeInTheDocument()
   })
 
   it('offers no send with the older list when it cannot be read again on reopening', async () => {
