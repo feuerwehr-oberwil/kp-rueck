@@ -525,6 +525,37 @@ class TestAnwesenheit:
         assert "Niemals Nils" not in text
         assert "Geist Gustav" not in text
 
+    @pytest.mark.asyncio
+    async def test_a_returning_member_counts_both_stints(self, db_session: AsyncSession, test_event: Event):
+        """Astra hunt 2026-12-12, kp-rueck-7: 01:00–02:10 and 04:00–04:10 are 1:20 for one person,
+        rounded once to 1:30 (per stint it would be 2:00) – the report printed only the second
+        stint when the return overwrote the first arrival."""
+        at = lambda hour, minute=0: datetime(2026, 6, 1, hour, minute, tzinfo=UTC)
+        person = Personnel(id=uuid4(), name="Zurück Zora", role="Mannschaft", status="available")
+        db_session.add(person)
+        await db_session.flush()
+        db_session.add(
+            EventAttendance(
+                id=uuid4(),
+                event_id=test_event.id,
+                personnel_id=person.id,
+                checked_in=False,
+                checked_in_at=at(4),
+                checked_out_at=at(4, 10),
+                earlier_stints=[[at(1).isoformat(), at(2, 10).isoformat()]],
+            )
+        )
+        test_event.archived_at = at(6)
+        await db_session.commit()
+
+        text = _extract_text(
+            build_event_report_pdf(await collect_event_report_data(db_session, test_event.id), generated_by="u")
+        )
+        assert "1 Anwesende · Einsatzstunden 01:20 · gerundet 01:30" in text
+        # One row per stint.
+        assert "01:10" in text and "00:10" in text
+        assert text.count("Zurück Zora") == 2
+
     def test_no_heading_without_a_single_check_in(self, simple_event: Event, simple_incident: Incident):
         data = EventReportData(
             event=simple_event,

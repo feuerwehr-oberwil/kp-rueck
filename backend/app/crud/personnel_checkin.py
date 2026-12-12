@@ -232,6 +232,15 @@ async def check_in_personnel(
         if attendance.checked_out_at is not None:
             attendance.planned_from = None
             attendance.planned_until = None
+            # …and the stint that ended is kept for the hours, the departure cleared: the row
+            # holds one arrival and one departure (kp-rueck-7).
+            if attendance.checked_in_at is not None:
+                attendance.earlier_stints = [
+                    *attendance.earlier_stints,
+                    [attendance.checked_in_at.isoformat(), attendance.checked_out_at.isoformat()],
+                ]
+            attendance.checked_out_at = None
+            attendance.checked_out_by_user_id = None
         # Update existing record
         attendance.checked_in = True
         attendance.checked_in_at = now

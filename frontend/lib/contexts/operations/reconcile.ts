@@ -155,6 +155,13 @@ export function reconcileEvent(
             operation.leaderId = person.id
             operation.leaderName = person.name
           }
+        } else {
+          // Not in the checked-in roster: gone home while still assigned (kp-rueck-8).
+          ;(operation.checkedOutCrew ??= []).push({
+            personnelId: assignment.resource_id,
+            assignmentId: assignment.id,
+            isLeader: assignment.is_leader,
+          })
         }
       } else if (assignment.resource_type === "material") {
         operation.materials.push(assignment.resource_id)
