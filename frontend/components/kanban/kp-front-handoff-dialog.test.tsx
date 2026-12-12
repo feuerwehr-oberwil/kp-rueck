@@ -50,6 +50,7 @@ const op = makeOperation({
 /** The server's preview: what would go now, with the reference under the Meldung. */
 const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
   fingerprint,
+  sent: null,
   alarm: {
     source: 'kp-rueck',
     source_id: 'op-14',
@@ -195,12 +196,25 @@ describe('KpFrontHandoffDialog', () => {
     expect(api.handOverToKpFront).toHaveBeenLastCalledWith('op-14', 'fp-2')
   })
 
-  it('in an Übung shows what would go, but does not send', async () => {
+  // Astra hunt 2026-12-12 (kp-rueck-X7): the Übung says how to rehearse the hand-over by radio.
+  it('in an Übung shows what would go and how to rehearse it, but does not send', async () => {
     station.training = true
     renderWithIntl(<Footer operation={op} />)
 
-    expect(screen.getByText('In einer Übung aus.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Nur Übung · In KP Front ‹Übung› wählen. Ort und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.'),
+    ).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
+  })
+
+  // kp-rueck-X8: KP Front knows only Hoch and Normal – the confirm says where «Mittel» goes.
+  it('says that a «Mittel» card arrives as «Normal» in KP Front', async () => {
+    api.getKpFrontPreview.mockResolvedValue({ ...preview('Rauch', 'fp-1'), alarm: { ...preview('Rauch', 'fp-1').alarm, priority: 'LOW' } })
+    renderWithIntl(<Footer operation={{ ...op, priority: 'medium' }} />)
+
+    expect(await screen.findByText('Mittel → Normal in KP Front')).toBeInTheDocument()
+    // The row is the alarm time now, not the card's arrival (kp-rueck-X3).
+    expect(screen.getByText('Alarmierung')).toBeInTheDocument()
   })
 
   it('offers no send with the older list when it cannot be read again on reopening', async () => {

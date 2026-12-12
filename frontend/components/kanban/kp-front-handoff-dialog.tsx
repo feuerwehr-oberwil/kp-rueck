@@ -128,7 +128,11 @@ export function KpFrontHandoffDialog({
       [t('meldung'), alarm.text],
       // KP Front's own words: its German label, its two priorities.
       [t('type'), alarm.type],
-      [t('priority'), alarm.priority === 'HIGH' ? t('priorityHigh') : t('priorityLow')],
+      // KP Front has no «Mittel»: say where the distinction disappears (kp-rueck-X8).
+      [
+        t('priority'),
+        alarm.priority === 'HIGH' ? t('priorityHigh') : operation.priority === 'medium' ? t('priorityMediumToLow') : t('priorityLow'),
+      ],
       [t('received'), alarm.started_at ? formatDateTime(alarm.started_at, locale) : '–'],
     )
     // The alarm this Einsatz came from: KP Front answers with the Einsatz that has it already.

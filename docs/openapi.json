@@ -27728,6 +27728,22 @@
           "fingerprint": {
             "type": "string",
             "title": "Fingerprint"
+          },
+          "sent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "same",
+                  "changed",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent"
           }
         },
         "type": "object",

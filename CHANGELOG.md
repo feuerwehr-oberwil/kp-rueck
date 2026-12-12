@@ -209,6 +209,18 @@ will keep holding.
 
 ### Fixed
 
+- **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
+  - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
+    earliest of merged alarms) instead of when the card was made; the confirm calls the row
+    «Alarmierung». A card typed in here still sends its creation.
+  - The card stores the version KP Front opened (migration: `incidents.kp_front_handoff_fingerprint`),
+    and the preview says `sent`: `same`, `changed` (e.g. the address moved since) or `unknown`
+    (KP Front kept an earlier version). The board's hint for it waits for a mock.
+  - In an Übung the confirm says how to rehearse it: «Nur Übung · In KP Front ‹Übung› wählen. Ort
+    und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.»
+  - A «Mittel» card reads «Mittel → Normal in KP Front». The alarm-intake guide now says what a
+    relay to both apps sends: `priority` `HIGH`/`LOW`, no `type`.
+
 - **«An KP Front übergeben» makes no second Einsatz for an alarm KP Front already has.** A Divera
   alarm reaches both apps; the hand-over now names it (`upstream_source` + `upstream_id`, both or
   neither, in `docs/alarm-intake-conformance.json`), and KP Front answers with its Einsatz. A card

@@ -135,6 +135,8 @@ async def test_a_retry_after_a_lost_answer_marks_without_a_second_einsatz(
     assert retry.json()["created"] is False
     assert retry.json()["incident"]["kp_front_handoff_at"] is not None
     assert len(front.known) == 1
+    # Which version KP Front kept is not known here (kp-rueck-X4).
+    assert (await editor_client.get(_url(test_incident))).json()["sent"] == "unknown"
     # Whoever opens the Verlauf later reads it too, not only the toast of this click.
     rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
     assert [r.data.get("kept_earlier") for r in rows if (r.data or {}).get("action") == "kp_front_handoff"] == [True]
@@ -435,3 +437,56 @@ def test_an_upstream_id_that_is_no_string_is_refused_not_dropped(value: object):
     """KP Front refuses these; dropping them as «absent» would let one payload pass here only."""
     with pytest.raises(ValueError):
         AlarmIn(title="Brand", upstream_id=value)
+
+
+@pytest.mark.asyncio
+async def test_the_alarm_time_is_the_alarms_not_the_cards(db_session: AsyncSession, test_incident: Incident):
+    """Astra hunt 2026-12-12 (kp-rueck-X3): the alarm at 02:00, the card at 02:18 – KP Front
+    gets 02:00. A Divera alarm says it in `ts_create`, the generic intake in `started_at`; the
+    earliest wins when one was merged in later. A card typed in here keeps its creation."""
+    from app.models import DiveraEmergency
+
+    assert (await kp_front_handoff.preview(db_session, test_incident)).alarm.started_at == test_incident.created_at
+
+    alarm_at = datetime(2026, 12, 12, 2, 0, tzinfo=UTC)
+    later = datetime(2026, 12, 12, 2, 5, tzinfo=UTC)
+    db_session.add_all(
+        [
+            DiveraEmergency(
+                title="Brand",
+                created_incident_id=test_incident.id,
+                raw_payload_json={"ts_create": int(later.timestamp())},
+            ),
+            DiveraEmergency(
+                source="bma",
+                source_id="BMA-7",
+                title="BMA",
+                created_incident_id=test_incident.id,
+                raw_payload_json={"started_at": alarm_at.isoformat()},
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    assert (await kp_front_handoff.preview(db_session, test_incident)).alarm.started_at == alarm_at
+
+
+@pytest.mark.asyncio
+async def test_the_confirm_knows_whether_kp_front_has_this_version(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """kp-rueck-X4: after the hand-over the address moves – the preview says «changed», so the
+    next operator knows KP Front has the old one. A version KP Front kept from before is «unknown»."""
+    assert (await editor_client.get(_url(test_incident))).json()["sent"] is None
+
+    sent = await _send(editor_client, test_incident)
+    assert sent.status_code == 200, sent.text
+    assert (await editor_client.get(_url(test_incident))).json()["sent"] == "same"
+
+    test_incident.location_address = "Hauptstrasse 3, 4104 Oberwil"
+    await db_session.commit()
+    assert (await editor_client.get(_url(test_incident))).json()["sent"] == "changed"
+
+    test_incident.kp_front_handoff_fingerprint = None
+    await db_session.commit()
+    assert (await editor_client.get(_url(test_incident))).json()["sent"] == "unknown"
