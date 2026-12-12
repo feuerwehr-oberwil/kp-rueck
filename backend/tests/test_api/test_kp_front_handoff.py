@@ -10,7 +10,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -203,12 +203,9 @@ async def test_a_change_after_the_preview_sends_nothing(
     assert "079 555 55 55" in json.loads(front.requests[0].content)["text"]
 
 
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("real_commits")
-async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch):
-    """Two operators click within the same second: both reach KP Front, one mark, one Verlauf line.
-    The «had it already» answer comes back first and marks; the «opened it» answer still records
-    the version KP Front opened (Sol review)."""
+async def _two_sends_at_once(test_engine, monkeypatch: pytest.MonkeyPatch, reply: Handler) -> UUID:
+    """Two operators click within the same second; KP Front answers only once both are in
+    flight, through `reply`. Returns the card's id; the sessions commit for real."""
     sessions = async_sessionmaker(test_engine, expire_on_commit=False)
     user_id, event_id, incident_id = uuid4(), uuid4(), uuid4()
     async with sessions() as db:
@@ -235,9 +232,8 @@ async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkey
     both_sent = asyncio.Barrier(2)
 
     async def held(request: httpx.Request) -> httpx.Response:
-        # KP Front answers only once both requests are in flight – the sends overlap for sure.
         await asyncio.wait_for(both_sent.wait(), timeout=5)
-        response = front(request)
+        response = reply(request)
         if json.loads(response.content)["created"]:
             await asyncio.sleep(0.3)  # the «created: false» send locks and marks first
         return response
@@ -254,14 +250,47 @@ async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkey
             await db.commit()
 
     await asyncio.wait_for(asyncio.gather(click(), click()), timeout=10)
+    return incident_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch):
+    """Two operators click within the same second: both reach KP Front, one mark, one Verlauf line.
+    The «had it already» answer comes back first and marks; the «opened it» answer still records
+    the version KP Front opened (Sol review)."""
+    incident_id = await _two_sends_at_once(test_engine, monkeypatch, front)
 
     assert len(front.requests) == 2 and len(front.known) == 1
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
     async with sessions() as db:
         marked = await db.get(Incident, incident_id)
         assert marked is not None and marked.kp_front_handoff_at is not None
         assert (await kp_front_handoff.preview(db, marked)).sent == "same"
         rows = (await db.scalars(select(JournalEntry).where(JournalEntry.incident_id == incident_id))).all()
         assert len([r for r in rows if (r.data or {}).get("action") == "kp_front_handoff"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+async def test_a_late_answer_for_another_kp_front_einsatz_stores_no_version(
+    test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch
+):
+    """Sol review r2: the mark names KP Front's Einsatz X («had it already»); the late «opened
+    it» answer is about Einsatz Y. Its version is not X's, so the card stays «unknown»."""
+    answers = iter([(str(uuid4()), False), (str(uuid4()), True)])
+
+    def two_einsaetze(_request: httpx.Request) -> httpx.Response:
+        incident_id, created = next(answers)
+        return httpx.Response(201 if created else 200, json={"incident_id": incident_id, "created": created})
+
+    incident_id = await _two_sends_at_once(test_engine, monkeypatch, two_einsaetze)
+
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    async with sessions() as db:
+        marked = await db.get(Incident, incident_id)
+        assert marked is not None and marked.kp_front_handoff_at is not None
+        assert (await kp_front_handoff.preview(db, marked)).sent == "unknown"
 
 
 @pytest.mark.asyncio
@@ -529,6 +558,35 @@ async def test_the_alarm_time_of_a_merged_alarm_survives_a_reattach_and_a_bad_st
     await db_session.commit()
     assert (await kp_front_handoff.preview(db_session, test_incident)).alarm.started_at == alarm_at
 
+    # An id past KP Front's 128 characters names the alarm here all the same (Sol review r2).
+    long_id = "BMA-" + "7" * 200
+    report.source, report.source_ref = "bma", long_id
+    alarm.source, alarm.source_id = "bma", long_id
+    await db_session.commit()
+    preview = await kp_front_handoff.preview(db_session, test_incident)
+    assert preview.alarm.started_at == alarm_at and preview.alarm.upstream_id is None
+
+
+@pytest.mark.asyncio
+async def test_kp_front_gets_the_alarm_time_the_confirm_showed(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """The send carries the alarm's time, not only the preview (Sol review r2)."""
+    from app.models import DiveraEmergency
+
+    alarm_at = datetime(2026, 12, 12, 2, 0, tzinfo=UTC)
+    db_session.add(
+        DiveraEmergency(
+            title="Brand",
+            created_incident_id=test_incident.id,
+            raw_payload_json={"ts_create": int(alarm_at.timestamp())},
+        )
+    )
+    await db_session.commit()
+
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    assert datetime.fromisoformat(json.loads(front.requests[0].content)["started_at"]) == alarm_at
+
 
 def test_an_alarm_time_is_one_instant_in_utc_and_without_an_offset_station_time():
     """The same instant spelt two ways hashes the same; «02:00» from a Swiss sender is 01:00 UTC
@@ -542,6 +600,10 @@ def test_an_alarm_time_is_one_instant_in_utc_and_without_an_offset_station_time(
     for spelling in ("2026-12-12T02:00:00+01:00", "2026-12-12T01:00:00Z", "2026-12-12T02:00:00"):
         parsed = at(spelling)
         assert parsed == utc and parsed is not None and parsed.utcoffset() == timedelta(0), spelling
+    # Sol review r2: a station time the clock change skips or repeats names no instant (or two),
+    # and a year no UTC clock holds raises – no time, the card's creation stands in.
+    for no_time in ("2026-03-29T02:30:00", "2026-10-25T02:30:00", "0001-01-01T00:00:00+01:00"):
+        assert at(no_time) is None, no_time
 
 
 @pytest.mark.asyncio

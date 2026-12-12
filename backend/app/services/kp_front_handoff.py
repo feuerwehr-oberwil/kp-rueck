@@ -46,7 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import settings
 from ..crud.locking import lock_incident
 from ..environment import blocked_reason
-from ..models import DiveraEmergency, Event, Incident, User
+from ..models import AuditLog, DiveraEmergency, Event, Incident, User
 from ..utils.error_codes import DomainError, ErrorCode
 from .audit import log_action
 from .event_lead import system_leads
@@ -159,13 +159,20 @@ def _sent_state(incident: Incident, fingerprint: str) -> Literal["same", "change
 def _alarm_time(emergency: DiveraEmergency) -> datetime | None:
     """When the alarm went out, as its sender said, in UTC: `started_at` (the generic intake;
     without an offset it is station time) or Divera's `ts_create` (Unix seconds). None when the
-    sender gave neither, or a value no clock reads – the card's creation then stands in."""
+    sender gave neither, or a value no clock reads – the card's creation then stands in. A
+    station time the clock change skips or repeats (29.03. 02:30, 25.10. 02:30) is no time
+    either: it names no instant, or two."""
     raw = emergency.raw_payload_json or {}
     started = raw.get("started_at")
     if isinstance(started, str):
-        with contextlib.suppress(ValueError):
+        with contextlib.suppress(ValueError, OverflowError):
             parsed = datetime.fromisoformat(started)
-            return (parsed if parsed.tzinfo else parsed.replace(tzinfo=LOCAL_TZ)).astimezone(UTC)
+            if parsed.tzinfo is None:
+                first, second = parsed.replace(tzinfo=LOCAL_TZ), parsed.replace(tzinfo=LOCAL_TZ, fold=1)
+                if first.utcoffset() != second.utcoffset():
+                    return None
+                parsed = first
+            return parsed.astimezone(UTC)
     created = raw.get("ts_create")
     if isinstance(created, int | float) and created > 0:
         # A millisecond stamp is past the year 9999 and raises: no time, not a 500.
@@ -181,8 +188,10 @@ async def alarm_started_at(db: AsyncSession, incident: Incident) -> datetime | N
     cards = [incident.id, *await merged_into_ids(db, incident.id)]
     # By the card's link, and by the alarm each card names (`source`, `source_ref`): attaching
     # the alarm to another Ereignis moves the link, but this card still came from that alarm.
+    # The raw pair, not `_pair`: KP Front's limits decide what goes upstream, not which alarm
+    # this card came from. An alarm sent without an id names none – the link is all there is.
     reports = await db.scalars(select(Incident).where(Incident.id.in_(cards)))
-    pairs = [pair for report in reports if (pair := _pair(report)) != (None, None)]
+    pairs = [(report.source, report.source_ref) for report in reports if report.source_ref]
     named = tuple_(DiveraEmergency.source, DiveraEmergency.source_id).in_(pairs) if pairs else None
     linked = DiveraEmergency.created_incident_id.in_(cards)
     alarms = await db.scalars(select(DiveraEmergency).where(or_(linked, named) if named is not None else linked))
@@ -324,6 +333,18 @@ class HandedOver(NamedTuple):
     created: bool | None
 
 
+async def _marked_kp_front_incident(db: AsyncSession, incident_id: uuid.UUID) -> str | None:
+    """The KP Front Einsatz the hand-over mark names (its audit row, written with the mark)."""
+    changes = await db.scalar(
+        select(AuditLog.changes_json)
+        .where(AuditLog.resource_id == incident_id, AuditLog.action_type == AUDIT_ACTION)
+        .order_by(AuditLog.timestamp.desc())
+        .limit(1)
+    )
+    value = (changes or {}).get("kp_front_incident_id")
+    return str(value) if value is not None else None
+
+
 async def hand_over(
     db: AsyncSession, incident_id: uuid.UUID, fingerprint: str, user: User, request: Request
 ) -> HandedOver | None:
@@ -379,8 +400,14 @@ async def hand_over(
         return None
     if locked.kp_front_handoff_at is not None:
         # Another desk's send marked it while this one was out. KP Front opened the Einsatz from
-        # THIS payload (`created`) – a version to keep, even if the other answer named none.
-        if answer.created and locked.kp_front_handoff_fingerprint is None:
+        # THIS payload (`created`) – a version to keep, even if the other answer named none, but
+        # only when it is the Einsatz the mark names: a different payload (an alarm merged in
+        # between) can resolve to another Einsatz in KP Front (Sol review).
+        if (
+            answer.created
+            and locked.kp_front_handoff_fingerprint is None
+            and await _marked_kp_front_incident(db, incident_id) == str(answer.incident_id)
+        ):
             locked.kp_front_handoff_fingerprint = fingerprint
     else:
         locked.kp_front_handoff_at = datetime.now(UTC)
