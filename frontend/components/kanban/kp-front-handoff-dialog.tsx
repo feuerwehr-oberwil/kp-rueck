@@ -131,7 +131,12 @@ export function KpFrontHandoffDialog({
       [t('priority'), alarm.priority === 'HIGH' ? t('priorityHigh') : t('priorityLow')],
       [t('received'), alarm.started_at ? formatDateTime(alarm.started_at, locale) : '–'],
     )
+    // The alarm this Einsatz came from: KP Front answers with the Einsatz that has it already.
+    if (alarm.upstream_source && alarm.upstream_id) {
+      rows.push([t('alarm'), `${alarm.upstream_source === 'divera' ? 'Divera' : alarm.upstream_source} ${alarm.upstream_id}`])
+    }
   }
+  const fromAlarm = Boolean(shown?.alarm.upstream_source && shown.alarm.upstream_id)
 
   return (
     <ConfirmDialog
@@ -143,7 +148,7 @@ export function KpFrontHandoffDialog({
       icon={<Forward className="size-5 text-muted-foreground" aria-hidden />}
       title={t('title')}
       subject={incidentSubject(operation)}
-      description={t('description')}
+      description={fromAlarm ? t('descriptionAlarm') : t('description')}
       confirmText={t('confirm')}
       confirmIcon={<Forward aria-hidden />}
       // A list that could not be read again (`isError`, even with an older one cached) offers

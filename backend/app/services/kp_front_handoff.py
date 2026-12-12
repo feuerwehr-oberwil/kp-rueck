@@ -122,9 +122,9 @@ class KpFrontSend(BaseModel):
     fingerprint: str
 
 
-def preview(incident: Incident) -> KpFrontPreview:
+async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
     """The alarm this Einsatz would send now, with its fingerprint."""
-    alarm = alarm_payload(incident)
+    alarm = alarm_payload(incident, await upstream(db, incident))
     return KpFrontPreview(alarm=alarm, fingerprint=hashlib.sha256(alarm.model_dump_json().encode()).hexdigest())
 
 
@@ -136,8 +136,8 @@ _UPSTREAM_SOURCE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,15}$")
 _UPSTREAM_ID_MAX = 128
 
 
-def upstream(incident: Incident) -> tuple[str, str] | tuple[None, None]:
-    """The alarm this Einsatz came from as KP Front's intake takes it, or (None, None).
+def _pair(incident: Incident) -> tuple[str, str] | tuple[None, None]:
+    """One card's alarm as KP Front's intake takes it, or (None, None).
 
     A card made from a pool alarm carries its sender and the sender's id (`source`,
     `source_ref`; services/alarm_attach.py). A pair the intake would refuse goes as neither: the
@@ -149,8 +149,25 @@ def upstream(incident: Incident) -> tuple[str, str] | tuple[None, None]:
     return source, ref
 
 
-def alarm_payload(incident: Incident) -> KpFrontAlarm:
-    """The alarm KP Front gets for this Einsatz, read while the session is open."""
+async def upstream(db: AsyncSession, incident: Incident) -> tuple[str, str] | tuple[None, None]:
+    """The alarm this Einsatz came from: its own, else the one alarm merged into it.
+
+    A card typed in from a phone call often gets its Divera alarm merged in afterwards
+    (services/duplicates.py): the report keeps the alarm's identity, the card does not. Two
+    different alarms merged in name no single one – then neither goes, and KP Front opens an
+    Einsatz as before.
+    """
+    own = _pair(incident)
+    if own != (None, None):
+        return own
+    reports = await db.scalars(select(Incident).where(Incident.merged_into_id == incident.id))
+    pairs = {pair for report in reports if (pair := _pair(report)) != (None, None)}
+    return pairs.pop() if len(pairs) == 1 else (None, None)
+
+
+def alarm_payload(incident: Incident, alarm: tuple[str, str] | tuple[None, None] = (None, None)) -> KpFrontAlarm:
+    """The alarm KP Front gets for this Einsatz, read while the session is open; `alarm` is
+    the `upstream` pair."""
     reference = f"Übergeben von KP Rück · Einsatz {incident.number}" if incident.number else "Übergeben von KP Rück"
     meldung = (incident.description or "").strip()
     text = f"{meldung}\n\n{reference}" if meldung else reference
@@ -161,7 +178,7 @@ def alarm_payload(incident: Incident) -> KpFrontAlarm:
     lat, lng = incident.location_lat, incident.location_lng
     # Both or neither: KP Front places the Einsatz on its map only with a full pair.
     coordinates = (float(lat), float(lng)) if lat is not None and lng is not None else (None, None)
-    upstream_source, upstream_id = upstream(incident)
+    upstream_source, upstream_id = alarm
     return KpFrontAlarm(
         source=SOURCE,
         source_id=str(incident.id),
@@ -274,7 +291,7 @@ async def hand_over(
             ErrorCode.KP_FRONT_NOT_LEADING,
             "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben.",
         )
-    now = preview(incident)
+    now = await preview(db, incident)
     if now.fingerprint != fingerprint:
         raise DomainError(
             ErrorCode.KP_FRONT_CHANGED,

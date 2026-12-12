@@ -242,7 +242,7 @@ async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkey
         async with sessions() as db:
             user, incident = await db.get(User, user_id), await db.get(Incident, incident_id)
             assert user is not None and incident is not None
-            fingerprint = kp_front_handoff.preview(incident).fingerprint
+            fingerprint = (await kp_front_handoff.preview(db, incident)).fingerprint
             await kp_front_handoff.hand_over(db, incident_id, fingerprint, user, request)
             await db.commit()
 
@@ -388,6 +388,45 @@ def test_the_upstream_pair_is_both_or_neither(source: str, ref: str | None, expe
     incident = Incident(
         id=uuid4(), title="Brand", type="brandbekaempfung", priority="high", source=source, source_ref=ref
     )
-    assert kp_front_handoff.upstream(incident) == expected
-    payload = kp_front_handoff.alarm_payload(incident).model_dump(mode="json")
+    assert kp_front_handoff._pair(incident) == expected
+    payload = kp_front_handoff.alarm_payload(incident, expected).model_dump(mode="json")
     AlarmIn(**payload)
+
+
+@pytest.mark.asyncio
+async def test_a_typed_in_card_names_the_one_alarm_merged_into_it(db_session: AsyncSession, test_incident: Incident):
+    """The phone call first, the Divera alarm after – merged into the card (Sol review)."""
+
+    def report(ref: str) -> Incident:
+        return Incident(
+            id=uuid4(),
+            event_id=test_incident.event_id,
+            title="Brand",
+            type="brandbekaempfung",
+            priority="high",
+            status="incoming",
+            source="divera",
+            source_ref=ref,
+            merged_into_id=test_incident.id,
+            deleted_at=datetime.now(UTC),
+        )
+
+    assert test_incident.source == "operator"
+    assert await kp_front_handoff.upstream(db_session, test_incident) == (None, None)
+
+    db_session.add(report("36591264"))
+    await db_session.commit()
+    preview = await kp_front_handoff.preview(db_session, test_incident)
+    assert (preview.alarm.upstream_source, preview.alarm.upstream_id) == ("divera", "36591264")
+
+    # Two different alarms in one card name no single one.
+    db_session.add(report("36591265"))
+    await db_session.commit()
+    assert await kp_front_handoff.upstream(db_session, test_incident) == (None, None)
+
+
+@pytest.mark.parametrize("value", [0, False, [], {}])
+def test_an_upstream_id_that_is_no_string_is_refused_not_dropped(value: object):
+    """KP Front refuses these; dropping them as «absent» would let one payload pass here only."""
+    with pytest.raises(ValueError):
+        AlarmIn(title="Brand", upstream_id=value)

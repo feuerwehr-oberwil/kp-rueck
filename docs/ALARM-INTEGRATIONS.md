@@ -187,7 +187,8 @@ synchronisiert.
   `started_at` (wann der Einsatz hier einging), `number`, `source` = `kp-rueck` und `source_id` =
   die ID des Einsatzes. Kam der Einsatz als Alarm (eine Karte aus dem Pool), dazu
   `upstream_source` + `upstream_id` = Sender und Alarm-ID von damals, z.B. `divera` + die
-  Divera-ID.
+  Divera-ID. Ein hier erfasster Einsatz, in den genau ein Alarm zusammengeführt wurde, nennt
+  diesen; bei zwei verschiedenen Alarmen geht keiner mit. Die Bestätigung zeigt den Alarm.
 - **Was hier bleibt:** Kontakt und Telefonnummer (die Nutzlast hat kein Feld dafür – per Funk
   weitergeben), Notizen, Kräfte. Was in der Meldung steht, geht mit – die Bestätigung sagt es.
 - **Was bestätigt wird, geht:** die Bestätigung zeigt die Nutzlast selbst

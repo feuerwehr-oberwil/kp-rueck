@@ -82,7 +82,7 @@ class AlarmIn(BaseModel):
             raise ValueError("source must be a lowercase slug (a-z, 0-9, '-', '_'), starting with a letter or digit")
         return v
 
-    @field_validator("title", "text", "address", "source_id", "number", "upstream_id", mode="before")
+    @field_validator("title", "text", "address", "source_id", "number", mode="before")
     @classmethod
     def strip_strings(cls, v: Any) -> Any:
         if isinstance(v, str):
@@ -94,6 +94,15 @@ class AlarmIn(BaseModel):
         if (self.lat is None) != (self.lng is None):
             raise ValueError("lat and lng must be provided together")
         return self
+
+    @field_validator("upstream_id", mode="before")
+    @classmethod
+    def strip_upstream_id(cls, v: Any) -> Any:
+        """Trimmed, all-whitespace = absent – like KP Front. Anything but a string goes on to the
+        type check (a 0 or a false is no «absent» there either)."""
+        if isinstance(v, str):
+            return v.strip() or None
+        return v
 
     @model_validator(mode="after")
     def validate_upstream_pair(self) -> "AlarmIn":

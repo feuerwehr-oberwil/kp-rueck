@@ -211,8 +211,9 @@ will keep holding.
 
 - **«An KP Front übergeben» makes no second Einsatz for an alarm KP Front already has.** A Divera
   alarm reaches both apps; the hand-over now names it (`upstream_source` + `upstream_id`, both or
-  neither, in `docs/alarm-intake-conformance.json`), and KP Front answers with its Einsatz. The
-  intake here accepts the pair and ignores it.
+  neither, in `docs/alarm-intake-conformance.json`), and KP Front answers with its Einsatz. A card
+  typed in from a call names the one alarm merged into it. The confirm shows the alarm and says
+  that KP Front may keep its own Einsatz. The intake here accepts the pair and ignores it.
 - **The Ereignis PDF is the «Einsatztagebuch (PDF)»** – button, PDF title and file name
   (`einsatztagebuch-…pdf`). «Einsatzrapport» is KP Front's signed Rapport of one Einsatz.
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for

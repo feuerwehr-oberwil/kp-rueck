@@ -114,6 +114,18 @@ describe('KpFrontHandoffDialog', () => {
     expect(toast.warning).not.toHaveBeenCalled()
   })
 
+  // Fable hunt 11.12.2026 (kp-rueck-X1): a Divera alarm reaches both apps – the confirm names it
+  // and does not promise a new Einsatz.
+  it('names the alarm the Einsatz came from, and that KP Front may keep its own Einsatz', async () => {
+    const fromDivera = preview('Rauch aus dem Dachstock', 'fp-1')
+    api.getKpFrontPreview.mockResolvedValue({ ...fromDivera, alarm: { ...fromDivera.alarm, upstream_source: 'divera', upstream_id: '36591264' } })
+    renderWithIntl(<Footer operation={op} />)
+
+    expect(await screen.findByText('Divera 36591264')).toBeInTheDocument()
+    expect(screen.getByText(/Hat KP Front diesen Alarm schon, bleibt es bei seinem Einsatz/)).toBeInTheDocument()
+    expect(screen.queryByText(/KP Front legt daraus einen Einsatz an/)).not.toBeInTheDocument()
+  })
+
   it('says when KP Front had the Einsatz already and keeps its earlier version', async () => {
     api.handOverToKpFront.mockResolvedValue({ created: false, incident: {} })
     renderWithIntl(<Footer operation={op} />)
