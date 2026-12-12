@@ -35,6 +35,13 @@ def upgrade() -> None:
         "UPDATE event_attendance SET checked_out_at = NULL, checked_out_by_user_id = NULL "
         "WHERE checked_in AND checked_out_at IS NOT NULL AND checked_out_at < checked_in_at"
     )
+    # Gone, with a departure before the arrival: the old «Alle abmelden» stamped its clock on
+    # somebody who arrived after it. They left at their arrival at the earliest – the rule the
+    # sweep keeps now (Sol review). No hours are invented; the pair is no longer reversed.
+    op.execute(
+        "UPDATE event_attendance SET checked_out_at = checked_in_at "
+        "WHERE NOT checked_in AND checked_out_at IS NOT NULL AND checked_out_at < checked_in_at"
+    )
 
 
 def downgrade() -> None:

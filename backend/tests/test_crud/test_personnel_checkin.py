@@ -711,6 +711,21 @@ class TestReturningMember:
         data = await collect_event_report_data(db_session, test_event.id)
         assert [a.personnel_id for a in data.attendance] == [test_personnel.id]
 
+    async def test_a_cleared_return_still_counts_as_attended_for_divera(
+        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
+    ):
+        """Divera's «Anrückend» asks whether somebody came: an earlier stint says yes, after the
+        latest stint was cleared too (Sol review r2)."""
+        from app.services.divera_responses import _attended_on
+
+        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
+        await checkin_crud.check_in_personnel(**ids)
+        await checkin_crud.check_out_personnel(**ids)
+        await checkin_crud.check_in_personnel(**ids)
+        await checkin_crud.clear_personnel_attendance(**ids)
+
+        assert await _attended_on(db_session, test_event.id) == {test_personnel.id}
+
     async def test_the_sweep_never_departs_before_an_arrival(
         self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel, test_user: User
     ):
@@ -728,3 +743,53 @@ class TestReturningMember:
 
         await db_session.refresh(row)
         assert not row.checked_in and row.checked_out_at == arrived
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(test_engine):
+    """Sol review r2: «Alle abmelden» locks attendance rows, not the person. A clear in the same
+    moment waits for its commit and then clears the departure it wrote – it does not leave the
+    member «gegangen» after answering «nicht anwesend»."""
+    import asyncio
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    user_id, event_id, person_id = uuid4(), uuid4(), uuid4()
+    async with sessions() as db:
+        db.add_all(
+            [
+                User(id=user_id, username=f"sweep-{user_id}", password_hash="fixture-only", role="editor"),
+                Event(id=event_id, name="Sweep race"),
+                Personnel(id=person_id, name="Brunner Marco", role="AdF", status="available"),
+            ]
+        )
+        await db.flush()
+        ids = {"db": db, "event_id": event_id, "personnel_id": person_id}
+        await checkin_crud.check_in_personnel(**ids)
+        await checkin_crud.check_out_personnel(**ids)
+        await checkin_crud.check_in_personnel(**ids)  # back again: one earlier stint
+        await db.commit()
+
+    async with sessions() as sweep:
+        user = await sweep.get(User, user_id)
+        assert user is not None
+        await checkin_crud.check_out_all_personnel(sweep, event_id, user)  # holds the row lock
+
+        async def clear() -> None:
+            async with sessions() as db:
+                await checkin_crud.clear_personnel_attendance(db, event_id, person_id)
+                await db.commit()
+
+        clearing = asyncio.create_task(clear())
+        await asyncio.sleep(0.3)
+        assert not clearing.done()  # waits for the sweep's lock
+        await sweep.commit()
+        await asyncio.wait_for(clearing, timeout=5)
+
+    async with sessions() as db:
+        row = await db.scalar(select(EventAttendance).where(EventAttendance.personnel_id == person_id))
+        assert row is not None
+        assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, None, None)
+        assert len(row.stints()) == 1

@@ -492,10 +492,13 @@ async def clear_personnel_attendance(
     if not person or person.guest_event_id not in (None, event_id):
         return None
 
+    # Locked and read fresh: «Alle abmelden» locks attendance rows only, not the person – a
+    # departure it just wrote must be seen here, so the clear writes over it instead of leaving it.
     attendance_result = await db.execute(
-        select(EventAttendance).where(
-            EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id
-        )
+        select(EventAttendance)
+        .where(EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     attendance = attendance_result.scalar_one_or_none()
 
@@ -621,17 +624,18 @@ async def check_out_all_personnel(
     """
     now = at or datetime.now(UTC)
 
-    # The attendance rows locked (in name order, the same for two sweeps at once): a check-out
-    # and return in the same moment is committed before the sweep reads the row, not written
-    # over by it (Sol review, kp-rueck-7).
+    # The attendance rows locked in id order – the same for two sweeps at once, whatever a
+    # rename did in between – and read fresh: a check-out and return in the same moment is
+    # committed before the sweep reads the row, not written over by it.
     result = await db.execute(
         select(EventAttendance, Personnel)
         .join(Personnel, EventAttendance.personnel_id == Personnel.id)
         .where(EventAttendance.event_id == event_id, EventAttendance.checked_in)
-        .order_by(Personnel.name.asc())
+        .order_by(EventAttendance.id)
         .with_for_update(of=EventAttendance)
+        .execution_options(populate_existing=True)
     )
-    rows = list(result.all())
+    rows = sorted(result.all(), key=lambda row: row[1].name)
 
     checked_out: list[schemas.PersonnelCheckInResponse] = []
     for attendance, person in rows:
