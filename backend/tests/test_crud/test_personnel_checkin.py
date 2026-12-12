@@ -793,3 +793,55 @@ async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(tes
         assert row is not None
         assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, None, None)
         assert len(row.stints()) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+async def test_a_check_out_during_alle_abmelden_keeps_the_sweeps_departure(test_engine):
+    """A single check-out in the same moment as «Alle abmelden» waits for the sweep's commit and
+    then reports no change: it neither writes its own departure over the sweep's nor offers an
+    undo that would reopen the stint."""
+    import asyncio
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    user_id, event_id, person_id = uuid4(), uuid4(), uuid4()
+    async with sessions() as db:
+        db.add_all(
+            [
+                User(id=user_id, username=f"sweep-{user_id}", password_hash="fixture-only", role="editor"),
+                Event(id=event_id, name="Sweep and check-out"),
+                Personnel(id=person_id, name="Brunner Marco", role="AdF", status="available"),
+            ]
+        )
+        await db.flush()
+        await checkin_crud.check_in_personnel(db, event_id=event_id, personnel_id=person_id)
+        await db.commit()
+
+    async with sessions() as sweep:
+        user = await sweep.get(User, user_id)
+        assert user is not None
+        await checkin_crud.check_out_all_personnel(sweep, event_id, user)  # holds the row lock
+        swept = await sweep.scalar(
+            select(EventAttendance.checked_out_at).where(EventAttendance.personnel_id == person_id)
+        )
+
+        async def check_out() -> bool:
+            async with sessions() as db:
+                response = await checkin_crud.check_out_personnel(db, event_id, person_id)
+                await db.commit()
+                assert response is not None
+                return response.changed
+
+        checking_out = asyncio.create_task(check_out())
+        await asyncio.sleep(0.3)
+        assert not checking_out.done()  # waits for the sweep's lock
+        await sweep.commit()
+        changed = await asyncio.wait_for(checking_out, timeout=5)
+
+    assert changed is False
+    async with sessions() as db:
+        row = await db.scalar(select(EventAttendance).where(EventAttendance.personnel_id == person_id))
+        assert row is not None
+        assert (row.checked_in, row.checked_out_at) == (False, swept)

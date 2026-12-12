@@ -403,11 +403,13 @@ async def check_out_personnel(
     if is_assigned and not allow_assigned:
         raise still_assigned_error()
 
-    # Get event attendance record
+    # Locked and read fresh: «Alle abmelden» locks attendance rows, not the person. A departure
+    # it just wrote is seen here, and this check-out reports no change instead of writing over it.
     attendance_result = await db.execute(
-        select(EventAttendance).where(
-            EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id
-        )
+        select(EventAttendance)
+        .where(EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     attendance = attendance_result.scalar_one_or_none()
 
