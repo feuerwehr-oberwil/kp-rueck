@@ -146,6 +146,14 @@ async def lock_divera_emergencies(db: AsyncSession, emergency_ids: Iterable[UUID
     )
 
 
+async def known_divera_ids(db: AsyncSession, divera_ids: Iterable[int]) -> set[int]:
+    """Which of these Divera ids are in the pool already – one query for a whole poll."""
+    rows = await db.scalars(
+        select(models.DiveraEmergency.divera_id).where(models.DiveraEmergency.divera_id.in_(list(divera_ids)))
+    )
+    return {divera_id for divera_id in rows.all() if divera_id is not None}
+
+
 async def get_divera_emergency_by_divera_id(
     db: AsyncSession,
     divera_id: int,

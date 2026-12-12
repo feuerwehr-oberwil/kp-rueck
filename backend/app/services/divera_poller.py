@@ -36,6 +36,8 @@ _AlarmCallback = Callable[[schemas.DiveraWebhookPayload], Awaitable[bool]]
 # Where the parsed Rückmeldungen go: {divera alarm id: parse_alarm(...)}; classified and
 # reduced to yes/no by services/divera_responses.store_snapshots.
 _ResponsesSink = Callable[[dict[int, dict[str, Any]]], Awaitable[None]]
+# Which of these Divera alarm ids are in the pool already – one query for the whole list.
+_KnownIds = Callable[[list[int]], Awaitable[set[int]]]
 
 
 #: How long one request to Divera may take.
@@ -82,6 +84,8 @@ class DiveraPoller:
         self._consecutive_failures = 0
         # Set by `start_divera_polling`; None = Rückmeldungen are not stored (tests, scripts).
         self.responses_sink: _ResponsesSink | None = None
+        # Set by `start_divera_polling`; None = every listed alarm is tried against the cap.
+        self.known_alarm_ids: _KnownIds | None = None
 
     @property
     def is_configured(self) -> bool:
@@ -209,12 +213,19 @@ class DiveraPoller:
         alarms = self._parse_alarms_response(data)
         new_count = 0
 
-        # Newest first; the cap counts the alarms taken IN, so a poll after an outage does not
-        # replay a whole shift at once. Known ones cost no budget: with more open alarms than the
-        # cap, the oldest one a webhook missed still gets in (Astra hunt 2026-12-12, kp-rueck-21).
+        # Newest first; the cap counts the alarms TRIED, so a poll after an outage does not
+        # replay a whole shift at once. Known ones (one query for the list) cost no budget: with
+        # more open alarms than the cap, the oldest one a webhook missed still gets in (Astra hunt
+        # 2026-12-12, kp-rueck-21). A failed try costs budget too – it may have committed before
+        # it failed, and the cap bounds the database work of one poll (Sol review).
+        known = await self.known_alarm_ids([a.id for a in alarms]) if self.known_alarm_ids else set()
+        tried = 0
         for alarm in alarms:
-            if new_count >= settings.divera_poll_max_alarms:
+            if alarm.id in known:
+                continue
+            if tried >= settings.divera_poll_max_alarms:
                 break
+            tried += 1
             try:
                 is_new = await on_alarm_callback(alarm)
                 if is_new:
@@ -339,6 +350,14 @@ async def _take_in_polled_alarm(payload: schemas.DiveraWebhookPayload) -> bool:
             return False
 
 
+async def _known_polled_alarm_ids(divera_ids: list[int]) -> set[int]:
+    """The listed Divera alarms already in the pool (webhook or an earlier poll)."""
+    if not divera_ids:
+        return set()
+    async with async_session_maker() as db:
+        return await divera_crud.known_divera_ids(db, divera_ids)
+
+
 async def _store_polled_responses(snapshots: dict[int, dict[str, Any]]) -> None:
     """Store the Rückmeldungen of the polled alarms; tell the boards when they changed."""
     async with async_session_maker() as db:
@@ -355,4 +374,5 @@ async def start_divera_polling() -> None:
         logger.info("Divera polling disabled (no DIVERA_ACCESS_KEY configured)")
         return
     divera_poller.responses_sink = _store_polled_responses
+    divera_poller.known_alarm_ids = _known_polled_alarm_ids
     await divera_poller.start_polling(_take_in_polled_alarm)

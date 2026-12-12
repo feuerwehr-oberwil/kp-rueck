@@ -810,15 +810,36 @@ async def test_known_alarms_do_not_use_up_the_cap(monkeypatch):
     )
     taken: list[int] = []
 
+    async def known(ids: list[int]) -> set[int]:
+        return {2, 3} & set(ids)
+
     async def pool(payload: schemas.DiveraWebhookPayload) -> bool:
-        if payload.id in (2, 3):
-            return False
+        assert payload.id not in (2, 3), "a known alarm is not tried"
         taken.append(payload.id)
         return True
 
+    poller.known_alarm_ids = known
     await poller._fetch_and_process_alarms(pool)
 
     assert taken == [1, 4]
+
+
+async def test_a_failed_intake_uses_up_the_cap_too(monkeypatch):
+    """Sol review: an intake that fails after its commit returned False and cost no budget – 100
+    alarms went in under a cap of 50, each with its own database session."""
+    monkeypatch.setattr(settings, "divera_poll_max_alarms", 2)
+    poller = _poller_with(
+        _json_handler(_alarm_payload(*({"id": i, "title": f"A{i}", "ts_create": 100 - i} for i in range(1, 6))))
+    )
+    tried: list[int] = []
+
+    async def failing(payload: schemas.DiveraWebhookPayload) -> bool:
+        tried.append(payload.id)
+        return False
+
+    await poller._fetch_and_process_alarms(failing)
+
+    assert tried == [1, 2]
 
 
 async def test_alarm_fields_are_mapped_from_both_divera_spellings():
