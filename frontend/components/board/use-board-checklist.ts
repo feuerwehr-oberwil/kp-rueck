@@ -96,11 +96,13 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
   // second operator's device would show «Standby-Nachricht senden» unticked over a running
   // board – and one paste sends the crew the message again (Fable hunt 11.12.2026,
   // kp-rueck-5). The footer's «Checkliste n/m» stays. The facts – and so the progress – come
-  // from the same first board load as the Einsätze, so this never sees an empty pre-load list.
+  // from the same board load as the Einsätze; a failed first load also flips `isLoaded` with an
+  // empty list, so nothing is decided until one load got through (`boardNeverLoaded`).
   const alarmInboxOpen = useAlarmInboxOpen()
-  const hasIncidents = useOperations().operations.length > 0
+  const { operations, boardNeverLoaded } = useOperations()
+  const hasIncidents = operations.length > 0
   useEffect(() => {
-    if (!selectedEvent || !isMounted) return
+    if (!selectedEvent || !isMounted || boardNeverLoaded) return
     if (checklistProgress.total === 0) return
     if (checklistProgress.completed >= checklistProgress.total) return
     if (autoOpenedEventRef.current === selectedEvent.id) return
@@ -108,7 +110,7 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
     autoOpenedEventRef.current = selectedEvent.id
     if (alarmInboxOpen || hasIncidents) return
     setChecklistPopoverOpen(true)
-  }, [selectedEvent, isMounted, checklistProgress, dismissedChecklistEvents, alarmInboxOpen, hasIncidents])
+  }, [selectedEvent, isMounted, boardNeverLoaded, checklistProgress, dismissedChecklistEvents, alarmInboxOpen, hasIncidents])
 
   return {
     checklistPopoverOpen,

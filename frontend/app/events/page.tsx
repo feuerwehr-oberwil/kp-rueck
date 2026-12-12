@@ -186,10 +186,12 @@ export default function EventsPage() {
   const archiveRestliste =
     archiveCheck.state === 'done' && archiveCheckState === 'done' ? archiveCheck.restliste : null
   const archiveOpenIncidents = archiveRestliste?.open_incidents.length ?? 0
-  // Enter archives only an Ereignis the check found without open Einsätze. With open ones the
-  // focus is on «Abbrechen» and the confirm is drawn as quiet as it. It also starts on
-  // «Abbrechen» while the check loads and stays there when it failed: what is open is not known.
-  const archiveOnEnter = archiveRestliste !== null && archiveOpenIncidents === 0
+  // An archived Ereignis rings for no Pendenz: they count like open Einsätze here.
+  const archiveOpenWork = archiveOpenIncidents + (archiveRestliste?.open_pendenzen.length ?? 0)
+  // Enter archives only an Ereignis the check found without open Einsätze or Pendenzen. With
+  // open ones the focus is on «Abbrechen» and the confirm is drawn as quiet as it. It also starts
+  // on «Abbrechen» while the check loads and stays there when it failed: what is open is not known.
+  const archiveOnEnter = archiveRestliste !== null && archiveOpenWork === 0
 
   useEffect(() => {
     if (!showArchiveDialog || !targetEvent) return
@@ -816,7 +818,7 @@ export default function EventsPage() {
         description={t('archiveDialog.question', { name: targetEvent?.name ?? '' })}
         cancelText={t('archiveDialog.cancel')}
         initialFocus={archiveOnEnter ? 'confirm' : 'cancel'}
-        variant={archiveOpenIncidents > 0 ? 'outline' : 'default'}
+        variant={archiveOpenWork > 0 ? 'outline' : 'default'}
         confirmDisabled={archiveCheckState === 'loading' ? 'waiting' : false}
         confirmText={
           archiveCheckState === 'failed'

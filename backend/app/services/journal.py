@@ -45,9 +45,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, inspect, or_, select
+from sqlalchemy import event, exists, inspect, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..models import (
     AuditLog,
@@ -682,17 +682,30 @@ def open_pendenzen(rows: list[JournalEntryOut]) -> list[JournalEntryOut]:
 
 
 async def event_open_pendenzen(db: AsyncSession, event_id: uuid.UUID) -> list[JournalEntryOut]:
-    """`open_pendenzen` of one Ereignis, read from its manual lines only – a Pendenz, its
-    corrections and its «Erledigt» are all manual rows, and a storm night has thousands of
-    the board's own."""
+    """`open_pendenzen` of one Ereignis, filtered in SQL: the Pendenzen without an «Erledigt»
+    row, then only their corrections. Read on every board load (the Restliste), so the
+    resolved history of a long night is not read at all."""
+    tick = aliased(JournalEntry)
     result = await db.execute(
         select(JournalEntry, Incident.title, Incident.deleted_at)
         .outerjoin(Incident, Incident.id == JournalEntry.incident_id)
-        .where(JournalEntry.event_id == event_id, JournalEntry.kind == "manual")
-        .order_by(JournalEntry.seq.asc())
+        .where(
+            JournalEntry.event_id == event_id,
+            JournalEntry.kind == "manual",
+            JournalEntry.due_at.is_not(None),
+            ~exists().where(tick.resolves_id == JournalEntry.id),
+        )
+    )
+    pending = [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in result.all()]
+    if not pending:
+        return []
+    corrections = await db.execute(
+        select(JournalEntry, Incident.title, Incident.deleted_at)
+        .outerjoin(Incident, Incident.id == JournalEntry.incident_id)
+        .where(JournalEntry.event_id == event_id, JournalEntry.corrects_id.in_([row.id for row in pending]))
     )
     return open_pendenzen(
-        [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in result.all()]
+        pending + [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in corrections.all()]
     )
 
 

@@ -534,7 +534,9 @@ def _detail_block(
 def _pendenzen_block(data: EventReportData, usable: float) -> list[Any]:
     """«Offene Pendenzen» on page 1: due time, text, Einsatz, author. The Lageblatt is the paper
     for an outage – then the bell that rings at the due time is gone too (Fable hunt
-    11.12.2026, kp-rueck-2). Nothing when none is open."""
+    11.12.2026, kp-rueck-2). Nothing when none is open. The wording goes in full (≤2000
+    characters, a few lines in its column): it is the instruction. A long list flows on to the
+    next page under the repeated header; the heading's count says how many there are."""
     pending = open_pendenzen(data.journal)
     if not pending:
         return []
@@ -547,7 +549,7 @@ def _pendenzen_block(data: EventReportData, usable: float) -> list[Any]:
         rows.append(
             [
                 _p(_dt_cell(row.due_at), bold=True),
-                _p(_clip(row.text, 200)),
+                _p(row.text),
                 _p(_clip(f"{number}{row.incident_title}", 60) if row.incident_title else ""),
                 _p(_clip(row.author_name, 30)),
             ]

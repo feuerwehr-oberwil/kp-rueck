@@ -362,12 +362,17 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
         },
       ],
     })
-    const { dialog } = await openDialog('Archivieren')
+    const { user, dialog } = await openDialog('Archivieren')
 
     expect(await within(dialog).findByText('1 Pendenz offen')).toBeInTheDocument()
     expect(within(dialog).getByText('Melderin zurückrufen')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Im Verlauf zeigen' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' })).toBeEnabled()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' })).toBeEnabled())
+    // Pendenzen alone are open work too: Enter does not archive.
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(archiveEvent).not.toHaveBeenCalled()
   })
 
   it('sagt, wenn die Prüfung fehlschlägt, und archiviert dann nur ausdrücklich ohne sie', async () => {

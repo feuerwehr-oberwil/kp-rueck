@@ -7,7 +7,7 @@ import type { Operation } from "@/lib/contexts/operations-context"
 import type { Event } from "@/lib/types/incidents"
 import { useBoardChecklist } from "./use-board-checklist"
 
-const board = vi.hoisted(() => ({ operations: [] as Operation[] }))
+const board = vi.hoisted(() => ({ operations: [] as Operation[], boardNeverLoaded: false }))
 vi.mock("@/lib/contexts/operations-context", () => ({ useOperations: () => board }))
 vi.mock("@/lib/hooks/use-checklist-facts", () => ({ useChecklistFacts: () => ({}) }))
 vi.mock("@/lib/checklist-tasks", () => ({ summarizeChecklist: () => ({ completed: 2, total: 10 }) }))
@@ -20,6 +20,7 @@ describe("useBoardChecklist auto-open", () => {
   beforeEach(() => {
     localStorage.clear()
     board.operations = []
+    board.boardNeverLoaded = false
   })
 
   it("opens an unfinished checklist on a board that has no Einsatz yet", async () => {
@@ -33,6 +34,21 @@ describe("useBoardChecklist auto-open", () => {
     board.operations = [makeOperation()]
     const { result } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true }))
     await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    expect(result.current.checklistPopoverOpen).toBe(false)
+  })
+
+  // Sol review: a failed first load flips `isLoaded` with an empty list – that is no
+  // «empty board». The first load that gets through decides.
+  it("decides on the first load that got through, not on a failed one", async () => {
+    board.boardNeverLoaded = true
+    const { result, rerender } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true }))
+    await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    expect(result.current.checklistPopoverOpen).toBe(false)
+
+    board.boardNeverLoaded = false
+    board.operations = [makeOperation()]
+    rerender()
+    await new Promise((resolve) => setTimeout(resolve, 20))
     expect(result.current.checklistPopoverOpen).toBe(false)
   })
 })
