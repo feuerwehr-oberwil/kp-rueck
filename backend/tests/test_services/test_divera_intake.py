@@ -872,6 +872,37 @@ async def test_an_alarm_that_keeps_failing_does_not_keep_the_older_ones_out(monk
     assert tried == [2, 1, 2]
 
 
+async def test_a_failed_intake_that_returns_false_still_lets_the_others_in(monkeypatch):
+    """Sol review r3: the real intake catches its errors and returns False. An older alarm that
+    failed once (and would get in now) still gets its turn while a newer one keeps failing."""
+    monkeypatch.setattr(settings, "divera_poll_max_alarms", 1)
+    poller = _poller_with(
+        _json_handler(
+            _alarm_payload({"id": 2, "title": "Neu", "ts_create": 200}, {"id": 1, "title": "Alt", "ts_create": 100})
+        )
+    )
+    tried: list[int] = []
+    pool: set[int] = set()
+
+    async def in_pool(ids: list[int]) -> set[int]:
+        return pool & set(ids)
+
+    poller.known_alarm_ids = in_pool
+
+    async def intake(payload: schemas.DiveraWebhookPayload) -> bool:
+        tried.append(payload.id)
+        if payload.id == 2 or tried.count(1) == 1:  # the newest always fails, the older one once
+            return False
+        pool.add(payload.id)
+        return True
+
+    for _ in range(5):
+        await poller._fetch_and_process_alarms(intake)
+
+    assert tried == [2, 1, 2, 1, 2]
+    assert pool == {1}
+
+
 async def test_the_app_wires_the_known_ids_into_the_poll(monkeypatch):
     """Without the wiring every known alarm costs budget again: the first 50 open ones would use
     up the cap on every poll."""

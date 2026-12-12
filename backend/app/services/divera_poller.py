@@ -42,6 +42,8 @@ _KnownIds = Callable[[list[int]], Awaitable[set[int]]]
 
 #: How long one request to Divera may take.
 HTTP_TIMEOUT_SECONDS = 30.0
+# How many tried alarms the poller remembers – far more than Divera lists at once.
+_TRIED_KEPT = 10_000
 
 
 class DiveraRefusedError(Exception):
@@ -86,9 +88,9 @@ class DiveraPoller:
         self.responses_sink: _ResponsesSink | None = None
         # Set by `start_divera_polling`; None = every listed alarm is tried against the cap.
         self.known_alarm_ids: _KnownIds | None = None
-        # Alarms whose intake failed: tried after the others, so one that fails every time
-        # cannot take the cap from the older ones behind it.
-        self._failed_alarm_ids: set[int] = set()
+        # Per unknown alarm, the poll that last tried it: the least recently tried go first.
+        self._tried_in_poll: dict[int, int] = {}
+        self._poll_number = 0
 
     @property
     def is_configured(self) -> bool:
@@ -221,20 +223,23 @@ class DiveraPoller:
         # more open alarms than the cap, the oldest one a webhook missed still gets in (Astra hunt
         # 2026-12-12, kp-rueck-21). A failed try costs budget too – it may have committed before
         # it failed, and the cap bounds the database work of one poll (Sol review).
-        # One that failed before goes after the rest (Sol review): a newer alarm that fails every
-        # poll would otherwise keep the oldest one out for good.
+        # An alarm still unknown after a try failed, however it failed (the intake catches its own
+        # errors): untried ones go first, then the least recently tried. An alarm that fails every
+        # poll cannot keep the others out for good.
         known = await self.known_alarm_ids([a.id for a in alarms]) if self.known_alarm_ids else set()
-        self._failed_alarm_ids &= {a.id for a in alarms}
-        unknown = sorted((a for a in alarms if a.id not in known), key=lambda a: a.id in self._failed_alarm_ids)
+        self._poll_number += 1
+        unknown = sorted((a for a in alarms if a.id not in known), key=lambda a: self._tried_in_poll.get(a.id, 0))
         for alarm in unknown[: settings.divera_poll_max_alarms]:
+            self._tried_in_poll[alarm.id] = self._poll_number
             try:
                 is_new = await on_alarm_callback(alarm)
                 if is_new:
                     new_count += 1
-                self._failed_alarm_ids.discard(alarm.id)
             except Exception as e:
-                self._failed_alarm_ids.add(alarm.id)
                 logger.error(f"Error processing polled alarm {alarm.id}: {e}")
+        if len(self._tried_in_poll) > _TRIED_KEPT:
+            newest = sorted(self._tried_in_poll.items(), key=lambda item: item[1])[-_TRIED_KEPT:]
+            self._tried_in_poll = dict(newest)
 
         if new_count > 0:
             logger.info(f"Divera poll: found {new_count} new alarm(s)")
