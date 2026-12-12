@@ -17,9 +17,12 @@ import { isOpenReko, mergeOpenOrder, rekosOf } from "@/lib/reko-order"
 import type { Operation, OperationsContextType } from "./types"
 import type { BoardMutationContext } from "./board-context"
 
-/** Transfer refusals that only mean «not this way»: the Reko is not transferred
- *  (`transfer_changed`), a closed Einsatz is no source (`transfer_source_closed`). */
-const TWO_STEP_CODES = new Set(["transfer_changed", "transfer_source_closed"])
+/** The transfer refusal that only means «not this way»: a closed Einsatz is no source, so its
+ *  material left on site moves in two steps. */
+const SOURCE_CLOSED_CODE = "transfer_source_closed"
+/** The row the board named is gone from the source (somebody moved or released it, or it became
+ *  a Reko): the board was stale, so nothing moves – the operator looks again. */
+const ROW_CHANGED_CODE = "transfer_changed"
 
 /** The assignment row through which `operation` holds the resource directly – a crew member, a
  *  vehicle or a unit of material. Undefined for anything else (a Reko, a Fahrer only through
@@ -551,8 +554,9 @@ export function createResourceActions(board: BoardMutationContext) {
   /** Prompt for a driver if the vehicle just put on `operationId` has none yet. Drivers are
    *  event-scoped (EventSpecialFunction), so a vehicle that already has a driver from elsewhere
    *  in the event isn't prompted again. Non-fatal: if we can't determine the driver state, we
-   *  simply skip the prompt. Used after an assign and after a «Jetzt verschieben» transfer. */
-  const askForDriverIfNone = async (vehicleId: string, vehicleName: string, operationId: string) => {
+   *  simply skip the prompt. Used after an assign and after a «Jetzt verschieben» transfer
+   *  (`onTargetPerServer` when the board could not reload after it). */
+  const askForDriverIfNone = async (vehicleId: string, vehicleName: string, operationId: string, onTargetPerServer = false) => {
     if (!selectedEvent?.id) return
     try {
       const functions = await apiClient.getEventSpecialFunctions(selectedEvent.id)
@@ -560,9 +564,10 @@ export function createResourceActions(board: BoardMutationContext) {
       // Guard against the assign→remove race: this runs two network round-trips after the
       // assignment, so the operator may have already unassigned the vehicle. Only prompt if
       // it's still on this incident, otherwise the prompt appears to fire on *un*assignment.
-      const stillAssigned = operationsRef.current
-        .find((op) => op.id === operationId)
-        ?.vehicles.some((v) => v.vehicleId === vehicleId)
+      // `onTargetPerServer`: the transfer just committed it there, but the board could not reload.
+      const stillAssigned =
+        onTargetPerServer ||
+        operationsRef.current.find((op) => op.id === operationId)?.vehicles.some((v) => v.vehicleId === vehicleId)
       if (!hasDriver && stillAssigned) {
         // Carrying the incident is what lets the prompt offer to take the vehicle back off
         // it when nobody is found to drive it.
@@ -676,8 +681,15 @@ export function createResourceActions(board: BoardMutationContext) {
     return Promise.resolve(true)
   }
 
-  /** «Jetzt verschieben» for a Fahrer: the role goes too, the vehicle is left without one. */
-  const releaseDriverRole = async (personId: string, personName: string, driving: DrivenElsewhere): Promise<boolean> => {
+  /** «Jetzt verschieben» for a Fahrer: the role goes too, the vehicle is left without one.
+   *  `afterMove`: the person has moved already, so a failure says the role stayed, not
+   *  that nothing moved. */
+  const releaseDriverRole = async (
+    personId: string,
+    personName: string,
+    driving: DrivenElsewhere,
+    afterMove = false,
+  ): Promise<boolean> => {
     if (!selectedEvent) return false
     try {
       await apiClient.unassignSpecialFunction(selectedEvent.id, {
@@ -687,9 +699,15 @@ export function createResourceActions(board: BoardMutationContext) {
       })
     } catch (err) {
       console.error("Failed to release driver role:", err)
-      toast.error(translateOutsideReact('notifications.operations.resourceNotMovedTitle', { name: personName }), {
-        description: translateOutsideReact('notifications.operations.resourceNotMovedDescription'),
-      })
+      if (afterMove) {
+        toast.error(translateOutsideReact('notifications.operations.driverRoleKeptTitle', { name: personName }), {
+          description: translateOutsideReact('notifications.operations.driverRoleKeptDescription', { vehicle: driving.vehicleName }),
+        })
+      } else {
+        toast.error(translateOutsideReact('notifications.operations.resourceNotMovedTitle', { name: personName }), {
+          description: translateOutsideReact('notifications.operations.resourceNotMovedDescription'),
+        })
+      }
       return false
     }
     setPersonnel((people) =>
@@ -722,13 +740,18 @@ export function createResourceActions(board: BoardMutationContext) {
 
     // A Fahrer whose vehicle stands on another Einsatz leaves that role behind on
     // a move, whichever entry point asked — or «verschieben» leaves them 2×.
-    if (action === "move" && conflict.resourceType === "personnel") {
-      const person = personnel.find((p) => p.id === conflict.resourceId)
-      const driving = drivenElsewhere(person, operations, conflict.targetOperationId)
-      if (driving && !(await releaseDriverRole(conflict.resourceId, conflict.resourceName, driving))) return
+    const driving =
+      action === "move" && conflict.resourceType === "personnel"
+        ? drivenElsewhere(personnel.find((p) => p.id === conflict.resourceId), operations, conflict.targetOperationId)
+        : null
+    // Released once the move went through: a refused move keeps the vehicle's Fahrer (Sol review).
+    const releaseDriverAfterMove = async () => {
+      if (driving) await releaseDriverRole(conflict.resourceId, conflict.resourceName, driving, true)
     }
 
     if (conflict.customResolve) {
+      // A custom move cannot say whether it went through, so the role goes first, as before.
+      if (driving && !(await releaseDriverRole(conflict.resourceId, conflict.resourceName, driving))) return
       await conflict.customResolve(action)
       return
     }
@@ -755,6 +778,7 @@ export function createResourceActions(board: BoardMutationContext) {
       const row = source && heldRow(source, resourceType, resourceId)
       const moved = source && row ? await transferRow(resourceType, resourceId, resourceName, source.id, row, targetOperationId) : "two-step"
       if (moved === "moved") {
+        await releaseDriverAfterMove()
         toast.info(translateOutsideReact('notifications.operations.resourceMovedTitle', { name: resourceName }), {
           description: translateOutsideReact('notifications.operations.resourceMovedDescription', { labels: `"${only?.operationLabel}"` }),
         })
@@ -762,7 +786,7 @@ export function createResourceActions(board: BoardMutationContext) {
       if (moved !== "two-step") return
 
       // Several holders, an Auftrag, a Fahrer without a crew row, a Reko or a closed source
-      // (the transfer moves neither): release, then assign – two steps. Remove it from every other incident before assigning it here, and WAIT
+      // (the transfer moves none of them): release, then assign – two steps. Remove it from every other incident before assigning it here, and WAIT
       // for the removals: toasting "verschoben" before they were confirmed left the resource
       // double-booked on failure despite the operator explicitly choosing "move".
       const results = await Promise.all(
@@ -787,6 +811,7 @@ export function createResourceActions(board: BoardMutationContext) {
       // «verschoben» only once the assign went through: a refused one (the target closed in
       // between) leaves the resource on no card, and the operator has to hear exactly that.
       if (await assignHere(resourceType, resourceId, resourceName, targetOperationId)) {
+        await releaseDriverAfterMove()
         const labels = conflict.conflicts.map(c => `"${c.operationLabel}"`).join(", ")
         toast.info(translateOutsideReact('notifications.operations.resourceMovedTitle', { name: resourceName }), {
           description: translateOutsideReact('notifications.operations.resourceMovedDescription', { labels }),
@@ -803,8 +828,8 @@ export function createResourceActions(board: BoardMutationContext) {
   }
 
   /** One row from `sourceId` to the target through POST /transfer. "two-step" when the server
-   *  will not transfer this row (a Reko person, a closed source) and the caller releases and
-   *  assigns instead; "refused" has already said why in a toast. */
+   *  will not transfer from a closed source and the caller releases and assigns instead;
+   *  "refused" has already said why in a toast. */
   const transferRow = async (
     resourceType: "personnel" | "vehicle" | "material",
     resourceId: string,
@@ -815,21 +840,46 @@ export function createResourceActions(board: BoardMutationContext) {
   ): Promise<"moved" | "refused" | "two-step"> => {
     // `resolveResourceConflict` holds the settling mark until the driver check has answered.
     armAssignmentCooldown()
+    let newRow: string | undefined
     try {
-      await apiClient.transferAssignments(sourceId, targetOperationId, [row])
+      newRow = (await apiClient.transferAssignments(sourceId, targetOperationId, [row])).assignment_ids[0]
     } catch (error) {
-      if (ApiError.isConflictError(error) && error.code !== undefined && TWO_STEP_CODES.has(error.code)) return "two-step"
+      const code = ApiError.isConflictError(error) ? error.code : undefined
+      if (code === SOURCE_CLOSED_CODE) return "two-step"
       toast.error(translateOutsideReact('notifications.operations.resourceNotMovedTitle', { name: resourceName }), {
-        description: assignFailureDescription(error, resourceName),
+        // The server's own sentence for a gone row speaks of an undo.
+        description:
+          code === ROW_CHANGED_CODE
+            ? translateOutsideReact('notifications.operations.assignConflictDescription', { name: resourceName })
+            : assignFailureDescription(error, resourceName),
       })
       void refreshOperations()
       return "refused"
     } finally {
       releaseAssignmentCooldown()
     }
-    await refreshOperations()
-    if (resourceType === "vehicle") await askForDriverIfNone(resourceId, resourceName, targetOperationId)
+    const fresh = await refreshOperations()
+    if (resourceType === "vehicle") {
+      // The move is committed; a failed reload must not hide it from the driver check.
+      if (!fresh) moveVehicleLocally(resourceId, sourceId, targetOperationId, newRow ?? null)
+      await askForDriverIfNone(resourceId, resourceName, targetOperationId, !fresh)
+    }
     return "moved"
+  }
+
+  /** The board's copy of a committed vehicle transfer, for when the reload after it failed. */
+  const moveVehicleLocally = (vehicleId: string, sourceId: string, targetId: string, assignmentId: string | null) => {
+    setOperations((ops) => {
+      const entry = ops.find((op) => op.id === sourceId)?.vehicles.find((v) => v.vehicleId === vehicleId)
+      if (!entry) return ops
+      return ops.map((op) =>
+        op.id === sourceId
+          ? { ...op, vehicles: op.vehicles.filter((v) => v.vehicleId !== vehicleId) }
+          : op.id === targetId && !op.vehicles.some((v) => v.vehicleId === vehicleId)
+            ? { ...op, vehicles: [...op.vehicles, { ...entry, assignmentId }] }
+            : op,
+      )
+    })
   }
 
   const assignHere = (

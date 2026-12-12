@@ -374,6 +374,7 @@ async def restore_released_group_resources(
     event_id: uuid.UUID,
     current_user: User | None,
     request: Request | None,
+    reopened_incident_id: uuid.UUID | None = None,
 ) -> int:
     """Undo the last-stop release when the stop is reopened — the group twin of
     ``assignments.restore_released_assignments``.
@@ -382,7 +383,10 @@ async def restore_released_group_resources(
     ``unassigned_at`` and never touches ``is_leader``, so putting the row back is
     literally clearing the stamp. Rows whose resource is Jetzt on any Einsatz or
     Auftrag of the Ereignis are skipped for the same reason as there – the other
-    table included (kp-rueck-3). Flushes only; the caller holds the resource locks.
+    table included (kp-rueck-3) – except on ``reopened_incident_id``: its own rows, put back
+    just before, held the resource next to the Auftrag before the completion too (a `/feld`
+    takeover mirrors a stop's vehicle onto the route). Flushes only; the caller holds the
+    resource locks.
     """
     from .assignments import jetzt_elsewhere, parse_released_entries
 
@@ -396,7 +400,9 @@ async def restore_released_group_resources(
     for assignment in result.scalars().all():
         if assignment.unassigned_at is None:
             continue
-        if await jetzt_elsewhere(db, event_id, assignment.resource_type, assignment.resource_id):
+        if await jetzt_elsewhere(
+            db, event_id, assignment.resource_type, assignment.resource_id, except_incident_id=reopened_incident_id
+        ):
             continue
         assignment.unassigned_at = None
         restored += 1

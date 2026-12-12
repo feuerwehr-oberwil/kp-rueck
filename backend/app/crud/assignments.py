@@ -37,7 +37,7 @@ from .locking import (
     lock_resource,
     lock_resources,
 )
-from .planned_assignments import ensure_not_busy, fulfil, jetzt_holders
+from .planned_assignments import ensure_not_busy, fulfil, jetzt_holders, never_binds
 
 
 def not_on_board_error() -> DomainError:
@@ -931,10 +931,41 @@ async def restore_released_assignments(
     return restored
 
 
-async def jetzt_elsewhere(db: AsyncSession, event_id: uuid.UUID, resource_type: str, resource_id: uuid.UUID) -> bool:
+async def jetzt_elsewhere(
+    db: AsyncSession,
+    event_id: uuid.UUID,
+    resource_type: str,
+    resource_id: uuid.UUID,
+    except_incident_id: uuid.UUID | None = None,
+) -> bool:
     """Whether a reopen must leave this resource where it is now: Jetzt on any Einsatz or
-    Auftrag of the Ereignis (`jetzt_holders`, Reko rows excluded as everywhere)."""
-    return bool((await jetzt_holders(db, event_id, resource_type, [resource_id]))[resource_id])
+    Auftrag of the Ereignis (`jetzt_holders`, Reko rows excluded as everywhere) other than
+    ``except_incident_id`` – the reopened card, whose own rows were just put back."""
+    holders = (await jetzt_holders(db, event_id, resource_type, [resource_id]))[resource_id]
+    return any(not (h.kind == "incident" and h.holder_id == except_incident_id) for h in holders)
+
+
+async def _ensure_held_only_by(
+    db: AsyncSession,
+    resources: dict[tuple[str, uuid.UUID], AssignableResource],
+    event_id: uuid.UUID,
+    holder_ids: set[uuid.UUID],
+) -> None:
+    """A single-row move («Jetzt verschieben») leaves nothing behind on a third holder: a
+    resource Jetzt on another Einsatz or an Auftrag as well (a `/feld` takeover mirrored it while
+    the prompt was open) is refused like an assign (``resource_busy``), not moved onto two.
+    The caller holds the resource locks."""
+    for (resource_type, resource_id), resource in resources.items():
+        if never_binds(resource):
+            continue
+        holders = (await jetzt_holders(db, event_id, resource_type, [resource_id]))[resource_id]
+        others = [h.label for h in holders if not (h.kind == "incident" and h.holder_id in holder_ids)]
+        if others:
+            raise DomainError(
+                ErrorCode.RESOURCE_BUSY,
+                f"Ressource ist schon im Einsatz: {', '.join(others)}",
+                params={"holders": ", ".join(others)},
+            )
 
 
 def parse_released_entries(entries: list[Any] | None, kind: str) -> dict[uuid.UUID, bool]:
@@ -1023,11 +1054,15 @@ async def transfer_assignments(
     each resource (a closed or archived target, a vehicle now «nicht einsatzbereit»)
     and refuses the whole transfer. A closed source is refused too (``closed_source_error``).
     Lock order (``crud/locking.py``): both Einsätze
-    with their Aufträge, then all resource rows (``lock_resources``).
+    with their Aufträge, then all resource rows (``lock_resources``) – the moved ones and every
+    person on either crew, whom the leader re-derivation may stamp. A moved resource's Danach on
+    the target is fulfilled (``fulfil``).
 
-    ``only_assignment_ids`` is the undo of a transfer: exactly those rows move, and only
-    if every one of them is still active on the source – an undo is a new write that must
-    still be valid now, so a crew somebody has since released or re-sorted stays put.
+    ``only_assignment_ids`` is the undo of a transfer, or the board's «Jetzt verschieben» of
+    one row: exactly those rows move, and only if every one of them is still active on the
+    source – an undo is a new write that must still be valid now, so a crew somebody has since
+    released or re-sorted stays put – and no third Einsatz or Auftrag holds the resource Jetzt
+    (``resource_busy``).
 
     Raises ``DomainError``: an Einsatz is gone (404), the source is closed or has nothing to
     move, a resource is on the target already, the undo's rows are no longer all there, or
@@ -1045,7 +1080,8 @@ async def transfer_assignments(
         raise _incident_not_found()
 
     # Get all active assignments from source
-    source_assignments = await get_incident_assignments(db, source_incident_id)
+    source_rows = await get_incident_assignments(db, source_incident_id)
+    source_assignments = source_rows
 
     # Exclude reko personnel: a reko person is stored as a normal personnel
     # IncidentAssignment, but their reko role belongs to the event (not the incident).
@@ -1067,6 +1103,8 @@ async def transfer_assignments(
         ]
 
     if only_assignment_ids is not None:
+        # Named rows (the board's «Jetzt verschieben», an undo) move only if no third holder
+        # has the resource Jetzt (`_ensure_held_only_by`, after the locks below).
         wanted = set(only_assignment_ids)
         source_assignments = [a for a in source_assignments if a.id in wanted]
         if len(source_assignments) != len(wanted):
@@ -1096,10 +1134,20 @@ async def transfer_assignments(
     target_event = await db.get(Event, target_incident.event_id)
     if target_event is None:
         raise _incident_not_found()
-    resources = await lock_resources(db, [(a.resource_type, a.resource_id) for a in source_assignments])
+    moved_keys = [(a.resource_type, a.resource_id) for a in source_assignments]
+    # The crews that stay are locked too, in the same global order: `sync_auto_leader` below
+    # stamps one of them as leader (a foreign key on their row), and a transfer holding the
+    # outgoing leader must not wait on a person another transfer already holds (Sol review).
+    staying_crew = [
+        ("personnel", a.resource_id) for a in [*source_rows, *target_assignments] if a.resource_type == "personnel"
+    ]
+    resources = await lock_resources(db, [*moved_keys, *staying_crew])
     # A row pointing at a deleted resource is absent here and moves as it is.
-    for resource in resources.values():
+    moved = {key: resources[key] for key in moved_keys if key in resources}
+    for resource in moved.values():
         ensure_assignable(resource, event=target_event, incident=target_incident)
+    if only_assignment_ids is not None:
+        await _ensure_held_only_by(db, moved, target_event.id, {source_incident_id, target_incident_id})
 
     # Transfer assignments
     new_assignment_ids = []
@@ -1115,6 +1163,8 @@ async def transfer_assignments(
         db.add(new_assignment)
         await db.flush()
         new_assignment_ids.append(new_assignment.id)
+        # Jetzt on the target now: its Danach there is done, as after an assign (Sol review).
+        await fulfil(db, assignment.resource_type, assignment.resource_id, incident_id=target_incident_id)
 
         # Mark old assignment as unassigned (same reasoning as unassign_resource:
         # the role does not travel on a released row).

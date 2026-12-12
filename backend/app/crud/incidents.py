@@ -123,6 +123,42 @@ async def _released_resources(db: AsyncSession, entries: list[Any] | None) -> li
     return pairs
 
 
+async def _reopen_group_ids(db: AsyncSession, incident_id: uuid.UUID) -> set[uuid.UUID]:
+    """The Aufträge a reopen of this card would write to: those whose rows or Danach its latest
+    completion released. Locked by the caller with the card (groups before incidents), because
+    the restore key-shares them after it has locked resources – a stop detached since then is
+    no longer in the Auftrag whose lock the card brings (Sol review, kp-rueck-3).
+
+    Read before the card's lock: a completion that lands in between is undone only by a later
+    reopen, which reads it again."""
+    from .assignments import parse_released_entries
+
+    entries = await db.scalar(
+        select(StatusTransition.released_assignments_json)
+        .where(
+            StatusTransition.incident_id == incident_id,
+            StatusTransition.to_status == "complete",
+            StatusTransition.released_assignments_json.isnot(None),
+        )
+        .order_by(StatusTransition.timestamp.desc())
+        .limit(1)
+    )
+    group_ids: set[uuid.UUID] = set()
+    released = parse_released_entries(entries, "group")
+    if released:
+        rows = await db.scalars(
+            select(IncidentGroupAssignment.incident_group_id).where(IncidentGroupAssignment.id.in_(released))
+        )
+        group_ids.update(rows.all())
+    for entry in entries or []:
+        if isinstance(entry, dict) and entry.get("kind") == "planned" and entry.get("incident_group_id"):
+            try:
+                group_ids.add(uuid.UUID(str(entry["incident_group_id"])))
+            except ValueError:
+                continue
+    return group_ids
+
+
 async def _released_names(db: AsyncSession, transition: StatusTransition) -> list[str]:
     """Who and what a completion released and a reopen would put back: people first, then vehicles."""
     pairs = await _released_resources(db, transition.released_assignments_json)
@@ -750,7 +786,7 @@ async def _undo_completion_release(
     await lock_resources(db, await _released_resources(db, entries))
     await assignments_crud.restore_released_assignments(db, entries, incident.event_id, current_user, request)
     group_restored = await group_assignments_crud.restore_released_group_resources(
-        db, entries, incident.event_id, current_user, request
+        db, entries, incident.event_id, current_user, request, reopened_incident_id=incident.id
     )
     await planned_crud.restore_dropped(db, entries, incident.event_id)
     completion.released_assignments_json = None
@@ -783,7 +819,9 @@ async def update_incident(
         # `update_incident_status` takes, in the order of `crud/locking.py`: the Auftrag it
         # is on and the one the body moves it into, then the incident. Completion releases
         # the route's squad under that lock.
-        await lock_incident_with_group(db, incident_id, extra_group_ids=[incident_update.group_id])
+        await lock_incident_with_group(
+            db, incident_id, extra_group_ids=[incident_update.group_id, *await _reopen_group_ids(db, incident_id)]
+        )
     incident = await get_incident(db, incident_id)
     if not incident:
         return None
@@ -1006,8 +1044,9 @@ async def update_incident_status(
     # the last stop releases the route's squad under the Auftrag lock, and a stop
     # reorder takes the same two rows in the same order. The rows are re-read
     # (populate_existing), so a copy the caller loaded earlier cannot hide a commit
-    # that landed while this request waited.
-    await lock_incident_with_group(db, incident_id)
+    # that landed while this request waited. A reopen also writes to the Aufträge its
+    # completion released (`_reopen_group_ids`), so they are locked here too.
+    await lock_incident_with_group(db, incident_id, extra_group_ids=await _reopen_group_ids(db, incident_id))
     incident = await get_incident(db, incident_id)
     if not incident:
         return None

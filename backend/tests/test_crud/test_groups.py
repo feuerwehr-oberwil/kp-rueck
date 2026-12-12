@@ -603,6 +603,120 @@ class TestReleaseOnLastStop:
         assert on_card is None
         assert len(await group_assignments_crud.get_group_assignments(db_session, route.id)) == 1
 
+    async def test_reopen_puts_a_mirrored_vehicle_back_on_the_card_and_the_auftrag(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Sol review: a `/feld` takeover mirrored the stop's TLF onto the Auftrag. The last stop's
+        completion released both rows; its reopen puts both back – the card's own row must not
+        keep the Auftrag's from returning."""
+        from app.crud import incidents as incidents_crud
+
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="G")
+        stop = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id], test_user, mock_request)
+        await assignment_crud.assign_resource(db_session, stop.id, "vehicle", test_vehicle.id, test_user, mock_request)
+        await group_assignments_crud.mirror_to_auftrag(db_session, route.id, stop.id)
+        await db_session.flush()
+        await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
+        assert await group_assignments_crud.get_group_assignments(db_session, route.id) == []
+
+        await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
+
+        assert len(await group_assignments_crud.get_group_assignments(db_session, route.id)) == 1
+        on_card = await db_session.scalar(
+            select(IncidentAssignment.id).where(
+                IncidentAssignment.incident_id == stop.id, IncidentAssignment.unassigned_at.is_(None)
+            )
+        )
+        assert on_card is not None
+
+    async def test_a_detached_stop_reopen_locks_the_auftrag_it_writes_to(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Sol review: the stop left the Auftrag after its completion; the reopen still restores
+        the Auftrag's rows, so it names that Auftrag for the lock it takes with the card."""
+        from app.crud import incidents as incidents_crud
+
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="G")
+        stop = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id], test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
+        await groups_crud.remove_stop_from_group(db_session, route.id, stop.id, test_user, mock_request)
+
+        assert await incidents_crud._reopen_group_ids(db_session, stop.id) == {route.id}
+
+
+class TestJetztVerschieben:
+    """Astra hunt 2026-12-12, kp-rueck-6: the board's «Jetzt verschieben» moves ONE row through
+    the transfer (``only_assignment_ids``)."""
+
+    async def _row(self, db, incident_id, vehicle_id):
+        return await db.scalar(
+            select(IncidentAssignment).where(
+                IncidentAssignment.incident_id == incident_id,
+                IncidentAssignment.resource_id == vehicle_id,
+                IncidentAssignment.unassigned_at.is_(None),
+            )
+        )
+
+    async def test_a_vehicle_an_auftrag_took_meanwhile_is_not_moved_onto_two(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Sol review P1: a takeover mirrored A's TLF onto an Auftrag while the prompt was open –
+        the move is refused like an assign, and the TLF stays where it was."""
+        source = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        target = await _make_incident(db_session, test_event, test_user, title="B", status="active")
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="G")
+        row = await assignment_crud.assign_resource(
+            db_session, source.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await group_assignments_crud.mirror_to_auftrag(db_session, route.id, source.id)
+        await db_session.flush()
+
+        with pytest.raises(DomainError) as refused:
+            await assignment_crud.transfer_assignments(
+                db_session, source.id, target.id, test_user, mock_request, only_assignment_ids=[row.id]
+            )
+
+        assert refused.value.code == "resource_busy"
+        assert await self._row(db_session, source.id, test_vehicle.id) is not None
+        assert await self._row(db_session, target.id, test_vehicle.id) is None
+
+    async def test_the_move_fulfils_the_targets_danach(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Sol review: planned for B, then moved to B – B's Danach is done, as after an assign."""
+        from app.crud import planned_assignments as planned_crud
+        from app.models import PlannedAssignment
+
+        source = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        target = await _make_incident(db_session, test_event, test_user, title="B", status="active")
+        row = await assignment_crud.assign_resource(
+            db_session, source.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await planned_crud.plan_resource(
+            db_session,
+            resource_type="vehicle",
+            resource_id=test_vehicle.id,
+            incident_id=target.id,
+            group_id=None,
+            current_user=test_user,
+            request=mock_request,
+        )
+
+        await assignment_crud.transfer_assignments(
+            db_session, source.id, target.id, test_user, mock_request, only_assignment_ids=[row.id]
+        )
+
+        assert await self._row(db_session, target.id, test_vehicle.id) is not None
+        assert (
+            await db_session.scalar(select(PlannedAssignment.id).where(PlannedAssignment.incident_id == target.id))
+            is None
+        )
+
 
 # ============================================
 # Restore a deleted stop without colliding on the

@@ -523,7 +523,18 @@ describe("OperationsProvider — assignment work that may still ask (⌘K waits 
     const transfer = deferred<unknown>()
     api.transferAssignments.mockReset().mockReturnValue(transfer.promise)
     // Answered in a later task, as a fetch is: the reloaded board has rendered by then.
-    api.getEventSpecialFunctions.mockImplementation(() => new Promise((done) => setTimeout(() => done(SPECIAL_FUNCTIONS))))
+    // `lastAnswered` says whether the newest call has answered (Sol review: a driver check
+    // that is not awaited would end the settling before it).
+    let lastAnswered = true
+    api.getEventSpecialFunctions.mockImplementation(() => {
+      lastAnswered = false
+      return new Promise((done) =>
+        setTimeout(() => {
+          lastAnswered = true
+          done(SPECIAL_FUNCTIONS)
+        }),
+      )
+    })
 
     // MTW is on inc-full: assigning it to inc-bare asks first.
     await act(async () => {
@@ -534,8 +545,11 @@ describe("OperationsProvider — assignment work that may still ask (⌘K waits 
 
     // «Jetzt verschieben»: the prompt closes at once, the work goes on.
     let resolving: Promise<void> = Promise.resolve()
+    let answeredWhenDone: boolean | undefined
     act(() => {
-      resolving = Promise.resolve(rendered.result.current.resolveResourceConflict("move"))
+      resolving = Promise.resolve(rendered.result.current.resolveResourceConflict("move")).then(() => {
+        answeredWhenDone = lastAnswered
+      })
     })
     await waitFor(() => expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", ["a-mtw"]))
     expect(rendered.result.current.resourceConflict).toBeNull()
@@ -552,6 +566,7 @@ describe("OperationsProvider — assignment work that may still ask (⌘K waits 
       expect(rendered.result.current.vehicleNeedingDriver).toEqual({ vehicleId: "v-mtw", vehicleName: "MTW", incidentId: "inc-bare" })
     )
     await act(() => resolving)
+    expect(answeredWhenDone).toBe(true)
     expect(rendered.result.current.isAssignmentSettling()).toBe(false)
   })
 })
@@ -605,6 +620,41 @@ describe("OperationsProvider — «Jetzt verschieben» moves in one step", () =>
     expect(toast.error).toHaveBeenCalledWith("MTW nicht verschoben", { description: "Der Einsatz ist abgeschlossen." })
   })
 
+  // Sol review: the row the board named is gone (another desk moved the MTW meanwhile). The
+  // fallback released nothing real and then claimed the MTW was on no Einsatz.
+  it("moves nothing when the row has changed, and says so", async () => {
+    const rendered = await askedToMoveTheMtw()
+    api.transferAssignments.mockReset().mockRejectedValue(conflict409("transfer_changed", "Nicht mehr rückgängig machbar – inzwischen geändert."))
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(api.unassignResource).not.toHaveBeenCalled()
+    expect(api.assignResource).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("MTW nicht verschoben", {
+      description: "MTW wurde gerade von jemand anderem geändert – nichts zugewiesen.",
+    })
+  })
+
+  // Sol review: the transfer committed, but the board's reload failed – the MTW still gets its
+  // driver question, and the board shows it where the server put it.
+  it("asks for a driver after a committed move even when the board could not reload", async () => {
+    const rendered = await askedToMoveTheMtw()
+    api.transferAssignments.mockReset().mockResolvedValue({ transferred_count: 1, assignment_ids: ["a-mtw-2"] })
+    api.getEventSpecialFunctions.mockResolvedValue(SPECIAL_FUNCTIONS)
+    api.getAssignmentsByEvent.mockRejectedValue(new Error("offline"))
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(rendered.result.current.vehicleNeedingDriver).toEqual({ vehicleId: "v-mtw", vehicleName: "MTW", incidentId: "inc-bare" })
+    const vehiclesOf = (id: string) => rendered.result.current.operations.find((op) => op.id === id)?.vehicles.map((v) => v.vehicleId)
+    expect(vehiclesOf("inc-bare")).toEqual(["v-mtw"])
+    expect(vehiclesOf("inc-full")).not.toContain("v-mtw")
+  })
+
   it("releases and assigns when the source is closed, and says when the assign fails", async () => {
     const rendered = await askedToMoveTheMtw()
     api.transferAssignments.mockReset().mockRejectedValue(conflict409("transfer_source_closed", "Der Einsatz ist abgeschlossen …"))
@@ -649,6 +699,51 @@ describe("OperationsProvider — Doppelbelegung of a Fahrer", () => {
       vehicle_id: "v-tlf",
     })
     expect(api.assignResource).toHaveBeenCalledWith("inc-bare", expect.objectContaining({ resource_id: "p-driver" }))
+  })
+
+  // Sol review P1: the Fahrer of the TLF on inc-full, also on its crew. The role went before the
+  // move; a refused move left the TLF without its Fahrer.
+  async function askedToMoveTheDrivingCrewMember() {
+    api.getAssignmentsByEvent.mockResolvedValue({
+      ...ASSIGNMENTS,
+      "inc-full": [...ASSIGNMENTS["inc-full"], assignment("a-driver", "personnel", "p-driver")],
+    })
+    api.unassignSpecialFunction.mockReset().mockResolvedValue(undefined)
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
+    const driver = rendered.result.current.personnel.find((p) => p.id === "p-driver")!
+    await act(async () => {
+      await rendered.result.current.assignPersonToOperation("p-driver", driver.name, "inc-bare")
+    })
+    return rendered
+  }
+
+  it("keeps the role when the move is refused", async () => {
+    const rendered = await askedToMoveTheDrivingCrewMember()
+    api.transferAssignments.mockReset().mockRejectedValue(new ApiError("Der Einsatz ist abgeschlossen.", 409, true, "resource_not_assignable"))
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(api.transferAssignments).toHaveBeenCalledWith("inc-full", "inc-bare", ["a-driver"])
+    expect(api.unassignSpecialFunction).not.toHaveBeenCalled()
+  })
+
+  it("releases the role once the move went through", async () => {
+    const rendered = await askedToMoveTheDrivingCrewMember()
+    api.transferAssignments.mockReset().mockResolvedValue({ transferred_count: 1, assignment_ids: ["new"] })
+
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    expect(api.unassignSpecialFunction).toHaveBeenCalledWith(EVENT, {
+      personnel_id: "p-driver",
+      function_type: "driver",
+      vehicle_id: "v-tlf",
+    })
+    expect(api.transferAssignments.mock.invocationCallOrder[0]).toBeLessThan(api.unassignSpecialFunction.mock.invocationCallOrder[0])
   })
 })
 
