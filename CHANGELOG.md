@@ -209,6 +209,18 @@ will keep holding.
 
 ### Fixed
 
+- **Storm night: what one operator sees, the next one sees too.**
+  - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under
+    every filter until somebody sorts it; the pill says «Nord · +1 ohne Abschnitt».
+  - Open Pendenzen: a count on the «Verlauf» button, a block «Offene Pendenzen» on page 1 of the
+    Lageblatt, and a row «2 Pendenzen offen» with «Im Verlauf zeigen» in the archive dialog. New:
+    `GET /api/events/{id}/journal/pendenzen`; the Restliste carries `open_pendenzen` (additive).
+  - The Ereignis list no longer counts deleted and merged Einsätze («17 Einsätze» for a board
+    with 10).
+  - «Ressourcen übertragen» shows each target's Einsatz number and finds it by the number.
+  - The Setup-Checkliste no longer opens by itself over a board that has an Einsatz: on a second
+    device its message rows showed unticked. The footer's «Checkliste n/m» stays.
+
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

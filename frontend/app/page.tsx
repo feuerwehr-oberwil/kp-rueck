@@ -326,6 +326,7 @@ export default function FireStationDashboard() {
   } = useBoardChecklist({
     selectedEvent,
     isMounted,
+    footerSheetOpen: activeFooterSheet !== null,
   })
   // One footer sheet at a time: another one opening (a pill, a shortcut, the Dienstzeiten
   // button) closes the Checkliste's. Opening the Checkliste closes the others (board-footer).

@@ -676,7 +676,8 @@
       "distributeConfirmTransfer": "«{incident}» gehört bereits zu Auftrag «{from}» und wird in Auftrag «{to}» verschoben. Das lässt sich nicht rückgängig machen.",
       "distributeConfirmDispatched": "«{incident}» ist bereits disponiert. Die Aufnahme in den Auftrag lässt sich nicht rückgängig machen.",
       "distributeConfirmAction": "In Auftrag aufnehmen",
-      "journal": "Verlauf"
+      "journal": "Verlauf",
+      "journalOpenTitle": "Verlauf · {count, plural, one {# offene Pendenz} other {# offene Pendenzen}}"
     },
     "missingResources": {
       "title": "Ressourcen fehlen",
@@ -1393,6 +1394,7 @@
       "all": "Alle",
       "without": "ohne",
       "withoutFull": "Ohne Abschnitt",
+      "withIncoming": "{label} · +{count} ohne Abschnitt",
       "option": "{label}: {count, plural, one {# Einsatz} other {# Einsätze}}",
       "clear": "Alle Abschnitte zeigen"
     }
@@ -2917,8 +2919,11 @@
       "autoCheckout": "Alle Anwesenden beim Archivieren automatisch auschecken (gegangen = Ereignisende)",
       "checkoutStays": "«Wiederherstellen» macht das Auschecken nicht rückgängig.",
       "showOnBoard": "Auf dem Board zeigen",
+      "openPendenzen": "{count, plural, one {# Pendenz offen} other {# Pendenzen offen}}",
+      "showInJournal": "Im Verlauf zeigen",
       "moreItems": "+{count} weitere",
       "confirmAnyway": "Trotzdem archivieren",
+      "openedMeanwhile": "Seit dem Öffnen kam Offenes dazu – bitte prüfen.",
       "checking": "Offene Einsätze, Abholungen und Anwesenheit werden geprüft …",
       "checkFailed": "Restliste konnte nicht geladen werden",
       "retryCheck": "Erneut laden",

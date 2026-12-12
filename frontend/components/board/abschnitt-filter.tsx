@@ -60,7 +60,11 @@ export function AbschnittFilterMenu({ counts, total, filter, onFilter }: Abschni
   const t = useTranslations("kanban.abschnitt")
   // «×» goes away with the filter it clears: focus moves on to the trigger, not to the page.
   const trigger = useRef<HTMLButtonElement>(null)
-  const current = filter === null ? t("all") : filter === WITHOUT_ABSCHNITT ? t("without") : filter
+  const shown = filter === null ? t("all") : filter === WITHOUT_ABSCHNITT ? t("without") : filter
+  // A label filter also shows new Einsätze nobody has sorted yet (`matchesAbschnitt`): the pill
+  // adds «+n» outside the truncated label, the trigger's name and tooltip spell it out.
+  const incoming = filter !== null && filter !== WITHOUT_ABSCHNITT ? counts.incomingWithout : 0
+  const current = incoming > 0 ? t("withIncoming", { label: shown, count: incoming }) : shown
   const item = (value: AbschnittFilter, text: string, count: number) => (
     <DropdownMenuRadioItem key={valueOf(value)} value={valueOf(value)} aria-label={t("option", { label: text, count })}>
       {/* Wraps rather than truncates: two long Abschnitte that differ only at the end stay apart. */}
@@ -94,7 +98,8 @@ export function AbschnittFilterMenu({ counts, total, filter, onFilter }: Abschni
               value from 1024px; below that the pin alone (blue with «×» while filtering) – the
               trigger's name and tooltip carry both. */}
           <span className="hidden xl:inline">{t("label")}</span>
-          <span className={cn("hidden min-w-0 truncate lg:inline", filter === null ? "text-muted-foreground" : "font-semibold")}>{current}</span>
+          <span className={cn("hidden min-w-0 truncate lg:inline", filter === null ? "text-muted-foreground" : "font-semibold")}>{shown}</span>
+          {incoming > 0 && <span className="hidden shrink-0 font-mono text-xs tabular-nums lg:inline">+{incoming}</span>}
           {filter === null && <ChevronDown className="hidden size-3.5 shrink-0 opacity-60 lg:block" />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">

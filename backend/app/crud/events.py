@@ -274,7 +274,8 @@ async def purge_events(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> No
 
 async def get_event_incident_count(db: AsyncSession, event_id: uuid.UUID) -> int:
     """
-    Get count of incidents for an event.
+    Get count of incidents for an event – the board's Einsätze: deleted and merged ones
+    (soft-deleted) do not count.
 
     Args:
         db: Database session
@@ -283,14 +284,15 @@ async def get_event_incident_count(db: AsyncSession, event_id: uuid.UUID) -> int
     Returns:
         Number of incidents in the event
     """
-    query = select(func.count(Incident.id)).where(Incident.event_id == event_id)
+    query = select(func.count(Incident.id)).where(Incident.event_id == event_id, Incident.deleted_at.is_(None))
     result = await db.execute(query)
     return result.scalar() or 0
 
 
 async def get_event_incident_counts_batch(db: AsyncSession, event_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
     """
-    Get incident counts for multiple events in a single query.
+    Get incident counts for multiple events in a single query, without deleted and merged
+    (soft-deleted) Einsätze – the number the board shows.
 
     Args:
         db: Database session
@@ -304,7 +306,7 @@ async def get_event_incident_counts_batch(db: AsyncSession, event_ids: list[uuid
 
     query = (
         select(Incident.event_id, func.count(Incident.id).label("incident_count"))
-        .where(Incident.event_id.in_(event_ids))
+        .where(Incident.event_id.in_(event_ids), Incident.deleted_at.is_(None))
         .group_by(Incident.event_id)
     )
     result = await db.execute(query)

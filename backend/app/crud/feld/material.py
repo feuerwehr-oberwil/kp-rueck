@@ -23,6 +23,7 @@ from ...models import (
 from ...schemas.feld import RapportMaterialDecision
 from ...services.incident_dispatch import dispatched_incident_ids, rapport_applies, reko_not_relevant_ids
 from ...services.incident_display import get_home_city, location_display
+from ...services.journal import event_open_pendenzen
 from ...services.rapport_rows import left_on_site_assignment_ids
 from .rapport import _board_material_units, _names
 from .rapport_reconcile import (
@@ -232,6 +233,7 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
         "open_pickups": open_pickups,
         "open_incidents": open_incidents,
         "attendees_present": attendees_present,
+        "open_pendenzen": await event_open_pendenzen(db, event_id),
     }
 
 
