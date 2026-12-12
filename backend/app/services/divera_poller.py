@@ -86,6 +86,9 @@ class DiveraPoller:
         self.responses_sink: _ResponsesSink | None = None
         # Set by `start_divera_polling`; None = every listed alarm is tried against the cap.
         self.known_alarm_ids: _KnownIds | None = None
+        # Alarms whose intake failed: tried after the others, so one that fails every time
+        # cannot take the cap from the older ones behind it.
+        self._failed_alarm_ids: set[int] = set()
 
     @property
     def is_configured(self) -> bool:
@@ -218,19 +221,19 @@ class DiveraPoller:
         # more open alarms than the cap, the oldest one a webhook missed still gets in (Astra hunt
         # 2026-12-12, kp-rueck-21). A failed try costs budget too – it may have committed before
         # it failed, and the cap bounds the database work of one poll (Sol review).
+        # One that failed before goes after the rest (Sol review): a newer alarm that fails every
+        # poll would otherwise keep the oldest one out for good.
         known = await self.known_alarm_ids([a.id for a in alarms]) if self.known_alarm_ids else set()
-        tried = 0
-        for alarm in alarms:
-            if alarm.id in known:
-                continue
-            if tried >= settings.divera_poll_max_alarms:
-                break
-            tried += 1
+        self._failed_alarm_ids &= {a.id for a in alarms}
+        unknown = sorted((a for a in alarms if a.id not in known), key=lambda a: a.id in self._failed_alarm_ids)
+        for alarm in unknown[: settings.divera_poll_max_alarms]:
             try:
                 is_new = await on_alarm_callback(alarm)
                 if is_new:
                     new_count += 1
+                self._failed_alarm_ids.discard(alarm.id)
             except Exception as e:
+                self._failed_alarm_ids.add(alarm.id)
                 logger.error(f"Error processing polled alarm {alarm.id}: {e}")
 
         if new_count > 0:

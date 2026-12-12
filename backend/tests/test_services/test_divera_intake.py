@@ -842,6 +842,64 @@ async def test_a_failed_intake_uses_up_the_cap_too(monkeypatch):
     assert tried == [1, 2]
 
 
+async def test_an_alarm_that_keeps_failing_does_not_keep_the_older_ones_out(monkeypatch):
+    """Sol review r2: with a cap of 1, the newest alarm raised on every poll and took the only
+    slot each time – the older one never got in. A failed one goes after the rest next poll."""
+    monkeypatch.setattr(settings, "divera_poll_max_alarms", 1)
+    poller = _poller_with(
+        _json_handler(
+            _alarm_payload({"id": 2, "title": "Neu", "ts_create": 200}, {"id": 1, "title": "Alt", "ts_create": 100})
+        )
+    )
+    tried: list[int] = []
+    pool: set[int] = set()
+
+    async def in_pool(ids: list[int]) -> set[int]:
+        return pool & set(ids)
+
+    poller.known_alarm_ids = in_pool
+
+    async def newest_breaks(payload: schemas.DiveraWebhookPayload) -> bool:
+        tried.append(payload.id)
+        if payload.id == 2:
+            raise RuntimeError("intake failed before its commit")
+        pool.add(payload.id)
+        return True
+
+    for _ in range(3):
+        await poller._fetch_and_process_alarms(newest_breaks)
+
+    assert tried == [2, 1, 2]
+
+
+async def test_the_app_wires_the_known_ids_into_the_poll(monkeypatch):
+    """Without the wiring every known alarm costs budget again: the first 50 open ones would use
+    up the cap on every poll."""
+    from app.services import divera_poller as poller_module
+
+    poller = DiveraPoller()
+    monkeypatch.setattr(poller_module, "divera_poller", poller)
+    monkeypatch.setattr(settings, "divera_access_key", "test-key-not-a-secret")
+
+    async def no_loop(_callback: object) -> None:
+        return None
+
+    monkeypatch.setattr(poller, "start_polling", no_loop)
+    await poller_module.start_divera_polling()
+
+    assert poller.known_alarm_ids is poller_module._known_polled_alarm_ids
+
+
+def test_the_cap_is_at_least_one():
+    """0 or less would stop the intake while the poll still reports success."""
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, divera_poll_max_alarms=0)
+
+
 async def test_alarm_fields_are_mapped_from_both_divera_spellings():
     """`foreign_id`/`number` and `ts_create`/`date` are the same field under two names,
     depending on how the alarm was raised in Divera."""

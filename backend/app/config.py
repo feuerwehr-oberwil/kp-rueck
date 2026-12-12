@@ -497,9 +497,9 @@ class Settings(BaseSettings):
     divera_access_key: str = ""  # Divera247 API access key (empty = polling disabled)
     divera_api_url: str = "https://app.divera247.com/api/v2"  # Divera API base URL
     divera_poll_interval_seconds: int = 30  # How often to poll when users are connected
-    divera_poll_max_alarms: int = (
-        50  # Most unknown alarms one poll tries to take in (newest first); known ones don't count
-    )
+    # Most unknown alarms one poll tries to take in (newest first); known ones don't count.
+    # At least 1: 0 or less would silently stop the intake while the poll reports success.
+    divera_poll_max_alarms: int = Field(default=50, ge=1)
 
     # Station index (optional — docs/ROSTER-SNAPSHOT.md «Station index», app/station_index.py):
     # ONE address for all the station's published data, an index.json listing the files by kind

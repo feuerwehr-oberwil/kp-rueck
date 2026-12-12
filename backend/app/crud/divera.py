@@ -146,12 +146,22 @@ async def lock_divera_emergencies(db: AsyncSession, emergency_ids: Iterable[UUID
     )
 
 
+#: Ids per query: asyncpg takes at most 32767 bind parameters.
+_KNOWN_IDS_CHUNK = 5000
+
+
 async def known_divera_ids(db: AsyncSession, divera_ids: Iterable[int]) -> set[int]:
-    """Which of these Divera ids are in the pool already – one query for a whole poll."""
-    rows = await db.scalars(
-        select(models.DiveraEmergency.divera_id).where(models.DiveraEmergency.divera_id.in_(list(divera_ids)))
-    )
-    return {divera_id for divera_id in rows.all() if divera_id is not None}
+    """Which of these Divera ids are in the pool already – one query per 5000 ids of a poll."""
+    ids = list(divera_ids)
+    known: set[int] = set()
+    for start in range(0, len(ids), _KNOWN_IDS_CHUNK):
+        rows = await db.scalars(
+            select(models.DiveraEmergency.divera_id).where(
+                models.DiveraEmergency.divera_id.in_(ids[start : start + _KNOWN_IDS_CHUNK])
+            )
+        )
+        known.update(divera_id for divera_id in rows.all() if divera_id is not None)
+    return known
 
 
 async def get_divera_emergency_by_divera_id(
