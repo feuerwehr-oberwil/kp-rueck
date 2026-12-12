@@ -160,9 +160,12 @@ describe('Ereignisse — auf dem Telefon nur wechseln', () => {
 
   it('offers no «Neues Ereignis», no Archivieren, Wiederherstellen or Löschen – the exports stay', async () => {
     phone.current = true
+    vi.mocked(apiClient.getEventRestliste).mockClear()
     const user = userEvent.setup()
     renderWithIntl(<EventsPage />)
     expect(screen.queryByRole('button', { name: 'Neues Ereignis' })).toBeNull()
+    // The Restliste chips are desk-only, and each row's chips are a request of their own.
+    expect(apiClient.getEventRestliste).not.toHaveBeenCalled()
 
     const active = screen.getAllByTestId('event-card').find((c) => within(c).queryByText('Sturm Ost')) as HTMLElement
     expect(within(active).getByRole('button', { name: 'Auswählen' })).toBeInTheDocument()
