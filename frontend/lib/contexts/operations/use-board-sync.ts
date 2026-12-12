@@ -185,11 +185,15 @@ export function useBoardSync(input: BoardSyncInput) {
 
   // The board page's open (Fable hunt 11.12.2026, kp-rueck-8): the page mounts while the
   // provider's own first load is out, and a refresh then queued a second full load right behind
-  // it – every snapshot endpoint twice. That first load is joined. Every later open refreshes:
-  // a change made elsewhere (a checklist step hidden in Einstellungen) sends no board event.
+  // it – every snapshot endpoint twice. The tab's FIRST open joins that load. Every later open
+  // refreshes, during an Ereignis switch's first load too: a change made elsewhere (a checklist
+  // step hidden in Einstellungen) sends no board event.
+  const boardPageOpenedRef = useRef(false)
   const refreshOperationsOnOpen = useCallback(async (): Promise<void> => {
     const scheduler = reloadSchedulerRef.current
-    if (scheduler && isInitialLoadRef.current && scheduler.loading) return scheduler.settled()
+    const firstOpen = !boardPageOpenedRef.current
+    boardPageOpenedRef.current = true
+    if (firstOpen && scheduler && isInitialLoadRef.current && scheduler.loading) return scheduler.settled()
     await refreshOperations()
   }, [refreshOperations])
 
@@ -613,8 +617,8 @@ export function useBoardSync(input: BoardSyncInput) {
       if (isPollingActive) schedulePoll()
     }
 
-    // Lightweight version check before a full reload: a poll tick, and the resync after a
-    // room join. Rejects when the version read fails.
+    // Lightweight version check before a full reload: a poll tick, and the resync after the
+    // board's first room join. Rejects when the version read fails.
     const syncByVersion = async () => {
       const { version } = await apiClient.getSyncVersion(eventId)
       if (!active) return
@@ -665,15 +669,18 @@ export function useBoardSync(input: BoardSyncInput) {
       if (wsClient.getStatus() === 'connected' && !materialGroupsStale) stopPolling()
     }
 
-    // Resync once per room join: events broadcast while we weren't in the room are gone for
+    // Resync on every room join: events broadcast while we weren't in the room are gone for
     // good – without this the board stays stale until the next unrelated mutation triggers an
     // event. On the server's «joined», not on «connected»: a change between the two is in no
-    // event, so the version is read after it. A version check, not a load (the version
-    // covers everything the snapshot reads), after any load that is out, which may have read
-    // before the join: a socket that comes up during or just after the board's first load
-    // costs one cheap read, not a second board load (Fable hunt 11.12.2026, kp-rueck-8).
-    // A failed read loads. Respects the cooldown queue like any other remote update.
-    const resyncAfterJoin = async () => {
+    // event. The board's FIRST join comes during or just after its first load: it checks the
+    // version instead (Fable hunt 11.12.2026, kp-rueck-8) – one cheap read, not a second board
+    // load – after any load that is out, which may have read before the join. A failed read
+    // loads. Every later join follows an outage and reloads in full: over minutes, what the
+    // version does not see (`get_sync_version`, backend/app/api/incidents.py) would matter.
+    // A socket already up when this effect runs needs neither: the effect's own first load
+    // reads after that join. Respects the cooldown queue like any other remote update.
+    let firstJoinPending = wsClient.getStatus() !== 'connected'
+    const resyncFirstJoin = async () => {
       await reloadScheduler.settled()
       if (!active || isTabReleased()) return
       await syncByVersion().catch(() => {
@@ -681,7 +688,10 @@ export function useBoardSync(input: BoardSyncInput) {
       })
     }
     const unsubscribeJoined = wsClient.on('joined', ({ room }) => {
-      if (room === 'operations') void resyncAfterJoin()
+      if (room !== 'operations') return
+      if (!firstJoinPending) return handleRemoteUpdate()
+      firstJoinPending = false
+      void resyncFirstJoin()
     })
 
     const statusUnsubscribe = wsClient.onStatusChange((status: WebSocketStatus) => {
