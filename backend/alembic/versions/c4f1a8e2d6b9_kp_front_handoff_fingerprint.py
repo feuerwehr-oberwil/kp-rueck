@@ -6,7 +6,7 @@ card handed over before this has no stored version («unknown»), and so does on
 version KP Front kept.
 
 Revision ID: c4f1a8e2d6b9
-Revises: a3d5e7f9b2c4
+Revises: b7e2c4a9d1f3
 Create Date: 2026-12-12 00:00:00.000000
 """
 
@@ -17,7 +17,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "c4f1a8e2d6b9"
-down_revision: str | Sequence[str] | None = "a3d5e7f9b2c4"
+down_revision: str | Sequence[str] | None = "b7e2c4a9d1f3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
