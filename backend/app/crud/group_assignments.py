@@ -390,7 +390,8 @@ async def restore_released_group_resources(
     table included (kp-rueck-3) – except on ``reopened_incident_id``: its own rows, put back
     just before, held the resource next to the Auftrag before the completion too (a `/feld`
     takeover mirrors a stop's vehicle onto the route). Flushes only; the caller holds the
-    resource locks. ``kept`` collects each skipped resource with where it is.
+    resource locks. A row is skipped as well while an Einsatz of another Ereignis holds the
+    resource, as the twin does. ``kept`` collects each skipped resource with where it is.
     """
     from .assignments import LeftElsewhere, holders_elsewhere, parse_released_entries
 
@@ -407,9 +408,21 @@ async def restore_released_group_resources(
         holders = await holders_elsewhere(
             db, event_id, assignment.resource_type, assignment.resource_id, except_incident_id=reopened_incident_id
         )
-        if holders:
+        # On an Einsatz of another Ereignis: the twin skips the card's row for it (its `conflict`), so
+        # the Auftrag's mirror of that row stays off too – never back here and there at once.
+        elsewhere = await db.scalar(
+            select(IncidentAssignment.id).where(
+                IncidentAssignment.resource_type == assignment.resource_type,
+                IncidentAssignment.resource_id == assignment.resource_id,
+                IncidentAssignment.unassigned_at.is_(None),
+                IncidentAssignment.incident_id != reopened_incident_id,
+            )
+        )
+        if holders or elsewhere is not None:
             if kept is not None:
-                kept.append(LeftElsewhere(assignment.resource_type, assignment.resource_id, holders[0]))
+                kept.append(
+                    LeftElsewhere(assignment.resource_type, assignment.resource_id, holders[0] if holders else None)
+                )
             continue
         assignment.unassigned_at = None
         restored += 1

@@ -294,13 +294,29 @@ describe("a reopen out of «Abgeschlossen»", () => {
     await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf]))
   })
 
+  // Sol review r1: a contact typed right after the drag merges into the same PATCH and brings its
+  // own callback – the reopen is decided on the batch, so the toast still comes.
+  it("still names it when a later edit merged into the reopen's PATCH", async () => {
+    serverIncidents = [incident("1", { status: "complete", location_address: "Konsumstrasse 22" })]
+    reopenKeptToast.mockReset()
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", { status: "active" }) })
+    act(() => { void result.current.updateOperation("1", { contact: "Frau Meier" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(patches[0].body).toMatchObject({ status: "active", contact: "Frau Meier" })
+    await act(async () => patches[0].resolve([tlf]))
+
+    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf]))
+  })
+
   it("an ordinary move asks nothing of it", async () => {
     reopenKeptToast.mockReset()
     const { result } = await renderLoaded()
 
     act(() => { void result.current.updateOperation("1", { status: "enroute" }) })
     await waitFor(() => expect(patches).toHaveLength(1))
-    await act(async () => patches[0].resolve([tlf]))
+    await act(async () => patches[0].resolve())
 
     await waitFor(() => expect(result.current.operations[0].status).toBe("enroute"))
     expect(reopenKeptToast).not.toHaveBeenCalled()

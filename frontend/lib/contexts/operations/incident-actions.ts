@@ -294,10 +294,18 @@ export function createIncidentActions(board: BoardMutationContext) {
             },
           )
           if (sent.ticket) noteFieldSettled(sent.ticket, { ok: true })
-          if (isReopeningOperation) {
+          // Decided on the batch that went out, not on this call: a later edit merged into the same
+          // PATCH (a contact typed right after the drag) brings its own `performUpdate`. With
+          // «Trotzdem» the server's status was the override, not what this board showed.
+          const kept = sent.keptElsewhere ?? []
+          const leftComplete =
+            batchedUpdates.status !== undefined &&
+            batchedUpdates.status !== "complete" &&
+            (statusGuard?.override ?? statusGuard?.seen) === "complete"
+          if (isReopeningOperation || leftComplete || kept.length > 0) {
             await refreshOperations()
             // What went to another Einsatz or Auftrag meanwhile stayed there: say so (block 17).
-            if (currentOp) reopenKeptToast(getIncidentRefParts(currentOp).place, sent.keptElsewhere ?? [])
+            if (currentOp) reopenKeptToast(getIncidentRefParts(currentOp).place, kept)
           }
           return wrote ? batchedUpdates : null
         } catch (err) {

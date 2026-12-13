@@ -65,6 +65,17 @@ describe('reopenKeptToast', () => {
     expect(requestIncidentHighlight).toHaveBeenCalledExactlyOnceWith('inc-7')
   })
 
+  // Sol review r1: both actions are the board's events – on the Lagekarte nobody listens.
+  it('offers no action away from the board', () => {
+    window.history.pushState({}, '', '/map')
+    try {
+      reopenKeptToast('Konsumstrasse 22', [kept('TLF', kellerSued)])
+      expect(shown().action).toBeUndefined()
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
   it('no action when nothing kept it in this Ereignis; no toast when nothing was kept', () => {
     reopenKeptToast('Konsumstrasse 22', [kept('Pio', {})])
     expect(shown().action).toBeUndefined()

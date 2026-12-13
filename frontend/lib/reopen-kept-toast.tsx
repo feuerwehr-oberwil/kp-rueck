@@ -12,8 +12,10 @@ import { unmutedToast } from '@/lib/toast-lifetime'
  * Without this the card simply came back short, with nothing saying why.
  *
  * One sentence per holder; the action goes to the first holder of this Ereignis («Zum Auftrag»
- * opens it in «Aufträge», «Zum Einsatz» rings its card). Unmuted: a phone editor reopens too, and
- * a card that came back short is not noise. Nothing kept → no toast.
+ * opens it in «Aufträge», «Zum Einsatz» rings its card). Both are the board's own events, so the
+ * action is offered on the board only (a reopen on the Lagekarte names the holder, no button).
+ * Unmuted: a phone editor reopens too, and a card that came back short is not noise. Nothing
+ * kept → no toast.
  */
 export function reopenKeptToast(place: string, kept: readonly ApiKeptElsewhere[]) {
   if (kept.length === 0) return
@@ -30,10 +32,10 @@ export function reopenKeptToast(place: string, kept: readonly ApiKeptElsewhere[]
     return translateOutsideReact('notifications.operations.reopenKeptElsewhere', values)
   })
   const target = kept.find((item) => item.holder_kind && item.holder_id)
-  const holderId = target?.holder_id
+  const holderId = window.location.pathname === '/' ? target?.holder_id : undefined
   const action = !holderId
     ? undefined
-    : target.holder_kind === 'group'
+    : target?.holder_kind === 'group'
       ? {
           label: translateOutsideReact('notifications.operations.reopenKeptToAuftrag'),
           onClick: () => emitAppEvent('kp:open-auftraege', { groupId: holderId }),

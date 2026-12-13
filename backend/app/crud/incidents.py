@@ -779,6 +779,8 @@ async def _kept_elsewhere(db: AsyncSession, left: list[LeftElsewhere]) -> list[s
         first.setdefault((item.resource_type, item.resource_id), item)
     unique = list(first.values())
     names = await resource_names(db, unique)
+    # A resource deleted since is nobody's to bring back.
+    unique = [item for item in unique if (item.resource_type, item.resource_id) in names]
     return [
         schemas.KeptElsewhere.model_validate(
             {
@@ -1137,7 +1139,9 @@ async def update_incident_status(
             raise ValueError("Completing an incident requires an acting user")
         incident.completed_at = datetime.now(UTC)
         await _apply_completion_release(db, incident, transition, current_user, request)
-    elif old_status == "complete":
+    elif old_status == "complete" and new_status != "complete":
+        # Only a real reopen: «Abgeschlossen» sent again (a retried completion) keeps the record
+        # for the reopen that comes later and puts nobody back on a closed card.
         if current_user is None:
             raise ValueError("Reopening a completed incident requires an acting user")
         incident.completed_at = None
