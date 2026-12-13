@@ -31,11 +31,12 @@ const incident = (id: string, overrides: Partial<ApiIncident> = {}): ApiIncident
 
 // --- Mocks ------------------------------------------------------------------
 
-// Stable objects: the sync effect keys off `selectedEvent` identity.
+// Stable objects; the sync effect keys off the selected Ereignis ID.
 const authState = vi.hoisted(() => ({ isAuthenticated: true, loading: false }))
 const eventState = vi.hoisted(() => ({
   selectedEvent: { id: "11111111-1111-1111-1111-111111111111" },
   isEventLoaded: true,
+  rereadSelectedEvent: vi.fn(async () => true),
 }))
 vi.mock("./auth-context", () => ({ useAuth: () => authState }))
 vi.mock("./event-context", () => ({ useEvent: () => eventState }))
@@ -500,6 +501,10 @@ describe("OperationsProvider — switching Ereignis", () => {
     rerender()
     expect(result.current.operations.map((o) => o.id)).toEqual(["a1"])
     expect(result.current.isLoaded).toBe(true)
+    // …and keeps its socket: a re-dial would read the Ereignis again on connect, which hands
+    // out the next fresh object (Sol review of #501).
+    expect(ws.client.connect).toHaveBeenCalledOnce()
+    expect(incidentCalls).toHaveLength(0)
   })
 })
 
@@ -693,6 +698,33 @@ describe("OperationsProvider — the board never looks current when it is not", 
     })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
     expect(result.current.sync.loadError).not.toBeNull()
+  })
+
+  it("every load reads the open Ereignis – a failed read leaves the version open for the next tick", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    eventState.rereadSelectedEvent.mockClear()
+    eventState.rereadSelectedEvent.mockResolvedValueOnce(false)
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(result.current.ops.isLoaded).toBe(true))
+    expect(eventState.rereadSelectedEvent).toHaveBeenCalledOnce()
+    act(() => ws.setStatus("disconnected")) // the fallback poll carries the board
+
+    // Same version, but the Ereignis read failed: the tick loads – and reads – again.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_500)
+    })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(eventState.rereadSelectedEvent).toHaveBeenCalledTimes(2))
+
+    // Now the board and its Ereignis are the version's: the next tick reads nothing.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_500)
+    })
+    expect(incidentCalls).toHaveLength(0)
+    expect(eventState.rereadSelectedEvent).toHaveBeenCalledTimes(2)
   })
 
   it("an explicit refresh (R / F5) says whether it got through", async () => {

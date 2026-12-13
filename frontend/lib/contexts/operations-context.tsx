@@ -52,7 +52,7 @@ export { useIncidents } from "./operations/use-incidents"
 
 export function OperationsProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading: authLoading, user } = useAuth()
-  const { selectedEvent, isEventLoaded } = useEvent()
+  const { selectedEvent, isEventLoaded, rereadSelectedEvent } = useEvent()
 
   // Text drafts belong to one operator in one Ereignis (lib/field-save). A
   // different user — or a signed-out session — drops the previous one's.
@@ -226,6 +226,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     isAuthenticated,
     selectedEvent,
     isEventLoaded,
+    rereadSelectedEvent,
     refreshPersonnel,
     refreshMaterials,
     loadMaterialGroups,

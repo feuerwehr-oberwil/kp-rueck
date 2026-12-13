@@ -1,5 +1,6 @@
 "use client"
 
+import { ArchivedEventStrip } from "@/components/archived-event-strip"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { useIntlLocale } from "@/lib/date-locale"
@@ -363,6 +364,14 @@ function DisplayChrome({
           </div>
         </div>
       </header>
+      {/* Archived: the share link and the wall say so (who archived stays off a link). */}
+      {event?.archived_at && (
+        <ArchivedEventStrip
+          archivedAt={new Date(event.archived_at)}
+          archivedBy={token ? null : event.archived_by}
+          firstLineOnly={!!token}
+        />
+      )}
 
       {isSearchable && (
         <div className={cn("shrink-0 border-b border-border bg-header px-3 py-2 lg:hidden", idleChromeClass)}>

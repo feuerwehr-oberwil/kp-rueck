@@ -30,6 +30,17 @@ will keep holding.
 
 ### Added
 
+- **A reopen says what stayed elsewhere.** Reopening a card out of «Abgeschlossen» puts its crew back, except
+  what went to another Einsatz or Auftrag meanwhile. A toast now names that: «Konsumstrasse 22 wieder offen –
+  TLF bleibt bei Auftrag «Keller Süd» – nicht zurückgeholt.» with «Zum Auftrag» / «Zum Einsatz». The status
+  and edit answers carry `kept_elsewhere` for it; the broadcast does not.
+
+- **An archived Ereignis says so on every screen still open on it.** When another desk archives,
+  the board shows a strip under the header at once: «Ereignis archiviert · Stand 04:12 – Meier
+  Hans hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.» with
+  «Aktuelles Ereignis wählen»; «Neuer Einsatz» is locked. The phone and the wall/share-link
+  display show the first line (a share link never names who archived). New column
+  `events.archived_by` (migration) and a live `event_update` push on archive and restore.
 - **Die Übungs-Steuerung is a «Regie» now, made for the phone.** A Feld-Autopilot reports what
   the field would report – Reko vor Ort, Reko-Bericht, the drives, «Einsatz beendet», Rapporte –
   on its own, at the pace of Ruhig / Normal / Sturm. The trainer sees what comes next with a
