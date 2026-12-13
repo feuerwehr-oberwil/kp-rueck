@@ -256,7 +256,8 @@ const ASSIGNMENTS = {
     assignment("a-mtw", "vehicle", "v-mtw"),
     assignment("a-tlf", "vehicle", "v-tlf", { driver_stay: true }),
     assignment("a-pump", "material", "m-pump"),
-    // Rows pointing at nothing known are dropped, not drawn.
+    // Rows pointing at nothing known are not drawn. A person's row is kept apart as somebody
+    // who checked out while assigned (`checkedOutCrew`, kp-rueck-8): the desk must release it.
     assignment("a-ghost-p", "personnel", "p-gone"),
     assignment("a-ghost-v", "vehicle", "v-gone"),
   ],
@@ -358,6 +359,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       groupPosition: 2,
       // No Auftrag in this snapshot: the route the incident names is not loaded.
       auftragResources: null,
+      checkedOutCrew: [{ personnelId: "p-gone", assignmentId: "a-ghost-p", isLeader: false }],
       source: "feld",
       fromRealAlarm: true,
       statusChangedAt: new Date("2026-09-23T08:20:00Z"),
