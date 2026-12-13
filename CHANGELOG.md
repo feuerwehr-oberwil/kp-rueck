@@ -124,6 +124,10 @@ will keep holding.
   «Welche Übung?»: the open Übungen to switch to, «Neue Übung starten» (desk only; the new Übung
   opens the Übungs-Steuerung) and the way back to the board – instead of a red dead end.
 
+- **Next.js 16** (from 15.5; security releases for 15 end on 31.01.2027). The frontend still
+  builds and runs its dev server with webpack (`next build --webpack`, `next dev --webpack`):
+  Turbopack, the 16 default, ignores the `?raw` rule that inlines the boot screen's snail, and
+  every server render threw. No operator action.
 - **The board's questions take the next step instead of asking.** Moving a card into «Reko»
   without a Reko person opens the Reko picker (the Reko people, then everybody else checked in);
   into «Reko abgeschlossen» without a report opens the Reko form. «Ressourcen fehlen» lists the
