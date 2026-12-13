@@ -40,7 +40,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 import httpx
-from sqlalchemy import null, or_, select, update
+from sqlalchemy import func, null, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -599,14 +599,19 @@ async def _roster_for(db: AsyncSession, personnel_ids: Iterable[UUID]) -> dict[U
 
 
 async def _attended_on(db: AsyncSession, event_id: UUID | None) -> set[UUID]:
-    """Personnel with ANY attendance record on the Ereignis – in now, or in and out again.
-    A row that only holds a plan («kommt um 20:00») is not an attendance: they have not come."""
+    """Personnel with ANY attendance record on the Ereignis – in now, in and out again, or an
+    earlier stint whose return was cleared. A row that only holds a plan («kommt um 20:00»)
+    is not an attendance: they have not come."""
     if event_id is None:
         return set()
     result = await db.execute(
         select(models.EventAttendance.personnel_id).where(
             models.EventAttendance.event_id == event_id,
-            or_(models.EventAttendance.checked_in_at.isnot(None), models.EventAttendance.checked_out_at.isnot(None)),
+            or_(
+                models.EventAttendance.checked_in_at.isnot(None),
+                models.EventAttendance.checked_out_at.isnot(None),
+                func.jsonb_array_length(models.EventAttendance.earlier_stints) > 0,
+            ),
         )
     )
     return set(result.scalars().all())

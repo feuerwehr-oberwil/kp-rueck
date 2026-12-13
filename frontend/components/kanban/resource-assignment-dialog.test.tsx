@@ -216,6 +216,53 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
     operationsState.operations = []
   })
 
+  // Astra review (#487 round 3): a confirmed «Jetzt verschieben» is the operator's decision –
+  // not an undo of their own earlier untick, whatever the other desk does meanwhile.
+  it("keeps a confirmed move when the other desk moves the pump back and releases it", async () => {
+    operationsState.operations = []
+    operationsState.requestResourceConflict.mockClear()
+    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
+    const user = userEvent.setup()
+    const dialog = (assigned: string[]) => (
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="materials"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[]}
+        materials={[PUMP]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={assigned}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={vi.fn()}
+        onAssignMaterial={onAssignMaterial}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+      />
+    )
+    const { rerender } = renderWithIntl(dialog([PUMP.id]))
+    const pump = () => screen.getByRole("button", { name: /Tauchpumpe Gr\./ })
+    await user.click(pump()) // untick
+    // The other desk moves the pump to Einsatz 11; ticking it again asks «Jetzt verschieben».
+    operationsState.operations = [holder]
+    rerender(dialog([]))
+    await user.click(pump())
+    const [[conflict]] = operationsState.requestResourceConflict.mock.calls
+    // Before the confirm, the other desk moves it back here …
+    operationsState.operations = []
+    rerender(dialog([PUMP.id]))
+    await conflict.customResolve("move")
+    // … and after it releases it again.
+    rerender(dialog([]))
+
+    expect(pump()).toHaveAttribute("aria-pressed", "true")
+    await user.click(screen.getByRole("button", { name: /^Fertig/ }))
+    await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
+  })
+
   // Sol review E round 3, S3: while «Fertig» waits for the release the picker is frozen – no
   // tick, no close – and the save closes it once done.
   it("takes no edit and no close while «Fertig» waits for the release", async () => {
@@ -667,5 +714,87 @@ describe("1–9 press the Nth tile of the list", () => {
     await user.keyboard(keyOf(free))
     expect(onAssignVehicle).toHaveBeenCalledTimes(1)
     expect(free.textContent).toContain(onAssignVehicle.mock.calls[0][1])
+  })
+})
+
+// Two desks on one Einsatz: what the other desk does while this picker is open stays, and
+// «Fertig» commits only this desk's own ticks (Astra hunt 2026-12-12, kp-rueck-2).
+describe("another desk while the picker is open", () => {
+  const person = (id: string, name: string, assigned: boolean): Person => ({
+    id, name, role: "Soldat", roleSortOrder: 1, status: assigned ? "assigned" : "available",
+  })
+  const handlers = () => ({ add: vi.fn(), remove: vi.fn(), addMaterial: vi.fn(), removeMaterial: vi.fn() })
+  const picker = (
+    h: ReturnType<typeof handlers>,
+    { crew = [], materials = [], type = "crew" }: { crew?: string[]; materials?: string[]; type?: "crew" | "materials" } = {},
+  ) => (
+    <ResourceAssignmentDialog
+      open
+      onOpenChange={vi.fn()}
+      resourceType={type}
+      operationId="incident-1"
+      personnel={[person("p1", "Anna Muster", crew.includes("p1")), person("p2", "Beat Beispiel", crew.includes("p2"))]}
+      vehicles={[]}
+      materials={[material({ id: "mat-1", status: materials.includes("mat-1") ? "assigned" : "available" })]}
+      assignedPersonnelIds={crew}
+      assignedVehicleIds={[]}
+      assignedMaterials={materials}
+      onAssignPerson={h.add}
+      onAssignVehicle={vi.fn()}
+      onAssignMaterial={h.addMaterial}
+      onRemovePerson={h.remove}
+      onRemoveVehicle={vi.fn()}
+      onRemoveMaterial={h.removeMaterial}
+    />
+  )
+
+  it.each([true, false])("leaves the other desk's crew edit alone (it adds = %s)", async (adding) => {
+    const user = userEvent.setup()
+    const h = handlers()
+    const { rerender } = renderWithIntl(picker(h, { crew: adding ? [] : ["p1"] }))
+    rerender(picker(h, { crew: adding ? ["p1"] : [] }))
+    // The tiles show the board as it is now, and nothing is pending.
+    expect(screen.getByRole("button", { name: /Anna Muster/ })).toHaveAttribute("aria-pressed", String(adding))
+    expect(screen.getByText(new RegExp(`^${adding ? 1 : 0} ausgewählt`))).toBeDefined()
+    expect(screen.queryByText("Änderungen")).toBeNull()
+    await user.click(screen.getByRole("button", { name: /Fertig/ }))
+    expect(h.add).not.toHaveBeenCalled()
+    expect(h.remove).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])("leaves the other desk's material edit alone (it adds = %s)", async (adding) => {
+    const user = userEvent.setup()
+    const h = handlers()
+    const { rerender } = renderWithIntl(picker(h, { type: "materials", materials: adding ? [] : ["mat-1"] }))
+    rerender(picker(h, { type: "materials", materials: adding ? ["mat-1"] : [] }))
+    // The tile and the count show the board as it is now, and nothing is pending.
+    expect(screen.getByRole("button", { name: /Tauchpumpe Gr\./ })).toHaveAttribute("aria-pressed", String(adding))
+    expect(screen.getByText(new RegExp(`^${adding ? 1 : 0} ausgewählt`))).toBeDefined()
+    expect(screen.queryByText("Änderungen")).toBeNull()
+    await user.click(screen.getByRole("button", { name: /Fertig/ }))
+    expect(h.addMaterial).not.toHaveBeenCalled()
+    expect(h.removeMaterial).not.toHaveBeenCalled()
+  })
+
+  it("commits this desk's tick, and nothing of what the other desk did meanwhile", async () => {
+    const user = userEvent.setup()
+    const h = handlers()
+    const { rerender } = renderWithIntl(picker(h, { crew: ["p1"] }))
+    await user.click(screen.getByRole("button", { name: /Beat Beispiel/ }))
+    rerender(picker(h, { crew: [] }))
+    await user.click(screen.getByRole("button", { name: /Fertig/ }))
+    expect(h.add).toHaveBeenCalledExactlyOnceWith("p2", "Beat Beispiel", "incident-1")
+    expect(h.remove).not.toHaveBeenCalled()
+  })
+
+  it("skips a tick the other desk already made", async () => {
+    const user = userEvent.setup()
+    const h = handlers()
+    const { rerender } = renderWithIntl(picker(h, { crew: [] }))
+    await user.click(screen.getByRole("button", { name: /Beat Beispiel/ }))
+    rerender(picker(h, { crew: ["p2"] }))
+    expect(screen.queryByText("Änderungen")).toBeNull()
+    await user.click(screen.getByRole("button", { name: /Fertig/ }))
+    expect(h.add).not.toHaveBeenCalled()
   })
 })

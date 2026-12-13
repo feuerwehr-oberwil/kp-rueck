@@ -53,6 +53,9 @@ def _keys(facts: IncidentFacts, gps: bool = True) -> list[str]:
         (_facts("enroute"), False, ["vehicle_on_scene"]),
         (_facts("enroute", has_coordinates=False), True, ["vehicle_on_scene"]),
         (_facts("enroute", vehicle_ids=()), True, ["vehicle_on_scene"]),
+        # Its only vehicles broke down in the Übung: the KP replaces them first.
+        (_facts("enroute", vehicle_ids=(), vehicle_down=True), True, []),
+        (_facts("enroute", vehicle_ids=(), vehicle_down=True), False, []),
         (_facts("active"), True, ["field_complete", "drive_to_magazin"]),
         (_facts("active", field_complete_reported_at=T0), True, ["drive_to_magazin"]),
         (_facts("active"), False, ["field_complete"]),

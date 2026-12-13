@@ -942,7 +942,7 @@ Si l’événement sélectionné est un exercice, le bouton **« Commande d’e
 | Sur le terrain | Effet |
 |----------|---------|
 | **La situation s’aggrave** | Annonce de situation du terrain ; la priorité passe à haute |
-| **Un véhicule tombe en panne** | Un véhicule attribué tombe en panne – le PC doit engager un remplacement |
+| **Un véhicule tombe en panne** | Un véhicule attribué tombe en panne dans l’exercice – le PC doit engager un remplacement. La disponibilité du véhicule réel ne change pas |
 | **Demander du renfort** | Le groupe demande du personnel ou du matériel ; ce qui part, c’est le PC qui le décide |
 | **Bloqué** | Le groupe est sans véhicule et doit être récupéré |
 | **Annonce du terrain** | Une brève annonce du groupe au PC |

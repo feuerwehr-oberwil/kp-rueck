@@ -10,7 +10,11 @@ import type { Operation } from '@/lib/contexts/operations-context'
 
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
 vi.mock('@/lib/hooks/use-vehicle-drivers', () => ({ useVehicleDrivers: () => new Map() }))
-vi.mock('@/lib/contexts/groups-context', () => ({ useGroups: () => ({ groups: [] }) }))
+const groupsState = vi.hoisted(() => ({
+  groups: [] as { id: string; name: string; stopIds: string[] }[],
+  getGroupResources: undefined as undefined | (() => unknown),
+}))
+vi.mock('@/lib/contexts/groups-context', () => ({ useGroups: () => groupsState }))
 vi.mock('@/lib/contexts/operations-context', () => ({ useOperations: () => ({ refreshOperations: vi.fn() }) }))
 // The pill is its own component (phone-event-pill.test.tsx); here only where it stands.
 vi.mock('@/components/mobile/phone-event-pill', () => ({
@@ -86,6 +90,27 @@ function renderBare(props: Partial<React.ComponentProps<typeof MobileIncidentLis
 }
 
 describe('MobileIncidentListView — the search', () => {
+  afterEach(() => {
+    groupsState.groups = []
+    groupsState.getGroupResources = undefined
+  })
+
+  // Sol review r2 of kp-rueck-15: the Auftrag lists the new stop before its card has the groupId.
+  it('finds a stop just added to an Auftrag by the route\'s vehicle, as the board does', async () => {
+    const user = userEvent.setup()
+    groupsState.groups = [{ id: 'g-1', name: 'Sturmtour Nord', stopIds: ['2'] }]
+    groupsState.getGroupResources = () => ({
+      vehicles: [{ assignmentId: 'a-tlf', resourceId: 'r-tlf', name: 'TLF 16' }],
+      personnel: [],
+      materials: [],
+    })
+    renderList()
+
+    await user.type(screen.getByPlaceholderText('Einsatz suchen …'), 'TLF')
+
+    expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['Langegasse 97'])
+  })
+
   it('finds an Einsatz by its Meldung — the board matcher, not a phone copy', async () => {
     const user = userEvent.setup()
     renderWithIntl(

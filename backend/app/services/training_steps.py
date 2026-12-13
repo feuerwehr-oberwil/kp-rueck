@@ -29,6 +29,7 @@ from app.services.tokens import generate_form_token
 from app.services.training import simulated_filer, stranded_pickup_note
 from app.services.training_photos import attach_training_photos
 from app.services.training_simulation_data import generate_reko_report_data, scene_type
+from app.services.vehicle_facts import broke_down_in_exercise, exercise_breakdown_names
 
 DriveTarget = DriveKind
 
@@ -132,7 +133,10 @@ async def report_field_complete(
     """
     pickup_note = None
     if pickup_needed is None:
-        pickup_needed = await feld_crud.vehicle_on_site(db, incident) is None
+        # A vehicle that broke down in the Übung stays on site, but nobody drives back in it.
+        down = await exercise_breakdown_names(db, incident.id)
+        on_site = [name for name, stays in await feld_crud.vehicles_with_crew(db, incident) if stays is not False]
+        pickup_needed = not [name for name in on_site if name not in down]
         if pickup_needed:
             pickup_note = stranded_pickup_note(incident)
 
@@ -227,13 +231,15 @@ async def start_vehicle_drive(
 
 
 async def assigned_vehicles(db: AsyncSession, incident_id: UUID) -> list[Vehicle]:
-    """The vehicles on the incident now (active assignments), by name."""
+    """The vehicles on the incident now (active assignments), by name – without one that broke
+    down in the Übung: it stays assigned for the trainee to replace, and does not drive."""
     result = await db.execute(
         select(Vehicle)
         .join(IncidentAssignment, IncidentAssignment.resource_id == Vehicle.id)
         .where(IncidentAssignment.incident_id == incident_id)
         .where(IncidentAssignment.resource_type == "vehicle")
         .where(IncidentAssignment.unassigned_at.is_(None))
+        .where(~broke_down_in_exercise())
         .order_by(Vehicle.name)
     )
     return list(result.scalars().unique().all())

@@ -123,7 +123,7 @@ export default function EventsPage() {
   const tTraining = useTranslations('kanban')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { events, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  const { events, eventsTotal, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
   // Permanent delete is admin-only (DELETE /api/events/{id}); archiving stays with editors, and
   // so do the exports (CurrentEditor). A viewer reaches this page on a phone only, to switch.
   const { isAdmin, isViewer } = useAuth()
@@ -150,6 +150,9 @@ export default function EventsPage() {
   const [newEventName, setNewEventName] = useState('')
   const [nameMissing, setNameMissing] = useState(false)
   const [newEventTraining, setNewEventTraining] = useState(false)
+  // The dialog came from /training's «Neue Übung starten»: a new Übung opens the
+  // Übungs-Steuerung there instead of the board.
+  const [fromTraining, setFromTraining] = useState(false)
   const [newEventAutoAttachDivera, setNewEventAutoAttachDivera] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
   // Archive and delete run against the same button the operator just clicked, and
@@ -278,10 +281,11 @@ export default function EventsPage() {
       setNewEventName('')
       setNewEventTraining(false)
       setNewEventAutoAttachDivera(true)
+      setFromTraining(false)
 
       // Automatically select and navigate to new event
       setSelectedEvent(event)
-      router.push('/')
+      router.push(fromTraining && newEventTraining ? '/training' : '/')
     } catch (error) {
       console.error('Failed to create event:', error)
       // Same shape as the export failures below: German first, raw detail second.
@@ -517,6 +521,7 @@ export default function EventsPage() {
     setNewEventName('')
     setNewEventTraining(false)
     setNewEventAutoAttachDivera(true)
+    setFromTraining(false)
   }
   // A typed name survives Esc, a click beside the dialog and «Abbrechen»: closing asks first.
   const createGuard = useUnsavedChangesWarning({
@@ -538,11 +543,18 @@ export default function EventsPage() {
     return () => window.removeEventListener('keydown', handleEscape)
   }, [])
 
-  // Auto-open create dialog when action=create query param is present
+  // Auto-open create dialog when action=create query param is present. `create-training`
+  // comes from /training's «Neue Übung starten»: «Übung» is set already.
   useEffect(() => {
     const action = searchParams.get('action')
-    if (action === 'create') {
+    if (action === 'create' || action === 'create-training') {
       setShowCreateDialog(true)
+      if (action === 'create-training') {
+        // Same as a click on «Übung»: a drill attaches no Divera alarms by itself.
+        setNewEventTraining(true)
+        setNewEventAutoAttachDivera(false)
+        setFromTraining(true)
+      }
       // Remove the query param after opening the dialog to prevent reopening on refresh
       router.replace('/events', { scroll: false })
     }
@@ -673,7 +685,8 @@ export default function EventsPage() {
                           <span className="min-w-0 break-words text-[15px] font-medium">{event.name}</span>
                           {event.training_flag && <TrainingBadge label={tTraining('dashboard.training')} />}
                         </div>
-                        <RestlisteRowChips eventId={event.id} />
+                        {/* Not on the phone: the chips are desk-only (lg), and each one is a request. */}
+                        {!isMobile && <RestlisteRowChips eventId={event.id} />}
                         <span className="hidden w-24 shrink-0 text-right text-sm tabular-nums text-muted-foreground sm:block">
                           {t('page.incidentCountShort', { count: event.incident_count })}
                         </span>
@@ -745,6 +758,13 @@ export default function EventsPage() {
                   </div>
                 )}
               </div>
+            )}
+            {/* The list asks for the server's maximum; older Ereignisse beyond it are not lost,
+                only not listed – say so instead of hiding them. */}
+            {eventsTotal > events.length && (
+              <p data-testid="events-capped" className="mt-4 text-center text-sm text-muted-foreground">
+                {t('page.cappedHint', { shown: events.length, total: eventsTotal })}
+              </p>
             )}
           </div>
         </main>

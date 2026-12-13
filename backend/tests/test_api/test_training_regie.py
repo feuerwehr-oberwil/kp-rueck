@@ -206,6 +206,31 @@ async def test_an_inject_writes_vorhin(editor_client: AsyncClient, db_session: A
     assert state["history"][0]["by"] == "trainer"
 
 
+async def test_a_vehicle_that_broke_down_plans_no_drive(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    """The only TLF broke down en route: it stays assigned for the trainee to replace. The Regie
+    plans neither its drive (the Autopilot would retry a refused step every tick) nor «Fahrzeug
+    vor Ort» (nothing may arrive before the replacement): the KP is next."""
+    vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
+    incident = await _reko_incident(db_session, training_event, "Rebgasse")
+    incident.status = "enroute"
+    incident.location_lat, incident.location_lng = 47.5, 7.55
+    db_session.add(vehicle)
+    await db_session.flush()
+    db_session.add(
+        IncidentAssignment(id=uuid4(), incident_id=incident.id, resource_type="vehicle", resource_id=vehicle.id)
+    )
+    await db_session.commit()
+    base = f"/api/training/events/{training_event.id}"
+    [step] = _incident((await editor_client.get(f"{base}/regie")).json(), incident)["steps"]
+    assert step["key"] == "drive_to_incident"
+
+    assert (await editor_client.post(f"{base}/simulate/vehicle-breakdown/{incident.id}")).status_code == 200
+
+    assert _incident((await editor_client.get(f"{base}/regie")).json(), incident)["steps"] == []
+
+
 @pytest_asyncio.fixture
 async def other_visitor(client: AsyncClient, test_editor: User) -> AsyncGenerator[AsyncClient, None]:
     """A second browser on the public demo: the same shared account, its own login session."""

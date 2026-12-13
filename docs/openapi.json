@@ -2596,7 +2596,7 @@
           "events"
         ],
         "summary": "List Events",
-        "description": "List all events (excluding archived by default).\n\nArgs:\n    include_archived: Include archived events in results\n    skip: Pagination offset\n    limit: Max number of results (max 500)",
+        "description": "List all events (excluding archived by default), the most recently active first.\n\n``total`` counts every event the filter matches, not only this page: the Ereignis list\nasks for the 500 most recent in one request and says when there are more.\n\nArgs:\n    include_archived: Include archived events in results\n    skip: Pagination offset\n    limit: Max number of results (max 500)",
         "operationId": "list_events_api_events__get",
         "parameters": [
           {
@@ -17157,7 +17157,7 @@
           "training"
         ],
         "summary": "Simulate Vehicle Breakdown",
-        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle becomes unavailable.\n\nStops the vehicle's simulated GPS drive (if any) and raises a critical\nnotification — the trainee has to unassign it and dispatch a replacement.\nThe assignment is deliberately left in place: cleaning up is the exercise.",
+        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle breaks down – in the Übung only.\n\nRaises a critical exercise notification, writes the fact on the incident and stops the\nvehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The\nassignment is deliberately left in place: cleaning up is the exercise.\n\nThe vehicle row is shared with real events, so its readiness (`out_of_service_since`)\nis never touched: a drill that marked the real TLF defect kept it out of every real\nalarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,\nkeyed by the assignment, is what marks the vehicle as down in this Übung.",
         "operationId": "simulate_vehicle_breakdown_api_training_events__event_id__simulate_vehicle_breakdown__incident_id__post",
         "parameters": [
           {
@@ -21150,6 +21150,18 @@
           "error_count": {
             "type": "integer",
             "title": "Error Count"
+          },
+          "consecutive_failures": {
+            "type": "integer",
+            "title": "Consecutive Failures"
+          },
+          "started": {
+            "type": "boolean",
+            "title": "Started"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
           }
         },
         "type": "object",
@@ -21158,7 +21170,10 @@
           "polling",
           "last_poll",
           "poll_count",
-          "error_count"
+          "error_count",
+          "consecutive_failures",
+          "started",
+          "stale"
         ],
         "title": "DiveraPollingStatus",
         "description": "The polling fallback, for the Verbindung indicator."
@@ -34725,6 +34740,11 @@
               }
             ],
             "title": "Assignment Ids"
+          },
+          "exclusive": {
+            "type": "boolean",
+            "title": "Exclusive",
+            "default": false
           }
         },
         "type": "object",
@@ -35941,6 +35961,17 @@
             "type": "string",
             "format": "uuid",
             "title": "Event Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
           },
           "title": {
             "type": "string",
