@@ -8,6 +8,8 @@ import type { JournalComposeRequest } from "@/components/journal/journal-sheet"
 
 /** `/?verlauf=1` opens the board with the Verlauf open – the archive dialog's «Im Verlauf zeigen». */
 export const OPEN_JOURNAL_PARAM = "verlauf"
+/** `/?rapporte=1` opens the board with the Rapporte open – the archive dialog's «Rapporte prüfen». */
+export const OPEN_RAPPORTE_PARAM = "rapporte"
 
 /** The board's footer-sheet state – see `useBoardSheets`. */
 export type BoardSheets = ReturnType<typeof useBoardSheets>
@@ -24,6 +26,7 @@ export function useBoardSheets() {
   const [activeFooterSheet, setActiveFooterSheet] = useState<FooterSheet | null>(null)
   // Once acted on, off the address bar: a reload must not open it again.
   useSpentSearchParam(OPEN_JOURNAL_PARAM, () => setActiveFooterSheet("journal"))
+  useSpentSearchParam(OPEN_RAPPORTE_PARAM, () => setActiveFooterSheet("rapporte"))
   // «Eintrag in den Verlauf schreiben» (E): the journal opens with the caret in its line,
   // linked to the selected card. A fresh `at` per request.
   const [journalCompose, setJournalCompose] = useState<JournalComposeRequest | null>(null)

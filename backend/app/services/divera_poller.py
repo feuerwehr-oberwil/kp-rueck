@@ -338,8 +338,11 @@ async def _store_polled_responses(snapshots: dict[int, dict[str, Any]]) -> None:
     """Store the Rückmeldungen of the polled alarms; tell the boards when they changed."""
     async with async_session_maker() as db:
         event_ids, incident_ids = await divera_responses.store_snapshots(db, snapshots)
-        await divera_responses.purge_expired(db)
+        # Committed before the purge: holding the stored alarms while the purge locks expired
+        # ones of the same Ereignis inverted the ascending order an archive locks them in.
         await db.commit()  # this loop owns the transaction
+        await divera_responses.purge_expired(db)
+        await db.commit()
     if event_ids or incident_ids:
         await broadcast_divera_responses_update(event_ids, incident_ids)
 

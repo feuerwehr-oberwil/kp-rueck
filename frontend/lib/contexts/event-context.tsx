@@ -6,6 +6,9 @@ import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
 
+/** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
+type ArchiveOptions = Parameters<typeof apiClient.archiveEvent>[1]
+
 interface EventContextType {
   selectedEvent: Event | null
   setSelectedEvent: (event: Event | null) => void
@@ -17,7 +20,7 @@ interface EventContextType {
   error: string | null
   refreshEvents: () => Promise<void>
   createEvent: (name: string, trainingFlag: boolean, autoAttachDivera?: boolean) => Promise<Event>
-  archiveEvent: (eventId: string, options?: { checkoutAttendees?: boolean }) => Promise<void>
+  archiveEvent: (eventId: string, options?: ArchiveOptions) => Promise<void>
   unarchiveEvent: (eventId: string) => Promise<void>
   deleteEvent: (eventId: string) => Promise<void>
 }
@@ -134,7 +137,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     return event
   }, [refreshEvents])
 
-  const archiveEvent = useCallback(async (eventId: string, options?: { checkoutAttendees?: boolean }) => {
+  const archiveEvent = useCallback(async (eventId: string, options?: ArchiveOptions) => {
     await apiClient.archiveEvent(eventId, options)
     if (selectedEvent?.id === eventId) {
       setSelectedEvent(null)

@@ -421,6 +421,9 @@ async def bulk_attach_emergencies(
     # All alarms before the first card (lock order, crud/locking.py): a card takes the
     # Ereignis' numbering lock, and a single attach of one of them waits for it.
     await divera_crud.lock_divera_emergencies(db, request_data.emergency_ids)
+    # An archived Ereignis refuses the whole request with its reason (409), not one
+    # generic line per alarm.
+    await events_crud.ensure_event_open(db, request_data.event_id)
 
     for emergency_id in request_data.emergency_ids:
         title: str | None = None

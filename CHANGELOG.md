@@ -219,6 +219,18 @@ will keep holding.
 
 ### Fixed
 
+- **Archiving an Ereignis decides on what is there now.**
+  - An archived Ereignis takes no new Einsatz or Auftrag: a desk that still shows the board gets
+    «Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.» (409 `event_archived_no_new`).
+    The same holds for a Meldung from `/feld`, the public alarm link and the Übungs-Generator.
+    Corrections to what is there stay allowed.
+  - The archive dialog sends the check it showed (Restliste `revision`, new). Changed since – a
+    new card, a late check-in, an open Pendenz – nothing is archived: the dialog shows the new
+    check, «Seit der Prüfung geändert – bitte erneut prüfen.» (409 `event_archive_check_changed`).
+  - The dialog names open Rapporte of closed cards, «2 Rapporte offen · 1 Entwurf», with
+    «Rapporte prüfen» to the board's Rapporte. Like open Einsätze, they put the focus on
+    «Abbrechen»: Enter does not archive.
+
 - **The vehicle picker says a tap is the assignment.** Vehicles apply on the tap, crew and
   material on «Fertig» – the vehicle dialog now reads «… zugewiesen · Antippen gilt sofort» and
   closes with «Schliessen» instead of a «Fertig» that commits nothing. The keys 1–9 press the
@@ -298,6 +310,16 @@ will keep holding.
   - «Ressourcen übertragen» shows each target's Einsatz number and finds it by the number.
   - The Setup-Checkliste no longer opens by itself over a board that has an Einsatz: on a second
     device its message rows showed unticked. The footer's «Checkliste n/m» stays.
+- **«Jetzt verschieben» moves in one step.** A resource held by one Einsatz moves through the
+  transfer: either it lands on the target or it stays where it was, with the reason
+  («… nicht verschoben»). It used to be released first and said «verschoben» before the assign
+  – a target closed in between left it on no card. Where it still takes two steps (several
+  holders, an Auftrag, a Reko, a closed source), a failed assign now says «… freigegeben, aber
+  nicht zugewiesen». A Fahrer gives up the role only once the move went through, and a move
+  fulfils the target's «Danach» for that resource.
+- **Reopening an Einsatz leaves what moved on to an Auftrag.** «Wieder öffnen» puts back only
+  the resources that are not Jetzt anywhere else – an Auftrag counted too. A vehicle that went
+  to an Auftrag after the close used to come back onto the reopened card as well: on two at once.
 
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when

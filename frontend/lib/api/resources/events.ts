@@ -54,10 +54,15 @@ export class EventsApi {
     })
   }
 
-  async archiveEvent(eventId: string, options?: { checkoutAttendees?: boolean }): Promise<ApiEvent> {
+  async archiveEvent(eventId: string, options?: { checkoutAttendees?: boolean; revision?: string }): Promise<ApiEvent> {
     // The archive dialog's «automatisch abmelden»: everyone still checked in
-    // gets Abmeldezeit = Ereignisende, server-side in the same request.
-    const query = options?.checkoutAttendees ? '?checkout_attendees=true' : ''
+    // gets Abmeldezeit = Ereignisende, server-side in the same request. `revision`
+    // is the Restliste the dialog showed: changed since, the server answers 409
+    // `event_archive_check_changed` and archives nothing.
+    const params = new URLSearchParams()
+    if (options?.checkoutAttendees) params.append('checkout_attendees', 'true')
+    if (options?.revision) params.append('revision', options.revision)
+    const query = params.size ? `?${params.toString()}` : ''
     return httpRequest<ApiEvent>(`/api/events/${eventId}/archive${query}`, {
       method: 'POST',
     })

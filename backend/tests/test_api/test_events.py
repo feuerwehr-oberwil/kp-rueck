@@ -17,6 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import schemas
 from app.models import AuditLog, Event, Incident, PrintJob, User
 
 
@@ -668,3 +669,109 @@ async def test_event_response_structure(editor_client: AsyncClient, test_event: 
     ]
     for field in expected_fields:
         assert field in data, f"Missing field: {field}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_archived_event_takes_no_new_einsatz_or_auftrag(editor_client: AsyncClient, archived_event: Event):
+    """A desk that still shows the archived board cannot add to it (Astra hunt 2026-12-12, kp-rueck-12)."""
+    einsatz = await editor_client.post(
+        "/api/incidents/",
+        json={
+            "event_id": str(archived_event.id),
+            "title": "Nachzügler",
+            "type": "brandbekaempfung",
+            "priority": "medium",
+        },
+    )
+    auftrag = await editor_client.post(
+        "/api/incident-groups/", json={"event_id": str(archived_event.id), "name": "Route West"}
+    )
+
+    for refused in (einsatz, auftrag):
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["code"] == "event_archived_no_new"
+
+
+@pytest.mark.asyncio
+async def test_archived_event_takes_no_intake_or_training_card(db_session: AsyncSession, archived_event: Event):
+    """Sol review: the public intake and the Übung generator insert cards without
+    `create_incident` – they refuse an archived Ereignis too."""
+    from app.crud.incidents import create_public_incident
+    from app.models import EmergencyTemplate
+    from app.services.training import TrainingGenerator
+    from app.utils.error_codes import DomainError
+
+    template = EmergencyTemplate(
+        title_pattern="Wasser im Keller",
+        message_pattern="Keller 20 cm",
+        incident_type="elementarereignis",
+        category="normal",
+    )
+    attempts = {
+        "intake": lambda: create_public_incident(
+            db_session,
+            archived_event.id,
+            schemas.PublicIncidentCreate(title="Nachzügler", type="elementarereignis", priority="medium"),
+            request=None,
+        ),
+        "training": lambda: TrainingGenerator(db_session)._create_incident_from(
+            archived_event.id, template, address="Hauptstrasse 1", latitude=None, longitude=None
+        ),
+    }
+    for name, attempt in attempts.items():
+        with pytest.raises(DomainError) as refused:
+            await attempt()
+        assert refused.value.code == "event_archived_no_new", name
+
+
+@pytest.mark.asyncio
+async def test_a_second_archive_that_waited_returns_the_first(db_session: AsyncSession, test_event: Event):
+    """Sol review: two archives read the Ereignis before either wrote it. The second, let
+    through the numbering lock after the first committed, returns the archived Ereignis –
+    not a stale-check 409 against the check-out the first one did."""
+    from sqlalchemy import update
+
+    from app.crud.events import archive_event, get_event_by_id
+
+    stale = await get_event_by_id(db_session, test_event.id)
+    assert stale is not None and stale.archived_at is None
+    # The first archive, committed meanwhile; this session's copy still says «open».
+    await db_session.execute(
+        update(Event)
+        .where(Event.id == test_event.id)
+        .values(archived_at=datetime.now(UTC))
+        .execution_options(synchronize_session=False)
+    )
+    assert stale.archived_at is None
+
+    archived = await archive_event(db_session, test_event.id, revision="shown-before-the-first")
+
+    assert archived is not None and archived.archived_at is not None
+
+
+@pytest.mark.asyncio
+async def test_an_alarm_attached_while_the_archive_waits_sends_the_dialog_back(
+    db_session: AsyncSession, test_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """Sol review round 2: an alarm attached between the archive's alarm lock and its numbering
+    lock is not locked, and the purge must not wait for it – the archive refuses with the
+    stale-check 409 instead, and nothing is archived."""
+    from app.crud import events as events_crud
+    from app.models import DiveraEmergency
+    from app.utils.error_codes import DomainError
+
+    real_lock = events_crud.lock_incident_numbering
+
+    async def attach_meanwhile(db: AsyncSession, event_id) -> None:
+        db.add(DiveraEmergency(id=uuid4(), divera_id=4242, title="Spät", attached_to_event_id=event_id))
+        await db.flush()
+        await real_lock(db, event_id)
+
+    monkeypatch.setattr(events_crud, "lock_incident_numbering", attach_meanwhile)
+
+    with pytest.raises(DomainError) as refused:
+        await events_crud.archive_event(db_session, test_event.id, revision=None)
+
+    assert refused.value.code == "event_archive_check_changed"
+    assert await db_session.scalar(select(Event.archived_at).where(Event.id == test_event.id)) is None
