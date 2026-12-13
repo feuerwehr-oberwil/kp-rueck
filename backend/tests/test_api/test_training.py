@@ -630,9 +630,97 @@ async def test_simulate_reinforcement_is_a_real_field_request(
 @pytest.mark.asyncio
 @pytest.mark.api
 async def test_simulate_vehicle_breakdown(
-    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event, active_incident: Incident
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    training_event: Event,
+    active_incident: Incident,
+    test_event: Event,
+    monkeypatch: pytest.MonkeyPatch,
 ):
-    """Breakdown makes an assigned vehicle unavailable and keeps the assignment."""
+    """Breakdown is the Übung's alone: the shared vehicle row stays ready for real alarms."""
+    from sqlalchemy import select
+
+    from app.api import training_simulate
+    from app.crud.assignments import ensure_assignable
+    from app.models import AuditLog, IncidentAssignment, Notification, Vehicle
+    from app.services.training_steps import assigned_vehicles
+
+    pushed: list[dict] = []
+
+    async def push(data: dict, action: str) -> None:
+        pushed.append(data)
+
+    monkeypatch.setattr(training_simulate, "broadcast_notification_update", push)
+    # Always the first candidate: a repeat that ignored the fact would pick the same vehicle again.
+    monkeypatch.setattr(training_simulate.random, "choice", lambda seq: seq[0])
+    tlf = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
+    pio = Vehicle(id=uuid4(), name="Pio 1", type="Pio", status="available", display_order=2)
+    db_session.add_all([tlf, pio])
+    await db_session.flush()
+    for vehicle in (tlf, pio):
+        db_session.add(
+            IncidentAssignment(
+                id=uuid4(), incident_id=active_incident.id, resource_type="vehicle", resource_id=vehicle.id
+            )
+        )
+    await db_session.commit()
+
+    url = f"/api/training/events/{training_event.id}/simulate/vehicle-breakdown/{active_incident.id}"
+    response = await editor_client.post(url)
+    assert response.status_code == 200
+    down = response.json()["vehicle_name"]
+    vehicle, other = (tlf, pio) if down == "TLF 1" else (pio, tlf)
+
+    # A drill that marked the real TLF defect kept it out of every real Ereignis until
+    # someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1).
+    await db_session.refresh(vehicle)
+    assert vehicle.out_of_service_since is None
+    assert vehicle.status == "available"
+    ensure_assignable(vehicle, event=test_event)
+
+    notification = (
+        await db_session.execute(select(Notification).where(Notification.incident_id == active_incident.id))
+    ).scalar_one()
+    assert notification.message == f"Übung · {down} fällt aus: Wassereinbruch Keller – Ersatz disponieren"
+    assert pushed == [
+        {"id": str(notification.id), "type": "training_emergency", "incident_id": str(active_incident.id)}
+    ]
+    fact = (await db_session.execute(select(AuditLog).where(AuditLog.action_type == "vehicle_down"))).scalar_one()
+    assert fact.resource_id == active_incident.id
+
+    # Assignment deliberately stays — cleaning up is the trainee's job – but it no longer drives.
+    assignments = (
+        (
+            await db_session.execute(
+                select(IncidentAssignment).where(IncidentAssignment.incident_id == active_incident.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert all(a.unassigned_at is None for a in assignments)
+    assert [v.id for v in await assigned_vehicles(db_session, active_incident.id)] == [other.id]
+
+    # The fact marks it down in this Übung: the next inject takes the other vehicle, then none.
+    response = await editor_client.post(url)
+    assert response.status_code == 200
+    assert response.json()["vehicle_name"] == other.name
+    response = await editor_client.post(url)
+    assert response.status_code == 409
+    assert response.json()["code"] == "training_no_vehicle_to_break"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_field_complete_after_a_breakdown_asks_for_a_pickup(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    training_event: Event,
+    active_incident: Incident,
+    test_editor: User,
+):
+    """The TLF «bleibt vor Ort» broke down in the Übung: «Einsatz beendet» must not answer
+    «fährt selbst» in it – the KP gets the pickup request."""
     from app.models import IncidentAssignment, Vehicle
 
     vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
@@ -644,38 +732,16 @@ async def test_simulate_vehicle_breakdown(
             incident_id=active_incident.id,
             resource_type="vehicle",
             resource_id=vehicle.id,
+            driver_stay=True,
         )
     )
     await db_session.commit()
+    url = f"/api/training/events/{training_event.id}/simulate/vehicle-breakdown/{active_incident.id}"
+    assert (await editor_client.post(url)).status_code == 200
 
-    response = await editor_client.post(
-        f"/api/training/events/{training_event.id}/simulate/vehicle-breakdown/{active_incident.id}"
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert data["vehicle_name"] == "TLF 1"
-
-    await db_session.refresh(vehicle)
-    # Readiness is the timestamp; `status` is its legacy mirror, and the exercise
-    # has to leave the row exactly as a real breakdown would — never one of the
-    # two on its own, or the fleet list shows a defect with no «seit».
-    assert vehicle.out_of_service is True
-    assert vehicle.out_of_service_since is not None
-    assert vehicle.status == "unavailable"
-
-    # Assignment deliberately stays — cleaning up is the trainee's job.
-    from sqlalchemy import select
-
-    assignment = (
-        (
-            await db_session.execute(
-                select(IncidentAssignment).where(IncidentAssignment.incident_id == active_incident.id)
-            )
-        )
-        .scalars()
-        .first()
-    )
-    assert assignment.unassigned_at is None
+    await report_field_complete(db_session, active_incident, user=test_editor, pickup_needed=None, request=None)
+    await db_session.refresh(active_incident)
+    assert active_incident.pickup_needed is True
 
 
 @pytest.mark.asyncio

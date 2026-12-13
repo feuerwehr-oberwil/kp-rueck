@@ -219,6 +219,11 @@ will keep holding.
 
 ### Fixed
 
+- **«Fahrzeug fällt aus» in der Übung leaves the real vehicle ready.** The inject marked the
+  shared vehicle row «Nicht einsatzbereit», and nothing cleared it: the real TLF stayed out of
+  every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
+  disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
+  one assignment.
 - **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
   copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
   whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips
