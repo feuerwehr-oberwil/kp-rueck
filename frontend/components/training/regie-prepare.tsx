@@ -53,8 +53,8 @@ function Checkin() {
         toast.info(t('noMorePersons'), { description: t('noMorePersonsDescription') })
       }
     } catch (error: unknown) {
-      // «läuft bereits»: offer the stop for a trickle this page did not start.
-      if (ApiError.isConflictError(error)) setTrickleUntil(Date.now() + 30 * 60_000)
+      // «läuft bereits»: offer the stop for a trickle this page did not start (not for an archived Übung).
+      if (ApiError.isConflictError(error) && !ApiError.archivedReason(error)) setTrickleUntil(Date.now() + 30 * 60_000)
       toast.error(t('failed'), { description: error instanceof Error ? error.message : undefined })
     } finally {
       setBusy(false)
