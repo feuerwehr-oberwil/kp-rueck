@@ -208,6 +208,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const {
     homeCity,
     boardNeverLoaded,
+    paintedEventId,
     lastSyncAt,
     loadError,
     liveSince,
@@ -465,6 +466,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       isLoading,
       isLoaded,
       boardNeverLoaded,
+      paintedEventId,
       formatLocation,
       refreshOperations,
       refreshOperationsOnOpen,
@@ -501,6 +503,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       isLoading,
       isLoaded,
       boardNeverLoaded,
+      paintedEventId,
       formatLocation,
       refreshOperations,
       refreshOperationsOnOpen,

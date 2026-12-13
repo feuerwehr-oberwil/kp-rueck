@@ -65,7 +65,8 @@ export interface WsEvents {
   notification_update: WsUpdate<'create' | 'dismiss' | 'refresh'>
   print_job_update: WsUpdate<'update', PrintJobEvent>
   kp_message_update: WsUpdate<'created' | 'merged' | 'unmerged'>
-  journal_update: WsUpdate<'created'>
+  /** A manual line (a Pendenz, its correction or «Erledigt»): api/journal.py. */
+  journal_update: WsUpdate<'created', { event_id: string; seq: number }>
   divera_responses_update: { event_ids: string[]; incident_ids: string[] }
   vehicle_positions_update: { data: ApiVehiclePosition[] }
   vehicle_trails_update: { data: ApiVehicleTrail[] }
