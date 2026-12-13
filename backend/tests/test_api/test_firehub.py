@@ -54,7 +54,8 @@ def firehub_payload(action: str = "start", **op_overrides) -> dict:
         "title": "Oberwil: Feueralarm",
         "street": "Teststrasse 112",
         "city": "Oberwil",
-        "created": "2026-08-24T18:25:07.000Z",
+        # Fresh: an alarm older than 24 h is not auto-attached (alarm_attach.AUTO_ATTACH_MAX_AGE).
+        "created": datetime.now(UTC).isoformat(),
     }
     operation.update(op_overrides)
     return {
@@ -111,7 +112,7 @@ async def test_firehub_start_creates_pool_alarm_with_mapping(
     client: AsyncClient, db_session: AsyncSession, webhook_secret: str
 ):
     with patch("app.api.firehub.broadcast_emergency_received", new_callable=AsyncMock):
-        response = await _post(client, firehub_payload())
+        response = await _post(client, firehub_payload(created="2026-08-24T18:25:07.000Z"))
 
     assert response.status_code == 200
     data = response.json()

@@ -3325,7 +3325,7 @@
           "journal"
         ],
         "summary": "Append Journal Line",
-        "description": "A manual line — something that happened and belongs to no card, or one that the\noperator wants on record next to a card (`incident_id`). Idempotent on `client_id`.",
+        "description": "A manual line — something that happened and belongs to no card, or one that the\noperator wants on record next to a card (`incident_id`). Idempotent on `client_id`.\nA Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409\n`event_archived_no_new`; a plain line stays allowed.",
         "operationId": "append_journal_line_api_events__event_id__journal_post",
         "parameters": [
           {
@@ -17088,7 +17088,7 @@
           "training"
         ],
         "summary": "Simulate Pickup",
-        "description": "Inject \"Abholung nötig\" / \"Abholung erledigt\" on its own (decision 24).\n\nUntil now a pickup could only be simulated bundled with \"Einsatz beendet\",\nwhich is the one moment a real crew often does *not* know yet: the vehicle\ndrives on half an hour later, and only then do three people need a lift. The\nother half — \"der Bus war da\" — had no way in at all, so an exercise could\nraise the warning but never clear it.\n\nGoes through ``crud.feld.record_pickup``, so the Restliste, the map and the\nwarning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»\nis the lift that came (``self_drive=False``), never «Wir fahren selbst».",
+        "description": "Inject \"Abholung nötig\" / \"Abholung disponiert\" on its own (decision 24).\n\nUntil now a pickup could only be simulated bundled with \"Einsatz beendet\",\nwhich is the one moment a real crew often does *not* know yet: the vehicle\ndrives on half an hour later, and only then do three people need a lift. The\nother half — \"der Bus war da\" — had no way in at all, so an exercise could\nraise the warning but never clear it.\n\nGoes through ``crud.feld.record_pickup``, so the Restliste, the map and the\nwarning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»\nis the lift that came (``self_drive=False``), never «Wir fahren selbst».",
         "operationId": "simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post",
         "parameters": [
           {
@@ -17175,7 +17175,7 @@
           "training"
         ],
         "summary": "Simulate Vehicle Breakdown",
-        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle breaks down – in the Übung only.\n\nRaises a critical exercise notification, writes the fact on the incident and stops the\nvehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The\nassignment is deliberately left in place: cleaning up is the exercise.\n\nThe vehicle row is shared with real events, so its readiness (`out_of_service_since`)\nis never touched: a drill that marked the real TLF defect kept it out of every real\nalarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,\nkeyed by the assignment, is what marks the vehicle as down in this Übung.",
+        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle breaks down – in the Übung only.\n\nRaises a critical exercise notification, writes the fact on the incident and parks the\nvehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The\nassignment is deliberately left in place: cleaning up is the exercise.\n\nThe vehicle row is shared with real events, so its readiness (`out_of_service_since`)\nis never touched: a drill that marked the real TLF defect kept it out of every real\nalarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,\nkeyed by the assignment, is what marks the vehicle as down in this Übung.",
         "operationId": "simulate_vehicle_breakdown_api_training_events__event_id__simulate_vehicle_breakdown__incident_id__post",
         "parameters": [
           {
@@ -19025,6 +19025,11 @@
             ],
             "title": "Purpose",
             "default": "crew"
+          },
+          "down_in_exercise": {
+            "type": "boolean",
+            "title": "Down In Exercise",
+            "default": false
           }
         },
         "type": "object",
@@ -31709,6 +31714,34 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "kp_move": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "dispatch",
+                  "close",
+                  "replace"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Move"
+          },
+          "kp_waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Waiting Since"
           }
         },
         "type": "object",
@@ -31863,6 +31896,10 @@
             ],
             "title": "Due At"
           },
+          "withheld": {
+            "type": "boolean",
+            "title": "Withheld"
+          },
           "rolling": {
             "type": "boolean",
             "title": "Rolling"
@@ -31895,12 +31932,13 @@
           "incident_id",
           "key",
           "due_at",
+          "withheld",
           "rolling",
           "progress",
           "eta_seconds"
         ],
         "title": "RegieStep",
-        "description": "A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled."
+        "description": "A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled."
       },
       "RegieStepRequest": {
         "properties": {

@@ -1350,6 +1350,8 @@ export interface paths {
          * Append Journal Line
          * @description A manual line — something that happened and belongs to no card, or one that the
          *     operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+         *     A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
+         *     `event_archived_no_new`; a plain line stays allowed.
          */
         post: operations["append_journal_line_api_events__event_id__journal_post"];
         delete?: never;
@@ -5889,7 +5891,7 @@ export interface paths {
         put?: never;
         /**
          * Simulate Pickup
-         * @description Inject "Abholung nötig" / "Abholung erledigt" on its own (decision 24).
+         * @description Inject "Abholung nötig" / "Abholung disponiert" on its own (decision 24).
          *
          *     Until now a pickup could only be simulated bundled with "Einsatz beendet",
          *     which is the one moment a real crew often does *not* know yet: the vehicle
@@ -5898,7 +5900,7 @@ export interface paths {
          *     raise the warning but never clear it.
          *
          *     Goes through ``crud.feld.record_pickup``, so the Restliste, the map and the
-         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»
+         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»
          *     is the lift that came (``self_drive=False``), never «Wir fahren selbst».
          */
         post: operations["simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post"];
@@ -5921,8 +5923,8 @@ export interface paths {
          * Simulate Vehicle Breakdown
          * @description Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
          *
-         *     Raises a critical exercise notification, writes the fact on the incident and stops the
-         *     vehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The
+         *     Raises a critical exercise notification, writes the fact on the incident and parks the
+         *     vehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The
          *     assignment is deliberately left in place: cleaning up is the exercise.
          *
          *     The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
@@ -6584,6 +6586,11 @@ export interface components {
              * @enum {string}
              */
             purpose?: "crew" | "reko";
+            /**
+             * Down In Exercise
+             * @default false
+             */
+            down_in_exercise?: boolean;
         };
         /**
          * AssignmentUpdate
@@ -12227,6 +12234,10 @@ export interface components {
             mitspieler: boolean;
             /** Steps */
             steps: components["schemas"]["RegieStep"][];
+            /** Kp Move */
+            kp_move?: ("dispatch" | "close" | "replace") | null;
+            /** Kp Waiting Since */
+            kp_waiting_since?: string | null;
         };
         /**
          * RegieStateResponse
@@ -12265,7 +12276,7 @@ export interface components {
         };
         /**
          * RegieStep
-         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled.
+         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled.
          */
         RegieStep: {
             /**
@@ -12280,6 +12291,8 @@ export interface components {
             key: "reko_arrived" | "reko_report" | "drive_to_incident" | "vehicle_on_scene" | "field_complete" | "drive_to_magazin" | "rapport";
             /** Due At */
             due_at: string | null;
+            /** Withheld */
+            withheld: boolean;
             /** Rolling */
             rolling: boolean;
             /** Progress */

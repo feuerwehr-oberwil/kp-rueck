@@ -27,13 +27,11 @@ import { useRegie } from '@/components/training/regie-provider'
  */
 function Checkin() {
   const t = useTranslations('training.checkin')
-  const { eventId } = useRegie()
+  const { eventId, checkinUntil: trickleUntil, setCheckinUntil: setTrickleUntil } = useRegie()
   const [busy, setBusy] = useState(false)
   const [count, setCount] = useState(10)
   // 0 = sofort; >0 = check-ins trickle in over this many minutes.
   const [minutes, setMinutes] = useState(0)
-  // Until when a trickle runs (ms), as far as this page knows; null = none known.
-  const [trickleUntil, setTrickleUntil] = useState<number | null>(null)
   const [stopping, setStopping] = useState(false)
   // A coarse clock hides «Stoppen» once the trickle's window has passed.
   const { currentTime } = useCurrentTime(5000)
@@ -53,8 +51,8 @@ function Checkin() {
         toast.info(t('noMorePersons'), { description: t('noMorePersonsDescription') })
       }
     } catch (error: unknown) {
-      // «läuft bereits»: offer the stop for a trickle this page did not start.
-      if (ApiError.isConflictError(error)) setTrickleUntil(Date.now() + 30 * 60_000)
+      // «läuft bereits»: offer the stop for a trickle this page did not start (not for an archived Übung).
+      if (ApiError.isConflictError(error) && !ApiError.archivedReason(error)) setTrickleUntil(Date.now() + 30 * 60_000)
       toast.error(t('failed'), { description: error instanceof Error ? error.message : undefined })
     } finally {
       setBusy(false)

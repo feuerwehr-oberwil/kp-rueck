@@ -71,10 +71,25 @@ async def read_autogen_state(db: AsyncSession, event_id: uuid.UUID | None) -> Au
     )
 
 
+async def lock_autogen_rows(db: AsyncSession, event_id: uuid.UUID | None) -> None:
+    """Lock the switch and the run row, in key order, before reading or writing either: the switch,
+    the end of an Übung (`services/training_end.py`) and the stop at the max then never wait on
+    each other in turn. Re-reads them, so a later `read_autogen_state` sees what is committed."""
+    keys = [event_state_key(ENABLED_KEY, event_id), event_state_key(RUN_KEY, event_id)]
+    await db.execute(
+        select(Setting)
+        .where(Setting.key.in_(keys))
+        .order_by(Setting.key)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
 async def switch_autogen(
     db: AsyncSession, enabled: bool, *, event_id: uuid.UUID | None = None, user_id: uuid.UUID | None = None
 ) -> AutogenStateResponse:
     """Switch the Automatik. On = a new run for ``event_id``, starting now. Flushes, does not commit."""
+    await lock_autogen_rows(db, event_id)
     await update_setting(db, event_state_key(ENABLED_KEY, event_id), "true" if enabled else "false", user_id)
     if enabled:
         if event_id is None:
@@ -225,6 +240,7 @@ class TrainingAutoGenTask:
                 "Training auto-gen stopped: max emergencies (%d) reached for event %s", max_emergencies, event.id
             )
             self.current_event_id = None
+            await lock_autogen_rows(db, None)
             await update_setting(db, ENABLED_KEY, "false", None)
             if state.run:
                 stopped = state.run.model_copy(update={"stopped": "max"})
