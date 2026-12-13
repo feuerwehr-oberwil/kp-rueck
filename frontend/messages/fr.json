@@ -2265,6 +2265,8 @@
       "dropHere": "Déposer l’intervention ici",
       "empty": "Aucune intervention",
       "noMatches": "Aucun résultat.",
+      "trainingEmpty": "Dans un exercice, la commande d’exercice injecte les interventions. Elles apparaissent ici.",
+      "trainingEmptyOwn": "Saisir soi-même une intervention : « Nouvelle intervention » en bas à gauche.",
       "collapsedHint": "{title} – {count} – cliquer pour déplier",
       "statusDistinctionHint": "Retour : travaux sur la place sinistrée achevés, les ressources sont encore sur le chemin du retour. Clôturé : intervention entièrement réglée, ressources libérées, retours ouverts vérifiés.",
       "overdueTitle": "{count} en retard : {titles}",
@@ -4724,8 +4726,21 @@
       "error": "Erreur"
     },
     "page": {
-      "loading": "Chargement …",
-      "notTraining": "La commande d’exercice n’est disponible que pour les événements d’exercice. L’événement actuel n’en est pas un."
+      "loading": "Chargement …"
+    },
+    "picker": {
+      "title": "Quel exercice ?",
+      "intro": "« {name} » est une intervention – la commande d’exercice ne fonctionne que dans un exercice.",
+      "pickOrCreate": "Choisis un exercice ouvert ou démarre-en un nouveau.",
+      "pickOnly": "Choisis un exercice ouvert – un nouveau se démarre sur l’ordinateur.",
+      "none": "Aucun exercice ouvert.",
+      "opened": "ouvert le {at}",
+      "open": "Ouvrir",
+      "create": "Démarrer un nouvel exercice",
+      "back": "Retour au tableau",
+      "openNamed": "Ouvrir l’exercice « {name} », ouvert le {at}",
+      "loading": "Chargement des exercices …",
+      "loadFailed": "Les exercices n’ont pas pu être chargés."
     },
     "controls": {
       "normal": "Normale",

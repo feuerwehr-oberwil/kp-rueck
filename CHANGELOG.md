@@ -118,6 +118,12 @@ will keep holding.
 
 ### Changed
 
+- **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
+  open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
+  setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks
+  «Welche Übung?»: the open Übungen to switch to, «Neue Übung starten» (desk only; the new Übung
+  opens the Übungs-Steuerung) and the way back to the board – instead of a red dead end.
+
 - **Next.js 16** (from 15.5; security releases for 15 end on 31.01.2027). The frontend still
   builds and runs its dev server with webpack (`next build --webpack`, `next dev --webpack`):
   Turbopack, the 16 default, ignores the `?raw` rule that inlines the boot screen's snail, and
