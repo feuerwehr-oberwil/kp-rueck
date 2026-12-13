@@ -309,7 +309,9 @@ ersten Meldung.
 Alarme aus der Alarmierung – Divera oder ein anderes System über die offene
 Webhook-Schnittstelle (`docs/ALARM-INTEGRATIONS.md`) – landen zuerst im **Alarmeingang**.
 Ist bei einem Ereignis das automatische Anhängen eingeschaltet, stehen sie zusätzlich gleich
-als Karte in «Eingegangen».
+als Karte in «Eingegangen». Ein Alarm, der vor mehr als 24 Stunden ausgelöst wurde, wird nicht
+automatisch angehängt (Divera lässt Alarme oft tagelang offen): Er bleibt im Alarmeingang und
+lässt sich dort von Hand anhängen.
 
 - **Öffnen:** das Eingangs-Symbol oben neben der Glocke. Die Zahl darauf zählt die **neuen**
   Alarme der letzten 24 Stunden. Ein zweiter Klick darauf, `Esc` oder ✕ schliesst ihn. Auch im

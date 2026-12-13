@@ -775,3 +775,92 @@ async def test_an_alarm_attached_while_the_archive_waits_sends_the_dialog_back(
 
     assert refused.value.code == "event_archive_check_changed"
     assert await db_session.scalar(select(Event.archived_at).where(Event.id == test_event.id)) is None
+
+
+async def _card_on(db: AsyncSession, event: Event, user: User, **fields: object) -> Incident:
+    defaults: dict[str, object] = {"title": "Keller", "type": "elementarereignis", "priority": "medium"}
+    card = Incident(**(defaults | fields), status="active", event_id=event.id, created_by=user.id)
+    db.add(card)
+    await db.commit()
+    return card
+
+
+@pytest.mark.asyncio
+async def test_archived_event_takes_no_check_in(editor_client: AsyncClient, archived_event: Event, test_personnel):
+    """q30: nobody arrives at an archived Ereignis – the roll call was closed with it."""
+    refused = await editor_client.post(
+        f"/api/personnel/check-in/{test_personnel.id}/in", params={"event_id": str(archived_event.id)}
+    )
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text
+
+
+@pytest.mark.asyncio
+async def test_archived_event_takes_no_pendenz_but_a_plain_line(editor_client: AsyncClient, archived_event: Event):
+    """q30: a Pendenz is open work and would never ring; a plain Nachtrag stays allowed."""
+    url = f"/api/events/{archived_event.id}/journal"
+    due = datetime.now(UTC).isoformat()
+
+    pendenz = await editor_client.post(url, json={"client_id": "p-1", "text": "Schlüssel zurück", "due_at": due})
+    line = await editor_client.post(url, json={"client_id": "l-1", "text": "Nachtrag: Hauswart informiert"})
+
+    assert (pendenz.status_code, pendenz.json()["code"]) == (409, "event_archived_no_new"), pendenz.text
+    assert line.status_code == 201, line.text
+
+
+@pytest.mark.asyncio
+async def test_a_pendenz_retried_after_the_archive_gets_its_row(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """Sol review: the answer was lost, the Ereignis archived, the retry comes – it lands once."""
+    url = f"/api/events/{test_event.id}/journal"
+    body = {"client_id": "p-lost", "text": "Schlüssel zurück", "due_at": datetime.now(UTC).isoformat()}
+    first = await editor_client.post(url, json=body)
+    assert first.status_code == 201, first.text
+    test_event.archived_at = datetime.now(UTC)
+    await db_session.commit()
+
+    retry = await editor_client.post(url, json=body)
+
+    assert (retry.status_code, retry.json()["id"]) == (201, first.json()["id"]), retry.text
+
+
+@pytest.mark.asyncio
+async def test_archived_event_takes_no_new_abholung(
+    editor_client: AsyncClient, db_session: AsyncSession, archived_event: Event, test_editor: User
+):
+    """q30: a crew left waiting for a lift on a closed Ereignis would wait forever."""
+    card = await _card_on(db_session, archived_event, test_editor)
+
+    refused = await editor_client.post(f"/api/incidents/{card.id}/field-report", json={"pickup_needed": True})
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text
+
+
+@pytest.mark.asyncio
+async def test_archived_event_restores_no_deleted_card(
+    editor_client: AsyncClient, db_session: AsyncSession, archived_event: Event, test_editor: User
+):
+    """q30: «Rückgängig» on a delete would put an open card on a closed Ereignis."""
+    card = await _card_on(db_session, archived_event, test_editor, deleted_at=datetime.now(UTC))
+
+    refused = await editor_client.post(f"/api/incidents/{card.id}/restore")
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text
+
+
+@pytest.mark.asyncio
+async def test_archived_event_unmerges_no_card(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_editor: User
+):
+    """q30: «Trennen» after the archive would bring the merged report back as an open card."""
+    target = await _card_on(db_session, test_event, test_editor)
+    report = await _card_on(db_session, test_event, test_editor, title="Wasser im Keller")
+    merged = await editor_client.post(f"/api/incidents/{report.id}/merge", json={"target_id": str(target.id)})
+    assert merged.status_code == 200, merged.text
+    test_event.archived_at = datetime.now(UTC)
+    await db_session.commit()
+
+    refused = await editor_client.post(f"/api/incidents/{report.id}/unmerge")
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text

@@ -118,6 +118,11 @@ will keep holding.
 
 ### Changed
 
+- **An alarm older than 24 hours is no longer auto-attached.** Divera keeps alarms open for
+  days, and the poll put last week's alarm on tonight's Ereignis. Measured from the sender's own
+  alarm time (`started_at`, Divera's `ts_create`); the alarm stays in the Alarmeingang for a
+  manual attach. An alarm without a time attaches as before.
+
 - **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
   open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
   setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks
@@ -219,6 +224,15 @@ will keep holding.
 
 ### Fixed
 
+- **A card handed over to KP Front stays handed over when it is merged into another card.**
+  The surviving card keeps the mark («an KP Front hh:mm»), so «An KP Front übergeben» on it
+  sends nothing a second time. «Trennen» takes the mark back off the surviving card, unless
+  another handed-over card is still merged into it.
+- **A Divera alarm and a /feld «Zusammenführen» at the same place no longer block each other.**
+  The attach flags the open card as «mögliches Duplikat» while the Meldung from the field is
+  being merged into that card. Each waited for the other, and the database aborted one of the
+  two writes. Now both go through.
+
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
     earliest of merged alarms) instead of when the card was made; the confirm calls the row
@@ -241,6 +255,9 @@ will keep holding.
     «Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.» (409 `event_archived_no_new`).
     The same holds for a Meldung from `/feld`, the public alarm link and the Übungs-Generator.
     Corrections to what is there stay allowed.
+  - The same 409 for a check-in, a Pendenz, a new Abholung, a restored and an unmerged card.
+    They wait for an archive under way like a new card, so one sent in the same moment no longer
+    slips past its check. A plain Verlauf line, a check-out and clearing an Abholung stay allowed.
   - The archive dialog sends the check it showed (Restliste `revision`, new). Changed since – a
     new card, a late check-in, an open Pendenz – nothing is archived: the dialog shows the new
     check, «Seit der Prüfung geändert – bitte erneut prüfen.» (409 `event_archive_check_changed`).
