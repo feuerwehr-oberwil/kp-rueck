@@ -243,9 +243,9 @@ async def test_the_autopilot_checks_mitspieler_again_but_jetzt_still_runs(
         reads += 1
         return set() if reads == 1 else await real(db, event_id)
 
-    monkeypatch.setattr(training_regie, "_mitspieler_ids", claim_joins_after_the_state)
-    assert await autopilot_tick(db_session) == 1
-    monkeypatch.undo()
+    with monkeypatch.context() as patch:
+        patch.setattr(training_regie, "_mitspieler_ids", claim_joins_after_the_state)
+        assert await autopilot_tick(db_session) == 1
 
     state = (await editor_client.get(base)).json()
     assert _incident(state, stop)["steps"][0]["key"] == "field_complete"
