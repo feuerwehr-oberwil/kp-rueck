@@ -18,7 +18,8 @@ at the target with speed 0. Positions are a pure function of elapsed time, so th
 
 Park (the Übung's «Fahrzeug fällt aus»): ``park()`` turns a drive into a standstill where the
 vehicle is, with no lifetime: it stays there, masking the real tracker, until it is stopped
-(the Regie's «Stopp», the Übung's end, a real alarm or a restart).
+(the Regie's «Stopp», the Übung's end, a real alarm or a restart). Its fix keeps the time of
+the breakdown, so it reads as stale and never confirms an arrival.
 
 Pause (the Regie's ⏸, `services/training_regie.py`): ``pause()`` freezes the registry's
 clock, so every drive stands where it is with speed 0; ``resume()`` shifts each drive's
@@ -314,7 +315,9 @@ class GpsSimulation:
                     longitude=lng,
                     speed=0.0 if self.paused_at else speed,
                     course=_bearing_deg(drive.start_lat, drive.start_lng, drive.target_lat, drive.target_lng),
-                    last_update=datetime.now(UTC),
+                    # A broken-down vehicle sends no new fixes: its fix ages, so the GPS
+                    # automation never confirms an arrival or return from it.
+                    last_update=drive.started_at if drive.parked else datetime.now(UTC),
                     address=None,
                 )
             )

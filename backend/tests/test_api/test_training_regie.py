@@ -259,8 +259,10 @@ async def test_without_gps_the_arrival_leaves_the_move_to_the_kp(
 async def test_a_reinforcement_drives_out_on_its_own_clock(
     editor_client: AsyncClient, db_session: AsyncSession, training_event: Event, monkeypatch: pytest.MonkeyPatch
 ):
-    """The TLF is on scene and the card Im Einsatz; the Pio assigned as reinforcement gets its own
-    «Fahrt zu Einsatz», due its dwell after its assignment – and only the Pio drives."""
+    """The TLF is on scene, the card Im Einsatz and «beendet»; the Pio assigned as reinforcement gets
+    its own «Fahrt zu Einsatz», due its dwell after its assignment – only the Pio drives, and the
+    Rückfahrt waits until it arrived instead of turning it round on the way."""
+    from app.services.settings import update_setting
     from app.services.traccar_poller import traccar_poller
     from app.services.vehicle_facts import record_vehicle_fact
     from app.traccar import traccar_client
@@ -278,6 +280,9 @@ async def test_a_reinforcement_drives_out_on_its_own_clock(
     incident = await _reko_incident(db_session, training_event, "Rebgasse")
     incident.status = "active"
     incident.location_lat, incident.location_lng = 47.5, 7.55
+    incident.field_complete_reported_at = datetime.now(UTC) - timedelta(minutes=10)
+    await update_setting(db_session, "firestation_latitude", "47.5164", None)
+    await update_setting(db_session, "firestation_longitude", "7.5618", None)
     db_session.add_all([tlf, pio])
     await db_session.flush()
     on_scene = IncidentAssignment(
@@ -299,10 +304,8 @@ async def test_a_reinforcement_drives_out_on_its_own_clock(
     )
     await db_session.commit()
     base = f"/api/training/events/{training_event.id}/regie"
-    assert [s["key"] for s in _incident((await editor_client.get(base)).json(), incident)["steps"]] == [
-        "field_complete",
-        "drive_to_magazin",
-    ]
+    [home] = _incident((await editor_client.get(base)).json(), incident)["steps"]
+    assert home["key"] == "drive_to_magazin" and home["due_at"] is not None
 
     assigned = datetime.now(UTC)
     db_session.add(
@@ -323,7 +326,8 @@ async def test_a_reinforcement_drives_out_on_its_own_clock(
     response = await editor_client.post(f"{base}/step/{incident.id}", json={"key": "drive_to_incident"})
     assert response.status_code == 200
     assert [d.vehicle_name for d in gps_simulation.list_drives()] == ["Pio 1"]
-    assert _incident(response.json(), incident)["steps"][0]["key"] == "field_complete"
+    [home] = _incident(response.json(), incident)["steps"]
+    assert home["key"] == "drive_to_magazin" and home["due_at"] is None
 
 
 async def test_a_second_vehicle_is_due_while_the_first_still_rolls(

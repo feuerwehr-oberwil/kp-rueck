@@ -203,6 +203,7 @@ def _facts(incident: Incident, broken_down: Set[UUID], on_site: Set[UUID]) -> In
         has_coordinates=incident.location_lat is not None and incident.location_lng is not None,
         vehicle_ids=tuple(v.vehicle_id for v in working),
         outbound_since=min(outbound, default=None),
+        vehicles_reached=bool(working) and all(v.assignment_id in on_site for v in working),
         vehicle_down=len(working) < len(incident.assigned_vehicles),
     )
 
@@ -214,6 +215,11 @@ def leg_drives(facts: IncidentFacts, target: DriveTarget) -> list[SimulatedDrive
         for d in gps_simulation.list_drives()
         if d.kind == target and d.vehicle_id in facts.vehicle_ids and d.incident_id in (facts.incident_id, None)
     ]
+
+
+def _driving_out(facts: IncidentFacts, clock: datetime) -> bool:
+    """A vehicle of this incident is still on its way to the scene."""
+    return any(not d.arrived(clock) for d in leg_drives(facts, "incident"))
 
 
 async def _mitspieler_ids(db: AsyncSession, event_id: UUID) -> set[UUID]:
@@ -252,7 +258,8 @@ def _step(
 
     «Fahrt zu Einsatz» is due only while a vehicle still has to drive out; once all drove, it
     is under way (or waits on the operator's prompt). «Rückfahrt Magazin» is not due again
-    once its drives exist, and never without Magazin coordinates. A withheld Rapport is
+    once its drives exist, never while a vehicle still drives out (it would turn around on
+    the way), and never without Magazin coordinates. A withheld Rapport is
     never due: the Autopilot leaves it for the trainee's Restliste.
     """
     target = _DRIVE_STEPS.get(planned.key)
@@ -261,7 +268,7 @@ def _step(
     rolling = [d for d in drives if not d.arrived(clock)]
     if planned.key == "drive_to_incident" and facts.outbound_since is None:
         scheduled = False
-    if planned.key == "drive_to_magazin" and (drives or not magazin):
+    if planned.key == "drive_to_magazin" and (drives or not magazin or _driving_out(facts, clock)):
         scheduled = False
     withheld = planned.key == "rapport" and rapport_withheld(facts.incident_id)
     return RegieStep(

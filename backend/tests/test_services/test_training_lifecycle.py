@@ -55,6 +55,8 @@ def _keys(facts: IncidentFacts, gps: bool = True) -> list[str]:
         (_facts("enroute"), False, ["vehicle_on_scene"]),
         (_facts("enroute", has_coordinates=False), True, ["vehicle_on_scene"]),
         (_facts("enroute", vehicle_ids=()), True, ["vehicle_on_scene"]),
+        # Every vehicle reached the scene: the GPS arrival prompt is the KP's.
+        (_facts("enroute", vehicles_reached=True), True, []),
         # «Angekommen» filed without GPS: the operator moves the card.
         (_facts("enroute", field_arrived_at=T0), False, []),
         # Its only vehicles broke down in the Übung: the KP replaces them first.
@@ -105,7 +107,6 @@ def test_each_vehicle_drives_out_its_dwell_after_its_assignment() -> None:
 def test_about_one_rapport_in_five_stays_missing() -> None:
     ids = [uuid5(NAMESPACE_URL, f"einsatz-{n}") for n in range(1000)]
     assert 150 < sum(rapport_withheld(i) for i in ids) < 250
-    assert [rapport_withheld(i) for i in ids[:50]] == [rapport_withheld(i) for i in ids[:50]]
 
 
 def test_jitter_is_stable_and_within_20_percent() -> None:

@@ -29,14 +29,15 @@ function IncidentLine({ op, regie }: { op: Operation; regie: ApiRegieIncident })
         <span>
           {'· '}
           {stepLabel(step.key)}
-          {step.rolling ? (
-            <>
-              {' '}
-              <DriveProgress step={step} />
-            </>
-          ) : (
-            step.due_at &&
+          {step.due_at ? (
             ` ${countdownText(Date.parse(step.due_at), clock, (key, values) => (key === 'in' ? t('in', values) : t('due')))}`
+          ) : (
+            step.rolling && (
+              <>
+                {' '}
+                <DriveProgress step={step} />
+              </>
+            )
           )}
         </span>
       )}

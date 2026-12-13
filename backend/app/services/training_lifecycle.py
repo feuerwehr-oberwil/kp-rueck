@@ -66,6 +66,8 @@ class IncidentFacts:
     #: When the first vehicle still to drive out was assigned: one that has neither driven to
     #: (or home from) this incident nor reached it. None when every vehicle did.
     outbound_since: datetime | None = None
+    #: Every vehicle in `vehicle_ids` reached the Schadenplatz (the GPS on-site fact).
+    vehicles_reached: bool = False
     #: A vehicle on this card broke down in the Übung (it is not in `vehicle_ids`).
     vehicle_down: bool = False
 
@@ -91,7 +93,8 @@ def plan_steps(facts: IncidentFacts, *, gps: bool) -> list[PlannedStep]:
             return [PlannedStep("reko_report", DWELL["reko_report"])]
         case "enroute":
             if gps and facts.has_coordinates and has_vehicles:
-                return [PlannedStep("drive_to_incident", DWELL["drive_start"])]
+                # Once every vehicle reached the scene, the GPS arrival prompt is the KP's.
+                return [] if facts.vehicles_reached else [PlannedStep("drive_to_incident", DWELL["drive_start"])]
             if facts.field_arrived_at is not None:
                 # Arrived without GPS: moving the card to Im Einsatz is the operator's move.
                 return []
