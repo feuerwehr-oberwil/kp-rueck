@@ -223,6 +223,14 @@ will keep holding.
 - **Reopening an Einsatz leaves what moved on to an Auftrag.** «Wieder öffnen» puts back only
   the resources that are not Jetzt anywhere else – an Auftrag counted too. A vehicle that went
   to an Auftrag after the close used to come back onto the reopened card as well: on two at once.
+- **The board loads once when it opens.** The page's own refresh joins the provider's first load
+  instead of queueing a second one behind it; later opens refresh as before. The socket's first
+  room join checks the sync version instead of loading; a rejoin after an outage reloads in full
+  as before. The version now also sees who is linked to Divera and the Feld requests on the
+  cards. A request to a collection route (`/api/personnel/`) no longer goes 308 → 307 through
+  the proxy: Next keeps the trailing slash; a page address with one (`/map/`) still gets a 308
+  to the one without. One board open on the local stack: 88 API responses → 46 (29 redirects →
+  0, the board snapshot 2 → 1).
 - **«An KP Front übergeben» makes no second Einsatz for an alarm KP Front already has.** A Divera
   alarm reaches both apps; the hand-over now names it (`upstream_source` + `upstream_id`, both or
   neither, in `docs/alarm-intake-conformance.json`), and KP Front answers with its Einsatz. A card
