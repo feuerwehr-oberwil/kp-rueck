@@ -213,6 +213,10 @@ will keep holding.
 
 ### Fixed
 
+- **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
+  copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
+  whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips
+  those the board already shows.
 - **The board loads once when it opens.** The page's own refresh joins the provider's first load
   instead of queueing a second one behind it; later opens refresh as before. The socket's first
   room join checks the sync version instead of loading; a rejoin after an outage reloads in full
