@@ -68,6 +68,9 @@ class TransferAssignmentsRequest(BaseModel):
 
     target_incident_id: UUID
     assignment_ids: list[UUID] | None = None
+    #: The board's «Jetzt verschieben»: refused (409 ``resource_busy``) when another Einsatz or
+    #: Auftrag also holds a moved resource. Off for a transfer and its undo.
+    exclusive: bool = False
 
 
 class TransferAssignmentsResponse(BaseModel):
