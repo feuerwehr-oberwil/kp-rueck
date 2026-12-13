@@ -189,7 +189,7 @@ FUNKRUFNAME = TextSetting("funkrufname", "Omega")  # radio callsign for Funkdurc
 # the board's filter lists only the Abschnitte Einsätze carry. Empty = none predefined.
 ABSCHNITTE = TextSetting("abschnitte")
 # Kommandant's name, pre-printed next to the «Kommandant» signature line on the
-# Einsatzrapport (same idea as KP-Front's setting). Empty = just the label.
+# Einsatztagebuch (same idea as KP-Front's setting). Empty = just the label.
 KOMMANDANT_NAME = TextSetting("kommandant_name")
 
 # Station identity + map preferences, read all over the frontend.
