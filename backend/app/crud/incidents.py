@@ -777,7 +777,7 @@ async def _apply_completion_release(
     await feld_crud.close_messages_on_completion(db, incident, user=current_user, request=request)
 
 
-async def _kept_elsewhere(db: AsyncSession, left: list[LeftElsewhere]) -> list[schemas.KeptElsewhere]:
+async def _kept_elsewhere(db: AsyncSession, left: list["LeftElsewhere"]) -> list[schemas.KeptElsewhere]:
     """What the restores skipped, named, once per resource: a crew member released from both the
     card and its Auftrag is skipped by both restores but stayed in one place."""
     from ..services.incident_history import resource_names  # lazy: that module imports crud
