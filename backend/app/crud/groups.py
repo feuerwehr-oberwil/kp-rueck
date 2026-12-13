@@ -119,7 +119,9 @@ async def create_group(
     current_user: User,
     request: Request,
 ) -> IncidentGroup:
-    """Create a new Auftrag, appended to the end of the event's route list."""
+    """Create a new Auftrag, appended to the end of the event's route list. Not on an archived
+    Ereignis (`events.ensure_event_open`)."""
+    await events_crud.ensure_event_open(db, group.event_id)
     max_pos = await db.scalar(
         select(func.max(IncidentGroup.position)).where(
             IncidentGroup.event_id == group.event_id,

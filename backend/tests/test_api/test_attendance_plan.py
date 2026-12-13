@@ -14,7 +14,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Event, EventAttendance, Personnel
+from app.models import Event, EventAttendance, Personnel, User
 from app.services import notification_service
 from app.services.tokens import generate_link_token
 from tests.conftest import feld_device_token
@@ -108,6 +108,39 @@ async def test_a_first_arrival_keeps_the_plan_a_return_after_leaving_drops_it(
     await editor_client.post(f"{base}/in?{door}")
     row = await _row(db_session, plan_event, person)
     assert row is not None and row.checked_in and row.planned_until is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_return_keeps_the_first_stint_and_clears_the_departure(
+    editor_client: AsyncClient, db_session: AsyncSession, plan_event: Event, person: Personnel, test_user: User
+):
+    """Astra hunt 2026-12-12, kp-rueck-7: 01–03, a rest, back at 04 – the first stint stays for
+    the hours, and the row reads «here since 04» without the old departure."""
+    first_in = datetime(2026, 12, 12, 1, 0, tzinfo=UTC)
+    first_out = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
+    db_session.add(
+        EventAttendance(
+            event_id=plan_event.id,
+            personnel_id=person.id,
+            checked_in=False,
+            checked_in_at=first_in,
+            checked_out_at=first_out,
+            # Who sent them home: cleared with the departure (Sol review).
+            checked_out_by_user_id=test_user.id,
+        )
+    )
+    await db_session.commit()
+
+    await editor_client.post(f"/api/personnel/check-in/{person.id}/in?event_id={plan_event.id}")
+    row = await _row(db_session, plan_event, person)
+    assert row is not None and row.checked_in
+    assert row.checked_out_at is None and row.checked_out_by_user_id is None
+    assert row.earlier_stints == [[first_in.isoformat(), first_out.isoformat()]]
+    assert row.stints()[0] == (first_in, first_out)
+    assert row.stints()[1][0] == row.checked_in_at
+    # A row built in memory has no stored list yet (the default applies on INSERT).
+    assert EventAttendance(checked_in_at=first_in).stints() == [(first_in, None)]
 
 
 @pytest.mark.asyncio

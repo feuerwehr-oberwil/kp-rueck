@@ -15,13 +15,13 @@ import { useViewerSituation } from "@/lib/hooks/use-viewer-situation"
 import { useIncidentTimeMode } from "@/lib/hooks/use-incident-time-mode"
 import { auftragByResource } from "@/lib/auftrag-by-resource"
 import { formatDurationHours } from "@/lib/duration"
-import { filterIncidents } from "@/lib/incident-search"
+import { filterIncidents, routeSearchIndex } from "@/lib/incident-search"
 import { getIncidentLocationLabel, getIncidentTypeLabel } from "@/lib/incident-types"
 import { columns, statusBadgeClass, WALL_TEXT_WRAP } from "@/lib/kanban-utils"
 import { RESOURCE_STATE_DOT_CLASSES, vehicleResourceState } from "@/lib/resource-status"
 import { standbyLists } from "@/lib/standby"
 import { type SituationData } from "@/lib/viewer-data"
-import { type IncidentGroup } from "@/lib/types/groups"
+import { type GroupResources, type IncidentGroup } from "@/lib/types/groups"
 import { cn } from "@/lib/utils"
 import { IncidentDetailModal } from "@/components/display/incident-detail-modal"
 import { WallPriorityGlyph } from "@/components/display/wall-priority-glyph"
@@ -54,8 +54,8 @@ export default function DisplayStandbyPage() {
 /** Logged in: the view-model straight from the live contexts. */
 function SessionStandby() {
   const data = useStatusData()
-  const { groups } = useGroups()
-  return <StandbyBoard {...data} groups={groups} />
+  const { groups, getGroupResources } = useGroups()
+  return <StandbyBoard {...data} groups={groups} resourcesOf={getGroupResources} />
 }
 
 /** Share link: the view-model polled from the token payload. */
@@ -70,9 +70,12 @@ function StandbyBoard({
   personnel,
   materials,
   groups,
+  resourcesOf,
   viewerToken,
 }: SituationData & {
   groups: IncidentGroup[]
+  /** Logged in: names a route's resources, so a stop is found by them too. */
+  resourcesOf?: (groupId: string) => GroupResources
   /** Share link only: the token the Reko photos in the detail dialog load with. */
   viewerToken?: string
 }) {
@@ -84,8 +87,8 @@ function StandbyBoard({
   const groupById = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups])
   // The top bar's search, the same predicate the board filters with.
   const operations = useMemo(
-    () => filterIncidents(allOperations, query, materials, new Map(groups.map((group) => [group.id, group.name]))),
-    [allOperations, query, materials, groups],
+    () => filterIncidents(allOperations, query, materials, routeSearchIndex(groups, resourcesOf)),
+    [allOperations, query, materials, groups, resourcesOf],
   )
   const lists = useMemo(() => standbyLists(operations, mode), [operations, mode])
 

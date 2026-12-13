@@ -30,7 +30,7 @@ import type { AssignableVehicle } from "@/components/kanban/vehicle-assignment-l
  * fixes. Occupied items inside an expanded module keep the amber note.
  *
  * `ResourceAssignmentDialog` calls it once per render with the filtered lists of
- * `useAssignmentFilters`; the lists draw the blocks, the 1–9 keys count `ordered`.
+ * `useAssignmentFilters`; the lists draw the blocks (the 1–9 keys count the tiles as drawn).
  * `allBusyText` is the line for a list with no free entry, else null.
  */
 export function useAssignmentSections({
@@ -75,7 +75,7 @@ export function useAssignmentSections({
       const onThisTarget = assignedPersonnelIds.includes(person.id)
       ;(!onThisTarget && isPersonOccupied(person) ? busy : free).push(person)
     }
-    return { free, busy, ordered: [...free, ...busy] }
+    return { free, busy }
   })()
 
   const vehicleSections = (() => {
@@ -87,7 +87,7 @@ export function useAssignmentSections({
       const spokenFor = !!vehicleElsewhereLabel(vehicle) || (!!vehicle.outOfService && !isVehicleAssigned(vehicle.id))
       ;(spokenFor ? busy : free).push(vehicle)
     }
-    return { free, busy, ordered: [...free, ...busy] }
+    return { free, busy }
   })()
 
   const ungroupedMaterialSections = (() => {

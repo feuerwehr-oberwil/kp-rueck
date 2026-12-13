@@ -370,6 +370,6 @@ def training_escalation(title: str, text: str) -> Built:
 
 def training_vehicle_down(vehicle: str, title: str) -> Built:
     return (
-        f"Fahrzeug {vehicle} ausgefallen: {title} – Ersatz disponieren",
+        f"Übung · {vehicle} fällt aus: {title} – Ersatz disponieren",
         {"variant": "vehicle_down", "vehicle": vehicle, "title": title},
     )

@@ -9,7 +9,7 @@ import { TokenBoard } from "./token-board"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { useMaterials } from "@/lib/contexts/materials-context"
 import { useDisplaySearch } from "@/lib/contexts/display-search-context"
-import { filterIncidents } from "@/lib/incident-search"
+import { filterIncidents, routeSearchIndex } from "@/lib/incident-search"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useEvent } from "@/lib/contexts/event-context"
@@ -79,7 +79,7 @@ function BoardDisplay() {
   // The top bar's search, same predicate the command-post board filters with —
   // an address, a name, a Fahrzeug or a Material, across every column at once.
   const { query } = useDisplaySearch()
-  const { groups } = useGroups()
+  const { groups, getGroupResources } = useGroups()
   // The wall always shows the WHOLE card, and deliberately does not follow the
   // operator's «Ansicht».
   //
@@ -93,15 +93,11 @@ function BoardDisplay() {
   // One roster call for the whole board rather than one per card, exactly as
   // app/page.tsx threads it down.
   const vehicleDrivers = useVehicleDrivers()
-  // groupId → Auftrag name: an incident is a stop on a route, and the route's
-  // name lives on the group, not on the operation.
-  const groupNames = useMemo(
-    () => new Map(groups.map((group) => [group.id, group.name])),
-    [groups],
-  )
+  // An incident is a stop on a route, and the route's name and resources live on the group.
+  const routeIndex = useMemo(() => routeSearchIndex(groups, getGroupResources), [groups, getGroupResources])
   const operations = useMemo(
-    () => filterIncidents(allOperations, query, materials, groupNames),
-    [allOperations, query, materials, groupNames],
+    () => filterIncidents(allOperations, query, materials, routeIndex),
+    [allOperations, query, materials, routeIndex],
   )
   // Same conflict marking the board carries: a name on two incidents at once.
   const doubleBookedPersons = useDoubleBookedPersons(allOperations)

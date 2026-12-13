@@ -489,6 +489,23 @@ async def test_attach_emergency_different_event_allowed(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_bulk_attach_to_an_archived_event_is_refused_with_its_reason(
+    editor_client: AsyncClient, test_emergency: DiveraEmergency, db_session: AsyncSession
+):
+    """One 409 with the reason, not one generic line per alarm (Sol review)."""
+    archived_event = Event(id=uuid4(), name="Archiviert", training_flag=False, archived_at=datetime.now(UTC))
+    db_session.add(archived_event)
+    await db_session.commit()
+    response = await editor_client.post(
+        "/api/divera/emergencies/bulk-attach",
+        json={"event_id": str(archived_event.id), "emergency_ids": [str(test_emergency.id)]},
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "event_archived_no_new"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_bulk_attach_requires_auth(client: AsyncClient, test_emergency: DiveraEmergency, test_event: Event):
     """Test that bulk attach requires authentication."""
     response = await client.post(

@@ -15,7 +15,7 @@ import { WallFoldedColumn } from '@/components/display/wall-folded-column'
 import { WallScrollBody } from '@/components/display/wall-more-below'
 import { useDisplaySearch } from '@/lib/contexts/display-search-context'
 import { CARD_VIEW_PRESETS } from '@/lib/card-view'
-import { filterIncidents } from '@/lib/incident-search'
+import { filterIncidents, routeSearchIndex } from '@/lib/incident-search'
 import { type Operation } from '@/lib/contexts/operations-context'
 import { type Material } from '@/lib/contexts/materials-context'
 import type { IncidentGroup } from '@/lib/types/groups'
@@ -126,17 +126,15 @@ export function TokenBoard({ token }: { token: string }) {
   )
   const { query } = useDisplaySearch()
 
-  const groupNames = useMemo(
-    () => new Map(detailGroups.map((group) => [group.id, group.name])),
-    [detailGroups],
-  )
+  // A share link names no route resources: its stops are found by the route's name.
+  const routeIndex = useMemo(() => routeSearchIndex(detailGroups), [detailGroups])
 
   const matchingIds = useMemo(() => {
     if (!query.trim()) return null
     return new Set(
-      filterIncidents(situation.operations, query, situation.materials, groupNames).map((op) => op.id),
+      filterIncidents(situation.operations, query, situation.materials, routeIndex).map((op) => op.id),
     )
-  }, [query, situation, groupNames])
+  }, [query, situation, routeIndex])
 
   // The board's own view-model, column by column — the payload order, which is
   // the order the command post persisted (`Incident.position`), untouched.

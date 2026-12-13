@@ -6,16 +6,21 @@ import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
 
+/** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
+type ArchiveOptions = Parameters<typeof apiClient.archiveEvent>[1]
+
 interface EventContextType {
   selectedEvent: Event | null
   setSelectedEvent: (event: Event | null) => void
   events: Event[]
+  /** How many Ereignisse the server has: more than `events.length` when the list is capped. */
+  eventsTotal: number
   isLoading: boolean
   isEventLoaded: boolean // Track if localStorage event has been loaded
   error: string | null
   refreshEvents: () => Promise<void>
   createEvent: (name: string, trainingFlag: boolean, autoAttachDivera?: boolean) => Promise<Event>
-  archiveEvent: (eventId: string, options?: { checkoutAttendees?: boolean }) => Promise<void>
+  archiveEvent: (eventId: string, options?: ArchiveOptions) => Promise<void>
   unarchiveEvent: (eventId: string) => Promise<void>
   deleteEvent: (eventId: string) => Promise<void>
 }
@@ -42,6 +47,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading: authLoading } = useAuth()
   const [selectedEvent, setSelectedEventState] = useState<Event | null>(null)
   const [events, setEvents] = useState<Event[]>([])
+  const [eventsTotal, setEventsTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [isEventLoaded, setIsEventLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -116,6 +122,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     try {
       const response = await apiClient.getEvents(true) // Include archived
       setEvents(response.events.map(apiEventToEvent))
+      setEventsTotal(response.total)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events')
     } finally {
@@ -130,7 +137,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     return event
   }, [refreshEvents])
 
-  const archiveEvent = useCallback(async (eventId: string, options?: { checkoutAttendees?: boolean }) => {
+  const archiveEvent = useCallback(async (eventId: string, options?: ArchiveOptions) => {
     await apiClient.archiveEvent(eventId, options)
     if (selectedEvent?.id === eventId) {
       setSelectedEvent(null)
@@ -167,6 +174,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         selectedEvent,
         setSelectedEvent,
         events,
+        eventsTotal,
         isLoading,
         isEventLoaded,
         error,

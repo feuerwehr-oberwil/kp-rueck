@@ -118,6 +118,16 @@ will keep holding.
 
 ### Changed
 
+- **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
+  open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
+  setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks
+  «Welche Übung?»: the open Übungen to switch to, «Neue Übung starten» (desk only; the new Übung
+  opens the Übungs-Steuerung) and the way back to the board – instead of a red dead end.
+
+- **Next.js 16** (from 15.5; security releases for 15 end on 31.01.2027). The frontend still
+  builds and runs its dev server with webpack (`next build --webpack`, `next dev --webpack`):
+  Turbopack, the 16 default, ignores the `?raw` rule that inlines the boot screen's snail, and
+  every server render threw. No operator action.
 - **The board's questions take the next step instead of asking.** Moving a card into «Reko»
   without a Reko person opens the Reko picker (the Reko people, then everybody else checked in);
   into «Reko abgeschlossen» without a report opens the Reko form. «Ressourcen fehlen» lists the
@@ -214,6 +224,54 @@ will keep holding.
   oldest one a webhook missed never reached the pool. The cap now counts only the alarms a poll
   takes in. `DIVERA_POLL_MAX_ALARMS` keeps its name and default.
 
+- **Archiving an Ereignis decides on what is there now.**
+  - An archived Ereignis takes no new Einsatz or Auftrag: a desk that still shows the board gets
+    «Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.» (409 `event_archived_no_new`).
+    The same holds for a Meldung from `/feld`, the public alarm link and the Übungs-Generator.
+    Corrections to what is there stay allowed.
+  - The archive dialog sends the check it showed (Restliste `revision`, new). Changed since – a
+    new card, a late check-in, an open Pendenz – nothing is archived: the dialog shows the new
+    check, «Seit der Prüfung geändert – bitte erneut prüfen.» (409 `event_archive_check_changed`).
+  - The dialog names open Rapporte of closed cards, «2 Rapporte offen · 1 Entwurf», with
+    «Rapporte prüfen» to the board's Rapporte. Like open Einsätze, they put the focus on
+    «Abbrechen»: Enter does not archive.
+
+- **The vehicle picker says a tap is the assignment.** Vehicles apply on the tap, crew and
+  material on «Fertig» – the vehicle dialog now reads «… zugewiesen · Antippen gilt sofort» and
+  closes with «Schliessen» instead of a «Fertig» that commits nothing. The keys 1–9 press the
+  Nth tile of the list: with «Zu Fuss» first, «2» is the first vehicle (it was the second), and a
+  closed module's items no longer count, and a disabled tile counts but does nothing. Progress bars tell a screen reader their value
+  (Astra kp-rueck-18, kp-rueck-24).
+- **Search finds an Einsatz by its number and by its Auftrag's resources; the Ereignis list shows
+  more and says when it shows fewer.** On the board, the phone, the wall screens and a share link, «14» or «#14» finds
+  Einsatz 14 (the whole number – «1» does not find it), and a stop of an Auftrag is found by the
+  route's vehicles, people and devices («TLF»), not only by its name; a share link knows the
+  route's name only. The Ereignis list (and its search) stopped at the 100 most recently active
+  Ereignisse without a word: it shows the 500 most recent now, says «Liste und Suche umfassen die
+  500 zuletzt aktiven von 640 Ereignissen.» when there are more, and `GET /api/events/` reports the
+  real `total`.
+- **Text fields: what the server holds, and no silent loss on reload.** After «Inzwischen
+  geändert», the board shows the other writer's text at once, so «Diese Fassung übernehmen» shows
+  it even when the board could not reload (it used to show the refused text). Closing or reloading
+  the window now also asks while a text is still being saved or waits behind such a save, and
+  when the texts not yet sent are too long to go out as the page closes – such a text used to be
+  lost without a question.
+- **«Jetzt verschieben» moves in one step.** A resource held by one Einsatz moves through the
+  transfer: either it lands on the target or it stays where it was, with the reason
+  («… nicht verschoben»). It used to be released first and said «verschoben» before the assign
+  – a target closed in between left it on no card. Where it still takes two steps (several
+  holders, an Auftrag, a Reko, a closed source), a failed assign now says «… freigegeben, aber
+  nicht zugewiesen». A Fahrer gives up the role only once the move went through, and a move
+  fulfils the target's «Danach» for that resource.
+- **Reopening an Einsatz leaves what moved on to an Auftrag.** «Wieder öffnen» puts back only
+  the resources that are not Jetzt anywhere else – an Auftrag counted too. A vehicle that went
+  to an Auftrag after the close used to come back onto the reopened card as well: on two at once.
+- **A member who leaves and comes back keeps the first stint's hours.** A second check-in to the
+  same Ereignis overwrote the first arrival and kept the old departure, so 01–03 plus 04–05
+  printed 01:00 in the Ereignis report. Each finished stint is kept now; the report lists one row
+  per stint and rounds the Einsatzstunden once per person over all their stints. The returning
+  row no longer carries the old departure. Automatic migration
+  (`event_attendance.earlier_stints`, default empty).
 - **Divera in the Verbindung menu says when the alarm poll is not getting through.** A refused
   access key (Divera answers 200 with `success: false`) counted as a good, empty poll, and one
   good poll ever kept the dot green – also after the loop had stopped. A refusal is a failed poll
@@ -222,6 +280,52 @@ will keep holding.
   one line when the poll starts failing – the HTTP status or error type, never Divera's message –
   and one when it recovers. `GET /api/divera/polling/status` adds `consecutive_failures`,
   `started` and `stale`.
+- **«Fahrzeug fällt aus» in der Übung leaves the real vehicle ready.** The inject marked the
+  shared vehicle row «Nicht einsatzbereit», and nothing cleared it: the real TLF stayed out of
+  every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
+  disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
+  one assignment.
+- **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
+  copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
+  whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips
+  those the board already shows.
+- **The board loads once when it opens.** The page's own refresh joins the provider's first load
+  instead of queueing a second one behind it; later opens refresh as before. The socket's first
+  room join checks the sync version instead of loading; a rejoin after an outage reloads in full
+  as before. The version now also sees who is linked to Divera and the Feld requests on the
+  cards. A request to a collection route (`/api/personnel/`) no longer goes 308 → 307 through
+  the proxy: Next keeps the trailing slash; a page address with one (`/map/`) still gets a 308
+  to the one without. One board open on the local stack: 88 API responses → 46 (29 redirects →
+  0, the board snapshot 2 → 1).
+- **«An KP Front übergeben» makes no second Einsatz for an alarm KP Front already has.** A Divera
+  alarm reaches both apps; the hand-over now names it (`upstream_source` + `upstream_id`, both or
+  neither, in `docs/alarm-intake-conformance.json`), and KP Front answers with its Einsatz. A card
+  typed in from a call names the one alarm merged into it. The confirm shows the alarm and says
+  that KP Front may keep its own Einsatz. The intake here accepts the pair and ignores it.
+- **The Ereignis PDF is the «Einsatztagebuch (PDF)»** – button, PDF title and file name
+  (`einsatztagebuch-…pdf`). «Einsatzrapport» is KP Front's signed Rapport of one Einsatz.
+- **Storm night: what one operator sees, the next one sees too.**
+  - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under
+    every filter until somebody sorts it; the pill says «Nord · +1 ohne Abschnitt».
+  - Open Pendenzen: a count on the «Verlauf» button, a block «Offene Pendenzen» on page 1 of the
+    Lageblatt, and a row «2 Pendenzen offen» with «Im Verlauf zeigen» in the archive dialog. New:
+    `GET /api/events/{id}/journal/pendenzen`; the Restliste carries `open_pendenzen` (additive).
+  - The Ereignis list no longer counts deleted and merged Einsätze («17 Einsätze» for a board
+    with 10).
+  - «Ressourcen übertragen» shows each target's Einsatz number and finds it by the number.
+  - The Setup-Checkliste no longer opens by itself over a board that has an Einsatz: on a second
+    device its message rows showed unticked. The footer's «Checkliste n/m» stays.
+- **«Jetzt verschieben» moves in one step.** A resource held by one Einsatz moves through the
+  transfer: either it lands on the target or it stays where it was, with the reason
+  («… nicht verschoben»). It used to be released first and said «verschoben» before the assign
+  – a target closed in between left it on no card. Where it still takes two steps (several
+  holders, an Auftrag, a Reko, a closed source), a failed assign now says «… freigegeben, aber
+  nicht zugewiesen». A Fahrer gives up the role only once the move went through, and a move
+  fulfils the target's «Danach» for that resource.
+- **Reopening an Einsatz leaves what moved on to an Auftrag.** «Wieder öffnen» puts back only
+  the resources that are not Jetzt anywhere else – an Auftrag counted too. A vehicle that went
+  to an Auftrag after the close used to come back onto the reopened card as well: on two at once.
+
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

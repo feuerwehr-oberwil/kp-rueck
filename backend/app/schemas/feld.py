@@ -22,6 +22,7 @@ from ..json_columns import CostSnapshotEntry
 from .field_requests import FieldRequestResponse
 from .fields import OptionalText50
 from .incidents import IncidentFields, IncidentPriority, IncidentType, LocationFields
+from .journal import JournalEntryOut
 
 # 'none'      – no schadenplatz_reports row for this incident yet
 # 'draft'     – a row exists but is_draft is still True
@@ -969,6 +970,12 @@ class EventRestliste(BaseModel):
     # open items the three lists above do not carry.
     open_incidents: list[RestlisteIncident] = []
     attendees_present: int = 0
+    # Also for the archive dialog: Pendenzen nobody has ticked off – an archived Ereignis
+    # never rings for them (Fable hunt 11.12.2026, kp-rueck-2).
+    open_pendenzen: list[JournalEntryOut] = []
+    # A fingerprint of the facts above (not of titles or texts). The archive sends back the one
+    # it was shown; a different one now means «Seit der Prüfung geändert» (kp-rueck-13).
+    revision: str = ""
 
 
 class RapportPhotosResponse(BaseModel):

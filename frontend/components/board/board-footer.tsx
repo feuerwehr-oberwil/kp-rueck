@@ -27,6 +27,7 @@ import { TOOLBAR_ICON, ToolbarOverflow } from "@/components/kanban/toolbar-overf
 import { EventSetupChecklist } from "@/components/event-setup-checklist"
 import type { useEvent } from "@/lib/contexts/event-context"
 import { cn } from "@/lib/utils"
+import { useOpenPendenzenCount } from "@/lib/hooks/use-open-pendenzen"
 
 /** The footer sheets. Only one is open at a time; `'print'` is the one
  *  print/export sheet (thermal slip, A4 status print, per-event export);
@@ -165,6 +166,7 @@ export function BoardFooter({
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
   const tChecklist = useTranslations('checklist.setup')
+  const openPendenzen = useOpenPendenzenCount(selectedEvent?.id ?? null)
   const checklistShown =
     !!selectedEvent && checklistProgress.total > 0 && checklistProgress.completed < checklistProgress.total
   return (
@@ -361,6 +363,8 @@ export function BoardFooter({
                   label={tDash('journal')}
                   shortcut="J"
                   active={journalSheetOpen}
+                  count={openPendenzen > 0 ? openPendenzen : undefined}
+                  title={openPendenzen > 0 ? tDash('journalOpenTitle', { count: openPendenzen }) : undefined}
                   disabled={!selectedEvent}
                   onActivate={() => {
                     if (!selectedEvent) return
