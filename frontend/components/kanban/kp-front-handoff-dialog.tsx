@@ -22,27 +22,25 @@ import { useReader } from '@/lib/query/reader'
 /**
  * Whether the detail offers «An KP Front übergeben», and why it cannot send right now.
  *
- * `shown`: an editor, on a deployment where the hand-over is configured – or the demo, which
- * shows it switched off. `offReason`: the sentence the confirm puts above a disabled «An KP
- * Front senden» – the demo, an Übung, a deployment role that refuses it, or a card KP Front
- * already has. `null` = it sends.
+ * `shown`: an editor, on a deployment where the hand-over is configured, the demo (which shows
+ * it switched off) – and every Übung (mock pick 19 B): the pair rehearses the hand-over by radio
+ * on a training laptop too, where KP Front is not set up. `offReason`: the sentence the confirm
+ * puts above a disabled «An KP Front senden» – an Übung (in the demo too: its words replace «Im
+ * Demo aus»), the demo, a deployment role that refuses it. `null` = it sends. A card KP Front
+ * already has is the dialog's own call: its preview says whether a correction goes.
  */
-export function useKpFrontHandoffOffer(operation: Operation, canEdit: boolean): { shown: boolean; offReason: string | null } {
+export function useKpFrontHandoffOffer(canEdit: boolean): { shown: boolean; offReason: string | null } {
   const t = useTranslations('kanban.kpFront')
-  const locale = useIntlLocale()
-  const capability = useKpFrontHandoff()
-  const { selectedEvent } = useEvent()
-  const state = capability?.state
-  const shown = canEdit && (state === 'ready' || state === 'demo' || state === 'blocked')
-  const offReason = operation.kpFrontHandoffAt
-    ? t('done', { time: formatTime(operation.kpFrontHandoffAt, locale) })
+  const state = useKpFrontHandoff()?.state
+  const training = !!useEvent().selectedEvent?.training_flag
+  const shown = canEdit && (training || state === 'ready' || state === 'demo' || state === 'blocked')
+  const offReason = training
+    ? t('offTraining')
     : state === 'demo'
       ? t('offDemo')
       : state === 'blocked'
         ? t('offBlocked')
-        : selectedEvent?.training_flag
-          ? t('offTraining')
-          : null
+        : null
   return { shown, offReason }
 }
 
@@ -58,7 +56,12 @@ export function useKpFrontHandoffOffer(operation: Operation, canEdit: boolean): 
  * safe). After a refusal the list is read anew before the send is offered again. When KP Front
  * had the Einsatz already (the answer to an earlier send was lost), it keeps THAT version – a
  * toast says so after the confirm closed. So does a card another desk handed over while this
- * confirm was open: nothing went, and the toast says when the earlier send was. Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
+ * confirm was open: nothing went, and the toast says when the earlier send was.
+ *
+ * After the hand-over the same action opens the correction (mock pick 23 A, kp-front #995) when
+ * the address moved since the version KP Front holds: «Korrektur an KP Front senden?» with the old
+ * address and pin next to the new ones; KP Front offers them to the crew. Anything else changed
+ * goes by radio – the confirm says so and sends nothing. Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
  * list still shows and the send is disabled, with the reason in words. While a Meldung edit of
  * this tab is on its way the send waits and the list reads again once it landed; a Meldung that
  * did not reach the server blocks it («Synchronisiert», lib/field-save.ts).
@@ -84,13 +87,22 @@ export function KpFrontHandoffDialog({
   const meldungSaving = meldung.entry?.status === 'pending' || meldung.entry?.status === 'saving'
   // Off while a Meldung save is on its way: switched on again once it landed, the list reads
   // the stored Meldung anew (a stale entry refetches when its query is enabled again).
+  // In an Übung on a system without KP Front: the list shows what would go, and says why not.
+  const notSetUp = useKpFrontHandoff()?.state === 'off'
   const preview = useQuery({
     queryKey: queryKeys.kpFrontPreview.of(reader, operation.id),
     queryFn: () => apiClient.getKpFrontPreview(operation.id),
     enabled: open && !meldungSaving,
   })
   const shown = preview.data
-  const blockedBy = offReason ?? (meldung.failed ? t('meldungUnsaved') : null)
+  // The preview's own word on the hand-over: the board's card can still predate another desk's.
+  const handedAt = shown?.handed_at ? formatTime(shown.handed_at, locale) : null
+  const correction = !!shown?.correction
+  // Handed over, and no address to correct: the rest goes by radio, nothing is sent.
+  const done = handedAt !== null && !correction
+    ? t(shown?.sent === 'changed' ? 'doneChanged' : 'done', { time: handedAt })
+    : null
+  const blockedBy = offReason ?? done ?? (meldung.failed ? t('meldungUnsaved') : null)
 
   const send = async () => {
     if (!shown) return
@@ -105,7 +117,8 @@ export function KpFrontHandoffDialog({
       void queryClient.resetQueries({ predicate: queryKeys.kpFrontPreview.byId(operation.id) })
       throw e
     }
-    if (answer.created === false) toast.warning(t('alreadyThere'))
+    if (answer.corrected) toast.success(t('corrected'))
+    else if (answer.created === false) toast.warning(t('alreadyThere'))
     // Marked before this send (another desk was quicker): this version did not go.
     if (answer.created === null) {
       const at = answer.incident.kp_front_handoff_at
@@ -115,8 +128,18 @@ export function KpFrontHandoffDialog({
     void refreshOperations()
   }
 
+  const pin = (lat: number | null | undefined, lng: number | null | undefined) =>
+    lat != null && lng != null ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : null
   const rows: Array<[label: string, value: string, extra?: string]> = []
-  if (shown) {
+  if (shown && correction && shown.held) {
+    // Old → new: what the crew has, what it is offered. The Meldung for reference.
+    const { alarm, held } = shown
+    rows.push([t('place'), `${held.address ?? '–'} → ${alarm.address ?? '–'}`])
+    const before = pin(held.lat, held.lng)
+    const after = pin(alarm.lat, alarm.lng)
+    if (before || after) rows.push([t('pin'), before === after ? (after ?? '–') : `${before ?? '–'} → ${after ?? '–'}`])
+    rows.push([t('meldung'), alarm.text])
+  } else if (shown) {
     const { alarm } = shown
     const place = alarm.address ?? ''
     // An alarm's keyword line goes as KP Front's title; on a card made here it is the place.
@@ -152,10 +175,16 @@ export function KpFrontHandoffDialog({
         onOpenChange(next)
       }}
       icon={<Forward className="size-5 text-muted-foreground" aria-hidden />}
-      title={t('title')}
+      title={correction ? t('correctionTitle') : t('title')}
       subject={incidentSubject(operation)}
-      description={fromAlarm ? t('descriptionAlarm') : t('description')}
-      confirmText={t('confirm')}
+      description={
+        correction && handedAt
+          ? t('correctionDescription', { time: handedAt })
+          : fromAlarm
+            ? t('descriptionAlarm')
+            : t('description')
+      }
+      confirmText={correction ? t('correctionConfirm') : t('confirm')}
       confirmIcon={<Forward aria-hidden />}
       // A list that could not be read again (`isError`, even with an older one cached) offers
       // no send: the older one's fingerprint would only be refused.
@@ -175,8 +204,10 @@ export function KpFrontHandoffDialog({
           </div>
         ))}
       </dl>
-      <p className="text-sm text-muted-foreground">{t('staysHere')}</p>
+      {/* A correction carries only the address and pin: KP Front ignores the rest on a repeat. */}
+      <p className="text-sm text-muted-foreground">{t(correction ? 'staysHereCorrection' : 'staysHere')}</p>
       <FormMessage tone="advice">{blockedBy}</FormMessage>
+      {notSetUp && <FormMessage tone="advice">{t('notSetUp')}</FormMessage>}
       <FormMessage>{error}</FormMessage>
       {preview.isError && !preview.isFetching && (
         <FormMessage>

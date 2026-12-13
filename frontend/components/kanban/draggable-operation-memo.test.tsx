@@ -38,6 +38,8 @@ vi.mock('@atlaskit/pragmatic-drag-and-drop/combine', () => ({
 
 import { DraggableOperation, sameStrings } from '@/components/kanban/draggable-operation'
 import { crewMember, assignedVehicle, makeOperation } from "@/test-utils/operation-fixtures"
+import { formatTime } from '@/lib/format-time'
+import { intlLocaleFor } from '@/lib/date-locale'
 
 function operation(overrides: Partial<Operation> = {}): Operation {
   return makeOperation({
@@ -114,6 +116,19 @@ describe('the card repaints when its content changes, not just its shape', () =>
     )
     expect(screen.getByText('Brandgefahr')).toBeInTheDocument()
     expect(screen.queryByText('Einsturz')).not.toBeInTheDocument()
+  })
+
+  // Mock pick 18 A: the card says when it differs from the version KP Front holds.
+  it('turns the KP Front chip amber once the card differs from what KP Front holds', () => {
+    const at = new Date('2026-08-09T00:30:00Z')
+    mountAndUpdate(
+      operation({ kpFrontHandoffAt: at }),
+      operation({ kpFrontHandoffAt: at, kpFrontChanged: true }),
+    )
+    const time = formatTime(at, intlLocaleFor('de'))
+    const chip = screen.getByText(`an KP Front ${time} · seither geändert`).parentElement!
+    expect(chip).toHaveAttribute('data-kp-front-changed', 'true')
+    expect(chip).toHaveAttribute('title', `KP Front hat die Fassung von ${time}. Änderungen per Funk abgleichen.`)
   })
 
   it('shows a corrected Nachbarhilfe note, not the town it used to say', () => {

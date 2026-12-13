@@ -30,6 +30,18 @@ will keep holding.
 
 ### Added
 
+- **KP Front's version on the board, a correction, and the Übung rehearsal.**
+  - The card's chip «an KP Front 02:30» turns amber with «· seither geändert» once the card
+    differs from the version KP Front holds; its hover says to align the rest by radio. Automatic
+    migration (`incidents.kp_front_handoff_sent`: the alarm as it went).
+  - When the address moved since, «An KP Front übergeben» opens «Korrektur an KP Front senden?»
+    with the old and new place and pin. The send repeats the reference with the new address, and
+    KP Front (kp-front #995) offers it to the crew. Anything else changed goes by radio; the
+    Verlauf and the Einsatztagebuch say «Korrektur an KP Front: alt → neu».
+  - Every Übung offers the hand-over, also where KP Front is not set up: the confirm shows the
+    list, the rehearsal text and «KP Front ist auf diesem System nicht eingerichtet – die Liste
+    zeigt, was ginge.»; the send stays off. In the demo the Übung text replaces «Im Demo aus».
+
 - **Die Übungs-Steuerung is a «Regie» now, made for the phone.** A Feld-Autopilot reports what
   the field would report – Reko vor Ort, Reko-Bericht, the drives, «Einsatz beendet», Rapporte –
   on its own, at the pace of Ruhig / Normal / Sturm. The trainer sees what comes next with a
@@ -219,7 +231,7 @@ will keep holding.
     «Alarmierung». A card typed in here still sends its creation.
   - The card stores the version KP Front opened (migration: `incidents.kp_front_handoff_fingerprint`),
     and the preview says `sent`: `same`, `changed` (e.g. the address moved since) or `unknown`
-    (KP Front kept an earlier version). The board's hint for it waits for a mock.
+    (KP Front kept an earlier version).
   - In an Übung the confirm says how to rehearse it: «Nur Übung · In KP Front ‹Übung› wählen. Ort
     und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.»
   - A «Mittel» card reads «Mittel → Normal in KP Front». The alarm-intake guide now says what a

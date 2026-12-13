@@ -159,6 +159,8 @@ export interface Operation {
   pickupRequestedBy?: string | null
   /** When KP Front confirmed it has this Einsatz («an KP Front hh:mm»). */
   kpFrontHandoffAt?: Date | null
+  /** The card differs from the version KP Front holds: the chip turns amber (mock pick 18 A). */
+  kpFrontChanged?: boolean
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]

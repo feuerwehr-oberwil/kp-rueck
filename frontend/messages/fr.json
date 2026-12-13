@@ -2815,6 +2815,7 @@
       "priorityLow": "Normale",
       "priorityMediumToLow": "Moyenne → Normale dans KP Front",
       "staysHere": "Reste ici : contact et numéro de téléphone, notes, forces – ce qui est écrit dans le message est transmis. Transmettre le numéro par radio.",
+      "staysHereCorrection": "Seuls l’adresse et les coordonnées sont transmises. Reste ici : tout le reste – les modifications du message par radio à KP Front.",
       "confirm": "Envoyer à KP Front",
       "offDemo": "Désactivé dans la démo – rien n’est envoyé à KP Front.",
       "offTraining": "Exercice seulement · Dans KP Front, choisir ‹Exercice›. Lire le lieu et le message. Comparer l’arrivée et le retour par radio.",
@@ -2825,7 +2826,16 @@
       "alreadySent": "Cette intervention avait déjà été transmise à KP Front à {time} – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
       "alreadySentUntimed": "Cette intervention avait déjà été transmise à KP Front – cette version n’a pas été envoyée. Reporter dans KP Front les modifications faites depuis.",
       "reloadList": "Recharger",
-      "chip": "à KP Front {time}"
+      "chip": "à KP Front {time}",
+      "chipChanged": "à KP Front {time} · modifié depuis",
+      "chipChangedTitle": "KP Front a la version de {time}. Communiquer les modifications par radio.",
+      "correctionTitle": "Envoyer une correction à KP Front ?",
+      "correctionDescription": "KP Front a la version de {time}. L’équipe voit « Alarme mise à jour » avec la nouvelle adresse et choisit « Reprendre » ou « Masquer ».",
+      "correctionConfirm": "Envoyer la correction",
+      "corrected": "Correction envoyée à KP Front.",
+      "pin": "Coordonnées",
+      "doneChanged": "Transmis à {time}. Modifications par radio à KP Front.",
+      "notSetUp": "KP Front n’est pas configuré sur ce système – la liste montre ce qui serait envoyé."
     },
     "abschnitt": {
       "label": "Secteur",
@@ -5065,6 +5075,7 @@
       "itemsReturned": "Revenu de {other}",
       "kpFrontHandoff": "Transmis à KP Front",
       "kpFrontHandoffKept": "Transmis à KP Front – KP Front l’avait déjà et garde une version antérieure",
+      "kpFrontCorrection": "Correction envoyée à KP Front : {old} → {new}",
       "done": "Fait :"
     },
     "restoreIncident": "Restaurer l’intervention",

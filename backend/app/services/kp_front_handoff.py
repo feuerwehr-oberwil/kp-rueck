@@ -123,6 +123,15 @@ class KpFrontPreview(BaseModel):
     #: After a hand-over: is the card still the version KP Front got? «changed» – say it by radio
     #: (kp-rueck-X4); «unknown» – KP Front kept an earlier version. None before a hand-over.
     sent: Literal["same", "changed", "unknown"] | None = None
+    #: When it was handed over (or last corrected): the confirm's own word, not the board's card.
+    handed_at: datetime | None = None
+    #: The version KP Front holds (`kp_front_handoff_sent`), for the correction's old address. With
+    #: `sent` «unknown» only its address and pin are KP Front's (it kept its own words).
+    held: KpFrontAlarm | None = None
+    #: The address moved since that version: the send goes as a correction (mock pick 23 A) –
+    #: KP Front offers the new address and pin to the crew (kp-front #995). Only the address:
+    #: KP Front compares nothing else on a repeat, the rest goes by radio.
+    correction: bool = False
 
 
 class KpFrontSend(BaseModel):
@@ -132,17 +141,66 @@ class KpFrontSend(BaseModel):
 
 
 async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
-    """The alarm this Einsatz would send now, with its fingerprint."""
+    """The alarm this Einsatz would send now, with its fingerprint.
+
+    After the hand-over the alarm time and the upstream pair stay those of the version KP Front
+    holds: KP Front finds its Einsatz by that pair first, so an alarm merged in since must not
+    route a correction to another crew (Sol review #503). The fingerprint covers the version
+    held too: a confirm read before the hand-over was marked is refused, not sent as a correction.
+    """
     started_at = await alarm_started_at(db, incident)
-    alarm = alarm_payload(incident, await upstream(db, incident), started_at=started_at)
-    fingerprint = hashlib.sha256(alarm.model_dump_json().encode()).hexdigest()
+    held = _held(incident)
+    if held is None:
+        alarm = alarm_payload(incident, await upstream(db, incident), started_at=started_at)
+        fingerprint = _digest(alarm)
+    else:
+        alarm = alarm_payload(incident, _held_pair(held), started_at=held.started_at)
+        fingerprint = hashlib.sha256(f"{_digest(alarm)}|{_digest(held)}".encode()).hexdigest()
     return KpFrontPreview(
         alarm=alarm,
         fingerprint=fingerprint,
         source_priority=incident.priority,
-        alarm_time_known=started_at is not None,
-        sent=_sent_state(incident, fingerprint),
+        # With a version held, the time is that version's: its own provenance, not today's lookup.
+        alarm_time_known=started_at is not None if held is None else held.started_at != incident.created_at,
+        sent=_sent_state(incident, _digest(alarm)),
+        handed_at=incident.kp_front_handoff_at,
+        held=held,
+        # KP Front offers a new address, never an empty one.
+        correction=held is not None and bool(alarm.address) and held.address != alarm.address,
     )
+
+
+def _digest(alarm: KpFrontAlarm) -> str:
+    """The stored fingerprint of a version (`kp_front_handoff_fingerprint`)."""
+    return hashlib.sha256(alarm.model_dump_json().encode()).hexdigest()
+
+
+def _held_pair(held: KpFrontAlarm) -> tuple[str, str] | tuple[None, None]:
+    """The upstream pair KP Front got with its version."""
+    return (held.upstream_source, held.upstream_id) if held.upstream_source and held.upstream_id else (None, None)
+
+
+def _held(incident: Incident) -> KpFrontAlarm | None:
+    """The version KP Front holds, when this system knows it."""
+    if incident.kp_front_handoff_at is None or incident.kp_front_handoff_sent is None:
+        return None
+    return KpFrontAlarm.model_validate(incident.kp_front_handoff_sent)
+
+
+def sent_changed(incident: Incident) -> bool:
+    """The card differs from the version KP Front holds – the board's amber «seither geändert»
+    (mock pick 18 A). Read without a query: the alarm's time and its upstream pair are taken
+    from that version, so only what the card itself says counts (place, pin, Meldung, title,
+    Einsatzart, Priorität, number). When KP Front kept its own words, only the address and pin it
+    took count. False before a hand-over and for a hand-over older than the stored version."""
+    held = _held(incident)
+    if held is None:
+        return False
+    now = alarm_payload(incident, _held_pair(held), started_at=held.started_at)
+    if incident.kp_front_handoff_fingerprint is None:
+        # KP Front kept its own words: only the address and pin it took are known.
+        return (now.address, now.lat, now.lng) != (held.address, held.lat, held.lng)
+    return now != held
 
 
 def _sent_state(incident: Incident, fingerprint: str) -> Literal["same", "changed", "unknown"] | None:
@@ -331,6 +389,8 @@ class HandedOver(NamedTuple):
     #: – and keeps THAT version, not this one. None: the
     #: card was marked before; nothing was sent.
     created: bool | None
+    #: The send went to a marked card as a correction of its address (`KpFrontPreview.correction`).
+    corrected: bool = False
 
 
 async def _marked_kp_front_incident(db: AsyncSession, incident_id: uuid.UUID) -> str | None:
@@ -343,6 +403,53 @@ async def _marked_kp_front_incident(db: AsyncSession, incident_id: uuid.UUID) ->
     )
     value = (changes or {}).get("kp_front_incident_id")
     return str(value) if value is not None else None
+
+
+async def _record_correction(
+    db: AsyncSession,
+    locked: Incident,
+    held: KpFrontAlarm,
+    alarm: KpFrontAlarm,
+    answer: KpFrontAnswer,
+    user: User,
+    request: Request,
+) -> HandedOver:
+    """Store a correction KP Front took, under the Einsatz's lock (`hand_over`).
+
+    KP Front takes only the address and pin from it (kp-front #995): the version it holds is the
+    old one with those two replaced, so a Meldung changed at the same time keeps the amber chip
+    and goes by radio. Another desk's correction that landed while this one was out: the same one
+    writes no second Verlauf line; another one leaves KP Front holding whichever it took last –
+    the stored one goes again, so KP Front ends where this board says, and this answer says the
+    send did not stick (`created` None, as a send another desk was quicker with).
+    """
+    kept = held.model_copy(update={"address": alarm.address, "lat": alarm.lat, "lng": alarm.lng})
+    stored = _held(locked)
+    if stored is not None and stored != held:
+        if stored == kept:
+            return HandedOver(locked, answer.created, corrected=True)
+        await db.commit()
+        await post_alarm(stored)
+        return HandedOver(locked, None)
+    locked.kp_front_handoff_at = datetime.now(UTC)
+    # A version KP Front kept its own words for stays «unknown»: only its address is known.
+    if locked.kp_front_handoff_fingerprint is not None:
+        locked.kp_front_handoff_fingerprint = _digest(kept)
+    locked.kp_front_handoff_sent = kept.model_dump(mode="json")
+    await log_action(
+        db=db,
+        action_type=AUDIT_ACTION,
+        resource_type="incident",
+        resource_id=locked.id,
+        user=user,
+        changes={
+            "kp_front_incident_id": str(answer.incident_id),
+            "created": answer.created,
+            "correction": {"from": held.address, "to": alarm.address},
+        },
+        request=request,
+    )
+    return HandedOver(locked, answer.created, corrected=True)
 
 
 async def hand_over(
@@ -371,7 +478,8 @@ async def hand_over(
     incident = await db.scalar(select(Incident).where(Incident.id == incident_id, Incident.deleted_at.is_(None)))
     if incident is None:
         return None
-    if incident.kp_front_handoff_at is not None:
+    held = _held(incident)
+    if incident.kp_front_handoff_at is not None and held is None:
         return HandedOver(incident, None)
     event = await db.get(Event, incident.event_id)
     if event is not None and event.training_flag:
@@ -382,6 +490,10 @@ async def hand_over(
             "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben.",
         )
     now = await preview(db, incident)
+    # A marked card goes again only as a correction of its address; anything else is said by
+    # radio, and the second click – or the retry of a send whose answer was lost – stays a no-op.
+    if incident.kp_front_handoff_at is not None and not now.correction:
+        return HandedOver(incident, None)
     if now.fingerprint != fingerprint:
         raise DomainError(
             ErrorCode.KP_FRONT_CHANGED,
@@ -398,6 +510,8 @@ async def hand_over(
     locked = await lock_incident(db, incident_id)
     if locked is None:
         return None
+    if now.correction and held is not None:
+        return await _record_correction(db, locked, held, now.alarm, answer, user, request)
     if locked.kp_front_handoff_at is not None:
         # Another desk's send marked it while this one was out. KP Front opened the Einsatz from
         # THIS payload (`created`) – a version to keep, even if the other answer named none, but
@@ -409,10 +523,15 @@ async def hand_over(
             and await _marked_kp_front_incident(db, incident_id) == str(answer.incident_id)
         ):
             locked.kp_front_handoff_fingerprint = fingerprint
+            locked.kp_front_handoff_sent = now.alarm.model_dump(mode="json")
     else:
         locked.kp_front_handoff_at = datetime.now(UTC)
-        # The version KP Front holds now – unless it kept an earlier one (`created` False).
+        # The version KP Front holds now. When it had the Einsatz already (`created` False: an
+        # earlier send, or the Divera alarm both apps got) it keeps its own words – «unknown» –
+        # but it took this address and pin (kp-front #995 offers them on that path too): stored
+        # as the base a later correction starts from.
         locked.kp_front_handoff_fingerprint = fingerprint if answer.created else None
+        locked.kp_front_handoff_sent = now.alarm.model_dump(mode="json")
         # Flushes the mark with it; the journal hook writes the Verlauf line from this row.
         await log_action(
             db=db,

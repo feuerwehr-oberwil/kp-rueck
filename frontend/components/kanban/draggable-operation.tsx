@@ -304,8 +304,11 @@ function DraggableOperationBase({
   // typed was invisible on the card entirely.
   const locale = useIntlLocale()
   // «an KP Front 21:04»: KP Front confirmed it has this Einsatz (kp-front-handoff-dialog.tsx).
-  const kpFrontLabel = operation.kpFrontHandoffAt
-    ? t('kpFront.chip', { time: formatTime(operation.kpFrontHandoffAt, locale) })
+  const kpFrontTime = operation.kpFrontHandoffAt ? formatTime(operation.kpFrontHandoffAt, locale) : null
+  // Changed since (mock pick 18 A): amber, «· seither geändert», and the hover says what to do.
+  const kpFrontChanged = kpFrontTime !== null && !!operation.kpFrontChanged
+  const kpFrontLabel = kpFrontTime
+    ? t(kpFrontChanged ? 'kpFront.chipChanged' : 'kpFront.chip', { time: kpFrontTime })
     : null
   const nachbarhilfeNote = operation.nachbarhilfeNote?.trim()
   const nachbarhilfeLabel = nachbarhilfeNote
@@ -719,11 +722,20 @@ function DraggableOperationBase({
                 </Badge>
               )}
               {/* Neutral like Nachbarhilfe: a fact about where else the Einsatz lives, not a
-                  state that costs something. Not a button – nothing on the card changes it. */}
+                  state that costs something. Not a button – nothing on the card changes it.
+                  Amber like «Am Warten» once the card changed since: KP Front has an older
+                  version, and somebody must say it by radio (or send the correction). */}
               {kpFrontLabel && (
                 <Badge
                   variant="secondary"
-                  className="min-w-0 max-w-full shrink border border-border bg-muted/60 text-muted-foreground text-xs px-1.5 py-0.5 font-normal leading-4 whitespace-normal flex items-start gap-1 text-left"
+                  data-kp-front-changed={kpFrontChanged || undefined}
+                  title={kpFrontChanged ? t('kpFront.chipChangedTitle', { time: kpFrontTime }) : undefined}
+                  className={cn(
+                    "min-w-0 max-w-full shrink border text-xs px-1.5 py-0.5 font-normal leading-4 whitespace-normal flex items-start gap-1 text-left",
+                    kpFrontChanged
+                      ? "border-warning/60 bg-warning/15 text-warning-foreground"
+                      : "border-border bg-muted/60 text-muted-foreground",
+                  )}
                 >
                   <Forward className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden />
                   <span className="min-w-0 line-clamp-2 break-words">{kpFrontLabel}</span>
@@ -1183,6 +1195,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.zuFuss === nextProps.operation.zuFuss &&
     // The «an KP Front hh:mm» chip.
     prevProps.operation.kpFrontHandoffAt?.getTime() === nextProps.operation.kpFrontHandoffAt?.getTime() &&
+    prevProps.operation.kpFrontChanged === nextProps.operation.kpFrontChanged &&
     prevProps.operation.abschnitt === nextProps.operation.abschnitt &&
     prevProps.operation.source === nextProps.operation.source &&
     // Server-derived and fixed at creation today, but it draws a badge — so it

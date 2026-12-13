@@ -175,7 +175,7 @@ bekannt, KP Rück immer 200.
 Der umgekehrte Weg, ein Einsatz nach dem anderen: «An KP Front übergeben» in der Fusszeile des
 Einsatz-Details schickt diesen Einsatz an KP Fronts `POST /api/alarms`, und KP Front legt daraus
 einen eigenen Einsatz an. Der Einsatz bleibt hier auf dem Board. Danach wird nichts
-synchronisiert.
+synchronisiert – ausser einer Korrektur der Adresse (unten).
 
 - **Einschalten:** `KP_FRONT_ALARM_URL` (KP Fronts Endpunkt vollständig,
   `https://front.example.org/api/alarms`) und `KP_FRONT_ALARM_SECRET` (KP Fronts
@@ -202,10 +202,25 @@ synchronisiert.
   bleibt hier alles, wie es war: nochmals senden. Hatte KP Front den Einsatz schon (die Antwort
   auf ein früheres Senden ging verloren), behält KP Front jene Fassung – die App sagt es, und
   Änderungen seither werden in KP Front nachgetragen.
+- **Seither geändert, Korrektur:** die Karte speichert die Nutzlast, die KP Front bekam
+  (`incidents.kp_front_handoff_sent`). Weicht der Einsatz davon ab, wird der Chip amber
+  («an KP Front 21:04 · seither geändert», `kp_front_changed` im Board): per Funk abgleichen. Hat
+  sich die Adresse geändert, öffnet derselbe Knopf «Korrektur an KP Front senden?» mit alter und
+  neuer Adresse und Koordinate. Das Senden wiederholt die Referenz mit der neuen Adresse; KP Front
+  bietet sie der Mannschaft an («Alarm aktualisiert»: «Übernehmen» / «Ausblenden», kp-front
+  #995) und vergleicht nur die Adresse. Die Antwort sagt `corrected: true`, der Verlauf
+  «Korrektur an KP Front: alt → neu». Die Korrektur trägt Alarmzeit und Alarm-Paar der Fassung
+  von KP Front (KP Front findet seinen Einsatz zuerst über das Paar); als gehalten gilt danach
+  die alte Fassung mit neuer Adresse und Koordinate – eine gleichzeitig geänderte Meldung bleibt
+  amber. Hatte KP Front den Einsatz schon (`created: false`, etwa der Divera-Alarm in beiden
+  Apps), behält es seine Worte, nimmt aber Adresse und Koordinate: nur diese zählen dann für den
+  Chip und die Korrektur. Keine Korrektur auf eine leere Adresse. Kreuzen sich zwei Korrekturen,
+  geht die gespeicherte nochmals.
 - **Kein zweiter Einsatz für denselben Alarm:** ein Divera-Alarm erreicht beide Apps. Hat KP
   Front den Alarm (`upstream_source` + `upstream_id`) schon in einem Einsatz, antwortet es
   `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.
-- **Aus:** im Demo, in einer Übung, auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
+- **Aus:** im Demo, in einer Übung (dort zeigt jede Übung den Knopf, auch ohne KP Front: die
+  Liste und wie man die Übergabe per Funk übt; Senden bleibt aus), auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
   Ereignis gerade nicht führt (Standby, [`STANDBY.md`](STANDBY.md)) – dort übergibt das andere.
   `GET /api/integrations` meldet den Zustand unter `kp_front` (`off`, `demo`, `blocked`, `ready`).
 
