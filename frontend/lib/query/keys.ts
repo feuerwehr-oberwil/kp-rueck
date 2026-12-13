@@ -62,6 +62,8 @@ export const queryKeys = {
   telemetry: privateKind("telemetry"),
 
   gpsSimulations: privateKind("gps-simulations"),
+  /** The Ereignisse not archived – the «Welche Übung?» picker's own read on /training. */
+  openEvents: privateKind("open-events"),
   /** Scoped to the viewer token (`/display?token=…`); a signed-in map has none. */
   weather: scoped("weather"),
   /** Scoped to the Einsatz a sent /alarm names; the receipt token rides in the request. */
