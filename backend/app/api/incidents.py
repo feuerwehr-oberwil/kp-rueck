@@ -240,13 +240,15 @@ async def get_sync_version(
     # fallback poll saw «same version» while another desk marked a vehicle not ready or
     # checked somebody out – and certified the stale board as current. Station-wide tables
     # count for every Ereignis.
-    inputs: list[ScalarSelect[int] | ScalarSelect[datetime] | ScalarSelect[str]] = [
+    inputs: list[ScalarSelect[int] | ScalarSelect[datetime] | ScalarSelect[datetime | None] | ScalarSelect[str]] = [
         *_count_and_latest(models.Vehicle.updated_at),
         *_count_and_latest(models.Personnel.updated_at),
         *_count_and_latest(models.Material.updated_at),
         *_count_and_latest(models.Setting.updated_at),
         *_count_and_latest(models.EventAttendance.updated_at, models.EventAttendance.event_id == event_id),
         *_count_and_latest(models.EventSpecialFunction.assigned_at, models.EventSpecialFunction.event_id == event_id),
+        # An archive or restore (mock pick 14): the polling board reads the Ereignis again.
+        select(models.Event.archived_at).where(models.Event.id == event_id).scalar_subquery(),
     ]
     # A flag-only edit of a live assignment («bleibt vor Ort», a new EL, the Reko's purpose)
     # moves no count and no timestamp: a fingerprint of those fields does.

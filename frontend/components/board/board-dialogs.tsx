@@ -360,7 +360,8 @@ export function BoardDialogs({
         groups={groups}
         targetGroupId={stopPickerGroupId}
         onConfirm={handleConfirmAddStops}
-        onCreateNew={() => {
+        // An archived Ereignis takes no new Einsatz – the picker offers only the existing ones.
+        onCreateNew={selectedEvent?.archived_at ? undefined : () => {
           setNewEmergencyGroupId(stopPickerGroupId)
           setNewEmergencyModalOpen(true)
         }}
