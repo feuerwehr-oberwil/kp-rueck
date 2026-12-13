@@ -89,6 +89,11 @@ export interface Operation {
   incidentType: string
   dispatchTime: Date
   crew: CrewMember[]
+  /** Rows of people who are assigned here but no longer checked in (Astra hunt 2026-12-12,
+   *  kp-rueck-8): a check-out keeps the assignment on purpose and the desk must release it, but
+   *  `crew` holds only people present. Named through the roster (`useRosterNames`) where it is
+   *  drawn; absent when there are none. Not drawn yet – the chip waits for its mock round. */
+  checkedOutCrew?: { personnelId: string; assignmentId: string; isLeader: boolean }[]
   priority: Priority
   status: OperationStatus
   coordinates: IncidentCoordinates

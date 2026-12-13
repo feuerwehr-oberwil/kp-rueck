@@ -76,4 +76,13 @@ describe("useBoardChecklist auto-open", () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(result.current.checklistPopoverOpen).toBe(false)
   })
+
+  // Fable hunt kp-rueck-4: an Übung opened under the real-callout checklist.
+  it("does not open by itself in an Übung", async () => {
+    const training = { ...event, training_flag: true }
+    const { result } = renderHook(() => useBoardChecklist({ selectedEvent: training, isMounted: true, footerSheetOpen: false }))
+    await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(result.current.checklistPopoverOpen).toBe(false)
+  })
 })

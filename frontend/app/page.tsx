@@ -742,6 +742,7 @@ export default function FireStationDashboard() {
                       isCollapsed={collapsedColumns.isCollapsed(column.id)}
                       onToggleCollapsed={collapsedColumns.toggle}
                       searchActive={searchQuery.trim() !== "" || abschnitt.filter !== null}
+                      trainingEmptyHint={column.id === "incoming" && !!selectedEvent?.training_flag && operations.length === 0}
                     />
                   )
                 })}

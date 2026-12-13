@@ -344,6 +344,13 @@ class DiveraPollingStatus(BaseModel):
     last_poll: str | None
     poll_count: int
     error_count: int
+    #: Failed polls since the last successful one (a refused key counts); 0 while healthy.
+    consecutive_failures: int
+    #: True once the loop was started (it may have stopped since; see `polling`).
+    started: bool
+    #: True when no poll succeeded for three regular gaps (pause plus request timeout), on the
+    #: server clock. False while the loop is not running.
+    stale: bool
 
 
 class DiveraWebhookDuplicate(BaseModel):

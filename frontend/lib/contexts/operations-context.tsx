@@ -237,6 +237,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     setIsLoaded,
     setIsLoading,
     isLoadingRef,
+    operationsRef,
     replayPendingUpdatesRef,
     criticalUpdateInProgress,
     boardDraggingRef,

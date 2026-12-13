@@ -58,6 +58,8 @@ class IncidentFacts:
     has_rapport: bool
     has_coordinates: bool
     vehicle_ids: tuple[UUID, ...]
+    #: A vehicle on this card broke down in the Übung (it is not in `vehicle_ids`).
+    vehicle_down: bool = False
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,10 @@ def plan_steps(facts: IncidentFacts, *, gps: bool) -> list[PlannedStep]:
         case "enroute":
             if gps and facts.has_coordinates and has_vehicles:
                 return [PlannedStep("drive_to_incident", DWELL["drive_start"])]
+            if facts.vehicle_down and not has_vehicles:
+                # Its only vehicles broke down: the KP dispatches a replacement first, and
+                # nothing may «arrive» before it (the breakdown is the exercise).
+                return []
             return [PlannedStep("vehicle_on_scene", DWELL["vehicle_on_scene"])]
         case "active":
             # On scene the trainer holds both levers: «Einsatz beendet» (once) and the vehicles
