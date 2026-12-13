@@ -291,7 +291,7 @@ describe("a reopen out of «Abgeschlossen»", () => {
     serverIncidents = [incident("1", { status: "active", location_address: "Konsumstrasse 22" })]
     await act(async () => patches[0].resolve([tlf]))
 
-    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf]))
+    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf], expect.any(Function)))
   })
 
   // Sol review r1: a contact typed right after the drag merges into the same PATCH and brings its
@@ -307,7 +307,7 @@ describe("a reopen out of «Abgeschlossen»", () => {
     expect(patches[0].body).toMatchObject({ status: "active", contact: "Frau Meier" })
     await act(async () => patches[0].resolve([tlf]))
 
-    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf]))
+    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf], expect.any(Function)))
   })
 
   // Sol review r2: the answer lands after a switch to another Ereignis – its board has neither the

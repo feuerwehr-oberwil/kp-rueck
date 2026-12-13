@@ -28,6 +28,9 @@ function shown() {
   return { title, description: options.description, action: options.action }
 }
 
+/** The board is still on the Ereignis the reopen happened in. */
+const onBoard = () => true
+
 beforeEach(() => {
   unmutedToast.mockReset()
   emitAppEvent.mockReset()
@@ -36,7 +39,7 @@ beforeEach(() => {
 
 describe('reopenKeptToast', () => {
   it('says the picked sentence, and «Zum Auftrag» opens that Auftrag', () => {
-    reopenKeptToast('Konsumstrasse 22', [kept('TLF', kellerSued)])
+    reopenKeptToast('Konsumstrasse 22', [kept('TLF', kellerSued)], onBoard)
 
     const { title, description, action } = shown()
     expect(title).toBe('Konsumstrasse 22 wieder offen')
@@ -47,12 +50,16 @@ describe('reopenKeptToast', () => {
   })
 
   it('one sentence per holder; the action goes to the first one, an Einsatz here', () => {
-    reopenKeptToast('Konsumstrasse 22', [
-      kept('Meier Hans', { holder_kind: 'incident', holder_id: 'inc-7', holder_label: '7 · Bahnhofstrasse 3' }),
-      kept('TLF', kellerSued),
-      kept('MTW', kellerSued),
-      kept('Pio', {}),
-    ])
+    reopenKeptToast(
+      'Konsumstrasse 22',
+      [
+        kept('Meier Hans', { holder_kind: 'incident', holder_id: 'inc-7', holder_label: '7 · Bahnhofstrasse 3' }),
+        kept('TLF', kellerSued),
+        kept('MTW', kellerSued),
+        kept('Pio', {}),
+      ],
+      onBoard,
+    )
 
     const { description, action } = shown()
     expect(description).toBe(
@@ -65,11 +72,21 @@ describe('reopenKeptToast', () => {
     expect(requestIncidentHighlight).toHaveBeenCalledExactlyOnceWith('inc-7')
   })
 
+  // Sol review r3: the toast stands for seconds; after a switch to another Ereignis its holder is
+  // on no board here, so the button does nothing.
+  it('does nothing once the board switched to another Ereignis', () => {
+    let sameEreignis = true
+    reopenKeptToast('Konsumstrasse 22', [kept('TLF', kellerSued)], () => sameEreignis)
+    sameEreignis = false
+    shown().action.onClick()
+    expect(emitAppEvent).not.toHaveBeenCalled()
+  })
+
   // Sol review r1: both actions are the board's events – on the Lagekarte nobody listens.
   it('offers no action away from the board', () => {
     window.history.pushState({}, '', '/map')
     try {
-      reopenKeptToast('Konsumstrasse 22', [kept('TLF', kellerSued)])
+      reopenKeptToast('Konsumstrasse 22', [kept('TLF', kellerSued)], onBoard)
       expect(shown().action).toBeUndefined()
     } finally {
       window.history.pushState({}, '', '/')
@@ -77,11 +94,11 @@ describe('reopenKeptToast', () => {
   })
 
   it('no action when nothing kept it in this Ereignis; no toast when nothing was kept', () => {
-    reopenKeptToast('Konsumstrasse 22', [kept('Pio', {})])
+    reopenKeptToast('Konsumstrasse 22', [kept('Pio', {})], onBoard)
     expect(shown().action).toBeUndefined()
 
     unmutedToast.mockReset()
-    reopenKeptToast('Konsumstrasse 22', [])
+    reopenKeptToast('Konsumstrasse 22', [], onBoard)
     expect(unmutedToast).not.toHaveBeenCalled()
   })
 })

@@ -14,10 +14,11 @@ import { unmutedToast } from '@/lib/toast-lifetime'
  * One sentence per holder; the action goes to the first holder of this Ereignis («Zum Auftrag»
  * opens it in «Aufträge», «Zum Einsatz» rings its card). Both are the board's own events, so the
  * action is offered on the board only (a reopen on the Lagekarte names the holder, no button).
- * Unmuted: a phone editor reopens too, and a card that came back short is not noise. Nothing
- * kept → no toast.
+ * `onSameEreignis` guards the action itself: the toast stands for seconds, and after a switch to
+ * another Ereignis its holder is on no board here. Unmuted: a phone editor reopens too, and a
+ * card that came back short is not noise. Nothing kept → no toast.
  */
-export function reopenKeptToast(place: string, kept: readonly ApiKeptElsewhere[]) {
+export function reopenKeptToast(place: string, kept: readonly ApiKeptElsewhere[], onSameEreignis: () => boolean) {
   if (kept.length === 0) return
   const byHolder = new Map<string, ApiKeptElsewhere[]>()
   for (const item of kept) {
@@ -38,11 +39,11 @@ export function reopenKeptToast(place: string, kept: readonly ApiKeptElsewhere[]
     : target?.holder_kind === 'group'
       ? {
           label: translateOutsideReact('notifications.operations.reopenKeptToAuftrag'),
-          onClick: () => emitAppEvent('kp:open-auftraege', { groupId: holderId }),
+          onClick: () => onSameEreignis() && emitAppEvent('kp:open-auftraege', { groupId: holderId }),
         }
       : {
           label: translateOutsideReact('notifications.operations.reopenKeptToEinsatz'),
-          onClick: () => requestIncidentHighlight(holderId),
+          onClick: () => onSameEreignis() && requestIncidentHighlight(holderId),
         }
   unmutedToast(translateOutsideReact('notifications.operations.reopenKeptTitle', { place }), {
     icon: <Undo2 aria-hidden="true" />,

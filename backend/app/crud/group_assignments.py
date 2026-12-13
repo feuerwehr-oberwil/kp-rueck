@@ -390,9 +390,10 @@ async def restore_released_group_resources(
     table included (kp-rueck-3) – except on ``reopened_incident_id``: its own rows, put back
     just before, held the resource next to the Auftrag before the completion too (a `/feld`
     takeover mirrors a stop's vehicle onto the route). Flushes only; the caller holds the
-    resource locks. A row is skipped as well while an Einsatz or Auftrag of another open Ereignis
-    holds the resource (`held_elsewhere`, as the twin), and for a resource deleted since. ``kept``
-    collects each skipped resource with where it is.
+    resource locks. A row is skipped as well while an Einsatz or Auftrag of another Ereignis holds
+    the resource (`held_elsewhere`, as the twin), for a resource deleted since, and – quietly – for
+    one assigned to this Auftrag again since. ``kept`` collects each skipped resource with where it
+    is.
     """
     from .assignments import LeftElsewhere, held_elsewhere, holders_elsewhere, parse_released_entries, resource_exists
 
@@ -408,6 +409,16 @@ async def restore_released_group_resources(
             continue
         if not await resource_exists(db, assignment.resource_type, assignment.resource_id):
             continue  # deleted since: nobody to put back, nobody to name
+        back_already = await db.scalar(
+            select(IncidentGroupAssignment.id).where(
+                IncidentGroupAssignment.incident_group_id == assignment.incident_group_id,
+                IncidentGroupAssignment.resource_type == assignment.resource_type,
+                IncidentGroupAssignment.resource_id == assignment.resource_id,
+                IncidentGroupAssignment.unassigned_at.is_(None),
+            )
+        )
+        if back_already is not None:
+            continue  # assigned to this Auftrag again since: it is here, nothing to restore or name
         holders = await holders_elsewhere(
             db, event_id, assignment.resource_type, assignment.resource_id, except_incident_id=reopened_incident_id
         )
@@ -419,6 +430,7 @@ async def restore_released_group_resources(
             assignment.resource_id,
             except_incident_id=reopened_incident_id,
             except_group_id=assignment.incident_group_id,
+            reko_holds=False,
         ):
             if kept is not None:
                 kept.append(

@@ -307,9 +307,8 @@ export function createIncidentActions(board: BoardMutationContext) {
             await refreshOperations()
             // What went to another Einsatz or Auftrag meanwhile stayed there: say so (block 17) –
             // on this Ereignis's board only: after a switch its «Zum Auftrag» would find nothing.
-            if (currentOp && selectedEventIdRef.current === eventAtEdit) {
-              reopenKeptToast(getIncidentRefParts(currentOp).place, kept)
-            }
+            const onSameEreignis = () => selectedEventIdRef.current === eventAtEdit
+            if (currentOp && onSameEreignis()) reopenKeptToast(getIncidentRefParts(currentOp).place, kept, onSameEreignis)
           }
           return wrote ? batchedUpdates : null
         } catch (err) {

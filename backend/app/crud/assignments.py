@@ -891,6 +891,7 @@ async def restore_released_assignments(
             assignment.resource_id,
             except_incident_id=assignment.incident_id,
             except_group_id=own_group_id,
+            reko_holds=True,
         ):
             if kept is not None:
                 kept.append(
@@ -975,36 +976,36 @@ async def held_elsewhere(
     *,
     except_incident_id: uuid.UUID | None,
     except_group_id: uuid.UUID | None,
+    reko_holds: bool,
 ) -> bool:
-    """Whether a reopen must leave this resource off: active on any Einsatz or Auftrag (Reko rows
-    included) of this Ereignis or another open one, other than the reopened card and its Auftrag.
-    `holders_elsewhere` names the holder in this Ereignis; this also sees the other Ereignisse. A
-    deleted card or Auftrag, or one of an archived Ereignis, holds nothing."""
-    scope = (Event.archived_at.is_(None)) | (Event.id == event_id)
+    """Whether a reopen must leave this resource off: active on any Einsatz or Auftrag, in any
+    Ereignis, other than the reopened card and its Auftrag. `holders_elsewhere` names the holder in
+    this Ereignis; this also sees the others – an archived one included, since unarchiving it would
+    put the resource on two cards. A deleted card or Auftrag holds nothing. ``reko_holds``: whether
+    a Reko row counts (#491's rules: it does for the card's own crew, not for the Auftrag's squad,
+    which serves alongside a Reko)."""
     on_incident = (
         select(IncidentAssignment.id)
         .join(Incident, Incident.id == IncidentAssignment.incident_id)
-        .join(Event, Event.id == Incident.event_id)
         .where(
             IncidentAssignment.resource_type == resource_type,
             IncidentAssignment.resource_id == resource_id,
             IncidentAssignment.unassigned_at.is_(None),
             Incident.deleted_at.is_(None),
-            scope,
         )
     )
+    if not reko_holds:
+        on_incident = on_incident.where(IncidentAssignment.purpose != "reko")
     if except_incident_id is not None:
         on_incident = on_incident.where(IncidentAssignment.incident_id != except_incident_id)
     on_group = (
         select(IncidentGroupAssignment.id)
         .join(IncidentGroup, IncidentGroup.id == IncidentGroupAssignment.incident_group_id)
-        .join(Event, Event.id == IncidentGroup.event_id)
         .where(
             IncidentGroupAssignment.resource_type == resource_type,
             IncidentGroupAssignment.resource_id == resource_id,
             IncidentGroupAssignment.unassigned_at.is_(None),
             IncidentGroup.deleted_at.is_(None),
-            scope,
         )
     )
     if except_group_id is not None:
