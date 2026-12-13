@@ -287,7 +287,7 @@ RegieStepKey = Literal[
     "rapport",
 ]
 # What the KP must do while the field has no step: disponieren, abschliessen (a Reko found
-# nothing to do, or a Rückführung with no drive home to simulate), Ersatz disponieren (every
+# nothing to do, or «Einsatz beendet» with no drive home to simulate), Ersatz disponieren (every
 # vehicle on the card broke down).
 RegieKpMove = Literal["dispatch", "close", "replace"]
 RegieTempo = Literal["ruhig", "normal", "sturm"]

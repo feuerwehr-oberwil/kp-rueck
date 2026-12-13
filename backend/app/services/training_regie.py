@@ -62,6 +62,7 @@ from app.services.training_lifecycle import (
     all_pauses,
     due_at,
     kp_move,
+    kp_waiting_since,
     plan_steps,
     unpaused_seconds,
 )
@@ -321,9 +322,7 @@ async def build_state(db: AsyncSession, event_id: UUID, *, now: datetime | None 
                 mitspieler=is_mitspieler,
                 steps=steps,
                 kp_move=move,
-                kp_waiting_since=(down_at.get(incident.id) if move == "replace" else incident.status_changed_at)
-                if move
-                else None,
+                kp_waiting_since=kp_waiting_since(facts, move, down_at=down_at.get(incident.id)) if move else None,
             )
         )
 

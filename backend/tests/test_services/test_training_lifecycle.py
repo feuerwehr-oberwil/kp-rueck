@@ -16,6 +16,7 @@ from app.services.training_lifecycle import (
     due_at,
     jitter,
     kp_move,
+    kp_waiting_since,
     plan_steps,
     unpaused_seconds,
 )
@@ -80,12 +81,19 @@ def test_next_steps(facts: IncidentFacts, gps: bool, expected: list[str]) -> Non
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), False, "replace"),
         # Rückführung without a drive home to simulate (demo, no vehicles).
         (_facts("returning", vehicle_ids=()), False, "close"),
+        (_facts("active", field_complete_reported_at=T0), False, "close"),
     ],
 )
 def test_the_kp_move_while_the_field_has_no_step(
     facts: IncidentFacts, reko_not_relevant: bool, expected: str | None
 ) -> None:
     assert kp_move(facts, reko_not_relevant=reko_not_relevant) == expected
+
+
+def test_the_kp_waits_since_beendet_on_a_card_still_im_einsatz() -> None:
+    done = T0 + timedelta(minutes=9)
+    assert kp_waiting_since(_facts("active", field_complete_reported_at=done), "close", down_at=None) == done
+    assert kp_waiting_since(_facts("incoming"), "dispatch", down_at=None) == T0
 
 
 def test_the_step_clock_starts_at_the_reko_arrival_and_the_beendet_report() -> None:

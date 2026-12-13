@@ -130,11 +130,22 @@ def kp_move(facts: IncidentFacts, *, reko_not_relevant: bool) -> KpMove | None:
             return "close" if reko_not_relevant else "dispatch"
         case "enroute" if facts.vehicle_down and not facts.vehicle_ids:
             return "replace"
-        case "returning":
-            # No drive home to simulate (demo, no vehicles): closing the card is left.
+        case "returning" | "active":
+            # «Einsatz beendet» is in and there is no drive home to simulate (demo, no
+            # vehicles): moving the card on and closing it is left.
             return "close"
         case _:
             return None
+
+
+def kp_waiting_since(facts: IncidentFacts, move: KpMove, *, down_at: datetime | None) -> datetime | None:
+    """Since when the KP's `move` waits: the breakdown for «replace», «Einsatz beendet» on a
+    card still Im Einsatz, otherwise the last status change."""
+    if move == "replace":
+        return down_at
+    if facts.status == "active" and facts.field_complete_reported_at is not None:
+        return facts.field_complete_reported_at
+    return facts.status_changed_at
 
 
 def step_started_at(facts: IncidentFacts) -> datetime | None:
