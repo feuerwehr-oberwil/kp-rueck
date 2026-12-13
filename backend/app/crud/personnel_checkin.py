@@ -169,11 +169,13 @@ async def check_in_personnel(
         CheckOutChangedError: ``resume`` given, but the row is no longer that departure
             (somebody checked the person in, out again, or cleared them meanwhile).
     """
+    # Nobody arrives at an archived Ereignis, and one archived meanwhile is waited for: its
+    # check-out of everyone present must not miss this check-in. Before the person's row lock,
+    # like a field takeover that locks its reporter after its insert (`crud/locking.py`).
+    await events_crud.ensure_event_open(db, event_id)
     # The person's row lock (crud/locking.py step 3) orders this against a concurrent
-    # check-out, so a resume compares against the departure that is really there. FOR NO KEY
-    # UPDATE: a /feld write that holds the numbering lock and key-shares this person (a
-    # Meldung's or Abholung's reporter) must not wait for this check-in, which then waits for it.
-    result = await db.execute(select(Personnel).where(Personnel.id == personnel_id).with_for_update(key_share=True))
+    # check-out, so a resume compares against the departure that is really there.
+    result = await db.execute(select(Personnel).where(Personnel.id == personnel_id).with_for_update())
     person = result.scalar_one_or_none()
 
     # A guest of another Ereignis is nobody this one lists (`Personnel.in_scope`).
@@ -183,9 +185,6 @@ async def check_in_personnel(
     # Can't check in if unavailable
     if person.status == "unavailable":
         raise unavailable_error()
-    # Nobody arrives at an archived Ereignis, and one archived meanwhile is waited for: its
-    # check-out of everyone present must not miss this check-in. After the person's row lock.
-    await events_crud.ensure_event_open(db, event_id)
 
     is_assigned = await _is_personnel_assigned(db, event_id, personnel_id)
 

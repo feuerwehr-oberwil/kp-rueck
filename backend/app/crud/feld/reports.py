@@ -517,7 +517,9 @@ async def record_pickup(
     a second (the partial unique index ``uq_field_requests_open_pickup`` backs
     that up).
     """
-    await lock_incident_with_group(db, incident.id)
+    # FOR NO KEY UPDATE: a new card flagged as this one's duplicate key-shares it while it holds
+    # the numbering lock this may wait for below (`crud/locking.py`).
+    await lock_incident_with_group(db, incident.id, key_share=True)
     await db.refresh(incident)
     # A new Abholung is open work: not on an archived Ereignis (``events.ensure_event_open``).
     # Clearing one, or editing its note, stays allowed.

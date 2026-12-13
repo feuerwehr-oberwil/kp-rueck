@@ -703,6 +703,23 @@ async def test_a_check_in_and_a_crews_abholung_do_not_deadlock(board: Board):
         await arriving.commit()
 
 
+async def test_a_check_in_and_a_solo_takeover_do_not_deadlock(board: Board):
+    # Sol review round 2: «Wir übernehmen» alone holds the numbering lock and then locks its
+    # reporter; a check-in that held the person while it waited for that lock deadlocked with it.
+    async with board.sessions() as holder, board.sessions() as reporting, board.sessions() as arriving:
+        await lock_incident_numbering(holder, board.event_id)
+        takeover = asyncio.create_task(_report_and_take_over(board, reporting))
+        await wait_until_blocked(board.sessions)
+        check_in = asyncio.create_task(checkin_crud.check_in_personnel(arriving, board.event_id, board.person_id))
+        await wait_until_blocked(board.sessions, count=2)
+        await holder.commit()
+
+        await asyncio.wait_for(takeover, timeout=10)
+        await reporting.commit()
+        assert await asyncio.wait_for(check_in, timeout=10) is not None
+        await arriving.commit()
+
+
 async def test_a_card_pendenz_and_a_crews_abholung_do_not_deadlock(board: Board):
     # Sol review: a Pendenz on a card took the numbering lock and then key-shared the card, which
     # the Abholung held while it waited for that lock. The Pendenz locks the card first now.

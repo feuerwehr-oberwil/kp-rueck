@@ -803,6 +803,10 @@ async def _undo_completion_release(
     from . import group_assignments as group_assignments_crud
     from . import planned_assignments as planned_crud
 
+    # A reopened card is open work again, like a new one: it waits for an archive under way
+    # and is refused on an archived Ereignis, so the archive's check cannot miss it. After the
+    # card's lock (the caller's), before the resource locks below (`crud/locking.py`).
+    await events_crud.ensure_event_open(db, incident.event_id)
     result = await db.execute(
         select(StatusTransition)
         .where(
@@ -832,10 +836,6 @@ async def _undo_completion_release(
         # Auftrag, and the route's card changed here just as much as it did there.
         incident.group_resources_released = group_restored > 0
         await db.flush()
-    # A reopened card is open work again, like a new one: it waits for an archive under way
-    # and is refused on an archived Ereignis, so the archive's check cannot miss it. After
-    # the resource locks above (`crud/locking.py`).
-    await events_crud.ensure_event_open(db, incident.event_id)
 
 
 async def update_incident(
@@ -1329,6 +1329,11 @@ async def restore_incident(
             "Diese Meldung wurde zusammengeführt. Im Ziel-Einsatz kann sie getrennt werden.",
         )
 
+    # A restored card is open work again, like a new one (``events.ensure_event_open``):
+    # after the card's lock, before the resource locks below (`crud/locking.py`) – and before
+    # their check, so a person the archive checked out does not hide its reason.
+    await events_crud.ensure_event_open(db, incident.event_id)
+
     # The undo preserves the old assignment rows. Verify inventory under the same
     # locks as assignment and archival before making those rows visible again.
     own_rows = await _incident_resource_rows(db, incident_id)
@@ -1382,10 +1387,6 @@ async def restore_incident(
                 raise _restore_conflict(resource.name if resource else str(ref[1]))
             if ref in busy and not (isinstance(resource, Material) and resource.consumable):
                 raise _restore_conflict(resource.name)
-
-    # A restored card is open work again, like a new one (``events.ensure_event_open``):
-    # after the resource locks above, before the Ereignis row is stamped below.
-    await events_crud.ensure_event_open(db, incident.event_id)
 
     # If the delete stamped `completed_at` as a side effect (both timestamps set
     # to the same `now`), clear it so the restored incident isn't wrongly

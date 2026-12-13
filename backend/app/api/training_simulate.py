@@ -188,15 +188,7 @@ async def simulate_checkin(
             trickle_minutes=over_minutes,
         )
 
-    # Check them in. Everybody's row first, in id order (`crud/locking.py`): the first check-in
-    # holds the numbering lock, and a board check-in of a later person holds that person while it
-    # waits for it. FOR NO KEY UPDATE, as `check_in_personnel` takes it.
-    await db.execute(
-        select(Personnel.id)
-        .where(Personnel.id.in_([p.id for p in to_checkin]))
-        .order_by(Personnel.id)
-        .with_for_update(key_share=True)
-    )
+    # Check them in
     checked_in_names = []
     for person in to_checkin:
         result = await checkin_crud.check_in_personnel(db, event_id, person.id)

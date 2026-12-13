@@ -26,10 +26,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import events as events_crud
-from ..crud.locking import lock_incident
 from ..database import get_db
 from ..models import Event, Incident, JournalEntry, Notification, User
 from ..services.journal import entry_out, event_open_pendenzen, journal_rows
+from ..utils.error_codes import DomainError
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_journal_update, broadcast_notification_update
 
@@ -166,13 +166,19 @@ async def append_journal_line(
     if not text:
         raise HTTPException(status_code=422, detail="Leerer Eintrag")
     await _event_or_404(db, event_id)
-    # A new Pendenz only: a retry of one written before the archive gets its row back.
-    if payload.due_at is not None and await _by_client_id(db, event_id, payload.client_id) is None:
+    if payload.due_at is not None:
         if payload.incident_id is not None:
-            # The card before the numbering lock (`crud/locking.py`): the insert key-shares it, and
-            # an Abholung or reopen holds the card while it waits for that lock.
-            await lock_incident(db, payload.incident_id)
-        await events_crud.ensure_event_open(db, event_id)
+            # The insert's key-share of the card before the numbering lock (`crud/locking.py`): an
+            # Abholung or reopen holds the card while it waits for that lock.
+            await db.execute(
+                select(Incident.id).where(Incident.id == payload.incident_id).with_for_update(read=True, key_share=True)
+            )
+        try:
+            await events_crud.ensure_event_open(db, event_id)
+        except DomainError:
+            # A retry of a Pendenz written before the archive (seen now, under the lock) gets its row.
+            if await _by_client_id(db, event_id, payload.client_id) is None:
+                raise
     if payload.incident_id is not None:
         incident = await db.get(Incident, payload.incident_id)
         if incident is None or incident.event_id != event_id:
