@@ -12,6 +12,7 @@ import { translateOutsideReact } from "@/lib/i18n-messages"
 import { findRecentRemoval, recordRemoval } from "@/lib/recent-removals"
 import { formatAgo } from "@/lib/duration"
 import { drivenElsewhere, type DrivenElsewhere } from "@/lib/driver-conflict"
+import { driverNotCheckedToast } from "@/lib/driver-check-toast"
 import { planNext } from "@/lib/planned-actions"
 import { isOpenReko, mergeOpenOrder, rekosOf } from "@/lib/reko-order"
 import type { Operation, OperationsContextType } from "./types"
@@ -581,37 +582,27 @@ export function createResourceActions(board: BoardMutationContext) {
         // driver from elsewhere in the event isn't prompted again. Non-fatal:
         // if the driver state does not arrive, a toast says so and offers the
         // question («Fahrer prüfen») – never a silent skip.
+        // Guard against the assign→remove race: this runs two network round-trips after the
+        // assignment, so the operator may have already unassigned the vehicle (or switched the
+        // Ereignis: the board then holds other Einsätze). Only prompt or warn while it is still
+        // on this incident, otherwise the prompt appears to fire on *un*assignment.
         const stillAssigned = () =>
           operationsRef.current.find((op) => op.id === operationId)?.vehicles.some((v) => v.vehicleId === vehicleId) ?? false
-        if (selectedEvent?.id) {
+        const eventId = selectedEvent?.id
+        const checkDriver = async (): Promise<void> => {
+          if (!eventId) return
           try {
-            const functions = await apiClient.getEventSpecialFunctions(selectedEvent.id)
-            const hasDriver = functions.some(
-              (f) => f.function_type === "driver" && f.vehicle_id === vehicleId
-            )
-            // Guard against the assign→remove race: this runs two network
-            // round-trips after the assignment, so the operator may have already
-            // unassigned the vehicle. Only prompt if it's still on this incident,
-            // otherwise the prompt appears to fire on *un*assignment.
-            if (!hasDriver && stillAssigned()) {
-              // Carrying the incident is what lets the prompt offer to take the
-              // vehicle back off it when nobody is found to drive it.
-              setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
-            }
+            const functions = await apiClient.getEventSpecialFunctions(eventId)
+            const hasDriver = functions.some((f) => f.function_type === "driver" && f.vehicle_id === vehicleId)
+            // Carrying the incident is what lets the prompt offer to take the
+            // vehicle back off it when nobody is found to drive it.
+            if (!hasDriver && stillAssigned()) setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
           } catch (err) {
             console.error("Failed to check vehicle driver state:", err)
-            toast.warning(translateOutsideReact('notifications.operations.driverNotCheckedTitle', { vehicle: vehicleName }), {
-              description: translateOutsideReact('notifications.operations.driverNotCheckedDescription'),
-              action: {
-                label: translateOutsideReact('notifications.operations.driverNotCheckedAction'),
-                // Only while the vehicle is still on this Einsatz – the same guard as above.
-                onClick: () => {
-                  if (stillAssigned()) setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
-                },
-              },
-            })
+            if (stillAssigned()) driverNotCheckedToast(vehicleName, checkDriver)
           }
         }
+        await checkDriver()
         return true
       } catch (err) {
         console.error("Failed to assign vehicle:", err)

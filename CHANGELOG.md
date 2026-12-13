@@ -119,9 +119,10 @@ will keep holding.
 ### Changed
 
 - **The crew and material picker says what it commits.** Its footer reads «Abbrechen» and «3 Änderungen
-  übernehmen» (the ticks added and taken off); with no change, «Schliessen». After a vehicle lands, a
-  driver list that does not arrive says so – «Fahrer von TLF nicht geprüft» with «Fahrer prüfen» –
-  instead of skipping the driver question silently.
+  übernehmen» (the ticks added and taken off); with no change, only «Schliessen». After a vehicle lands
+  on an Einsatz or an Auftrag, a driver list that does not arrive says so, on the phone too – «Fahrer
+  von TLF nicht geprüft» with «Fahrer prüfen», which looks again – instead of skipping the driver
+  question silently.
 
 - **The board's questions take the next step instead of asking.** Moving a card into «Reko»
   without a Reko person opens the Reko picker (the Reko people, then everybody else checked in);

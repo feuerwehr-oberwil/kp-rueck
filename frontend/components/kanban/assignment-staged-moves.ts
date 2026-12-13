@@ -122,5 +122,8 @@ export function useStagedMoves({
       : op.crew.some((m) => m.personnelId === resourceId)
   }
 
-  return { askConflict, releaseStaged, clearStagedMoves }
+  /** Whether a «Jetzt verschieben» for this resource still waits for «übernehmen». */
+  const isStaged = (resourceId: string) => stagedMoves.current.has(resourceId)
+
+  return { askConflict, releaseStaged, clearStagedMoves, isStaged }
 }

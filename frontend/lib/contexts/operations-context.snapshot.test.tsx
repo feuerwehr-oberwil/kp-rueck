@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { toast } from "sonner"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { useState, type ReactNode } from "react"
 
@@ -53,6 +52,11 @@ vi.mock("@/lib/websocket-client", () => ({
     connect: () => {},
     disconnect: () => {},
   },
+}))
+const unmutedToast = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/toast-lifetime", async (original) => ({
+  ...(await original<typeof import("@/lib/toast-lifetime")>()),
+  unmutedToast,
 }))
 vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {}, done: () => {} } }))
 
@@ -543,37 +547,64 @@ describe("OperationsProvider — assignment work that may still ask (⌘K waits 
 })
 
 describe("OperationsProvider — driver check after a vehicle lands", () => {
-  it("a driver list that does not arrive says so and offers «Fahrer prüfen»", async () => {
-    const warning = vi.spyOn(toast, "warning")
+  /** The MTW lands on inc-bare while the driver list does not arrive; returns the toast's action. */
+  async function assignWithoutDriverList() {
+    unmutedToast.mockReset()
     const rendered = renderHook(() => useOperations(), { wrapper })
     await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
     api.assignResource.mockResolvedValue({ id: "as-new", driver_stay: false })
     api.unassignResource.mockReset().mockResolvedValue(undefined)
-    api.getEventSpecialFunctions.mockRejectedValue(new Error("offline"))
+    // The list fails only once the board shows the MTW on the card, as over a real network.
+    let fail!: () => void
+    const offline = new Promise<never>((_, reject) => (fail = () => reject(new Error("offline"))))
+    api.getEventSpecialFunctions.mockReset().mockReturnValue(offline)
 
     await act(async () => {
       await rendered.result.current.assignVehicleToOperation("v-mtw", "MTW", "inc-bare")
     })
     await act(async () => {
-      await rendered.result.current.resolveResourceConflict("move")
+      void rendered.result.current.resolveResourceConflict("move")
     })
+    await waitFor(() => expect(api.getEventSpecialFunctions).toHaveBeenCalled())
+    await act(async () => fail())
 
-    await waitFor(() => expect(warning).toHaveBeenCalled())
-    const [title, options] = warning.mock.calls.at(-1)!
+    // Unmuted (a phone mutes `toast.warning`), so it is a bare toast with the amber glyph.
+    await waitFor(() => expect(unmutedToast).toHaveBeenCalledOnce())
+    const [title, options] = unmutedToast.mock.calls[0]
     expect(title).toBe("Fahrer von MTW nicht geprüft")
     expect(options?.description).toBe("Die Fahrerliste kam nicht an – Fahrer jetzt wählen.")
     expect(rendered.result.current.vehicleNeedingDriver).toBeNull()
+    expect(options.action.label).toBe("Fahrer prüfen")
+    return { rendered, check: options.action.onClick as () => void }
+  }
 
-    const action = options?.action
-    if (typeof action !== "object" || action === null || !("onClick" in action)) throw new Error("no «Fahrer prüfen» action")
-    expect(action.label).toBe("Fahrer prüfen")
-    act(() => action.onClick({} as React.MouseEvent<HTMLButtonElement>))
-    expect(rendered.result.current.vehicleNeedingDriver).toEqual({
-      vehicleId: "v-mtw",
-      vehicleName: "MTW",
-      incidentId: "inc-bare",
-    })
-    warning.mockRestore()
+  it("a driver list that does not arrive says so; «Fahrer prüfen» looks again and asks", async () => {
+    const { rendered, check } = await assignWithoutDriverList()
+    api.getEventSpecialFunctions.mockResolvedValue([])
+
+    act(() => check())
+
+    await waitFor(() =>
+      expect(rendered.result.current.vehicleNeedingDriver).toEqual({
+        vehicleId: "v-mtw",
+        vehicleName: "MTW",
+        incidentId: "inc-bare",
+      }),
+    )
+  })
+
+  // Sol review M5 r1: a prompt for a vehicle that has a driver would end in «nobody drives it –
+  // release?».
+  it("«Fahrer prüfen» asks nothing when the vehicle has a driver by now", async () => {
+    const { rendered, check } = await assignWithoutDriverList()
+    api.getEventSpecialFunctions.mockResolvedValue([{ function_type: "driver", vehicle_id: "v-mtw", personnel_id: "p-1" }])
+
+    const lookups = api.getEventSpecialFunctions.mock.calls.length
+
+    await act(async () => check())
+
+    expect(api.getEventSpecialFunctions).toHaveBeenCalledTimes(lookups + 1)
+    expect(rendered.result.current.vehicleNeedingDriver).toBeNull()
   })
 })
 

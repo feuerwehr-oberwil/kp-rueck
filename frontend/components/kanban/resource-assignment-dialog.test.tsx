@@ -119,10 +119,13 @@ describe("material double-booking guard", () => {
     const footerClose = () => screen.getAllByRole("button", { name: "Schliessen" }).find((b) => b.textContent === "Schliessen")
     expect(footerClose()).toBeDefined()
     expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull()
+    // …and only that one: «Abbrechen» beside it would close just the same.
+    expect(screen.queryByRole("button", { name: "Abbrechen" })).toBeNull()
 
     const tape = screen.getByRole("button", { name: /Triopan \/ Absperrband/ })
     await user.click(tape)
     expect(await screen.findByRole("button", { name: "1 Änderung übernehmen" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Abbrechen" })).toBeEnabled()
     // Unticked again: nothing waits any more.
     await user.click(tape)
     await waitFor(() => expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull())
@@ -215,6 +218,39 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
     await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
     expect(operationsState.removeMaterial).toHaveBeenCalledTimes(2)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    operationsState.operations = []
+  })
+
+  // Sol review M5 r1: another desk put the pump here after «Jetzt verschieben». The ticks now
+  // match the board, but the move still has to free Einsatz 11 – one change, not «Schliessen».
+  it("still frees the holder when a live update already brought the staged resource here", async () => {
+    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
+    const { user, view, onOpenChange } = await moveThePump(onAssignMaterial)
+    view.rerender(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={onOpenChange}
+        resourceType="materials"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[]}
+        materials={[PUMP]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[PUMP.id]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={vi.fn()}
+        onAssignMaterial={onAssignMaterial}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+      />,
+    )
+
+    await user.click(await screen.findByRole("button", { name: "1 Änderung übernehmen" }))
+    await waitFor(() => expect(operationsState.removeMaterial).toHaveBeenCalledExactlyOnceWith("incident-2", PUMP.id))
+    expect(onAssignMaterial).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenCalledWith(false)
     operationsState.operations = []
   })

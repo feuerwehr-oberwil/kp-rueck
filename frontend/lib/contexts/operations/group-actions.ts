@@ -8,6 +8,7 @@
 import { toast } from "sonner"
 import { apiClient, ApiError, type GroupResourceType } from "@/lib/api-client"
 import { refusalReason } from "@/lib/assignment-refusal"
+import { driverNotCheckedToast } from "@/lib/driver-check-toast"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import type { GroupAssignment, IncidentGroup } from "@/lib/types/groups"
 import { isValidUUID, randomId } from "@/lib/utils/validation"
@@ -278,20 +279,22 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
   /**
    * The board's rule for an Einsatz, for an Auftrag too: a vehicle just put on a route with
    * nobody driving it opens the driver prompt. Fresh special functions, as for an Einsatz: the
-   * board snapshot can lag a driver set a second ago on another device. Non-fatal on any
-   * failure: the Auftrag still shows «Kein Fahrer» on the vehicle.
+   * board snapshot can lag a driver set a second ago on another device. When the lookup fails,
+   * the same toast as on an Einsatz says so and offers the check again («Fahrer prüfen»).
    */
-  const promptIfDriverless = async (groupId: string, vehicleId: string) => {
+  const promptIfDriverless = async (groupId: string, vehicleId: string): Promise<void> => {
     if (!eventId) return
+    // Still on the route? (assign → release race, as on the incident path)
+    const stillOnRoute = () =>
+      groupById(groupId)?.assignments.some((a) => a.resourceType === "vehicle" && a.resourceId === vehicleId) ?? false
     try {
       const functions = await apiClient.getEventSpecialFunctions(eventId)
       if (functions.some((f) => f.function_type === "driver" && f.vehicle_id === vehicleId)) return
-      // Still on the route? (assign → release race, as on the incident path)
-      const group = groupById(groupId)
-      if (!group?.assignments.some((a) => a.resourceType === "vehicle" && a.resourceId === vehicleId)) return
+      if (!stillOnRoute()) return
       setVehicleNeedingDriver({ vehicleId, vehicleName: vehicleName(vehicleId), groupId })
     } catch (error) {
       console.error("Failed to check the route vehicle's driver:", error)
+      if (stillOnRoute()) driverNotCheckedToast(vehicleName(vehicleId), () => promptIfDriverless(groupId, vehicleId))
     }
   }
 
