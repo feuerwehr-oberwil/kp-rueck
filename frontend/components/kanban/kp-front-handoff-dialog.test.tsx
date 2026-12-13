@@ -298,7 +298,9 @@ describe('KpFrontHandoffDialog', () => {
     expect(screen.getByText('Korrektur an KP Front senden?')).toBeInTheDocument()
     const time = formatTime('2026-07-11T00:30:00Z', intlLocaleFor('de'))
     expect(screen.getByText(new RegExp(`KP Front hat die Fassung von ${time}\\. Die Mannschaft sieht «Alarm aktualisiert»`))).toBeInTheDocument()
-    expect(screen.getByText(/^Bleibt hier:/)).toBeInTheDocument()
+    // Only address and pin go with a correction; the Meldung goes by radio.
+    expect(screen.getByText(/^Nur Adresse und Koordinaten gehen mit\./)).toBeInTheDocument()
+    expect(screen.queryByText(/was in der Meldung steht, geht mit/)).not.toBeInTheDocument()
 
     const correct = screen.getByRole('button', { name: /Korrektur senden/ })
     await waitFor(() => expect(correct).toBeEnabled())

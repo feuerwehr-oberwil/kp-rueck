@@ -2811,6 +2811,7 @@
       "priorityLow": "Normale",
       "priorityMediumToLow": "Moyenne → Normale dans KP Front",
       "staysHere": "Reste ici : contact et numéro de téléphone, notes, forces – ce qui est écrit dans le message est transmis. Transmettre le numéro par radio.",
+      "staysHereCorrection": "Seuls l’adresse et les coordonnées sont transmises. Reste ici : tout le reste – les modifications du message par radio à KP Front.",
       "confirm": "Envoyer à KP Front",
       "offDemo": "Désactivé dans la démo – rien n’est envoyé à KP Front.",
       "offTraining": "Exercice seulement · Dans KP Front, choisir ‹Exercice›. Lire le lieu et le message. Comparer l’arrivée et le retour par radio.",

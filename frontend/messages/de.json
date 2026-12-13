@@ -1377,6 +1377,7 @@
       "priorityLow": "Normal",
       "priorityMediumToLow": "Mittel → Normal in KP Front",
       "staysHere": "Bleibt hier: Kontakt und Telefonnummer, Notizen, Kräfte – was in der Meldung steht, geht mit. Die Telefonnummer per Funk weitergeben.",
+      "staysHereCorrection": "Nur Adresse und Koordinaten gehen mit. Bleibt hier: alles andere – Änderungen an der Meldung per Funk an KP Front.",
       "confirm": "An KP Front senden",
       "offDemo": "Im Demo aus – hier wird nichts an KP Front gesendet.",
       "offTraining": "Nur Übung · In KP Front ‹Übung› wählen. Ort und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.",
