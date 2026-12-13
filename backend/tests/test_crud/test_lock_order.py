@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app import schemas
 from app.api import divera as divera_api
+from app.api import incidents as incidents_api
 from app.api import reko as reko_api
 from app.crud import assignments as assignments_crud
 from app.crud import auftrag_templates as auftrag_templates_crud
@@ -636,28 +637,23 @@ async def test_a_bulk_attach_and_a_single_attach_of_one_of_its_alarms_do_not_dea
             await db.commit()
 
 
-async def _numbering_lock_held(sessions: async_sessionmaker[AsyncSession]) -> None:
-    """Until another backend holds an advisory lock – the Ereignis' numbering lock."""
+async def _numbering_lock_held(sessions: async_sessionmaker[AsyncSession], pid: int) -> None:
+    """Until backend ``pid`` holds an advisory lock – the Ereignis' numbering lock."""
     async with sessions() as probe:
         for _ in range(100):
             held = await probe.scalar(
-                text(
-                    "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database"
-                    " WHERE l.locktype = 'advisory' AND l.granted AND d.datname = current_database()"
-                    " AND l.pid <> pg_backend_pid()"
-                )
+                text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted AND pid = :pid"),
+                {"pid": pid},
             )
             await probe.rollback()
             if held:
                 return
             await asyncio.sleep(0.05)
-    raise AssertionError("nobody ever took the numbering lock")
+    raise AssertionError("the attach never took the numbering lock")
 
 
-async def test_an_alarm_attach_and_a_field_merge_into_its_duplicate_do_not_deadlock(board: Board):
-    # An attach takes the Ereignis' numbering lock, then flags the card at the same place (the
-    # flag's foreign key key-shares it). A /feld «Zusammenführen» into that card held it FOR
-    # UPDATE and then waited for the numbering lock with its Meldung: each waited for the other.
+async def _flagging_alarm(board: Board) -> UUID:
+    """An alarm at the address of ``board.loose_id``: its attach flags that card (committed)."""
     alarm_id = uuid4()
     address = "Hauptstrasse 1, 4104 Oberwil"
     async with board.sessions() as db:
@@ -675,23 +671,31 @@ async def test_an_alarm_attach_and_a_field_merge_into_its_duplicate_do_not_deadl
             )
         )
         await db.commit()
+    return alarm_id
+
+
+async def _attach(board: Board, db: AsyncSession, alarm_id: UUID) -> schemas.IncidentResponse:
+    """The board's single attach of ``alarm_id``, in ``db``, without a merge."""
+    operator = await db.get(User, board.user_id)
+    assert operator is not None
+    return await divera_api.attach_emergency_to_event(
+        alarm_id, schemas.AttachEmergencyRequest(event_id=board.event_id), _request(), MagicMock(), db, operator
+    )
+
+
+async def test_an_alarm_attach_and_a_field_merge_into_its_duplicate_do_not_deadlock(board: Board):
+    # An attach takes the Ereignis' numbering lock, then flags the card at the same place (the
+    # flag's foreign key key-shares it). A /feld «Zusammenführen» into that card held it FOR
+    # UPDATE and then waited for the numbering lock with its Meldung: each waited for the other.
+    alarm_id = await _flagging_alarm(board)
     try:
         async with board.sessions() as merging, board.sessions() as attaching:
             # The /feld merge has its target and is about to write its Meldung.
             target = await lock_incident(merging, board.loose_id)
-            operator = await attaching.get(User, board.user_id)
-            assert target is not None and operator is not None
-            attach = asyncio.create_task(
-                divera_api.attach_emergency_to_event(
-                    alarm_id,
-                    schemas.AttachEmergencyRequest(event_id=board.event_id),
-                    _request(),
-                    MagicMock(),
-                    attaching,
-                    operator,
-                )
-            )
-            await _numbering_lock_held(board.sessions)
+            assert target is not None
+            pid = await attaching.scalar(text("SELECT pg_backend_pid()"))
+            attach = asyncio.create_task(_attach(board, attaching, alarm_id))
+            await _numbering_lock_held(board.sessions, pid)
 
             reporter = await merging.get(Personnel, board.person_id)
             assert reporter is not None
@@ -708,6 +712,40 @@ async def test_an_alarm_attach_and_a_field_merge_into_its_duplicate_do_not_deadl
 
         assert card.possible_duplicate_of_id == board.loose_id
         assert merged.merged_into_id == board.loose_id
+    finally:
+        async with board.sessions() as db:
+            await db.execute(delete(DiveraEmergency).where(DiveraEmergency.id == alarm_id))
+            await db.commit()
+
+
+async def test_merging_a_card_away_waits_for_a_flag_on_it_and_moves_the_flag(board: Board):
+    # The card a merge folds away stays FOR UPDATE: its merge moves every flag that points at it
+    # to the target, so an attach that flagged it and has not committed must go first (Sol review).
+    alarm_id = await _flagging_alarm(board)
+    try:
+        async with board.sessions() as attaching, board.sessions() as merging:
+            card = await _attach(board, attaching, alarm_id)
+            assert card.possible_duplicate_of_id == board.loose_id
+            user = await merging.get(User, board.user_id)
+            assert user is not None
+            merge = asyncio.create_task(
+                incidents_api.merge_incident_into(
+                    board.loose_id,
+                    schemas.MergeIntoRequest(target_id=board.stop_id),
+                    _request(),
+                    BackgroundTasks(),
+                    merging,
+                    user,
+                )
+            )
+            await wait_until_blocked(board.sessions)
+            await attaching.commit()
+            await asyncio.wait_for(merge, timeout=10)
+            await merging.commit()
+
+        async with board.sessions() as db:
+            flag = await db.scalar(select(Incident.possible_duplicate_of_id).where(Incident.id == card.id))
+        assert flag == board.stop_id
     finally:
         async with board.sessions() as db:
             await db.execute(delete(DiveraEmergency).where(DiveraEmergency.id == alarm_id))

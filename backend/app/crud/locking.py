@@ -60,7 +60,9 @@ holds the numbering lock: an alarm attach looks the candidate up under that lock
 intake Meldung flags after its insert. ``lock_incident`` therefore takes FOR NO KEY UPDATE, which
 lets that key-share through: a merge holds its target and then takes the numbering lock for its
 new Meldung, and with FOR UPDATE an attach flagging that target waited for the merge while the
-merge waited for the attach (hunt follow-up q35).
+merge waited for the attach (hunt follow-up q35). The card a merge folds away stays FOR UPDATE
+(``lock_pair``): the merge moves every flag that points at it to the target, so a flag being
+written must commit before the merge looks.
 """
 
 import uuid
@@ -164,29 +166,31 @@ async def lock_incident_numbering(db: AsyncSession, event_id: uuid.UUID) -> None
     )
 
 
-async def lock_incident(db: AsyncSession, incident_id: uuid.UUID) -> Incident | None:
+async def lock_incident(db: AsyncSession, incident_id: uuid.UUID, *, folded_away: bool = False) -> Incident | None:
     """Step 2 alone: row-lock an incident (deleted ones included) for a merge or its undo.
 
     Two merges into the same card both append to its «Notizen»; without the
     lock the second write would carry the first one's old text and drop its
     Nachtrag. FOR NO KEY UPDATE: it excludes every other writer of the row, but
-    not a new card's duplicate flag pointing at it (see the module header).
+    not a new card's duplicate flag pointing at it. ``folded_away``: FOR UPDATE,
+    which waits for that flag too (see the module header).
     """
     incident: Incident | None = await db.scalar(
         select(Incident)
         .where(Incident.id == incident_id)
-        .with_for_update(key_share=True)
+        .with_for_update(key_share=not folded_away)
         .execution_options(populate_existing=True)
     )
     return incident
 
 
 async def lock_pair(
-    db: AsyncSession, first_id: uuid.UUID, second_id: uuid.UUID
+    db: AsyncSession, report_id: uuid.UUID, target_id: uuid.UUID
 ) -> tuple[Incident | None, Incident | None]:
-    """Both incidents of a merge, locked in id order so two opposite merges cannot deadlock."""
-    locked = {i: await lock_incident(db, i) for i in sorted({first_id, second_id})}
-    return locked.get(first_id), locked.get(second_id)
+    """Both incidents of a merge or its undo, locked in id order so two opposite merges cannot
+    deadlock. The report is the card folded away (``lock_incident(folded_away=True)``)."""
+    locked = {i: await lock_incident(db, i, folded_away=i == report_id) for i in sorted({report_id, target_id})}
+    return locked.get(report_id), locked.get(target_id)
 
 
 @overload
