@@ -47,6 +47,7 @@ import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
+import { OPEN_JOURNAL_PARAM } from '@/components/board/use-board-sheets'
 
 /**
  * The two open-work counts as quiet amber chips on a list row. The full
@@ -91,6 +92,13 @@ function RestlisteRowChips({ eventId }: { eventId: string }) {
       )}
     </div>
   )
+}
+
+/** A Restliste with every part the archive dialog reads. Railway rolls the frontend and the
+ *  backend out one by one: the new page can meet the old backend, whose answer has no
+ *  `open_pendenzen` yet – that check is not whole («Prüfung fehlgeschlagen»). */
+function isWholeRestliste(restliste: ApiEventRestliste | null): restliste is ApiEventRestliste {
+  return restliste !== null && Array.isArray(restliste.open_pendenzen)
 }
 
 /** Hand a fetched blob to the browser as a download, then clean up the object URL. */
@@ -185,10 +193,12 @@ export default function EventsPage() {
   const archiveRestliste =
     archiveCheck.state === 'done' && archiveCheckState === 'done' ? archiveCheck.restliste : null
   const archiveOpenIncidents = archiveRestliste?.open_incidents.length ?? 0
-  // Enter archives only an Ereignis the check found without open Einsätze. With open ones the
-  // focus is on «Abbrechen» and the confirm is drawn as quiet as it. It also starts on
-  // «Abbrechen» while the check loads and stays there when it failed: what is open is not known.
-  const archiveOnEnter = archiveRestliste !== null && archiveOpenIncidents === 0
+  // An archived Ereignis rings for no Pendenz: they count like open Einsätze here.
+  const archiveOpenWork = archiveOpenIncidents + (archiveRestliste?.open_pendenzen.length ?? 0)
+  // Enter archives only an Ereignis the check found without open Einsätze or Pendenzen. With
+  // open ones the focus is on «Abbrechen» and the confirm is drawn as quiet as it. It also starts
+  // on «Abbrechen» while the check loads and stays there when it failed: what is open is not known.
+  const archiveOnEnter = archiveRestliste !== null && archiveOpenWork === 0
 
   useEffect(() => {
     if (!showArchiveDialog || !targetEvent) return
@@ -200,7 +210,9 @@ export default function EventsPage() {
       .then((restliste) => {
         if (current) {
           setArchiveCheck(
-            restliste ? { state: 'done', eventId: targetEvent.id, restliste } : { state: 'failed', eventId: targetEvent.id },
+            isWholeRestliste(restliste)
+              ? { state: 'done', eventId: targetEvent.id, restliste }
+              : { state: 'failed', eventId: targetEvent.id },
           )
         }
       })
@@ -315,8 +327,20 @@ export default function EventsPage() {
 
   // ConfirmDialog onConfirm: it shows the busy state and closes on success; a rethrow
   // keeps the question open after the toast.
+  // The check is from when the dialog opened, and an archived Ereignis rings for no Pendenz
+  // (notification_watch skips it). So a check that found nothing open is read again here: what
+  // another desk opened meanwhile is shown, and the next press is «Trotzdem archivieren». A
+  // failed second read does not block – the first one was whole.
   const handleArchive = async () => {
     if (!targetEvent) return
+    if (archiveRestliste !== null && archiveOpenWork === 0) {
+      const now = await apiClient.getEventRestliste(targetEvent.id).catch(() => null)
+      if (isWholeRestliste(now) && now.open_incidents.length + now.open_pendenzen.length > 0) {
+        setArchiveCheck({ state: 'done', eventId: targetEvent.id, restliste: now })
+        toast.warning(t('archiveDialog.openedMeanwhile'))
+        throw new Error('opened meanwhile')
+      }
+    }
     try {
       await archiveEvent(targetEvent.id, {
         // Unknown attendance (failed check): the checkbox is the whole answer.
@@ -815,7 +839,7 @@ export default function EventsPage() {
         description={t('archiveDialog.question', { name: targetEvent?.name ?? '' })}
         cancelText={t('archiveDialog.cancel')}
         initialFocus={archiveOnEnter ? 'confirm' : 'cancel'}
-        variant={archiveOpenIncidents > 0 ? 'outline' : 'default'}
+        variant={archiveOpenWork > 0 ? 'outline' : 'default'}
         confirmDisabled={archiveCheckState === 'loading' ? 'waiting' : false}
         confirmText={
           archiveCheckState === 'failed'
@@ -824,6 +848,7 @@ export default function EventsPage() {
           (archiveRestliste.open_incidents.length > 0 ||
             archiveRestliste.open_pickups.length > 0 ||
             archiveRestliste.material_on_site.length > 0 ||
+            archiveRestliste.open_pendenzen.length > 0 ||
             archiveRestliste.attendees_present > 0)
             ? t('archiveDialog.confirmAnyway')
             : t('archiveDialog.confirm')
@@ -859,6 +884,8 @@ export default function EventsPage() {
             const openPickups = archiveRestliste.open_pickups
             const materialOnSite = archiveRestliste.material_on_site
             const attendees = archiveRestliste.attendees_present
+            // An archived Ereignis never rings for a due Pendenz (Fable hunt 11.12.2026, kp-rueck-2).
+            const openPendenzen = archiveRestliste.open_pendenzen
             const summarize = (names: string[]) =>
               names.slice(0, 3).join(', ') +
               (names.length > 3 ? ` ${t('archiveDialog.moreItems', { count: names.length - 3 })}` : '')
@@ -891,6 +918,22 @@ export default function EventsPage() {
                 key: 'material',
                 label: t('archiveDialog.materialOnSite', { count: materialOnSite.length }),
                 detail: summarize(materialOnSite.map((u) => u.name)),
+              })
+            }
+            if (openPendenzen.length > 0) {
+              rows.push({
+                key: 'pendenzen',
+                label: t('archiveDialog.openPendenzen', { count: openPendenzen.length }),
+                detail: summarize(openPendenzen.map((p) => p.text ?? '')),
+                action: {
+                  label: t('archiveDialog.showInJournal'),
+                  onClick: () => {
+                    if (!targetEvent) return
+                    setSelectedEvent(targetEvent)
+                    setShowArchiveDialog(false)
+                    router.push(`/?${OPEN_JOURNAL_PARAM}=1`)
+                  },
+                },
               })
             }
             if (attendees > 0) {
