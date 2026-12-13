@@ -3169,6 +3169,70 @@
         }
       }
     },
+    "/api/events/{event_id}/journal/pendenzen": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "Read Open Pendenzen",
+        "description": "The Pendenzen nobody has ticked off yet, soonest due first, in their newest wording –\nthe count on the board's «Verlauf» button, without reading the whole log.",
+        "operationId": "read_open_pendenzen_api_events__event_id__journal_pendenzen_get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JournalEntryOut"
+                  },
+                  "title": "Response Read Open Pendenzen Api Events  Event Id  Journal Pendenzen Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{event_id}/journal": {
       "get": {
         "tags": [
@@ -22025,6 +22089,14 @@
             "type": "integer",
             "title": "Attendees Present",
             "default": 0
+          },
+          "open_pendenzen": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEntryOut"
+            },
+            "type": "array",
+            "title": "Open Pendenzen",
+            "default": []
           }
         },
         "type": "object",
