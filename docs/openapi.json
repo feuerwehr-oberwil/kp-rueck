@@ -27838,12 +27838,38 @@
           "fingerprint": {
             "type": "string",
             "title": "Fingerprint"
+          },
+          "source_priority": {
+            "type": "string",
+            "title": "Source Priority"
+          },
+          "alarm_time_known": {
+            "type": "boolean",
+            "title": "Alarm Time Known"
+          },
+          "sent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "same",
+                  "changed",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent"
           }
         },
         "type": "object",
         "required": [
           "alarm",
-          "fingerprint"
+          "fingerprint",
+          "source_priority",
+          "alarm_time_known"
         ],
         "title": "KpFrontPreview",
         "description": "What the confirm shows, and the fingerprint the send carries back (`hand_over`)."

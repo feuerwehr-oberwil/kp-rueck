@@ -10419,6 +10419,12 @@ export interface components {
             alarm: components["schemas"]["KpFrontAlarm"];
             /** Fingerprint */
             fingerprint: string;
+            /** Source Priority */
+            source_priority: string;
+            /** Alarm Time Known */
+            alarm_time_known: boolean;
+            /** Sent */
+            sent?: ("same" | "changed" | "unknown") | null;
         };
         /**
          * KpFrontSend

@@ -128,8 +128,14 @@ export function KpFrontHandoffDialog({
       [t('meldung'), alarm.text],
       // KP Front's own words: its German label, its two priorities.
       [t('type'), alarm.type],
-      [t('priority'), alarm.priority === 'HIGH' ? t('priorityHigh') : t('priorityLow')],
-      [t('received'), alarm.started_at ? formatDateTime(alarm.started_at, locale) : '–'],
+      // KP Front has no «Mittel»: say where the distinction disappears (kp-rueck-X8).
+      [
+        t('priority'),
+        // The server's card, read with the payload: a stale local card could still say «Mittel».
+        alarm.priority === 'HIGH' ? t('priorityHigh') : shown.source_priority === 'medium' ? t('priorityMediumToLow') : t('priorityLow'),
+      ],
+      // The alarm's time, or – for a card made here – its creation, labelled as such.
+      [shown.alarm_time_known ? t('received') : t('receivedHere'), alarm.started_at ? formatDateTime(alarm.started_at, locale) : '–'],
     )
     // The alarm this Einsatz came from: KP Front answers with the Einsatz that has it already.
     if (alarm.upstream_source && alarm.upstream_id) {

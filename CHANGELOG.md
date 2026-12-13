@@ -219,6 +219,18 @@ will keep holding.
 
 ### Fixed
 
+- **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
+  - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
+    earliest of merged alarms) instead of when the card was made; the confirm calls the row
+    «Alarmierung». A card typed in here still sends its creation.
+  - The card stores the version KP Front opened (migration: `incidents.kp_front_handoff_fingerprint`),
+    and the preview says `sent`: `same`, `changed` (e.g. the address moved since) or `unknown`
+    (KP Front kept an earlier version). The board's hint for it waits for a mock.
+  - In an Übung the confirm says how to rehearse it: «Nur Übung · In KP Front ‹Übung› wählen. Ort
+    und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.»
+  - A «Mittel» card reads «Mittel → Normal in KP Front». The alarm-intake guide now says what a
+    relay to both apps sends: `priority` `HIGH`/`LOW`, no `type`.
+
 - **The Divera poll finds a missed alarm behind 50 known ones.** Each poll took the 50 newest
   open alarms and stopped, known or not: with more open alarms than that (a storm night), the
   oldest one a webhook missed never reached the pool. The cap now counts only the alarms a poll
@@ -304,6 +316,12 @@ will keep holding.
   that KP Front may keep its own Einsatz. The intake here accepts the pair and ignores it.
 - **The Ereignis PDF is the «Einsatztagebuch (PDF)»** – button, PDF title and file name
   (`einsatztagebuch-…pdf`). «Einsatzrapport» is KP Front's signed Rapport of one Einsatz.
+- **A member who leaves and comes back keeps the first stint's hours.** A second check-in to the
+  same Ereignis overwrote the first arrival and kept the old departure, so 01–03 plus 04–05
+  printed 01:00 in the Ereignis report. Each finished stint is kept now; the report lists one row
+  per stint and rounds the Einsatzstunden once per person over all their stints. The returning
+  row no longer carries the old departure. Automatic migration
+  (`event_attendance.earlier_stints`, default empty).
 - **Storm night: what one operator sees, the next one sees too.**
   - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under
     every filter until somebody sorts it; the pill says «Nord · +1 ohne Abschnitt».

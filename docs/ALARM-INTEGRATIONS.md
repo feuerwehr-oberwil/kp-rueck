@@ -155,7 +155,7 @@ bricht):
 | `text`, `address` | ✅ | – |
 | `lat` + `lng` | ✅ | WGS84, nur beide zusammen |
 | `number` | ✅ angenommen | KP Rück zeigt ihn im Pool («E-123»); KP Front hat kein Feld dafür und **ignoriert ihn bewusst** |
-| `type`, `priority` | ✅ angenommen | KP Rück nimmt sie seit 2026-08-11 und **lässt sie die Stichwort-Erkennung schlagen**. Unbekannte Werte fallen auf die Erkennung zurück, statt den Alarm abzulehnen – ein Tippfehler in einem optionalen Feld darf keinen Alarm kosten. Werte: `type` = die 13 Einsatzarten (siehe [Payload](#payload)), `priority` = `low`/`medium`/`high`; KP Front nimmt `HIGH`/`LOW` |
+| `type`, `priority` | ⚠️ nur `priority` `HIGH`/`LOW` | KP Rück nimmt beide seit 2026-08-11 und **lässt sie die Stichwort-Erkennung schlagen** (gross/klein egal). Unbekannte Werte fallen auf die Erkennung zurück, statt den Alarm abzulehnen – ein Tippfehler in einem optionalen Feld darf keinen Alarm kosten. Werte hier: `type` = die 13 Einsatzarten (siehe [Payload](#payload)), `priority` = `low`/`medium`/`high`. KP Front nimmt nur `HIGH`/`LOW` (`medium` ist dort eine 422) und speichert `type` wörtlich. **Ein Relais an beide** sendet `priority` als `HIGH` oder `LOW` und lässt `type` weg (oder übersetzt ihn je Ziel). Die Übergabe an KP Front macht aus «Niedrig» und «Mittel» «Normal» und sagt es in der Vorschau |
 | `started_at` | ✅ angenommen | Wann der Alarm beim Sender losging. KP Front setzt damit `started_at`, KP Rück legt ihn zur Nutzlast |
 | `upstream_source` + `upstream_id` | ✅ angenommen | Beide oder keiner (sonst 422 bei beiden); ein reservierter Slug ist hier erlaubt. KP Front sucht damit den Einsatz, der den Alarm schon hat; KP Rück ignoriert das Paar |
 
