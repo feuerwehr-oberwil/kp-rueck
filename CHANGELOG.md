@@ -118,6 +118,10 @@ will keep holding.
 
 ### Changed
 
+- **Next.js 16** (from 15.5; security releases for 15 end on 31.01.2027). The frontend still
+  builds and runs its dev server with webpack (`next build --webpack`, `next dev --webpack`):
+  Turbopack, the 16 default, ignores the `?raw` rule that inlines the boot screen's snail, and
+  every server render threw. No operator action.
 - **The board's questions take the next step instead of asking.** Moving a card into «Reko»
   without a Reko person opens the Reko picker (the Reko people, then everybody else checked in);
   into «Reko abgeschlossen» without a report opens the Reko form. «Ressourcen fehlen» lists the
@@ -217,6 +221,17 @@ will keep holding.
   Ereignisse without a word: it shows the 500 most recent now, says «Liste und Suche umfassen die
   500 zuletzt aktiven von 640 Ereignissen.» when there are more, and `GET /api/events/` reports the
   real `total`.
+- **Storm night: what one operator sees, the next one sees too.**
+  - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under
+    every filter until somebody sorts it; the pill says «Nord · +1 ohne Abschnitt».
+  - Open Pendenzen: a count on the «Verlauf» button, a block «Offene Pendenzen» on page 1 of the
+    Lageblatt, and a row «2 Pendenzen offen» with «Im Verlauf zeigen» in the archive dialog. New:
+    `GET /api/events/{id}/journal/pendenzen`; the Restliste carries `open_pendenzen` (additive).
+  - The Ereignis list no longer counts deleted and merged Einsätze («17 Einsätze» for a board
+    with 10).
+  - «Ressourcen übertragen» shows each target's Einsatz number and finds it by the number.
+  - The Setup-Checkliste no longer opens by itself over a board that has an Einsatz: on a second
+    device its message rows showed unticked. The footer's «Checkliste n/m» stays.
 
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
