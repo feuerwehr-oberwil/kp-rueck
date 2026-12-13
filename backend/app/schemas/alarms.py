@@ -65,6 +65,16 @@ class AlarmIn(BaseModel):
     # When the alarm went off at the sender, as opposed to when it reached us.
     started_at: datetime | None = None
 
+    # --- The upstream alarm of a hand-over ---------------------------------------------------
+    # A hand-over from the other app (KP Rück's «An KP Front übergeben») names the alarm its
+    # Einsatz came from, e.g. `divera` + the Divera alarm id. KP Front answers with the Einsatz
+    # that already holds that alarm instead of opening a second one; this intake accepts and
+    # ignores the pair. Both or neither; `upstream_source` has the slug shape of `source`, and a
+    # reserved slug is allowed – it names where the alarm came from, not who sends it. Pinned in
+    # docs/alarm-intake-conformance.json (owned by KP Front).
+    upstream_source: str | None = Field(default=None, min_length=1, max_length=16, pattern=r"^[a-z0-9][a-z0-9_-]*$")
+    upstream_id: str | None = Field(default=None, min_length=1, max_length=128)
+
     @field_validator("source")
     @classmethod
     def validate_source_slug(cls, v: str) -> str:
@@ -83,6 +93,22 @@ class AlarmIn(BaseModel):
     def validate_location_pair(self) -> "AlarmIn":
         if (self.lat is None) != (self.lng is None):
             raise ValueError("lat and lng must be provided together")
+        return self
+
+    @field_validator("upstream_id", mode="before")
+    @classmethod
+    def strip_upstream_id(cls, v: Any) -> Any:
+        """Trimmed, all-whitespace = absent – like KP Front. Anything but a string goes on to the
+        type check (a 0 or a false is no «absent» there either)."""
+        if isinstance(v, str):
+            return v.strip() or None
+        return v
+
+    @model_validator(mode="after")
+    def validate_upstream_pair(self) -> "AlarmIn":
+        """An upstream identity is a source AND an id – half of one matches nothing."""
+        if (self.upstream_source is None) != (self.upstream_id is None):
+            raise ValueError("upstream_source and upstream_id must be provided together")
         return self
 
 
