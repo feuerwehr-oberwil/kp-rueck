@@ -71,7 +71,7 @@ just lint-dead # Dead code, unused deps, duplicates (knip, vulture, deptry, jscp
 ### Frontend (TypeScript)
 - **Linter**: ESLint (`pnpm lint` or `just lint`)
 - Use TypeScript strictly, avoid `any`
-- Follow Next.js 15 App Router conventions
+- Follow Next.js 16 App Router conventions
 - Every page under `app/` is a Client Component, on purpose (see `docs/FRONTEND.md`); server
   components are for static leaves that touch no context
 - Use shadcn/ui components from `components/ui/` where applicable
@@ -193,7 +193,7 @@ just test-ui         # Interactive UI mode
 ## Project Architecture
 
 - **Backend**: FastAPI with async SQLAlchemy, PostgreSQL, Alembic migrations
-- **Frontend**: Next.js 15 App Router, React 19, Tailwind CSS 4, shadcn/ui
+- **Frontend**: Next.js 16 App Router, React 19, Tailwind CSS 4, shadcn/ui
 - **State management**: React Context; Socket.IO pushes, polling as the fallback
 - **Database settings**: Key-value store for runtime configuration (no restarts needed)
 - **Print agent**: Standalone Python service for thermal printer support

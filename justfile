@@ -458,7 +458,9 @@ doctor:
 
 # Start all services in development mode with hot reload
 dev: _behind-main
-    docker compose -p kp-rueck-dev -f docker-compose.dev.yml up --build
+    # --renew-anon-volumes: the frontend's node_modules and .next come fresh from the image, not
+    # from the last run – an old node_modules volume ran the previous Next after a bump.
+    docker compose -p kp-rueck-dev -f docker-compose.dev.yml up --build --renew-anon-volumes
 
 # Run backend locally (requires uv). Database starts in Docker.
 be: _behind-main
