@@ -535,19 +535,24 @@ export function ResourceAssignmentDialog({
 
   // How many ticks differ from what is assigned (added + taken off), plus each staged move a
   // live update already brought here (its release is still to do): the footer says what
-  // «übernehmen» commits. Vehicles apply on the tap and never wait.
+  // «übernehmen» commits. A ticked person gone from the roster since (checked out on another
+  // desk) is skipped by the commit, so not counted. Vehicles apply on the tap and never wait.
   const pendingChangeCount = useMemo(() => {
+    const onRoster = new Set(personnel.map((p) => p.id))
     const changed = (kind: 'personnel' | 'material', assigned: Iterable<string>, selected: ReadonlySet<string>) => {
       const current = new Set(assigned)
       let count = 0
-      for (const id of selected) if (!current.has(id) || movePending(kind, id)) count++
+      for (const id of selected) {
+        if (kind === 'personnel' && !current.has(id) && !onRoster.has(id)) continue
+        if (!current.has(id) || movePending(kind, id)) count++
+      }
       for (const id of current) if (!selected.has(id)) count++
       return count
     }
     if (resourceType === 'crew') return changed('personnel', assignedPersonnelIds, selectedPersonnel)
     if (resourceType === 'materials') return changed('material', assignedMaterials, selectedMaterials)
     return 0
-  }, [resourceType, selectedPersonnel, selectedMaterials, assignedPersonnelIds, assignedMaterials, movePending])
+  }, [resourceType, selectedPersonnel, selectedMaterials, assignedPersonnelIds, assignedMaterials, movePending, personnel])
 
   const resourceList = (
     <div ref={listRef} className="space-y-2">

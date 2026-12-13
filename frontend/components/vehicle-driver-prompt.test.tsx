@@ -3,7 +3,7 @@
  * asks — like the Einsatz path — whether the vehicle comes back off the route.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import de from "@/messages/de.json"
@@ -100,6 +100,29 @@ describe("VehicleDriverPrompt for a vehicle that has a driver by now", () => {
         <VehicleDriverPrompt />
       </NextIntlClientProvider>,
     )
+    expect(screen.queryByText(/aber niemand fährt/)).not.toBeInTheDocument()
+  })
+})
+
+describe("VehicleDriverPrompt when a driver arrives while it is open", () => {
+  it("looks again before it asks, and asks nothing once somebody drives", async () => {
+    api.getEventSpecialFunctions.mockResolvedValueOnce([])
+    ops.vehicleNeedingDriver = { vehicleId: "v1", vehicleName: "TLF", groupId: "g1" }
+    const view = renderPrompt()
+    expect(await screen.findByText("current driver: none")).toBeInTheDocument()
+    // Another desk sets Meier Hans meanwhile.
+    api.getEventSpecialFunctions.mockResolvedValueOnce([
+      { function_type: "driver", vehicle_id: "v1", personnel_id: "p1", personnel_name: "Meier Hans" },
+    ])
+    await userEvent.click(screen.getByText("close picker for TLF"))
+    ops.vehicleNeedingDriver = null
+    view.rerender(
+      <NextIntlClientProvider locale="de" messages={de} timeZone="Europe/Zurich">
+        <VehicleDriverPrompt />
+      </NextIntlClientProvider>,
+    )
+    await waitFor(() => expect(api.getEventSpecialFunctions).toHaveBeenCalledTimes(2))
+    await act(async () => {})
     expect(screen.queryByText(/aber niemand fährt/)).not.toBeInTheDocument()
   })
 })

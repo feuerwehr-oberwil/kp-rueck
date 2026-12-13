@@ -347,6 +347,39 @@ describe("special functions in the crew list", () => {
     )
   }
 
+  // Sol review #498 r3: ticked, then checked out on another desk – the tile goes, and the commit
+  // would skip the person, so the footer does not count them.
+  it("does not count a ticked person who left the roster", async () => {
+    const user = userEvent.setup()
+    const anna = person({ name: "Frei Anna" })
+    const view = renderCrew([anna, person({ name: "Kunz Martina" })])
+    await user.click(screen.getByRole("button", { name: /Frei Anna/ }))
+    expect(await screen.findByRole("button", { name: "1 Änderung übernehmen" })).toBeEnabled()
+
+    view.rerender(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="crew"
+        operationId="incident-1"
+        personnel={[person({ name: "Kunz Martina" })]}
+        vehicles={[]}
+        materials={[]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={vi.fn()}
+        onAssignMaterial={vi.fn()}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+      />,
+    )
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull())
+  })
+
   it("shows the function, never a generic «Im Einsatz», for a special-function person", () => {
     // The context marks special-function people `status: "assigned"` although
     // they are on no incident — the tile must not read that as «Im Einsatz»
