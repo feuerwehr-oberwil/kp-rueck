@@ -1,26 +1,40 @@
 import { describe, expect, it } from 'vitest'
 
-import { TITLE_ROW_PX, hiddenOutside, nextHidden } from './column-hidden-high'
+import { hiddenOutside, nextHidden } from './column-hidden-high'
 
 const view = { top: 100, bottom: 700 }
 
 describe('hiddenOutside', () => {
-  it('counts a card as seen while its title row shows', () => {
-    const cards = [
-      { id: 'cut-at-top', top: 99 },
-      { id: 'first', top: 100 },
-      { id: 'title-just-in', top: 700 - TITLE_ROW_PX },
-      { id: 'title-cut', top: 701 - TITLE_ROW_PX },
-      { id: 'far-below', top: 1200 },
+  it('counts a card as seen while its title row shows whole', () => {
+    const titles = [
+      { id: 'cut-at-top', top: 99, bottom: 123 },
+      { id: 'first', top: 100, bottom: 124 },
+      { id: 'just-in', top: 676, bottom: 700 },
+      { id: 'cut-at-bottom', top: 677, bottom: 701 },
+      { id: 'far-below', top: 1200, bottom: 1224 },
     ]
-    expect(hiddenOutside(cards, view)).toEqual({ above: ['cut-at-top'], below: ['title-cut', 'far-below'] })
+    expect(hiddenOutside(titles, view)).toEqual({ above: ['cut-at-top'], below: ['cut-at-bottom', 'far-below'] })
+  })
+
+  it('counts a title taller than the view once, as above', () => {
+    expect(hiddenOutside([{ id: 'tall', top: 90, bottom: 710 }], view)).toEqual({ above: ['tall'], below: [] })
   })
 })
 
 describe('nextHidden', () => {
-  it('goes to the next card down, else the nearest card up', () => {
-    expect(nextHidden({ above: ['a1', 'a2'], below: ['b1', 'b2'] })).toBe('b1')
-    expect(nextHidden({ above: ['a1', 'a2'], below: [] })).toBe('a2')
+  const both = { above: ['a1', 'a2'], below: ['b1', 'b2'] }
+
+  it('goes down first, to the nearest card below', () => {
+    expect(nextHidden(both)).toEqual({ id: 'b1', direction: 'down' })
+  })
+
+  it('keeps going up once a jump went up', () => {
+    expect(nextHidden(both, 'up')).toEqual({ id: 'a2', direction: 'up' })
+  })
+
+  it('turns round when nothing is left that way', () => {
+    expect(nextHidden({ above: ['a1', 'a2'], below: [] }, 'down')).toEqual({ id: 'a2', direction: 'up' })
+    expect(nextHidden({ above: [], below: ['b1'] }, 'up')).toEqual({ id: 'b1', direction: 'down' })
     expect(nextHidden({ above: [], below: [] })).toBeUndefined()
   })
 })

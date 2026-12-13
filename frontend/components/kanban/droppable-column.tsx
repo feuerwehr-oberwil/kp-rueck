@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { BoardDropTarget } from "@/lib/board-drag"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
-import { nextHidden, useHiddenCards } from "@/lib/column-hidden-high"
+import { nextHidden, useHiddenCards, type JumpDirection } from "@/lib/column-hidden-high"
 import { requestIncidentHighlight } from "@/lib/notification-highlight"
 import { FINISHED } from "./board-edge-chips"
 
@@ -262,14 +262,18 @@ export const DroppableColumn = memo(function DroppableColumn({
     count: hiddenHighCount,
     where: hiddenHigh.above.length === 0 ? 'below' : hiddenHigh.below.length === 0 ? 'above' : 'both',
   })
-  /** Scroll to, ring and open the next hidden Hoch card – what pointing at a card does
-   *  everywhere on the board (notification-highlight.ts). The mark may vanish under a
-   *  keyboard user's focus, so focus goes to the card (its roving tab stop). */
+  // Which way the last jump went: the next click keeps going that way while there is more.
+  const jumpDirectionRef = useRef<JumpDirection>('down')
+  /** Scroll to, ring and open the next hidden Hoch card – what pointing at a card does on the
+   *  board (notification-highlight.ts). `allowModal: false`, as for a sidebar binding: on a
+   *  narrow desktop a modal would cover the card the jump just ringed. The mark may vanish
+   *  under a keyboard user's focus, so focus goes to the card (its roving tab stop). */
   const showHiddenHigh = () => {
-    const target = nextHidden(hiddenHigh)
+    const target = nextHidden(hiddenHigh, jumpDirectionRef.current)
     if (!target) return
-    requestIncidentHighlight(target, { allowModal: false })
-    body?.querySelector<HTMLElement>(`[data-incident-id="${target}"]`)?.focus({ preventScroll: true })
+    jumpDirectionRef.current = target.direction
+    requestIncidentHighlight(target.id, { allowModal: false })
+    body?.querySelector<HTMLElement>(`[data-incident-id="${target.id}"]`)?.focus({ preventScroll: true })
   }
 
   /** Fold from the open header. */

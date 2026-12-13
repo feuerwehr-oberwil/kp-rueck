@@ -8,11 +8,9 @@ import { useEffect, useState } from "react"
  * bottom was found only by scrolling. The column header shows «▲ n» for them
  * (droppable-column.tsx); a click jumps to the next one.
  *
- * A card counts as seen while its title row shows: the address and the priority mark.
+ * A card counts as seen while its title row shows whole: the priority mark, number and
+ * address (`data-card-title`, draggable-operation.tsx).
  */
-
-/** The top of a card that must be inside the column's view: its title row. */
-export const TITLE_ROW_PX = 40
 
 export interface HiddenCards {
   /** Above the view, in column order – the nearest is the last. */
@@ -21,22 +19,37 @@ export interface HiddenCards {
   below: string[]
 }
 
+/** Which way the last jump went – the next one keeps it while there is more that way. */
+export type JumpDirection = "down" | "up"
+
 const NONE: HiddenCards = { above: [], below: [] }
 
-/** Which cards' title rows are outside the view `[top, bottom]` (viewport pixels). */
+/** Which cards' title rows `[top, bottom]` are not whole inside the view (viewport pixels). */
 export function hiddenOutside(
-  cards: ReadonlyArray<{ id: string; top: number }>,
+  titles: ReadonlyArray<{ id: string; top: number; bottom: number }>,
   view: { top: number; bottom: number },
 ): HiddenCards {
   return {
-    above: cards.filter((card) => card.top < view.top).map((card) => card.id),
-    below: cards.filter((card) => card.top + TITLE_ROW_PX > view.bottom).map((card) => card.id),
+    above: titles.filter((title) => title.top < view.top).map((title) => title.id),
+    below: titles.filter((title) => title.top >= view.top && title.bottom > view.bottom).map((title) => title.id),
   }
 }
 
-/** The card a click on the mark goes to: the next one down, else the nearest one up. */
-export function nextHidden({ above, below }: HiddenCards): string | undefined {
-  return below[0] ?? above.at(-1)
+/**
+ * The card a click on the mark goes to, and which way that is: the nearest one in the
+ * direction of the last jump, else the nearest one the other way. Keeping the direction walks
+ * every hidden card – starting over from «down» each time, three spread Hoch cards with the
+ * last one in view made the clicks swap between the other two (Sol review).
+ */
+export function nextHidden(
+  { above, below }: HiddenCards,
+  direction: JumpDirection = "down",
+): { id: string; direction: JumpDirection } | undefined {
+  const down = below[0]
+  const up = above.at(-1)
+  if (direction === "up" && up) return { id: up, direction: "up" }
+  if (down) return { id: down, direction: "down" }
+  return up ? { id: up, direction: "up" } : undefined
 }
 
 const same = (a: HiddenCards, b: HiddenCards) =>
@@ -60,11 +73,13 @@ export function useHiddenCards(scroller: HTMLElement | null, ids: readonly strin
     const update = () => {
       frame = 0
       const box = scroller.getBoundingClientRect()
-      const cards = wanted.flatMap((id) => {
+      const titles = wanted.flatMap((id) => {
         const card = scroller.querySelector<HTMLElement>(`[data-incident-id="${id}"]`)
-        return card ? [{ id, top: card.getBoundingClientRect().top }] : []
+        if (!card) return []
+        const { top, bottom } = (card.querySelector<HTMLElement>("[data-card-title]") ?? card).getBoundingClientRect()
+        return [{ id, top, bottom }]
       })
-      const next = hiddenOutside(cards, { top: box.top, bottom: box.bottom })
+      const next = hiddenOutside(titles, { top: box.top, bottom: box.bottom })
       setHidden((prev) => (same(prev, next) ? prev : next))
     }
     const schedule = () => {
