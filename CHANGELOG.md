@@ -219,6 +219,15 @@ will keep holding.
 
 ### Fixed
 
+- **A card handed over to KP Front stays handed over when it is merged into another card.**
+  The surviving card keeps the mark («an KP Front hh:mm»), so «An KP Front übergeben» on it
+  sends nothing a second time. «Trennen» takes the mark back off the surviving card, unless
+  another handed-over card is still merged into it.
+- **A Divera alarm and a /feld «Zusammenführen» at the same place no longer block each other.**
+  The attach flags the open card as «mögliches Duplikat» while the Meldung from the field is
+  being merged into that card. Each waited for the other, and the database aborted one of the
+  two writes. Now both go through.
+
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
     earliest of merged alarms) instead of when the card was made; the confirm calls the row
