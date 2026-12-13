@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ApiKeptElsewhere } from '@/lib/api-client'
+
+const unmutedToast = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/toast-lifetime', () => ({ unmutedToast }))
+const emitAppEvent = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/app-events', () => ({ emitAppEvent }))
+const requestIncidentHighlight = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/notification-highlight', () => ({ requestIncidentHighlight }))
+
+import { reopenKeptToast } from './reopen-kept-toast'
+
+const kept = (name: string, holder: Partial<ApiKeptElsewhere>): ApiKeptElsewhere => ({
+  resource_type: 'vehicle',
+  resource_id: `id-${name}`,
+  name,
+  holder_kind: null,
+  holder_id: null,
+  holder_label: null,
+  ...holder,
+})
+const kellerSued = { holder_kind: 'group', holder_id: 'g-1', holder_label: 'Keller Süd' } as const
+
+/** The one toast shown: title, description and its action. */
+function shown() {
+  expect(unmutedToast).toHaveBeenCalledOnce()
+  const [title, options] = unmutedToast.mock.calls[0]
+  return { title, description: options.description, action: options.action }
+}
+
+beforeEach(() => {
+  unmutedToast.mockReset()
+  emitAppEvent.mockReset()
+  requestIncidentHighlight.mockReset()
+})
+
+describe('reopenKeptToast', () => {
+  it('says the picked sentence, and «Zum Auftrag» opens that Auftrag', () => {
+    reopenKeptToast('Konsumstrasse 22', [kept('TLF', kellerSued)])
+
+    const { title, description, action } = shown()
+    expect(title).toBe('Konsumstrasse 22 wieder offen')
+    expect(description).toBe('TLF bleibt bei Auftrag «Keller Süd» – nicht zurückgeholt.')
+    expect(action.label).toBe('Zum Auftrag')
+    action.onClick()
+    expect(emitAppEvent).toHaveBeenCalledExactlyOnceWith('kp:open-auftraege', { groupId: 'g-1' })
+  })
+
+  it('one sentence per holder; the action goes to the first one, an Einsatz here', () => {
+    reopenKeptToast('Konsumstrasse 22', [
+      kept('Meier Hans', { holder_kind: 'incident', holder_id: 'inc-7', holder_label: '7 · Bahnhofstrasse 3' }),
+      kept('TLF', kellerSued),
+      kept('MTW', kellerSued),
+      kept('Pio', {}),
+    ])
+
+    const { description, action } = shown()
+    expect(description).toBe(
+      'Meier Hans bleibt bei Einsatz «7 · Bahnhofstrasse 3» – nicht zurückgeholt. ' +
+        'TLF, MTW bleiben bei Auftrag «Keller Süd» – nicht zurückgeholt. ' +
+        'Pio ist anderswo eingeteilt – nicht zurückgeholt.',
+    )
+    expect(action.label).toBe('Zum Einsatz')
+    action.onClick()
+    expect(requestIncidentHighlight).toHaveBeenCalledExactlyOnceWith('inc-7')
+  })
+
+  it('no action when nothing kept it in this Ereignis; no toast when nothing was kept', () => {
+    reopenKeptToast('Konsumstrasse 22', [kept('Pio', {})])
+    expect(shown().action).toBeUndefined()
+
+    unmutedToast.mockReset()
+    reopenKeptToast('Konsumstrasse 22', [])
+    expect(unmutedToast).not.toHaveBeenCalled()
+  })
+})

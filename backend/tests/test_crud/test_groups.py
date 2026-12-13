@@ -569,10 +569,14 @@ class TestReleaseOnLastStop:
             db_session, route_b.id, "vehicle", test_vehicle.id, test_user, mock_request
         )
 
-        await incidents_crud.update_incident_status(db_session, stop_a.id, "active", test_user, mock_request)
+        reopened = await incidents_crud.update_incident_status(db_session, stop_a.id, "active", test_user, mock_request)
 
         assert await group_assignments_crud.get_group_assignments(db_session, route_a.id) == []
         assert len(await group_assignments_crud.get_group_assignments(db_session, route_b.id)) == 1
+        # The board's toast: «TLF bleibt bei Auftrag «B» – nicht zurückgeholt.»
+        assert [
+            (k.resource_id, k.name, k.holder_kind, k.holder_id, k.holder_label) for k in reopened.kept_elsewhere
+        ] == [(test_vehicle.id, test_vehicle.name, "group", route_b.id, "B")]
 
     async def test_reopen_leaves_a_person_who_went_to_an_auftrag(
         self, db_session, test_event, test_user, mock_request, test_personnel
@@ -593,7 +597,7 @@ class TestReleaseOnLastStop:
             db_session, route.id, "personnel", test_personnel.id, test_user, mock_request
         )
 
-        await incidents_crud.update_incident_status(db_session, card.id, "active", test_user, mock_request)
+        reopened = await incidents_crud.update_incident_status(db_session, card.id, "active", test_user, mock_request)
 
         on_card = await db_session.scalar(
             select(IncidentAssignment.id).where(
@@ -602,6 +606,9 @@ class TestReleaseOnLastStop:
         )
         assert on_card is None
         assert len(await group_assignments_crud.get_group_assignments(db_session, route.id)) == 1
+        assert [(k.resource_type, k.resource_id, k.holder_id) for k in reopened.kept_elsewhere] == [
+            ("personnel", test_personnel.id, route.id)
+        ]
 
     async def test_reopen_puts_a_mirrored_vehicle_back_on_the_card_and_the_auftrag(
         self, db_session, test_event, test_user, mock_request, test_vehicle
@@ -620,8 +627,9 @@ class TestReleaseOnLastStop:
         await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
         assert await group_assignments_crud.get_group_assignments(db_session, route.id) == []
 
-        await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
+        reopened = await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
 
+        assert reopened.kept_elsewhere == []
         assert len(await group_assignments_crud.get_group_assignments(db_session, route.id)) == 1
         on_card = await db_session.scalar(
             select(IncidentAssignment.id).where(
@@ -629,6 +637,31 @@ class TestReleaseOnLastStop:
             )
         )
         assert on_card is not None
+
+    async def test_reopen_names_a_mirrored_vehicle_that_went_elsewhere_once(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Block 17: the stop's TLF was mirrored onto its Auftrag, both rows were released, and the TLF
+        went to Auftrag B. Both restores skip it – the toast names it once."""
+        from app.crud import incidents as incidents_crud
+
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="G")
+        route_b = await _make_group(db_session, test_event, test_user, mock_request, name="B")
+        stop = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        stop_b = await _make_incident(db_session, test_event, test_user, title="B1", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id], test_user, mock_request)
+        await groups_crud.add_stops_to_group(db_session, route_b.id, [stop_b.id], test_user, mock_request)
+        await assignment_crud.assign_resource(db_session, stop.id, "vehicle", test_vehicle.id, test_user, mock_request)
+        await group_assignments_crud.mirror_to_auftrag(db_session, route.id, stop.id)
+        await db_session.flush()
+        await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route_b.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+
+        reopened = await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
+
+        assert [(k.resource_id, k.holder_id) for k in reopened.kept_elsewhere] == [(test_vehicle.id, route_b.id)]
 
     async def test_reopen_gives_a_stop_back_the_vehicle_its_auftrag_still_mirrors(
         self, db_session, test_event, test_user, mock_request, test_vehicle

@@ -4,8 +4,9 @@
  * Moved verbatim out of `OperationsProvider` (see `BoardMutationContext`).
  */
 
-import { apiClient, ApiError, type ApiIncident, type ApiIncidentCreate, type ApiIncidentUpdate } from "@/lib/api-client"
-import { getIncidentRefLabel } from "@/lib/incident-types"
+import { apiClient, ApiError, type ApiIncident, type ApiIncidentCreate, type ApiIncidentUpdate, type ApiKeptElsewhere } from "@/lib/api-client"
+import { getIncidentRefLabel, getIncidentRefParts } from "@/lib/incident-types"
+import { reopenKeptToast } from "@/lib/reopen-kept-toast"
 import { isValidUUID } from "@/lib/utils/validation"
 import { toast } from "sonner"
 import { undoToast } from "@/lib/toast-undo"
@@ -272,7 +273,7 @@ export function createIncidentActions(board: BoardMutationContext) {
         const queued = noteFieldQueued(operationId, sentTexts, scopeAtEdit)
         // Filled by the queued task — a holder, because TypeScript does not
         // follow an assignment made inside the callback.
-        const sent: { ticket?: FieldSaveTicket } = {}
+        const sent: { ticket?: FieldSaveTicket; keptElsewhere?: ApiKeptElsewhere[] } = {}
 
         try {
           const wrote = await patchQueueRef.current.run(
@@ -284,15 +285,20 @@ export function createIncidentActions(board: BoardMutationContext) {
               if (fieldSaveUser(getFieldSaveScope()) !== userAtEdit) return false
               sent.ticket = noteFieldSend(queued)
               const { textBase } = sent.ticket
-              await apiClient.updateIncident(
+              const answer = await apiClient.updateIncident(
                 operationId,
                 Object.keys(textBase).length > 0 ? { ...apiUpdates, text_base: textBase } : apiUpdates,
               )
+              sent.keptElsewhere = answer.kept_elsewhere
               return true
             },
           )
           if (sent.ticket) noteFieldSettled(sent.ticket, { ok: true })
-          if (isReopeningOperation) await refreshOperations()
+          if (isReopeningOperation) {
+            await refreshOperations()
+            // What went to another Einsatz or Auftrag meanwhile stayed there: say so (block 17).
+            if (currentOp) reopenKeptToast(getIncidentRefParts(currentOp).place, sent.keptElsewhere ?? [])
+          }
           return wrote ? batchedUpdates : null
         } catch (err) {
           // A 409 is somebody else's newer write – an answer the UI states, not a fault to log.

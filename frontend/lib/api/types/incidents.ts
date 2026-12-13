@@ -21,6 +21,12 @@ export type IncidentStatus = Out<'IncidentStatus'>
 /** One card as the board loads it (backend `IncidentResponse`). */
 export type ApiIncident = Out<'IncidentResponse'>
 
+/** The answer to a status change or an edit: the card plus what a reopen left elsewhere. */
+export type ApiIncidentUpdateResponse = Out<'IncidentUpdateResponse'>
+
+/** One resource a reopen out of «Abgeschlossen» left where it is now. */
+export type ApiKeptElsewhere = Out<'KeptElsewhere'>
+
 /** An open incident that is probably the same Schadenplatz
  *  (`GET /api/incidents/duplicate-candidates`). The backend publishes `type` and
  *  `status` as `str`; they are the card's own fields. */

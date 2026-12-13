@@ -1,6 +1,7 @@
 """Resource assignment CRUD operations."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -37,7 +38,7 @@ from .locking import (
     lock_resource,
     lock_resources,
 )
-from .planned_assignments import ensure_not_busy, fulfil, jetzt_holders, never_binds
+from .planned_assignments import JetztHolder, ensure_not_busy, fulfil, jetzt_holders, never_binds
 
 
 def not_on_board_error() -> DomainError:
@@ -823,6 +824,16 @@ async def auto_release_incident_resources(
     return released
 
 
+@dataclass(frozen=True)
+class LeftElsewhere:
+    """A released resource a reopen left where it is now. ``holder``: the Einsatz or Auftrag of
+    this Ereignis that has it; None when it is Jetzt only outside this Ereignis."""
+
+    resource_type: str
+    resource_id: uuid.UUID
+    holder: JetztHolder | None
+
+
 async def restore_released_assignments(
     db: AsyncSession,
     entries: list[Any] | None,
@@ -830,6 +841,7 @@ async def restore_released_assignments(
     current_user: User | None,
     request: Request | None,
     own_group_id: uuid.UUID | None = None,
+    kept: list[LeftElsewhere] | None = None,
 ) -> int:
     """Undo the release a completion performed — the other half of the record above.
 
@@ -843,11 +855,11 @@ async def restore_released_assignments(
     kp-rueck-3 – the TLF released by A's last stop and sent to B came back to A too).
     An undo seconds after the completion finds nothing reassigned and restores
     everything; a reopen an hour later must not silently put a person back on two
-    incidents at once behind the operator's back. The skip is deliberate and
-    quiet — the board shows what came back, and what did not is visibly on the
-    other incident. The caller holds the resource locks (`_undo_completion_release`).
+    incidents at once behind the operator's back. The skip is deliberate; the reopen
+    names what stayed where (``kept``, the board's toast). The caller holds the resource locks (`_undo_completion_release`).
     ``own_group_id``: the reopened card's Auftrag. Its row is the mirror of the card's own row
-    (the Auftrag keeps it while another stop is open), not somewhere else.
+    (the Auftrag keeps it while another stop is open), not somewhere else. ``kept`` collects
+    each skipped resource with where it is, so the reopen can say so (the board's toast).
 
     Only ``kind == "incident"`` entries are this module's business; the Auftrag's
     shared rows live in another table and are restored by the group twin.
@@ -873,9 +885,14 @@ async def restore_released_assignments(
                 IncidentAssignment.unassigned_at.is_(None),
             )
         )
-        if conflict is not None or await jetzt_elsewhere(
+        holders = await holders_elsewhere(
             db, event_id, assignment.resource_type, assignment.resource_id, except_group_id=own_group_id
-        ):
+        )
+        if conflict is not None or holders:
+            if kept is not None:
+                kept.append(
+                    LeftElsewhere(assignment.resource_type, assignment.resource_id, holders[0] if holders else None)
+                )
             continue
         assignment.unassigned_at = None
         assignment.is_leader = False  # claimed below, once the incident is known to be free
@@ -934,24 +951,25 @@ async def restore_released_assignments(
     return restored
 
 
-async def jetzt_elsewhere(
+async def holders_elsewhere(
     db: AsyncSession,
     event_id: uuid.UUID,
     resource_type: str,
     resource_id: uuid.UUID,
     except_incident_id: uuid.UUID | None = None,
     except_group_id: uuid.UUID | None = None,
-) -> bool:
-    """Whether a reopen must leave this resource where it is now: Jetzt on any Einsatz or
-    Auftrag of the Ereignis (`jetzt_holders`, Reko rows excluded as everywhere) other than
+) -> list[JetztHolder]:
+    """Where a reopen must leave this resource: every Einsatz or Auftrag of the Ereignis it is
+    Jetzt on (`jetzt_holders`, Reko rows excluded as everywhere) other than
     ``except_incident_id`` – the reopened card, whose own rows were just put back – and
-    ``except_group_id`` – the reopened card's own Auftrag."""
+    ``except_group_id`` – the reopened card's own Auftrag. Empty: it may come back."""
     holders = (await jetzt_holders(db, event_id, resource_type, [resource_id]))[resource_id]
-    return any(
-        not (h.kind == "incident" and h.holder_id == except_incident_id)
-        and not (h.kind == "group" and h.holder_id == except_group_id)
+    return [
+        h
         for h in holders
-    )
+        if not (h.kind == "incident" and h.holder_id == except_incident_id)
+        and not (h.kind == "group" and h.holder_id == except_group_id)
+    ]
 
 
 async def _ensure_held_only_by(

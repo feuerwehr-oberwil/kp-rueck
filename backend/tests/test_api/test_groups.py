@@ -696,6 +696,45 @@ async def test_final_stop_release_broadcasts_group_refresh(
     assert broadcast.await_args.args[0]["id"] == group["id"]
 
 
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_reopen_answers_what_stayed_elsewhere_and_broadcasts_the_plain_card(
+    editor_client: AsyncClient, test_event: Event, test_incident: Incident, test_vehicle: Vehicle
+):
+    """Block 17 (mock picks 13.12.): the stop's TLF went to Auftrag «Keller Süd» while the stop
+    was closed. The reopen's answer names it for the caller's toast; other boards get the card."""
+    route_a = await _create_group(editor_client, test_event, name="A")
+    route_b = await _create_group(editor_client, test_event, name="Keller Süd")
+    await editor_client.post(
+        f"/api/incident-groups/{route_a['id']}/stops", json={"incident_ids": [str(test_incident.id)]}
+    )
+    assign = {"resource_type": "vehicle", "resource_id": str(test_vehicle.id)}
+    await editor_client.post(f"/api/incident-groups/{route_a['id']}/assign", json=assign)
+    closed = await editor_client.post(
+        f"/api/incidents/{test_incident.id}/status", json={"from_status": "incoming", "to_status": "complete"}
+    )
+    assert closed.json()["kept_elsewhere"] == []
+    await editor_client.post(f"/api/incident-groups/{route_b['id']}/assign", json=assign)
+
+    with patch("app.api.incidents.broadcast_incident_update", new_callable=AsyncMock) as broadcast:
+        response = await editor_client.post(
+            f"/api/incidents/{test_incident.id}/status", json={"from_status": "complete", "to_status": "active"}
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["kept_elsewhere"] == [
+        {
+            "resource_type": "vehicle",
+            "resource_id": str(test_vehicle.id),
+            "name": test_vehicle.name,
+            "holder_kind": "group",
+            "holder_id": route_b["id"],
+            "holder_label": "Keller Süd",
+        }
+    ]
+    assert "kept_elsewhere" not in broadcast.await_args.args[0]
+
+
 # ============================================
 # Auth: viewer 403 on mutations, 200 on GETs
 # ============================================

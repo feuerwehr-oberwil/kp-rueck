@@ -9,7 +9,7 @@ row on the same Auftrag is rejected.
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Request
 from sqlalchemy import and_, func, select
@@ -35,6 +35,9 @@ from ..utils.errors import ErrorMessages
 from .assignments import _reko_personnel_ids, ensure_assignable, leader_not_personnel_error, leader_rank, released_error
 from .locking import lock_groups, lock_resource
 from .planned_assignments import ensure_not_busy, fulfil
+
+if TYPE_CHECKING:
+    from .assignments import LeftElsewhere
 
 
 async def mirror_to_auftrag(
@@ -375,6 +378,7 @@ async def restore_released_group_resources(
     current_user: User | None,
     request: Request | None,
     reopened_incident_id: uuid.UUID | None = None,
+    kept: "list[LeftElsewhere] | None" = None,
 ) -> int:
     """Undo the last-stop release when the stop is reopened — the group twin of
     ``assignments.restore_released_assignments``.
@@ -386,9 +390,9 @@ async def restore_released_group_resources(
     table included (kp-rueck-3) – except on ``reopened_incident_id``: its own rows, put back
     just before, held the resource next to the Auftrag before the completion too (a `/feld`
     takeover mirrors a stop's vehicle onto the route). Flushes only; the caller holds the
-    resource locks.
+    resource locks. ``kept`` collects each skipped resource with where it is.
     """
-    from .assignments import jetzt_elsewhere, parse_released_entries
+    from .assignments import LeftElsewhere, holders_elsewhere, parse_released_entries
 
     wanted = parse_released_entries(entries, "group")
     if not wanted:
@@ -400,9 +404,12 @@ async def restore_released_group_resources(
     for assignment in result.scalars().all():
         if assignment.unassigned_at is None:
             continue
-        if await jetzt_elsewhere(
+        holders = await holders_elsewhere(
             db, event_id, assignment.resource_type, assignment.resource_id, except_incident_id=reopened_incident_id
-        ):
+        )
+        if holders:
+            if kept is not None:
+                kept.append(LeftElsewhere(assignment.resource_type, assignment.resource_id, holders[0]))
             continue
         assignment.unassigned_at = None
         restored += 1
