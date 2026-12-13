@@ -271,20 +271,25 @@ export const DroppableColumn = memo(function DroppableColumn({
   })
   // Which way the last jump went: the next click keeps going that way while there is more.
   const jumpDirectionRef = useRef<JumpDirection>('down')
-  // The card the last jump went to, and when: a click while it still scrolls there (until
-  // `JUMP_LANDS_MS`) goes on to the next one instead of to the same card again.
-  const lastJumpRef = useRef<{ id: string; at: number } | null>(null)
+  // The cards jumps are still on their way to (id → when): clicks before they land go on to
+  // the next card each time. A card leaves the set once its heading shows (it landed – a
+  // later scroll that hides it again makes it a target again), or after `JUMP_LANDS_MS`.
+  const pendingJumpsRef = useRef(new Map<string, number>())
+  for (const id of pendingJumpsRef.current.keys()) {
+    if (!hiddenHigh.above.includes(id) && !hiddenHigh.below.includes(id)) pendingJumpsRef.current.delete(id)
+  }
   /** Scroll to, ring and open the next hidden Hoch card – what pointing at a card does on the
    *  board (notification-highlight.ts). `allowModal: false`, as for a sidebar binding: on a
    *  narrow desktop a modal would cover the card the jump just ringed. The mark may vanish
    *  under a keyboard user's focus, so focus goes to the card (its roving tab stop). */
   const showHiddenHigh = () => {
-    const last = lastJumpRef.current
-    const landing = last && Date.now() - last.at < JUMP_LANDS_MS ? last.id : undefined
-    const target = nextHidden(hiddenHigh, jumpDirectionRef.current, landing)
+    const pending = pendingJumpsRef.current
+    const now = Date.now()
+    for (const [id, at] of pending) if (now - at >= JUMP_LANDS_MS) pending.delete(id)
+    const target = nextHidden(hiddenHigh, jumpDirectionRef.current, new Set(pending.keys()))
     if (!target) return
     jumpDirectionRef.current = target.direction
-    lastJumpRef.current = { id: target.id, at: Date.now() }
+    pending.set(target.id, now)
     requestIncidentHighlight(target.id, { allowModal: false })
     body?.querySelector<HTMLElement>(`[data-incident-id="${target.id}"]`)?.focus({ preventScroll: true })
   }

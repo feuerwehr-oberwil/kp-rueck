@@ -40,16 +40,16 @@ export function hiddenOutside(
  * direction of the last jump, else the nearest one the other way. Keeping the direction walks
  * every hidden card – starting over from «down» each time, three spread Hoch cards with the
  * last one in view made the clicks swap between the other two (Sol review).
- * `skip`: the card a jump is still scrolling to – a second click before it lands goes on to
- * the one after it, not to the same card again.
+ * `skip`: the cards jumps are still scrolling to – clicks before they land go on to the
+ * next card each time, not back to one already on its way.
  */
 export function nextHidden(
   { above, below }: HiddenCards,
   direction: JumpDirection = "down",
-  skip?: string,
+  skip: ReadonlySet<string> = new Set(),
 ): { id: string; direction: JumpDirection } | undefined {
-  const down = below.find((id) => id !== skip)
-  const up = above.findLast((id) => id !== skip)
+  const down = below.find((id) => !skip.has(id))
+  const up = above.findLast((id) => !skip.has(id))
   if (direction === "up" && up) return { id: up, direction: "up" }
   if (down) return { id: down, direction: "down" }
   return up ? { id: up, direction: "up" } : undefined

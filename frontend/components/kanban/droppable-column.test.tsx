@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { renderWithIntl } from '@/test-utils/render-with-intl'
@@ -246,19 +246,36 @@ describe('a Hoch card out of sight', () => {
     stop()
   })
 
-  it('goes on to the next card when clicked again before the jump lands', async () => {
+  it('goes on to the next card each time it is clicked again before the jumps land', async () => {
     const user = userEvent.setup()
     const pointedAt: string[] = []
     const stop = onIncidentHighlight((id) => pointedAt.push(id))
     const high = { priority: 'high' as const }
-    renderWithIntl(<Board operations={[op('a'), op('b'), op('c'), op('h1', high), op('d'), op('h2', high)]} />)
+    renderWithIntl(<Board operations={[op('a'), op('b'), op('c'), op('h1', high), op('d'), op('h2', high), op('h3', high)]} />)
 
-    // jsdom never scrolls: both clicks find h1 and h2 still below.
-    const mark = await screen.findByRole('button', { name: 'Eingegangen: 2 Hoch weiter unten' })
+    // jsdom never scrolls: every click finds h1, h2 and h3 still below.
+    const mark = await screen.findByRole('button', { name: 'Eingegangen: 3 Hoch weiter unten' })
     await user.click(mark)
     await user.click(mark)
+    await user.click(mark)
 
-    expect(pointedAt).toEqual(['h1', 'h2'])
+    expect(pointedAt).toEqual(['h1', 'h2', 'h3'])
+    stop()
+  })
+
+  it('jumps again to a card that landed and was scrolled away', async () => {
+    const user = userEvent.setup()
+    const pointedAt: string[] = []
+    const stop = onIncidentHighlight((id) => pointedAt.push(id))
+    renderWithIntl(<Board operations={[op('a'), op('b'), op('c'), op('h', { priority: 'high' })]} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Eingegangen: 1 Hoch weiter unten' }))
+    scrollColumn(300) // the jump lands: h in view, the mark goes
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Hoch/ })).not.toBeInTheDocument())
+    scrollColumn(0) // the operator scrolls back up at once
+    await user.click(await screen.findByRole('button', { name: 'Eingegangen: 1 Hoch weiter unten' }))
+
+    expect(pointedAt).toEqual(['h', 'h'])
     stop()
   })
 
