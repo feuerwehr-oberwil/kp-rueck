@@ -45,9 +45,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, inspect, or_, select
+from sqlalchemy import event, exists, inspect, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..models import (
     AuditLog,
@@ -662,6 +662,48 @@ async def journal_rows(db: AsyncSession, event_id: uuid.UUID, since_seq: int = 0
         q = q.where(or_(JournalEntry.seq > since_seq, JournalEntry.created_at >= _now() - OVERLAP))
     result = await db.execute(q)
     return [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in result.all()]
+
+
+def open_pendenzen(rows: list[JournalEntryOut]) -> list[JournalEntryOut]:
+    """The Pendenzen nobody has ticked off yet, soonest due first, each with its newest
+    wording (a correction is a row of its own). Read by the board's footer count, the
+    archive dialog's Restliste and the Lageblatt – the same answer the Verlauf gives
+    (`openPendenzen` in `frontend/lib/journal.ts`)."""
+    done = {row.resolves_id for row in rows if row.resolves_id is not None}
+    newest: dict[uuid.UUID, JournalEntryOut] = {}
+    for row in sorted(rows, key=lambda r: r.seq):
+        if row.corrects_id is not None:
+            newest[row.corrects_id] = row
+    pending = [row for row in rows if row.due_at is not None and row.id not in done]
+    return [
+        row.model_copy(update={"text": newest[row.id].text}) if row.id in newest else row
+        for row in sorted(pending, key=lambda r: (r.due_at, r.seq))
+    ]
+
+
+async def event_open_pendenzen(db: AsyncSession, event_id: uuid.UUID) -> list[JournalEntryOut]:
+    """`open_pendenzen` of one Ereignis, filtered in SQL: the Pendenzen without an «Erledigt»
+    row and their corrections, in ONE statement – two reads could pair a Pendenz still open in
+    the first with a wording that only came after its tick. Read on every board load (the
+    Restliste), so the resolved history of a long night is not read at all."""
+    pendenz, tick = aliased(JournalEntry), aliased(JournalEntry)
+    still_open = select(pendenz.id).where(
+        pendenz.event_id == event_id,
+        pendenz.kind == "manual",
+        pendenz.due_at.is_not(None),
+        ~exists().where(tick.resolves_id == pendenz.id),
+    )
+    result = await db.execute(
+        select(JournalEntry, Incident.title, Incident.deleted_at)
+        .outerjoin(Incident, Incident.id == JournalEntry.incident_id)
+        .where(
+            JournalEntry.event_id == event_id,
+            or_(JournalEntry.id.in_(still_open), JournalEntry.corrects_id.in_(still_open)),
+        )
+    )
+    return open_pendenzen(
+        [entry_out(entry, title, deleted_at is not None) for entry, title, deleted_at in result.all()]
+    )
 
 
 def merged_into(rows: list[JournalEntryOut]) -> dict[uuid.UUID, str]:

@@ -95,4 +95,28 @@ describe('bridgeSocketToQueries', () => {
     expect(reads[0]).toHaveBeenCalledTimes(3)
     stop()
   })
+
+  // Sol review (kp-rueck-2): the footer's Pendenzen count.
+  it('a journal line re-reads its Ereignis\'s Pendenzen; the standby sync re-reads every count', async () => {
+    const client = makeQueryClient()
+    const stop = bridgeSocketToQueries(client)
+    const reads = ['ev-a', 'ev-b'].map((eventId) => {
+      const fetch = vi.fn(async () => [])
+      new QueryObserver(client, { queryKey: queryKeys.eventPendenzen.of({ userId: 'u-1' }, eventId), queryFn: fetch }).subscribe(() => {})
+      return fetch
+    })
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+
+    socket.emit('journal_update', { action: 'created', data: { event_id: 'ev-b', seq: 7 } })
+    await vi.waitFor(() => expect(reads[1]).toHaveBeenCalledTimes(2))
+    expect(reads[0]).toHaveBeenCalledTimes(1)
+
+    // A Sperrung of one Ereignis writes no journal line.
+    socket.emit('closure_update', { event_id: 'ev-a' })
+    socket.emit('closure_update', { event_id: null })
+    await vi.waitFor(() => expect(reads[0]).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(reads[1]).toHaveBeenCalledTimes(3)
+    stop()
+  })
 })

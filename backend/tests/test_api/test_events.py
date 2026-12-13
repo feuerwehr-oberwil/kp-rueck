@@ -168,6 +168,23 @@ async def test_list_events_with_incident_count(editor_client: AsyncClient, event
     assert event["incident_count"] == 3
 
 
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_incident_count_leaves_out_deleted_incidents(
+    editor_client: AsyncClient, db_session: AsyncSession, event_with_incidents: Event
+):
+    """A deleted or merged Einsatz (soft-deleted) is off the board, so it is off the count too."""
+    first = (await db_session.scalars(select(Incident).where(Incident.event_id == event_with_incidents.id))).first()
+    assert first is not None
+    first.deleted_at = datetime.now(UTC)
+    await db_session.commit()
+
+    listed = (await editor_client.get("/api/events/")).json()["events"]
+    assert next(e for e in listed if e["id"] == str(event_with_incidents.id))["incident_count"] == 2
+    single = (await editor_client.get(f"/api/events/{event_with_incidents.id}")).json()
+    assert single["incident_count"] == 2
+
+
 # ============================================
 # Get Event Tests
 # ============================================
