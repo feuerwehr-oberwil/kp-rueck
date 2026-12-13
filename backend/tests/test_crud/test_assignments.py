@@ -861,6 +861,44 @@ class TestTransferAssignments:
         assert source_row.unassigned_at is None
         assert await assignment_crud.get_incident_assignments(db_session, second_incident.id) == []
 
+    async def test_transfer_reads_the_reko_roster_after_the_person_lock(
+        self,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_incident: Incident,
+        second_incident: Incident,
+        test_vehicle: Vehicle,
+        test_personnel: Personnel,
+        test_user: User,
+        mock_request,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        """Sol review r2: another desk makes the person Reko while holding their row lock; the
+        transfer that waited for that lock sees the role and leaves them where they are."""
+        for resource_type, resource_id in (("personnel", test_personnel.id), ("vehicle", test_vehicle.id)):
+            await assignment_crud.assign_resource(
+                db_session, test_incident.id, resource_type, resource_id, test_user, mock_request
+            )
+        real_lock = assignment_crud.lock_resources
+
+        async def role_granted_while_waiting(db, refs):
+            locked = await real_lock(db, refs)
+            db.add(
+                EventSpecialFunction(
+                    id=uuid4(), event_id=test_event.id, personnel_id=test_personnel.id, function_type="reko"
+                )
+            )
+            await db.flush()
+            return locked
+
+        monkeypatch.setattr(assignment_crud, "lock_resources", role_granted_while_waiting)
+        await assignment_crud.transfer_assignments(
+            db_session, test_incident.id, second_incident.id, test_user, mock_request
+        )
+
+        left = await assignment_crud.get_incident_assignments(db_session, test_incident.id)
+        assert [(a.resource_type, a.resource_id) for a in left] == [("personnel", test_personnel.id)]
+
     async def test_transfer_ignores_reko_personnel(
         self,
         db_session: AsyncSession,

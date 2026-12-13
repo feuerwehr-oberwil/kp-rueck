@@ -12,14 +12,9 @@ change. Read the section you touch. The visual rules and their reasons are
   server-rendered page here. Do not "restore" server components on a page as a cleanup: it fails
   on the first context hook. Server components are still fine for genuinely static leaf
   components that touch no context.
-- **A layout's `children` never sits directly in a host element**: write
-  `<main><RouteSlot>{children}</RouteSlot></main>`, not `<main>{children}</main>`
-  (`components/route-slot.tsx`). The route slot can still be pending when hydration reaches
-  `<main>`. The React in Next 15.5 then throws error #418 and re-renders the whole root
-  (18.10.2026; `route-slot.test.ts` goes red on that React).
-- **The app runs on the React that Next vendors, not on `package.json`'s.** Next 15.5 renders the
-  App Router with its own React (a 19.2 canary). So a React API that Vitest and tsc accept can
-  still be missing in the browser. `useEffectEvent` is one: import it from
+- **The app runs on the React that Next vendors, not on `package.json`'s.** Next renders the
+  App Router with its own React (a 19.3 canary in Next 16.5). So a React API that Vitest and tsc
+  accept can still be missing in the browser. Import `useEffectEvent` from
   `lib/hooks/use-effect-event.ts` (lint stops the import from 'react'). Use it for
   «the latest X without re-running». exhaustive-deps has 0 warnings, and the lint ratchet caps its disables. A
   disable that must stay says why on its line (`-- reason`).
@@ -290,13 +285,20 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
     `pagehide`), so the server sees edits in order.
   - Each text goes out with `text_base` (the text this window last saw the server confirm).
     Somebody else's newer text is a 409 `text_conflict`. It shows in amber under the field,
-    with «Meinen Text behalten» / «Diese Fassung übernehmen».
+    with «Meinen Text behalten» / «Diese Fassung übernehmen». The board takes the server's text
+    from the 409 at once, so «übernehmen» shows it even when the reload fails. The reload waits
+    behind the card's queued writes, or it paints another field's old text back.
   - A failed text stays as a draft in the field. Render the control's `value` from
     `useFieldSave(...).value`, never straight from `operation`, or a reload replaces the draft.
     The draft is sent again only via «Erneut synchronisieren». There is no automatic resend (the
     HTTP client never retries a mutation) and no offline queue.
+  - Closing or reloading the window asks first while a text failed, is in a PATCH that has not
+    answered (a 409 would have nobody to show it to) or waits behind one
+    (`fieldTextsAtRiskOnUnload`). It also asks when the debounced texts together, each with its
+    base, exceed 60 kB of JSON: the browser refuses larger keepalive bodies. Any other debounced
+    text is flushed on `pagehide` and does not ask.
   - Drafts are scoped to user + Ereignis. A user switch drops them, and a queued write of the
-    previous user is not sent.
+    previous user is not sent – nor a queued text across a sign-out and back in.
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's
     `IncidentTextField`.
 - **Stale banner**: a connected WebSocket vouches for the board only after a load got through

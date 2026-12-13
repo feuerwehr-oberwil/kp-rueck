@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -110,17 +111,58 @@ async def _guard_text_base(
         raise TextConflictError(field, current, changed_at, changed_by)
 
 
-async def _released_names(db: AsyncSession, transition: StatusTransition) -> list[str]:
-    """Who and what a completion released and a reopen would put back: people first, then vehicles."""
+async def _released_resources(db: AsyncSession, entries: list[Any] | None) -> list[tuple[str, uuid.UUID]]:
+    """``(resource_type, resource_id)`` of every row a completion released, from both tables."""
     from .assignments import parse_released_entries
 
-    entries = transition.released_assignments_json
     pairs: list[tuple[str, uuid.UUID]] = []
     for model, kind in ((IncidentAssignment, "incident"), (IncidentGroupAssignment, "group")):
         ids = parse_released_entries(entries, kind)
         if ids:
             rows = await db.execute(select(model.resource_type, model.resource_id).where(model.id.in_(ids)))
             pairs.extend((resource_type, resource_id) for resource_type, resource_id in rows.all())
+    return pairs
+
+
+async def _reopen_group_ids(db: AsyncSession, incident_id: uuid.UUID) -> set[uuid.UUID]:
+    """The Aufträge a reopen of this card would write to: those whose rows or Danach its latest
+    completion released. Locked by the caller with the card (groups before incidents), because
+    the restore key-shares them after it has locked resources – a stop detached since then is
+    no longer in the Auftrag whose lock the card brings (Sol review, kp-rueck-3).
+
+    Read before the card's lock: a completion that lands in between is undone only by a later
+    reopen, which reads it again."""
+    from .assignments import parse_released_entries
+
+    entries = await db.scalar(
+        select(StatusTransition.released_assignments_json)
+        .where(
+            StatusTransition.incident_id == incident_id,
+            StatusTransition.to_status == "complete",
+            StatusTransition.released_assignments_json.isnot(None),
+        )
+        .order_by(StatusTransition.timestamp.desc())
+        .limit(1)
+    )
+    group_ids: set[uuid.UUID] = set()
+    released = parse_released_entries(entries, "group")
+    if released:
+        rows = await db.scalars(
+            select(IncidentGroupAssignment.incident_group_id).where(IncidentGroupAssignment.id.in_(released))
+        )
+        group_ids.update(rows.all())
+    for entry in entries or []:
+        if isinstance(entry, dict) and entry.get("kind") == "planned" and entry.get("incident_group_id"):
+            try:
+                group_ids.add(uuid.UUID(str(entry["incident_group_id"])))
+            except ValueError:
+                continue
+    return group_ids
+
+
+async def _released_names(db: AsyncSession, transition: StatusTransition) -> list[str]:
+    """Who and what a completion released and a reopen would put back: people first, then vehicles."""
+    pairs = await _released_resources(db, transition.released_assignments_json)
     names: list[str] = []
     for resource_model, resource_type in ((Personnel, "personnel"), (Vehicle, "vehicle")):
         ids_of_type = {resource_id for kind, resource_id in pairs if kind == resource_type}
@@ -154,7 +196,12 @@ async def _guard_seen_status(
         return None
     if override_status == current:
         return seen_status
+    raise await _status_changed_error(db, incident)
 
+
+async def _status_changed_error(db: AsyncSession, incident: Incident) -> StatusChangedError:
+    """«Gerade geändert» for this card: where it is now, who put it there and when."""
+    current = incident.status
     result = await db.execute(
         select(StatusTransition, User)
         .outerjoin(User, StatusTransition.user_id == User.id)
@@ -164,11 +211,32 @@ async def _guard_seen_status(
     )
     row = result.first()
     if row is None:
-        raise StatusChangedError(current, None, None, [])
+        return StatusChangedError(current, None, None, [])
     last, user = row
     released = await _released_names(db, last) if current == "complete" and last.to_status == "complete" else []
     changed_by = (user.display_name or user.username) if user is not None else None
-    raise StatusChangedError(current, last.timestamp, changed_by, released)
+    return StatusChangedError(current, last.timestamp, changed_by, released)
+
+
+async def _lock_for_status_write(
+    db: AsyncSession, incident_id: uuid.UUID, new_status: str | None, extra_group_ids: Iterable[uuid.UUID | None] = ()
+) -> None:
+    """The locks of a status write: the card's Aufträge, those a reopen would write to
+    (`_reopen_group_ids`), then the card – in the order of `crud/locking.py`.
+
+    The reopen's Aufträge are read before the card's lock. A completion that lands in between
+    (the card closed, a stop detached) would be undone with an Auftrag nobody locked, so a
+    reopen that finds it under the lock is refused as «Gerade geändert» (Sol review) – the
+    board shows the closed card, and the next reopen locks the right Auftrag."""
+    reopen_groups = await _reopen_group_ids(db, incident_id)
+    await lock_incident_with_group(db, incident_id, extra_group_ids=[*extra_group_ids, *reopen_groups])
+    if new_status is None or new_status == "complete":
+        return
+    if await _reopen_group_ids(db, incident_id) <= reopen_groups:
+        return
+    incident = await get_incident(db, incident_id)
+    if incident is not None and incident.status == "complete":
+        raise await _status_changed_error(db, incident)
 
 
 #: The two statuses whose FIRST entry auto-prints the Einsatzzettel. Narrower than
@@ -748,9 +816,15 @@ async def _undo_completion_release(
     completion = result.scalar_one_or_none()
     if completion is not None:
         entries = completion.released_assignments_json
-        await assignments_crud.restore_released_assignments(db, entries, current_user, request)
+        # One lock over every released resource, in the global order, before either table is read:
+        # an assign of one of them that runs meanwhile is seen, not raced (Astra hunt 2026-12-12,
+        # kp-rueck-3). Both restores then skip what is Jetzt on another Einsatz or Auftrag.
+        await lock_resources(db, await _released_resources(db, entries))
+        await assignments_crud.restore_released_assignments(
+            db, entries, incident.event_id, current_user, request, own_group_id=incident.group_id
+        )
         group_restored = await group_assignments_crud.restore_released_group_resources(
-            db, entries, current_user, request
+            db, entries, incident.event_id, current_user, request, reopened_incident_id=incident.id
         )
         await planned_crud.restore_dropped(db, entries, incident.event_id)
         completion.released_assignments_json = None
@@ -787,7 +861,7 @@ async def update_incident(
         # `update_incident_status` takes, in the order of `crud/locking.py`: the Auftrag it
         # is on and the one the body moves it into, then the incident. Completion releases
         # the route's squad under that lock.
-        await lock_incident_with_group(db, incident_id, extra_group_ids=[incident_update.group_id])
+        await _lock_for_status_write(db, incident_id, incident_update.status, [incident_update.group_id])
     incident = await get_incident(db, incident_id)
     if not incident:
         return None
@@ -1010,8 +1084,9 @@ async def update_incident_status(
     # the last stop releases the route's squad under the Auftrag lock, and a stop
     # reorder takes the same two rows in the same order. The rows are re-read
     # (populate_existing), so a copy the caller loaded earlier cannot hide a commit
-    # that landed while this request waited.
-    await lock_incident_with_group(db, incident_id)
+    # that landed while this request waited. A reopen also writes to the Aufträge its
+    # completion released (`_reopen_group_ids`), so they are locked here too.
+    await _lock_for_status_write(db, incident_id, new_status)
     incident = await get_incident(db, incident_id)
     if not incident:
         return None

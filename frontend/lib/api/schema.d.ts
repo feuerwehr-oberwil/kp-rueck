@@ -1151,7 +1151,10 @@ export interface paths {
         };
         /**
          * List Events
-         * @description List all events (excluding archived by default).
+         * @description List all events (excluding archived by default), the most recently active first.
+         *
+         *     ``total`` counts every event the filter matches, not only this page: the Ereignis list
+         *     asks for the 500 most recent in one request and says when there are more.
          *
          *     Args:
          *         include_archived: Include archived events in results
@@ -1512,7 +1515,7 @@ export interface paths {
         };
         /**
          * Export Event Report
-         * @description Generate a presentable PDF after-action report (Einsatzrapport) for an event.
+         * @description Generate a presentable PDF after-action report (Einsatztagebuch) for an event.
          *
          *     Unlike the Excel audit export (built for billing), this is a formatted debrief
          *     /handover document: cover block, summary counts, an incident overview table and
@@ -5916,11 +5919,16 @@ export interface paths {
         put?: never;
         /**
          * Simulate Vehicle Breakdown
-         * @description Inject "Fahrzeug fällt aus": a random assigned vehicle becomes unavailable.
+         * @description Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
          *
-         *     Stops the vehicle's simulated GPS drive (if any) and raises a critical
-         *     notification — the trainee has to unassign it and dispatch a replacement.
-         *     The assignment is deliberately left in place: cleaning up is the exercise.
+         *     Raises a critical exercise notification, writes the fact on the incident and stops the
+         *     vehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The
+         *     assignment is deliberately left in place: cleaning up is the exercise.
+         *
+         *     The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
+         *     is never touched: a drill that marked the real TLF defect kept it out of every real
+         *     alarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,
+         *     keyed by the assignment, is what marks the vehicle as down in this Übung.
          */
         post: operations["simulate_vehicle_breakdown_api_training_events__event_id__simulate_vehicle_breakdown__incident_id__post"];
         delete?: never;
@@ -6443,6 +6451,10 @@ export interface components {
             priority?: string | null;
             /** Started At */
             started_at?: string | null;
+            /** Upstream Source */
+            upstream_source?: string | null;
+            /** Upstream Id */
+            upstream_id?: string | null;
         };
         /**
          * AlarmWebhookSecret
@@ -7556,6 +7568,12 @@ export interface components {
             poll_count: number;
             /** Error Count */
             error_count: number;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Started */
+            started: boolean;
+            /** Stale */
+            stale: boolean;
         };
         /**
          * DiveraResponseKindCounts
@@ -10360,6 +10378,10 @@ export interface components {
             started_at: string | null;
             /** Number */
             number: string | null;
+            /** Upstream Source */
+            upstream_source?: string | null;
+            /** Upstream Id */
+            upstream_id?: string | null;
         };
         /**
          * KpFrontHandoff
@@ -10399,6 +10421,12 @@ export interface components {
             alarm: components["schemas"]["KpFrontAlarm"];
             /** Fingerprint */
             fingerprint: string;
+            /** Source Priority */
+            source_priority: string;
+            /** Alarm Time Known */
+            alarm_time_known: boolean;
+            /** Sent */
+            sent?: ("same" | "changed" | "unknown") | null;
         };
         /**
          * KpFrontSend
@@ -13461,6 +13489,11 @@ export interface components {
             target_incident_id: string;
             /** Assignment Ids */
             assignment_ids?: string[] | null;
+            /**
+             * Exclusive
+             * @default false
+             */
+            exclusive?: boolean;
         };
         /**
          * TransferAssignmentsResponse
@@ -14030,6 +14063,8 @@ export interface components {
              * Format: uuid
              */
             event_id: string;
+            /** Number */
+            number?: number | null;
             /** Title */
             title: string;
             type: components["schemas"]["IncidentType"];

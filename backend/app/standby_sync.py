@@ -57,6 +57,10 @@ BOOKKEEPING = frozenset({"updated_at", "last_activity_at"})
 # (`merge_link_generations`): a revoke made on either side while they were apart survives, and
 # a link issued on either side before the other's revoke no longer matches. No clock involved.
 LINK_GENERATIONS = frozenset({"checkin_link_generation", "viewer_link_generation", "alarm_link_generation"})
+# Rows whose columns only mean something together: on a clash, the leader's row stands whole. An
+# attendance row is one stint (arrival, departure, the earlier stints) – mixed column by column,
+# a cleared stint came back in the hours with a member present and no arrival time.
+WHOLE_ROWS = frozenset({"event_attendance"})
 LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
 # A column that belongs to another: it comes from the side whose value of that column the merge
 # took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
@@ -439,6 +443,8 @@ def merge(
                 conflict(table, row_id, "deleted", deleted_on=follower, row=m)
             continue
         merged, clashes = _merge_row(b, *(_as_dismissed(b, m, t) if table == "notifications" else (m, t)))
+        if clashes and table in WHOLE_ROWS:
+            merged = m
         plan.merged[key] = merged
         if merged != m:
             plan.to_leader.append(Op(table, row_id, merged, m))

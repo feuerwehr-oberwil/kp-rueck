@@ -144,8 +144,9 @@ const rows: Row[] = [
   // Settings / events
   ['getAllSettings', () => apiClient.getAllSettings(), 'GET', '/api/settings/'],
   ['updateSetting', () => apiClient.updateSetting('home_city', 'Oberwil'), 'PATCH', '/api/settings/home_city', { value: 'Oberwil' }],
-  ['getEvents', () => apiClient.getEvents(), 'GET', '/api/events/'],
-  ['getEvents(archived)', () => apiClient.getEvents(true), 'GET', '/api/events/?include_archived=true'],
+  // The server's maximum in one request – its default page of 100 is too short for the list.
+  ['getEvents', () => apiClient.getEvents(), 'GET', '/api/events/?limit=500'],
+  ['getEvents(archived)', () => apiClient.getEvents(true), 'GET', '/api/events/?limit=500&include_archived=true'],
   ['archiveEvent', () => apiClient.archiveEvent('e1', { checkoutAttendees: true }), 'POST', '/api/events/e1/archive?checkout_attendees=true'],
   ['archiveEvent', () => apiClient.archiveEvent('e1', { checkoutAttendees: true, revision: 'r1' }), 'POST', '/api/events/e1/archive?checkout_attendees=true&revision=r1'],
   ['unassignSpecialFunction', () => apiClient.unassignSpecialFunction('e1', { personnel_id: 'p1', function_type: 'driver' }), 'DELETE', '/api/events/e1/special-functions/', { personnel_id: 'p1', function_type: 'driver' }],
@@ -233,6 +234,7 @@ const rows: Row[] = [
   ['unmergeIncident', () => apiClient.unmergeIncident('i2'), 'POST', '/api/incidents/i2/unmerge'],
   ['dismissDuplicate', () => apiClient.dismissDuplicate('i2'), 'POST', '/api/incidents/i2/not-duplicate'],
   ['transferAssignments(undo)', () => apiClient.transferAssignments('i2', 'i1', ['a1']), 'POST', '/api/incidents/i2/transfer', { target_incident_id: 'i1', assignment_ids: ['a1'] }],
+  ['transferAssignments(exclusive)', () => apiClient.transferAssignments('i1', 'i2', ['a1'], { exclusive: true }), 'POST', '/api/incidents/i1/transfer', { target_incident_id: 'i2', assignment_ids: ['a1'], exclusive: true }],
   ['attachEmergencyToEvent(merge)', () => apiClient.attachEmergencyToEvent('d1', 'e1', 'i1'), 'POST', '/api/divera/emergencies/d1/attach', { event_id: 'e1', merge_into_incident_id: 'i1' }],
   ['detachEmergency', () => apiClient.detachEmergency('d1', 'i1'), 'POST', '/api/divera/emergencies/d1/detach', { incident_id: 'i1' }],
   ['setIncidentFieldReport', () => apiClient.setIncidentFieldReport('i1', { kind: 'arrived' } as never), 'POST', '/api/incidents/i1/field-report', { kind: 'arrived' }],

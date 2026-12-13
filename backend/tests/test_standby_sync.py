@@ -103,6 +103,36 @@ def test_the_same_field_on_both_keeps_the_leaders_value_and_records_the_other():
     assert [op.table for op in plan.to_follower].count(CONFLICTS) == 1
 
 
+def test_an_attendance_row_that_clashes_keeps_the_leaders_stint_whole():
+    """The leader clears a returner's 06:00 stint while the other side records a return – column
+    by column, the cleared earlier hour came back with the member present and no arrival time."""
+    key = ("event_attendance", "22222222-2222-2222-2222-222222222222")
+    row = lambda **over: {
+        "id": key[1],
+        "event_id": EVENT,
+        "checked_in": False,
+        "checked_in_at": "2026-11-09T04:00:00+00:00",
+        "checked_out_at": "2026-11-09T05:00:00+00:00",
+        "earlier_stints": [],
+        **over,
+    }
+    base = row()
+    cleared = row(checked_in_at=None, checked_out_at=None)
+    returned = row(
+        checked_in=True,
+        checked_in_at="2026-11-09T06:00:00+00:00",
+        checked_out_at=None,
+        earlier_stints=[["2026-11-09T04:00:00+00:00", "2026-11-09T05:00:00+00:00"]],
+    )
+
+    plan = merge(
+        {key: base}, {key: cleared}, {key: returned}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW
+    )
+
+    assert plan.merged[key] == cleared
+    assert plan.conflicts == 1
+
+
 HOSTED_REVOKE, BOX_REVOKE = 1 << 16, 1
 
 

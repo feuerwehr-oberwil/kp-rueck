@@ -39,7 +39,10 @@ async def list_events(
     limit: int = Query(default=100, ge=1, le=500),
 ) -> schemas.EventListResponse:
     """
-    List all events (excluding archived by default).
+    List all events (excluding archived by default), the most recently active first.
+
+    ``total`` counts every event the filter matches, not only this page: the Ereignis list
+    asks for the 500 most recent in one request and says when there are more.
 
     Args:
         include_archived: Include archived events in results
@@ -47,6 +50,7 @@ async def list_events(
         limit: Max number of results (max 500)
     """
     events = await crud.get_events(db, include_archived=include_archived, skip=skip, limit=limit)
+    total = await crud.count_events(db, include_archived=include_archived)
 
     # Batch load incident counts for all events in one query
     event_ids = [event.id for event in events]
@@ -69,7 +73,7 @@ async def list_events(
         }
         event_responses.append(schemas.EventResponse.model_validate(event_dict))
 
-    return schemas.EventListResponse(events=event_responses, total=len(events))
+    return schemas.EventListResponse(events=event_responses, total=total)
 
 
 def _archived_by_for(event: Event, user: User) -> str | None:

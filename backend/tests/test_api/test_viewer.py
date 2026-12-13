@@ -166,6 +166,21 @@ async def test_viewer_data_keeps_the_situation(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_viewer_data_carries_the_einsatz_number(
+    client: AsyncClient, db_session, test_event: Event, melder_incident: Incident
+):
+    """kp-rueck-15: the share-link search finds «#14» – the number is the radio's name for it."""
+    melder_incident.number = 14
+    await db_session.commit()
+    token = generate_link_token("viewer", test_event.id)
+    response = await client.get(f"/api/viewer/data?token={token}")
+
+    incident = next(i for i in response.json()["incidents"] if i["id"] == str(melder_incident.id))
+    assert incident["number"] == 14
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_viewer_data_carries_the_kennzahlen(
     client: AsyncClient,
     test_event: Event,
@@ -268,7 +283,7 @@ async def test_viewer_data_roster_is_names_and_roles_only(
     person = Personnel(id=uuid4(), name="Muster Hans", role="Feuerwehrmann", status="available")
     db_session.add(person)
     await db_session.flush()
-    db_session.add(PersonnelExternalIdentity(personnel_id=person.id, provider="divera", external_id="4711"))
+    db_session.add(PersonnelExternalIdentity(personnel_id=person.id, provider="divera", external_id="DIVERA-QX4711"))
     db_session.add(EventAttendance(event_id=test_event.id, personnel_id=person.id, checked_in=True))
     await db_session.commit()
 
@@ -280,7 +295,8 @@ async def test_viewer_data_roster_is_names_and_roles_only(
     assert row["role"] == "Feuerwehrmann"
     # Neither the provider-side id nor the link flag belongs on a shared wall.
     assert "divera_linked" not in row
-    assert "4711" not in response.text
+    # Not hex and not a number: a random UUID or time in the response cannot contain it.
+    assert "DIVERA-QX4711" not in response.text
 
 
 @pytest.mark.asyncio
