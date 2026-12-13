@@ -100,8 +100,10 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
   const stepLabel = useStepLabel()
   const { state, clock, placeOf, actions, isBusy } = useRegie()
   const regie = op ? state?.incidents.find((i) => i.incident_id === op.id) : undefined
-  // The stop's own crew and its Auftrag's: both stand in the field (as on /feld).
-  const crew = op ? op.crew.length + (op.auftragResources?.personnel.length ?? 0) : 0
+  // The stop's own crew and its Auftrag's: both stand in the field (as on /feld). Each person once.
+  const crew = op
+    ? new Set([...op.crew.map((c) => c.personnelId), ...(op.auftragResources?.personnel ?? []).map((p) => p.resourceId)]).size
+    : 0
 
   return (
     <RegieSheet

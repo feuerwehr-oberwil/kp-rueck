@@ -24,7 +24,7 @@ from app.models import (
 )
 from app.services import training_regie
 from app.services.gps_simulation import SimulatedDrive, gps_simulation
-from app.services.training_regie import NotCurrentStepError, autopilot_tick
+from app.services.training_regie import autopilot_tick
 from tests.conftest import TEST_PASSWORD
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.api]
@@ -228,18 +228,30 @@ async def test_the_autopilot_leaves_an_auftrag_stop_its_crew_plays_on_feld(
 
 
 async def test_the_autopilot_checks_mitspieler_again_but_jetzt_still_runs(
-    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event, test_editor: User
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event, monkeypatch: pytest.MonkeyPatch
 ):
-    """The tick read the state before the crew's phone joined: the step itself refuses."""
+    """The tick read the state before the crew's phone joined: the step itself refuses, and the
+    next due step still runs."""
     stop = await _auftrag_stop_played_from_feld(db_session, training_event)
-    url = f"/api/training/events/{training_event.id}/regie/step/{stop.id}"
-    with pytest.raises(NotCurrentStepError):
-        await training_regie._step_and_record(
-            db_session, training_event.id, stop.id, "field_complete", user=test_editor, by="autopilot"
-        )
-    await db_session.rollback()
+    other = await _reko_incident(db_session, training_event, "Rebgasse")
+    base = f"/api/training/events/{training_event.id}/regie"
+    await editor_client.put(base, json={"autopilot": True})
+    real = training_regie._mitspieler_ids
+    reads = 0
 
-    assert (await editor_client.post(url, json={"key": "field_complete"})).status_code == 200
+    async def claim_joins_after_the_state(db: AsyncSession, event_id: UUID) -> set[UUID]:
+        nonlocal reads
+        reads += 1
+        return set() if reads == 1 else await real(db, event_id)
+
+    monkeypatch.setattr(training_regie, "_mitspieler_ids", claim_joins_after_the_state)
+    assert await autopilot_tick(db_session) == 1
+    monkeypatch.undo()
+
+    state = (await editor_client.get(base)).json()
+    assert _incident(state, stop)["steps"][0]["key"] == "field_complete"
+    assert _incident(state, other)["steps"][0]["key"] == "reko_report"
+    assert (await editor_client.post(f"{base}/step/{stop.id}", json={"key": "field_complete"})).status_code == 200
 
 
 async def test_neuer_schadenplatz_comes_from_the_auftrag_crew(

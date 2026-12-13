@@ -105,25 +105,27 @@ describe('Regie page', () => {
     await waitFor(() => expect(api.runRegieStep).toHaveBeenCalledWith('e1', 'i-open', 'field_complete', false))
   })
 
-  it('the sheet counts the Auftrag crew of a stop: «Neuer Schadenplatz» is open to them', async () => {
+  it('the sheet counts the Auftrag crew of a stop, each person once', async () => {
     api.getRegie.mockResolvedValue(regie())
+    const hans = { assignmentId: 'ga1', resourceId: 'p1', name: 'Muster Hans' }
     const stop = makeOperation({
       status: 'active',
       crew: [],
-      auftragResources: {
-        personnel: [{ assignmentId: 'ga1', resourceId: 'p1', name: 'Muster Hans' }],
-        vehicles: [],
-        materials: [],
-      },
+      auftragResources: { personnel: [hans], vehicles: [], materials: [] },
     })
-    renderWithIntl(
+    const sheet = (op: typeof stop) => (
       <RegieProvider eventId="e1">
-        <RegieIncidentSheet op={stop} onClose={() => {}} />
-      </RegieProvider>,
+        <RegieIncidentSheet op={op} onClose={() => {}} />
+      </RegieProvider>
     )
+    const { rerender } = renderWithIntl(sheet(stop))
     expect(await screen.findByText(/· 1 Person ·/)).toBeInTheDocument()
     expect(screen.queryByText(/Kein Trupp zugewiesen/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Melden' })).toBeInTheDocument()
+
+    // Also on the stop itself («Wir übernehmen»): still one person.
+    rerender(sheet({ ...stop, crew: [crewMember('Muster Hans', 'p1')] }))
+    expect(screen.getByText(/· 1 Person ·/)).toBeInTheDocument()
   })
 
   it('the run strip holds the clock and a labelled Pause (owner 24.11.: not in the header bar)', async () => {
