@@ -670,8 +670,8 @@ async def simulate_vehicle_breakdown(
 ) -> SimulateVehicleBreakdownResponse:
     """Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
 
-    Raises a critical exercise notification, writes the fact on the incident and stops the
-    vehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The
+    Raises a critical exercise notification, writes the fact on the incident and parks the
+    vehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The
     assignment is deliberately left in place: cleaning up is the exercise.
 
     The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
@@ -734,9 +734,9 @@ async def simulate_vehicle_breakdown(
     # back with the 500, so a retry does not break a SECOND vehicle down (hunt 2026-11-24).
     await db.flush()
 
-    # A broken-down vehicle stops rolling – once the breakdown is committed. The bell is the
-    # board's only cue, so it is pushed, not left for the notification watch.
-    after_commit(db, gps_simulation.stop, vehicle.name, incident_id=incident.id)
+    # A broken-down vehicle stays where it broke down – once the breakdown is committed. The
+    # bell is the board's only cue, so it is pushed, not left for the notification watch.
+    after_commit(db, gps_simulation.park, vehicle.name, incident_id=incident.id)
     after_commit(
         db,
         broadcast_notification_update,
