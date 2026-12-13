@@ -118,6 +118,11 @@ will keep holding.
 
 ### Changed
 
+- **An alarm older than 24 hours is no longer auto-attached.** Divera keeps alarms open for
+  days, and the poll put last week's alarm on tonight's Ereignis. Measured from the sender's own
+  alarm time (`started_at`, Divera's `ts_create`); the alarm stays in the Alarmeingang for a
+  manual attach. An alarm without a time attaches as before.
+
 - **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
   open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
   setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks

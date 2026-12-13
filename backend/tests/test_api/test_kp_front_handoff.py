@@ -594,7 +594,7 @@ def test_an_alarm_time_is_one_instant_in_utc_and_without_an_offset_station_time(
     from app.models import DiveraEmergency
 
     def at(started: str) -> datetime | None:
-        return kp_front_handoff._alarm_time(DiveraEmergency(title="x", raw_payload_json={"started_at": started}))
+        return kp_front_handoff.alarm_sent_at(DiveraEmergency(title="x", raw_payload_json={"started_at": started}))
 
     utc = datetime(2026, 12, 12, 1, 0, tzinfo=UTC)
     for spelling in ("2026-12-12T02:00:00+01:00", "2026-12-12T01:00:00Z", "2026-12-12T02:00:00"):
