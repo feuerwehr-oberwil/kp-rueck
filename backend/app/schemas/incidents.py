@@ -367,6 +367,9 @@ class IncidentResponse(IncidentBase):
     pickup_requested_by: UUID | None = None
     # When KP Front confirmed it has this Einsatz («an KP Front hh:mm», services/kp_front_handoff).
     kp_front_handoff_at: datetime | None = None
+    # The card differs from the version KP Front holds: the chip turns amber «· seither geändert»
+    # (mock pick 18 A; `Incident.kp_front_changed`).
+    kp_front_changed: bool = False
     # The field's requests that are still to be worked (R13): open and «in
     # Arbeit», oldest first. Done ones live in the detail's list
     # (`GET /incidents/{id}/field-requests`) — the card shows only what is owed.
@@ -482,6 +485,8 @@ class KpFrontHandoffResponse(BaseModel):
 
     incident: IncidentResponse
     created: bool | None
+    # The send corrected the address KP Front holds (mock pick 23 A): the crew is offered it.
+    corrected: bool = False
 
 
 class IncidentTimelineEvent(BaseModel):

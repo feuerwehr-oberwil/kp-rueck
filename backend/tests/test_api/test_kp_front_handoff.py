@@ -135,8 +135,9 @@ async def test_a_retry_after_a_lost_answer_marks_without_a_second_einsatz(
     assert retry.json()["created"] is False
     assert retry.json()["incident"]["kp_front_handoff_at"] is not None
     assert len(front.known) == 1
-    # Which version KP Front kept is not known here (kp-rueck-X4).
-    assert (await editor_client.get(_url(test_incident))).json()["sent"] == "unknown"
+    # Which version KP Front kept is not known here (kp-rueck-X4) – nor its address.
+    shown = (await editor_client.get(_url(test_incident))).json()
+    assert (shown["sent"], shown["held"]) == ("unknown", None)
     # Whoever opens the Verlauf later reads it too, not only the toast of this click.
     rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
     assert [r.data.get("kept_earlier") for r in rows if (r.data or {}).get("action") == "kp_front_handoff"] == [True]
@@ -266,7 +267,8 @@ async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkey
     async with sessions() as db:
         marked = await db.get(Incident, incident_id)
         assert marked is not None and marked.kp_front_handoff_at is not None
-        assert (await kp_front_handoff.preview(db, marked)).sent == "same"
+        shown = await kp_front_handoff.preview(db, marked)
+        assert (shown.sent, shown.held) == ("same", shown.alarm)
         rows = (await db.scalars(select(JournalEntry).where(JournalEntry.incident_id == incident_id))).all()
         assert len([r for r in rows if (r.data or {}).get("action") == "kp_front_handoff"]) == 1
 
@@ -637,3 +639,99 @@ async def test_the_confirm_knows_whether_kp_front_has_this_version(
     test_incident.kp_front_handoff_fingerprint = None
     await db_session.commit()
     assert (await editor_client.get(_url(test_incident))).json()["sent"] == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_the_card_says_when_it_differs_from_kp_fronts_version(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """Mock pick 18 A: the board's card carries `kp_front_changed`, so the chip turns amber for
+    the next operator – without a query per card, and only while the card differs."""
+
+    async def changed() -> bool:
+        return (await editor_client.get(f"/api/incidents/{test_incident.id}")).json()["kp_front_changed"]
+
+    assert await changed() is False
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    assert await changed() is False
+
+    meldung = test_incident.description
+    test_incident.description = "Wasser steigt, Heizung betroffen."
+    await db_session.commit()
+    assert await changed() is True
+
+    test_incident.description = meldung
+    await db_session.commit()
+    assert await changed() is False
+
+    # The alarm's time and pair are taken from KP Front's version (no query per card): an alarm
+    # card whose time is not its creation still reads «same».
+    await db_session.refresh(test_incident)
+    assert test_incident.kp_front_handoff_sent is not None
+    test_incident.kp_front_handoff_sent = {
+        **test_incident.kp_front_handoff_sent,
+        "started_at": "2026-07-11T16:40:00Z",
+        "upstream_source": "divera",
+        "upstream_id": "36591264",
+    }
+    await db_session.commit()
+    assert await changed() is False
+
+
+@pytest.mark.asyncio
+async def test_a_moved_address_goes_as_a_correction(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """Mock pick 23 A, kp-front #995: the address moved after the hand-over – the confirm shows
+    the old one KP Front holds next to the new one, and the send goes again under the same
+    reference; KP Front offers it to the crew. A Meldung alone goes by radio: no second send."""
+    first = await _send(editor_client, test_incident)
+    assert first.status_code == 200
+    old = test_incident.location_address
+
+    test_incident.location_address = "Hauptstrasse 12, 4104 Oberwil"
+    test_incident.location_lat, test_incident.location_lng = 47.51231, 7.55871
+    await db_session.commit()
+    shown = (await editor_client.get(_url(test_incident))).json()
+    assert shown["correction"] is True
+    assert (shown["held"]["address"], shown["alarm"]["address"]) == (old, "Hauptstrasse 12, 4104 Oberwil")
+
+    corrected = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
+    assert corrected.status_code == 200, corrected.text
+    assert (corrected.json()["corrected"], corrected.json()["incident"]["kp_front_changed"]) == (True, False)
+    # The chip says when KP Front got the version it holds now: the correction's time.
+    assert corrected.json()["incident"]["kp_front_handoff_at"] > first.json()["incident"]["kp_front_handoff_at"]
+    assert len(front.requests) == 2
+    again = json.loads(front.requests[1].content)
+    assert (again["source_id"], again["address"]) == (str(test_incident.id), "Hauptstrasse 12, 4104 Oberwil")
+    rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
+    [line] = [r for r in rows if (r.data or {}).get("correction_to")]
+    assert (line.data["correction_from"], line.data["correction_to"]) == (old, "Hauptstrasse 12, 4104 Oberwil")
+
+    test_incident.description = "Zugang über Hintereingang."
+    await db_session.commit()
+    shown = (await editor_client.get(_url(test_incident))).json()
+    assert shown["correction"] is False
+    radio = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
+    assert (radio.json()["created"], radio.json()["corrected"]) == (None, False)
+    assert len(front.requests) == 2
+
+
+@pytest.mark.asyncio
+async def test_no_correction_when_kp_front_kept_a_version_unknown_here(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """KP Front kept an earlier version (it had the Einsatz already): there is no old address to
+    show, so a moved address goes by radio, as before – and the card shows no amber chip."""
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    test_incident.kp_front_handoff_fingerprint = None
+    test_incident.kp_front_handoff_sent = None
+    test_incident.location_address = "Hauptstrasse 12, 4104 Oberwil"
+    await db_session.commit()
+
+    shown = (await editor_client.get(_url(test_incident))).json()
+    assert (shown["correction"], shown["held"]) == (False, None)
+    radio = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
+    assert radio.json()["created"] is None
+    assert len(front.requests) == 1
+    assert (await editor_client.get(f"/api/incidents/{test_incident.id}")).json()["kp_front_changed"] is False

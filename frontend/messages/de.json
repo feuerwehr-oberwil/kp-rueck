@@ -1387,7 +1387,16 @@
       "alreadySent": "Dieser Einsatz war schon um {time} an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "alreadySentUntimed": "Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "reloadList": "Nochmals laden",
-      "chip": "an KP Front {time}"
+      "chip": "an KP Front {time}",
+      "chipChanged": "an KP Front {time} · seither geändert",
+      "chipChangedTitle": "KP Front hat die Fassung von {time}. Änderungen per Funk abgleichen.",
+      "correctionTitle": "Korrektur an KP Front senden?",
+      "correctionDescription": "KP Front hat die Fassung von {time}. Die Mannschaft sieht die neue Adresse und wählt «Standort übernehmen» oder «Eigenen Standort behalten».",
+      "correctionConfirm": "Korrektur senden",
+      "corrected": "Korrektur an KP Front gesendet – die Mannschaft sieht die neue Adresse.",
+      "pin": "Koordinaten",
+      "doneChanged": "Übergeben um {time}. Änderungen per Funk an KP Front.",
+      "notSetUp": "KP Front ist auf diesem System nicht eingerichtet – die Liste zeigt, was ginge."
     },
     "abschnitt": {
       "label": "Abschnitt",
@@ -5060,6 +5069,7 @@
       "itemsReturned": "Zurück von {other}",
       "kpFrontHandoff": "An KP Front übergeben",
       "kpFrontHandoffKept": "An KP Front übergeben – KP Front hatte ihn schon und behält eine frühere Fassung",
+      "kpFrontCorrection": "Korrektur an KP Front: {old} → {new}",
       "done": "Erledigt:"
     },
     "restoreIncident": "Einsatz wiederherstellen",

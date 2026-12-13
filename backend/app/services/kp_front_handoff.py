@@ -123,6 +123,12 @@ class KpFrontPreview(BaseModel):
     #: After a hand-over: is the card still the version KP Front got? «changed» – say it by radio
     #: (kp-rueck-X4); «unknown» – KP Front kept an earlier version. None before a hand-over.
     sent: Literal["same", "changed", "unknown"] | None = None
+    #: The version KP Front holds (`kp_front_handoff_sent`), for the correction's old address.
+    held: KpFrontAlarm | None = None
+    #: The address moved since that version: the send goes as a correction (mock pick 23 A) –
+    #: KP Front offers the new address and pin to the crew (kp-front #995). Only the address:
+    #: KP Front compares nothing else on a repeat, the rest goes by radio.
+    correction: bool = False
 
 
 class KpFrontSend(BaseModel):
@@ -136,13 +142,37 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
     started_at = await alarm_started_at(db, incident)
     alarm = alarm_payload(incident, await upstream(db, incident), started_at=started_at)
     fingerprint = hashlib.sha256(alarm.model_dump_json().encode()).hexdigest()
+    held = _held(incident)
     return KpFrontPreview(
         alarm=alarm,
         fingerprint=fingerprint,
         source_priority=incident.priority,
         alarm_time_known=started_at is not None,
         sent=_sent_state(incident, fingerprint),
+        held=held,
+        correction=held is not None and held.address != alarm.address,
     )
+
+
+def _held(incident: Incident) -> KpFrontAlarm | None:
+    """The version KP Front holds, when this system knows it."""
+    if incident.kp_front_handoff_at is None or incident.kp_front_handoff_sent is None:
+        return None
+    return KpFrontAlarm.model_validate(incident.kp_front_handoff_sent)
+
+
+def sent_changed(incident: Incident) -> bool:
+    """The card differs from the version KP Front holds – the board's amber «seither geändert»
+    (mock pick 18 A). Read without a query: the alarm's time and its upstream pair are taken
+    from that version, so only what the card itself says counts (place, pin, Meldung, title,
+    Einsatzart, Priorität, number). False before a hand-over and when the version is unknown."""
+    held = _held(incident)
+    if held is None:
+        return False
+    pair: tuple[str, str] | tuple[None, None] = (
+        (held.upstream_source, held.upstream_id) if held.upstream_source and held.upstream_id else (None, None)
+    )
+    return alarm_payload(incident, pair, started_at=held.started_at) != held
 
 
 def _sent_state(incident: Incident, fingerprint: str) -> Literal["same", "changed", "unknown"] | None:
@@ -331,6 +361,8 @@ class HandedOver(NamedTuple):
     #: – and keeps THAT version, not this one. None: the
     #: card was marked before; nothing was sent.
     created: bool | None
+    #: The send went to a marked card as a correction of its address (`KpFrontPreview.correction`).
+    corrected: bool = False
 
 
 async def _marked_kp_front_incident(db: AsyncSession, incident_id: uuid.UUID) -> str | None:
@@ -371,7 +403,8 @@ async def hand_over(
     incident = await db.scalar(select(Incident).where(Incident.id == incident_id, Incident.deleted_at.is_(None)))
     if incident is None:
         return None
-    if incident.kp_front_handoff_at is not None:
+    held = _held(incident)
+    if incident.kp_front_handoff_at is not None and held is None:
         return HandedOver(incident, None)
     event = await db.get(Event, incident.event_id)
     if event is not None and event.training_flag:
@@ -387,6 +420,10 @@ async def hand_over(
             ErrorCode.KP_FRONT_CHANGED,
             "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden.",
         )
+    # A marked card goes again only as a correction of its address; anything else is said by
+    # radio, and the second click stays a no-op as before.
+    if incident.kp_front_handoff_at is not None and not now.correction:
+        return HandedOver(incident, None)
 
     # Hand the pooled connection back before talking to KP Front (up to TIMEOUT_SECONDS): a slow
     # front post must not leave the board without connections. Nothing is pending – this request
@@ -398,6 +435,27 @@ async def hand_over(
     locked = await lock_incident(db, incident_id)
     if locked is None:
         return None
+    if now.correction:
+        # KP Front took the same reference again and offers the new address to the crew. Its
+        # version is this one now – whichever correction landed last under the lock.
+        old = held.address if held is not None else None
+        locked.kp_front_handoff_at = datetime.now(UTC)
+        locked.kp_front_handoff_fingerprint = fingerprint
+        locked.kp_front_handoff_sent = now.alarm.model_dump(mode="json")
+        await log_action(
+            db=db,
+            action_type=AUDIT_ACTION,
+            resource_type="incident",
+            resource_id=incident_id,
+            user=user,
+            changes={
+                "kp_front_incident_id": str(answer.incident_id),
+                "created": answer.created,
+                "correction": {"from": old, "to": now.alarm.address},
+            },
+            request=request,
+        )
+        return HandedOver(locked, answer.created, corrected=True)
     if locked.kp_front_handoff_at is not None:
         # Another desk's send marked it while this one was out. KP Front opened the Einsatz from
         # THIS payload (`created`) – a version to keep, even if the other answer named none, but
@@ -409,10 +467,12 @@ async def hand_over(
             and await _marked_kp_front_incident(db, incident_id) == str(answer.incident_id)
         ):
             locked.kp_front_handoff_fingerprint = fingerprint
+            locked.kp_front_handoff_sent = now.alarm.model_dump(mode="json")
     else:
         locked.kp_front_handoff_at = datetime.now(UTC)
         # The version KP Front holds now – unless it kept an earlier one (`created` False).
         locked.kp_front_handoff_fingerprint = fingerprint if answer.created else None
+        locked.kp_front_handoff_sent = now.alarm.model_dump(mode="json") if answer.created else None
         # Flushes the mark with it; the journal hook writes the Verlauf line from this row.
         await log_action(
             db=db,

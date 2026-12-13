@@ -19,7 +19,7 @@ const { api, refresh, station, toast } = vi.hoisted(() => {
     api: { getKpFrontPreview: vi.fn(), handOverToKpFront: vi.fn() },
     refresh: vi.fn(),
     station,
-    toast: { warning: vi.fn() },
+    toast: { warning: vi.fn(), success: vi.fn() },
   }
 })
 
@@ -51,6 +51,8 @@ const op = makeOperation({
 const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
   fingerprint,
   sent: null,
+  held: null,
+  correction: false,
   source_priority: 'high',
   alarm_time_known: true,
   alarm: {
@@ -72,7 +74,7 @@ const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
 
 /** The footer's button, reduced to what the offer decides: shown or not, and the dialog. */
 function Footer({ operation }: { operation: Operation }) {
-  const offer = useKpFrontHandoffOffer(operation, true)
+  const offer = useKpFrontHandoffOffer(true)
   const [open, setOpen] = useState(true)
   if (!offer.shown) return <p>kein Knopf</p>
   return (
@@ -89,6 +91,7 @@ describe('KpFrontHandoffDialog', () => {
   beforeEach(() => {
     api.handOverToKpFront.mockReset()
     toast.warning.mockReset()
+    toast.success.mockReset()
     api.getKpFrontPreview.mockReset()
     api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock', 'fp-1'))
     refresh.mockReset()
@@ -249,6 +252,70 @@ describe('KpFrontHandoffDialog', () => {
     expect(sendButton()).toBeDisabled()
     // The list reads the stored Meldung once the edit landed, not before.
     expect(api.getKpFrontPreview).not.toHaveBeenCalled()
+  })
+
+  // Mock pick 19 B: every Übung offers the rehearsal, also on a training laptop without KP Front.
+  it('in an Übung on a system without KP Front shows the list, says so, and does not send', async () => {
+    station.state = 'off'
+    station.training = true
+    renderWithIntl(<Footer operation={op} />)
+
+    expect(await screen.findByText('Brand Dachstock')).toBeInTheDocument()
+    expect(screen.getByText('KP Front ist auf diesem System nicht eingerichtet – die Liste zeigt, was ginge.')).toBeInTheDocument()
+    expect(screen.getByText(/^Nur Übung · /)).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
+  })
+
+  it('in an Übung in the demo says the rehearsal, not «Im Demo aus»', async () => {
+    station.state = 'demo'
+    station.training = true
+    renderWithIntl(<Footer operation={op} />)
+
+    expect(await screen.findByText('Brand Dachstock')).toBeInTheDocument()
+    expect(screen.getByText(/^Nur Übung · /)).toBeInTheDocument()
+    expect(screen.queryByText(/Im Demo aus/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/nicht eingerichtet/)).not.toBeInTheDocument()
+  })
+
+  // Mock pick 23 A (kp-front #995): a moved address goes as a correction, old next to new.
+  it('offers a moved address as a correction, with the old place and pin next to the new ones', async () => {
+    const handed = { ...op, kpFrontHandoffAt: new Date('2026-07-11T00:30:00Z') }
+    const now = preview('Rauch aus dem Dachstock', 'fp-2')
+    api.getKpFrontPreview.mockResolvedValue({
+      ...now,
+      sent: 'changed',
+      correction: true,
+      alarm: { ...now.alarm, address: 'Hauptstrasse 12', lat: 47.51231, lng: 7.55871 },
+      held: { ...now.alarm, address: 'Hauptstrasse 10', lat: 47.51203, lng: 7.55842 },
+    })
+    api.handOverToKpFront.mockResolvedValue({ created: false, corrected: true, incident: {} })
+    renderWithIntl(<Footer operation={handed} />)
+
+    expect(await screen.findByText('Hauptstrasse 10 → Hauptstrasse 12')).toBeInTheDocument()
+    expect(screen.getByText('47.51203, 7.55842 → 47.51231, 7.55871')).toBeInTheDocument()
+    expect(screen.getByText('Korrektur an KP Front senden?')).toBeInTheDocument()
+    const time = formatTime('2026-07-11T00:30:00Z', intlLocaleFor('de'))
+    expect(screen.getByText(new RegExp(`KP Front hat die Fassung von ${time}\\. Die Mannschaft sieht die neue Adresse`))).toBeInTheDocument()
+    expect(screen.getByText(/^Bleibt hier:/)).toBeInTheDocument()
+
+    const correct = screen.getByRole('button', { name: /Korrektur senden/ })
+    await waitFor(() => expect(correct).toBeEnabled())
+    await userEvent.click(correct)
+    expect(api.handOverToKpFront).toHaveBeenCalledWith('op-14', 'fp-2')
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Korrektur an KP Front gesendet')))
+    // A correction is not the «KP Front had it already» case.
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it('once handed over sends nothing more when the address stayed – the rest goes by radio', async () => {
+    const handed = { ...op, kpFrontHandoffAt: new Date('2026-07-11T00:30:00Z') }
+    api.getKpFrontPreview.mockResolvedValue({ ...preview('Rauch, Flammen sichtbar', 'fp-2'), sent: 'changed' })
+    renderWithIntl(<Footer operation={handed} />)
+
+    const time = formatTime('2026-07-11T00:30:00Z', intlLocaleFor('de'))
+    expect(await screen.findByText(`Übergeben um ${time}. Änderungen per Funk an KP Front.`)).toBeInTheDocument()
+    expect(screen.getByText('An KP Front übergeben?')).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
   })
 
   it('offers nothing where KP Front is not configured', () => {

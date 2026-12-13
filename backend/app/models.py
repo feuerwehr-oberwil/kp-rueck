@@ -782,6 +782,16 @@ class Incident(Base):
     kp_front_handoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # The preview fingerprint of the version KP Front opened; null when it kept an earlier one.
     kp_front_handoff_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # That version itself – the alarm payload KP Front holds (the first send or a correction);
+    # null with the fingerprint. The card's «seither geändert» and the correction's old address.
+    kp_front_handoff_sent: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+
+    @property
+    def kp_front_changed(self) -> bool:
+        """The card differs from the version KP Front holds (services/kp_front_handoff.sent_changed)."""
+        from .services.kp_front_handoff import sent_changed  # the service imports this module
+
+        return sent_changed(self)
 
     # "Abholung nötig": the crew is finished and cannot get back on its own —
     # zu Fuss, or the vehicle drove on. Shaped after am_warten / nachbarhilfe

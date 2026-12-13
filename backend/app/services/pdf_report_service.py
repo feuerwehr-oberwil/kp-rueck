@@ -890,6 +890,11 @@ def journal_row_text(row: JournalEntryOut) -> str:
             return LABELS["journal_incident_deleted"]
         if action == "restored":
             return LABELS["journal_incident_restored"]
+        if action == "kp_front_handoff" and "correction_to" in data:
+            return LABELS["journal_incident_kp_front_correction"].format(
+                old=_truncate(str(data.get("correction_from") or LABELS["none"]), 60),
+                new=_truncate(str(data.get("correction_to") or LABELS["none"]), 60),
+            )
         if action == "kp_front_handoff":
             kept = "_kept_earlier" if data.get("kept_earlier") else ""
             return LABELS[f"journal_incident_kp_front_handoff{kept}"]
