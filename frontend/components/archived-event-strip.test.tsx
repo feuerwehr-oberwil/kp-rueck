@@ -15,10 +15,18 @@ describe('ArchivedEventStrip', () => {
     expect(screen.getByRole('link', { name: 'Aktuelles Ereignis wählen' })).toHaveAttribute('href', '/events')
   })
 
-  it('names nobody and offers no way out on a share link', () => {
+  it('names nobody when the name is not known (a signed-in viewer)', () => {
     renderWithIntl(<ArchivedEventStrip archivedAt={new Date()} archivedBy={null} />)
 
     expect(screen.getByText(/^Hier kommt nichts Neues mehr dazu/)).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('is the title alone on a share link', () => {
+    const at = new Date()
+    at.setHours(4, 12, 0, 0)
+    renderWithIntl(<ArchivedEventStrip archivedAt={at} firstLineOnly />)
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^Ereignis archiviert · Stand 04:12$/)
   })
 })

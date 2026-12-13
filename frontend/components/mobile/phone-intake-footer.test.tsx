@@ -11,13 +11,14 @@ import { renderWithIntl } from '@/test-utils/render-with-intl'
 const alarm = vi.hoisted(() => ({ generate: vi.fn() }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 const refreshOperations = vi.hoisted(() => vi.fn())
+const event = vi.hoisted(() => ({ selectedEvent: { id: 'e1', archived_at: null as Date | null } }))
 
 vi.mock('sonner', () => ({ toast }))
 vi.mock('@/lib/training-alarm', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/training-alarm')>()),
   generateTrainingAlarm: alarm.generate,
 }))
-vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: { id: 'e1' } }) }))
+vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => event }))
 vi.mock('@/lib/contexts/operations-context', () => ({ useOperations: () => ({ refreshOperations }) }))
 vi.mock('next/link', () => ({
   default: ({ href, onNavigate, children, ...rest }: React.ComponentProps<'a'> & { href: string; onNavigate?: () => void }) => (
@@ -31,6 +32,14 @@ describe('PhoneIntakeFooter', () => {
   beforeEach(() => {
     alarm.generate.mockReset().mockResolvedValue({ title: 'Wohnungsbrand', location_display: 'Hauptstrasse 4', location_address: null })
     toast.success.mockClear()
+    event.selectedEvent.archived_at = null
+  })
+
+  it('takes no new Einsatz in an archived Ereignis – the Übung menu neither', () => {
+    event.selectedEvent.archived_at = new Date('2026-12-13T03:12:00Z')
+    renderWithIntl(<PhoneIntakeFooter onNewIncident={() => {}} training />)
+    expect(screen.getByRole('button', { name: 'Neuer Einsatz' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Übungs-Einsatz auslösen' })).toBeDisabled()
   })
 
   it('is the one «Neuer Einsatz» button outside an Übung', () => {

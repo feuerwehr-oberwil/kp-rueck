@@ -192,6 +192,11 @@ export function useBoardSync(input: BoardSyncInput) {
     replayPendingUpdatesRef.current?.()
   }, [replayPendingUpdatesRef])
 
+  // The sync effect keys on the Ereignis ID, not the object: a re-read of the same Ereignis
+  // (archived from another desk, mock pick 14) hands out a fresh object, and re-running the
+  // effect for it would drop and re-dial the socket – whose reconnect reads the Ereignis again.
+  const selectedEventId = selectedEvent && isValidUUID(selectedEvent.id) ? selectedEvent.id : null
+
   // Load initial data and set up WebSocket/polling
   useEffect(() => {
     if (authLoading || !isAuthenticated) {
@@ -199,7 +204,7 @@ export function useBoardSync(input: BoardSyncInput) {
       return
     }
 
-    if (!selectedEvent || !isValidUUID(selectedEvent.id)) {
+    if (!selectedEventId) {
       setOperations([])
       setGroups([])
       setPersonnel([])
@@ -219,7 +224,7 @@ export function useBoardSync(input: BoardSyncInput) {
       return
     }
 
-    const eventId = selectedEvent.id
+    const eventId = selectedEventId
     // A counter, not a DOM ref — the cleanup below bumps the live value on purpose.
     const loadIds = loadIdRef
     const groupsReadIds = groupsReadIdRef
@@ -714,7 +719,7 @@ export function useBoardSync(input: BoardSyncInput) {
   }, [
     authLoading,
     isAuthenticated,
-    selectedEvent,
+    selectedEventId,
     isEventLoaded,
     refreshPersonnel,
     refreshMaterials,

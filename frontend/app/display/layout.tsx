@@ -370,6 +370,7 @@ function DisplayChrome({
         <ArchivedEventStrip
           archivedAt={new Date(event.archived_at)}
           archivedBy={token ? null : event.archived_by}
+          firstLineOnly={!!token}
         />
       )}
 

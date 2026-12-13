@@ -8,7 +8,8 @@
  * Einsatz, #489; «Neuer Einsatz» is locked, app/page.tsx).
  *
  * Usage: the board (`archivedBy` + `chooseHref`) and the wall/phone display, whose share link
- * gets the first line only – who archived stays off a forwarded link (api/viewer.py).
+ * gets the first line only (`firstLineOnly`) – who archived stays off a forwarded link
+ * (api/viewer.py).
  * Below `md` the strip is its first line: the phone has its Ereignis pill to switch.
  */
 
@@ -26,12 +27,15 @@ export function ArchivedEventStrip({
   archivedAt,
   archivedBy,
   chooseHref,
+  firstLineOnly = false,
   className,
 }: {
   archivedAt: Date
   archivedBy?: string | null
   /** Where «Aktuelles Ereignis wählen» leads; no button without it. */
   chooseHref?: string
+  /** The title alone, on every width: the share links. */
+  firstLineOnly?: boolean
   className?: string
 }) {
   const t = useTranslations("events.archivedStrip")
@@ -46,9 +50,11 @@ export function ArchivedEventStrip({
     >
       <Archive aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="shrink-0 font-semibold">{t("title", { time: stand(archivedAt) })}</span>
-      <span className="hidden min-w-0 truncate text-muted-foreground md:inline">
-        {archivedBy ? t("byWho", { name: archivedBy }) : t("noWho")}
-      </span>
+      {!firstLineOnly && (
+        <span className="hidden min-w-0 truncate text-muted-foreground md:inline">
+          {archivedBy ? t("byWho", { name: archivedBy }) : t("noWho")}
+        </span>
+      )}
       {chooseHref && (
         <Button asChild size="xs" className="ml-auto hidden md:inline-flex">
           <Link href={chooseHref}>{t("choose")}</Link>

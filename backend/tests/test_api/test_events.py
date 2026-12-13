@@ -423,21 +423,56 @@ async def test_an_archive_names_who_and_tells_every_board(
     """Another desk still on the Ereignis shows «Meier Hans hat archiviert» at once (mock pick
     14): the name is kept with the first archive, and the boards hear it after the commit.
     A restore takes the name away again and is heard the same way."""
-    from unittest.mock import AsyncMock
-
-    broadcast = AsyncMock()
-    monkeypatch.setattr("app.api.events.broadcast_event_update", broadcast)
+    sent = _spy_on_event_updates(monkeypatch)
 
     archived = await editor_client.post(f"/api/events/{test_event.id}/archive")
     assert archived.json()["archived_by"] == "fixture_editor"
-    broadcast.assert_awaited_once_with(test_event.id)
+    assert sent == [str(test_event.id)]
     listed = await editor_client.get(f"/api/events/{test_event.id}")
     assert listed.json()["archived_by"] == "fixture_editor"
 
     restored = await editor_client.post(f"/api/events/{test_event.id}/unarchive")
     assert restored.json()["archived_by"] is None
-    assert broadcast.await_count == 2
+    assert sent == [str(test_event.id)] * 2
     assert await db_session.scalar(select(Event.archived_by).where(Event.id == test_event.id)) is None
+
+
+def _spy_on_event_updates(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The Ereignis ids of every `event_update` sent. Wraps the transport, so the real broadcaster
+    still runs through the conftest check that nothing is sent before the commit."""
+    from app.websocket_manager import WebSocketManager
+
+    sent: list[str] = []
+    checked = WebSocketManager.broadcast_update
+
+    async def spy(self, event_name, data, room=None, **to):
+        if event_name == "event_update":
+            sent.append(data["event_id"])
+        await checked(self, event_name, data, room, **to)
+
+    monkeypatch.setattr(WebSocketManager, "broadcast_update", spy)
+    return sent
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_viewer_reads_archived_but_not_who(
+    viewer_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """The signed-in wall (viewer role) says «archiviert» and names nobody, like a share link."""
+    test_event.archived_at = datetime.now(UTC)
+    test_event.archived_by = "Meier Hans"
+    await db_session.commit()
+
+    detail = (await viewer_client.get(f"/api/events/{test_event.id}")).json()
+    listed = next(
+        e
+        for e in (await viewer_client.get("/api/events/?include_archived=true")).json()["events"]
+        if e["id"] == str(test_event.id)
+    )
+
+    assert detail["archived_at"] and listed["archived_at"]
+    assert detail["archived_by"] is None and listed["archived_by"] is None
 
 
 @pytest.mark.asyncio
@@ -530,6 +565,20 @@ async def test_delete_event_requires_auth(client: AsyncClient, archived_event: E
     """Test that deleting event requires authentication."""
     response = await client.delete(f"/api/events/{archived_event.id}")
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_deleted_event_tells_the_boards_still_on_it(
+    admin_client: AsyncClient, archived_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """A desk still showing the Ereignis reads it again, gets the 404 and lets it go."""
+    sent = _spy_on_event_updates(monkeypatch)
+
+    response = await admin_client.delete(f"/api/events/{archived_event.id}")
+
+    assert response.status_code == 204
+    assert sent == [str(archived_event.id)]
 
 
 @pytest.mark.asyncio

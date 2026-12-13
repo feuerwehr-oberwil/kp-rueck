@@ -1,7 +1,7 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import { apiClient, type ApiEvent } from '@/lib/api-client'
+import { ApiError, apiClient, type ApiEvent } from '@/lib/api-client'
 import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
@@ -144,7 +144,9 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   }, [selectedEvent, setSelectedEvent, refreshEvents])
 
   const unarchiveEvent = useCallback(async (eventId: string) => {
-    await apiClient.unarchiveEvent(eventId)
+    const restored = apiEventToEvent(await apiClient.unarchiveEvent(eventId))
+    // The restoring desk unlocks from its own answer – it may not hear its own push.
+    setSelectedEventState((current) => (current?.id === restored.id ? restored : current))
     await refreshEvents()
   }, [refreshEvents])
 
@@ -156,22 +158,32 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     await refreshEvents()
   }, [selectedEvent, setSelectedEvent, refreshEvents])
 
-  // Another desk archived or restored an Ereignis (mock pick 14): the open one is read again,
+  // Another desk archived, restored or deleted an Ereignis (mock pick 14): the open one is read again,
   // so the board shows its archived strip and locks «Neuer Einsatz» at once, and the lists
   // follow. A socket that comes back reads it again too – a push sent while it was down is
   // lost. Only the state: the selection itself (localStorage) stays.
+  // The newest read wins: an archive read that lands after the restore read is dropped, and
+  // so is every read started for an earlier selection. A 404 means the Ereignis was deleted:
+  // the selection goes with it.
   const selectedEventId = selectedEvent?.id
   useEffect(() => {
     if (!selectedEventId) return
+    let latest = 0
+    let active = true
     const reread = () => {
+      const read = ++latest
       apiClient.getEvent(selectedEventId, { skipToast: true })
-        .then((apiEvent) =>
-          setSelectedEventState((current) => (current?.id === apiEvent.id ? apiEventToEvent(apiEvent) : current)),
-        )
-        .catch(() => {}) // deleted meanwhile: the board's own reads say so
+        .then((apiEvent) => {
+          if (!active || read !== latest) return
+          setSelectedEventState((current) => (current?.id === apiEvent.id ? apiEventToEvent(apiEvent) : current))
+        })
+        .catch((error: unknown) => {
+          if (!active || read !== latest) return
+          if (error instanceof ApiError && error.status === 404) setSelectedEvent(null)
+        })
     }
     const offEvent = wsClient.on('event_update', ({ event_id }) => {
-      if (event_id === selectedEventId) reread()
+      if (event_id === null || event_id === selectedEventId) reread()
       void refreshEvents()
     })
     let last = wsClient.getStatus()
@@ -181,10 +193,11 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
       if (status === 'connected') reread()
     })
     return () => {
+      active = false
       offEvent()
       offStatus()
     }
-  }, [selectedEventId, refreshEvents])
+  }, [selectedEventId, refreshEvents, setSelectedEvent])
 
   // Load events on mount (only when authenticated)
   useEffect(() => {

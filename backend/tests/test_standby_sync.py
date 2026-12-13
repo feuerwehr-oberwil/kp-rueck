@@ -348,6 +348,23 @@ def test_bookkeeping_takes_the_later_value_and_never_clashes():
     assert plan.conflicts == 0
 
 
+def test_who_archived_comes_from_the_side_whose_archive_time_stands():
+    """Both sides restored and archived again: the leader's time stands, and so does its name –
+    even where the leader's name equals the base and the other side's alone changed."""
+    key = ("events", EVENT)
+    event = lambda at, by: {"id": EVENT, "archived_at": at, "archived_by": by}
+    base = event("2026-11-09T19:00:00+00:00", "Meier Hans")
+    lead = event("2026-11-09T20:10:00+00:00", "Meier Hans")
+    other = event("2026-11-09T20:05:00+00:00", "Frei Daniel")
+
+    plan = merge({key: base}, {key: lead}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
+
+    assert plan.merged[key] == lead
+    # one side alone archived again: its time and its name
+    plan = merge({key: base}, {key: base}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
+    assert plan.merged[key] == other
+
+
 def test_a_column_only_one_schema_has_never_clashes():
     base = _incident()
     newer = {**_incident(), "new_column": "x"}

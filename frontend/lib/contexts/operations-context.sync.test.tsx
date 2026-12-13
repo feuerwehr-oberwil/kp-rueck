@@ -31,7 +31,7 @@ const incident = (id: string, overrides: Partial<ApiIncident> = {}): ApiIncident
 
 // --- Mocks ------------------------------------------------------------------
 
-// Stable objects: the sync effect keys off `selectedEvent` identity.
+// Stable objects; the sync effect keys off the selected Ereignis ID.
 const authState = vi.hoisted(() => ({ isAuthenticated: true, loading: false }))
 const eventState = vi.hoisted(() => ({
   selectedEvent: { id: "11111111-1111-1111-1111-111111111111" },
@@ -405,6 +405,10 @@ describe("OperationsProvider — switching Ereignis", () => {
     rerender()
     expect(result.current.operations.map((o) => o.id)).toEqual(["a1"])
     expect(result.current.isLoaded).toBe(true)
+    // …and keeps its socket: a re-dial would read the Ereignis again on connect, which hands
+    // out the next fresh object (Sol review of #501).
+    expect(ws.client.connect).toHaveBeenCalledOnce()
+    expect(incidentCalls).toHaveLength(0)
   })
 })
 

@@ -6,15 +6,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  *  comes back, reads it again – the board's strip and lock follow `selectedEvent`. */
 
 const mocks = vi.hoisted(() => {
-  const listeners = new Map<string, (payload: { event_id: string }) => void>()
+  const listeners = new Map<string, (payload: { event_id: string | null }) => void>()
   const statusListeners: Array<(status: string) => void> = []
   return {
     getEvent: vi.fn(),
     getEvents: vi.fn(),
+    unarchiveEvent: vi.fn(),
     listeners,
     statusListeners,
     ws: {
-      on: (event: string, cb: (payload: { event_id: string }) => void) => {
+      on: (event: string, cb: (payload: { event_id: string | null }) => void) => {
         listeners.set(event, cb)
         return () => listeners.delete(event)
       },
@@ -27,10 +28,14 @@ const mocks = vi.hoisted(() => {
     },
   }
 })
-vi.mock('@/lib/api-client', () => ({ apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents } }))
+vi.mock('@/lib/api-client', async (importOriginal) => ({
+  ApiError: (await importOriginal<typeof import('@/lib/api-client')>()).ApiError,
+  apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents, unarchiveEvent: mocks.unarchiveEvent },
+}))
 vi.mock('@/lib/websocket-client', () => ({ wsClient: mocks.ws }))
 vi.mock('./auth-context', () => ({ useAuth: () => ({ isAuthenticated: true, loading: false }) }))
 
+import { ApiError } from '@/lib/api-client'
 import { EventProvider, useEvent } from './event-context'
 
 const ID = '7920dc15-1f39-45f0-924a-ac144dafa878'
@@ -97,5 +102,62 @@ describe('an Ereignis archived on another desk', () => {
     act(() => mocks.statusListeners.forEach((cb) => cb('connected')))
 
     await waitFor(() => expect(result.current.selectedEvent?.archived_by).toBe('Meier Hans'))
+  })
+
+  it('reads the open one again when a standby mirror moved without naming an Ereignis', async () => {
+    const { result } = await openOnTheBoard()
+    mocks.getEvent.mockResolvedValueOnce(apiEvent(true))
+
+    act(() => mocks.listeners.get('event_update')?.({ event_id: null }))
+
+    await waitFor(() => expect(result.current.selectedEvent?.archived_by).toBe('Meier Hans'))
+  })
+
+  it('keeps the newest read: an archive read that lands after the restore read is dropped', async () => {
+    const { result } = await openOnTheBoard()
+    let answerArchived: (value: ReturnType<typeof apiEvent>) => void = () => {}
+    mocks.getEvent
+      .mockReturnValueOnce(new Promise((resolve) => (answerArchived = resolve)))
+      .mockResolvedValueOnce(apiEvent(false))
+
+    act(() => mocks.listeners.get('event_update')?.({ event_id: ID })) // archived …
+    act(() => mocks.listeners.get('event_update')?.({ event_id: ID })) // … and restored
+    await waitFor(() => expect(mocks.getEvent).toHaveBeenCalledTimes(3))
+    await act(async () => answerArchived(apiEvent(true)))
+
+    expect(result.current.selectedEvent?.archived_at).toBeNull()
+  })
+
+  it('lets the selection go when the Ereignis was deleted', async () => {
+    const { result } = await openOnTheBoard()
+    mocks.getEvent.mockRejectedValueOnce(new ApiError('Not found', 404))
+
+    act(() => mocks.listeners.get('event_update')?.({ event_id: ID }))
+
+    await waitFor(() => expect(result.current.selectedEvent).toBeNull())
+    expect(storage.has('kp-rueck-selected-event')).toBe(false)
+  })
+
+  it('keeps the selection when the read only failed', async () => {
+    const { result } = await openOnTheBoard()
+    mocks.getEvent.mockRejectedValueOnce(new ApiError('Server error', 500))
+
+    act(() => mocks.listeners.get('event_update')?.({ event_id: ID }))
+
+    await waitFor(() => expect(mocks.getEvent).toHaveBeenCalledTimes(2))
+    expect(result.current.selectedEvent?.id).toBe(ID)
+  })
+})
+
+describe('restoring on this desk', () => {
+  it('unlocks from its own answer, without its push', async () => {
+    mocks.getEvent.mockResolvedValueOnce(apiEvent(true))
+    const { result } = renderHook(() => useEvent(), { wrapper })
+    await waitFor(() => expect(result.current.selectedEvent?.archived_by).toBe('Meier Hans'))
+    mocks.unarchiveEvent.mockResolvedValueOnce(apiEvent(false))
+
+    await act(() => result.current.unarchiveEvent(ID))
+
+    expect(result.current.selectedEvent?.archived_at).toBeNull()
   })
 })

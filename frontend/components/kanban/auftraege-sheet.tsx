@@ -73,6 +73,7 @@ import { useFooterOffset } from "@/components/ui/footer-sheet"
 import { useGroups, type IncidentGroup } from "@/lib/contexts/groups-context"
 import { useVehicleDriverState, type VehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import { useOperations, type Operation, type OperationStatus } from "@/lib/contexts/operations-context"
+import { useEvent } from "@/lib/contexts/event-context"
 import { getIncidentTypeLabel } from "@/lib/incident-types"
 import { useRoutePlanning } from "@/lib/hooks/use-route-planning"
 import { useReleaseUndo } from "@/lib/hooks/use-release-undo"
@@ -192,6 +193,9 @@ export function AuftraegeSheet({
   // about never, and nothing else on the board needs it.
   const [templates, setTemplates] = useState<ApiAuftragTemplate[]>([])
   const [templateBusy, setTemplateBusy] = useState<string | null>(null)
+  // An archived Ereignis takes no new Auftrag (the server answers 409): the create controls are
+  // off, the routes already on it stay editable (mock pick 14).
+  const archived = !!useEvent().selectedEvent?.archived_at
 
   useEffect(() => {
     if (!open || !canEdit) return
@@ -351,7 +355,7 @@ export function AuftraegeSheet({
                 <SheetTitle>{t("title")}</SheetTitle>
                 <SheetDescription>{t("description")}</SheetDescription>
               </div>
-              {canEdit && <Button size="sm" variant="outline" onClick={startCreate} className="flex-shrink-0">
+              {canEdit && <Button size="sm" variant="outline" onClick={startCreate} disabled={archived} className="flex-shrink-0">
                 <Plus className="size-3.5" />
                 {t("newAuftrag")}
               </Button>}
@@ -368,7 +372,7 @@ export function AuftraegeSheet({
                   key={template.id}
                   size="xs"
                   variant="outline"
-                  disabled={templateBusy !== null}
+                  disabled={templateBusy !== null || archived}
                   onClick={() => void createFromTemplate(template)}
                 >
                   <span

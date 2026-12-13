@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
   groups: [] as unknown[],
   operations: [] as unknown[],
   vehicleDrivers: new Map() as VehicleDrivers,
+  archivedAt: null as Date | null,
+  templates: [] as unknown[],
 }))
 
 const createGroup = vi.hoisted(() => vi.fn())
@@ -86,7 +88,7 @@ vi.mock("@/lib/api-client", () => ({
     getVehiclePositions: async () => [],
     // No Standard-Aufträge configured: the Vorlagen row stays out of the way,
     // which is the state every assertion below is written against.
-    getAuftragTemplates: async () => [],
+    getAuftragTemplates: async () => state.templates,
   },
 }))
 vi.mock("@/lib/geocoding", () => ({ reverseGeocode: vi.fn(async () => "Adresse") }))
@@ -94,7 +96,7 @@ vi.mock("@/lib/geocoding", () => ({ reverseGeocode: vi.fn(async () => "Adresse")
 // The sheet resolves the event to look up who drives which Fahrzeug; the driver
 // map itself is seeded per test through `state.vehicleDrivers`.
 vi.mock("@/lib/contexts/event-context", () => ({
-  useEvent: () => ({ selectedEvent: { id: "e1" } }),
+  useEvent: () => ({ selectedEvent: { id: "e1", archived_at: state.archivedAt } }),
 }))
 vi.mock("@/lib/hooks/use-vehicle-drivers", () => ({
   useVehicleDrivers: () => state.vehicleDrivers,
@@ -144,6 +146,8 @@ function renderSheet(overrides: Partial<React.ComponentProps<typeof AuftraegeShe
 }
 
 beforeEach(() => {
+  state.archivedAt = null
+  state.templates = []
   state.groups = []
   state.operations = []
   state.vehicleDrivers = new Map()
@@ -202,6 +206,17 @@ describe("AuftraegeSheet — create", () => {
 
     await waitFor(() => expect(createGroup).toHaveBeenCalledTimes(1))
     expect(createGroup).toHaveBeenCalledWith(expect.objectContaining({ name: "Sturm-Route West" }))
+  })
+})
+
+describe("AuftraegeSheet — archived Ereignis", () => {
+  it("offers no new Auftrag, from scratch or from a Vorlage (the server would refuse it)", async () => {
+    state.archivedAt = new Date("2026-12-13T03:12:00Z")
+    state.templates = [{ id: "t1", name: "Keller Nord", color: null, notes: null, resources: [] }]
+    renderSheet()
+
+    expect(await screen.findByRole("button", { name: /Keller Nord/ })).toBeDisabled()
+    expect(screen.getByRole("button", { name: /Neuer Auftrag/ })).toBeDisabled()
   })
 })
 

@@ -46,6 +46,9 @@ export function PhoneIntakeFooter({ onNewIncident, training }: PhoneIntakeFooter
   const { selectedEvent } = useEvent()
   const { refreshOperations } = useOperations()
   const [firing, setFiring] = useState(false)
+  // An archived Ereignis takes no new Einsatz, the Übung's included (mock pick 14) – the strip
+  // above says why.
+  const archived = !!selectedEvent?.archived_at
 
   const fire = async (kind: TrainingAlarm) => {
     if (!selectedEvent) return
@@ -62,7 +65,7 @@ export function PhoneIntakeFooter({ onNewIncident, training }: PhoneIntakeFooter
   }
 
   const newIncident = (
-    <Button onClick={onNewIncident} className={training ? 'min-h-[48px] flex-1 gap-2 rounded-r-none' : 'min-h-[48px] w-full gap-2'}>
+    <Button onClick={onNewIncident} disabled={archived} className={training ? 'min-h-[48px] flex-1 gap-2 rounded-r-none' : 'min-h-[48px] w-full gap-2'}>
       <Plus className="h-4 w-4" />
       {t('newIncident')}
     </Button>
@@ -75,7 +78,7 @@ export function PhoneIntakeFooter({ onNewIncident, training }: PhoneIntakeFooter
       {newIncident}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button className="min-h-[48px] w-14 shrink-0 rounded-l-none" aria-label={t('trainingMenu')} disabled={firing}>
+          <Button className="min-h-[48px] w-14 shrink-0 rounded-l-none" aria-label={t('trainingMenu')} disabled={firing || archived}>
             <ChevronUp className="h-5 w-5" />
           </Button>
         </DropdownMenuTrigger>

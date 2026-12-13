@@ -18,7 +18,7 @@ from ..database import after_commit, get_db
 from ..demo_scope import refuse_past_login_cap
 from ..environment import ROLE_STANDBY, deployment_role
 from ..middleware.rate_limit import RateLimits, limiter
-from ..models import EventLead
+from ..models import Event, EventLead, User
 from ..services import share_links
 from ..services.audit import log_action
 from ..services.tokens import LinkKind
@@ -63,13 +63,19 @@ async def list_events(
             "created_at": event.created_at,
             "updated_at": event.updated_at,
             "archived_at": event.archived_at,
-            "archived_by": event.archived_by,
+            "archived_by": _archived_by_for(event, current_user),
             "last_activity_at": event.last_activity_at,
             "incident_count": incident_counts.get(event.id, 0),
         }
         event_responses.append(schemas.EventResponse.model_validate(event_dict))
 
     return schemas.EventListResponse(events=event_responses, total=len(events))
+
+
+def _archived_by_for(event: Event, user: User) -> str | None:
+    """Who archived the Ereignis, for an editor or admin; a viewer (the signed-in wall) reads only
+    that it is archived – the share links get the same (`api/viewer.py`)."""
+    return event.archived_by if user.role in ("editor", "admin") else None
 
 
 @router.get("/{event_id}", response_model=schemas.EventResponse)
@@ -92,7 +98,7 @@ async def get_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
-        "archived_by": event.archived_by,
+        "archived_by": _archived_by_for(event, current_user),
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -331,5 +337,7 @@ async def delete_event(
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ErrorMessages.EVENT_LED_OFFLINE)
     if not await crud.delete_event(db, event_id, current_user, request):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # A desk that still shows it reads it again, gets the 404 and lets the selection go.
+    after_commit(db, broadcast_event_update, event_id)
 
     return None

@@ -58,6 +58,10 @@ BOOKKEEPING = frozenset({"updated_at", "last_activity_at"})
 # a link issued on either side before the other's revoke no longer matches. No clock involved.
 LINK_GENERATIONS = frozenset({"checkin_link_generation", "viewer_link_generation", "alarm_link_generation"})
 LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
+# A column that belongs to another: it comes from the side whose value of that column the merge
+# took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
+# archive time and the other side's name would name somebody who did not archive at that time.
+PAIRED = {"archived_by": "archived_at"}
 
 
 def merge_link_generations(a: int, b: int) -> int:
@@ -306,6 +310,11 @@ def _merge_row(base: Row, lead: Row, other: Row) -> tuple[Row, dict[str, dict[st
         else:
             merged[col] = m
             clashes[col] = {"kept": m, "lost": t}
+    for col, owner in PAIRED.items():
+        if col in merged and lead.get(owner, _MISSING) != other.get(owner, _MISSING):
+            side = lead if merged.get(owner) == lead.get(owner, _MISSING) else other
+            merged[col] = side.get(col)
+            clashes.pop(col, None)
     return merged, clashes
 
 
