@@ -118,8 +118,9 @@ export function useBoardEdgeOverflow(scroller: HTMLElement | null) {
   return { ...(scroller ? overflow : NONE), scrollToColumn, pageToward }
 }
 
-/** Finished work does not fly a Hoch signal – same reasoning as `isOverdue`. */
-const FINISHED: readonly OperationStatus[] = ['returning', 'complete']
+/** Finished work does not fly a Hoch signal – same reasoning as `isOverdue`. Also the
+ *  column header's «▲ n» mark (droppable-column.tsx). */
+export const FINISHED: readonly OperationStatus[] = ['returning', 'complete']
 
 type ChipColumn = Pick<BoardColumn, "id">
 

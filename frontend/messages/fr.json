@@ -2283,7 +2283,8 @@
       "collapsedHint": "{title} – {count} – cliquer pour déplier",
       "statusDistinctionHint": "Retour : travaux sur la place sinistrée achevés, les ressources sont encore sur le chemin du retour. Clôturé : intervention entièrement réglée, ressources libérées, retours ouverts vérifiés.",
       "overdueTitle": "{count} en retard : {titles}",
-      "overdueMore": "… et {count} de plus"
+      "overdueMore": "… et {count} de plus",
+      "hiddenHigh": "{count, plural, one {# haute} other {# hautes}} {where, select, below {plus bas} above {plus haut} other {hors de vue}}"
     },
     "search": {
       "noVehicleKeyword": "sans véhicule"

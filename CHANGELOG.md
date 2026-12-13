@@ -30,6 +30,10 @@ will keep holding.
 
 ### Added
 
+- **A Hoch card scrolled out of its column shows in the column header.** Beside the count, a
+  red «▲ 1» says how many Hoch cards sit above or below the visible part («1 Hoch weiter
+  unten»); a click scrolls to the next one, rings it and opens it. Not on Rückfahrt and
+  Abgeschlossen.
 - **A reopen says what stayed elsewhere.** Reopening a card out of «Abgeschlossen» puts its crew back, except
   what went to another Einsatz or Auftrag meanwhile. A toast now names that: «Konsumstrasse 22 wieder offen –
   TLF bleibt bei Auftrag «Keller Süd» – nicht zurückgeholt.» with «Zum Auftrag» / «Zum Einsatz». The status
