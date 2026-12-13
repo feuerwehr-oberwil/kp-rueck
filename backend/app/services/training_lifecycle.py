@@ -41,6 +41,9 @@ DWELL = {
 }
 
 JITTER = 0.2
+# The share of closed incidents whose Rapport the Autopilot leaves out: the Restliste is part
+# of the drill, as with the bulk Rapport inject (`api/training_simulate.py`).
+RAPPORT_WITHHELD = 0.2
 
 # A closed pause: (paused_at, resumed_at).
 Pause = tuple[datetime, datetime]
@@ -148,6 +151,11 @@ def step_started_at(facts: IncidentFacts, key: StepKey) -> datetime | None:
 def jitter(incident_id: UUID, key: StepKey) -> float:
     """The step's dwell multiplier in [0.8, 1.2] – stable per incident and step, so the countdown never jumps."""
     return random.Random(f"{incident_id}:{key}").uniform(1 - JITTER, 1 + JITTER)
+
+
+def rapport_withheld(incident_id: UUID) -> bool:
+    """Whether the Autopilot leaves this incident's Rapport out – a stable pick per incident."""
+    return random.Random(f"{incident_id}:rapport_withheld").random() < RAPPORT_WITHHELD
 
 
 def unpaused_seconds(start: datetime, end: datetime, pauses: list[Pause]) -> float:

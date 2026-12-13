@@ -366,6 +366,33 @@ async def test_a_second_vehicle_is_due_while_the_first_still_rolls(
     assert step["due_at"] is not None
 
 
+async def test_the_autopilot_leaves_some_rapporte_missing(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    """A closed incident picked to keep its Rapport missing is never due; the others are."""
+    from app.services.training_lifecycle import rapport_withheld
+
+    ids = (uuid4() for _ in range(1000))
+    missing, filed = next(i for i in ids if rapport_withheld(i)), next(i for i in ids if not rapport_withheld(i))
+    for incident_id in (missing, filed):
+        db_session.add(
+            Incident(
+                id=incident_id,
+                event_id=training_event.id,
+                title=f"Einsatz {incident_id}",
+                type="brandbekaempfung",
+                priority="medium",
+                status="complete",
+            )
+        )
+    await db_session.commit()
+
+    state = (await editor_client.get(f"/api/training/events/{training_event.id}/regie")).json()
+    rows = {row["incident_id"]: row["steps"][0] for row in state["incidents"]}
+    assert rows[str(missing)] == {**rows[str(missing)], "key": "rapport", "withheld": True, "due_at": None}
+    assert rows[str(filed)]["withheld"] is False and rows[str(filed)]["due_at"] is not None
+
+
 @pytest_asyncio.fixture
 async def other_visitor(client: AsyncClient, test_editor: User) -> AsyncGenerator[AsyncClient, None]:
     """A second browser on the public demo: the same shared account, its own login session."""

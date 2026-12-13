@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
 
@@ -16,6 +16,7 @@ from app.services.training_lifecycle import (
     due_at,
     jitter,
     plan_steps,
+    rapport_withheld,
     unpaused_seconds,
 )
 
@@ -99,6 +100,12 @@ def test_each_vehicle_drives_out_its_dwell_after_its_assignment() -> None:
     step = plan_steps(later, gps=True)[0]
     assert step.key == "drive_to_incident"
     assert due_at(later, step, tempo="normal", pauses=[], now=T0) == assigned + dwell
+
+
+def test_about_one_rapport_in_five_stays_missing() -> None:
+    ids = [uuid5(NAMESPACE_URL, f"einsatz-{n}") for n in range(1000)]
+    assert 150 < sum(rapport_withheld(i) for i in ids) < 250
+    assert [rapport_withheld(i) for i in ids[:50]] == [rapport_withheld(i) for i in ids[:50]]
 
 
 def test_jitter_is_stable_and_within_20_percent() -> None:

@@ -909,7 +909,7 @@ Ereignisse können als **Übung** markiert werden (Badge «Übung»). Übungsdat
 
 Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boards** (neben «Drucken») der Knopf **«Übungs-Steuerung»**; auf dem Handy steht sie unter «Mehr». Er öffnet die Seite `/training`. Wer die Übung leitet, spielt von dort aus **das Feld** – mit dem Handy in der Hand oder am Pult –, und das KP arbeitet am Board wie im Ernstfall.
 
-**Feld-Autopilot.** Der oberste Schalter. Eingeschaltet, meldet er von selbst, was sonst die Trupps melden: «Reko vor Ort», den Reko-Bericht, die Fahrt zum Einsatz, «Einsatz beendet», die Rückfahrt ins Magazin und nach dem Abschluss den Rapport. Die Rückfahrt gibt es nur mit hinterlegten Magazin-Koordinaten; fehlen sie, steht unter «Vorbereiten»: «Magazin-Koordinaten fehlen – in Einstellungen → GPS hinterlegen.» Reko aufbieten, disponieren und abschliessen bleibt Sache des KP: liegt der nächste Schritt dort, wartet der Autopilot. Er läuft auf dem Server und damit weiter, wenn das Handy der Übungsleitung gesperrt ist.
+**Feld-Autopilot.** Der oberste Schalter. Eingeschaltet, meldet er von selbst, was sonst die Trupps melden: «Reko vor Ort», den Reko-Bericht, die Fahrt zum Einsatz, «Einsatz beendet», die Rückfahrt ins Magazin und nach dem Abschluss den Rapport. Zum Einsatz fährt jedes Fahrzeug für sich, auch Ersatz und Verstärkung, die später dazukommen. Wo keine Fahrt simuliert wird (Einsatz ohne Koordinaten, Demo), meldet das Feld nur «Angekommen»; auf «Im Einsatz» schiebt das KP den Einsatz selbst, wie nach der Ankunft per GPS. Bei etwa jedem fünften abgeschlossenen Einsatz bleibt der Rapport aus – die Zeile trägt «Rapport bleibt aus»: ihn nachzufordern gehört zur Übung. Die Rückfahrt gibt es nur mit hinterlegten Magazin-Koordinaten; fehlen sie, steht unter «Vorbereiten»: «Magazin-Koordinaten fehlen – in Einstellungen → GPS hinterlegen.» Reko aufbieten, disponieren und abschliessen bleibt Sache des KP: liegt der nächste Schritt dort, wartet der Autopilot. Er läuft auf dem Server und damit weiter, wenn das Handy der Übungsleitung gesperrt ist.
 
 **Automatik.** Der zweite Schalter: «Generiert laufend neue Einsätze.» Intervall und Höchstzahl stehen unter «Vorbereiten»; ist die Höchstzahl erreicht, stoppt die Automatik und sagt es. Auf einem Rechner, der als Spiegel von KP Rück Online eingerichtet ist, und in der Demo laufen Feld-Autopilot und Automatik nicht von selbst.
 
@@ -942,7 +942,7 @@ Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boar
 | Ins Feld | Wirkung |
 |----------|---------|
 | **Lage verschärft sich** | Lagemeldung vom Feld; die Priorität geht auf Hoch |
-| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt in der Übung aus – das KP muss Ersatz disponieren. Die Einsatzbereitschaft des echten Fahrzeugs bleibt, wie sie ist |
+| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt in der Übung aus und bleibt auf der Karte stehen, wo es war – das KP muss Ersatz disponieren. Die Einsatzbereitschaft des echten Fahrzeugs bleibt, wie sie ist |
 | **Verstärkung anfordern** | Der Trupp fordert Leute oder Material an; was kommt, entscheidet das KP |
 | **Gestrandet** | Der Trupp steht ohne Fahrzeug da und braucht eine Abholung |
 | **Meldung vom Feld** | Eine kurze Meldung des Trupps ans KP |

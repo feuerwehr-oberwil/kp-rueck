@@ -4889,6 +4889,7 @@
       "in": "dans {time}",
       "due": "à échéance",
       "noDue": "attend « Maintenant »",
+      "rapportWithheld": "Le rapport ne viendra pas",
       "nothingNext": "Rien de prévu",
       "nothingNextHint": "Convoquer la reconnaissance et engager, c’est le PC qui le fait au tableau – ensuite ça continue ici.",
       "now": "Maintenant",

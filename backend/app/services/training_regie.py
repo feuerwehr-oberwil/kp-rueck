@@ -10,8 +10,9 @@ row (a write for another Übung starts a fresh one). The public demo keeps one p
   (`POST …/regie/step/{incident_id}`) and the Autopilot run the same path.
 - `RegieAutopilotTask` (started in the app lifespan, not in demo mode) runs every due primary
   step of the Regie's Übung every few seconds while the Autopilot is on and not paused. It
-  leaves held incidents and Mitspieler incidents alone, and acts in the name of the trainer
-  who switched it on.
+  leaves held incidents and Mitspieler incidents alone, and about one Rapport in five
+  (`rapport_withheld`, «Rapport bleibt aus»), and acts in the name of the trainer who
+  switched it on.
 - Pause freezes everything: the Autopilot and the Automatik skip, every due time and the
   Automatik interval count only un-paused time, GPS drives stand still
   (`GpsSimulation.pause()`), and the check-in trickle waits (`sleep_unpaused`).
@@ -62,6 +63,7 @@ from app.services.training_lifecycle import (
     all_pauses,
     due_at,
     plan_steps,
+    rapport_withheld,
     unpaused_seconds,
 )
 from app.services.training_steps import (
@@ -250,7 +252,8 @@ def _step(
 
     «Fahrt zu Einsatz» is due only while a vehicle still has to drive out; once all drove, it
     is under way (or waits on the operator's prompt). «Rückfahrt Magazin» is not due again
-    once its drives exist, and never without Magazin coordinates.
+    once its drives exist, and never without Magazin coordinates. A withheld Rapport is
+    never due: the Autopilot leaves it for the trainee's Restliste.
     """
     target = _DRIVE_STEPS.get(planned.key)
     drives = leg_drives(facts, target) if target else []
@@ -260,10 +263,12 @@ def _step(
         scheduled = False
     if planned.key == "drive_to_magazin" and (drives or not magazin):
         scheduled = False
+    withheld = planned.key == "rapport" and rapport_withheld(facts.incident_id)
     return RegieStep(
         incident_id=facts.incident_id,
         key=planned.key,
-        due_at=due_at(facts, planned, tempo=run.tempo, pauses=pauses, now=now) if scheduled else None,
+        due_at=due_at(facts, planned, tempo=run.tempo, pauses=pauses, now=now) if scheduled and not withheld else None,
+        withheld=withheld,
         rolling=bool(rolling),
         progress=min(d.progress(clock) for d in rolling) if rolling else None,
         eta_seconds=max(d.eta_seconds(clock) for d in rolling) if rolling else None,

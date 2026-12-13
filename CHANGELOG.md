@@ -297,6 +297,13 @@ will keep holding.
   every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
   disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
   one assignment.
+- **The Übung's Regie finishes a breakdown and drives every vehicle out.** A vehicle that breaks
+  down in the Übung stays on the map where it broke down, instead of jumping back to its real
+  tracker in the Magazin. Every vehicle on a card drives out on its own clock – a replacement or a
+  reinforcement too, also while the first one still rolls or the card is already «Im Einsatz».
+  Where no drive is simulated, «Fahrzeug vor Ort» files «Angekommen» only; moving the card to «Im
+  Einsatz» is the KP's move, as after the GPS arrival. With the Autopilot on, about one closed
+  Einsatz in five gets no Rapport, and the Regie shows «Rapport bleibt aus» on it.
 - **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
   copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
   whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips

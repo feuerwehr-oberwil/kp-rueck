@@ -4067,6 +4067,7 @@
       "in": "in {time}",
       "due": "fällig",
       "noDue": "wartet auf «Jetzt»",
+      "rapportWithheld": "Rapport bleibt aus",
       "nothingNext": "Nichts geplant",
       "nothingNextHint": "Reko aufbieten und disponieren macht das KP am Board – danach geht es hier weiter.",
       "now": "Jetzt",

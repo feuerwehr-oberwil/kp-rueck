@@ -148,6 +148,8 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
                         <span className="block text-xs text-muted-foreground">
                           {step.rolling ? (
                             <DriveProgress step={step} />
+                          ) : step.withheld ? (
+                            t('regie.rapportWithheld')
                           ) : step.due_at ? (
                             countdownText(Date.parse(step.due_at), clock, (key, values) =>
                               key === 'in' ? t('regie.in', values) : t('regie.due'),
