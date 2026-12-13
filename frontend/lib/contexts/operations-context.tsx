@@ -8,7 +8,7 @@ import { useAuth } from "./auth-context"
 import { useEvent } from "./event-context"
 import type { RecentRemovals } from "@/lib/recent-removals"
 import { KeyedSerialQueue, UpdateBatcher } from "@/lib/update-batcher"
-import { fieldSaveScope, setFieldSaveScope, unsavedFieldDrafts } from "@/lib/field-save"
+import { fieldSaveScope, fieldTextsAtRiskOnUnload, setFieldSaveScope } from "@/lib/field-save"
 import { OperationsContext, BoardSyncStatusContext } from "./operations/contexts"
 import { useAlertAudio } from "./operations/use-alert-audio"
 import { useBoardSync } from "./operations/use-board-sync"
@@ -62,11 +62,12 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   }, [authUserId, selectedEvent?.id])
 
   // A text that did not reach the server is only in this window: closing or
-  // reloading it loses the text, so the browser asks first.
+  // reloading it loses the text, so the browser asks first – a failed one, and one
+  // still queued behind a PATCH in flight (`fieldTextsAtRiskOnUnload`).
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (unsavedFieldDrafts().length === 0) return
+      if (!fieldTextsAtRiskOnUnload((incidentId) => patchQueueRef.current.isBusy(incidentId))) return
       event.preventDefault()
       event.returnValue = ''
     }
@@ -208,6 +209,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const {
     homeCity,
     boardNeverLoaded,
+    paintedEventId,
     lastSyncAt,
     loadError,
     liveSince,
@@ -217,6 +219,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     vehicles,
     settings,
     refreshOperations,
+    refreshOperationsOnOpen,
     reloadWhenSettled,
   } = useBoardSync({
     authLoading,
@@ -465,8 +468,10 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       isLoading,
       isLoaded,
       boardNeverLoaded,
+      paintedEventId,
       formatLocation,
       refreshOperations,
+      refreshOperationsOnOpen,
       setBoardDragging,
       vehicleNeedingDriver,
       clearVehicleNeedingDriver,
@@ -500,8 +505,10 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       isLoading,
       isLoaded,
       boardNeverLoaded,
+      paintedEventId,
       formatLocation,
       refreshOperations,
+      refreshOperationsOnOpen,
       setBoardDragging,
       vehicleNeedingDriver,
       clearVehicleNeedingDriver,

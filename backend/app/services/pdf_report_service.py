@@ -1,4 +1,4 @@
-"""PDF after-action report (Einsatzrapport) builder.
+"""PDF after-action report (Einsatztagebuch) builder.
 
 Pure, synchronous rendering: takes an :class:`EventReportData` (gathered by
 ``collect_event_report_data``) plus the generating user's name and returns the
@@ -116,7 +116,7 @@ _LABEL_W = 40 * mm
 _META_LABEL_W = 28 * mm
 
 #: Letterhead bounds for the station logo. Tall enough to be recognised, short enough
-#: that "Einsatzrapport" stays the first thing read on page 1.
+#: that "Einsatztagebuch" stays the first thing read on page 1.
 _LOGO_MAX_W = 45 * mm
 _LOGO_MAX_H = 18 * mm
 
@@ -417,7 +417,7 @@ def logo_flowable(logo: bytes | None) -> Image | None:
     """The station logo scaled into the letterhead box, or ``None``.
 
     Never raises: an unreadable image costs the report its logo, never its existence –
-    an Einsatzrapport that fails to render because somebody uploaded a broken PNG would
+    an Einsatztagebuch that fails to render because somebody uploaded a broken PNG would
     be a far worse bug than a missing crest.
     """
     if not logo:
@@ -443,7 +443,7 @@ def photo_grid(
 ) -> list[Any]:
     """Thumbnail rows for one incident's photos, captioned "Reko"/"Rapport" + upload time.
 
-    Shared by the Einsatzrapport and the Lageblatt (which passes its own smaller
+    Shared by the Einsatztagebuch and the Lageblatt (which passes its own smaller
     sizes). Each row is a two-line table — images above, captions below — with
     ``splitByRow=0`` so a caption never strands on the next page (the whole row
     moves instead; a KeepTogether here would nest inside the callers' own
@@ -506,7 +506,7 @@ def _cover(
 ) -> list[Any]:
     """Build the cover/header flowables.
 
-    The event is the title; "Einsatzrapport" is the eyebrow above it. It used to be the
+    The event is the title; "Einsatztagebuch" is the eyebrow above it. It used to be the
     other way round – the document *type* set 22 pt in red over the event name at 15 pt –
     which gave the loudest line on page 1 to the one word every copy of this file shares.
     """
@@ -667,10 +667,14 @@ def _attendance_totals_line(data: EventReportData) -> str:
     raw = 0
     rounded = 0
     for record in data.attendance:
-        if record.checked_in_at is None:
-            continue
-        left = record.checked_out_at or data.event.archived_at
-        minutes = int(max(0.0, (_as_utc(left) - _as_utc(record.checked_in_at)).total_seconds()) // 60)
+        # Per person over all their stints, then rounded: somebody who left and came back is
+        # one person with one total (kp-rueck-7), not two rounded halves. Seconds are summed
+        # before the minutes are cut, so two stints of 3½ min make 6, not 5.
+        seconds = sum(
+            max(0.0, (_as_utc(left or data.event.archived_at) - _as_utc(arrived)).total_seconds())
+            for arrived, left in record.stints()
+        )
+        minutes = int(seconds // 60)
         raw += minutes
         rounded += _rounded_minutes(minutes)
     return LABELS["attendance_totals"].format(
@@ -679,7 +683,8 @@ def _attendance_totals_line(data: EventReportData) -> str:
 
 
 def _attendance_table(data: EventReportData, styles: dict[str, ParagraphStyle]) -> LongTable:
-    """Who was here, from when to when – one row per person who arrived.
+    """Who was here, from when to when – one row per stint: somebody who left and came back
+    has a row for each (kp-rueck-7).
 
     A LongTable like the Einsatztagebuch, because a storm event checks in the whole
     Mannschaft and the list has to split across pages with its header repeating.
@@ -702,22 +707,17 @@ def _attendance_table(data: EventReportData, styles: dict[str, ParagraphStyle]) 
     rows = [header]
     for record in data.attendance:
         person = data.personnel_map.get(record.personnel_id)
-        arrived = record.checked_in_at
-        left = record.checked_out_at
-        duration = (
-            _fmt_duration((_as_utc(left) - _as_utc(arrived)).total_seconds())
-            if arrived is not None and left is not None
-            else ""
-        )
-        rows.append(
-            [
-                _p(data.person_name(person) if person else str(record.personnel_id), styles["cell"]),
-                _p(_text(person.role) if person else "", styles["cell"]),
-                _p(_fmt_dt(arrived), styles["cell"]),
-                _p(_fmt_dt(left) if left is not None else LABELS["attendance_open"], styles["cell"]),
-                _p(duration, styles["cell"]),
-            ]
-        )
+        for arrived, left in record.stints():
+            duration = _fmt_duration((_as_utc(left) - _as_utc(arrived)).total_seconds()) if left is not None else ""
+            rows.append(
+                [
+                    _p(data.person_name(person) if person else str(record.personnel_id), styles["cell"]),
+                    _p(_text(person.role) if person else "", styles["cell"]),
+                    _p(_fmt_dt(arrived), styles["cell"]),
+                    _p(_fmt_dt(left) if left is not None else LABELS["attendance_open"], styles["cell"]),
+                    _p(duration, styles["cell"]),
+                ]
+            )
 
     # Same 25mm clock columns as the Einsatzübersicht (a full "05.08.2026 15:21" is
     # 24.8mm with padding, and «noch anwesend» 22.6mm); Funktion and Dauer are measured

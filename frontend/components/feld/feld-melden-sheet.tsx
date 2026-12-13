@@ -383,7 +383,8 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
       // never contained «409» to begin with, so this branch used to be dead).
       const tooLate =
         error instanceof ApiError && (error.code === 'feld_report_taken_over' || error.isConflict)
-      toast.error(props.editing && tooLate ? t('editTooLate') : t('failed'))
+      // An archived Ereignis takes nothing new: a retry fails the same way, so say why.
+      toast.error(ApiError.archivedReason(error) ?? (props.editing && tooLate ? t('editTooLate') : t('failed')))
     } finally {
       setSending(false)
     }

@@ -89,6 +89,11 @@ export interface Operation {
   incidentType: string
   dispatchTime: Date
   crew: CrewMember[]
+  /** Rows of people who are assigned here but no longer checked in (Astra hunt 2026-12-12,
+   *  kp-rueck-8): a check-out keeps the assignment on purpose and the desk must release it, but
+   *  `crew` holds only people present. Named through the roster (`useRosterNames`) where it is
+   *  drawn; absent when there are none. Not drawn yet – the chip waits for its mock round. */
+  checkedOutCrew?: { personnelId: string; assignmentId: string; isLeader: boolean }[]
   priority: Priority
   status: OperationStatus
   coordinates: IncidentCoordinates
@@ -260,9 +265,16 @@ export interface OperationsContextType {
    * the board page must not re-render on every tick to learn a boolean.
    */
   boardNeverLoaded: boolean
+  /** The Ereignis whose board is on screen: set by the first load that got through (a partial
+   *  one counts), null before it and after a switch. Right after a switch the previous
+   *  Ereignis's board is still in state – compare with the selected one before deciding on it. */
+  paintedEventId: string | null
   formatLocation: (fullAddress: string) => string
   /** Resolves true once the board is the server's, false when the load failed. */
   refreshOperations: () => Promise<boolean>
+  /** The board page's open: joins the provider's first load while it is out, otherwise
+   *  `refreshOperations`. */
+  refreshOperationsOnOpen: () => Promise<void>
   /** Resolves true when the removal was persisted (or ran local-only), false
    * when it failed and was rolled back — callers that chain a follow-up
    * action (e.g. "remove from incident, then make driver") must check it. */

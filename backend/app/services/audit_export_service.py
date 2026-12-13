@@ -11,7 +11,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 from openpyxl.worksheet.worksheet import Worksheet
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import (
@@ -266,7 +266,10 @@ async def collect_event_report_data(db: AsyncSession, event_id: uuid.UUID) -> Ev
         select(EventAttendance)
         .join(Personnel, EventAttendance.personnel_id == Personnel.id)
         .where(EventAttendance.event_id == event_id)
-        .where(EventAttendance.checked_in_at.is_not(None))
+        # A row whose latest stint was corrected away still has its earlier ones (kp-rueck-7).
+        .where(
+            or_(EventAttendance.checked_in_at.is_not(None), func.jsonb_array_length(EventAttendance.earlier_stints) > 0)
+        )
         .order_by(Personnel.role_sort_order.asc(), Personnel.role.asc(), Personnel.name.asc())
     )
     attendance = list(attendance_result.scalars().all())

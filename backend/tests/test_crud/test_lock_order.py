@@ -28,6 +28,7 @@ from app.api import divera as divera_api
 from app.api import reko as reko_api
 from app.crud import assignments as assignments_crud
 from app.crud import auftrag_templates as auftrag_templates_crud
+from app.crud import events as events_crud
 from app.crud import feld as feld_crud
 from app.crud import group_assignments as group_assignments_crud
 from app.crud import groups as groups_crud
@@ -53,6 +54,8 @@ from app.models import (
     Personnel,
     User,
 )
+from app.services import divera_responses
+from app.utils.error_codes import DomainError, ErrorCode
 from tests.conftest import wait_until_blocked
 
 
@@ -628,4 +631,64 @@ async def test_a_bulk_attach_and_a_single_attach_of_one_of_its_alarms_do_not_dea
     finally:
         async with board.sessions() as db:
             await db.execute(delete(DiveraEmergency).where(DiveraEmergency.id.in_([first_alarm, second_alarm])))
+            await db.commit()
+
+
+async def test_a_reopen_waits_for_an_archive_under_way_and_is_refused(board: Board):
+    # Reopening a card after the archive dialog's check slipped past it: the Ereignis closed
+    # with an open Einsatz (Sol review). A reopen is open work again, like a new card.
+    async with board.sessions() as db:
+        user = await db.get(User, board.user_id)
+        await incidents_crud.update_incident_status(db, board.loose_id, "complete", user, _request())
+        await db.commit()
+    async with board.sessions() as archiving, board.sessions() as reopening:
+        assert await events_crud.archive_event(archiving, board.event_id) is not None
+        user = await reopening.get(User, board.user_id)
+        reopen = asyncio.create_task(
+            incidents_crud.update_incident_status(reopening, board.loose_id, "active", user, _request())
+        )
+        await wait_until_blocked(board.sessions)
+        await archiving.commit()
+
+        with pytest.raises(DomainError) as refused:
+            await asyncio.wait_for(reopen, timeout=10)
+        await reopening.rollback()
+
+    assert refused.value.code == ErrorCode.EVENT_ARCHIVED_NO_NEW
+
+
+async def test_a_poll_that_read_before_an_archive_does_not_store_its_answers_again(board: Board):
+    # The poller read the Ereignis as open, the archive purged the answers, and the poll's
+    # write brought them back until its next purge (Sol review).
+    alarm_id = uuid4()
+    async with board.sessions() as db:
+        db.add(
+            DiveraEmergency(
+                id=alarm_id,
+                divera_id=910_021,
+                title="Brand Wohnhaus",
+                received_at=datetime.now(UTC),
+                is_archived=False,
+                attached_to_event_id=board.event_id,
+                responses_json={"stored": "before the archive"},
+            )
+        )
+        await db.commit()
+    try:
+        async with board.sessions() as archiving, board.sessions() as polling:
+            assert await events_crud.archive_event(archiving, board.event_id) is not None
+            poll = asyncio.create_task(
+                divera_responses.store_snapshots(polling, {910_021: divera_responses.parse_alarm({"ucr_answered": []})})
+            )
+            await wait_until_blocked(board.sessions)
+            await archiving.commit()
+
+            assert await asyncio.wait_for(poll, timeout=10) == (set(), set())
+            await polling.commit()
+
+        async with board.sessions() as db:
+            assert await db.scalar(select(DiveraEmergency.responses_json).where(DiveraEmergency.id == alarm_id)) is None
+    finally:
+        async with board.sessions() as db:
+            await db.execute(delete(DiveraEmergency).where(DiveraEmergency.id == alarm_id))
             await db.commit()

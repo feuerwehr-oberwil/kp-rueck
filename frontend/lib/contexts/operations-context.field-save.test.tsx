@@ -106,8 +106,8 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   apiClient: api,
 }))
 
-import { NetworkError } from "@/lib/api-client"
-import { getFieldSave, resetFieldSaveForTests, unsavedFieldDrafts, watchFieldSave } from "@/lib/field-save"
+import { ApiError, NetworkError } from "@/lib/api-client"
+import { getFieldSave, resetFieldSaveForTests, resolveFieldConflict, unsavedFieldDrafts, watchFieldSave } from "@/lib/field-save"
 import { OperationsProvider, useOperations } from "./operations-context"
 import { MUTATION_COOLDOWN_GRACE_MS } from "./operations/board-context"
 import { EDIT_DEBOUNCE_MS } from "./operations/incident-actions"
@@ -247,6 +247,135 @@ describe("text field save state", () => {
     expect(notesState()).toMatchObject({ status: "failed", draft: "Pumpe läuft", base: "Keller unter Wasser" })
   })
 
+  // Astra hunt 2026-12-12, kp-rueck-10: the board kept the refused optimistic text until a
+  // refresh succeeded, and «Diese Fassung übernehmen» showed exactly that text.
+  it("a text conflict puts the server's text on the board, even when the refresh fails", async () => {
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(result.current.operations[0].notes).toBe("Pumpe läuft")
+
+    api.getBoardIncidents.mockRejectedValue(new NetworkError())
+    const conflict = new ApiError("Inzwischen geändert", 409, true, "text_conflict", {
+      field: "description",
+      current: "Keller unter Wasser (Nachtrag KP)",
+      changed_by: "Anna Crew",
+    })
+    await act(async () => patches[0].reject(conflict))
+
+    expect(notesState()).toMatchObject({ status: "failed", draft: "Pumpe läuft" })
+    expect(result.current.operations[0].notes).toBe("Keller unter Wasser (Nachtrag KP)")
+    act(() => resolveFieldConflict("1", "notes", "theirs"))
+    expect(notesState()).toBeUndefined()
+  })
+
+  const textConflict = () =>
+    new ApiError("Inzwischen geändert", 409, true, "text_conflict", {
+      field: "description",
+      current: "Keller unter Wasser (Nachtrag KP)",
+      changed_by: "Anna Crew",
+    })
+
+  // Sol review: the 409 of an older PATCH answers a text the operator has typed past.
+  it("an older request's conflict does not replace a newer text on the board", async () => {
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft, 2. Pumpe" }) })
+    expect(result.current.operations[0].notes).toBe("Pumpe läuft, 2. Pumpe")
+
+    api.getBoardIncidents.mockRejectedValue(new NetworkError())
+    await act(async () => patches[0].reject(textConflict()))
+
+    expect(result.current.operations[0].notes).toBe("Pumpe läuft, 2. Pumpe")
+  })
+
+  // Sol review: a board reload that read the old text before the 409 must not put it back.
+  it("a reload that started before the conflict does not undo its text", async () => {
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+
+    let answerReload: (incidents: ApiIncident[]) => void = () => {}
+    api.getBoardIncidents
+      .mockImplementationOnce(() => new Promise<ApiIncident[]>((done) => (answerReload = done)))
+      .mockRejectedValue(new NetworkError())
+    const staleReload = result.current.refreshOperations()
+    await waitFor(() => expect(api.getBoardIncidents).toHaveBeenCalledTimes(2))
+    await act(async () => patches[0].reject(textConflict()))
+    await act(async () => {
+      answerReload([incident("1", { description: "Keller unter Wasser", internal_notes: "" })])
+      await staleReload
+    })
+
+    expect(result.current.operations[0].notes).toBe("Keller unter Wasser (Nachtrag KP)")
+  })
+
+  // Sol review: the `pagehide` flush is a keepalive request, and the browser refuses one over
+  // 64 KiB – a long note in the debounce would be lost without a word.
+  it("asks before unload while a text too long for the pagehide flush is in the debounce", async () => {
+    const { result } = await renderLoaded()
+    const unloadAsks = () => {
+      const event = new Event("beforeunload", { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    act(() => { void result.current.updateOperation("1", { notes: "x".repeat(61_000) }) })
+
+    expect(unloadAsks()).toBe(true)
+  })
+
+  // Astra hunt 2026-12-12, kp-rueck-11: a text queued behind a PATCH in flight dies with the page.
+  it("asks before unload while a text waits behind a save in flight", async () => {
+    const { result } = await renderLoaded()
+    const unloadAsks = () => {
+      const event = new Event("beforeunload", { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    // Only in the debounce: `pagehide` flushes it.
+    expect(unloadAsks()).toBe(false)
+    await waitFor(() => expect(patches).toHaveLength(1))
+    // In flight: a 409 after the page is gone would have nobody to show the conflict to.
+    expect(unloadAsks()).toBe(true)
+
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft, 2. Pumpe" }) })
+    expect(unloadAsks()).toBe(true)
+
+    await act(async () => patches[0].resolve())
+    await waitFor(() => expect(patches).toHaveLength(2))
+    await act(async () => patches[1].resolve())
+    expect(unloadAsks()).toBe(false)
+  })
+
+  // Sol review: the reload after one field's 409 read the board before the other field's
+  // PATCH committed, painted its old text back and then said «Synchronisiert».
+  it("a conflict on one field reloads only once the other field's save has settled", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    act(() => { void result.current.updateOperation("1", { internalNotes: "Strom aus" }) })
+    await pass(EDIT_DEBOUNCE_MS.text)
+
+    const loadsBefore = api.getBoardIncidents.mock.calls.length
+    await act(async () => patches[0].reject(textConflict()))
+    await waitFor(() => expect(patches).toHaveLength(2))
+    await pass(MUTATION_COOLDOWN_GRACE_MS)
+    expect(api.getBoardIncidents.mock.calls.length).toBe(loadsBefore)
+    expect(result.current.operations[0].internalNotes).toBe("Strom aus")
+
+    serverIncidents = [incident("1", { description: "Keller unter Wasser (Nachtrag KP)", internal_notes: "Strom aus" })]
+    await act(async () => patches[1].resolve())
+    await pass(MUTATION_COOLDOWN_GRACE_MS)
+    await waitFor(() => expect(api.getBoardIncidents.mock.calls.length).toBeGreaterThan(loadsBefore))
+    expect(result.current.operations[0].internalNotes).toBe("Strom aus")
+    expect(getFieldSave("1", "internalNotes")).toMatchObject({ status: "saved" })
+  })
+
   it("«Erneut synchronisieren» sends exactly the kept field, and only that", async () => {
     const { result } = await renderLoaded()
 
@@ -264,6 +393,62 @@ describe("text field save state", () => {
     expect(notesState()?.status).toBe("saved")
     // The other failed field is untouched — not resent behind the operator's back.
     expect(getFieldSave("1", "contact")).toMatchObject({ status: "failed", draft: "Frau Meier" })
+  })
+
+  // Sol review r3: the reload after a 409 waited for the board's cooldowns, and a drag flag left
+  // on (its card unmounted mid-drag) held it for good.
+  it("reloads after a conflict even while a drag flag is left on", async () => {
+    const { result } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    act(() => result.current.setBoardDragging(true))
+
+    const loadsBefore = api.getBoardIncidents.mock.calls.length
+    await act(async () => patches[0].reject(textConflict()))
+
+    await waitFor(() => expect(api.getBoardIncidents.mock.calls.length).toBeGreaterThan(loadsBefore))
+  })
+
+  // Sol review r3: a note queued behind a slow PATCH went out after a sign-out and back in as the
+  // same user – without its `text_base`, so it could overwrite a newer text.
+  it("does not send a text queued before a sign-out and back in", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { result, rerender } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { location: "Hauptstrasse 9" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await pass(EDIT_DEBOUNCE_MS.text)
+
+    authState.user = null
+    authState.isAuthenticated = false
+    rerender()
+    authState.user = { id: "user-a" }
+    authState.isAuthenticated = true
+    rerender()
+    await act(async () => patches[0].resolve())
+    await pass(EDIT_DEBOUNCE_MS.text)
+
+    expect(patches).toHaveLength(1)
+  })
+
+  // Sol review: the 409 of a card in the previous Ereignis discarded the next Ereignis's first load.
+  it("a conflict from the previous Ereignis leaves the next Ereignis's first load alone", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { result, rerender } = await renderLoaded()
+    act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+
+    const EVENT_B = "22222222-2222-2222-2222-222222222222"
+    let answerB: (incidents: ApiIncident[]) => void = () => {}
+    api.getBoardIncidents.mockImplementationOnce(() => new Promise<ApiIncident[]>((done) => (answerB = done)))
+    eventState.selectedEvent = { id: EVENT_B }
+    rerender()
+    await waitFor(() => expect(api.getBoardIncidents).toHaveBeenLastCalledWith(EVENT_B))
+
+    await act(async () => patches[0].reject(textConflict()))
+    await act(async () => answerB([incident("2", { event_id: EVENT_B })]))
+
+    await waitFor(() => expect(result.current.operations.map((op) => op.id)).toEqual(["2"]))
   })
 
   it("a user switch drops the previous operator's drafts and never sends their queued write", async () => {

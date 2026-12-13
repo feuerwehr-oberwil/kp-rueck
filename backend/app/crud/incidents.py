@@ -646,6 +646,10 @@ async def create_incident(
         )
         group_position = (max_pos + 1) if max_pos is not None else 0
 
+    # Takes the numbering lock the INSERT takes anyway, so a concurrent archive is either
+    # committed and seen here, or waits.
+    await events_crud.ensure_event_open(db, incident.event_id)
+
     incident_data = incident.model_dump()
     editor_source = incident_data.pop("source")
 
@@ -692,7 +696,11 @@ async def create_public_incident(
     No authenticated user: ``created_by`` is None and ``source`` is "intake" so
     operators can see the alarm came from an untrusted source and verify it. The
     audit log records the action with IP/user-agent but no user_id.
+
+    Refuses an archived Ereignis (``events.ensure_event_open``): the caller's own check ran
+    before the numbering lock, and an archive may have committed since.
     """
+    await events_crud.ensure_event_open(db, event_id)
     db_incident = Incident(
         **incident.model_dump(),
         event_id=event_id,
@@ -815,6 +823,9 @@ async def _undo_completion_release(
 
     Only the most recent completion is undone, and only once — its record is
     cleared as it is consumed, so a later reopen cannot replay it.
+
+    Raises:
+        DomainError: ``event_archived_no_new`` – the Ereignis is archived
     """
     from . import assignments as assignments_crud
     from . import group_assignments as group_assignments_crud
@@ -831,28 +842,30 @@ async def _undo_completion_release(
         .limit(1)
     )
     completion = result.scalar_one_or_none()
-    if completion is None:
-        return
-
-    entries = completion.released_assignments_json
-    # One lock over every released resource, in the global order, before either table is read:
-    # an assign of one of them that runs meanwhile is seen, not raced (Astra hunt 2026-12-12,
-    # kp-rueck-3). Both restores then skip what is Jetzt on another Einsatz or Auftrag.
-    await lock_resources(db, await _released_resources(db, entries))
-    left: list[LeftElsewhere] = []
-    await assignments_crud.restore_released_assignments(
-        db, entries, incident.event_id, current_user, request, own_group_id=incident.group_id, kept=left
-    )
-    group_restored = await group_assignments_crud.restore_released_group_resources(
-        db, entries, incident.event_id, current_user, request, reopened_incident_id=incident.id, kept=left
-    )
-    incident.kept_elsewhere = await _kept_elsewhere(db, left)
-    await planned_crud.restore_dropped(db, entries, incident.event_id)
-    completion.released_assignments_json = None
-    # Same flag the release sets: it is what makes the caller broadcast the
-    # Auftrag, and the route's card changed here just as much as it did there.
-    incident.group_resources_released = group_restored > 0
-    await db.flush()
+    if completion is not None:
+        entries = completion.released_assignments_json
+        # One lock over every released resource, in the global order, before either table is read:
+        # an assign of one of them that runs meanwhile is seen, not raced (Astra hunt 2026-12-12,
+        # kp-rueck-3). Both restores then skip what is Jetzt on another Einsatz or Auftrag.
+        await lock_resources(db, await _released_resources(db, entries))
+        left: list[LeftElsewhere] = []
+        await assignments_crud.restore_released_assignments(
+            db, entries, incident.event_id, current_user, request, own_group_id=incident.group_id, kept=left
+        )
+        group_restored = await group_assignments_crud.restore_released_group_resources(
+            db, entries, incident.event_id, current_user, request, reopened_incident_id=incident.id, kept=left
+        )
+        incident.kept_elsewhere = await _kept_elsewhere(db, left)
+        await planned_crud.restore_dropped(db, entries, incident.event_id)
+        completion.released_assignments_json = None
+        # Same flag the release sets: it is what makes the caller broadcast the
+        # Auftrag, and the route's card changed here just as much as it did there.
+        incident.group_resources_released = group_restored > 0
+        await db.flush()
+    # A reopened card is open work again, like a new one: it waits for an archive under way
+    # and is refused on an archived Ereignis, so the archive's check cannot miss it. After
+    # the resource locks above (`crud/locking.py`).
+    await events_crud.ensure_event_open(db, incident.event_id)
 
 
 async def update_incident(
