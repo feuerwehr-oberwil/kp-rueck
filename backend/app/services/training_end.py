@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import after_commit, after_rollback
 from app.models import Event, Incident, IncidentAssignment, IncidentGroupAssignment, Vehicle
+from app.schemas.training import AutogenRun
 from app.services import training_trickle
 from app.services.gps_simulation import gps_simulation
 from app.services.training_autogen_task import (
@@ -45,9 +46,24 @@ async def end_uebung(db: AsyncSession, event_id: UUID) -> None:
     # switched off. The Automatik's rows before the Regie's: the order of a switch-on (`api/training.py`).
     await lock_autogen_rows(db, event_id)
     automatik = await read_autogen_state(db, event_id)
-    if automatik.enabled and automatik.run is not None and automatik.run.event_id == event_id:
+    if automatik.enabled and await _automatik_feeds(db, automatik.run, event_id):
         after_commit(db, broadcast_autogen_state, await switch_autogen(db, False, event_id=event_id), event_id)
     await switch_off_regie(db, event_id)
+
+
+async def _automatik_feeds(db: AsyncSession, run: AutogenRun | None, event_id: UUID) -> bool:
+    """Whether the Automatik feeds this Übung: its run's, or without a run the newest open
+    Übung (`TrainingAutogenTask._target_event`) – so ending it does not hand the alarms to the next."""
+    if run is not None:
+        return run.event_id == event_id
+    created = select(Event.created_at).where(Event.id == event_id).scalar_subquery()
+    newer = await db.scalar(
+        select(Event.id)
+        .where(Event.training_flag.is_(True), Event.archived_at.is_(None), Event.id != event_id)
+        .where(Event.created_at > created)
+        .limit(1)
+    )
+    return newer is None
 
 
 def stop_all_drives_after_commit(db: AsyncSession, reason: str) -> None:

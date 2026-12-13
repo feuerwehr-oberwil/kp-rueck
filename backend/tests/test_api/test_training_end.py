@@ -22,7 +22,8 @@ from app.models import (
 )
 from app.services import training_regie, training_trickle
 from app.services.gps_simulation import SimulatedDrive, gps_simulation
-from app.services.training_autogen_task import read_autogen_state
+from app.services.settings import update_setting
+from app.services.training_autogen_task import ENABLED_KEY, read_autogen_state
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.api]
 
@@ -187,3 +188,18 @@ async def test_an_auftrag_stop_sent_unterwegs_with_a_simulated_route_vehicle_sto
     move = {"from_status": "incoming", "to_status": "enroute"}
     assert (await editor_client.post(f"/api/incidents/{stop.id}/status", json=move)).status_code == 200
     assert not gps_simulation.any_active()
+
+
+async def test_ending_the_uebung_a_run_less_automatik_feeds_switches_it_off(
+    editor_client: AsyncClient, db_session: AsyncSession
+):
+    """An older install has the switch on and no run row: the Automatik feeds the newest open Übung.
+    Ending that one must not hand its alarms to the next open Übung."""
+    await _event(db_session, "Übung alt")
+    newest = await _event(db_session, "Übung neu")
+    await update_setting(db_session, ENABLED_KEY, "true", None)
+    await db_session.commit()
+
+    assert (await editor_client.post(f"/api/events/{newest.id}/archive")).status_code == 200
+
+    assert not (await read_autogen_state(db_session, None)).enabled
