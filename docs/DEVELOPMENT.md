@@ -68,6 +68,19 @@ cd frontend && pnpm test:e2e tests/e2e/01-auth/ # one suite; add --headed via `p
   Self-hosting is `docs/DEPLOYMENT.md`, Railway is `docs/RAILWAY.md`: two supported paths on the
   same images. Pick by who runs the server. Compose survives an internet outage; Railway means
   nobody has to look after a box.
+- **The dev server from a phone or the tailnet name:** Next 16 answers its dev assets and hot
+  reload with 403 for any host but localhost. The phone also needs a backend it can reach, and
+  the backend must allow the phone's origin. With `just dev`, set all three in its shell –
+  Compose fixes the values in the containers, so `frontend/.env.local` does not reach them:
+
+  ```bash
+  DEV_ALLOWED_ORIGINS=pc.example.ts.net \
+  DEV_API_URL=http://pc.example.ts.net:8000 \
+  DEV_CORS_ORIGINS=http://pc.example.ts.net:3000 just dev
+  ```
+
+  Without Docker (`pnpm dev`): `DEV_ALLOWED_ORIGINS` and `NEXT_PUBLIC_API_URL` in
+  `frontend/.env.local`, `CORS_ORIGINS` in `backend/.env`.
 - **`NEXT_PUBLIC_*` is inlined at BUILD time**, so it is a development convenience only.
   Published images are built without it. On Railway, `NEXT_PUBLIC_API_URL` must stay unset (it
   breaks mobile logins via third-party cookies). At runtime the server-side proxy route reads
