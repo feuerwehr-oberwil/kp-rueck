@@ -178,7 +178,7 @@ async def seed_demo_event_content(db: AsyncSession, event: models.Event, *, now:
         return now - timedelta(minutes=minutes)
 
     # The story is backdated ~3 hours, so the event must be too: a sandbox
-    # created "now" prints an Einsatzrapport whose Zeitraum starts AFTER its
+    # created "now" prints an Einsatztagebuch whose Zeitraum starts AFTER its
     # first Meldung (field test 07.09.: «Zeitraum seit 10:34, 1. Einsatz 07:34»).
     event.created_at = ago(185)
 

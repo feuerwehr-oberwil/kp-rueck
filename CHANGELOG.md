@@ -118,6 +118,10 @@ will keep holding.
 
 ### Changed
 
+- **Next.js 16** (from 15.5; security releases for 15 end on 31.01.2027). The frontend still
+  builds and runs its dev server with webpack (`next build --webpack`, `next dev --webpack`):
+  Turbopack, the 16 default, ignores the `?raw` rule that inlines the boot screen's snail, and
+  every server render threw. No operator action.
 - **The board's questions take the next step instead of asking.** Moving a card into «Reko»
   without a Reko person opens the Reko picker (the Reko people, then everybody else checked in);
   into «Reko abgeschlossen» without a report opens the Reko form. «Ressourcen fehlen» lists the
@@ -221,6 +225,13 @@ will keep holding.
     «Rapporte prüfen» to the board's Rapporte. Like open Einsätze, they put the focus on
     «Abbrechen»: Enter does not archive.
 
+- **«An KP Front übergeben» makes no second Einsatz for an alarm KP Front already has.** A Divera
+  alarm reaches both apps; the hand-over now names it (`upstream_source` + `upstream_id`, both or
+  neither, in `docs/alarm-intake-conformance.json`), and KP Front answers with its Einsatz. A card
+  typed in from a call names the one alarm merged into it. The confirm shows the alarm and says
+  that KP Front may keep its own Einsatz. The intake here accepts the pair and ignores it.
+- **The Ereignis PDF is the «Einsatztagebuch (PDF)»** – button, PDF title and file name
+  (`einsatztagebuch-…pdf`). «Einsatzrapport» is KP Front's signed Rapport of one Einsatz.
 - **Storm night: what one operator sees, the next one sees too.**
   - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under
     every filter until somebody sorts it; the pill says «Nord · +1 ohne Abschnitt».

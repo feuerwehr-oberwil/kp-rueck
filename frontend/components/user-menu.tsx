@@ -91,7 +91,7 @@ export function UserMenu({
       const date = new Date().toISOString().slice(0, 10);
       const time = new Date().toTimeString().slice(0, 5).replace(':', '');
       const filename = kind === 'pdf'
-        ? `einsatzbericht-${slug}-${date}.pdf`
+        ? `einsatztagebuch-${slug}-${date}.pdf`
         : kind === 'lageblatt'
           ? `lageblatt-${slug}-${date}-${time}.pdf`
           : `audit-${slug}-${date}.xlsx`;
