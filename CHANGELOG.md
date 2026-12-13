@@ -228,6 +228,13 @@ will keep holding.
   that KP Front may keep its own Einsatz. The intake here accepts the pair and ignores it.
 - **The Ereignis PDF is the «Einsatztagebuch (PDF)»** – button, PDF title and file name
   (`einsatztagebuch-…pdf`). «Einsatzrapport» is KP Front's signed Rapport of one Einsatz.
+- **A member who leaves and comes back keeps the first stint's hours.** A second check-in to the
+  same Ereignis overwrote the first arrival and kept the old departure, so 01–03 plus 04–05
+  printed 01:00 in the Ereignis report. Each finished stint is kept now; the report lists one row
+  per stint and rounds the Einsatzstunden once per person over all their stints. The returning
+  row no longer carries the old departure. Automatic migration
+  (`event_attendance.earlier_stints`, default empty).
+
 - **The Übungs-Automatik does what its switch says.** It feeds the Übung it was switched on for
   (not simply the newest one), its «heisse Phase» counts from the switch-on instead of from when
   the Ereignis was created, and at the maximum it switches itself off – the page shows «aus» and

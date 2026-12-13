@@ -232,6 +232,15 @@ async def check_in_personnel(
         if attendance.checked_out_at is not None:
             attendance.planned_from = None
             attendance.planned_until = None
+            # …and the stint that ended is kept for the hours, the departure cleared: the row
+            # holds one arrival and one departure (kp-rueck-7).
+            if attendance.checked_in_at is not None:
+                attendance.earlier_stints = [
+                    *attendance.earlier_stints,
+                    [attendance.checked_in_at.isoformat(), attendance.checked_out_at.isoformat()],
+                ]
+            attendance.checked_out_at = None
+            attendance.checked_out_by_user_id = None
         # Update existing record
         attendance.checked_in = True
         attendance.checked_in_at = now
@@ -394,11 +403,13 @@ async def check_out_personnel(
     if is_assigned and not allow_assigned:
         raise still_assigned_error()
 
-    # Get event attendance record
+    # Locked and read fresh: «Alle abmelden» locks attendance rows, not the person. A departure
+    # it just wrote is seen here, and this check-out reports no change instead of writing over it.
     attendance_result = await db.execute(
-        select(EventAttendance).where(
-            EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id
-        )
+        select(EventAttendance)
+        .where(EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     attendance = attendance_result.scalar_one_or_none()
 
@@ -462,7 +473,9 @@ async def clear_personnel_attendance(
 
     Deletes the attendance row rather than blanking its timestamps: "nicht
     anwesend" is the absence of a record. A plan («kommt um», `set_attendance_plan`)
-    goes with it – the correction is "this person is not part of tonight".
+    goes with it – the correction is "this person is not part of tonight". Somebody
+    who left and came back keeps the row with their earlier stints (``earlier_stints``):
+    the correction undoes the latest stint, not the hours before it.
 
     Unlike check-out this does not consult the assignment: an assignment is a
     reason to warn before sending somebody home, not a reason to refuse undoing a
@@ -481,15 +494,28 @@ async def clear_personnel_attendance(
     if not person or person.guest_event_id not in (None, event_id):
         return None
 
+    # Locked and read fresh: «Alle abmelden» locks attendance rows only, not the person – a
+    # departure it just wrote must be seen here, so the clear writes over it instead of leaving it.
     attendance_result = await db.execute(
-        select(EventAttendance).where(
-            EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id
-        )
+        select(EventAttendance)
+        .where(EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     attendance = attendance_result.scalar_one_or_none()
 
     if attendance is not None:
-        await db.delete(attendance)
+        if attendance.earlier_stints:
+            # Somebody who left and came back: the correction takes the latest stint only, the
+            # earlier ones stay in the report (Sol review, kp-rueck-7). Not here now.
+            attendance.checked_in = False
+            attendance.checked_in_at = None
+            attendance.checked_out_at = None
+            attendance.checked_out_by_user_id = None
+            attendance.planned_from = None
+            attendance.planned_until = None
+        else:
+            await db.delete(attendance)
         if current_user and request:
             await log_action(
                 db=db,
@@ -600,18 +626,25 @@ async def check_out_all_personnel(
     """
     now = at or datetime.now(UTC)
 
+    # The attendance rows locked in id order – the same for two sweeps at once, whatever a
+    # rename did in between – and read fresh: a check-out and return in the same moment is
+    # committed before the sweep reads the row, not written over by it.
     result = await db.execute(
         select(EventAttendance, Personnel)
         .join(Personnel, EventAttendance.personnel_id == Personnel.id)
         .where(EventAttendance.event_id == event_id, EventAttendance.checked_in)
-        .order_by(Personnel.name.asc())
+        .order_by(EventAttendance.id)
+        .with_for_update(of=EventAttendance)
+        .execution_options(populate_existing=True)
     )
-    rows = list(result.all())
+    rows = sorted(result.all(), key=lambda row: row[1].name)
 
     checked_out: list[schemas.PersonnelCheckInResponse] = []
     for attendance, person in rows:
         attendance.checked_in = False
-        attendance.checked_out_at = now
+        # Somebody who arrived after the sweep's clock leaves at their arrival, never before it.
+        arrived = attendance.checked_in_at
+        attendance.checked_out_at = max(now, arrived) if arrived is not None else now
         attendance.checked_out_by_user_id = current_user.id
         attendance.updated_at = now
 
