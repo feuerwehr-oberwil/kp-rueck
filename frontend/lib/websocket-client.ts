@@ -65,7 +65,8 @@ export interface WsEvents {
   notification_update: WsUpdate<'create' | 'dismiss' | 'refresh'>
   print_job_update: WsUpdate<'update', PrintJobEvent>
   kp_message_update: WsUpdate<'created' | 'merged' | 'unmerged'>
-  journal_update: WsUpdate<'created'>
+  /** A manual line (a Pendenz, its correction or «Erledigt»): api/journal.py. */
+  journal_update: WsUpdate<'created', { event_id: string; seq: number }>
   divera_responses_update: { event_ids: string[]; incident_ids: string[] }
   vehicle_positions_update: { data: ApiVehiclePosition[] }
   vehicle_trails_update: { data: ApiVehicleTrail[] }
@@ -95,6 +96,9 @@ export interface WsEvents {
   training_autogen: WsMessage<'training_autogen', ApiAutogenState>
   /** The demo sandbox was wiped and re-seeded (nightly or by hand). */
   demo_reset: WsMessage<'demo_reset', object>
+  /** Not a broadcast: the server's answer to this socket's `join` – from here on, the room's
+   *  events reach it. */
+  joined: { room: string }
 }
 
 export type WsEventName = keyof WsEvents

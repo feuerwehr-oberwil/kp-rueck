@@ -11,10 +11,9 @@ import { RegieProvider, useRegie } from "@/components/training/regie-provider"
 import { RegieStoerung } from "@/components/training/regie-stoerung"
 import { RegieSwitches } from "@/components/training/regie-switches"
 import { PausedNote, RegieRunStrip, RegieTimeline } from "@/components/training/regie-timeline"
+import { TrainingEventPicker } from "@/components/training/training-event-picker"
 import { useEvent } from "@/lib/contexts/event-context"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { useTranslations } from "next-intl"
@@ -77,14 +76,15 @@ function RegieBody() {
 
 /**
  * Übungs-Steuerung «Regie» (`/training`): the trainer runs the drill from here – from a
- * phone during the Übung, from a desk too. Only for a training Ereignis.
+ * phone during the Übung, from a desk too. Only for a training Ereignis: on a real one it
+ * asks «Welche Übung?» (`TrainingEventPicker`).
  */
 export default function TrainingPage() {
   const t = useTranslations("training")
   const { selectedEvent, isEventLoaded } = useEvent()
   const router = useRouter()
 
-  // Redirect if no event selected or not a training event
+  // No Ereignis selected: pick one on /events first.
   useEffect(() => {
     if (isEventLoaded && !selectedEvent) {
       router.push('/events')
@@ -112,13 +112,8 @@ export default function TrainingPage() {
             />
           </header>
 
-          <main className="flex-1 flex items-center justify-center p-4 pb-nav-reserve md:pb-4">
-            <Alert variant="destructive" className="max-w-md">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                {t("page.notTraining")}
-              </AlertDescription>
-            </Alert>
+          <main className="flex flex-1 overflow-y-auto p-4 pb-nav-reserve md:pb-4">
+            <TrainingEventPicker current={selectedEvent} />
           </main>
 
           <MobileBottomNavigation currentPage="training" />

@@ -261,6 +261,9 @@
       "printerDisabled": "Deaktiviert",
       "printerReady": "Bereit",
       "diveraNotConfigured": "Nicht konfiguriert",
+      "diveraWaiting": "Noch kein Abruf",
+      "diveraBroken": "Abruf gestört",
+      "diveraBrokenSince": "Abruf gestört · letzter Erfolg {time}",
       "quickActions": "Schnellzugriff",
       "newIncident": "Neuer Einsatz",
       "checkIn": "Check-in",
@@ -280,7 +283,7 @@
       "diveraPool": "Alarmeingang",
       "export": "Export",
       "noEventSelected": "Kein Ereignis ausgewählt",
-      "reportPdf": "Einsatzrapport (PDF)",
+      "reportPdf": "Einsatztagebuch (PDF)",
       "auditXlsx": "Audit-Export (XLSX)",
       "lageblattPdf": "Lageblatt (PDF)",
       "commands": "Befehle & Kürzel",
@@ -676,7 +679,8 @@
       "distributeConfirmTransfer": "«{incident}» gehört bereits zu Auftrag «{from}» und wird in Auftrag «{to}» verschoben. Das lässt sich nicht rückgängig machen.",
       "distributeConfirmDispatched": "«{incident}» ist bereits disponiert. Die Aufnahme in den Auftrag lässt sich nicht rückgängig machen.",
       "distributeConfirmAction": "In Auftrag aufnehmen",
-      "journal": "Verlauf"
+      "journal": "Verlauf",
+      "journalOpenTitle": "Verlauf · {count, plural, one {# offene Pendenz} other {# offene Pendenzen}}"
     },
     "missingResources": {
       "title": "Ressourcen fehlen",
@@ -827,6 +831,8 @@
       "dropHere": "Einsatz hier ablegen",
       "empty": "Noch keine Einsätze.",
       "noMatches": "Keine Treffer.",
+      "trainingEmpty": "In einer Übung spielt die Übungs-Steuerung die Einsätze ein. Sie erscheinen hier.",
+      "trainingEmptyOwn": "Einen Einsatz selbst erfassen: «Neuer Einsatz» unten links.",
       "collapsedHint": "{title} – {count} – zum Aufklappen klicken",
       "statusDistinctionHint": "Rückfahrt: Arbeiten am Schadenplatz beendet, Ressourcen noch auf der Rückfahrt. Abgeschlossen: Einsatz vollständig erledigt, Ressourcen freigegeben, offene Rückmeldungen geprüft.",
       "overdueTitle": "{count} überfällig: {titles}",
@@ -981,6 +987,7 @@
       "selectedCountCrew": "{selected} ausgewählt · {total, plural, one {# Person} other {# Personen}}",
       "selectedCountMaterials": "{selected} ausgewählt · {total} insgesamt",
       "vehiclesAssigned": "{count, plural, one {# Fahrzeug zugewiesen} other {# Fahrzeuge zugewiesen}}",
+      "vehiclesApplyAtOnce": " · Antippen gilt sofort",
       "zuFussSuffix": ", Zu Fuss",
       "quickSelectByType": "Nach Typ:",
       "vehicleOnSceneHint": "{name} ist bereits diesem Einsatz zugewiesen",
@@ -1365,22 +1372,26 @@
       "action": "An KP Front übergeben",
       "title": "An KP Front übergeben?",
       "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",
+      "descriptionAlarm": "Kam als Alarm: Hat KP Front diesen Alarm schon, bleibt es bei seinem Einsatz – sonst legt es einen an. Der Einsatz bleibt hier auf dem Board.",
       "place": "Einsatzort",
       "titleRow": "Titel",
       "meldung": "Meldung",
       "type": "Einsatzart",
       "priority": "Priorität",
-      "received": "Eingang",
+      "received": "Alarmierung",
+      "receivedHere": "Erfasst",
+      "alarm": "Alarm",
       "priorityHigh": "Hoch",
       "priorityLow": "Normal",
+      "priorityMediumToLow": "Mittel → Normal in KP Front",
       "staysHere": "Bleibt hier: Kontakt und Telefonnummer, Notizen, Kräfte – was in der Meldung steht, geht mit. Die Telefonnummer per Funk weitergeben.",
       "confirm": "An KP Front senden",
       "offDemo": "Im Demo aus – hier wird nichts an KP Front gesendet.",
-      "offTraining": "In einer Übung aus.",
+      "offTraining": "Nur Übung · In KP Front ‹Übung› wählen. Ort und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.",
       "meldungUnsaved": "Die Meldung ist nicht synchronisiert – zuerst synchronisieren, dann übergeben.",
       "offBlocked": "Auf diesem System gesperrt.",
       "done": "Übergeben um {time}.",
-      "alreadyThere": "KP Front hatte diesen Einsatz schon von einem früheren Senden und behält jene Fassung. Änderungen seither in KP Front nachtragen.",
+      "alreadyThere": "KP Front hatte diesen Einsatz schon – von einem früheren Senden oder als Alarm – und behält jene Fassung. Was hier dazukam, in KP Front nachtragen.",
       "alreadySent": "Dieser Einsatz war schon um {time} an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "alreadySentUntimed": "Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.",
       "reloadList": "Nochmals laden",
@@ -1394,6 +1405,7 @@
       "all": "Alle",
       "without": "ohne",
       "withoutFull": "Ohne Abschnitt",
+      "withIncoming": "{label} · +{count} ohne Abschnitt",
       "option": "{label}: {count, plural, one {# Einsatz} other {# Einsätze}}",
       "clear": "Alle Abschnitte zeigen"
     }
@@ -2096,7 +2108,7 @@
         "groups": {
           "station": "Station",
           "map": "Karte und Anzeige",
-          "rapport": "Einsatzrapport"
+          "rapport": "Einsatztagebuch"
         },
         "configs": {
           "home_city": {
@@ -2109,7 +2121,7 @@
           },
           "kommandant_name": {
             "label": "Kommandant",
-            "description": "Name des Kommandanten – wird auf dem Einsatzrapport neben der Unterschriftszeile «Kommandant» vorgedruckt. Leer = nur die Beschriftung."
+            "description": "Name des Kommandanten – wird auf dem Einsatztagebuch neben der Unterschriftszeile «Kommandant» vorgedruckt. Leer = nur die Beschriftung."
           },
           "map_mode": {
             "label": "Karten-Modus",
@@ -2162,7 +2174,7 @@
         },
         "logo": {
           "label": "Stationslogo",
-          "description": "Erscheint als Briefkopf auf dem Einsatzrapport (PNG, JPEG oder WebP, max. 5 MB)",
+          "description": "Erscheint als Briefkopf auf dem Einsatztagebuch (PNG, JPEG oder WebP, max. 5 MB)",
           "upload": "Hochladen",
           "replace": "Ersetzen",
           "remove": "Löschen",
@@ -2875,6 +2887,7 @@
       "lastActivityRelative": "zuletzt {rel}",
       "toBoard": "Zum Board",
       "archiveDisclosure": "Archiv ({count})",
+      "cappedHint": "Liste und Suche umfassen die {shown} zuletzt aktiven von {total} Ereignissen.",
       "rowActions": "Aktionen",
       "rowMissingRapport": "{count} ohne Rapport",
       "rowOpenPickups": "{count, plural, one {# Abholung} other {# Abholungen}}",
@@ -2882,10 +2895,10 @@
       "archive": "Archivieren",
       "restore": "Wiederherstellen",
       "delete": "Löschen",
-      "exportReport": "Einsatzrapport (PDF)",
+      "exportReport": "Einsatztagebuch (PDF)",
       "exportAudit": "Audit (XLSX)",
       "exportEinsaetze": "Einsätze (XLSX)",
-      "reportExportFailed": "Einsatzrapport-Export fehlgeschlagen",
+      "reportExportFailed": "Einsatztagebuch-Export fehlgeschlagen",
       "auditExportFailed": "Audit-Export fehlgeschlagen",
       "einsaetzeExportFailed": "Einsätze-Export fehlgeschlagen",
       "createFailed": "Ereignis erstellen fehlgeschlagen",
@@ -2918,8 +2931,14 @@
       "autoCheckout": "Alle Anwesenden beim Archivieren automatisch auschecken (gegangen = Ereignisende)",
       "checkoutStays": "«Wiederherstellen» macht das Auschecken nicht rückgängig.",
       "showOnBoard": "Auf dem Board zeigen",
+      "openPendenzen": "{count, plural, one {# Pendenz offen} other {# Pendenzen offen}}",
+      "showInJournal": "Im Verlauf zeigen",
+      "openRapporte": "{count, plural, one {# Rapport offen} other {# Rapporte offen}}",
+      "rapportDrafts": "{count, plural, one {# Entwurf} other {# Entwürfe}}",
+      "checkRapporte": "Rapporte prüfen",
       "moreItems": "+{count} weitere",
       "confirmAnyway": "Trotzdem archivieren",
+      "changedSinceCheck": "Seit der Prüfung geändert – bitte erneut prüfen.",
       "checking": "Offene Einsätze, Abholungen und Anwesenheit werden geprüft …",
       "checkFailed": "Restliste konnte nicht geladen werden",
       "retryCheck": "Erneut laden",
@@ -2997,7 +3016,7 @@
       "legendMedian": "Median",
       "legendP90": "bis P90",
       "noneYet": "noch keine",
-      "definitions": "Zeit ab Eingang bis zum ersten Erreichen der Stufe; eine Karte, die eine Spalte übersprungen hat, zählt trotzdem. Ein Einsatz, der schon disponiert angelegt wurde (Feld «Wir übernehmen»), zählt mit 0′; eine Verschiebung, die innert 2 Minuten zurückgenommen wurde, zählt nicht. Abschluss = letzter Abschluss: ein wieder geöffneter Einsatz zählt erst, wenn er erneut abgeschlossen ist. P90 = 9 von 10 Einsätzen waren gleich schnell oder schneller. Dieselben Werte wie im Einsatzbericht (PDF).",
+      "definitions": "Zeit ab Eingang bis zum ersten Erreichen der Stufe; eine Karte, die eine Spalte übersprungen hat, zählt trotzdem. Ein Einsatz, der schon disponiert angelegt wurde (Feld «Wir übernehmen»), zählt mit 0′; eine Verschiebung, die innert 2 Minuten zurückgenommen wurde, zählt nicht. Abschluss = letzter Abschluss: ein wieder geöffneter Einsatz zählt erst, wenn er erneut abgeschlossen ist. P90 = 9 von 10 Einsätzen waren gleich schnell oder schneller. Dieselben Werte wie im Einsatztagebuch (PDF).",
       "empty": "Noch keine Einsätze in diesem Ereignis",
       "loading": "Kennzahlen werden geladen …",
       "loadFailed": "Kennzahlen konnten nicht geladen werden.",
@@ -3236,7 +3255,7 @@
       "description": "Wähle, wie die Lage auf Papier kommt.",
       "exportHeading": "Export",
       "exportHint": "Datei auf dieses Gerät laden.",
-      "exportReport": "Einsatzrapport (PDF)",
+      "exportReport": "Einsatztagebuch (PDF)",
       "exportLageblatt": "Lageblatt (PDF)",
       "exportAutomatic": "Automatisch exportieren einrichten",
       "exportAudit": "Audit (XLSX)",
@@ -3538,7 +3557,11 @@
       "resourceNotMovedTitle": "{name} nicht verschoben",
       "resourceNotMovedDescription": "Nicht alle Einsätze konnten bereinigt werden – bitte prüfen.",
       "resourceMovedTitle": "{name} verschoben",
-      "resourceMovedDescription": "Von {labels} freigegeben."
+      "resourceMovedDescription": "Von {labels} freigegeben.",
+      "driverRoleKeptTitle": "Fahrer-Rolle von {name} nicht entfernt",
+      "driverRoleKeptDescription": "{name} ist verschoben, gilt aber noch als Fahrer von {vehicle} – dort den Fahrer neu wählen.",
+      "resourceReleasedNotAssignedTitle": "{name} freigegeben, aber nicht zugewiesen",
+      "resourceReleasedNotAssignedDescription": "{name} ist auf keinem Einsatz – bitte neu zuweisen."
     },
     "rekoLinks": {
       "noRekoAssigned": "Keine Reko-Person zugewiesen",
@@ -3673,7 +3696,7 @@
       "trainingNew": "Neuer Übungs-Einsatz",
       "trainingEscalation": "Lage verschärft – {text}",
       "trainingReinforcement": "Feld fordert Verstärkung – {text}",
-      "trainingVehicleDown": "Fahrzeug {vehicle} ausgefallen – Ersatz disponieren",
+      "trainingVehicleDown": "Übung · {vehicle} fällt aus – Ersatz disponieren",
       "gpsArrivalTodo": "{vehicle} vor Ort – auf «Im Einsatz»?",
       "gpsReleaseTodo": "{vehicle} zurück im Magazin – freigeben?",
       "pendenzDue": "Pendenz · fällig {time}"
@@ -3821,6 +3844,8 @@
       "resource_archived": "«{name}» ist archiviert und kann nicht zugewiesen werden.",
       "resource_out_of_service": "«{name}» ist nicht einsatzbereit und kann nicht zugewiesen werden.",
       "event_archived": "Das Ereignis ist archiviert – es kann nichts mehr zugewiesen werden.",
+      "event_archived_no_new": "Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.",
+      "event_archive_check_changed": "Seit der Prüfung hat sich etwas geändert – bitte erneut prüfen.",
       "person_guest_elsewhere": "«{name}» ist Gast eines anderen Ereignisses.",
       "incident_closed": "Der Einsatz ist abgeschlossen – es kann nichts mehr zugewiesen werden.",
       "auftrag_closed": "Alle Stopps des Auftrags sind abgeschlossen – es kann nichts mehr zugewiesen werden.",
@@ -3863,6 +3888,7 @@
       "alarm_not_found": "Divera-Alarm nicht gefunden",
       "alarm_already_attached": "Alarm ist diesem Ereignis bereits zugeordnet",
       "alarm_training_only": "Übungs-Alarm kann nur an eine Übung angehängt werden",
+      "training_no_vehicle_to_break": "Kein Fahrzeug dieses Einsatzes kann in der Übung noch ausfallen",
       "alarm_detach_changed": "Der Einsatz wurde inzwischen bearbeitet – der Alarm bleibt angehängt.",
       "divera_not_configured": "Divera-Zugangsschlüssel nicht konfiguriert (DIVERA_ACCESS_KEY)",
       "personnel_sync_demo": "Personalabgleich ist im Demo-Modus deaktiviert",
@@ -3896,8 +3922,21 @@
       "error": "Fehler"
     },
     "page": {
-      "loading": "Wird geladen …",
-      "notTraining": "Die Übungs-Steuerung ist nur für Übungsereignisse verfügbar. Das aktuelle Ereignis ist keine Übung."
+      "loading": "Wird geladen …"
+    },
+    "picker": {
+      "title": "Welche Übung?",
+      "intro": "«{name}» ist ein Einsatz – die Übungs-Steuerung läuft nur in einer Übung.",
+      "pickOrCreate": "Wähle eine offene Übung oder starte eine neue.",
+      "pickOnly": "Wähle eine offene Übung – eine neue wird am Desktop gestartet.",
+      "none": "Keine Übung offen.",
+      "opened": "eröffnet {at}",
+      "open": "Öffnen",
+      "create": "Neue Übung starten",
+      "back": "Zurück zum Board",
+      "openNamed": "Übung «{name}» öffnen, eröffnet {at}",
+      "loading": "Übungen werden geladen …",
+      "loadFailed": "Die Übungen konnten nicht geladen werden."
     },
     "controls": {
       "normal": "Normal",
@@ -3969,7 +4008,7 @@
       "escalatedDescription": "Priorität hoch – Lagemeldung ist auf der Karte und in den Meldungen.",
       "reinforcementRequested": "Verstärkung angefordert",
       "vehicleBrokenDown": "Fahrzeug {name} ausgefallen",
-      "vehicleBrokenDownDescription": "Der Operator muss Ersatz disponieren.",
+      "vehicleBrokenDownDescription": "Nur in der Übung – der Operator muss Ersatz disponieren.",
       "injectArrived": "Angekommen melden",
       "injectArrivedDesc": "Der Trupp meldet sich am Schadenplatz – setzt die Ankunftszeit.",
       "injectRapport": "Rapport eingetroffen",

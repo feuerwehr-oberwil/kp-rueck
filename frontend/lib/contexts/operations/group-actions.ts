@@ -82,7 +82,9 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
       } catch (error) {
         console.error("Failed to create Auftrag:", error)
         setGroups((gs) => gs.filter((g) => g.id !== tempId))
-        toast.error(translateOutsideReact("notifications.groups.createFailed"))
+        toast.error(translateOutsideReact("notifications.groups.createFailed"), {
+          description: ApiError.archivedReason(error),
+        })
         return null
       }
     })

@@ -11,7 +11,7 @@ import { toast } from "sonner"
 import { undoToast } from "@/lib/toast-undo"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { restoreDeletedIncident } from "@/lib/restore-incident"
-import { classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
+import { carriesNewestText, classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isFieldTicketOfThisSession, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
 import { coordinatesToApiFields } from "@/lib/coordinate-parser"
 import { reportStatusConflict } from "@/lib/status-conflict"
 import type { NewOperation, Operation, OperationStatus, StatusWriteGuard } from "./types"
@@ -282,6 +282,8 @@ export function createIncidentActions(board: BoardMutationContext) {
               // debounce or behind an earlier PATCH: not this session's write.
               // The scope change has already dropped the drafts it carried.
               if (fieldSaveUser(getFieldSaveScope()) !== userAtEdit) return false
+              // Signed out and back in meanwhile: the text would go without its base.
+              if (textFields.length > 0 && !isFieldTicketOfThisSession(queued)) return false
               sent.ticket = noteFieldSend(queued)
               const { textBase } = sent.ticket
               await apiClient.updateIncident(
@@ -297,8 +299,21 @@ export function createIncidentActions(board: BoardMutationContext) {
         } catch (err) {
           // A 409 is somebody else's newer write – an answer the UI states, not a fault to log.
           if (!ApiError.isConflictError(err)) console.error("Failed to update operation:", err)
+          const textConflict = textConflictOf(err)
+          // Read before the settle below: an older request's 409 must not overwrite a newer draft.
+          const conflictIsNewest = textConflict !== null && sent.ticket !== undefined && carriesNewestText(sent.ticket, textConflict.field)
           if (sent.ticket) {
-            noteFieldSettled(sent.ticket, { ok: false, reason: classifySaveFailure(err), conflict: textConflictOf(err) })
+            noteFieldSettled(sent.ticket, { ok: false, reason: classifySaveFailure(err), conflict: textConflict })
+          }
+          if (textConflict && conflictIsNewest && sent.ticket?.scope === getFieldSaveScope()) {
+            // The 409 names the server's text: the board holds it now, not the refused optimistic
+            // one – «Diese Fassung übernehmen» shows it even when the reload below fails
+            // (Astra hunt 2026-12-12, kp-rueck-10). The draft stays in the field until answered.
+            // A reload already in flight read the board before the 409: it is discarded. A 409
+            // for a card of another Ereignis leaves this board and its loads alone.
+            const { field, conflict } = textConflict
+            mutationEpochRef.current++
+            setOperations((ops) => ops.map((op) => (op.id === operationId ? { ...op, [field]: conflict.text } : op)))
           }
           if (
             statusGuard &&
@@ -308,13 +323,23 @@ export function createIncidentActions(board: BoardMutationContext) {
             // Somebody else moved the card first; nothing changed on the server.
             // «Gerade geändert» asks – the card goes back to where the server has it.
             await refreshOperations()
+          } else if (ApiError.archivedReason(err)) {
+            // A reopen on an Ereignis archived meanwhile: not «somebody changed it» – say why.
+            toast.error(translateOutsideReact('notifications.operations.statusNotChangedTitle'), {
+              description: ApiError.archivedReason(err),
+            })
+            await refreshOperations()
           } else if (ApiError.isConflictError(err)) {
             if (!failureShownAtField()) {
               toast.info(translateOutsideReact('notifications.operations.conflictTitle'), {
                 description: translateOutsideReact('notifications.operations.conflictDescription')
               })
             }
-            await refreshOperations()
+            // Behind the writes still queued for this card: a reload now would read the board
+            // before another field's PATCH commits and paint that field's old text back. Not
+            // held by the board's cooldowns (a drag flag left on would hold it for good). A card
+            // of the Ereignis left meanwhile: the board on screen loads on its own.
+            if (scopeAtEdit === getFieldSaveScope()) void patchQueueRef.current.run(operationId, refreshOperations)
           } else if (batchedUpdates.status !== undefined) {
             // Status changes are usually drag-drops between columns. If the
             // backend rejects the change, the card visually sits in the wrong
@@ -476,7 +501,8 @@ export function createIncidentActions(board: BoardMutationContext) {
     } catch (error) {
       console.error("Failed to create operation:", error)
       toast.error(translateOutsideReact('notifications.operations.createFailedTitle'), {
-        description: translateOutsideReact('notifications.operations.createFailedDescription'),
+        description:
+          ApiError.archivedReason(error) ?? translateOutsideReact('notifications.operations.createFailedDescription'),
       })
       return false
     }

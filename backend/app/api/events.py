@@ -39,7 +39,10 @@ async def list_events(
     limit: int = Query(default=100, ge=1, le=500),
 ) -> schemas.EventListResponse:
     """
-    List all events (excluding archived by default).
+    List all events (excluding archived by default), the most recently active first.
+
+    ``total`` counts every event the filter matches, not only this page: the Ereignis list
+    asks for the 500 most recent in one request and says when there are more.
 
     Args:
         include_archived: Include archived events in results
@@ -47,6 +50,7 @@ async def list_events(
         limit: Max number of results (max 500)
     """
     events = await crud.get_events(db, include_archived=include_archived, skip=skip, limit=limit)
+    total = await crud.count_events(db, include_archived=include_archived)
 
     # Batch load incident counts for all events in one query
     event_ids = [event.id for event in events]
@@ -68,7 +72,7 @@ async def list_events(
         }
         event_responses.append(schemas.EventResponse.model_validate(event_dict))
 
-    return schemas.EventListResponse(events=event_responses, total=len(events))
+    return schemas.EventListResponse(events=event_responses, total=total)
 
 
 @router.get("/{event_id}", response_model=schemas.EventResponse)
@@ -188,6 +192,11 @@ async def archive_event(
         False,
         description="Also check out everyone still present; Abmeldezeit = archived_at (Ereignisende).",
     ),
+    revision: str | None = Query(
+        None,
+        description="The Restliste `revision` the archive dialog showed. Changed since: 409 "
+        "`event_archive_check_changed`, nothing archived.",
+    ),
 ) -> schemas.EventResponse:
     """Archive an event (soft delete, editor only).
 
@@ -196,7 +205,7 @@ async def archive_event(
     «angemeldet» counts them as present forever. Idempotent like the archive
     itself — a re-archive finds nobody left to check out.
     """
-    event = await crud.archive_event(db, event_id)
+    event = await crud.archive_event(db, event_id, revision=revision)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
 

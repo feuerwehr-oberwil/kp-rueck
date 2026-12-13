@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
 import { useVehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import { useGroups } from "@/lib/contexts/groups-context"
-import { matchesIncidentQuery } from "@/lib/incident-search"
+import { matchesIncidentQuery, routeOf, routeSearchIndex } from "@/lib/incident-search"
 import { usePersistedState } from "@/lib/hooks/use-persisted-state"
 import {
   MOBILE_INCIDENT_SORTS,
@@ -90,16 +90,16 @@ export function MobileIncidentListView({
   // (image #21) name each vehicle's driver.
   const vehicleDrivers = useVehicleDrivers()
   // groupId → Auftrag name, so a stop is found by its route's name too.
-  const { groups } = useGroups()
-  const groupNames = useMemo(() => new Map(groups.map((group) => [group.id, group.name])), [groups])
+  const { groups, getGroupResources } = useGroups()
+  const routeIndex = useMemo(() => routeSearchIndex(groups, getGroupResources), [groups, getGroupResources])
   const auftraege = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups])
   // The board's one incident search (lib/incident-search.ts) — the phone used to
   // keep its own copy that knew no Meldung. Also asked on its own, so an empty
   // list can tell «the search found nothing» from «the status filter hides what it found».
   const matchesSearch = useCallback(
     (op: Operation, query: string) =>
-      matchesIncidentQuery(op, query, materials, op.groupId ? groupNames.get(op.groupId) : undefined),
-    [materials, groupNames],
+      matchesIncidentQuery(op, query, materials, routeOf(op, routeIndex)),
+    [materials, routeIndex],
   )
   const [searchQuery, setSearchQuery] = useState("")
   // The id, not the object: the sheet used to hold a snapshot taken at tap

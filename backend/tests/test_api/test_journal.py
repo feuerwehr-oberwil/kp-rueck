@@ -1,9 +1,11 @@
 """Einsatztagebuch API: read, append a manual line, correct one — append-only."""
 
+import io
 import uuid
 
 import pytest
 from httpx import AsyncClient
+from pypdf import PdfReader
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Event, Incident
@@ -345,3 +347,57 @@ async def test_a_retried_pendenz_finds_its_row_after_the_due_time(editor_client:
     again = await editor_client.post(url, json=body)
     assert first.status_code == again.status_code == 201, again.text
     assert again.json()["id"] == first.json()["id"]
+
+
+async def test_open_pendenzen_reach_the_footer_the_archive_check_and_the_lageblatt(
+    editor_client: AsyncClient, test_event: Event
+):
+    """Fable hunt 11.12.2026 (kp-rueck-2): an open Pendenz was only in the Verlauf. The board's
+    count, the archive dialog's Restliste and the Lageblatt (the outage paper) read the same
+    list: open ones, soonest due first, in their newest wording – a ticked one is gone."""
+    url = f"/api/events/{test_event.id}/journal"
+
+    async def pendenz(text: str, minutes: int) -> str:
+        body = {"client_id": _cid(), "text": text, "due_at": _in(minutes)}
+        return (await editor_client.post(url, json=body)).json()["id"]
+
+    later = await pendenz("Nachkontrolle Keller", 90)
+    sooner = await pendenz("Melderin zurückrufen", 20)
+    ticked = await pendenz("Strom Quartier prüfen", 10)
+    await editor_client.post(url, json={"client_id": _cid(), "text": "Gemeindepräsident informiert"})
+    for text in ("Melderin Huber zurückrufen", "Melderin Huber 079 zurückrufen"):
+        await editor_client.post(f"{url}/{sooner}/corrections", json={"client_id": _cid(), "text": text})
+    await editor_client.post(f"{url}/{ticked}/done", json={"client_id": _cid()})
+
+    footer = (await editor_client.get(f"{url}/pendenzen")).json()
+    assert [(row["id"], row["text"]) for row in footer] == [
+        (sooner, "Melderin Huber 079 zurückrufen"),
+        (later, "Nachkontrolle Keller"),
+    ]
+    restliste = (await editor_client.get(f"/api/events/{test_event.id}/restliste")).json()
+    assert [row["id"] for row in restliste["open_pendenzen"]] == [sooner, later]
+
+    pdf = await editor_client.get(f"/api/exports/events/{test_event.id}/lageblatt")
+    page_one = PdfReader(io.BytesIO(pdf.content)).pages[0].extract_text()
+    assert "Offene Pendenzen (2)" in page_one
+    assert "Melderin Huber 079 zurückrufen" in page_one
+    assert "Strom Quartier prüfen" not in page_one
+
+
+@pytest.mark.asyncio
+async def test_the_lageblatt_prints_long_pendenzen_in_full_across_pages(editor_client: AsyncClient, test_event: Event):
+    """Sol review: the outage paper is the instruction – no cut wording, and a long list goes on."""
+    url = f"/api/events/{test_event.id}/journal"
+    long_text = "Hydrant Bielstrasse prüfen " * 70 + "ENDE-DER-ANWEISUNG"
+    assert len(long_text) <= 2000
+    for minutes in range(5, 85):
+        text = long_text if minutes == 84 else f"Pendenz {minutes}"
+        await editor_client.post(url, json={"client_id": _cid(), "text": text, "due_at": _in(minutes)})
+
+    pdf = await editor_client.get(f"/api/exports/events/{test_event.id}/lageblatt")
+    assert pdf.status_code == 200
+    pages = [page.extract_text() for page in PdfReader(io.BytesIO(pdf.content)).pages]
+    assert "Offene Pendenzen (80)" in pages[0]
+    # The long one is due last: it ends on a later page, its final words included.
+    assert len(pages) > 1
+    assert "ENDE-DER-ANWEISUNG" in pages[-1]

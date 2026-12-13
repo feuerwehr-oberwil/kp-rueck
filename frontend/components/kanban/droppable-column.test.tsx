@@ -77,7 +77,17 @@ const INCOMING = columns[0]
 
 /** The board's own wiring, minus the board: one column, folded through the same
  *  per-device set app/page.tsx uses. */
-function Board({ operations, searchActive, column = INCOMING }: { operations: Operation[]; searchActive?: boolean; column?: BoardColumn }) {
+function Board({
+  operations,
+  searchActive,
+  trainingEmptyHint,
+  column = INCOMING,
+}: {
+  operations: Operation[]
+  searchActive?: boolean
+  trainingEmptyHint?: boolean
+  column?: BoardColumn
+}) {
   const collapsed = useCollapsedSections(BOARD_COLUMN_COLLAPSE_KEY, DEFAULT_COLLAPSED_COLUMN_IDS)
   return (
     <DroppableColumn
@@ -95,6 +105,7 @@ function Board({ operations, searchActive, column = INCOMING }: { operations: Op
       isCollapsed={collapsed.isCollapsed(column.id)}
       onToggleCollapsed={collapsed.toggle}
       searchActive={searchActive}
+      trainingEmptyHint={trainingEmptyHint}
     />
   )
 }
@@ -295,5 +306,34 @@ describe('a Hoch card out of sight', () => {
     renderWithIntl(<Board column={returning} operations={[op('a'), op('b'), op('c'), op('d', { priority: 'high' })]} />)
     await measured()
     expect(screen.queryByRole('button', { name: /Hoch/ })).not.toBeInTheDocument()
+  })
+})
+
+// Fable hunt kp-rueck-4 (pick B): an Übung opened as seven empty columns and no word on where
+// the Einsätze come from.
+describe('an empty Übung', () => {
+  beforeEach(() => installStorage())
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says the Übungs-Steuerung plays the Einsätze in, and stays open on a laptop for it', () => {
+    // A laptop: an empty column folds to a strip there – this one must not.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    renderWithIntl(<Board operations={[]} trainingEmptyHint />)
+
+    const hint = screen.getByTestId('training-empty-hint')
+    expect(hint).toHaveTextContent('In einer Übung spielt die Übungs-Steuerung die Einsätze ein. Sie erscheinen hier.')
+    expect(hint).toHaveTextContent('Einen Einsatz selbst erfassen: «Neuer Einsatz» unten links.')
+  })
+
+  it('still says «Keine Treffer.» under a search', () => {
+    installWideScreen()
+    renderWithIntl(<Board operations={[]} searchActive trainingEmptyHint />)
+    expect(screen.getByText('Keine Treffer.')).toBeInTheDocument()
+    expect(screen.queryByTestId('training-empty-hint')).toBeNull()
   })
 })

@@ -18,7 +18,6 @@ import { Kbd } from "@/components/ui/kbd"
 import { DisplaySearchProvider, useDisplaySearch } from "@/lib/contexts/display-search-context"
 import { TrainingBand, TrainingBadge } from "@/components/training-mode-chrome"
 import { useDisplayErrorRecovery } from "@/components/display-error"
-import { RouteSlot } from "@/components/route-slot"
 import { useWallIdle } from "@/components/display/use-wall-idle"
 import { usePointerFine } from "@/lib/hooks/use-pointer-fine"
 import { useIsMobile } from "@/components/ui/use-mobile"
@@ -381,7 +380,6 @@ function DisplayChrome({
       <main className="flex-1 overflow-hidden">
         {/* Nothing is rendered while the redirect above is in flight — a flash of the display
             chrome would be the same wrong promise, just briefer. */}
-        {/* In a RouteSlot, never straight in <main>: React error #418 on a cold load (route-slot.tsx). */}
         {token && !feed.snapshot ? (
           <div className="flex h-full items-center justify-center px-6 text-center text-muted-foreground">
             {feed.status === 'loading'
@@ -390,7 +388,7 @@ function DisplayChrome({
           </div>
         ) : (
           <ViewerPayloadContext.Provider value={feed.snapshot?.payload ?? null}>
-            <RouteSlot>{mayView || authLoading ? children : null}</RouteSlot>
+            {mayView || authLoading ? children : null}
           </ViewerPayloadContext.Provider>
         )}
       </main>

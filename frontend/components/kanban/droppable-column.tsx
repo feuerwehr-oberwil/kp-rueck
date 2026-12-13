@@ -98,6 +98,9 @@ interface DroppableColumnProps {
   /** A board search or the Abschnitt filter is narrowing the cards: an empty column
    *  then says «Keine Treffer.», not «Noch keine Einsätze.» – false with 21 on the board. */
   searchActive?: boolean
+  /** An Übung with no Einsatz yet: this column (the board passes it to «Eingegangen») says
+   *  where the Einsätze come from instead of «Noch keine Einsätze.», and stays open for it. */
+  trainingEmptyHint?: boolean
 }
 
 /**
@@ -148,7 +151,8 @@ function arePropsEqual(prev: DroppableColumnProps, next: DroppableColumnProps): 
     prev.onSort !== next.onSort ||
     prev.isCollapsed !== next.isCollapsed ||
     prev.onToggleCollapsed !== next.onToggleCollapsed ||
-    prev.searchActive !== next.searchActive
+    prev.searchActive !== next.searchActive ||
+    prev.trainingEmptyHint !== next.trainingEmptyHint
   ) {
     return false
   }
@@ -203,6 +207,7 @@ export const DroppableColumn = memo(function DroppableColumn({
   isCollapsed: isFoldedByOperator = false,
   onToggleCollapsed,
   searchActive = false,
+  trainingEmptyHint = false,
 }: DroppableColumnProps) {
   const t = useTranslations('kanban')
   const tDash = useTranslations('kanban.dashboard')
@@ -245,7 +250,8 @@ export const DroppableColumn = memo(function DroppableColumn({
   // pointer and re-registered somewhere else. The strip is a real drop target
   // instead (it lights up), so a drag can land on a folded column
   // without the board re-laying itself out under the cursor.
-  const isCollapsed = isFoldedByOperator || (isEmpty && !isManuallyExpanded && !isLargeScreen)
+  const isCollapsed =
+    isFoldedByOperator || (isEmpty && !trainingEmptyHint && !isManuallyExpanded && !isLargeScreen)
 
   // The open body as state as well: the Hoch watch below needs the element, not a ref.
   // A stable callback, or every render would detach and attach it (null, then el).
@@ -541,7 +547,14 @@ export const DroppableColumn = memo(function DroppableColumn({
             button that folded the column, but nothing about it said so — it read
             as something clickable that "doesn't work". Folding lives on the
             header's own control, where it is labelled. */}
-        {isEmpty && !isOver && (
+        {isEmpty && !isOver && trainingEmptyHint && !searchActive && (
+          <div data-testid="training-empty-hint" className="rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm">
+            <p className="font-medium text-foreground">{t('column.empty')}</p>
+            <p className="mt-1.5 text-muted-foreground">{t('column.trainingEmpty')}</p>
+            <p className="mt-1.5 text-muted-foreground">{t('column.trainingEmptyOwn')}</p>
+          </div>
+        )}
+        {isEmpty && !isOver && !(trainingEmptyHint && !searchActive) && (
           <div className="flex items-center justify-center h-32">
             <p className="text-sm text-muted-foreground/70 select-none">
               {searchActive ? t('column.noMatches') : t('column.empty')}
