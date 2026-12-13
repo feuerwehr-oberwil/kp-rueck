@@ -118,6 +118,12 @@ will keep holding.
 
 ### Changed
 
+- **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
+  open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
+  setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks
+  «Welche Übung?»: the open Übungen to switch to, «Neue Übung starten» (desk only; the new Übung
+  opens the Übungs-Steuerung) and the way back to the board – instead of a red dead end.
+
 - **Next.js 16** (from 15.5; security releases for 15 end on 31.01.2027). The frontend still
   builds and runs its dev server with webpack (`next build --webpack`, `next dev --webpack`):
   Turbopack, the 16 default, ignores the `?raw` rule that inlines the boot screen's snail, and
@@ -221,6 +227,15 @@ will keep holding.
   one line when the poll starts failing – the HTTP status or error type, never Divera's message –
   and one when it recovers. `GET /api/divera/polling/status` adds `consecutive_failures`,
   `started` and `stale`.
+- **«Fahrzeug fällt aus» in der Übung leaves the real vehicle ready.** The inject marked the
+  shared vehicle row «Nicht einsatzbereit», and nothing cleared it: the real TLF stayed out of
+  every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
+  disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
+  one assignment.
+- **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
+  copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
+  whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips
+  those the board already shows.
 - **The board loads once when it opens.** The page's own refresh joins the provider's first load
   instead of queueing a second one behind it; later opens refresh as before. The socket's first
   room join checks the sync version instead of loading; a rejoin after an outage reloads in full

@@ -117,6 +117,20 @@ async def test_stop_specific_and_all():
 
 
 @pytest.mark.asyncio
+async def test_stop_for_an_incident_keeps_another_incidents_drive():
+    sim = GpsSimulation()
+    other = uuid.uuid4()
+    drive = _drive()
+    drive.incident_id = other
+    await sim.start(drive)
+
+    assert await sim.stop("Pio", incident_id=uuid.uuid4()) == 0
+    assert sim.any_active()
+    assert await sim.stop("Pio", incident_id=other) == 1
+    assert not sim.any_active()
+
+
+@pytest.mark.asyncio
 async def test_pause_freezes_a_drive_and_resume_continues_from_there():
     sim = GpsSimulation()
     await sim.start(_drive(started_at=datetime.now(UTC) - timedelta(seconds=10)))

@@ -17157,7 +17157,7 @@
           "training"
         ],
         "summary": "Simulate Vehicle Breakdown",
-        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle becomes unavailable.\n\nStops the vehicle's simulated GPS drive (if any) and raises a critical\nnotification — the trainee has to unassign it and dispatch a replacement.\nThe assignment is deliberately left in place: cleaning up is the exercise.",
+        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle breaks down – in the Übung only.\n\nRaises a critical exercise notification, writes the fact on the incident and stops the\nvehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The\nassignment is deliberately left in place: cleaning up is the exercise.\n\nThe vehicle row is shared with real events, so its readiness (`out_of_service_since`)\nis never touched: a drill that marked the real TLF defect kept it out of every real\nalarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,\nkeyed by the assignment, is what marks the vehicle as down in this Übung.",
         "operationId": "simulate_vehicle_breakdown_api_training_events__event_id__simulate_vehicle_breakdown__incident_id__post",
         "parameters": [
           {

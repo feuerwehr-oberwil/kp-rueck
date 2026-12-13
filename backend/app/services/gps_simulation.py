@@ -226,14 +226,23 @@ class GpsSimulation:
         await self._broadcast_status()
         return new
 
-    async def stop(self, vehicle_name: str | None = None) -> int:
-        """Stop one vehicle's drive (or all when ``vehicle_name`` is None)."""
+    async def stop(self, vehicle_name: str | None = None, *, incident_id: uuid.UUID | None = None) -> int:
+        """Stop one vehicle's drive (or all when ``vehicle_name`` is None).
+
+        With ``incident_id`` only a drive for that incident: a breakdown in one Übung must not
+        stop the same vehicle driving in another.
+        """
         async with self._lock:
             if vehicle_name is None:
                 removed = len(self._drives)
                 self._drives.clear()
             else:
-                removed = 1 if self._drives.pop(vehicle_name.lower(), None) else 0
+                key = vehicle_name.lower()
+                drive = self._drives.get(key)
+                removed = 0
+                if drive is not None and (incident_id is None or drive.incident_id == incident_id):
+                    del self._drives[key]
+                    removed = 1
         if removed:
             await self._broadcast_status()
         return removed

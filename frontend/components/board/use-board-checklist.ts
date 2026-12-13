@@ -102,6 +102,9 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
   // from the same board load as the Einsätze; a failed first load also flips `isLoaded` with an
   // empty list, and right after a switch the previous Ereignis's board is still in state – so
   // nothing is decided until a load of THIS Ereignis got through (`paintedEventId`).
+  // An Übung never opens it by itself: the list is for a real callout (Standby message, printer),
+  // and over an empty Übung board it hid the hint on where the Einsätze come from (Fable hunt,
+  // kp-rueck-4). The footer button stays.
   const alarmInboxOpen = useAlarmInboxOpen()
   const { operations, paintedEventId } = useOperations()
   const hasIncidents = operations.length > 0
@@ -112,7 +115,7 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
     if (autoOpenedEventRef.current === selectedEvent.id) return
     if (dismissedChecklistEvents.includes(selectedEvent.id)) return
     autoOpenedEventRef.current = selectedEvent.id
-    if (alarmInboxOpen || hasIncidents || footerSheetOpen) return
+    if (alarmInboxOpen || hasIncidents || footerSheetOpen || selectedEvent.training_flag) return
     setChecklistPopoverOpen(true)
   }, [selectedEvent, isMounted, paintedEventId, checklistProgress, dismissedChecklistEvents, alarmInboxOpen, hasIncidents, footerSheetOpen])
 
