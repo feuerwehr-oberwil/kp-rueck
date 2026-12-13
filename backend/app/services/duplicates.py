@@ -554,6 +554,11 @@ async def unmerge_report(
             "Der Einsatz, in den diese Meldung zusammengeführt wurde, ist abgeschlossen und wird nicht getrennt."
         )
 
+    # The report is a card on the board again – not on an archived Ereignis
+    # (``events.ensure_event_open``). After the two cards' locks, before anything goes back
+    # (photo copies are files a rollback does not undo) and before the Ereignis row is stamped.
+    await events_crud.ensure_event_open(db, report.event_id)
+
     note_removed = False
     if target is not None:
         entry = await _last_merge_entry(db, target.id, report.id)
@@ -577,11 +582,6 @@ async def unmerge_report(
             await move_work_back(db, report=report, target=target, merge_changes=changes, user=user, request=request)
         except MergeWorkError as e:
             raise MergeRefusedError(e.reason) from e
-
-    # The report is a card on the board again – not on an archived Ereignis
-    # (``events.ensure_event_open``). After the row locks above, before the Ereignis
-    # row is stamped below.
-    await events_crud.ensure_event_open(db, report.event_id)
 
     # The restore half of crud.restore_incident: a side-effect completion goes,
     # a route stop goes to the end of its route (its old slot may be taken).

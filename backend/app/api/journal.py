@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import events as events_crud
+from ..crud.locking import lock_incident
 from ..database import get_db
 from ..models import Event, Incident, JournalEntry, Notification, User
 from ..services.journal import entry_out, event_open_pendenzen, journal_rows
@@ -165,7 +166,12 @@ async def append_journal_line(
     if not text:
         raise HTTPException(status_code=422, detail="Leerer Eintrag")
     await _event_or_404(db, event_id)
-    if payload.due_at is not None:
+    # A new Pendenz only: a retry of one written before the archive gets its row back.
+    if payload.due_at is not None and await _by_client_id(db, event_id, payload.client_id) is None:
+        if payload.incident_id is not None:
+            # The card before the numbering lock (`crud/locking.py`): the insert key-shares it, and
+            # an Abholung or reopen holds the card while it waits for that lock.
+            await lock_incident(db, payload.incident_id)
         await events_crud.ensure_event_open(db, event_id)
     if payload.incident_id is not None:
         incident = await db.get(Incident, payload.incident_id)

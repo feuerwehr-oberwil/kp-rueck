@@ -809,6 +809,23 @@ async def test_archived_event_takes_no_pendenz_but_a_plain_line(editor_client: A
 
 
 @pytest.mark.asyncio
+async def test_a_pendenz_retried_after_the_archive_gets_its_row(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """Sol review: the answer was lost, the Ereignis archived, the retry comes – it lands once."""
+    url = f"/api/events/{test_event.id}/journal"
+    body = {"client_id": "p-lost", "text": "Schlüssel zurück", "due_at": datetime.now(UTC).isoformat()}
+    first = await editor_client.post(url, json=body)
+    assert first.status_code == 201, first.text
+    test_event.archived_at = datetime.now(UTC)
+    await db_session.commit()
+
+    retry = await editor_client.post(url, json=body)
+
+    assert (retry.status_code, retry.json()["id"]) == (201, first.json()["id"]), retry.text
+
+
+@pytest.mark.asyncio
 async def test_archived_event_takes_no_new_abholung(
     editor_client: AsyncClient, db_session: AsyncSession, archived_event: Event, test_editor: User
 ):

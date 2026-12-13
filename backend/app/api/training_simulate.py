@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import CurrentEditor
 from ..config import settings
+from ..crud import events as events_crud
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
 from ..crud.locking import lock_incidents_with_groups
@@ -61,7 +62,7 @@ from ..services.training_simulation_data import (
     generate_reinforcement_request,
 )
 from ..services.vehicle_facts import broke_down_in_exercise, record_vehicle_fact
-from ..utils.error_codes import CodedHTTPException, ErrorCode
+from ..utils.error_codes import CodedHTTPException, DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
     broadcast_incident_update,
@@ -116,6 +117,13 @@ async def _trickle_checkins(event_id: UUID, people: list[tuple[UUID, str]], wind
                 await broadcast_personnel_update(
                     {"id": str(person_id), "name": name, "checked_in": True, "event_id": str(event_id)}, "checkin"
                 )
+        except DomainError as e:
+            if e.code != ErrorCode.EVENT_ARCHIVED_NO_NEW:
+                logger.error("Trickle check-in failed for %s: %s", name, e)
+                continue
+            # The Übung was archived: nobody else arrives either.
+            _trickle_pending[event_id] = 0
+            return
         except Exception as e:
             logger.error("Trickle check-in failed for %s: %s", name, e)
 
@@ -160,8 +168,9 @@ async def simulate_checkin(
     # Select random subset
     to_checkin = random.sample(unchecked, min(count, len(unchecked)))
 
-    # Trickle mode: schedule the arrivals and return immediately.
+    # Trickle mode: schedule the arrivals and return immediately – not on an archived Übung.
     if over_minutes > 0 and to_checkin:
+        await events_crud.ensure_event_open(db, event_id)
         existing = _trickle_tasks.get(event_id)
         if existing and not existing.done():
             raise HTTPException(
@@ -179,7 +188,15 @@ async def simulate_checkin(
             trickle_minutes=over_minutes,
         )
 
-    # Check them in
+    # Check them in. Everybody's row first, in id order (`crud/locking.py`): the first check-in
+    # holds the numbering lock, and a board check-in of a later person holds that person while it
+    # waits for it. FOR NO KEY UPDATE, as `check_in_personnel` takes it.
+    await db.execute(
+        select(Personnel.id)
+        .where(Personnel.id.in_([p.id for p in to_checkin]))
+        .order_by(Personnel.id)
+        .with_for_update(key_share=True)
+    )
     checked_in_names = []
     for person in to_checkin:
         result = await checkin_crud.check_in_personnel(db, event_id, person.id)

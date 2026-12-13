@@ -259,7 +259,7 @@ describe("JournalSheet", () => {
     expect(api.appendJournal.mock.calls[1][1].client_id).toBe(api.appendJournal.mock.calls[0][1].client_id)
   })
 
-  it("says why when an archived Ereignis refuses the line (a Pendenz)", async () => {
+  it("says why when an archived Ereignis refuses the line", async () => {
     const user = userEvent.setup()
     const reason = "Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu."
     api.appendJournal.mockRejectedValueOnce(new ApiError(reason, 409, true, "event_archived_no_new"))

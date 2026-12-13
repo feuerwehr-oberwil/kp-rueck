@@ -170,8 +170,10 @@ async def check_in_personnel(
             (somebody checked the person in, out again, or cleared them meanwhile).
     """
     # The person's row lock (crud/locking.py step 3) orders this against a concurrent
-    # check-out, so a resume compares against the departure that is really there.
-    result = await db.execute(select(Personnel).where(Personnel.id == personnel_id).with_for_update())
+    # check-out, so a resume compares against the departure that is really there. FOR NO KEY
+    # UPDATE: a /feld write that holds the numbering lock and key-shares this person (a
+    # Meldung's or Abholung's reporter) must not wait for this check-in, which then waits for it.
+    result = await db.execute(select(Personnel).where(Personnel.id == personnel_id).with_for_update(key_share=True))
     person = result.scalar_one_or_none()
 
     # A guest of another Ereignis is nobody this one lists (`Personnel.in_scope`).
