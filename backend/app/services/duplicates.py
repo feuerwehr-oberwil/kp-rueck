@@ -383,8 +383,8 @@ async def merge_report(
 
     Any OPEN card can be merged (owner decision 10.10.2026): its crew, vehicles,
     material, Reko reports, Rapport, messages, requests and flags move to the
-    surviving card (``merge_requests``, ``merge_work``), and «Trennen» moves them
-    back. Refused (MergeRefusedError): another Ereignis, the card itself, a
+    surviving card (``merge_requests``, ``merge_work``), and so does a KP Front
+    hand-over mark; «Trennen» moves them back. Refused (MergeRefusedError): another Ereignis, the card itself, a
     deleted/merged target, and a CLOSED card on either side.
     """
     if report.id == target.id:
@@ -427,6 +427,14 @@ async def merge_report(
     if _PRIORITY_RANK.get(report.priority, 0) > _PRIORITY_RANK.get(target.priority, 0):
         priority_from = target.priority
         target.priority = report.priority
+
+    # KP Front already holds this Schadenplatz when the report was handed over: the surviving
+    # card keeps that mark, so its hand-over sends nothing a second time
+    # (services/kp_front_handoff.py). Its own mark, if it has one, stays. «Trennen» takes it back.
+    handoff_carried = report.kp_front_handoff_at is not None and target.kp_front_handoff_at is None
+    if handoff_carried:
+        target.kp_front_handoff_at = report.kp_front_handoff_at
+        target.kp_front_handoff_fingerprint = report.kp_front_handoff_fingerprint
 
     # Same `now` for both, the way delete_incident stamps them — that is what
     # lets the restore tell a side-effect completion from a real one.
@@ -471,6 +479,7 @@ async def merge_report(
         "filled_fields": filled,
         "priority_from": priority_from,
         "priority_to": target.priority if priority_from else None,
+        "kp_front_handoff_carried": handoff_carried,
         "source": report.source,
         "source_ref": report.source_ref,
         **moved,
@@ -571,6 +580,10 @@ async def unmerge_report(
         # The priority the merge raised goes back — unless somebody set it since.
         if changes.get("priority_from") and target.priority == changes.get("priority_to"):
             target.priority = changes["priority_from"]
+        # The KP Front mark the merge carried over goes back: KP Front holds the report's Einsatz.
+        if changes.get("kp_front_handoff_carried") and target.kp_front_handoff_at == report.kp_front_handoff_at:
+            target.kp_front_handoff_at = None
+            target.kp_front_handoff_fingerprint = None
         # …and the field's requests go back to the card they were asked on.
         await move_requests_back(db, report=report, target=target, merge_changes=changes, user=user, request=request)
         try:

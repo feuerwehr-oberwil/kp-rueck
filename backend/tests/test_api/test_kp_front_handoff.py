@@ -408,6 +408,38 @@ async def test_an_einsatz_from_an_alarm_joins_the_one_kp_front_holds(
     assert [r.data.get("kept_earlier") for r in rows if (r.data or {}).get("action") == "kp_front_handoff"] == [True]
 
 
+@pytest.mark.asyncio
+async def test_a_merge_carries_the_mark_and_trennen_takes_it_back(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """The card handed over and then merged into another one: KP Front holds that Einsatz already."""
+    survivor = Incident(
+        title="Rauch im Treppenhaus",
+        type="brandbekaempfung",
+        priority="high",
+        location_address="Hauptstrasse 123, Basel",
+        status="incoming",
+        event_id=test_incident.event_id,
+    )
+    db_session.add(survivor)
+    await db_session.commit()
+
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    merge = await editor_client.post(f"/api/incidents/{test_incident.id}/merge", json={"target_id": str(survivor.id)})
+    assert merge.status_code == 200, merge.text
+
+    again = await _send(editor_client, survivor)
+    assert again.status_code == 200, again.text
+    assert again.json()["created"] is None
+    assert len(front.requests) == 1
+
+    # «Trennen»: the survivor is a card of its own again, one KP Front does not have.
+    unmerge = await editor_client.post(f"/api/incidents/{test_incident.id}/unmerge")
+    assert unmerge.status_code == 200, unmerge.text
+    assert (await _send(editor_client, survivor)).json()["created"] is True
+    assert len(front.requests) == 2
+
+
 @pytest.mark.parametrize(
     ("source", "ref", "expected"),
     [
