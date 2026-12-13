@@ -826,7 +826,13 @@ async def report_pickup(
     return schemas.FieldReportState(**await crud.field_report_state(db, incident))
 
 
-@router.post("/attendance/{personnel_id}", response_model=schemas.PersonnelCheckInResponse)
+# Both attendance answers leave out `earlier_stints`: a device names itself from the roster with the
+# shared code, so the earlier «von – bis» stay with the signed-in Appell (Sol review, #502).
+@router.post(
+    "/attendance/{personnel_id}",
+    response_model=schemas.PersonnelCheckInResponse,
+    response_model_exclude={"earlier_stints"},
+)
 @limiter.limit(RateLimits.FELD)
 async def set_own_attendance(
     request: Request,
@@ -874,7 +880,11 @@ async def set_own_attendance(
     return result
 
 
-@router.put("/attendance/{personnel_id}/plan", response_model=schemas.PersonnelCheckInResponse)
+@router.put(
+    "/attendance/{personnel_id}/plan",
+    response_model=schemas.PersonnelCheckInResponse,
+    response_model_exclude={"earlier_stints"},
+)
 @limiter.limit(RateLimits.FELD)
 async def set_own_attendance_plan(
     request: Request,

@@ -532,6 +532,11 @@ class TestOwnAttendance:
         feed = await client.get(f"/api/feld/assignments/{person.id}?token={token}")
         assert feed.json()["checked_in"] is False
 
+        # Back again: the first stint is now an earlier one – the Appell's, not the device's.
+        back = await client.post(f"/api/feld/attendance/{person.id}?token={token}&present=true")
+        assert back.status_code == 200 and back.json()["checked_in"] is True
+        assert "earlier_stints" not in back.json()
+
     @pytest.mark.asyncio
     @pytest.mark.api
     async def test_the_desk_hears_a_departure_and_a_return(
