@@ -46,7 +46,7 @@ import { IncidentNumber } from "@/components/ui/incident-number"
 import { useTranslations } from "next-intl"
 import {
   AlertTriangle, Axe, Binoculars, Building2, FileCheck, FileText, Footprints,
-  Clock, Layers, MapPin, Package, Phone, Siren, Timer, Truck, Users, Waypoints,
+  Clock, Layers, LogOut, MapPin, Package, Phone, Siren, Timer, Truck, Users, Waypoints,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -271,11 +271,14 @@ export function DisplayIncidentCard({
   // to take both with it.
   const showRekoPerson = cardView.reko && !!operation.assignedReko
   const showCrewRow = cardView.mannschaft && !auftrag && operation.crew.length > 0
+  // People who went home while still assigned: a count, never names (mock pick 15B) – the
+  // wall and the share link report that the desk has something to release, not who.
+  const checkedOutCount = cardView.mannschaft && !auftrag ? (operation.checkedOutCrew?.length ?? 0) : 0
   const showVehicleRow = cardView.fahrzeuge && !auftrag && (operation.zuFuss || operation.vehicles.length > 0)
   const showMaterialRow = cardView.material && !auftrag && operation.materials.length > 0
   const showNachbarhilfeRow = !!operation.nachbarhilfe
   const showResourceBlock =
-    showRekoPerson || showCrewRow || showVehicleRow || showMaterialRow || showNachbarhilfeRow
+    showRekoPerson || showCrewRow || checkedOutCount > 0 || showVehicleRow || showMaterialRow || showNachbarhilfeRow
   const showMeldungBlock = cardView.meldung && !!operation.notes
   const showMelderBlock = cardView.melder && !!(operation.contact || operation.contactPhone)
   const showAuftragBlock = cardView.auftrag && !!auftrag
@@ -523,6 +526,12 @@ export function DisplayIncidentCard({
                     )
                   })}
                 </div>
+              </div>
+            )}
+            {checkedOutCount > 0 && (
+              <div data-checked-out className="flex items-center gap-1.5 rounded-sm bg-warning/15 px-1.5 py-1 text-warning-foreground">
+                <LogOut className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+                <span className="min-w-0 truncate">{t("card.checkedOutCount", { count: checkedOutCount })}</span>
               </div>
             )}
             {showVehicleRow && (

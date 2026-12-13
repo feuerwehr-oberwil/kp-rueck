@@ -7,7 +7,8 @@ import { LeaderBadge, LeaderGlyph } from "@/components/kanban/leader-badge"
 import { PersonMenuSubtitle } from "@/components/kanban/chip-menu-subtitle"
 import { PersonName, usePersonNaming } from "@/components/person-name"
 import { useTranslations } from "next-intl"
-import { Users, Package, Truck, AlertTriangle, Binoculars, Footprints, MapPin, Undo2, Layers, Info, UserMinus } from 'lucide-react'
+import { Users, Package, Truck, AlertTriangle, Binoculars, Footprints, MapPin, Undo2, Layers, Info, UserMinus, LogOut } from 'lucide-react'
+import { Button } from "@/components/ui/button"
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
 import { useMaterials } from "@/lib/contexts/materials-context"
 import { useOperations } from "@/lib/contexts/operations-context"
@@ -46,6 +47,8 @@ interface CardResourcesProps {
    *  answer to place the RESSOURCEN rule (see `showResourceBlock` there). */
   showRekoPerson: boolean
   showCrewRow: boolean
+  /** The amber lines of people who went home while still assigned (mock pick 15B). */
+  showCheckedOut: boolean
   showVehicleRow: boolean
   showMaterialRow: boolean
   /** Vehicle id → driver, threaded in from the board (one roster call). */
@@ -82,6 +85,7 @@ export function CardResources({
   materials,
   showRekoPerson,
   showCrewRow,
+  showCheckedOut,
   showVehicleRow,
   showMaterialRow,
   vehicleDrivers,
@@ -234,6 +238,39 @@ export function CardResources({
           </div>
         </div>
       )}
+      {showCheckedOut && (operation.checkedOutCrew ?? []).map((member) => {
+        // «Frei Daniel ausgecheckt 02:31 · Noch zugewiesen» under the crew: amber, because the
+        // desk must act – the check-out kept the assignment on purpose, «Freigeben» releases it.
+        const name = member.name?.trim() || t('common.unknownResource')
+        return (
+          <div
+            key={member.assignmentId}
+            data-checked-out
+            className="flex items-center gap-1.5 rounded-sm bg-warning/15 px-1.5 py-1 text-warning-foreground"
+          >
+            <LogOut className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 break-words leading-snug">
+              {member.checkedOutAt
+                ? t('card.checkedOut', { name, time: formatClockTime(member.checkedOutAt) })
+                : t('card.notCheckedIn', { name })}
+            </span>
+            {canEdit && (
+              <Button
+                size="xs"
+                variant="outline"
+                className="shrink-0"
+                title={t('card.releaseCheckedOutTitle', { name })}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onRemoveCrew(member.personnelId)
+                }}
+              >
+                {t('card.releaseCheckedOut')}
+              </Button>
+            )}
+          </div>
+        )
+      })}
       {showVehicleRow && (
         <div className="flex items-start gap-1.5">
           <Truck className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0 mt-1" />

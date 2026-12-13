@@ -818,7 +818,12 @@
         "clear": "Aufheben",
         "save": "Speichern",
         "chipHint": "Klick: ändern oder aufheben"
-      }
+      },
+      "checkedOut": "{name} ausgecheckt {time} · Noch zugewiesen",
+      "notCheckedIn": "{name} nicht eingecheckt · Noch zugewiesen",
+      "releaseCheckedOut": "Freigeben",
+      "releaseCheckedOutTitle": "{name} von diesem Einsatz freigeben",
+      "checkedOutCount": "{count} ausgecheckt · noch zugewiesen"
     },
     "column": {
       "ariaLabelWithCount": "Spalte {title} ({count, plural, one {# Einsatz} other {# Einsätze}})",
@@ -1182,6 +1187,9 @@
       "since": "seit {time}",
       "unavailable": "nicht verfügbar",
       "leftAt": "gegangen {time}",
+      "againClick": "Klick: erneut einchecken",
+      "againTap": "Tippen: erneut einchecken",
+      "removeEntry": "Eintrag {from} – {to} löschen",
       "assignedChip": "zugewiesen",
       "assignedTo": "zugewiesen: {where}",
       "assignedTitle": "{name} ist noch zugewiesen",

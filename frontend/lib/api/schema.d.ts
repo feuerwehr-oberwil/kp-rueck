@@ -6551,6 +6551,7 @@ export interface components {
              * @enum {string}
              */
             purpose?: "crew" | "reko";
+            not_present?: components["schemas"]["NotPresent"] | null;
         };
         /**
          * AssignmentUpdate
@@ -6592,6 +6593,22 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
+        };
+        /**
+         * AttendanceStint
+         * @description One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`).
+         */
+        AttendanceStint: {
+            /**
+             * Checked In At
+             * Format: date-time
+             */
+            checked_in_at: string;
+            /**
+             * Checked Out At
+             * Format: date-time
+             */
+            checked_out_at: string;
         };
         /** AuditCleanupHealth */
         AuditCleanupHealth: {
@@ -10778,6 +10795,17 @@ export interface components {
             authorization_url: string;
         };
         /**
+         * NotPresent
+         * @description A person assigned here who is not checked in at the Ereignis: went home (``checked_out_at``)
+         *     or never checked in (``None``). The card names them and offers «Freigeben» (mock pick 15B).
+         */
+        NotPresent: {
+            /** Name */
+            name: string;
+            /** Checked Out At */
+            checked_out_at?: string | null;
+        };
+        /**
          * NotificationDismiss
          * @description `POST /notifications/{id}/dismiss`: the `version` the bell showed.
          *
@@ -11169,6 +11197,11 @@ export interface components {
             /** Planned Until */
             planned_until?: string | null;
             /**
+             * Earlier Stints
+             * @default []
+             */
+            earlier_stints?: components["schemas"]["AttendanceStint"][];
+            /**
              * Is Assigned
              * @default false
              */
@@ -11242,6 +11275,11 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
+            /**
+             * Earlier Stints
+             * @default []
+             */
+            earlier_stints?: components["schemas"]["AttendanceStint"][];
             /**
              * Is Assigned
              * @default false

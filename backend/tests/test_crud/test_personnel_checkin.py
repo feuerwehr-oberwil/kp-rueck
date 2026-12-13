@@ -685,11 +685,12 @@ class TestStatusGatesCheckIn:
 class TestReturningMember:
     """Sol review of kp-rueck-7: a member who left and came back keeps their earlier hours."""
 
-    async def test_clearing_a_return_keeps_the_earlier_stints(
+    async def test_clearing_a_return_gives_back_the_earlier_stint(
         self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
     ):
-        """The Appell's «nicht anwesend» undoes the latest stint only – the first one stays in
-        the row and in the report, and there is no check-out left to undo."""
+        """The Appell's bin undoes the latest stint only – the first one is the current one
+        again («gegangen» at its departure), stays in the report, and the second check-out is
+        no longer there to undo. The next clear takes the row."""
         from app.services.audit_export_service import collect_event_report_data
 
         ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
@@ -701,15 +702,39 @@ class TestReturningMember:
         assert row is not None
         first = row.stints()[0]
 
-        await checkin_crud.clear_personnel_attendance(**ids)
+        cleared = await checkin_crud.clear_personnel_attendance(**ids)
 
         await db_session.refresh(row)
-        assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, None, None)
-        assert row.stints() == [first]
+        assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, *first)
+        assert row.earlier_stints == []
+        assert cleared is not None and (cleared.checked_in_at, cleared.checked_out_at) == first
         with pytest.raises(checkin_crud.CheckOutChangedError):
             await checkin_crud.check_in_personnel(**ids, resume=second_out.checked_out_at)
         data = await collect_event_report_data(db_session, test_event.id)
         assert [a.personnel_id for a in data.attendance] == [test_personnel.id]
+
+        await checkin_crud.clear_personnel_attendance(**ids)
+        assert await db_session.scalar(select(EventAttendance).where(EventAttendance.id == row.id)) is None
+
+    async def test_the_list_names_the_earlier_stints(
+        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
+    ):
+        """The Appell row shows every «von – bis»: the list carries the ended stints, oldest
+        first, beside the current arrival."""
+        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
+        await checkin_crud.check_in_personnel(**ids)
+        await checkin_crud.check_out_personnel(**ids)
+        await checkin_crud.check_in_personnel(**ids)
+        await checkin_crud.check_out_personnel(**ids)
+        await checkin_crud.check_in_personnel(**ids)
+        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
+        assert row is not None
+
+        listed = await checkin_crud.get_available_personnel(db=db_session, event_id=test_event.id)
+        me = next(p for p in listed if p.id == test_personnel.id)
+
+        assert [(s.checked_in_at, s.checked_out_at) for s in me.earlier_stints] == row.stints()[:2]
+        assert me.checked_in and me.checked_in_at == row.checked_in_at
 
     async def test_a_cleared_return_still_counts_as_attended_for_divera(
         self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
@@ -749,8 +774,8 @@ class TestReturningMember:
 @pytest.mark.usefixtures("real_commits")
 async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(test_engine):
     """Sol review r2: «Alle abmelden» locks attendance rows, not the person. A clear in the same
-    moment waits for its commit and then clears the departure it wrote – it does not leave the
-    member «gegangen» after answering «nicht anwesend»."""
+    moment waits for its commit and then takes the stint whose departure the sweep wrote – the
+    member is back at the first stint, not «gegangen» at the sweep's clock."""
     import asyncio
 
     from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -771,6 +796,7 @@ async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(tes
         await checkin_crud.check_out_personnel(**ids)
         await checkin_crud.check_in_personnel(**ids)  # back again: one earlier stint
         await db.commit()
+        first = (await db.scalar(select(EventAttendance).where(EventAttendance.personnel_id == person_id))).stints()[0]
 
     async with sessions() as sweep:
         user = await sweep.get(User, user_id)
@@ -791,8 +817,8 @@ async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(tes
     async with sessions() as db:
         row = await db.scalar(select(EventAttendance).where(EventAttendance.personnel_id == person_id))
         assert row is not None
-        assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, None, None)
-        assert len(row.stints()) == 1
+        assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, *first)
+        assert row.stints() == [first]
 
 
 @pytest.mark.asyncio

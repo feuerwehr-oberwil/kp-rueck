@@ -18916,6 +18916,16 @@
             ],
             "title": "Purpose",
             "default": "crew"
+          },
+          "not_present": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotPresent"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -19015,6 +19025,27 @@
         "type": "object",
         "title": "AttendancePlanUpdate",
         "description": "«kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).\n\nA PATCH: only the fields sent change, and an explicit null clears one. The client\nresolves the typed «22:00» to an instant (it knows the station's clock and which day is\nmeant, `lib/planned-times.ts`), so the server stores what it is given – tz-aware only."
+      },
+      "AttendanceStint": {
+        "properties": {
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked In At"
+          },
+          "checked_out_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_in_at",
+          "checked_out_at"
+        ],
+        "title": "AttendanceStint",
+        "description": "One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`)."
       },
       "AuditCleanupHealth": {
         "properties": {
@@ -28538,6 +28569,32 @@
         "title": "MicrosoftLoginStartResponse",
         "description": "The server-generated authorization URL; browser proof stays in an HttpOnly cookie."
       },
+      "NotPresent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "checked_out_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NotPresent",
+        "description": "A person assigned here who is not checked in at the Ereignis: went home (``checked_out_at``)\nor never checked in (``None``). The card names them and offers «Freigeben» (mock pick 15B)."
+      },
       "NotificationDismiss": {
         "properties": {
           "version": {
@@ -29445,6 +29502,14 @@
             ],
             "title": "Planned Until"
           },
+          "earlier_stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceStint"
+            },
+            "type": "array",
+            "title": "Earlier Stints",
+            "default": []
+          },
           "is_assigned": {
             "type": "boolean",
             "title": "Is Assigned",
@@ -29656,6 +29721,14 @@
               }
             ],
             "title": "Planned Until"
+          },
+          "earlier_stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceStint"
+            },
+            "type": "array",
+            "title": "Earlier Stints",
+            "default": []
           },
           "is_assigned": {
             "type": "boolean",

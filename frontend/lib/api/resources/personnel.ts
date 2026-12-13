@@ -145,11 +145,12 @@ export class PersonnelApi {
   }
 
   /**
-   * Back to «nicht anwesend» – removes the attendance row entirely. Board only;
-   * this is a correction of the record, not something a crew reports about itself.
+   * The Appell's bin: takes the latest stint. With no earlier stint the row goes («nicht
+   * anwesend»); with one, that stint is the current one again («gegangen» at its end). Board
+   * only; this is a correction of the record, not something a crew reports about itself.
    */
-  async clearPersonnelAttendance(personnelId: string, eventId: string): Promise<ApiPersonnel> {
-    return httpRequest<ApiPersonnel>(
+  async clearPersonnelAttendance(personnelId: string, eventId: string): Promise<ApiCheckInResponse> {
+    return httpRequest<ApiCheckInResponse>(
       `/api/personnel/check-in/${personnelId}?event_id=${encodeURIComponent(eventId)}`,
       { method: 'DELETE' }
     )

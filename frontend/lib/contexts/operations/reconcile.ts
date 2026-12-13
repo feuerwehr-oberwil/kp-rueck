@@ -60,7 +60,8 @@ export interface EventRows {
       string,
       ReadonlyArray<
         Pick<ApiAssignment, "id" | "resource_type" | "resource_id" | "driver_stay" | "is_leader"> &
-          Partial<Pick<ApiAssignment, "purpose" | "reko_position">>
+          // `not_present`: the board's rows only – a share link names nobody who went home.
+          Partial<Pick<ApiAssignment, "purpose" | "reko_position" | "not_present">>
       >
     >
   >
@@ -157,10 +158,13 @@ export function reconcileEvent(
           }
         } else {
           // Not in the checked-in roster: gone home while still assigned (kp-rueck-8).
+          const away = assignment.not_present
           ;(operation.checkedOutCrew ??= []).push({
             personnelId: assignment.resource_id,
             assignmentId: assignment.id,
             isLeader: assignment.is_leader,
+            name: away?.name ?? null,
+            checkedOutAt: away?.checked_out_at ? new Date(away.checked_out_at) : null,
           })
         }
       } else if (assignment.resource_type === "material") {

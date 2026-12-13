@@ -248,7 +248,10 @@ const ASSIGNMENTS = {
     assignment("a-pump", "material", "m-pump"),
     // Rows pointing at nothing known are not drawn. A person's row is kept apart as somebody
     // who checked out while assigned (`checkedOutCrew`, kp-rueck-8): the desk must release it.
-    assignment("a-ghost-p", "personnel", "p-gone"),
+    // The server names them and when they left (mock pick 15).
+    assignment("a-ghost-p", "personnel", "p-gone", {
+      not_present: { name: "Frei Daniel", checked_out_at: "2026-12-13T01:31:00Z" },
+    }),
     assignment("a-ghost-v", "vehicle", "v-gone"),
   ],
 }
@@ -349,7 +352,15 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       groupPosition: 2,
       // No Auftrag in this snapshot: the route the incident names is not loaded.
       auftragResources: null,
-      checkedOutCrew: [{ personnelId: "p-gone", assignmentId: "a-ghost-p", isLeader: false }],
+      checkedOutCrew: [
+        {
+          personnelId: "p-gone",
+          assignmentId: "a-ghost-p",
+          isLeader: false,
+          name: "Frei Daniel",
+          checkedOutAt: new Date("2026-12-13T01:31:00Z"),
+        },
+      ],
       source: "feld",
       fromRealAlarm: true,
       statusChangedAt: new Date("2026-09-23T08:20:00Z"),
@@ -626,5 +637,26 @@ describe("OperationsProvider — namesakes on one Einsatz", () => {
     })
     expect(api.unassignResource).toHaveBeenCalledExactlyOnceWith("inc-full", "a-mtw2")
     expect(card(rendered.result.current).vehicles.map((v) => v.vehicleId)).toEqual(["v-tlf", "v-mtw"])
+  })
+})
+
+describe("OperationsProvider — somebody who went home while assigned", () => {
+  it("«Freigeben» takes the amber line off the card before the server answers", async () => {
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
+    let answer: () => void = () => {}
+    api.unassignResource.mockReset().mockImplementation(() => new Promise<void>((resolve) => (answer = resolve)))
+
+    let releasing: Promise<boolean> = Promise.resolve(true)
+    act(() => {
+      releasing = rendered.result.current.removeCrew("inc-full", "p-gone")
+    })
+
+    expect(api.unassignResource).toHaveBeenCalledExactlyOnceWith("inc-full", "a-ghost-p")
+    expect(rendered.result.current.operations[0]?.checkedOutCrew).toEqual([])
+    await act(async () => {
+      answer()
+      await releasing
+    })
   })
 })

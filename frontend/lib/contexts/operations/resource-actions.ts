@@ -45,7 +45,11 @@ export function createResourceActions(board: BoardMutationContext) {
     const operation = operations.find(op => op.id === operationId)
     if (!operation) return Promise.resolve(false)
 
-    const assignmentId = operation.crew.find((m) => m.personnelId === personnelId)?.assignmentId
+    // A person who went home while still assigned is released the same way («Freigeben» on
+    // the card's amber line, mock pick 15B).
+    const assignmentId =
+      operation.crew.find((m) => m.personnelId === personnelId)?.assignmentId ??
+      operation.checkedOutCrew?.find((m) => m.personnelId === personnelId)?.assignmentId
     if (!assignmentId) {
       console.warn(`No assignment ID found for crew member ${personnelId}`)
       return Promise.resolve(false)
@@ -55,7 +59,13 @@ export function createResourceActions(board: BoardMutationContext) {
 
     setOperations((ops) =>
       ops.map((op) =>
-        op.id === operationId ? { ...op, crew: op.crew.filter((m) => m.personnelId !== personnelId) } : op
+        op.id === operationId
+          ? {
+              ...op,
+              crew: op.crew.filter((m) => m.personnelId !== personnelId),
+              checkedOutCrew: op.checkedOutCrew?.filter((m) => m.personnelId !== personnelId),
+            }
+          : op
       )
     )
 

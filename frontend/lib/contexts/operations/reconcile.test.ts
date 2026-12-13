@@ -76,9 +76,22 @@ describe("buildEventState", () => {
     const base = snapshot()
     const { ops } = buildEventState({
       ...base,
-      assignmentsByIncident: { "i-1": [...base.assignmentsByIncident["i-1"], row("a-gone", "personnel", "p-gone", { is_leader: true })] },
+      assignmentsByIncident: {
+        "i-1": [
+          ...base.assignmentsByIncident["i-1"],
+          row("a-gone", "personnel", "p-gone", {
+            is_leader: true,
+            not_present: { name: "Frei Daniel", checked_out_at: "2026-12-13T01:31:00Z" },
+          }),
+          row("a-never", "personnel", "p-never", { not_present: { name: "Imhof Beat", checked_out_at: null } }),
+        ],
+      },
     })
-    expect(ops[0].checkedOutCrew).toEqual([{ personnelId: "p-gone", assignmentId: "a-gone", isLeader: true }])
+    // Named and timed from the row, for the card's «Frei Daniel ausgecheckt 02:31» (mock pick 15B).
+    expect(ops[0].checkedOutCrew).toEqual([
+      { personnelId: "p-gone", assignmentId: "a-gone", isLeader: true, name: "Frei Daniel", checkedOutAt: new Date("2026-12-13T01:31:00Z") },
+      { personnelId: "p-never", assignmentId: "a-never", isLeader: false, name: "Imhof Beat", checkedOutAt: null },
+    ])
     expect(ops[0].crew.map((member) => member.personnelId)).toEqual(["p-1", "p-2"])
     expect(ops[0].leaderId).toBe("p-2")
     expect(ops[1].checkedOutCrew).toBeUndefined()

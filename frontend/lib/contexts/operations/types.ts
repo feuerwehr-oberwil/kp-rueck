@@ -74,6 +74,15 @@ export interface OperationVehicle {
   driverStay?: boolean
 }
 
+/** One person on a card who is no longer checked in (`Operation.checkedOutCrew`). */
+export interface CheckedOutMember {
+  personnelId: string
+  assignmentId: string
+  isLeader: boolean
+  name: string | null
+  checkedOutAt: Date | null
+}
+
 export interface Operation {
   id: string
   /** The incident's number within its Ereignis — «14» on the card and in ⌘K
@@ -91,9 +100,11 @@ export interface Operation {
   crew: CrewMember[]
   /** Rows of people who are assigned here but no longer checked in (Astra hunt 2026-12-12,
    *  kp-rueck-8): a check-out keeps the assignment on purpose and the desk must release it, but
-   *  `crew` holds only people present. Named through the roster (`useRosterNames`) where it is
-   *  drawn; absent when there are none. Not drawn yet – the chip waits for its mock round. */
-  checkedOutCrew?: { personnelId: string; assignmentId: string; isLeader: boolean }[]
+   *  `crew` holds only people present. The card draws an amber line per person with
+   *  «Freigeben» (mock pick 15B); a share link only counts them. `name` and `checkedOutAt`
+   *  come with the assignment row (`not_present`) – `checkedOutAt` null: never checked in.
+   *  Absent when there are none. */
+  checkedOutCrew?: CheckedOutMember[]
   priority: Priority
   status: OperationStatus
   coordinates: IncidentCoordinates
