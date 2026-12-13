@@ -132,7 +132,7 @@ async def test_stop_for_an_incident_keeps_another_incidents_drive():
 
 @pytest.mark.asyncio
 async def test_park_holds_the_vehicle_where_it_broke_down():
-    """The breakdown parks the drive: no rolling on, no fresh fixes, no expiry, no jump back home."""
+    """The breakdown parks the drive: no rolling on, no expiry, no jump back to the real tracker."""
     sim = GpsSimulation()
     incident = uuid.uuid4()
     drive = _drive(started_at=datetime.now(UTC) - timedelta(seconds=20))
@@ -146,7 +146,6 @@ async def test_park_holds_the_vehicle_where_it_broke_down():
 
     [parked] = sim.overlay([_real_pos("Pio")])
     assert (parked.latitude, parked.longitude, parked.speed) == pytest.approx((*where, 0.0), abs=1e-5)
-    assert parked.last_update == sim.list_drives()[0].started_at  # no fresh fixes: no GPS arrival
     assert not sim.list_drives()[0].expired(datetime.now(UTC) + timedelta(hours=2))
 
 

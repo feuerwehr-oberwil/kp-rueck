@@ -257,9 +257,9 @@ def _step(
     """One step as the page shows it. Only a scheduled step gets a due time.
 
     «Fahrt zu Einsatz» is due only while a vehicle still has to drive out; once all drove, it
-    is under way (or waits on the operator's prompt). «Rückfahrt Magazin» is not due again
-    once its drives exist, never while a vehicle still drives out (it would turn around on
-    the way), and never without Magazin coordinates. A withheld Rapport is
+    is under way (or waits on the operator's prompt). «Rückfahrt Magazin» is due while a
+    vehicle has no home drive yet (a late reinforcement too), but not while a vehicle still
+    drives out (it would turn around on the way), and never without Magazin coordinates. A withheld Rapport is
     never due: the Autopilot leaves it for the trainee's Restliste.
     """
     target = _DRIVE_STEPS.get(planned.key)
@@ -268,7 +268,10 @@ def _step(
     rolling = [d for d in drives if not d.arrived(clock)]
     if planned.key == "drive_to_incident" and facts.outbound_since is None:
         scheduled = False
-    if planned.key == "drive_to_magazin" and (drives or not magazin or _driving_out(facts, clock)):
+    home = {d.vehicle_id for d in drives}
+    if planned.key == "drive_to_magazin" and (
+        home >= set(facts.vehicle_ids) or not magazin or _driving_out(facts, clock)
+    ):
         scheduled = False
     withheld = planned.key == "rapport" and rapport_withheld(facts.incident_id)
     return RegieStep(

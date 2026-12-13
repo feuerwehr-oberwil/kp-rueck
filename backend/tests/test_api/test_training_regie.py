@@ -261,7 +261,7 @@ async def test_a_reinforcement_drives_out_on_its_own_clock(
 ):
     """The TLF is on scene, the card Im Einsatz and «beendet»; the Pio assigned as reinforcement gets
     its own «Fahrt zu Einsatz», due its dwell after its assignment – only the Pio drives, and the
-    Rückfahrt waits until it arrived instead of turning it round on the way."""
+    Rückfahrt waits until it arrived instead of turning it round on the way, then sends it home."""
     from app.services.settings import update_setting
     from app.services.traccar_poller import traccar_poller
     from app.services.vehicle_facts import record_vehicle_fact
@@ -328,6 +328,27 @@ async def test_a_reinforcement_drives_out_on_its_own_clock(
     assert [d.vehicle_name for d in gps_simulation.list_drives()] == ["Pio 1"]
     [home] = _incident(response.json(), incident)["steps"]
     assert home["key"] == "drive_to_magazin" and home["due_at"] is None
+
+    # The TLF already drives home; once the Pio arrived, it is sent home too.
+    [pio_drive] = gps_simulation.list_drives()
+    pio_drive.started_at -= timedelta(minutes=10)
+    await gps_simulation.start(
+        SimulatedDrive(
+            vehicle_id=tlf.id,
+            vehicle_name=tlf.name,
+            start_lat=47.5,
+            start_lng=7.55,
+            target_lat=47.5164,
+            target_lng=7.5618,
+            target_label="Magazin",
+            kind="magazin",
+            cruise_kmh=40.0,
+            started_at=datetime.now(UTC),
+            incident_id=incident.id,
+        )
+    )
+    [home] = _incident((await editor_client.get(base)).json(), incident)["steps"]
+    assert home["key"] == "drive_to_magazin" and home["due_at"] is not None
 
 
 async def test_a_second_vehicle_is_due_while_the_first_still_rolls(

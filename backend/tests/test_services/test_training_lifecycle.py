@@ -57,8 +57,9 @@ def _keys(facts: IncidentFacts, gps: bool = True) -> list[str]:
         (_facts("enroute", vehicle_ids=()), True, ["vehicle_on_scene"]),
         # Every vehicle reached the scene: the GPS arrival prompt is the KP's.
         (_facts("enroute", vehicles_reached=True), True, []),
-        # «Angekommen» filed without GPS: the operator moves the card.
+        # «Angekommen» is filed: the operator moves the card.
         (_facts("enroute", field_arrived_at=T0), False, []),
+        (_facts("enroute", field_arrived_at=T0), True, []),
         # Its only vehicles broke down in the Übung: the KP replaces them first.
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), True, []),
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), False, []),

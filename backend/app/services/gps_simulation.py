@@ -315,9 +315,7 @@ class GpsSimulation:
                     longitude=lng,
                     speed=0.0 if self.paused_at else speed,
                     course=_bearing_deg(drive.start_lat, drive.start_lng, drive.target_lat, drive.target_lng),
-                    # A broken-down vehicle sends no new fixes: its fix ages, so the GPS
-                    # automation never confirms an arrival or return from it.
-                    last_update=drive.started_at if drive.parked else datetime.now(UTC),
+                    last_update=datetime.now(UTC),
                     address=None,
                 )
             )

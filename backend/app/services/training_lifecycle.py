@@ -92,12 +92,12 @@ def plan_steps(facts: IncidentFacts, *, gps: bool) -> list[PlannedStep]:
                 return [PlannedStep("reko_arrived", DWELL["reko_arrived"])]
             return [PlannedStep("reko_report", DWELL["reko_report"])]
         case "enroute":
+            if facts.field_arrived_at is not None:
+                # «Angekommen» is filed: moving the card to Im Einsatz is the operator's move.
+                return []
             if gps and facts.has_coordinates and has_vehicles:
                 # Once every vehicle reached the scene, the GPS arrival prompt is the KP's.
                 return [] if facts.vehicles_reached else [PlannedStep("drive_to_incident", DWELL["drive_start"])]
-            if facts.field_arrived_at is not None:
-                # Arrived without GPS: moving the card to Im Einsatz is the operator's move.
-                return []
             if facts.vehicle_down and not has_vehicles:
                 # Its only vehicles broke down: the KP dispatches a replacement first, and
                 # nothing may «arrive» before it (the breakdown is the exercise).
