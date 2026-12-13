@@ -13473,6 +13473,11 @@ export interface components {
             target_incident_id: string;
             /** Assignment Ids */
             assignment_ids?: string[] | null;
+            /**
+             * Exclusive
+             * @default false
+             */
+            exclusive?: boolean;
         };
         /**
          * TransferAssignmentsResponse

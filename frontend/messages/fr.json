@@ -3355,7 +3355,11 @@
       "resourceNotMovedTitle": "{name} non déplacé",
       "resourceNotMovedDescription": "Toutes les interventions n’ont pas pu être nettoyées – à vérifier.",
       "resourceMovedTitle": "{name} déplacé",
-      "resourceMovedDescription": "Libéré de {labels}."
+      "resourceMovedDescription": "Libéré de {labels}.",
+      "driverRoleKeptTitle": "Rôle de conducteur de {name} non retiré",
+      "driverRoleKeptDescription": "{name} est déplacé, mais reste conducteur de {vehicle} – y choisir un nouveau conducteur.",
+      "resourceReleasedNotAssignedTitle": "{name} libéré, mais pas attribué",
+      "resourceReleasedNotAssignedDescription": "{name} n’est sur aucune intervention – à réattribuer."
     },
     "rekoLinks": {
       "noRekoAssigned": "Aucune personne de reconnaissance attribuée",

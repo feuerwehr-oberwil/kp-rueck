@@ -16,6 +16,8 @@ const NUDGES = [
   "journal_update",
   "incident_update",
   "assignment_update",
+  // «Jetzt verschieben» / «Übertragen» write their own rows.
+  "assignments_transferred",
   "notification_update",
   "kp_message_update",
   "reko_update",

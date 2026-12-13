@@ -1406,6 +1406,7 @@ async def transfer_assignments(
         current_user=current_user,
         request=request,
         only_assignment_ids=transfer_request.assignment_ids,
+        exclusive=transfer_request.exclusive,
     )
 
     # Get event_id for WebSocket broadcast

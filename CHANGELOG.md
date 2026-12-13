@@ -219,6 +219,16 @@ will keep holding.
 
 ### Fixed
 
+- **«Jetzt verschieben» moves in one step.** A resource held by one Einsatz moves through the
+  transfer: either it lands on the target or it stays where it was, with the reason
+  («… nicht verschoben»). It used to be released first and said «verschoben» before the assign
+  – a target closed in between left it on no card. Where it still takes two steps (several
+  holders, an Auftrag, a Reko, a closed source), a failed assign now says «… freigegeben, aber
+  nicht zugewiesen». A Fahrer gives up the role only once the move went through, and a move
+  fulfils the target's «Danach» for that resource.
+- **Reopening an Einsatz leaves what moved on to an Auftrag.** «Wieder öffnen» puts back only
+  the resources that are not Jetzt anywhere else – an Auftrag counted too. A vehicle that went
+  to an Auftrag after the close used to come back onto the reopened card as well: on two at once.
 - **A member who leaves and comes back keeps the first stint's hours.** A second check-in to the
   same Ereignis overwrote the first arrival and kept the old departure, so 01–03 plus 04–05
   printed 01:00 in the Ereignis report. Each finished stint is kept now; the report lists one row
