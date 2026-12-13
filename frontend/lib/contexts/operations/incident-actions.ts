@@ -4,8 +4,9 @@
  * Moved verbatim out of `OperationsProvider` (see `BoardMutationContext`).
  */
 
-import { apiClient, ApiError, type ApiIncident, type ApiIncidentCreate, type ApiIncidentUpdate } from "@/lib/api-client"
-import { getIncidentRefLabel } from "@/lib/incident-types"
+import { apiClient, ApiError, type ApiIncident, type ApiIncidentCreate, type ApiIncidentUpdate, type ApiKeptElsewhere } from "@/lib/api-client"
+import { getIncidentRefLabel, getIncidentRefParts } from "@/lib/incident-types"
+import { reopenKeptToast } from "@/lib/reopen-kept-toast"
 import { isValidUUID } from "@/lib/utils/validation"
 import { toast } from "sonner"
 import { undoToast } from "@/lib/toast-undo"
@@ -134,6 +135,7 @@ export function createIncidentActions(board: BoardMutationContext) {
     // Whose edit this is. A write still queued when the session changes hands
     // is dropped, never sent under the next operator's login.
     const scopeAtEdit = getFieldSaveScope()
+    const eventAtEdit = selectedEventIdRef.current
     const userAtEdit = fieldSaveUser(scopeAtEdit)
 
     // A status move says which status this board showed, so the server can refuse
@@ -272,7 +274,7 @@ export function createIncidentActions(board: BoardMutationContext) {
         const queued = noteFieldQueued(operationId, sentTexts, scopeAtEdit)
         // Filled by the queued task — a holder, because TypeScript does not
         // follow an assignment made inside the callback.
-        const sent: { ticket?: FieldSaveTicket } = {}
+        const sent: { ticket?: FieldSaveTicket; keptElsewhere?: ApiKeptElsewhere[] } = {}
 
         try {
           const wrote = await patchQueueRef.current.run(
@@ -286,15 +288,30 @@ export function createIncidentActions(board: BoardMutationContext) {
               if (textFields.length > 0 && !isFieldTicketOfThisSession(queued)) return false
               sent.ticket = noteFieldSend(queued)
               const { textBase } = sent.ticket
-              await apiClient.updateIncident(
+              const answer = await apiClient.updateIncident(
                 operationId,
                 Object.keys(textBase).length > 0 ? { ...apiUpdates, text_base: textBase } : apiUpdates,
               )
+              sent.keptElsewhere = answer.kept_elsewhere
               return true
             },
           )
           if (sent.ticket) noteFieldSettled(sent.ticket, { ok: true })
-          if (isReopeningOperation) await refreshOperations()
+          // Decided on the batch that went out, not on this call: a later edit merged into the same
+          // PATCH (a contact typed right after the drag) brings its own `performUpdate`. With
+          // «Trotzdem» the server's status was the override, not what this board showed.
+          const kept = sent.keptElsewhere ?? []
+          const leftComplete =
+            batchedUpdates.status !== undefined &&
+            batchedUpdates.status !== "complete" &&
+            (statusGuard?.override ?? statusGuard?.seen) === "complete"
+          if (isReopeningOperation || leftComplete || kept.length > 0) {
+            await refreshOperations()
+            // What went to another Einsatz or Auftrag meanwhile stayed there: say so (block 17) –
+            // on this Ereignis's board only: after a switch its «Zum Auftrag» would find nothing.
+            const onSameEreignis = () => selectedEventIdRef.current === eventAtEdit
+            if (currentOp && onSameEreignis()) reopenKeptToast(getIncidentRefParts(currentOp).place, kept, onSameEreignis)
+          }
           return wrote ? batchedUpdates : null
         } catch (err) {
           // A 409 is somebody else's newer write – an answer the UI states, not a fault to log.

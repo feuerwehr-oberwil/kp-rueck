@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { useState, type ReactNode } from "react"
 
-import type { ApiIncident } from "@/lib/api-client"
+import type { ApiIncident, ApiKeptElsewhere } from "@/lib/api-client"
 
 // Two operators, seconds apart: a status move says which status this board
 // showed, a refusal opens «Gerade geändert» and puts the card back, and
@@ -86,6 +86,9 @@ const ws = vi.hoisted(() => {
 vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
 vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {}, done: () => {} } }))
 
+const reopenKeptToast = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/reopen-kept-toast", () => ({ reopenKeptToast }))
+
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), success: vi.fn() }))
 vi.mock("sonner", () => ({ toast: toastMock }))
 
@@ -118,7 +121,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <OperationsProvider>{
 let serverIncidents: ApiIncident[]
 
 /** PATCHes that hang until the test settles them, oldest first. */
-let patches: Array<{ id: string; body: Record<string, unknown>; resolve: () => void; reject: (e: Error) => void }>
+let patches: Array<{ id: string; body: Record<string, unknown>; resolve: (kept?: ApiKeptElsewhere[]) => void; reject: (e: Error) => void }>
 
 beforeEach(() => {
   resetFieldSaveForTests()
@@ -139,8 +142,9 @@ beforeEach(() => {
   api.getIncidentGroups.mockReset().mockResolvedValue([])
   api.updateIncident.mockReset().mockImplementation(
     (id: string, body: Record<string, unknown>) =>
-      new Promise<void>((resolve, reject) => {
-        patches.push({ id, body, resolve, reject })
+      // The edit's answer: the card, and nothing a reopen left elsewhere.
+      new Promise((resolve, reject) => {
+        patches.push({ id, body, resolve: (kept = []) => resolve({ ...incident(id), kept_elsewhere: kept }), reject })
       }),
   )
   api.reorderIncidents.mockReset().mockResolvedValue(undefined)
@@ -264,5 +268,75 @@ describe("status moves from a stale board", () => {
     act(() => { void result.current.updateOperation("1", { contact: "Frau Meier" }) })
     await waitFor(() => expect(patches).toHaveLength(1))
     expect(patches[0].body).toEqual({ contact: "Frau Meier", text_base: { contact: "" } })
+  })
+})
+
+// Block 17 (mock picks 13.12.): a reopen says what stayed on another Einsatz or Auftrag.
+describe("a reopen out of «Abgeschlossen»", () => {
+  const tlf: ApiKeptElsewhere = {
+    resource_type: "vehicle",
+    resource_id: "v-tlf",
+    name: "TLF",
+    holder_kind: "group",
+    holder_id: "g-keller",
+    holder_label: "Keller Süd",
+  }
+
+  it("names what the answer kept elsewhere, under the card's place", async () => {
+    serverIncidents = [incident("1", { status: "complete", location_address: "Konsumstrasse 22" })]
+    reopenKeptToast.mockReset()
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", { status: "active" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    serverIncidents = [incident("1", { status: "active", location_address: "Konsumstrasse 22" })]
+    await act(async () => patches[0].resolve([tlf]))
+
+    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf], expect.any(Function)))
+  })
+
+  // Sol review r1: a contact typed right after the drag merges into the same PATCH and brings its
+  // own callback – the reopen is decided on the batch, so the toast still comes.
+  it("still names it when a later edit merged into the reopen's PATCH", async () => {
+    serverIncidents = [incident("1", { status: "complete", location_address: "Konsumstrasse 22" })]
+    reopenKeptToast.mockReset()
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", { status: "active" }) })
+    act(() => { void result.current.updateOperation("1", { contact: "Frau Meier" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(patches[0].body).toMatchObject({ status: "active", contact: "Frau Meier" })
+    await act(async () => patches[0].resolve([tlf]))
+
+    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf], expect.any(Function)))
+  })
+
+  // Sol review r2: the answer lands after a switch to another Ereignis – its board has neither the
+  // card nor the Auftrag the toast would open.
+  it("says nothing on the board of an Ereignis switched to meanwhile", async () => {
+    serverIncidents = [incident("1", { status: "complete", location_address: "Konsumstrasse 22" })]
+    reopenKeptToast.mockReset()
+    const rendered = await renderLoaded()
+
+    act(() => { void rendered.result.current.updateOperation("1", { status: "active" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    eventState.selectedEvent = { id: "22222222-2222-2222-2222-222222222222" }
+    rendered.rerender()
+    await act(async () => patches[0].resolve([tlf]))
+
+    await act(async () => {})
+    expect(reopenKeptToast).not.toHaveBeenCalled()
+  })
+
+  it("an ordinary move asks nothing of it", async () => {
+    reopenKeptToast.mockReset()
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", { status: "enroute" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    await act(async () => patches[0].resolve())
+
+    await waitFor(() => expect(result.current.operations[0].status).toBe("enroute"))
+    expect(reopenKeptToast).not.toHaveBeenCalled()
   })
 })

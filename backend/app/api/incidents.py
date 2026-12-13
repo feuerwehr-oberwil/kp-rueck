@@ -467,7 +467,7 @@ async def create_incident(
     return incident_response
 
 
-@router.patch("/{incident_id}", response_model=schemas.IncidentResponse)
+@router.patch("/{incident_id}", response_model=schemas.IncidentUpdateResponse)
 async def update_incident(
     incident_id: uuid.UUID,
     incident_update: schemas.IncidentUpdate,
@@ -475,7 +475,7 @@ async def update_incident(
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
-) -> schemas.IncidentResponse:
+) -> schemas.IncidentUpdateResponse:
     """
     Update incident (editor only).
 
@@ -510,7 +510,7 @@ async def update_incident(
             "update",
         )
 
-    return incident_response
+    return _with_kept_elsewhere(incident_response, incident)
 
 
 @router.post("/reorder", status_code=status.HTTP_204_NO_CONTENT)
@@ -537,6 +537,16 @@ async def reorder_incidents(
             {"event_id": str(reorder.event_id), "ordered_ids": [str(i) for i in reorder.ordered_ids]},
             "reorder",
         )
+
+
+def _with_kept_elsewhere(
+    response: schemas.IncidentResponse, incident: models.Incident
+) -> schemas.IncidentUpdateResponse:
+    """The card for the caller, with what a reopen left elsewhere (`_undo_completion_release`).
+    The broadcast was built from ``response`` before this, so other boards get no list."""
+    return schemas.IncidentUpdateResponse(
+        **response.model_dump(), kept_elsewhere=getattr(incident, "kept_elsewhere", [])
+    )
 
 
 def _status_changed(error: crud.StatusChangedError) -> CodedHTTPException:
@@ -580,7 +590,7 @@ def _text_conflict(error: crud.TextConflictError) -> CodedHTTPException:
     )
 
 
-@router.post("/{incident_id}/status", response_model=schemas.IncidentResponse)
+@router.post("/{incident_id}/status", response_model=schemas.IncidentUpdateResponse)
 async def update_status(
     incident_id: uuid.UUID,
     status_update: schemas.StatusTransitionCreate,
@@ -588,7 +598,7 @@ async def update_status(
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
-) -> schemas.IncidentResponse:
+) -> schemas.IncidentUpdateResponse:
     """
     Update incident status.
 
@@ -625,7 +635,7 @@ async def update_status(
             "update",
         )
 
-    return incident_response
+    return _with_kept_elsewhere(incident_response, incident)
 
 
 @router.get("/{incident_id}/field-report", response_model=schemas.FieldReportState)

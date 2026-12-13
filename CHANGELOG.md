@@ -30,6 +30,11 @@ will keep holding.
 
 ### Added
 
+- **A reopen says what stayed elsewhere.** Reopening a card out of «Abgeschlossen» puts its crew back, except
+  what went to another Einsatz or Auftrag meanwhile. A toast now names that: «Konsumstrasse 22 wieder offen –
+  TLF bleibt bei Auftrag «Keller Süd» – nicht zurückgeholt.» with «Zum Auftrag» / «Zum Einsatz». The status
+  and edit answers carry `kept_elsewhere` for it; the broadcast does not.
+
 - **An archived Ereignis says so on every screen still open on it.** When another desk archives,
   the board shows a strip under the header at once: «Ereignis archiviert · Stand 04:12 – Meier
   Hans hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.» with

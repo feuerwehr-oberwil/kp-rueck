@@ -140,8 +140,9 @@ beforeEach(() => {
   api.getIncidentGroups.mockReset().mockResolvedValue([])
   api.updateIncident.mockReset().mockImplementation(
     (id: string, body: Record<string, unknown>) =>
-      new Promise<void>((resolve, reject) => {
-        patches.push({ id, body, resolve, reject })
+      // The edit's answer: the card, and nothing a reopen left elsewhere.
+      new Promise((resolve, reject) => {
+        patches.push({ id, body, resolve: () => resolve({ ...incident(id), kept_elsewhere: [] }), reject })
       }),
   )
   refreshPersonnel.mockReset().mockResolvedValue([])
