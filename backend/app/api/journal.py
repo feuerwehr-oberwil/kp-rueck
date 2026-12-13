@@ -25,9 +25,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
+from ..crud import events as events_crud
 from ..database import get_db
 from ..models import Event, Incident, JournalEntry, Notification, User
 from ..services.journal import entry_out, event_open_pendenzen, journal_rows
+from ..utils.error_codes import DomainError
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_journal_update, broadcast_notification_update
 
@@ -157,11 +159,26 @@ async def append_journal_line(
     user: CurrentEditor,
 ) -> schemas.JournalEntryOut:
     """A manual line — something that happened and belongs to no card, or one that the
-    operator wants on record next to a card (`incident_id`). Idempotent on `client_id`."""
+    operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+    A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
+    `event_archived_no_new`; a plain line stays allowed."""
     text = payload.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Leerer Eintrag")
     await _event_or_404(db, event_id)
+    if payload.due_at is not None:
+        if payload.incident_id is not None:
+            # The insert's key-share of the card before the numbering lock (`crud/locking.py`): an
+            # Abholung or reopen holds the card while it waits for that lock.
+            await db.execute(
+                select(Incident.id).where(Incident.id == payload.incident_id).with_for_update(read=True, key_share=True)
+            )
+        try:
+            await events_crud.ensure_event_open(db, event_id)
+        except DomainError:
+            # A retry of a Pendenz written before the archive (seen now, under the lock) gets its row.
+            if await _by_client_id(db, event_id, payload.client_id) is None:
+                raise
     if payload.incident_id is not None:
         incident = await db.get(Incident, payload.incident_id)
         if incident is None or incident.event_id != event_id:
