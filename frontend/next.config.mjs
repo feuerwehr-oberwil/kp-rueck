@@ -54,6 +54,12 @@ const nextConfig = {
   // comma-separated: DEV_ALLOWED_ORIGINS=pc.example.ts.net,192.168.1.20. Dev only.
   allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? '').split(',').map((host) => host.trim()).filter(Boolean),
 
+  // No 308 that strips a trailing slash (Fable hunt 11.12.2026, kp-rueck-8). The backend's
+  // collection routes want theirs (docs/BACKEND.md), so `/backend-api/api/personnel/` went
+  // browser → 308 → proxy → 307 from FastAPI → proxy again: 29 extra round trips on one board
+  // open. The proxy now forwards the path as the client wrote it.
+  skipTrailingSlashRedirect: true,
+
   // Performance optimizations
   compiler: {
     // Remove console.log in production (except error, warn, and log for debugging)
