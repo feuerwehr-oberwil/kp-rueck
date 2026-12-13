@@ -16,11 +16,11 @@ import httpx
 import pytest
 from fastapi import Request
 from httpx import AsyncClient, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, settings
-from app.models import Event, EventLead, Incident, JournalEntry, User
+from app.models import AuditLog, Event, EventLead, Incident, JournalEntry, User
 from app.schemas.alarms import RESERVED_ALARM_SOURCES, AlarmIn
 from app.services import kp_front_handoff
 
@@ -457,6 +457,38 @@ async def test_a_merge_carries_the_mark_and_trennen_takes_it_back(
     assert (await editor_client.get(_url(survivor))).json()["sent"] is None
     assert await send_survivor() is True
     assert len(front.requests) == 3
+
+
+@pytest.mark.asyncio
+async def test_trennen_leaves_a_cards_own_mark_without_its_audit_row(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """The audit row may be swept (retention) or stay on the other system (standby sync)."""
+    survivor = Incident(
+        title="Rauch im Treppenhaus",
+        type="brandbekaempfung",
+        priority="high",
+        location_address="Hauptstrasse 123, Basel",
+        status="incoming",
+        event_id=test_incident.event_id,
+    )
+    db_session.add(survivor)
+    await db_session.commit()
+    for card in (survivor, test_incident):
+        assert (await _send(editor_client, card)).status_code == 200
+    merge = await editor_client.post(f"/api/incidents/{test_incident.id}/merge", json={"target_id": str(survivor.id)})
+    assert merge.status_code == 200, merge.text
+    await db_session.execute(delete(AuditLog).where(AuditLog.resource_id == survivor.id))
+    await db_session.commit()
+    await db_session.refresh(survivor)
+    marked = (survivor.kp_front_handoff_at, survivor.kp_front_handoff_fingerprint)
+
+    unmerge = await editor_client.post(f"/api/incidents/{test_incident.id}/unmerge")
+    assert unmerge.status_code == 200, unmerge.text
+
+    await db_session.refresh(survivor)
+    assert (survivor.kp_front_handoff_at, survivor.kp_front_handoff_fingerprint) == marked
+    assert marked[1] is not None
 
 
 @pytest.mark.parametrize(

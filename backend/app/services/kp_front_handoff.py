@@ -46,7 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import settings
 from ..crud.locking import lock_incident
 from ..environment import blocked_reason
-from ..models import AuditLog, DiveraEmergency, Event, Incident, User
+from ..models import AuditLog, DiveraEmergency, Event, Incident, JournalEntry, User
 from ..utils.error_codes import DomainError, ErrorCode
 from .audit import log_action
 from .event_lead import system_leads
@@ -348,11 +348,15 @@ async def _marked_kp_front_incident(db: AsyncSession, incident_id: uuid.UUID) ->
 async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uuid.UUID) -> None:
     """«Trennen» of `leaving_id` from `target`: the mark a merge carried in goes with it.
 
-    A card handed over itself keeps its mark. Any other card's mark came from the cards merged
-    into it (``duplicates.merge_report``): it takes the earliest one still merged in, or none.
+    A card handed over itself keeps its mark – its Verlauf line says so (the journal is kept and
+    goes with a standby sync; the audit row may be swept or stay on the other system). Any other
+    card's mark came from the cards merged into it (``duplicates.merge_report``): it takes the
+    earliest one still merged in, or none.
     """
     own = await db.scalar(
-        select(AuditLog.id).where(AuditLog.resource_id == target.id, AuditLog.action_type == AUDIT_ACTION).limit(1)
+        select(JournalEntry.id)
+        .where(JournalEntry.incident_id == target.id, JournalEntry.data["action"].astext == AUDIT_ACTION)
+        .limit(1)
     )
     if own is not None:
         return
