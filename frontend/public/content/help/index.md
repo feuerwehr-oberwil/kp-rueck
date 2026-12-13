@@ -884,8 +884,8 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 | `↓` | Aus der Suche in die Liste |
 | `↑` `↓` `←` `→` | Zur nächsten Kachel (`↑` auf der ersten: zurück in die Suche) |
 | `Leertaste` | Kachel an- oder abwählen (in der Suche: ein Leerzeichen) |
-| `Enter` | Auswahl abschliessen – «Übernehmen» bzw. «Fertig», auch aus der Suche |
-| `1-9` | Im Zuweisen-Dialog: die n-te Kachel an- oder abwählen |
+| `Enter` | Auswahl abschliessen – die Hauptschaltfläche unten rechts («Übernehmen», «Fertig», «Schliessen», «Ohne Fahrer» …), auch aus der Suche |
+| `1-9` | Im Zuweisen-Dialog: die n-te Kachel der Liste an- oder abwählen, wie ein Klick («Zu Fuss», Modulköpfe und gesperrte Kacheln zählen mit) – ein Fahrzeug gilt sofort (ist es anderswo eingeteilt, fragt der Dialog zuerst), Mannschaft und Material erst mit «Fertig» |
 
 ### Kartenansicht (Lagekarte)
 | Shortcut | Aktion |
@@ -942,7 +942,7 @@ Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boar
 | Ins Feld | Wirkung |
 |----------|---------|
 | **Lage verschärft sich** | Lagemeldung vom Feld; die Priorität geht auf Hoch |
-| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt aus – das KP muss Ersatz disponieren |
+| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt in der Übung aus – das KP muss Ersatz disponieren. Die Einsatzbereitschaft des echten Fahrzeugs bleibt, wie sie ist |
 | **Verstärkung anfordern** | Der Trupp fordert Leute oder Material an; was kommt, entscheidet das KP |
 | **Gestrandet** | Der Trupp steht ohne Fahrzeug da und braucht eine Abholung |
 | **Meldung vom Feld** | Eine kurze Meldung des Trupps ans KP |

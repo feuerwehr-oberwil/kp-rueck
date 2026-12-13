@@ -27,6 +27,7 @@ function payload(dangers: typeof NO_DANGERS | null): ApiViewerData {
       {
         id: 'inc-1',
         event_id: 'evt-1',
+        number: 14,
         title: 'Keller',
         type: 'wasserwehr',
         priority: 'medium',
@@ -53,6 +54,12 @@ function payload(dangers: typeof NO_DANGERS | null): ApiViewerData {
     },
   }
 }
+
+describe('buildSituationData — the Einsatz number on a shared board', () => {
+  it('carries the number, so the share-link search finds «#14» (kp-rueck-15)', () => {
+    expect(buildSituationData(payload(null)).operations[0].number).toBe(14)
+  })
+})
 
 describe('buildSituationData — the Reko result on a shared board', () => {
   it('carries Brandgefahr, the flag a copied derivation lost twice', () => {

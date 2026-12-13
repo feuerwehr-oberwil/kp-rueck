@@ -508,6 +508,7 @@ attendees_present  # unused variable (app/schemas/feld.py:972; EventRestliste(**
 polling  # unused variable (app/schemas/divera.py:342)
 last_poll  # unused variable (app/schemas/divera.py:344)
 poll_count  # unused variable (app/schemas/divera.py:345)
+consecutive_failures  # unused variable (app/schemas/divera.py:348)
 unmatched_total  # unused variable (app/schemas/integrations.py:93)
 pending_deactivations  # unused variable (app/schemas/integrations.py:100)
 last_attempt  # unused variable (app/schemas/integrations.py:104)

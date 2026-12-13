@@ -46,6 +46,14 @@ async def get_events(
     return list(result.scalars().all())
 
 
+async def count_events(db: AsyncSession, include_archived: bool = False) -> int:
+    """How many events `get_events` would list without paging."""
+    query = select(func.count()).select_from(Event)
+    if not include_archived:
+        query = query.where(Event.archived_at.is_(None))
+    return await db.scalar(query) or 0
+
+
 async def get_event_by_id(db: AsyncSession, event_id: uuid.UUID) -> Event | None:
     """Get a single event by ID."""
     query = select(Event).where(Event.id == event_id)

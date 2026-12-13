@@ -38,16 +38,48 @@ _AlarmCallback = Callable[[schemas.DiveraWebhookPayload], Awaitable[bool]]
 _ResponsesSink = Callable[[dict[int, dict[str, Any]]], Awaitable[None]]
 
 
+#: How long one request to Divera may take.
+HTTP_TIMEOUT_SECONDS = 30.0
+
+
+class DiveraRefusedError(Exception):
+    """Divera answered 200 with ``success: false``: a refused or blocked access key. No alarm
+    came through, so the poll counts as failed – not as an empty, healthy one (Astra hunt
+    2026-12-12, kp-rueck-5)."""
+
+
+def _failure_detail(exc: BaseException) -> str:
+    """What the log says about a failed poll: the HTTP status, or the error type and host.
+    Never the exception text – an `HTTPStatusError` renders the URL with the access key in its
+    query – and never Divera's refusal message, which may echo the key (Sol review)."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    if isinstance(exc, httpx.RequestError):
+        return f"{type(exc).__name__} ({httpx.URL(settings.divera_api_url).host})"
+    return type(exc).__name__
+
+
 class DiveraPoller:
-    """Polls Divera API for alarms when users are connected."""
+    """Polls Divera API for alarms when users are connected.
+
+    `stats` feeds the Verbindung indicator (`GET /api/divera/polling/status`): the last
+    successful poll, whether the loop runs, and the failed polls since the last success. A
+    failing poll is logged once, and once more when it recovers.
+    """
 
     def __init__(self) -> None:
         self._polling_task: asyncio.Task[None] | None = None
         self._should_poll = False
         self._http_client: httpx.AsyncClient | None = None
         self._last_poll_time: datetime | None = None
+        # When `start_polling` ran: the clock for «gestört» before the first success.
+        self._started_at: datetime | None = None
         self._poll_count = 0
         self._error_count = 0
+        # Failed polls since the last successful one; 0 while healthy.
+        # True once `start_polling` ran: a loop stopped before its first result is not «noch kein Abruf».
+        self._started = False
+        self._consecutive_failures = 0
         # Set by `start_divera_polling`; None = Rückmeldungen are not stored (tests, scripts).
         self.responses_sink: _ResponsesSink | None = None
 
@@ -70,7 +102,20 @@ class DiveraPoller:
             "last_poll": self._last_poll_time.isoformat() if self._last_poll_time else None,
             "poll_count": self._poll_count,
             "error_count": self._error_count,
+            "consecutive_failures": self._consecutive_failures,
+            "started": self._started,
+            "stale": self._stale(),
         }
+
+    def _stale(self) -> bool:
+        """No success for the regular gap plus two missed polls – one pause plus one request
+        each, and each request may run into the timeout. On the server clock: a board whose
+        clock is off by minutes would otherwise judge a fresh poll «gestört» (Sol review)."""
+        since = self._last_poll_time or self._started_at
+        if since is None or not self.is_polling:
+            return False
+        deadline = 3 * (settings.divera_poll_interval_seconds + HTTP_TIMEOUT_SECONDS)
+        return (datetime.now(UTC) - since).total_seconds() > deadline
 
     async def start_polling(self, on_alarm_callback: _AlarmCallback) -> None:
         """
@@ -90,7 +135,9 @@ class DiveraPoller:
             return
 
         self._should_poll = True
-        self._http_client = httpx.AsyncClient(timeout=30.0)
+        self._started = True
+        self._started_at = datetime.now(UTC)
+        self._http_client = httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS)
         self._polling_task = asyncio.create_task(self._poll_loop(on_alarm_callback))
         logger.info(f"Started Divera polling (interval: {settings.divera_poll_interval_seconds}s)")
 
@@ -118,23 +165,30 @@ class DiveraPoller:
         while self._should_poll:
             try:
                 await self._fetch_and_process_alarms(on_alarm_callback)
-                self._last_poll_time = datetime.now(UTC)
-                self._poll_count += 1
+                self._succeeded()
             except asyncio.CancelledError:
                 break
-            except httpx.HTTPError:
-                # Already logged by the fetch with its status or error type. NOT `{e}` here:
-                # an `HTTPStatusError` renders as "… for url '…?accesskey=<the key>'".
-                self._error_count += 1
             except Exception as e:
-                self._error_count += 1
-                logger.error("Error polling Divera: %s", e)
+                self._failed(e)
 
             # Wait for next poll interval
             try:
                 await asyncio.sleep(settings.divera_poll_interval_seconds)
             except asyncio.CancelledError:
                 break
+
+    def _succeeded(self) -> None:
+        self._last_poll_time = datetime.now(UTC)
+        self._poll_count += 1
+        if self._consecutive_failures:
+            logger.info("Divera poll recovered after %d failed poll(s)", self._consecutive_failures)
+        self._consecutive_failures = 0
+
+    def _failed(self, exc: BaseException) -> None:
+        if not self._consecutive_failures:
+            logger.error("Divera poll failing: %s (logged once until it recovers)", _failure_detail(exc))
+        self._error_count += 1
+        self._consecutive_failures += 1
 
     async def _fetch_and_process_alarms(self, on_alarm_callback: _AlarmCallback) -> None:
         """Fetch alarms from Divera API and process new ones."""
@@ -144,17 +198,12 @@ class DiveraPoller:
         url = f"{settings.divera_api_url}/alarms"
         params = {"accesskey": settings.divera_access_key}
 
-        try:
-            response = await self._http_client.get(url, params=params)
-            response.raise_for_status()
-            data = response.json()
-        except httpx.HTTPStatusError as e:
-            logger.error(f"Divera API error: {e.response.status_code}")
-            raise
-        except httpx.RequestError as e:
-            # Host and error type only — the URL carries the access key in its query.
-            logger.error("Divera API request failed: %s (%s)", type(e).__name__, httpx.URL(url).host)
-            raise
+        # A failure is logged by the loop once, when polls start failing – not on every poll.
+        response = await self._http_client.get(url, params=params)
+        response.raise_for_status()
+        data = response.json()
+        if not data.get("success"):
+            raise DiveraRefusedError
 
         # Parse and process alarms
         alarms = self._parse_alarms_response(data)

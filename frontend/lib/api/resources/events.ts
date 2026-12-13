@@ -18,15 +18,19 @@ import type {
   ApiEventRestliste,
 } from '../types'
 
+/** The most Ereignisse one list request asks for: the server's maximum, the same in every
+ *  release since the list had `limit`, so a new frontend never gets a 422 from an old backend. */
+const EVENTS_LIMIT = 500
+
 export class EventsApi {
-  // Event endpoints
+  /** The `EVENTS_LIMIT` most recently active Ereignisse, in one request (the server's default
+   *  page is 100). `total` counts all of them: the list says when it shows fewer. */
   async getEvents(includeArchived: boolean = false): Promise<ApiEventListResponse> {
-    const params = new URLSearchParams()
+    const params = new URLSearchParams({ limit: String(EVENTS_LIMIT) })
     if (includeArchived) {
       params.append('include_archived', 'true')
     }
-    const endpoint = `/api/events/${params.toString() ? `?${params.toString()}` : ''}`
-    return httpRequest<ApiEventListResponse>(endpoint)
+    return httpRequest<ApiEventListResponse>(`/api/events/?${params.toString()}`)
   }
 
   async getEvent(eventId: string, options?: { skipToast?: boolean }): Promise<ApiEvent> {

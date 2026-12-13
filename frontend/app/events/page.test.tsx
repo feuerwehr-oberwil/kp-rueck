@@ -22,6 +22,8 @@ const archiveEvent = vi.hoisted(() => vi.fn())
 const deleteEvent = vi.hoisted(() => vi.fn())
 const createEvent = vi.hoisted(() => vi.fn())
 const role = vi.hoisted(() => ({ isAdmin: true }))
+/** What the server says it has; null = exactly the listed ones. */
+const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
 const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   event_id: 'evt-active',
   missing_rapport: [],
@@ -34,9 +36,10 @@ const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   revision: 'r-0',
 }))
 
+const nav = vi.hoisted(() => ({ query: '', push: vi.fn(), select: vi.fn() }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: nav.push, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.query),
   // the page mounts useGlobalNavigation, which reads the path to know which
   // g-prefix key means «already here»
   usePathname: () => '/events',
@@ -45,8 +48,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
     events: EVENTS,
+    eventsTotal: serverTotal.current ?? EVENTS.length,
     selectedEvent: null,
-    setSelectedEvent: vi.fn(),
+    setSelectedEvent: nav.select,
     createEvent,
     archiveEvent,
     unarchiveEvent: vi.fn(),
@@ -155,6 +159,24 @@ async function openDialog(name: 'Archivieren' | 'Löschen') {
 beforeEach(() => {
   role.isAdmin = true
   phone.current = false
+  serverTotal.current = null
+})
+
+describe('Ereignisse — a capped list says so', () => {
+  afterEach(() => cleanup())
+
+  it('names how many it shows of how many there are, and says nothing when it shows all', async () => {
+    serverTotal.current = 640
+    renderWithIntl(<EventsPage />)
+    expect(await screen.findByTestId('events-capped')).toHaveTextContent(
+      'Liste und Suche umfassen die 2 zuletzt aktiven von 640 Ereignissen.',
+    )
+    cleanup()
+    serverTotal.current = null
+    renderWithIntl(<EventsPage />)
+    await screen.findAllByTestId('event-card')
+    expect(screen.queryByTestId('events-capped')).toBeNull()
+  })
 })
 
 describe('Ereignisse — auf dem Telefon nur wechseln', () => {
@@ -162,9 +184,12 @@ describe('Ereignisse — auf dem Telefon nur wechseln', () => {
 
   it('offers no «Neues Ereignis», no Archivieren, Wiederherstellen or Löschen – the exports stay', async () => {
     phone.current = true
+    vi.mocked(apiClient.getEventRestliste).mockClear()
     const user = userEvent.setup()
     renderWithIntl(<EventsPage />)
     expect(screen.queryByRole('button', { name: 'Neues Ereignis' })).toBeNull()
+    // The Restliste chips are desk-only, and each row's chips are a request of their own.
+    expect(apiClient.getEventRestliste).not.toHaveBeenCalled()
 
     const active = screen.getAllByTestId('event-card').find((c) => within(c).queryByText('Sturm Ost')) as HTMLElement
     expect(within(active).getByRole('button', { name: 'Auswählen' })).toBeInTheDocument()
@@ -286,6 +311,26 @@ describe('Ereignisse — Fehlschläge sind sichtbar', () => {
     // Offen bleiben heisst: der eingetippte Name ist nicht weg.
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(within(dialog).getByRole('textbox')).toHaveValue('Sturm West')
+  })
+
+  it('«Neue Übung starten» from /training: the dialog has «Übung» set, and the new Übung opens /training', async () => {
+    nav.query = 'action=create-training'
+    createEvent.mockResolvedValue(event({ id: 'evt-new', name: 'Übung Dez', training_flag: true }))
+    const user = userEvent.setup()
+    try {
+      renderWithIntl(<EventsPage />)
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByRole('button', { name: 'Übung' })).toHaveAttribute('aria-pressed', 'true')
+      await user.type(within(dialog).getByRole('textbox'), 'Übung Dez')
+      await user.click(within(dialog).getByRole('button', { name: 'Erstellen' }))
+      await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/training'))
+      expect(createEvent).toHaveBeenCalledWith('Übung Dez', true, false)
+      // Selected before /training opens: else it asks «Welche Übung?» for the old Ereignis.
+      expect(nav.select).toHaveBeenCalledWith(expect.objectContaining({ id: 'evt-new' }))
+      expect(nav.select.mock.invocationCallOrder[0]).toBeLessThan(nav.push.mock.invocationCallOrder.at(-1)!)
+    } finally {
+      nav.query = ''
+    }
   })
 
   it('zeigt «Löschen fehlgeschlagen» und lässt den Dialog offen', async () => {

@@ -13,6 +13,8 @@ interface EventContextType {
   selectedEvent: Event | null
   setSelectedEvent: (event: Event | null) => void
   events: Event[]
+  /** How many Ereignisse the server has: more than `events.length` when the list is capped. */
+  eventsTotal: number
   isLoading: boolean
   isEventLoaded: boolean // Track if localStorage event has been loaded
   error: string | null
@@ -45,6 +47,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading: authLoading } = useAuth()
   const [selectedEvent, setSelectedEventState] = useState<Event | null>(null)
   const [events, setEvents] = useState<Event[]>([])
+  const [eventsTotal, setEventsTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [isEventLoaded, setIsEventLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -119,6 +122,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     try {
       const response = await apiClient.getEvents(true) // Include archived
       setEvents(response.events.map(apiEventToEvent))
+      setEventsTotal(response.total)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events')
     } finally {
@@ -170,6 +174,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         selectedEvent,
         setSelectedEvent,
         events,
+        eventsTotal,
         isLoading,
         isEventLoaded,
         error,
