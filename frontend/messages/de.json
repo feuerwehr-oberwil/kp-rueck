@@ -1588,6 +1588,7 @@
       "duplicateDescription": "Eine Person mit diesem Namen ist bereits vorhanden.",
       "addErrorTitle": "Hinzufügen fehlgeschlagen",
       "addErrorDescription": "Die Person wurde nicht hinzugefügt.",
+      "addedNotCheckedIn": "{name} hinzugefügt, aber nicht eingecheckt",
       "addNewPerson": "Neue Person hinzufügen",
       "namePlaceholder": "Name eingeben …",
       "adding": "Wird hinzugefügt …",
