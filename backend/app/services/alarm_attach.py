@@ -20,6 +20,7 @@ import contextlib
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Request
 from sqlalchemy import select
@@ -34,10 +35,16 @@ from ..websocket_manager import broadcast_divera_responses_update, broadcast_inc
 from . import duplicates, incident_display
 from .board_cards import board_response, broadcast_repointed
 from .divera_intake import incident_create_from_emergency
+from .kp_front_handoff import alarm_sent_at
 from .settings import ALARM_DESCRIPTION_FILTER_PREFIXES, ALARM_DESCRIPTION_LABEL_PREFIXES, read
 from .training_end import stop_all_drives_after_commit
 
 logger = logging.getLogger(__name__)
+
+# An alarm that went out longer ago than this is not auto-attached: Divera keeps an alarm open
+# for days, and the poll would drop last week's onto tonight's Ereignis (sign-off q31, 13.12.).
+# It stays in the Alarmeingang for a manual attach. Measured from the sender's alarm time.
+AUTO_ATTACH_MAX_AGE = timedelta(hours=24)
 
 
 @dataclass(frozen=True)
@@ -147,7 +154,8 @@ async def try_auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -
 
     Only real emergencies attach to real events: simulated training alarms are
     skipped entirely (trainees attach them by hand — that's the exercise), and
-    training events never receive auto-attached incidents. Returns the created
+    training events never receive auto-attached incidents. Nor does an alarm older
+    than ``AUTO_ATTACH_MAX_AGE``. Returns the created
     incident, or None when no event wants auto-attach.
 
     Never raises: a failed auto-attach must not fail the webhook ACK back to
@@ -178,6 +186,9 @@ async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> m
     if await divera_crud.lock_divera_emergency(db, emergency.id) is None:
         return None
     if emergency.is_training or emergency.attached_to_event_id is not None:
+        return None
+    sent_at = alarm_sent_at(emergency)
+    if sent_at is not None and datetime.now(UTC) - sent_at > AUTO_ATTACH_MAX_AGE:
         return None
 
     event_id = await db.scalar(

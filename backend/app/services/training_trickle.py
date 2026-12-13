@@ -15,6 +15,7 @@ from uuid import UUID
 from app.crud import personnel_checkin as checkin_crud
 from app.database import async_session_maker
 from app.services.training_regie import sleep_unpaused
+from app.utils.error_codes import DomainError, ErrorCode
 from app.websocket_manager import broadcast_personnel_update
 
 logger = logging.getLogger(__name__)
@@ -61,5 +62,12 @@ async def _trickle(event_id: UUID, people: list[tuple[UUID, str]], window_second
                 await broadcast_personnel_update(
                     {"id": str(person_id), "name": name, "checked_in": True, "event_id": str(event_id)}, "checkin"
                 )
+        except DomainError as e:
+            if e.code != ErrorCode.EVENT_ARCHIVED_NO_NEW:
+                logger.error("Trickle check-in failed for %s: %s", name, e)
+                continue
+            # The Übung was archived: nobody else arrives either.
+            _pending[event_id] = 0
+            return
         except Exception as e:
             logger.error("Trickle check-in failed for %s: %s", name, e)

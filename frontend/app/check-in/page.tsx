@@ -140,7 +140,7 @@ function CheckInKiosk({ token }: { token: string | null }) {
     } catch (error) {
       console.error('Check-in toggle failed:', error)
       toast.error(t('statusError'), {
-        description: t('statusErrorDescription')
+        description: ApiError.archivedReason(error) ?? t('statusErrorDescription')
       })
       // Reload to get correct state (background refresh)
       void loadPersonnel()

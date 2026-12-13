@@ -172,6 +172,13 @@ export function PersonPopoverBody({
           await apiClient.checkInPersonnelForEvent(person.id, eventId, { resume })
           void refreshOperations()
         } catch (error) {
+          const archived = ApiError.archivedReason(error)
+          if (archived) {
+            // Not «somebody changed it»: the Ereignis was archived meanwhile.
+            toast.error(tAttendance("writeFailed"), { description: archived })
+            void refreshOperations()
+            return
+          }
           if (ApiError.isConflictError(error)) {
             toast.error(tp("undoGone", { name }))
             void refreshOperations()

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import CurrentEditor
 from ..config import settings
+from ..crud import events as events_crud
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
 from ..crud.locking import lock_incidents_with_groups
@@ -131,8 +132,9 @@ async def simulate_checkin(
     # Select random subset
     to_checkin = random.sample(unchecked, min(count, len(unchecked)))
 
-    # Trickle mode: schedule the arrivals and return immediately.
+    # Trickle mode: schedule the arrivals and return immediately – not on an archived Übung.
     if over_minutes > 0 and to_checkin:
+        await events_crud.ensure_event_open(db, event_id)
         if training_trickle.running(event_id):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
