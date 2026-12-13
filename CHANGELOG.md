@@ -219,6 +219,12 @@ will keep holding.
 
 ### Fixed
 
+- **Text fields: what the server holds, and no silent loss on reload.** After «Inzwischen
+  geändert», the board shows the other writer's text at once, so «Diese Fassung übernehmen» shows
+  it even when the board could not reload (it used to show the refused text). Closing or reloading
+  the window now also asks while a text is still being saved or waits behind such a save, and
+  when the texts not yet sent are too long to go out as the page closes – such a text used to be
+  lost without a question.
 - **«Jetzt verschieben» moves in one step.** A resource held by one Einsatz moves through the
   transfer: either it lands on the target or it stays where it was, with the reason
   («… nicht verschoben»). It used to be released first and said «verschoben» before the assign
