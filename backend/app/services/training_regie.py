@@ -546,6 +546,9 @@ async def autopilot_tick(db: AsyncSession) -> int:
     )
     ran = 0
     for step in due:
+        user = await db.get(User, run.autopilot_by)  # again: a skipped step's rollback expired it
+        if user is None:
+            break
         try:
             await _step_and_record(db, run.event_id, step.incident_id, step.key, user=user, by="autopilot")
             await db.commit()  # the task owns this session; the boards refetch on the broadcast

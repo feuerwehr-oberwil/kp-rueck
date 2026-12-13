@@ -204,9 +204,8 @@ async def _auftrag_stop_played_from_feld(db: AsyncSession, event: Event) -> Inci
     person = Personnel(id=uuid4(), name="Muster Hans", role="Gruppenführer", status="available")
     db.add_all([auftrag, person])
     await db.flush()
-    stop = await _reko_incident(db, event, "Kellerweg")
+    stop = await _reko_incident(db, event, "Kellerweg", minutes_ago=30)
     stop.status, stop.group_id = "active", auftrag.id
-    stop.status_changed_at = datetime.now(UTC) - timedelta(minutes=30)
     db.add(IncidentGroupAssignment(incident_group_id=auftrag.id, resource_type="personnel", resource_id=person.id))
     db.add(FeldDeviceClaim(event_id=event.id, personnel_id=person.id))
     await db.commit()
@@ -232,9 +231,9 @@ async def test_the_autopilot_checks_mitspieler_again_but_jetzt_still_runs(
 ):
     """The tick read the state before the crew's phone joined: the step itself refuses, and the
     next due step still runs."""
-    stop = await _auftrag_stop_played_from_feld(db_session, training_event)
+    stop = await _auftrag_stop_played_from_feld(db_session, training_event)  # due first
     other = await _reko_incident(db_session, training_event, "Rebgasse")
-    base = f"/api/training/events/{training_event.id}/regie"
+    base, stop_id = f"/api/training/events/{training_event.id}/regie", stop.id
     await editor_client.put(base, json={"autopilot": True})
     real = training_regie._mitspieler_ids
     reads = 0
@@ -251,7 +250,7 @@ async def test_the_autopilot_checks_mitspieler_again_but_jetzt_still_runs(
     state = (await editor_client.get(base)).json()
     assert _incident(state, stop)["steps"][0]["key"] == "field_complete"
     assert _incident(state, other)["steps"][0]["key"] == "reko_report"
-    assert (await editor_client.post(f"{base}/step/{stop.id}", json={"key": "field_complete"})).status_code == 200
+    assert (await editor_client.post(f"{base}/step/{stop_id}", json={"key": "field_complete"})).status_code == 200
 
 
 async def test_neuer_schadenplatz_comes_from_the_auftrag_crew(
