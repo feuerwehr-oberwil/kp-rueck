@@ -208,7 +208,7 @@ async def export_event_report(
     current_user: CurrentEditor,  # Only editors can export
 ) -> StreamingResponse:
     """
-    Generate a presentable PDF after-action report (Einsatzrapport) for an event.
+    Generate a presentable PDF after-action report (Einsatztagebuch) for an event.
 
     Unlike the Excel audit export (built for billing), this is a formatted debrief
     /handover document: cover block, summary counts, an incident overview table and
@@ -268,7 +268,7 @@ async def export_event_report(
         db.add(audit_entry)
 
         date_str = _file_stamp("%Y-%m-%d")
-        filename = f"einsatzbericht-{slugify_event_name(event.name)}-{date_str}.pdf"
+        filename = f"einsatztagebuch-{slugify_event_name(event.name)}-{date_str}.pdf"
 
         return StreamingResponse(
             BytesIO(pdf_bytes),
