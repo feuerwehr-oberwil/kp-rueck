@@ -190,6 +190,7 @@ def _facts(incident: Incident, broken_down: Set[UUID]) -> IncidentFacts:
         status=incident.status,
         status_changed_at=incident.status_changed_at,
         reko_arrived_at=incident.reko_arrived_at,
+        field_arrived_at=incident.field_arrived_at,
         field_complete_reported_at=incident.field_complete_reported_at,
         has_rapport=incident.has_schadenplatz_rapport,
         has_coordinates=incident.location_lat is not None and incident.location_lng is not None,

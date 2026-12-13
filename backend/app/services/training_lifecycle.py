@@ -11,8 +11,8 @@ Reko, disponieren, closing the incident) stay with the operator on the board:
     Reko vor Ort → Reko-Meldung → Fahrt zu Einsatz → Einsatz beendet + Rückfahrt
     → Rapport (once the operator closed the incident, until it is filed)
 
-Incidents whose ball is in the operator's court (Eingegangen, Reko abgeschlossen) have no
-step. Each step has a dwell time (demo-scaled, so a 30–45 min Übung flows), ±20 % jitter
+Incidents whose ball is in the operator's court (Eingegangen, Reko abgeschlossen, Unterwegs
+after «Angekommen» without GPS) have no step. Each step has a dwell time (demo-scaled, so a 30–45 min Übung flows), ±20 % jitter
 seeded per incident and step, divided by the tempo factor, and counted in un-paused time.
 """
 
@@ -54,6 +54,8 @@ class IncidentFacts:
     status: str
     status_changed_at: datetime | None
     reko_arrived_at: datetime | None
+    #: «Angekommen» on the Schadenplatz-Rapport (the field, the GPS automation or the KP).
+    field_arrived_at: datetime | None
     field_complete_reported_at: datetime | None
     has_rapport: bool
     has_coordinates: bool
@@ -84,6 +86,9 @@ def plan_steps(facts: IncidentFacts, *, gps: bool) -> list[PlannedStep]:
         case "enroute":
             if gps and facts.has_coordinates and has_vehicles:
                 return [PlannedStep("drive_to_incident", DWELL["drive_start"])]
+            if facts.field_arrived_at is not None:
+                # Arrived without GPS: moving the card to Im Einsatz is the operator's move.
+                return []
             if facts.vehicle_down and not has_vehicles:
                 # Its only vehicles broke down: the KP dispatches a replacement first, and
                 # nothing may «arrive» before it (the breakdown is the exercise).

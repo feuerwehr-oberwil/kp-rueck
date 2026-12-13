@@ -16,7 +16,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import feld as feld_crud
-from app.crud import incidents as incidents_crud
 from app.crud import reko as reko_crud
 from app.database import after_rollback
 from app.models import Incident, IncidentAssignment, RekoReport, User, Vehicle
@@ -102,14 +101,17 @@ async def file_reko_report(db: AsyncSession, incident: Incident) -> RekoReport:
 
 
 async def report_vehicle_on_scene(db: AsyncSession, incident: Incident, *, user: User, request: Request | None) -> None:
-    """«Fahrzeug vor Ort» without GPS: the crew files «Angekommen», the card moves to Im Einsatz.
+    """«Fahrzeug vor Ort» without GPS: the crew files «Angekommen», and nothing more.
 
-    The arrival keeps an earlier stamp (`only_if_unset`), as the field tap does.
+    Moving the card to Im Einsatz is the operator's move, as after the GPS arrival prompt
+    (owner pick 13.12.2026). The arrival keeps an earlier stamp (`only_if_unset`), as the
+    field tap does.
     """
     _require_status(incident, "enroute")
     actor = await simulated_filer(db, incident, user, random.Random())
-    await feld_crud.record_arrival(db, incident, actor=actor, at=datetime.now(UTC), only_if_unset=True, request=request)
-    await incidents_crud.update_incident_status(db, incident.id, "active", user, request)
+    await feld_crud.record_arrival(
+        db, incident, actor=actor, at=datetime.now(UTC), only_if_unset=True, move_card=False, request=request
+    )
     await db.refresh(incident)
 
 

@@ -27,6 +27,7 @@ _BASE = IncidentFacts(
     status="incoming",
     status_changed_at=T0,
     reko_arrived_at=None,
+    field_arrived_at=None,
     field_complete_reported_at=None,
     has_rapport=False,
     has_coordinates=True,
@@ -53,6 +54,8 @@ def _keys(facts: IncidentFacts, gps: bool = True) -> list[str]:
         (_facts("enroute"), False, ["vehicle_on_scene"]),
         (_facts("enroute", has_coordinates=False), True, ["vehicle_on_scene"]),
         (_facts("enroute", vehicle_ids=()), True, ["vehicle_on_scene"]),
+        # «Angekommen» filed without GPS: the operator moves the card.
+        (_facts("enroute", field_arrived_at=T0), False, []),
         # Its only vehicles broke down in the Übung: the KP replaces them first.
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), True, []),
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), False, []),

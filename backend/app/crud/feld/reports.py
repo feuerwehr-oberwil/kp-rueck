@@ -271,6 +271,7 @@ async def record_arrival(
     actor: FieldActor,
     at: datetime | None,
     only_if_unset: bool = False,
+    move_card: bool = True,
     request: Request | None = None,
 ) -> bool:
     """ "Angekommen" — set or clear the arrival on the Schadenplatz-Rapport row.
@@ -282,7 +283,9 @@ async def record_arrival(
 
     A genuine field tap also **moves the card to EINSATZ** (sweep 27 §P3.3, see
     ``_auto_move``) — the nudge that used to ask is answered before it is asked.
-    KP and automation writers move nothing here.
+    KP and automation writers move nothing here, and neither does the Übung's
+    simulated arrival (``move_card=False``): there the operator moves the card,
+    as after the GPS arrival prompt.
 
     Returns whether anything changed — the caller only notifies when it did.
 
@@ -329,7 +332,7 @@ async def record_arrival(
     await db.refresh(report)
 
     moved = False
-    if at is not None and actor.is_field:
+    if at is not None and actor.is_field and move_card:
         moved = await _auto_move(db, incident, target="active", actor=actor, request=request)
 
     if at is not None and incident.event_id:

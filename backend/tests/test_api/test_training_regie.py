@@ -231,6 +231,31 @@ async def test_a_vehicle_that_broke_down_plans_no_drive(
     assert _incident((await editor_client.get(f"{base}/regie")).json(), incident)["steps"] == []
 
 
+async def test_without_gps_the_arrival_leaves_the_move_to_the_kp(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    """«Fahrzeug vor Ort» without coordinates: the crew files «Angekommen» – as a field filing,
+    which on /feld would move the card – and the card stays Unterwegs for the operator."""
+    incident = await _reko_incident(db_session, training_event, "Rebgasse")
+    incident.status = "enroute"
+    person = Personnel(id=uuid4(), name="Muster Hans", role="Gruppenführer", status="available")
+    db_session.add(person)
+    await db_session.flush()
+    db_session.add(
+        IncidentAssignment(id=uuid4(), incident_id=incident.id, resource_type="personnel", resource_id=person.id)
+    )
+    await db_session.commit()
+    base = f"/api/training/events/{training_event.id}/regie"
+
+    response = await editor_client.post(f"{base}/step/{incident.id}", json={"key": "vehicle_on_scene"})
+    assert response.status_code == 200
+    assert _incident(response.json(), incident)["steps"] == []
+    await db_session.refresh(incident)
+    assert incident.status == "enroute"
+    board = (await editor_client.get(f"/api/incidents/{incident.id}")).json()
+    assert board["field_arrived_at"] is not None
+
+
 @pytest_asyncio.fixture
 async def other_visitor(client: AsyncClient, test_editor: User) -> AsyncGenerator[AsyncClient, None]:
     """A second browser on the public demo: the same shared account, its own login session."""
