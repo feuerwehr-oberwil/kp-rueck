@@ -28,7 +28,7 @@ from app.services.tokens import generate_form_token
 from app.services.training import simulated_filer, stranded_pickup_note
 from app.services.training_photos import attach_training_photos
 from app.services.training_simulation_data import generate_reko_report_data, scene_type
-from app.services.vehicle_facts import broke_down_in_exercise, exercise_breakdown_names
+from app.services.vehicle_facts import assignment_has_fact, exercise_breakdown_names
 
 DriveTarget = DriveKind
 
@@ -232,18 +232,25 @@ async def start_vehicle_drive(
     return drive
 
 
-async def assigned_vehicles(db: AsyncSession, incident_id: UUID) -> list[Vehicle]:
+async def assigned_vehicles(db: AsyncSession, incident_id: UUID, *, reached: bool = False) -> list[Vehicle]:
     """The vehicles on the incident now (active assignments), by name – without one that broke
-    down in the Übung: it stays assigned for the trainee to replace, and does not drive."""
-    result = await db.execute(
+    down in the Übung: it stays assigned for the trainee to replace, and does not drive.
+
+    `reached`: only those that reached the Schadenplatz on this assignment (the GPS
+    geofence fact «vehicle_on_site»).
+    """
+    query = (
         select(Vehicle)
         .join(IncidentAssignment, IncidentAssignment.resource_id == Vehicle.id)
         .where(IncidentAssignment.incident_id == incident_id)
         .where(IncidentAssignment.resource_type == "vehicle")
         .where(IncidentAssignment.unassigned_at.is_(None))
-        .where(~broke_down_in_exercise())
+        .where(~assignment_has_fact("vehicle_down"))
         .order_by(Vehicle.name)
     )
+    if reached:
+        query = query.where(assignment_has_fact("vehicle_on_site"))
+    result = await db.execute(query)
     return list(result.scalars().unique().all())
 
 
@@ -252,14 +259,21 @@ async def start_incident_drives(
 ) -> list[SimulatedDrive]:
     """«Fahrt zu Einsatz» / «Rückfahrt Magazin»: every assigned vehicle not yet on this leg drives.
 
-    A vehicle with a drive of the same kind (rolling or parked at the goal) is left alone; a
-    finished outbound drive is replaced by the home drive.
+    Outbound, per vehicle: one that drove to or home from this Einsatz (a drive for it, rolling,
+    parked or arrived) or reached it does not drive out again – a replacement or reinforcement
+    assigned later does, also while the card is Im Einsatz. Home: a vehicle already driving
+    home is left alone; a finished outbound drive is replaced by the home drive.
     """
     vehicles = await assigned_vehicles(db, incident.id)
     if not vehicles:
         raise StepRefusedError("Dem Einsatz ist kein Fahrzeug zugewiesen")
-    on_leg = {d.vehicle_id for d in gps_simulation.list_drives() if d.kind == target}
-    to_send = [v for v in vehicles if v.id not in on_leg]
+    drives = gps_simulation.list_drives()
+    if target == "incident":
+        on_site = {v.id for v in await assigned_vehicles(db, incident.id, reached=True)}
+        done = on_site | {d.vehicle_id for d in drives if d.incident_id == incident.id}
+    else:
+        done = {d.vehicle_id for d in drives if d.kind == "magazin"}
+    to_send = [v for v in vehicles if v.id not in done]
     if not to_send:
         raise StepRefusedError("Alle Fahrzeuge sind schon unterwegs")
     return [await start_vehicle_drive(db, v, target=target, incident=incident, speed_kmh=speed_kmh) for v in to_send]

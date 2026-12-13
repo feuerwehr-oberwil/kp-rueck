@@ -73,7 +73,7 @@ from app.services.training_steps import (
     report_vehicle_on_scene,
     start_incident_drives,
 )
-from app.services.vehicle_facts import exercise_breakdowns
+from app.services.vehicle_facts import assignments_with_fact
 from app.websocket_manager import broadcast_incident_update, broadcast_message
 
 logger = logging.getLogger(__name__)
@@ -179,12 +179,17 @@ async def record_history(
 # ── The computed state ──────────────────────────────────────────────────────
 
 
-def _facts(incident: Incident, broken_down: Set[UUID]) -> IncidentFacts:
+def _facts(incident: Incident, broken_down: Set[UUID], on_site: Set[UUID]) -> IncidentFacts:
     """Lifecycle facts of an incident loaded by `crud.get_incident(s)` (derived fields set).
 
-    A vehicle whose assignment broke down in the Übung (`broken_down`, from
-    `vehicle_facts.exercise_breakdowns`) stays assigned but does not count: it drives nowhere.
+    `broken_down` and `on_site` are assignment ids (`vehicle_facts.assignments_with_fact`).
+    A vehicle whose assignment broke down in the Übung stays assigned but does not count: it
+    drives nowhere. A working vehicle without a drive for this incident that has not reached
+    it yet still drives out (`outbound_since`).
     """
+    working = [v for v in incident.assigned_vehicles if v.assignment_id not in broken_down]
+    driven = {d.vehicle_id for d in gps_simulation.list_drives() if d.incident_id == incident.id}
+    outbound = [v.assigned_at for v in working if v.assignment_id not in on_site and v.vehicle_id not in driven]
     return IncidentFacts(
         incident_id=incident.id,
         status=incident.status,
@@ -194,8 +199,9 @@ def _facts(incident: Incident, broken_down: Set[UUID]) -> IncidentFacts:
         field_complete_reported_at=incident.field_complete_reported_at,
         has_rapport=incident.has_schadenplatz_rapport,
         has_coordinates=incident.location_lat is not None and incident.location_lng is not None,
-        vehicle_ids=tuple(v.vehicle_id for v in incident.assigned_vehicles if v.assignment_id not in broken_down),
-        vehicle_down=any(v.assignment_id in broken_down for v in incident.assigned_vehicles),
+        vehicle_ids=tuple(v.vehicle_id for v in working),
+        outbound_since=min(outbound, default=None),
+        vehicle_down=len(working) < len(incident.assigned_vehicles),
     )
 
 
@@ -242,14 +248,17 @@ def _step(
 ) -> RegieStep:
     """One step as the page shows it. Only a scheduled step gets a due time.
 
-    A drive step whose drives already exist is under way (or waits on the operator's prompt)
-    and is not due again; «Rückfahrt Magazin» without Magazin coordinates is never due.
+    «Fahrt zu Einsatz» is due only while a vehicle still has to drive out; once all drove, it
+    is under way (or waits on the operator's prompt). «Rückfahrt Magazin» is not due again
+    once its drives exist, and never without Magazin coordinates.
     """
     target = _DRIVE_STEPS.get(planned.key)
     drives = leg_drives(facts, target) if target else []
     clock = gps_simulation.clock()
     rolling = [d for d in drives if not d.arrived(clock)]
-    if drives or (planned.key == "drive_to_magazin" and not magazin):
+    if planned.key == "drive_to_incident" and facts.outbound_since is None:
+        scheduled = False
+    if planned.key == "drive_to_magazin" and (drives or not magazin):
         scheduled = False
     return RegieStep(
         incident_id=facts.incident_id,
@@ -277,9 +286,11 @@ async def build_state(db: AsyncSession, event_id: UUID, *, now: datetime | None 
 
     incidents: list[RegieIncident] = []
     all_incidents = await incidents_crud.get_incidents(db, event_id, limit=None)
-    broken_down = await exercise_breakdowns(db, [i.id for i in all_incidents])
+    ids = [i.id for i in all_incidents]
+    broken_down = await assignments_with_fact(db, ids, "vehicle_down")
+    on_site = await assignments_with_fact(db, ids, "vehicle_on_site")
     for incident in all_incidents:
-        facts = _facts(incident, broken_down)
+        facts = _facts(incident, broken_down, on_site)
         planned = plan_steps(facts, gps=gps)
         if not planned and incident.status == "complete":
             continue
@@ -436,7 +447,9 @@ async def _step_and_record(
     incident = await incidents_crud.get_incident(db, incident_id)
     if incident is None or incident.event_id != event_id or incident.deleted_at is not None:
         raise NotCurrentStepError("Einsatz nicht in dieser Übung")
-    facts = _facts(incident, await exercise_breakdowns(db, [incident.id]))
+    broken_down = await assignments_with_fact(db, [incident.id], "vehicle_down")
+    on_site = await assignments_with_fact(db, [incident.id], "vehicle_on_site")
+    facts = _facts(incident, broken_down, on_site)
     current = [p.key for p in plan_steps(facts, gps=not settings.demo_mode)]
     if key not in current:
         raise NotCurrentStepError(f"«{STEP_LABELS[key]}» ist für diesen Einsatz gerade kein Schritt")

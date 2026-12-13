@@ -60,6 +60,9 @@ class IncidentFacts:
     has_rapport: bool
     has_coordinates: bool
     vehicle_ids: tuple[UUID, ...]
+    #: When the first vehicle still to drive out was assigned: one that has neither driven to
+    #: (or home from) this incident nor reached it. None when every vehicle did.
+    outbound_since: datetime | None = None
     #: A vehicle on this card broke down in the Übung (it is not in `vehicle_ids`).
     vehicle_down: bool = False
 
@@ -96,7 +99,8 @@ def plan_steps(facts: IncidentFacts, *, gps: bool) -> list[PlannedStep]:
             return [PlannedStep("vehicle_on_scene", DWELL["vehicle_on_scene"])]
         case "active":
             # On scene the trainer holds both levers: «Einsatz beendet» (once) and the vehicles
-            # driving home. After «beendet» the Rückfahrt is primary (packing-up clock).
+            # driving home. After «beendet» the Rückfahrt is primary (packing-up clock). A
+            # replacement or reinforcement assigned meanwhile drives out first.
             steps: list[PlannedStep] = []
             if facts.field_complete_reported_at is None:
                 steps.append(PlannedStep("field_complete", DWELL["incident_done"]))
@@ -106,6 +110,8 @@ def plan_steps(facts: IncidentFacts, *, gps: bool) -> list[PlannedStep]:
                     steps.insert(0, home)
                 else:
                     steps.append(home)
+            if gps and facts.has_coordinates and facts.outbound_since is not None:
+                steps.insert(0, PlannedStep("drive_to_incident", DWELL["drive_start"]))
             return steps
         case "returning":
             # The operator moved the card to Rückführung: the vehicles still assigned drive home.
@@ -120,12 +126,18 @@ def plan_steps(facts: IncidentFacts, *, gps: bool) -> list[PlannedStep]:
             return []
 
 
-def step_started_at(facts: IncidentFacts) -> datetime | None:
-    """When the incident entered its CURRENT step.
+def step_started_at(facts: IncidentFacts, key: StepKey) -> datetime | None:
+    """When the incident entered step `key`.
 
-    The Reko-Meldung clock runs from the arrival, the Rückfahrt after «beendet» from that
-    report; otherwise the last status change.
+    «Fahrt zu Einsatz» runs per vehicle: from the assignment of the first vehicle still to
+    drive out, not before the last status change (disponiert = Unterwegs). The Reko-Meldung
+    clock runs from the arrival, the Rückfahrt after «beendet» from that report; otherwise
+    the last status change.
     """
+    if key == "drive_to_incident" and facts.outbound_since is not None:
+        if facts.status_changed_at is None:
+            return facts.outbound_since
+        return max(facts.outbound_since, facts.status_changed_at)
     if facts.status == "reko" and facts.reko_arrived_at is not None:
         return facts.reko_arrived_at
     if facts.status == "active" and facts.field_complete_reported_at is not None:
@@ -174,7 +186,7 @@ def due_at(facts: IncidentFacts, step: PlannedStep, *, tempo: Tempo, pauses: lis
     `pauses` must include a running pause closed at `now`, so a paused countdown stays frozen
     (`due_at - now` does not shrink). An unknown step start counts as due now.
     """
-    started = step_started_at(facts)
+    started = step_started_at(facts, step.key)
     if started is None:
         return now
     seconds = step.dwell_s * jitter(facts.incident_id, step.key) / TEMPO_FACTOR[tempo]

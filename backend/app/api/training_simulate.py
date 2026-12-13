@@ -60,7 +60,7 @@ from ..services.training_simulation_data import (
     generate_field_message,
     generate_reinforcement_request,
 )
-from ..services.vehicle_facts import broke_down_in_exercise, record_vehicle_fact
+from ..services.vehicle_facts import assignment_has_fact, record_vehicle_fact
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
@@ -695,7 +695,7 @@ async def simulate_vehicle_breakdown(
         .where(IncidentAssignment.unassigned_at.is_(None))
         .where(Vehicle.out_of_service_since.is_(None))
         .where(Vehicle.archived_at.is_(None))
-        .where(~broke_down_in_exercise())
+        .where(~assignment_has_fact("vehicle_down"))
     )
     candidates = list(candidates_result.tuples().all())
     if not candidates:
