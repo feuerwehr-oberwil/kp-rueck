@@ -60,15 +60,15 @@ function Vehicles({ op }: { op: Operation }) {
                     {vehicle.name}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {drive && live
+                    {vehicle.downInExercise
+                      ? t('regie.vehicleDown')
+                      : drive && live
                       ? t('regie.vehicleDrive', {
                           target: drive.kind === 'magazin' ? t('regie.magazin') : drive.target_label,
                           percent: Math.round(live.progress * 100),
                           eta: formatEta(live.eta),
                         })
-                      : vehicle.downInExercise
-                        ? t('regie.vehicleDown')
-                        : t('regie.vehicleIdle')}
+                      : t('regie.vehicleIdle')}
                   </span>
                 </span>
                 {drive && (

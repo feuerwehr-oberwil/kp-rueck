@@ -153,6 +153,7 @@ describe("crew and vehicle chip equality", () => {
   it("detects driver-stay changes, removed chips and reordering", () => {
     const vehicle = assignedVehicle("TLF", { driverStay: true })
     expect(sameVehicles([vehicle], [{ ...vehicle, driverStay: false }])).toBe(false)
+    expect(sameVehicles([vehicle], [{ ...vehicle, downInExercise: true }])).toBe(false)
     expect(sameVehicles([vehicle], [])).toBe(false)
     expect(sameCrew([crewMember("Meier")], [])).toBe(false)
     expect(sameCrew([crewMember("Meier"), crewMember("Muster")], [crewMember("Muster"), crewMember("Meier")])).toBe(false)
