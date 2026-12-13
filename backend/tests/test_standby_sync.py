@@ -370,6 +370,19 @@ def test_who_archived_comes_from_the_side_whose_archive_time_stands():
     # one side alone archived again: its time and its name
     plan = merge({key: base}, {key: base}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
     assert plan.merged[key] == other
+    # the same person archived on both sides at two times: the conflict still names them
+    plan = merge(
+        {key: base},
+        {key: lead},
+        {key: {**other, "archived_by": "Meier Hans"}},
+        event_id=EVENT,
+        leader=STANDBY,
+        takeover=TAKEOVER,
+        now=NOW,
+    )
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert (columns["archived_by"]["kept"], columns["archived_by"]["lost"]) == ("Meier Hans", "Meier Hans")
 
 
 def test_a_column_only_one_schema_has_never_clashes():

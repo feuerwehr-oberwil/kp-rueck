@@ -5201,7 +5201,9 @@
         "message": "Meldung",
         "notes": "Notizen",
         "name": "Name",
-        "is_leader": "Einsatzleiter"
+        "is_leader": "Einsatzleiter",
+        "archived_at": "Archiviert am",
+        "archived_by": "Archiviert von"
       },
       "tables": {
         "reko_reports": "Reko",

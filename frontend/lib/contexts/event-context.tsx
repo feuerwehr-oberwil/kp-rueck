@@ -22,9 +22,10 @@ interface EventContextType {
   archiveEvent: (eventId: string, options?: ArchiveOptions) => Promise<void>
   unarchiveEvent: (eventId: string) => Promise<void>
   deleteEvent: (eventId: string) => Promise<void>
-  /** Read the open Ereignis again: the board's polling fallback calls it when its version
-   *  moved, so the archived strip follows with the socket down. Stable. */
-  rereadSelectedEvent: () => void
+  /** Read the open Ereignis again. Every board load calls it, so the archived strip follows a
+   *  reload and the polling fallback with the socket down. False only when the read failed
+   *  and should be tried again (the load then counts as failed). Stable. */
+  rereadSelectedEvent: () => Promise<boolean>
 }
 
 const EventContext = createContext<EventContextType | undefined>(undefined)
@@ -53,13 +54,21 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const [isEventLoaded, setIsEventLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // One freshness counter for every answer about the open Ereignis – the re-reads and this
+  // One freshness counter for the answers about the open Ereignis – the re-reads and this
   // desk's own archive/restore answers: only the newest applies, so a read that left before a
-  // restore cannot lock the board again, and none started for an earlier selection applies.
+  // restore cannot lock the board again. An answer for another Ereignis than the one open now
+  // never applies (and a late 404 cannot clear the selection made since).
   const readSeq = useRef(0)
   const selectedIdRef = useRef<string | undefined>(undefined)
-  /** Take this answer about an Ereignis as the newest, if it is the open one. */
-  const applyFresh = useCallback((event: Event) => {
+  /** Every change of the selection goes through here, so the ref follows at once. */
+  const showSelected = useCallback((event: Event | null) => {
+    selectedIdRef.current = event?.id
+    setSelectedEventState(event)
+  }, [])
+  /** Take this answer about an Ereignis as the newest: the open one, and its row in the list. */
+  const take = useCallback((event: Event) => {
+    setEvents((list) => list.map((row) => (row.id === event.id ? event : row)))
+    if (event.id !== selectedIdRef.current) return
     readSeq.current++
     setSelectedEventState((current) => (current?.id === event.id ? event : current))
   }, [])
@@ -88,7 +97,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
       // 03.10.2026: that frame, then the restored board).
       apiClient.getEvent(savedEventId, { skipToast: true })
         .then(apiEvent => {
-          setSelectedEventState(apiEventToEvent(apiEvent))
+          showSelected(apiEventToEvent(apiEvent))
           setIsEventLoaded(true)
         })
         .catch(err => {
@@ -99,7 +108,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     } else {
       setIsEventLoaded(true)
     }
-  }, [authLoading, isAuthenticated])
+  }, [authLoading, isAuthenticated, showSelected])
 
   // On logout, drop the selected event (state + localStorage) so the next user
   // on a shared command-post machine doesn't land inside the previous operator's
@@ -107,9 +116,9 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   // the initial auth probe.
   useEffect(() => {
     if (authLoading || isAuthenticated) return
-    setSelectedEventState(null)
+    showSelected(null)
     localStorage.removeItem(SELECTED_EVENT_KEY)
-  }, [authLoading, isAuthenticated])
+  }, [authLoading, isAuthenticated, showSelected])
 
   // Save selected event to localStorage when it changes
   const setSelectedEvent = useCallback((event: Event | null) => {
@@ -120,13 +129,13 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         // Don't set invalid events - keep current selection
         return
       }
-      setSelectedEventState(event)
+      showSelected(event)
       localStorage.setItem(SELECTED_EVENT_KEY, event.id)
     } else {
-      setSelectedEventState(null)
+      showSelected(null)
       localStorage.removeItem(SELECTED_EVENT_KEY)
     }
-  }, [])
+  }, [showSelected])
 
   const refreshEvents = useCallback(async () => {
     setIsLoading(true)
@@ -148,17 +157,52 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     return event
   }, [refreshEvents])
 
-  // The archived Ereignis stays open: the board shows its strip, as on every other desk.
-  const archiveEvent = useCallback(async (eventId: string, options?: ArchiveOptions) => {
-    applyFresh(apiEventToEvent(await apiClient.archiveEvent(eventId, options)))
-    await refreshEvents()
-  }, [applyFresh, refreshEvents])
+  // Another desk archived, restored or deleted an Ereignis (mock pick 14): the open one is
+  // read again, so the board shows its archived strip and locks «Neuer Einsatz» at once, and
+  // the lists follow. A socket that comes back reads it again too – a push sent while it was
+  // down is lost – and so does every board load. Only the state: the selection itself
+  // (localStorage) stays, unless a 404 says it was deleted. A read overtaken by a newer answer
+  // or another selection counts as done.
+  const rereadSelectedEvent = useCallback(async (): Promise<boolean> => {
+    const eventId = selectedIdRef.current
+    if (!eventId) return true
+    const read = ++readSeq.current
+    const stillNewest = () => read === readSeq.current && selectedIdRef.current === eventId
+    try {
+      const event = apiEventToEvent(await apiClient.getEvent(eventId, { skipToast: true }))
+      if (stillNewest()) take(event)
+      return true
+    } catch (error: unknown) {
+      if (!stillNewest()) return true
+      if (error instanceof ApiError && error.status === 404) {
+        setSelectedEvent(null)
+        return true
+      }
+      return false
+    }
+  }, [take, setSelectedEvent])
 
-  // The restoring desk unlocks from its own answer – it may not hear its own push.
-  const unarchiveEvent = useCallback(async (eventId: string) => {
-    applyFresh(apiEventToEvent(await apiClient.unarchiveEvent(eventId)))
+  // This desk's own archive/restore answer: the acting desk follows it, as it may not hear its
+  // own push. A read that left meanwhile may be older or newer than it – the order is unknown,
+  // so the Ereignis is read once more instead.
+  const applyOwnAnswer = useCallback(async (request: Promise<ApiEvent>) => {
+    const before = readSeq.current
+    const event = apiEventToEvent(await request)
+    if (readSeq.current === before) take(event)
+    else void rereadSelectedEvent()
     await refreshEvents()
-  }, [applyFresh, refreshEvents])
+  }, [take, rereadSelectedEvent, refreshEvents])
+
+  // The archived Ereignis stays open: the board shows its strip, as on every other desk.
+  const archiveEvent = useCallback(
+    (eventId: string, options?: ArchiveOptions) => applyOwnAnswer(apiClient.archiveEvent(eventId, options)),
+    [applyOwnAnswer],
+  )
+
+  const unarchiveEvent = useCallback(
+    (eventId: string) => applyOwnAnswer(apiClient.unarchiveEvent(eventId)),
+    [applyOwnAnswer],
+  )
 
   const deleteEvent = useCallback(async (eventId: string) => {
     await apiClient.deleteEvent(eventId)
@@ -168,39 +212,20 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     await refreshEvents()
   }, [selectedEvent, setSelectedEvent, refreshEvents])
 
-  // Another desk archived, restored or deleted an Ereignis (mock pick 14): the open one is
-  // read again, so the board shows its archived strip and locks «Neuer Einsatz» at once, and
-  // the lists follow. A socket that comes back reads it again too – a push sent while it was
-  // down is lost – and so does the board's polling fallback (`rereadSelectedEvent`). Only the
-  // state: the selection itself (localStorage) stays, unless a 404 says it was deleted.
-  const rereadSelectedEvent = useCallback(() => {
-    const eventId = selectedIdRef.current
-    if (!eventId) return
-    const read = ++readSeq.current
-    apiClient.getEvent(eventId, { skipToast: true })
-      .then((apiEvent) => {
-        if (read === readSeq.current) applyFresh(apiEventToEvent(apiEvent))
-      })
-      .catch((error: unknown) => {
-        if (read !== readSeq.current) return
-        if (error instanceof ApiError && error.status === 404) setSelectedEvent(null)
-      })
-  }, [applyFresh, setSelectedEvent])
-
   const selectedEventId = selectedEvent?.id
   useEffect(() => {
-    selectedIdRef.current = selectedEventId
-    readSeq.current++ // a read for the previous selection no longer applies
     if (!selectedEventId) return
     const offEvent = wsClient.on('event_update', ({ event_id }) => {
-      if (event_id === null || event_id === selectedEventId) rereadSelectedEvent()
+      if (event_id === null || event_id === selectedEventId) void rereadSelectedEvent()
       void refreshEvents()
     })
     let last = wsClient.getStatus()
     const offStatus = wsClient.onStatusChange((status) => {
       if (status === last) return // the subscription replays the current status
       last = status
-      if (status === 'connected') rereadSelectedEvent()
+      if (status !== 'connected') return
+      void rereadSelectedEvent()
+      void refreshEvents() // the list «Aktuelles Ereignis wählen» shows missed the pushes too
     })
     return () => {
       offEvent()

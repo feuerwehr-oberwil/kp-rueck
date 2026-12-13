@@ -5201,7 +5201,9 @@
         "message": "Message",
         "notes": "Notes",
         "name": "Nom",
-        "is_leader": "Chef d’intervention"
+        "is_leader": "Chef d’intervention",
+        "archived_at": "Archivé le",
+        "archived_by": "Archivé par"
       },
       "tables": {
         "reko_reports": "Reco",

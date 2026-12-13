@@ -43,8 +43,8 @@ const ID = '7920dc15-1f39-45f0-924a-ac144dafa878'
 const OTHER = '0b9d2c7e-5a51-4c2e-9d6f-1f1b2a3c4d5e'
 const wrapper = ({ children }: { children: ReactNode }) => <EventProvider>{children}</EventProvider>
 
-const apiEvent = (archived: boolean) => ({
-  id: ID, name: 'Unwetter 13.12.', training_flag: false, created_at: '2026-12-13T00:00:00Z',
+const apiEvent = (archived: boolean, id = ID) => ({
+  id, name: 'Unwetter 13.12.', training_flag: false, created_at: '2026-12-13T00:00:00Z',
   updated_at: '2026-12-13T03:12:00Z', archived_at: archived ? '2026-12-13T03:12:00Z' : null,
   archived_by: archived ? 'Meier Hans' : null, last_activity_at: '2026-12-13T03:12:00Z', incident_count: 21,
 })
@@ -139,14 +139,52 @@ describe('an Ereignis archived on another desk', () => {
     expect(storage.has('kp-rueck-selected-event')).toBe(false)
   })
 
-  it('keeps the selection when the read only failed', async () => {
+  it('keeps the selection when the read only failed, and says so – the board load tries again', async () => {
     const { result } = await openOnTheBoard()
     mocks.getEvent.mockRejectedValueOnce(new ApiError('Server error', 500))
 
-    act(() => mocks.listeners.get('event_update')?.({ event_id: ID }))
+    let fresh: boolean | undefined
+    await act(async () => {
+      fresh = await result.current.rereadSelectedEvent()
+    })
 
-    await waitFor(() => expect(mocks.getEvent).toHaveBeenCalledTimes(2))
+    expect(fresh).toBe(false)
     expect(result.current.selectedEvent?.id).toBe(ID)
+  })
+
+  it('a late 404 for the Ereignis left behind does not clear the one chosen since', async () => {
+    const { result } = await openOnTheBoard()
+    let refuse: (error: unknown) => void = () => {}
+    mocks.getEvent.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)))
+    act(() => void result.current.rereadSelectedEvent())
+
+    act(() => result.current.setSelectedEvent({ ...result.current.selectedEvent!, id: OTHER }))
+    await act(async () => refuse(new ApiError('Not found', 404)))
+
+    expect(result.current.selectedEvent?.id).toBe(OTHER)
+    expect(storage.get('kp-rueck-selected-event')).toBe(OTHER)
+  })
+
+  it('puts a fresh read into the list «Aktuelles Ereignis wählen» shows', async () => {
+    mocks.getEvents.mockResolvedValue({ events: [apiEvent(false)], total: 1 })
+    const { result } = await openOnTheBoard()
+    await waitFor(() => expect(result.current.events).toHaveLength(1))
+    mocks.getEvent.mockResolvedValueOnce(apiEvent(true))
+
+    await act(async () => void (await result.current.rereadSelectedEvent()))
+
+    expect(result.current.events[0]?.archived_by).toBe('Meier Hans')
+  })
+
+  it('reads the lists again too when the socket comes back', async () => {
+    await openOnTheBoard()
+    mocks.getEvent.mockResolvedValueOnce(apiEvent(false))
+    const lists = mocks.getEvents.mock.calls.length
+
+    act(() => mocks.statusListeners.forEach((cb) => cb('disconnected')))
+    act(() => mocks.statusListeners.forEach((cb) => cb('connected')))
+
+    await waitFor(() => expect(mocks.getEvents.mock.calls.length).toBe(lists + 1))
   })
 })
 
@@ -167,13 +205,48 @@ describe('archiving and restoring on this desk', () => {
     await waitFor(() => expect(result.current.selectedEvent?.archived_by).toBe('Meier Hans'))
     let answerOld: (value: ReturnType<typeof apiEvent>) => void = () => {}
     mocks.getEvent.mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve)))
-    act(() => result.current.rereadSelectedEvent())
+    act(() => void result.current.rereadSelectedEvent())
     mocks.unarchiveEvent.mockResolvedValueOnce(apiEvent(false))
 
     await act(() => result.current.unarchiveEvent(ID))
     await act(async () => answerOld(apiEvent(true)))
 
     expect(result.current.selectedEvent?.archived_at).toBeNull()
+  })
+
+  it('a late archive answer does not lock a board another desk restored meanwhile', async () => {
+    const { result } = await openOnTheBoard()
+    let answerArchive: (value: ReturnType<typeof apiEvent>) => void = () => {}
+    mocks.archiveEvent.mockReturnValueOnce(new Promise((resolve) => (answerArchive = resolve)))
+    let archiving: Promise<void> = Promise.resolve()
+    act(() => {
+      archiving = result.current.archiveEvent(ID)
+    })
+    // The other desk restored it; its push is read before this desk's answer lands.
+    mocks.getEvent.mockResolvedValueOnce(apiEvent(false)).mockResolvedValueOnce(apiEvent(false))
+    act(() => mocks.listeners.get('event_update')?.({ event_id: ID }))
+    await waitFor(() => expect(mocks.getEvent).toHaveBeenCalledTimes(2))
+
+    await act(async () => {
+      answerArchive(apiEvent(true))
+      await archiving
+    })
+
+    await waitFor(() => expect(mocks.getEvent).toHaveBeenCalledTimes(3)) // order unknown: read once more
+    expect(result.current.selectedEvent?.archived_at).toBeNull()
+  })
+
+  it('an answer about another Ereignis leaves the pending read of the open one', async () => {
+    const { result } = await openOnTheBoard()
+    let answerRead: (value: ReturnType<typeof apiEvent>) => void = () => {}
+    mocks.getEvent.mockReturnValueOnce(new Promise((resolve) => (answerRead = resolve)))
+    act(() => void result.current.rereadSelectedEvent())
+    mocks.archiveEvent.mockResolvedValueOnce(apiEvent(true, OTHER))
+
+    await act(() => result.current.archiveEvent(OTHER))
+    await act(async () => answerRead(apiEvent(true)))
+
+    expect(result.current.selectedEvent?.archived_by).toBe('Meier Hans')
   })
 
   it('unlocks from its own answer, without its push', async () => {

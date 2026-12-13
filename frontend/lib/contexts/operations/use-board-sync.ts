@@ -38,9 +38,10 @@ export interface BoardSyncInput {
   isAuthenticated: boolean
   selectedEvent: ReturnType<typeof useEvent>["selectedEvent"]
   isEventLoaded: boolean
-  /** The polling fallback reads the open Ereignis again when the version moved: an archive
-   *  or restore moves it, and with the socket down no `event_update` comes. Stable. */
-  rereadSelectedEvent: () => void
+  /** Every load reads the open Ereignis again – an archive or restore moves the version, and
+   *  a load that records the version must not leave the strip behind. False fails the load,
+   *  so the next poll tick tries again. Stable. */
+  rereadSelectedEvent: () => Promise<boolean>
   refreshPersonnel: ReturnType<typeof usePersonnelList>["refreshPersonnel"]
   refreshMaterials: ReturnType<typeof useMaterialList>["refreshMaterials"]
   loadMaterialGroups: ReturnType<typeof useMaterialList>["loadMaterialGroups"]
@@ -315,6 +316,8 @@ export function useBoardSync(input: BoardSyncInput) {
         // out after the tab let go.
         if (isTabReleased()) return
         readMaterialGroups()
+        // The Ereignis itself (archived or not) is part of the snapshot the version stands for.
+        const eventRead = rereadSelectedEvent()
 
         // Fetch all data in parallel. skipStateUpdate keeps the raw personnel/material
         // list off the UI — we write reconciled, event-scoped state below in one go,
@@ -358,6 +361,8 @@ export function useBoardSync(input: BoardSyncInput) {
           apiClient.getEventRekoSummaries(eventId),
           apiClient.getIncidentGroups(eventId),
         ])
+        // Never rejects: false only when the read failed and should be tried again.
+        const eventFresh = await eventRead
 
         // Cards, roster and depot for THIS Ereignis — see ./operations/reconcile.
         const { ops, eventScopedPersonnel, eventScopedMaterials, groups } = buildEventState({
@@ -436,13 +441,13 @@ export function useBoardSync(input: BoardSyncInput) {
           rememberStationName(settings.firestation_name || "")
           setHomeCity(settings.home_city || "")
         }
-        // Settings or the Restliste failed and kept their previous value: the board is
-        // not the server's as a whole. Then the sync time stays (the banner ages as for
-        // a failed load), R / F5 do not say «Aktualisiert», and no version is stored –
+        // Settings, the Restliste or the Ereignis read failed (the first two keep their
+        // previous value): the board is not the server's as a whole. Then the sync time stays
+        // (the banner ages as for a failed load), R / F5 do not say «Aktualisiert», and no version is stored –
         // the poll goes on even with the socket up, as a quiet Ereignis sends no event
         // to retry on. The version snapshot was taken before the data fetch (null forces
         // the next poll tick to reload – fails toward freshness).
-        const complete = settings !== undefined && restliste !== undefined
+        const complete = settings !== undefined && restliste !== undefined && eventFresh
         setIsLoaded(true)
         setPaintedEventId(eventId)
         if (complete) setLastSyncAt(new Date())
@@ -611,7 +616,6 @@ export function useBoardSync(input: BoardSyncInput) {
         // The load records the version once its snapshot is on screen – recorded here,
         // a failed load left «same version» on the next tick, which certified the old board.
         if (version !== lastSyncVersionRef.current) {
-          rereadSelectedEvent()
           await reloadScheduler.requestAuto()
         } else {
           // Confirmed fresh — keep the stale-data banner honest. Without
