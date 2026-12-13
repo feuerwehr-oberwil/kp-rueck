@@ -160,6 +160,9 @@ export function VehicleDriverPrompt() {
         if (open) return
         if (assignedRef.current) {
           assignedRef.current = false
+        } else if (currentDriver) {
+          // Somebody drives it after all (set on another desk while this was open): nothing to
+          // release, so no «nobody drives it» question.
         } else if (vehicleNeedingDriver.incidentId) {
           setDriverless({
             vehicleName: vehicleNeedingDriver.vehicleName,

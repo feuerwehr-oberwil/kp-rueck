@@ -606,6 +606,34 @@ describe("OperationsProvider — driver check after a vehicle lands", () => {
     expect(api.getEventSpecialFunctions).toHaveBeenCalledTimes(lookups + 1)
     expect(rendered.result.current.vehicleNeedingDriver).toBeNull()
   })
+
+  // Sol review #498 r2: the retry's answer must not replace another vehicle's open prompt.
+  it("«Fahrer prüfen» leaves a driver prompt that is already open", async () => {
+    const { rendered, check } = await assignWithoutDriverList()
+    api.getEventSpecialFunctions.mockResolvedValue([])
+    const open = { vehicleId: "v-tlf", vehicleName: "TLF", incidentId: "inc-full" }
+    act(() => rendered.result.current.requestVehicleDriver(open))
+    const lookups = api.getEventSpecialFunctions.mock.calls.length
+
+    await act(async () => check())
+
+    await waitFor(() => expect(api.getEventSpecialFunctions).toHaveBeenCalledTimes(lookups + 1))
+    await act(async () => {})
+    expect(rendered.result.current.vehicleNeedingDriver).toEqual(open)
+  })
+
+  it("«Fahrer prüfen» after the vehicle left the card looks nothing up", async () => {
+    const { rendered, check } = await assignWithoutDriverList()
+    await act(async () => {
+      await rendered.result.current.removeVehicle("inc-bare", "v-mtw")
+    })
+    const lookups = api.getEventSpecialFunctions.mock.calls.length
+
+    await act(async () => check())
+
+    expect(api.getEventSpecialFunctions).toHaveBeenCalledTimes(lookups)
+    expect(rendered.result.current.vehicleNeedingDriver).toBeNull()
+  })
 })
 
 // UX-DESKTOP-04: the Fahrer is wherever the vehicle they drive stands. «Hierher

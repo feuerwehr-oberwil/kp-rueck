@@ -122,8 +122,10 @@ export function useStagedMoves({
       : op.crew.some((m) => m.personnelId === resourceId)
   }
 
-  /** Whether a «Jetzt verschieben» for this resource still waits for «übernehmen». */
-  const isStaged = (resourceId: string) => stagedMoves.current.has(resourceId)
+  /** Whether a «Jetzt verschieben» for this resource still has a holder to free at «übernehmen»
+   *  (one freed meanwhile on another desk leaves nothing to do). */
+  const movePending = (resourceType: 'personnel' | 'material', resourceId: string) =>
+    stagedMoves.current.get(resourceId)?.some((binding) => stillHeld(binding, resourceType, resourceId)) ?? false
 
-  return { askConflict, releaseStaged, clearStagedMoves, isStaged }
+  return { askConflict, releaseStaged, clearStagedMoves, movePending }
 }

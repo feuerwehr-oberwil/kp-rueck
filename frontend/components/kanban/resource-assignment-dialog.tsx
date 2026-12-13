@@ -204,7 +204,7 @@ export function ResourceAssignmentDialog({
     occupiedVehicleIds,
     occupiedMaterialIds,
   })
-  const { askConflict, releaseStaged, clearStagedMoves, isStaged } = useStagedMoves({ assignTarget, operationId, routeName })
+  const { askConflict, releaseStaged, clearStagedMoves, movePending } = useStagedMoves({ assignTarget, operationId, routeName })
   const filters = useAssignmentFilters({
     open,
     resourceType,
@@ -440,7 +440,7 @@ export function ResourceAssignmentDialog({
         // Ticked and already here (another desk assigned it since), but a staged move still has
         // to free it from where it was: «Jetzt verschieben» must not end as a double booking.
         for (const id of selectedPersonnel) {
-          if (currentAssigned.has(id) && isStaged(id) && !(await releaseStaged('personnel', id))) released = false
+          if (currentAssigned.has(id) && movePending('personnel', id) && !(await releaseStaged('personnel', id))) released = false
         }
 
         // Add new assignments
@@ -464,7 +464,7 @@ export function ResourceAssignmentDialog({
         const toRemove = [...currentAssigned].filter(id => !selectedMaterials.has(id))
 
         for (const id of selectedMaterials) {
-          if (currentAssigned.has(id) && isStaged(id) && !(await releaseStaged('material', id))) released = false
+          if (currentAssigned.has(id) && movePending('material', id) && !(await releaseStaged('material', id))) released = false
         }
 
         // Add new assignments
@@ -537,17 +537,17 @@ export function ResourceAssignmentDialog({
   // live update already brought here (its release is still to do): the footer says what
   // «übernehmen» commits. Vehicles apply on the tap and never wait.
   const pendingChangeCount = useMemo(() => {
-    const changed = (assigned: Iterable<string>, selected: ReadonlySet<string>) => {
+    const changed = (kind: 'personnel' | 'material', assigned: Iterable<string>, selected: ReadonlySet<string>) => {
       const current = new Set(assigned)
       let count = 0
-      for (const id of selected) if (!current.has(id) || isStaged(id)) count++
+      for (const id of selected) if (!current.has(id) || movePending(kind, id)) count++
       for (const id of current) if (!selected.has(id)) count++
       return count
     }
-    if (resourceType === 'crew') return changed(assignedPersonnelIds, selectedPersonnel)
-    if (resourceType === 'materials') return changed(assignedMaterials, selectedMaterials)
+    if (resourceType === 'crew') return changed('personnel', assignedPersonnelIds, selectedPersonnel)
+    if (resourceType === 'materials') return changed('material', assignedMaterials, selectedMaterials)
     return 0
-  }, [resourceType, selectedPersonnel, selectedMaterials, assignedPersonnelIds, assignedMaterials, isStaged])
+  }, [resourceType, selectedPersonnel, selectedMaterials, assignedPersonnelIds, assignedMaterials, movePending])
 
   const resourceList = (
     <div ref={listRef} className="space-y-2">

@@ -222,11 +222,8 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
     operationsState.operations = []
   })
 
-  // Sol review M5 r1: another desk put the pump here after «Jetzt verschieben». The ticks now
-  // match the board, but the move still has to free Einsatz 11 – one change, not «Schliessen».
-  it("still frees the holder when a live update already brought the staged resource here", async () => {
-    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
-    const { user, view, onOpenChange } = await moveThePump(onAssignMaterial)
+  /** Another desk assigned the pump to this card: the board now shows it here. */
+  const pumpArrivesHere = (view: ReturnType<typeof renderWithIntl>, onAssignMaterial: Mock<(materialId: string, operationId: string) => void>, onOpenChange: Mock) =>
     view.rerender(
       <ResourceAssignmentDialog
         open
@@ -248,10 +245,30 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
       />,
     )
 
+  // Sol review M5 r1: another desk put the pump here after «Jetzt verschieben». The ticks now
+  // match the board, but the move still has to free Einsatz 11 – one change, not «Schliessen».
+  it("still frees the holder when a live update already brought the staged resource here", async () => {
+    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
+    const { user, view, onOpenChange } = await moveThePump(onAssignMaterial)
+    pumpArrivesHere(view, onAssignMaterial, onOpenChange)
+
     await user.click(await screen.findByRole("button", { name: "1 Änderung übernehmen" }))
     await waitFor(() => expect(operationsState.removeMaterial).toHaveBeenCalledExactlyOnceWith("incident-2", PUMP.id))
     expect(onAssignMaterial).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenCalledWith(false)
+    operationsState.operations = []
+  })
+
+  // Sol review #498 r2: another desk did the whole move – the pump left Einsatz 11 and is here.
+  // Nothing waits any more: «Schliessen», not «1 Änderung übernehmen».
+  it("counts no change once another desk completed the staged move", async () => {
+    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
+    const { view, onOpenChange } = await moveThePump(onAssignMaterial)
+    operationsState.operations = [{ ...holder, materials: [], materialAssignments: new Map() }]
+    pumpArrivesHere(view, onAssignMaterial, onOpenChange)
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull())
+    expect(screen.getAllByRole("button", { name: "Schliessen" }).some((b) => b.textContent === "Schliessen")).toBe(true)
     operationsState.operations = []
   })
 

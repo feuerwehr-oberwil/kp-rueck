@@ -83,6 +83,27 @@ describe("VehicleDriverPrompt on an Auftrag", () => {
   })
 })
 
+// Sol review #498 r2: a driver set on another desk while the prompt was open – closing it must not
+// offer to release a vehicle somebody drives.
+describe("VehicleDriverPrompt for a vehicle that has a driver by now", () => {
+  it("closing asks nothing back", async () => {
+    api.getEventSpecialFunctions.mockResolvedValueOnce([
+      { function_type: "driver", vehicle_id: "v1", personnel_id: "p1", personnel_name: "Meier Hans" },
+    ])
+    ops.vehicleNeedingDriver = { vehicleId: "v1", vehicleName: "TLF", groupId: "g1" }
+    const view = renderPrompt()
+    expect(await screen.findByText("current driver: Meier Hans")).toBeInTheDocument()
+    await userEvent.click(screen.getByText("close picker for TLF"))
+    ops.vehicleNeedingDriver = null
+    view.rerender(
+      <NextIntlClientProvider locale="de" messages={de} timeZone="Europe/Zurich">
+        <VehicleDriverPrompt />
+      </NextIntlClientProvider>,
+    )
+    expect(screen.queryByText(/aber niemand fährt/)).not.toBeInTheDocument()
+  })
+})
+
 describe("VehicleDriverPrompt from «Fahrer ändern …»", () => {
   it("starts on the vehicle's current driver", async () => {
     api.getEventSpecialFunctions.mockResolvedValueOnce([

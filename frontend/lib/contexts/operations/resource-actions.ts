@@ -589,17 +589,21 @@ export function createResourceActions(board: BoardMutationContext) {
         const stillAssigned = () =>
           operationsRef.current.find((op) => op.id === operationId)?.vehicles.some((v) => v.vehicleId === vehicleId) ?? false
         const eventId = selectedEvent?.id
-        const checkDriver = async (): Promise<void> => {
-          if (!eventId) return
+        // `retry`: «Fahrer prüfen» on the toast – the vehicle may have left since it showed.
+        const checkDriver = async (retry = false): Promise<void> => {
+          if (!eventId || (retry && !stillAssigned())) return
           try {
             const functions = await apiClient.getEventSpecialFunctions(eventId)
             const hasDriver = functions.some((f) => f.function_type === "driver" && f.vehicle_id === vehicleId)
             // Carrying the incident is what lets the prompt offer to take the
-            // vehicle back off it when nobody is found to drive it.
-            if (!hasDriver && stillAssigned()) setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
+            // vehicle back off it when nobody is found to drive it. A driver
+            // prompt already open (another vehicle's) is not replaced under the operator.
+            if (!hasDriver && stillAssigned()) {
+              setVehicleNeedingDriver((open) => open ?? { vehicleId, vehicleName, incidentId: operationId })
+            }
           } catch (err) {
             console.error("Failed to check vehicle driver state:", err)
-            if (stillAssigned()) driverNotCheckedToast(vehicleName, checkDriver)
+            if (stillAssigned()) driverNotCheckedToast(vehicleName, () => checkDriver(true))
           }
         }
         await checkDriver()

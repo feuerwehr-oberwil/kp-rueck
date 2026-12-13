@@ -282,19 +282,20 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
    * board snapshot can lag a driver set a second ago on another device. When the lookup fails,
    * the same toast as on an Einsatz says so and offers the check again («Fahrer prüfen»).
    */
-  const promptIfDriverless = async (groupId: string, vehicleId: string): Promise<void> => {
-    if (!eventId) return
+  const promptIfDriverless = async (groupId: string, vehicleId: string, retry = false): Promise<void> => {
     // Still on the route? (assign → release race, as on the incident path)
     const stillOnRoute = () =>
       groupById(groupId)?.assignments.some((a) => a.resourceType === "vehicle" && a.resourceId === vehicleId) ?? false
+    if (!eventId || (retry && !stillOnRoute())) return
     try {
       const functions = await apiClient.getEventSpecialFunctions(eventId)
       if (functions.some((f) => f.function_type === "driver" && f.vehicle_id === vehicleId)) return
       if (!stillOnRoute()) return
-      setVehicleNeedingDriver({ vehicleId, vehicleName: vehicleName(vehicleId), groupId })
+      // Never over a driver prompt already open, as on the incident path.
+      setVehicleNeedingDriver((open) => open ?? { vehicleId, vehicleName: vehicleName(vehicleId), groupId })
     } catch (error) {
       console.error("Failed to check the route vehicle's driver:", error)
-      if (stillOnRoute()) driverNotCheckedToast(vehicleName(vehicleId), () => promptIfDriverless(groupId, vehicleId))
+      if (stillOnRoute()) driverNotCheckedToast(vehicleName(vehicleId), () => promptIfDriverless(groupId, vehicleId, true))
     }
   }
 
