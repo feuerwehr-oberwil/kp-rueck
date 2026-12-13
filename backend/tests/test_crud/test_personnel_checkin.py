@@ -716,6 +716,30 @@ class TestReturningMember:
         await checkin_crud.clear_personnel_attendance(**ids)
         assert await db_session.scalar(select(EventAttendance).where(EventAttendance.id == row.id)) is None
 
+    async def test_a_second_bin_for_the_same_stint_takes_nothing(
+        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
+    ):
+        """Two desks click the bin of the same stint: the first takes it, the second finds
+        another departure under the lock and is refused – the earlier stint stays. So is a stale
+        bin after the person checked in again."""
+        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
+        await checkin_crud.check_in_personnel(**ids)
+        first_out = await checkin_crud.check_out_personnel(**ids)
+        await checkin_crud.check_in_personnel(**ids)
+        second_out = await checkin_crud.check_out_personnel(**ids)
+
+        await checkin_crud.clear_personnel_attendance(**ids, departure=second_out.checked_out_at)
+        with pytest.raises(checkin_crud.CheckOutChangedError):
+            await checkin_crud.clear_personnel_attendance(**ids, departure=second_out.checked_out_at)
+        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
+        assert row is not None and row.checked_out_at == first_out.checked_out_at
+
+        await checkin_crud.check_in_personnel(**ids)
+        with pytest.raises(checkin_crud.CheckOutChangedError):
+            await checkin_crud.clear_personnel_attendance(**ids, departure=first_out.checked_out_at)
+        await db_session.refresh(row)
+        assert row.checked_in
+
     async def test_the_list_names_the_earlier_stints(
         self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
     ):

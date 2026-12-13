@@ -60,8 +60,9 @@ export interface EventRows {
       string,
       ReadonlyArray<
         Pick<ApiAssignment, "id" | "resource_type" | "resource_id" | "driver_stay" | "is_leader"> &
-          // `not_present`: the board's rows only – a share link names nobody who went home.
-          Partial<Pick<ApiAssignment, "purpose" | "reko_position" | "not_present">>
+          // `not_present`: the board's rows only – a share link names nobody who went home;
+          // it says only `went_home` (ViewerAssignment).
+          Partial<Pick<ApiAssignment, "purpose" | "reko_position" | "not_present">> & { went_home?: boolean }
       >
     >
   >
@@ -165,6 +166,7 @@ export function reconcileEvent(
             isLeader: assignment.is_leader,
             name: away?.name ?? null,
             checkedOutAt: away?.checked_out_at ? new Date(away.checked_out_at) : null,
+            wentHome: away ? away.checked_out_at != null : assignment.went_home === true,
           })
         }
       } else if (assignment.resource_type === "material") {

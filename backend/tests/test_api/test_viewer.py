@@ -356,6 +356,47 @@ async def test_viewer_data_assignments_do_not_name_the_operator(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_viewer_data_says_who_went_home_but_not_when(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_event: Event,
+    test_incident: Incident,
+):
+    """The wall counts «1 ausgecheckt» apart from «1 nicht eingecheckt» (mock pick 15B): the
+    share link carries a flag on the row, never the departure or a second copy of the name."""
+    gone = Personnel(id=uuid4(), name="Frey Marc", role="Gruppenführer", status="available")
+    never = Personnel(id=uuid4(), name="Suter Nina", role="Feuerwehrfrau", status="available")
+    db_session.add_all([gone, never])
+    await db_session.flush()
+    departure = datetime(2026, 12, 13, 1, 31, tzinfo=UTC)
+    db_session.add_all(
+        [
+            EventAttendance(
+                event_id=test_event.id,
+                personnel_id=gone.id,
+                checked_in=False,
+                checked_in_at=datetime(2026, 12, 13, 0, 10, tzinfo=UTC),
+                checked_out_at=departure,
+            ),
+            *(
+                IncidentAssignment(incident_id=test_incident.id, resource_type="personnel", resource_id=p.id)
+                for p in (gone, never)
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    token = generate_link_token("viewer", test_event.id)
+    response = await client.get(f"/api/viewer/data?token={token}")
+
+    rows = {row["resource_id"]: row for row in response.json()["assignments"][str(test_incident.id)]}
+    assert (rows[str(gone.id)]["went_home"], rows[str(never.id)]["went_home"]) == (True, False)
+    assert all("not_present" not in row for row in rows.values())
+    assert "01:31" not in response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_viewer_data_marks_which_crew_member_leads(
     client: AsyncClient,
     db_session: AsyncSession,

@@ -48,7 +48,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { CheckCircle2, Circle, LogIn, LogOut, Trash2, Users } from 'lucide-react'
-import { apiClient, type ApiPersonnelListItem } from '@/lib/api-client'
+import { apiClient, type ApiCheckInResponse, type ApiPersonnelListItem } from '@/lib/api-client'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter, ResponsiveDialogToolbar } from '@/components/ui/responsive-dialog'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { LoadingStatus } from '@/components/ui/shell-loader'
@@ -246,58 +246,40 @@ export function AttendanceModal({
     setPeople((previous) => previous.map((p) => (p.id === personId ? { ...p, ...patch } : p)))
   }
 
-  const checkIn = async (person: ApiPersonnelListItem) => {
+  /** The row as the server answered the write: arrival, departure, earlier stints and plan –
+   *  a return clears the old plan there, and the times are the server's, not this clock's. */
+  const applyAnswer = (answer: ApiCheckInResponse) => {
+    applyLocally(answer.id, {
+      checked_in: answer.checked_in,
+      checked_in_at: answer.checked_in_at ?? null,
+      checked_out_at: answer.checked_out_at ?? null,
+      earlier_stints: answer.earlier_stints,
+      planned_from: answer.planned_from ?? null,
+      planned_until: answer.planned_until ?? null,
+    })
+    onAttendanceChange?.()
+  }
+
+  /** One attendance write; a failure says so and reads the list again. */
+  const write = async (request: Promise<ApiCheckInResponse>, what: string) => {
     try {
-      await apiClient.checkInPersonnelForEvent(person.id, eventId)
-      // A return keeps the stint that ended, as the server does (`check_in_personnel`).
-      const ended = attendanceState(person) === 'left' && person.checked_in_at && person.checked_out_at
-        ? [{ checked_in_at: person.checked_in_at, checked_out_at: person.checked_out_at }]
-        : []
-      applyLocally(person.id, {
-        checked_in: true,
-        checked_in_at: new Date().toISOString(),
-        checked_out_at: null,
-        earlier_stints: [...person.earlier_stints, ...ended],
-      })
-      onAttendanceChange?.()
+      applyAnswer(await request)
     } catch (error) {
-      console.error('Check-in failed:', error)
+      console.error(`${what} failed:`, error)
       toast.error(t('writeFailed'))
       void load()
     }
   }
 
-  const checkOut = async (person: ApiPersonnelListItem) => {
-    try {
-      await apiClient.checkOutPersonnelForEvent(person.id, eventId)
-      applyLocally(person.id, { checked_in: false, checked_out_at: new Date().toISOString() })
-      onAttendanceChange?.()
-    } catch (error) {
-      console.error('Check-out failed:', error)
-      toast.error(t('writeFailed'))
-      void load()
-    }
-  }
+  const checkIn = (person: ApiPersonnelListItem) => write(apiClient.checkInPersonnelForEvent(person.id, eventId), 'Check-in')
 
-  const clearAttendance = async (person: ApiPersonnelListItem) => {
-    try {
-      const cleared = await apiClient.clearPersonnelAttendance(person.id, eventId)
-      // With earlier stints the row is «gegangen» at the one before; else «nicht anwesend».
-      applyLocally(person.id, {
-        checked_in: false,
-        checked_in_at: cleared.checked_in_at,
-        checked_out_at: cleared.checked_out_at,
-        earlier_stints: cleared.earlier_stints,
-        planned_from: null,
-        planned_until: null,
-      })
-      onAttendanceChange?.()
-    } catch (error) {
-      console.error('Clearing attendance failed:', error)
-      toast.error(t('writeFailed'))
-      void load()
-    }
-  }
+  const checkOut = (person: ApiPersonnelListItem) => write(apiClient.checkOutPersonnelForEvent(person.id, eventId), 'Check-out')
+
+  /** The bin: names the stint it shows by its departure, so a stale click takes nothing else. */
+  const clearAttendance = (person: ApiPersonnelListItem) =>
+    person.checked_out_at
+      ? write(apiClient.clearPersonnelAttendance(person.id, eventId, person.checked_out_at), 'Clearing attendance')
+      : Promise.resolve()
 
   /** «kommt um» / «geht um» from the row's chip. Rejects, so the picker can say it failed. */
   const setPlan = async (person: ApiPersonnelListItem, kind: PlanKind, iso: string | null) => {

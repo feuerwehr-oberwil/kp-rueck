@@ -359,6 +359,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
           isLeader: false,
           name: "Frei Daniel",
           checkedOutAt: new Date("2026-12-13T01:31:00Z"),
+          wentHome: true,
         },
       ],
       source: "feld",
@@ -658,5 +659,33 @@ describe("OperationsProvider — somebody who went home while assigned", () => {
       answer()
       await releasing
     })
+  })
+})
+
+describe("OperationsProvider — two releases on one card", () => {
+  it("a failed release brings back only its own person, not one released meanwhile", async () => {
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
+    let refuse: (error: Error) => void = () => {}
+    api.unassignResource
+      .mockReset()
+      .mockImplementationOnce(() => new Promise<void>((_, reject) => (refuse = reject)))
+      .mockResolvedValueOnce(undefined)
+
+    let first: Promise<boolean> = Promise.resolve(true)
+    act(() => {
+      first = rendered.result.current.removeCrew("inc-full", "p-gone")
+    })
+    await act(async () => {
+      await rendered.result.current.removeCrew("inc-full", "p-crew")
+    })
+    await act(async () => {
+      refuse(new Error("offline"))
+      await first
+    })
+
+    const card = rendered.result.current.operations[0]
+    expect(card.checkedOutCrew?.map((m) => m.personnelId)).toEqual(["p-gone"])
+    expect(card.crew.map((m) => m.personnelId)).not.toContain("p-crew")
   })
 })

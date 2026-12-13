@@ -195,6 +195,9 @@ class ViewerAssignment(BaseModel):
     resource_id: UUID
     driver_stay: bool = False
     is_leader: bool = False
+    # A person assigned here who checked out (`not_present` with a departure): the wall counts
+    # «1 ausgecheckt · noch zugewiesen» apart from «nicht eingecheckt» – no name, no time.
+    went_home: bool = False
 
 
 class ViewerGroupAssignment(BaseModel):

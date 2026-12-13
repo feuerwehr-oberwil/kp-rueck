@@ -124,6 +124,7 @@ describe('somebody who went home while still assigned (mock pick 15B)', () => {
     isLeader: false,
     name: 'Frei Daniel',
     checkedOutAt: new Date('2026-12-13T01:31:00Z'),
+    wentHome: true,
   }
   const clock = (at: Date) =>
     `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
@@ -142,7 +143,7 @@ describe('somebody who went home while still assigned (mock pick 15B)', () => {
 
   it('says «nicht eingecheckt» without a check-out, and offers a viewer no «Freigeben»', () => {
     renderWithIntl(
-      card(CARD_VIEW_PRESETS.standard, operation({ checkedOutCrew: [{ ...gone, checkedOutAt: null }] }), { canDrag: false }),
+      card(CARD_VIEW_PRESETS.standard, operation({ checkedOutCrew: [{ ...gone, checkedOutAt: null, wentHome: false }] }), { canDrag: false }),
     )
     expect(screen.getByText('Frei Daniel nicht eingecheckt · Noch zugewiesen')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Freigeben' })).not.toBeInTheDocument()

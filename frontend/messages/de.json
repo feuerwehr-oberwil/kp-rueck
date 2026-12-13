@@ -823,7 +823,8 @@
       "notCheckedIn": "{name} nicht eingecheckt · Noch zugewiesen",
       "releaseCheckedOut": "Freigeben",
       "releaseCheckedOutTitle": "{name} von diesem Einsatz freigeben",
-      "checkedOutCount": "{count} ausgecheckt · noch zugewiesen"
+      "checkedOutCount": "{count} ausgecheckt · noch zugewiesen",
+      "notCheckedInCount": "{count} nicht eingecheckt · noch zugewiesen"
     },
     "column": {
       "ariaLabelWithCount": "Spalte {title} ({count, plural, one {# Einsatz} other {# Einsätze}})",

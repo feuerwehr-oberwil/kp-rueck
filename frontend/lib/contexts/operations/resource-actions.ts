@@ -91,8 +91,18 @@ export function createResourceActions(board: BoardMutationContext) {
         .catch(err => {
           console.error("Failed to unassign crew:", err)
           toast.error(translateOutsideReact('notifications.operations.removeFailedTitle'), { description: translateOutsideReact('notifications.operations.removePersonFailedDescription') })
+          // Only this person comes back: a release of somebody else on the card that went
+          // through meanwhile stays released (the card's old snapshot would undo it).
           setOperations((ops) =>
-            ops.map((op) => (op.id === operationId ? operation : op))
+            ops.map((op) =>
+              op.id === operationId
+                ? {
+                    ...op,
+                    crew: putBack(op.crew, operation.crew, personnelId),
+                    checkedOutCrew: operation.checkedOutCrew && putBack(op.checkedOutCrew ?? [], operation.checkedOutCrew, personnelId),
+                  }
+                : op
+            )
           )
           if (personnelShouldRevert && person && personStatusSnapshot) {
             setPersonnel((people) =>
@@ -866,4 +876,12 @@ export function createResourceActions(board: BoardMutationContext) {
     toggleDriverStay,
     reorderRekos,
   }
+}
+
+/** `now` with this person's row from `before` back at its old place – unless it is there already. */
+function putBack<T extends { personnelId: string }>(now: readonly T[], before: readonly T[], personnelId: string): T[] {
+  const index = before.findIndex((m) => m.personnelId === personnelId)
+  if (index < 0 || now.some((m) => m.personnelId === personnelId)) return [...now]
+  const at = Math.min(index, now.length)
+  return [...now.slice(0, at), before[index], ...now.slice(at)]
 }

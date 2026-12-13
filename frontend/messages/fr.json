@@ -2257,7 +2257,8 @@
       "notCheckedIn": "{name} pas annoncé présent · encore attribué",
       "releaseCheckedOut": "Libérer",
       "releaseCheckedOutTitle": "Libérer {name} de cette intervention",
-      "checkedOutCount": "{count, plural, one {# parti} other {# partis}} · encore attribué"
+      "checkedOutCount": "{count, plural, one {# parti} other {# partis}} · encore attribué",
+      "notCheckedInCount": "{count, plural, one {# non enregistré} other {# non enregistrés}} · encore attribué"
     },
     "column": {
       "ariaLabelWithCount": "colonne {title} ({count, plural, one {# intervention} other {# interventions}})",

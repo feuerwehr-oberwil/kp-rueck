@@ -81,6 +81,8 @@ export interface CheckedOutMember {
   isLeader: boolean
   name: string | null
   checkedOutAt: Date | null
+  /** Checked out (a departure), not «never checked in»: the share link knows this, not the time. */
+  wentHome: boolean
 }
 
 export interface Operation {

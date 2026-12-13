@@ -13900,6 +13900,11 @@ export interface components {
              * @default false
              */
             is_leader?: boolean;
+            /**
+             * Went Home
+             * @default false
+             */
+            went_home?: boolean;
         };
         /**
          * ViewerData
@@ -19412,6 +19417,8 @@ export interface operations {
             query: {
                 /** @description Event whose attendance row is removed */
                 event_id: string;
+                /** @description The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again). */
+                departure?: string | null;
             };
             header?: never;
             path: {

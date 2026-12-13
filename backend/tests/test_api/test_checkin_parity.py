@@ -613,3 +613,26 @@ async def test_board_snapshot_marks_a_kp_checked_in_person(
     # The normal case carries no marker at all — a channel word next to every
     # name would say nothing, which is how a marker stops being read.
     assert "channel" not in listed[by_link.name]
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_link_lists_nobodys_earlier_hours(
+    editor_client: AsyncClient, parity_event: Event, crew: list[Personnel]
+):
+    """Somebody who went home and came back: the signed-in Appell shows the earlier «von – bis»,
+    the check-in link – anybody holding the QR code – does not."""
+    person = crew[0]
+    board = f"/api/personnel/check-in/{person.id}"
+    for step in ("in", "out", "in"):
+        assert (await editor_client.post(f"{board}/{step}?event_id={parity_event.id}")).status_code == 200
+    token = generate_link_token("checkin", parity_event.id)
+
+    def row(listed: dict) -> dict:
+        return next(p for p in listed["personnel"] if p["id"] == str(person.id))
+
+    appell = await editor_client.get(f"/api/personnel/check-in/list?event_id={parity_event.id}")
+    link = await editor_client.get(f"/api/personnel/check-in/list?token={token}")
+
+    assert len(row(appell.json())["earlier_stints"]) == 1
+    assert row(link.json())["earlier_stints"] == []

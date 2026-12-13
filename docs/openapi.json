@@ -9380,6 +9380,25 @@
             "description": "Event whose attendance row is removed"
           },
           {
+            "name": "departure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again).",
+              "title": "Departure"
+            },
+            "description": "The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again)."
+          },
+          {
             "name": "access_token",
             "in": "cookie",
             "required": false,
@@ -35634,6 +35653,11 @@
           "is_leader": {
             "type": "boolean",
             "title": "Is Leader",
+            "default": false
+          },
+          "went_home": {
+            "type": "boolean",
+            "title": "Went Home",
             "default": false
           }
         },

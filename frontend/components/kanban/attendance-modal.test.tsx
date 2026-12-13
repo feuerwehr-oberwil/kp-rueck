@@ -268,7 +268,21 @@ describe('AttendanceModal', () => {
   })
 
   it('a click on a «gegangen» row checks the person in again and keeps the stint that ended', async () => {
-    getEventCheckInList.mockResolvedValue({ personnel: [left], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    getEventCheckInList.mockResolvedValue({
+      personnel: [{ ...left, planned_until: '2026-08-10T19:00:00Z' }],
+      event_id: 'ev-1',
+      event_name: 'Unwetter 08.08.',
+    })
+    // The server's row: its arrival time, the ended stint, and the old plan cleared.
+    const arrival = '2026-08-10T18:40:00Z'
+    checkInPersonnelForEvent.mockResolvedValueOnce({
+      ...left,
+      checked_in: true,
+      checked_in_at: arrival,
+      checked_out_at: null,
+      planned_until: null,
+      earlier_stints: [{ checked_in_at: left.checked_in_at, checked_out_at: left.checked_out_at }],
+    })
     renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." canCheckIn />)
 
     const row = await screen.findByRole('button', { name: /Hofer Silvia/ })
@@ -279,7 +293,8 @@ describe('AttendanceModal', () => {
     expect(clearPersonnelAttendance).not.toHaveBeenCalled()
     const span = `${clockAt(left.checked_in_at!)}–${clockAt(left.checked_out_at!)}`
     await waitFor(() => expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(span))
-    expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(/seit \d\d:\d\d/)
+    expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(`seit ${clockAt(arrival)}`)
+    expect(screen.getByRole('button', { name: /Hofer Silvia/ })).not.toHaveTextContent(clockAt('2026-08-10T19:00:00Z'))
   })
 
   it('the bin takes the latest stint: back to «gegangen» at the stint before', async () => {
@@ -298,7 +313,7 @@ describe('AttendanceModal', () => {
       }),
     )
 
-    expect(clearPersonnelAttendance).toHaveBeenCalledWith('Hofer Silvia', 'ev-1')
+    expect(clearPersonnelAttendance).toHaveBeenCalledWith('Hofer Silvia', 'ev-1', left.checked_out_at)
     expect(checkInPersonnelForEvent).not.toHaveBeenCalled()
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(`gegangen ${clockAt(earlier.checked_out_at)}`),

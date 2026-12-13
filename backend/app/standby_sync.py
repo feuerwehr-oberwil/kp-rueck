@@ -431,6 +431,13 @@ def merge(
         merged, clashes = _merge_row(b, *(_as_dismissed(b, m, t) if table == "notifications" else (m, t)))
         if clashes and table in WHOLE_ROWS:
             merged = m
+            # The conflict holds the whole other version, so «take the other side» restores the
+            # row as it was there – not only the clashing columns over the leader's others.
+            clashes = {
+                col: {"kept": m.get(col), "lost": t.get(col)}
+                for col in dict.fromkeys([*m, *t])
+                if col not in BOOKKEEPING and m.get(col) != t.get(col)
+            }
         plan.merged[key] = merged
         if merged != m:
             plan.to_leader.append(Op(table, row_id, merged, m))

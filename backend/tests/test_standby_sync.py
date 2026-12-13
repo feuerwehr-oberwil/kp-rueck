@@ -131,6 +131,10 @@ def test_an_attendance_row_that_clashes_keeps_the_leaders_stint_whole():
 
     assert plan.merged[key] == cleared
     assert plan.conflicts == 1
+    # «Take the other side» restores the return whole – checked in too, though only the hours clashed.
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert {**cleared, **{c: v["lost"] for c, v in columns.items()}} == returned
 
 
 HOSTED_REVOKE, BOX_REVOKE = 1 << 16, 1
