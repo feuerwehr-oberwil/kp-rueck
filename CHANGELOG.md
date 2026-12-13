@@ -221,6 +221,13 @@ will keep holding.
   the proxy: Next keeps the trailing slash; a page address with one (`/map/`) still gets a 308
   to the one without. One board open on the local stack: 88 API responses → 46 (29 redirects →
   0, the board snapshot 2 → 1).
+- **«An KP Front übergeben» makes no second Einsatz for an alarm KP Front already has.** A Divera
+  alarm reaches both apps; the hand-over now names it (`upstream_source` + `upstream_id`, both or
+  neither, in `docs/alarm-intake-conformance.json`), and KP Front answers with its Einsatz. A card
+  typed in from a call names the one alarm merged into it. The confirm shows the alarm and says
+  that KP Front may keep its own Einsatz. The intake here accepts the pair and ignores it.
+- **The Ereignis PDF is the «Einsatztagebuch (PDF)»** – button, PDF title and file name
+  (`einsatztagebuch-…pdf`). «Einsatzrapport» is KP Front's signed Rapport of one Einsatz.
 - **Storm night: what one operator sees, the next one sees too.**
   - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under
     every filter until somebody sorts it; the pill says «Nord · +1 ohne Abschnitt».
