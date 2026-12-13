@@ -11,12 +11,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DriveProgress, useStepLabel } from '@/components/training/regie-labels'
 import { useRegie } from '@/components/training/regie-provider'
 
-/** A small neutral tag on a row: «gehalten», «Mitspieler». */
+/** A small neutral tag on a row: «gehalten», «Mitspieler», «Rapport bleibt aus». */
 export function RegieTag({ children }: { children: string }) {
   return <span className="rounded-full border border-border px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground">{children}</span>
 }
 
-/** Line 2 of a row: status, then what the field does next (or why it waits). */
+/** Line 2 of a row: status, then what the field does next (or why it waits, or that its Rapport stays missing). */
 function IncidentLine({ op, regie }: { op: Operation; regie: ApiRegieIncident }) {
   const t = useTranslations('training.regie')
   const stepLabel = useStepLabel()
@@ -25,21 +25,23 @@ function IncidentLine({ op, regie }: { op: Operation; regie: ApiRegieIncident })
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
       <span>{getOperationStatusLabel(op.status)}</span>
-      {step && (
+      {step && !step.withheld && (
         <span>
           {'· '}
           {stepLabel(step.key)}
-          {step.rolling ? (
-            <>
-              {' '}
-              <DriveProgress step={step} />
-            </>
-          ) : (
-            step.due_at &&
+          {step.due_at ? (
             ` ${countdownText(Date.parse(step.due_at), clock, (key, values) => (key === 'in' ? t('in', values) : t('due')))}`
+          ) : (
+            step.rolling && (
+              <>
+                {' '}
+                <DriveProgress step={step} />
+              </>
+            )
           )}
         </span>
       )}
+      {step?.withheld && <RegieTag>{t('rapportWithheld')}</RegieTag>}
       {regie.held && <RegieTag>{t('held')}</RegieTag>}
       {regie.mitspieler && <RegieTag>{t('mitspieler')}</RegieTag>}
     </span>
