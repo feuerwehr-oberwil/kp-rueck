@@ -2,7 +2,7 @@
 
 import type { VehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import type { MoveTo } from "@/lib/move-in-list"
-import { useEffect, useRef, useState, memo } from "react"
+import { useCallback, useEffect, useRef, useState, memo } from "react"
 import { useTranslations } from "next-intl"
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
@@ -28,6 +28,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { BoardDropTarget } from "@/lib/board-drag"
+import { PriorityGlyph } from "@/components/ui/priority-glyph"
+import { nextHidden, useHiddenCards } from "@/lib/column-hidden-high"
+import { requestIncidentHighlight } from "@/lib/notification-highlight"
+import { FINISHED } from "./board-edge-chips"
 
 interface DroppableColumnProps {
   column: BoardColumn
@@ -239,6 +243,35 @@ export const DroppableColumn = memo(function DroppableColumn({
   // without the board re-laying itself out under the cursor.
   const isCollapsed = isFoldedByOperator || (isEmpty && !isManuallyExpanded && !isLargeScreen)
 
+  // The open body as state as well: the Hoch watch below needs the element, not a ref.
+  // A stable callback, or every render would detach and attach it (null, then el).
+  const [body, setBody] = useState<HTMLElement | null>(null)
+  const bodyRef = useCallback((el: HTMLDivElement | null) => {
+    dropRef.current = el
+    setBody(el)
+  }, [])
+
+  // Hoch cards scrolled out of the open column (kp-rueck-9): «▲ n» beside the count, a
+  // click jumps to the next one. Finished columns fly no Hoch signal, as on the edge chips.
+  const highIds = isCollapsed || FINISHED.includes(column.id)
+    ? []
+    : operations.filter((op) => op.priority === 'high').map((op) => op.id)
+  const hiddenHigh = useHiddenCards(body, highIds)
+  const hiddenHighCount = hiddenHigh.above.length + hiddenHigh.below.length
+  const hiddenHighLabel = t('column.hiddenHigh', {
+    count: hiddenHighCount,
+    where: hiddenHigh.above.length === 0 ? 'below' : hiddenHigh.below.length === 0 ? 'above' : 'both',
+  })
+  /** Scroll to, ring and open the next hidden Hoch card – what pointing at a card does
+   *  everywhere on the board (notification-highlight.ts). The mark may vanish under a
+   *  keyboard user's focus, so focus goes to the card (its roving tab stop). */
+  const showHiddenHigh = () => {
+    const target = nextHidden(hiddenHigh)
+    if (!target) return
+    requestIncidentHighlight(target, { allowModal: false })
+    body?.querySelector<HTMLElement>(`[data-incident-id="${target}"]`)?.focus({ preventScroll: true })
+  }
+
   /** Fold from the open header. */
   const collapse = () => {
     requestKeepInView()
@@ -427,6 +460,21 @@ export const DroppableColumn = memo(function DroppableColumn({
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            {/* The card's own Hoch mark and how many are out of sight, in the
+                destructive tint – red means priority on this board. */}
+            {hiddenHighCount > 0 && (
+              <button
+                type="button"
+                data-hidden-high
+                onClick={showHiddenHigh}
+                title={hiddenHighLabel}
+                aria-label={`${columnTitle}: ${hiddenHighLabel}`}
+                className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-sm bg-destructive/10 px-1.5 text-destructive type-label tabular-nums transition-colors hover:bg-destructive/20"
+              >
+                <PriorityGlyph priority="high" size="card" decorative />
+                {hiddenHighCount}
+              </button>
+            )}
             {/* No overdue dot here, unlike the folded strip and the wall board:
                 every card in an open column already carries its own age chip,
                 and a second signal for the same fact is noise. */}
@@ -438,7 +486,7 @@ export const DroppableColumn = memo(function DroppableColumn({
       </div>
 
       <div
-        ref={(el) => { dropRef.current = el }}
+        ref={bodyRef}
         data-board-scroll
         className={cn(
           // `overscroll-y-contain`, NOT `overscroll-contain`: a column body with

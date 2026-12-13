@@ -30,6 +30,10 @@ will keep holding.
 
 ### Added
 
+- **A Hoch card scrolled out of its column shows in the column header.** Beside the count, a
+  red «▲ 1» says how many Hoch cards sit above or below the visible part («1 Hoch weiter
+  unten»); a click scrolls to the next one, rings it and opens it. Not on Rückfahrt and
+  Abgeschlossen.
 - **Die Übungs-Steuerung is a «Regie» now, made for the phone.** A Feld-Autopilot reports what
   the field would report – Reko vor Ort, Reko-Bericht, the drives, «Einsatz beendet», Rapporte –
   on its own, at the pace of Ruhig / Normal / Sturm. The trainer sees what comes next with a

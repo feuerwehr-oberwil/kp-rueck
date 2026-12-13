@@ -830,7 +830,8 @@
       "collapsedHint": "{title} – {count} – zum Aufklappen klicken",
       "statusDistinctionHint": "Rückfahrt: Arbeiten am Schadenplatz beendet, Ressourcen noch auf der Rückfahrt. Abgeschlossen: Einsatz vollständig erledigt, Ressourcen freigegeben, offene Rückmeldungen geprüft.",
       "overdueTitle": "{count} überfällig: {titles}",
-      "overdueMore": "… und {count} weitere"
+      "overdueMore": "… und {count} weitere",
+      "hiddenHigh": "{count} Hoch {where, select, below {weiter unten} above {weiter oben} other {ausser Sicht}}"
     },
     "search": {
       "noVehicleKeyword": "ohne fahrzeug"

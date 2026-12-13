@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { renderWithIntl } from '@/test-utils/render-with-intl'
@@ -12,6 +12,8 @@ import {
 } from '@/lib/kanban-utils'
 import type { Material, Operation } from '@/lib/contexts/operations-context'
 import { makeOperation } from '@/test-utils/operation-fixtures'
+import { onIncidentHighlight } from '@/lib/notification-highlight'
+import type { BoardColumn } from '@/lib/kanban-utils'
 
 /**
  * Folding a column is a safety trade: the board buys width by hiding cards, so
@@ -26,7 +28,9 @@ vi.mock('@atlaskit/pragmatic-drag-and-drop/element/adapter', () => ({
 // The cards themselves are covered by the draggable-operation tests; here they
 // are just weight.
 vi.mock('./draggable-operation', () => ({
-  DraggableOperation: ({ operation }: { operation: Operation }) => <div>{operation.location}</div>,
+  DraggableOperation: ({ operation, index }: { operation: Operation; index: number }) => (
+    <div data-incident-id={operation.id} data-index={index} tabIndex={-1}>{operation.location}</div>
+  ),
 }))
 
 /** The column asks whether it is on a wide screen — here: yes, so the auto-fold
@@ -71,11 +75,11 @@ const INCOMING = columns[0]
 
 /** The board's own wiring, minus the board: one column, folded through the same
  *  per-device set app/page.tsx uses. */
-function Board({ operations, searchActive }: { operations: Operation[]; searchActive?: boolean }) {
+function Board({ operations, searchActive, column = INCOMING }: { operations: Operation[]; searchActive?: boolean; column?: BoardColumn }) {
   const collapsed = useCollapsedSections(BOARD_COLUMN_COLLAPSE_KEY, DEFAULT_COLLAPSED_COLUMN_IDS)
   return (
     <DroppableColumn
-      column={INCOMING}
+      column={column}
       operations={operations}
       onRemoveCrew={() => {}}
       onRemoveMaterial={() => {}}
@@ -86,7 +90,7 @@ function Board({ operations, searchActive }: { operations: Operation[]; searchAc
       isDraggingRef={{ current: false }}
       materials={[] as Material[]}
       formatLocation={(address) => address}
-      isCollapsed={collapsed.isCollapsed(INCOMING.id)}
+      isCollapsed={collapsed.isCollapsed(column.id)}
       onToggleCollapsed={collapsed.toggle}
       searchActive={searchActive}
     />
@@ -158,5 +162,69 @@ describe('an empty column', () => {
     unmount()
     renderWithIntl(<Board operations={[]} />)
     expect(screen.getByText('Noch keine Einsätze.')).toBeInTheDocument()
+  })
+})
+
+// kp-rueck-9: a Hoch card scrolled out of its column shows as «▲ n» beside the count.
+describe('a Hoch card out of sight', () => {
+  /** jsdom lays nothing out: the column body shows 0–600px, card n sits at n × 200px
+   *  less the body's scrollTop – so with 600px of view, the fourth card (n = 3) is below. */
+  function installLayout() {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const body = this.closest<HTMLElement>('[data-board-scroll]')
+      const top = this.hasAttribute('data-board-scroll')
+        ? 0
+        : this.dataset.index !== undefined
+          ? Number(this.dataset.index) * 200 - (body?.scrollTop ?? 0)
+          : 0
+      const height = this.hasAttribute('data-board-scroll') ? 600 : 160
+      return DOMRect.fromRect({ x: 0, y: top, width: 300, height })
+    })
+  }
+
+  /** One measure: the watch measures on the next animation frame. */
+  const measured = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+
+  beforeEach(() => {
+    installStorage()
+    installWideScreen()
+    installLayout()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('marks a Hoch card below the view beside the count, and a click points at it', async () => {
+    const user = userEvent.setup()
+    const pointedAt: string[] = []
+    const stop = onIncidentHighlight((id) => pointedAt.push(id))
+    renderWithIntl(<Board operations={[op('a'), op('b'), op('c'), op('d', { priority: 'high' })]} />)
+
+    const mark = await screen.findByRole('button', { name: 'Eingegangen: 1 Hoch weiter unten' })
+    expect(mark).toHaveTextContent('1')
+    await user.click(mark)
+    expect(pointedAt).toEqual(['d'])
+    // The mark goes once the card shows: focus waits on the card, not on <body>.
+    expect(screen.getByText('Hauptstrasse d')).toHaveFocus()
+    stop()
+  })
+
+  it('says nothing while the Hoch card shows, and «weiter oben» once it is scrolled past', async () => {
+    renderWithIntl(<Board operations={[op('d', { priority: 'high' }), op('a'), op('b'), op('c')]} />)
+    const body = screen.getByRole('region')
+    await measured()
+    expect(screen.queryByRole('button', { name: /Hoch/ })).not.toBeInTheDocument()
+
+    body.scrollTop = 300
+    body.dispatchEvent(new Event('scroll'))
+    expect(await screen.findByRole('button', { name: 'Eingegangen: 1 Hoch weiter oben' })).toBeInTheDocument()
+  })
+
+  it('flies no mark over finished work', async () => {
+    const returning = columns.find((c) => c.id === 'returning')!
+    renderWithIntl(<Board column={returning} operations={[op('a'), op('b'), op('c'), op('d', { priority: 'high' })]} />)
+    await measured()
+    expect(screen.queryByRole('button', { name: /Hoch/ })).not.toBeInTheDocument()
   })
 })
