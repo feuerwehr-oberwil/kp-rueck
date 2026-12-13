@@ -28,7 +28,7 @@ from ..middleware.rate_limit import RateLimits, limiter
 from ..models import JournalEntry, User
 from ..services.photo_storage import photo_storage
 from ..standby import Lead, MirrorState, StandbyError, hosted_leads, mirror_state, take_over
-from ..standby_sync import CONFLICTS, HOSTED, STANDBY, Op, apply_ops, event_tables
+from ..standby_sync import CONFLICTS, HOSTED, STANDBY, WHOLE_ROWS, Op, apply_ops, event_tables
 from ..websocket_manager import broadcast_closure_update, broadcast_group_update, broadcast_incident_update
 
 router = APIRouter(prefix="/standby", tags=["standby"])
@@ -379,7 +379,13 @@ def _resolution(conflict: asyncpg.Record, body: ResolveIn) -> Op | None:
     if kind == "field":
         columns: dict[str, dict[str, Any]] = json.loads(conflict["columns"] or "{}")
         if body.choice == "other":
-            return Op(table, row_id, {c: v["lost"] for c, v in columns.items()}, None)
+            lost = {c: v["lost"] for c, v in columns.items()}
+            if table in WHOLE_ROWS:
+                # The whole other version: with its keys, so a row deleted here since (the bin
+                # took the stint) comes back as an insert instead of failing.
+                kept = json.loads(conflict["row"] or "{}")
+                lost = {**{k: kept[k] for k in WHOLE_ROWS[table] if k in kept}, **lost}
+            return Op(table, row_id, lost, None)
         joined = body.text or {}
         if not joined or any(c not in columns or not columns[c].get("text") for c in joined):
             raise HTTPException(status_code=422, detail="«Beide zusammen» geht nur für Text.")

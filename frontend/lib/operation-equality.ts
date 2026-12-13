@@ -23,6 +23,7 @@
  */
 
 import type { CrewMember, OperationVehicle } from "@/lib/contexts/operations-context"
+import type { CheckedOutMember } from "@/lib/contexts/operations/types"
 
 /** Structural equality for the value shapes that appear in `Operation`. */
 function valuesEqual(a: unknown, b: unknown): boolean {
@@ -95,6 +96,14 @@ export function sameCrew(prev: readonly CrewMember[], next: readonly CrewMember[
     const n = next[i]
     return m.personnelId === n.personnelId && m.assignmentId === n.assignmentId && m.name === n.name
   })
+}
+
+/** The same people gone home while still assigned – the card's amber lines (name, time). */
+export function sameCheckedOut(
+  prev: readonly CheckedOutMember[] | undefined,
+  next: readonly CheckedOutMember[] | undefined,
+): boolean {
+  return valuesEqual(prev ?? [], next ?? [])
 }
 
 /** Same vehicles, same order, and everything their chip draws or toggles —

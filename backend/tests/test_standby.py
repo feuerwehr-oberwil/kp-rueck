@@ -18,7 +18,7 @@ from alembic.script import ScriptDirectory
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import Event, Incident, Setting
+from app.models import Event, Incident, Personnel, Setting
 from app.standby import (
     LOCAL_IDENTITY_START,
     _lift_identities,
@@ -536,6 +536,54 @@ async def test_a_conflict_cannot_be_decided_on_the_system_that_follows(
     assert (await editor_client.get(f"/api/standby/events/{a.id}/conflicts")).json()["decidable"] is False
     answer = await editor_client.post(f"/api/standby/conflicts/{conflict}/resolve", json={"choice": "other"})
     assert answer.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_taking_the_other_stint_brings_it_back_when_the_bin_took_it_here_since(
+    editor_client: AsyncClient, db_session, two_events
+):
+    """Sol r3 on #502: both systems wrote a different departure; then the lead desk binned its
+    stint. «Take the other side» inserts the other stint again instead of failing with 409."""
+    a, *_ = two_events
+    person = Personnel(id=uuid4(), name="Frei Daniel", role="atemschutz", status="available")
+    db_session.add(person)
+    await db_session.commit()
+    conn = await _driver(db_session)
+    row_id = uuid4()
+    kept = {
+        "id": str(row_id),
+        "event_id": str(a.id),
+        "personnel_id": str(person.id),
+        "checked_in": False,
+        "checked_in_at": "2026-12-13T00:00:00+00:00",
+        "checked_out_at": "2026-12-13T01:30:00+00:00",
+        "earlier_stints": [],
+    }
+    columns = {
+        "checked_in": {"kept": False, "lost": False, "text": False},
+        "checked_in_at": {"kept": kept["checked_in_at"], "lost": kept["checked_in_at"], "text": False},
+        "checked_out_at": {"kept": kept["checked_out_at"], "lost": "2026-12-13T01:45:00+00:00", "text": False},
+        "earlier_stints": {"kept": [], "lost": [], "text": False},
+    }
+    conflict_id = uuid4()
+    await conn.execute(
+        """
+        INSERT INTO event_conflicts (id, event_id, table_name, row_id, kind, kept_on, columns, row)
+        VALUES ($1, $2, 'event_attendance', $3, 'field', 'hosted', $4::jsonb, $5::jsonb)
+        """,
+        conflict_id,
+        a.id,
+        row_id,
+        json.dumps(columns),
+        json.dumps(kept),
+    )
+
+    answer = await editor_client.post(f"/api/standby/conflicts/{conflict_id}/resolve", json={"choice": "other"})
+
+    assert answer.status_code == 200, answer.text
+    back = await conn.fetchrow("SELECT personnel_id, checked_out_at FROM event_attendance WHERE id = $1", row_id)
+    assert back["personnel_id"] == person.id
+    assert back["checked_out_at"] == datetime(2026, 12, 13, 1, 45, tzinfo=UTC)
 
 
 @pytest.mark.asyncio

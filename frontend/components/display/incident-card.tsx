@@ -46,7 +46,7 @@ import { IncidentNumber } from "@/components/ui/incident-number"
 import { useTranslations } from "next-intl"
 import {
   AlertTriangle, Axe, Binoculars, Building2, FileCheck, FileText, Footprints,
-  Clock, Layers, MapPin, Package, Phone, Siren, Timer, Truck, Users, Waypoints,
+  Clock, Layers, LogOut, MapPin, Package, Phone, Siren, Timer, Truck, Users, Waypoints,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -271,11 +271,17 @@ export function DisplayIncidentCard({
   // to take both with it.
   const showRekoPerson = cardView.reko && !!operation.assignedReko
   const showCrewRow = cardView.mannschaft && !auftrag && operation.crew.length > 0
+  // People who went home while still assigned: a count, never names (mock pick 15B) – the
+  // wall and the share link report that the desk has something to release, not who.
+  const away = cardView.mannschaft && !auftrag ? (operation.checkedOutCrew ?? []) : []
+  const checkedOutCount = away.filter((member) => member.wentHome).length
+  // Assigned but never checked in (the Appell's bin took their only stint): not «ausgecheckt».
+  const notCheckedInCount = away.length - checkedOutCount
   const showVehicleRow = cardView.fahrzeuge && !auftrag && (operation.zuFuss || operation.vehicles.length > 0)
   const showMaterialRow = cardView.material && !auftrag && operation.materials.length > 0
   const showNachbarhilfeRow = !!operation.nachbarhilfe
   const showResourceBlock =
-    showRekoPerson || showCrewRow || showVehicleRow || showMaterialRow || showNachbarhilfeRow
+    showRekoPerson || showCrewRow || away.length > 0 || showVehicleRow || showMaterialRow || showNachbarhilfeRow
   const showMeldungBlock = cardView.meldung && !!operation.notes
   const showMelderBlock = cardView.melder && !!(operation.contact || operation.contactPhone)
   const showAuftragBlock = cardView.auftrag && !!auftrag
@@ -524,6 +530,15 @@ export function DisplayIncidentCard({
                   })}
                 </div>
               </div>
+            )}
+            {([["card.checkedOutCount", checkedOutCount], ["card.notCheckedInCount", notCheckedInCount]] as const).map(
+              ([key, count]) =>
+                count > 0 && (
+                  <div key={key} data-checked-out className="flex items-center gap-1.5 rounded-sm bg-warning/15 px-1.5 py-1 text-warning-foreground">
+                    <LogOut className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+                    <span className="min-w-0 break-words">{t(key, { count })}</span>
+                  </div>
+                ),
             )}
             {showVehicleRow && (
               <div className="flex items-start gap-1.5">

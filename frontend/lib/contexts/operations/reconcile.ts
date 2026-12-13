@@ -60,7 +60,9 @@ export interface EventRows {
       string,
       ReadonlyArray<
         Pick<ApiAssignment, "id" | "resource_type" | "resource_id" | "driver_stay" | "is_leader"> &
-          Partial<Pick<ApiAssignment, "purpose" | "reko_position">>
+          // `not_present`: the board's rows only – a share link names nobody who went home;
+          // it says only `went_home` (ViewerAssignment).
+          Partial<Pick<ApiAssignment, "purpose" | "reko_position" | "not_present">> & { went_home?: boolean }
       >
     >
   >
@@ -135,7 +137,10 @@ export function reconcileEvent(
     const assignments = assignmentsByIncident[operation.id] || []
     for (const assignment of assignments) {
       if (assignment.resource_type === "personnel") {
-        const person = personById.get(assignment.resource_id)
+        // The row's own word wins over the roster: a check-out between the two reads leaves the
+        // person in the roster but marks the row – it is the newer fact (and on a share link the
+        // roster's name must not show for somebody who went home).
+        const person = assignment.not_present || assignment.went_home ? undefined : personById.get(assignment.resource_id)
         if (person) {
           if (rekoPersonnelIds.has(person.id)) {
             // Every row of a Reko-function person is drawn as their Reko – a crew row too.
@@ -157,10 +162,14 @@ export function reconcileEvent(
           }
         } else {
           // Not in the checked-in roster: gone home while still assigned (kp-rueck-8).
+          const away = assignment.not_present
           ;(operation.checkedOutCrew ??= []).push({
             personnelId: assignment.resource_id,
             assignmentId: assignment.id,
             isLeader: assignment.is_leader,
+            name: away?.name ?? null,
+            checkedOutAt: away?.checked_out_at ? new Date(away.checked_out_at) : null,
+            wentHome: away ? away.checked_out_at != null : assignment.went_home === true,
           })
         }
       } else if (assignment.resource_type === "material") {
