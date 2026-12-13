@@ -108,8 +108,25 @@ describe("material double-booking guard", () => {
     await user.click(tape)
 
     // Ticked immediately – the confirm never opens.
-    await waitFor(() => expect(screen.getByText("Änderungen")).toBeDefined())
+    expect(await screen.findByRole("button", { name: "1 Änderung übernehmen" })).toBeEnabled()
     expect(screen.queryByText(/ist schon zugewiesen/)).toBeNull()
+  })
+
+  it("says how many changes «übernehmen» commits, and «Schliessen» with none", async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    // The footer's one button («Schliessen»; the ✕ shares the name).
+    const footerClose = () => screen.getAllByRole("button", { name: "Schliessen" }).find((b) => b.textContent === "Schliessen")
+    expect(footerClose()).toBeDefined()
+    expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull()
+
+    const tape = screen.getByRole("button", { name: /Triopan \/ Absperrband/ })
+    await user.click(tape)
+    expect(await screen.findByRole("button", { name: "1 Änderung übernehmen" })).toBeEnabled()
+    // Unticked again: nothing waits any more.
+    await user.click(tape)
+    await waitFor(() => expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull())
+    expect(footerClose()).toBeDefined()
   })
 
   it("clears the «just assigned» flash timer when the dialog unmounts", () => {
@@ -170,13 +187,13 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
     return { user, view, onOpenChange }
   }
 
-  it("frees the holder only together with the assign, at «Fertig»", async () => {
+  it("frees the holder only together with the assign, at «1 Änderung übernehmen»", async () => {
     const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
     const { user } = await moveThePump(onAssignMaterial)
     // Staged like the tick: nothing has left Einsatz 11 yet.
     expect(operationsState.removeMaterial).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole("button", { name: "Fertig" }))
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
     expect(operationsState.removeMaterial).toHaveBeenCalledExactlyOnceWith("incident-2", PUMP.id)
     expect(operationsState.removeMaterial.mock.invocationCallOrder[0]).toBeLessThan(onAssignMaterial.mock.invocationCallOrder[0])
@@ -189,13 +206,13 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
     const { user, onOpenChange } = await moveThePump(onAssignMaterial)
     operationsState.removeMaterial.mockResolvedValueOnce(false)
 
-    await user.click(screen.getByRole("button", { name: "Fertig" }))
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(operationsState.removeMaterial).toHaveBeenCalledOnce())
     expect(onAssignMaterial).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalled()
 
-    // The move stays staged: the next «Fertig» (now marking the open change) tries again.
-    await user.click(screen.getByRole("button", { name: /^Fertig/ }))
+    // The move stays staged: the next «übernehmen» tries again.
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
     expect(operationsState.removeMaterial).toHaveBeenCalledTimes(2)
     expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -209,37 +226,38 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
       operationsState.operations = [{ ...holder, materials: [], materialAssignments: new Map() }]
     })
 
-    await user.click(screen.getByRole("button", { name: /^Fertig/ }))
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
     expect(operationsState.removeMaterial).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenCalledWith(false)
     operationsState.operations = []
   })
 
-  // Sol review E round 3, S3: while «Fertig» waits for the release the picker is frozen – no
+  // Sol review E round 3, S3: while «übernehmen» waits for the release the picker is frozen – no
   // tick, no close – and the save closes it once done.
-  it("takes no edit and no close while «Fertig» waits for the release", async () => {
+  it("takes no edit and no close while «übernehmen» waits for the release", async () => {
     const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
     const { user, onOpenChange } = await moveThePump(onAssignMaterial)
     let release!: (freed: boolean) => void
     operationsState.removeMaterial.mockReturnValueOnce(new Promise<boolean>((resolve) => { release = resolve }))
 
-    await user.click(screen.getByRole("button", { name: /^Fertig/ }))
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Fertig/ })).toBeDisabled())
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
+    await waitFor(() => expect(screen.getByRole("button", { name: /Änderung(en)? übernehmen/ })).toBeDisabled())
     expect(screen.getByRole("button", { name: "Abbrechen" })).toBeDisabled()
     fireEvent.click(screen.getByRole("button", { name: /Tauchpumpe Gr\./ }))
     await user.keyboard("{Escape}")
-    expect(screen.getByText("Änderungen")).toBeDefined()
+    // Frozen: the click on the pump did not untick it – still one change.
+    expect(screen.getByRole("button", { name: "1 Änderung übernehmen" })).toBeDefined()
     expect(onOpenChange).not.toHaveBeenCalled()
 
     release(true)
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(onAssignMaterial).toHaveBeenCalledExactlyOnceWith(PUMP.id, "incident-1")
-    expect(screen.getByRole("button", { name: /^Fertig/ })).toBeEnabled()
+    expect(screen.getByRole("button", { name: /Änderung(en)? übernehmen/ })).toBeEnabled()
     operationsState.operations = []
   })
 
-  it("changes neither side when the picker closes without «Fertig»", async () => {
+  it("changes neither side when the picker closes without «übernehmen»", async () => {
     const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
     const { view } = await moveThePump(onAssignMaterial)
     view.unmount()
@@ -440,7 +458,8 @@ describe("special functions in the crew list", () => {
     // Swap them: untick the one on this incident, tick the namesake.
     await user.click(screen.getByRole("button", { name: /Meier Alex\s*Sdt/ }))
     await user.click(screen.getByRole("button", { name: /Meier Alex\s*Kpl/ }))
-    await user.click(screen.getByRole("button", { name: /Fertig/ }))
+    // One taken off, one added: two changes.
+    await user.click(await screen.findByRole("button", { name: "2 Änderungen übernehmen" }))
 
     expect(onAssignPerson).toHaveBeenCalledExactlyOnceWith("p-2", "Meier Alex", "incident-1")
     expect(onRemovePerson).toHaveBeenCalledExactlyOnceWith("incident-1", "p-1")
@@ -567,13 +586,13 @@ describe("vor Ort / zurück in the vehicle assignment", () => {
   })
 
   // Astra kp-rueck-18: a vehicle tap is the assignment, unlike the staged crew and material
-  // ticks – the dialog says so instead of offering a «Fertig» that commits nothing.
-  it("says a tap applies at once and closes with «Schliessen», not «Fertig»", () => {
+  // ticks – the dialog says so instead of offering a button that commits nothing.
+  it("says a tap applies at once and closes with «Schliessen», not «übernehmen»", () => {
     renderVehicles(undefined)
     expect(screen.getByText(/1 Fahrzeug zugewiesen · Antippen gilt sofort/)).toBeInTheDocument()
     // The footer button, beside the ✕ that is called «Schliessen» too.
     expect(screen.getAllByRole("button", { name: "Schliessen" }).some((b) => b.textContent === "Schliessen")).toBe(true)
-    expect(screen.queryByRole("button", { name: /Fertig|Abbrechen/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: /übernehmen|Abbrechen/ })).toBeNull()
   })
 })
 

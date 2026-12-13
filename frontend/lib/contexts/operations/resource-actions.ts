@@ -579,7 +579,10 @@ export function createResourceActions(board: BoardMutationContext) {
         // Prompt for a driver if this vehicle doesn't have one yet. Drivers are
         // event-scoped (EventSpecialFunction), so a vehicle that already has a
         // driver from elsewhere in the event isn't prompted again. Non-fatal:
-        // if we can't determine the driver state, we simply skip the prompt.
+        // if the driver state does not arrive, a toast says so and offers the
+        // question («Fahrer prüfen») – never a silent skip.
+        const stillAssigned = () =>
+          operationsRef.current.find((op) => op.id === operationId)?.vehicles.some((v) => v.vehicleId === vehicleId) ?? false
         if (selectedEvent?.id) {
           try {
             const functions = await apiClient.getEventSpecialFunctions(selectedEvent.id)
@@ -590,16 +593,23 @@ export function createResourceActions(board: BoardMutationContext) {
             // round-trips after the assignment, so the operator may have already
             // unassigned the vehicle. Only prompt if it's still on this incident,
             // otherwise the prompt appears to fire on *un*assignment.
-            const stillAssigned = operationsRef.current
-              .find((op) => op.id === operationId)
-              ?.vehicles.some((v) => v.vehicleId === vehicleId)
-            if (!hasDriver && stillAssigned) {
+            if (!hasDriver && stillAssigned()) {
               // Carrying the incident is what lets the prompt offer to take the
               // vehicle back off it when nobody is found to drive it.
               setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
             }
           } catch (err) {
             console.error("Failed to check vehicle driver state:", err)
+            toast.warning(translateOutsideReact('notifications.operations.driverNotCheckedTitle', { vehicle: vehicleName }), {
+              description: translateOutsideReact('notifications.operations.driverNotCheckedDescription'),
+              action: {
+                label: translateOutsideReact('notifications.operations.driverNotCheckedAction'),
+                // Only while the vehicle is still on this Einsatz – the same guard as above.
+                onClick: () => {
+                  if (stillAssigned()) setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
+                },
+              },
+            })
           }
         }
         return true

@@ -9,12 +9,12 @@ import type { Binding } from "@/components/kanban/assignment-occupancy"
 
 /**
  * The Doppelbelegung path of `ResourceAssignmentDialog`: `askConflict` when the operator ticks
- * a resource held elsewhere, `releaseStaged` per ticked resource at «Fertig», and
+ * a resource held elsewhere, `releaseStaged` per ticked resource at «übernehmen», and
  * `clearStagedMoves` when the dialog opens.
  *
  * «Jetzt verschieben» answered in the prompt, per resource id: the holders it leaves. Staged
- * like the tick – «Fertig» frees them and then assigns, closing without «Fertig» changes
- * neither side. Read only at «Fertig», so a ref.
+ * like the tick – «übernehmen» frees them and then assigns, closing without it changes
+ * neither side. Read only at «übernehmen», so a ref.
  */
 export function useStagedMoves({
   assignTarget,
@@ -46,7 +46,7 @@ export function useStagedMoves({
    * assignment started.
    *
    * «Jetzt verschieben» only ticks the resource; the move is staged in `stagedMoves` and
-   * happens together with the assign at «Fertig» (`releaseStaged`). «Danach vormerken» plans
+   * happens together with the assign at «übernehmen» (`releaseStaged`). «Danach vormerken» plans
    * it at once and leaves it unticked – nothing is assigned now.
    */
   const askConflict = (
@@ -82,10 +82,10 @@ export function useStagedMoves({
   }
 
   /**
-   * «Fertig» for one ticked resource: free it from the holders a staged move leaves. Resolves
+   * «übernehmen» for one ticked resource: free it from the holders a staged move leaves. Resolves
    * false when a release fails (its context toasts it): the caller then skips the assign, so
    * «Jetzt verschieben» never ends as a double booking, and the holders not yet freed stay
-   * staged for the next «Fertig». A holder that no longer holds it (released elsewhere since
+   * staged for the next «übernehmen». A holder that no longer holds it (released elsewhere since
    * the prompt; an Auftrag release the server answers 404) counts as freed – no new question.
    */
   const releaseStaged = async (resourceType: 'personnel' | 'material', resourceId: string): Promise<boolean> => {

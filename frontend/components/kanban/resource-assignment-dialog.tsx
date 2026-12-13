@@ -221,7 +221,7 @@ export function ResourceAssignmentDialog({
   // dialog is open) was wiping the user's in-progress ticks — boxes appeared to
   // untick themselves. Guarding on the false→true edge keeps selections stable.
   const wasOpenRef = useRef(false)
-  // Counts the openings, so a «Fertig» that finishes after a close and reopen leaves the new
+  // Counts the openings, so an «übernehmen» that finishes after a close and reopen leaves the new
   // picker open (`handleConfirm`).
   const openSession = useRef(0)
   useEffect(() => {
@@ -243,9 +243,9 @@ export function ResourceAssignmentDialog({
     return op ? { number: op.number ?? null, place: getIncidentLocationLabel(op) } : null
   }, [assignTarget, operations, operationId])
 
-  // One «Fertig» at a time: a second click while releases run would free and assign twice.
+  // One «übernehmen» at a time: a second click while releases run would free and assign twice.
   // The ref answers synchronously (a double click); `saving` freezes the picker meanwhile – no
-  // tick, no close – so what «Fertig» commits is what the operator sees.
+  // tick, no close – so what «übernehmen» commits is what the operator sees.
   const committing = useRef(false)
   const [saving, setSaving] = useState(false)
   const close = () => {
@@ -418,7 +418,7 @@ export function ResourceAssignmentDialog({
     return () => window.removeEventListener("keydown", onKey)
   }, [open])
 
-  // Commit changes when "Fertig" is clicked (for crew and materials). A failed staged release
+  // Commit changes on «N Änderungen übernehmen» (crew and materials). A failed staged release
   // keeps the dialog open with its ticks, so the operator sees what did not go through.
   const handleConfirm = async () => {
     if (!operationId) {
@@ -523,25 +523,19 @@ export function ResourceAssignmentDialog({
     }
   }
 
-  // Check if there are pending changes
-  const hasPendingChanges = useMemo(() => {
-    if (resourceType === 'crew') {
-      const currentSet = new Set(assignedPersonnelIds)
-      if (selectedPersonnel.size !== currentSet.size) return true
-      for (const id of selectedPersonnel) {
-        if (!currentSet.has(id)) return true
-      }
-      return false
+  // How many ticks differ from what is assigned (added + taken off): the footer says what
+  // «übernehmen» commits. Vehicles apply on the tap and never wait.
+  const pendingChangeCount = useMemo(() => {
+    const changed = (assigned: Iterable<string>, selected: ReadonlySet<string>) => {
+      const current = new Set(assigned)
+      let count = 0
+      for (const id of selected) if (!current.has(id)) count++
+      for (const id of current) if (!selected.has(id)) count++
+      return count
     }
-    if (resourceType === 'materials') {
-      const currentSet = new Set(assignedMaterials)
-      if (selectedMaterials.size !== currentSet.size) return true
-      for (const id of selectedMaterials) {
-        if (!currentSet.has(id)) return true
-      }
-      return false
-    }
-    return false
+    if (resourceType === 'crew') return changed(assignedPersonnelIds, selectedPersonnel)
+    if (resourceType === 'materials') return changed(assignedMaterials, selectedMaterials)
+    return 0
   }, [resourceType, selectedPersonnel, selectedMaterials, assignedPersonnelIds, assignedMaterials])
 
   const resourceList = (
@@ -615,8 +609,10 @@ export function ResourceAssignmentDialog({
     <AssignmentFilterControls filters={filters} resourceType={resourceType} assignedVehicleNames={assignedVehicleNames} />
   )
 
-  // «Abbrechen» / «Fertig» only where «Fertig» commits a selection (crew, material); a vehicle
-  // is assigned on the tap, so its one button is «Schliessen» – nothing waits to be taken over.
+  // «Abbrechen» and «3 Änderungen übernehmen» where the ticks wait (crew, material); with no
+  // change the button is «Schliessen». A vehicle is assigned on the tap, so its one button is
+  // «Schliessen» – nothing waits to be taken over.
+  const commits = resourceType !== 'vehicles' && pendingChangeCount > 0
   const footerButtons = (
     <>
       {(resourceType === 'crew' || resourceType === 'materials') && (
@@ -625,17 +621,12 @@ export function ResourceAssignmentDialog({
         </Button>
       )}
       <Button
-        onClick={resourceType === 'vehicles' ? close : handleConfirm}
+        onClick={commits ? handleConfirm : close}
         disabled={saving}
         className="hover-delight"
       >
         {saving && <ShellLoader className="size-4" />}
-        {resourceType === 'vehicles' ? t('common.close') : t('common.done')}
-        {hasPendingChanges && (resourceType === 'crew' || resourceType === 'materials') && (
-          <span className="ml-1.5 px-1.5 py-0.5 text-2xs bg-action-foreground/20 rounded">
-            {t('assignmentDialog.changes')}
-          </span>
-        )}
+        {commits ? t('assignmentDialog.applyChanges', { count: pendingChangeCount }) : t('common.close')}
       </Button>
     </>
   )
@@ -650,7 +641,7 @@ export function ResourceAssignmentDialog({
 
   // PHONE (U3 B, 08.11.2026): the one bottom sheet – grip and swipe-to-close (through
   // `onOpenChange`, like the ✕), the head, the search and filters fixed, the list scrolling,
-  // «Abbrechen» / «Fertig» in a footer that stays on the keys. Full height (`fill`): the sheet
+  // «Abbrechen» / «übernehmen» in a footer that stays on the keys. Full height (`fill`): the sheet
   // does not jump while a search or a filter shortens the list. Opening focuses the sheet, not
   // the search (ui/sheet.tsx) – no keyboard until a tap.
   // DESK: L, a work surface – fixed height and place (dialog-frame.ts), so the list scrolls

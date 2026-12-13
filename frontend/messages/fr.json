@@ -2464,7 +2464,7 @@
       "filterGroupDepot": "Emplacement",
       "filterGroupMaterialType": "Type",
       "filterGroupAssignment": "Attribution",
-      "changes": "Modifications",
+      "applyChanges": "{count, plural, one {Appliquer # modification} other {Appliquer # modifications}}",
       "vehicleDriver": "Conducteur : {name}",
       "vehicleNoDriver": "Pas de conducteur",
       "outOfService": "Pas prêt à l'engagement"
@@ -3321,6 +3321,9 @@
       "assignConflictDescription": "{name} vient d’être modifié par quelqu’un d’autre – rien n’a été attribué.",
       "assignFailedDescription": "{name} n’a pas pu être attribué.",
       "assignFailedFollowupTitle": "Non attribué",
+      "driverNotCheckedTitle": "Conducteur de {vehicle} non vérifié",
+      "driverNotCheckedDescription": "La liste des conducteurs n’est pas arrivée – choisis le conducteur maintenant.",
+      "driverNotCheckedAction": "Vérifier le conducteur",
       "assignRekoFailedTitle": "Reconnaissance non attribuée",
       "assignRekoFailedDescription": "{name} n’a pas pu être attribué à la reconnaissance.",
       "errorTitle": "Erreur",

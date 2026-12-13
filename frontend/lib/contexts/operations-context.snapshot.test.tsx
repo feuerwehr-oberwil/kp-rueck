@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "sonner"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { useState, type ReactNode } from "react"
 
@@ -538,6 +539,41 @@ describe("OperationsProvider — assignment work that may still ask (⌘K waits 
       await resolving
     })
     expect(rendered.result.current.isAssignmentSettling()).toBe(false)
+  })
+})
+
+describe("OperationsProvider — driver check after a vehicle lands", () => {
+  it("a driver list that does not arrive says so and offers «Fahrer prüfen»", async () => {
+    const warning = vi.spyOn(toast, "warning")
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(rendered.result.current.operations).toHaveLength(2))
+    api.assignResource.mockResolvedValue({ id: "as-new", driver_stay: false })
+    api.unassignResource.mockReset().mockResolvedValue(undefined)
+    api.getEventSpecialFunctions.mockRejectedValue(new Error("offline"))
+
+    await act(async () => {
+      await rendered.result.current.assignVehicleToOperation("v-mtw", "MTW", "inc-bare")
+    })
+    await act(async () => {
+      await rendered.result.current.resolveResourceConflict("move")
+    })
+
+    await waitFor(() => expect(warning).toHaveBeenCalled())
+    const [title, options] = warning.mock.calls.at(-1)!
+    expect(title).toBe("Fahrer von MTW nicht geprüft")
+    expect(options?.description).toBe("Die Fahrerliste kam nicht an – Fahrer jetzt wählen.")
+    expect(rendered.result.current.vehicleNeedingDriver).toBeNull()
+
+    const action = options?.action
+    if (typeof action !== "object" || action === null || !("onClick" in action)) throw new Error("no «Fahrer prüfen» action")
+    expect(action.label).toBe("Fahrer prüfen")
+    act(() => action.onClick({} as React.MouseEvent<HTMLButtonElement>))
+    expect(rendered.result.current.vehicleNeedingDriver).toEqual({
+      vehicleId: "v-mtw",
+      vehicleName: "MTW",
+      incidentId: "inc-bare",
+    })
+    warning.mockRestore()
   })
 })
 

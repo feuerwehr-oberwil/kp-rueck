@@ -118,6 +118,11 @@ will keep holding.
 
 ### Changed
 
+- **The crew and material picker says what it commits.** Its footer reads «Abbrechen» and «3 Änderungen
+  übernehmen» (the ticks added and taken off); with no change, «Schliessen». After a vehicle lands, a
+  driver list that does not arrive says so – «Fahrer von TLF nicht geprüft» with «Fahrer prüfen» –
+  instead of skipping the driver question silently.
+
 - **The board's questions take the next step instead of asking.** Moving a card into «Reko»
   without a Reko person opens the Reko picker (the Reko people, then everybody else checked in);
   into «Reko abgeschlossen» without a report opens the Reko form. «Ressourcen fehlen» lists the

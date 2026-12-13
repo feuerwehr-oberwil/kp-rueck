@@ -1030,7 +1030,7 @@
       "filterGroupDepot": "Standort",
       "filterGroupMaterialType": "Typ",
       "filterGroupAssignment": "Zuweisung",
-      "changes": "Änderungen",
+      "applyChanges": "{count, plural, one {# Änderung übernehmen} other {# Änderungen übernehmen}}",
       "vehicleDriver": "Fahrer: {name}",
       "vehicleNoDriver": "Kein Fahrer",
       "outOfService": "Nicht einsatzbereit"
@@ -3516,6 +3516,9 @@
       "assignConflictDescription": "{name} wurde gerade von jemand anderem geändert – nichts zugewiesen.",
       "assignFailedDescription": "{name} konnte nicht zugewiesen werden.",
       "assignFailedFollowupTitle": "Nicht zugewiesen",
+      "driverNotCheckedTitle": "Fahrer von {vehicle} nicht geprüft",
+      "driverNotCheckedDescription": "Die Fahrerliste kam nicht an – Fahrer jetzt wählen.",
+      "driverNotCheckedAction": "Fahrer prüfen",
       "assignRekoFailedTitle": "Reko nicht zugewiesen",
       "assignRekoFailedDescription": "{name} konnte nicht als Reko zugewiesen werden.",
       "errorTitle": "Fehler",
