@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
+from ..crud import events as events_crud
 from ..database import get_db
 from ..models import Event, Incident, JournalEntry, Notification, User
 from ..services.journal import entry_out, event_open_pendenzen, journal_rows
@@ -157,11 +158,15 @@ async def append_journal_line(
     user: CurrentEditor,
 ) -> schemas.JournalEntryOut:
     """A manual line — something that happened and belongs to no card, or one that the
-    operator wants on record next to a card (`incident_id`). Idempotent on `client_id`."""
+    operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+    A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
+    `event_archived_no_new`; a plain line stays allowed."""
     text = payload.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Leerer Eintrag")
     await _event_or_404(db, event_id)
+    if payload.due_at is not None:
+        await events_crud.ensure_event_open(db, event_id)
     if payload.incident_id is not None:
         incident = await db.get(Incident, payload.incident_id)
         if incident is None or incident.event_id != event_id:

@@ -578,6 +578,11 @@ async def unmerge_report(
         except MergeWorkError as e:
             raise MergeRefusedError(e.reason) from e
 
+    # The report is a card on the board again – not on an archived Ereignis
+    # (``events.ensure_event_open``). After the row locks above, before the Ereignis
+    # row is stamped below.
+    await events_crud.ensure_event_open(db, report.event_id)
+
     # The restore half of crud.restore_incident: a side-effect completion goes,
     # a route stop goes to the end of its route (its old slot may be taken).
     if report.completed_at == report.deleted_at:

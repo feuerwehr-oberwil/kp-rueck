@@ -17,6 +17,7 @@ from ..models import (
 )
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
+from . import events as events_crud
 from .active_resources import active_resource_ids
 from .personnel import name_key
 
@@ -163,7 +164,8 @@ async def check_in_personnel(
         guest of another Ereignis counts as not found)
 
     Raises:
-        DomainError: ``person_unavailable`` – the person is marked unavailable
+        DomainError: ``person_unavailable`` – the person is marked unavailable;
+            ``event_archived_no_new`` – the Ereignis is archived
         CheckOutChangedError: ``resume`` given, but the row is no longer that departure
             (somebody checked the person in, out again, or cleared them meanwhile).
     """
@@ -179,6 +181,9 @@ async def check_in_personnel(
     # Can't check in if unavailable
     if person.status == "unavailable":
         raise unavailable_error()
+    # Nobody arrives at an archived Ereignis, and one archived meanwhile is waited for: its
+    # check-out of everyone present must not miss this check-in. After the person's row lock.
+    await events_crud.ensure_event_open(db, event_id)
 
     is_assigned = await _is_personnel_assigned(db, event_id, personnel_id)
 

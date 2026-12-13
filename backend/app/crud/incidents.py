@@ -1310,8 +1310,9 @@ async def restore_incident(
 
     Raises ``DomainError`` (409): the incident is not deleted (``incident_already_restored`` –
     a double-click on the undo toast is harmless), it was merged (``incident_restore_merged``),
-    or an old assignment would conflict with the current deployment or inventory
-    (``incident_restore_resource_conflict``).
+    an old assignment would conflict with the current deployment or inventory
+    (``incident_restore_resource_conflict``), or the Ereignis is archived
+    (``event_archived_no_new``).
     """
     incident = await lock_incident_with_group(db, incident_id)
     if incident is None:
@@ -1381,6 +1382,10 @@ async def restore_incident(
                 raise _restore_conflict(resource.name if resource else str(ref[1]))
             if ref in busy and not (isinstance(resource, Material) and resource.consumable):
                 raise _restore_conflict(resource.name)
+
+    # A restored card is open work again, like a new one (``events.ensure_event_open``):
+    # after the resource locks above, before the Ereignis row is stamped below.
+    await events_crud.ensure_event_open(db, incident.event_id)
 
     # If the delete stamped `completed_at` as a side effect (both timestamps set
     # to the same `now`), clear it so the restored incident isn't wrongly

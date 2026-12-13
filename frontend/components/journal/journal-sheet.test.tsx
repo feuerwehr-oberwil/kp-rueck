@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
-import type { ApiJournalEntry } from "@/lib/api/types"
+import { ApiError, type ApiJournalEntry } from "@/lib/api/types"
 import type { Operation } from "@/lib/contexts/operations-context"
 import type { IncidentChoice } from "@/lib/journal"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
@@ -257,6 +257,16 @@ describe("JournalSheet", () => {
     await user.type(input, "{Enter}")
     await waitFor(() => expect(api.appendJournal).toHaveBeenCalledTimes(2))
     expect(api.appendJournal.mock.calls[1][1].client_id).toBe(api.appendJournal.mock.calls[0][1].client_id)
+  })
+
+  it("says why when an archived Ereignis refuses the line (a Pendenz)", async () => {
+    const user = userEvent.setup()
+    const reason = "Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu."
+    api.appendJournal.mockRejectedValueOnce(new ApiError(reason, 409, true, "event_archived_no_new"))
+    renderSheet()
+    await screen.findAllByTestId("journal-row")
+    await user.type(screen.getByRole("textbox", { name: "Neuer Eintrag im Verlauf" }), "Schlüssel zurück{Enter}")
+    expect(await screen.findByRole("alert")).toHaveTextContent(reason)
   })
 
   it("corrects a manual line by appending, and the old wording stays readable", async () => {

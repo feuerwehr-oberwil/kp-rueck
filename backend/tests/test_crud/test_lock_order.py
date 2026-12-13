@@ -657,6 +657,22 @@ async def test_a_reopen_waits_for_an_archive_under_way_and_is_refused(board: Boa
     assert refused.value.code == ErrorCode.EVENT_ARCHIVED_NO_NEW
 
 
+async def test_a_check_in_waits_for_an_archive_under_way_and_is_refused(board: Board):
+    # q30: a check-in committing in the same moment as the archive slipped past its check-out of
+    # everyone present – the Ereignis closed with somebody «anwesend» forever.
+    async with board.sessions() as archiving, board.sessions() as arriving:
+        assert await events_crud.archive_event(archiving, board.event_id) is not None
+        check_in = asyncio.create_task(checkin_crud.check_in_personnel(arriving, board.event_id, board.person_id))
+        await wait_until_blocked(board.sessions)
+        await archiving.commit()
+
+        with pytest.raises(DomainError) as refused:
+            await asyncio.wait_for(check_in, timeout=10)
+        await arriving.rollback()
+
+    assert refused.value.code == ErrorCode.EVENT_ARCHIVED_NO_NEW
+
+
 async def test_a_poll_that_read_before_an_archive_does_not_store_its_answers_again(board: Board):
     # The poller read the Ereignis as open, the archive purged the answers, and the poll's
     # write brought them back until its next purge (Sol review).
