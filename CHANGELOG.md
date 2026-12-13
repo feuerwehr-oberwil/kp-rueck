@@ -219,6 +219,11 @@ will keep holding.
 
 ### Fixed
 
+- **The Divera poll finds a missed alarm behind 50 known ones.** Each poll took the 50 newest
+  open alarms and stopped, known or not: with more open alarms than that (a storm night), the
+  oldest one a webhook missed never reached the pool. The cap now counts only the alarms a poll
+  takes in. `DIVERA_POLL_MAX_ALARMS` keeps its name and default.
+
 - **Archiving an Ereignis decides on what is there now.**
   - An archived Ereignis takes no new Einsatz or Auftrag: a desk that still shows the board gets
     «Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.» (409 `event_archived_no_new`).
