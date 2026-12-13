@@ -15,6 +15,7 @@ const step = (incident_id: string, key: ApiRegieStep['key'], due_at: string | nu
   incident_id,
   key,
   due_at,
+  withheld: false,
   rolling: false,
   progress: null,
   eta_seconds: null,
