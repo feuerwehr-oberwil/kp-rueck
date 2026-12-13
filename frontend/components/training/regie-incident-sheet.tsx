@@ -150,12 +150,14 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">{stepLabel(step.key)}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {step.rolling ? (
-                            <DriveProgress step={step} />
+                          {step.withheld ? (
+                            t('regie.rapportWithheld')
                           ) : step.due_at ? (
                             countdownText(Date.parse(step.due_at), clock, (key, values) =>
                               key === 'in' ? t('regie.in', values) : t('regie.due'),
                             )
+                          ) : step.rolling ? (
+                            <DriveProgress step={step} />
                           ) : (
                             t('regie.noDue')
                           )}

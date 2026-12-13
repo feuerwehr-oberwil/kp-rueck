@@ -25,6 +25,7 @@ vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.f
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))
 
 import { RegieIncidentSheet } from './regie-incident-sheet'
+import { RegieIncidents } from './regie-incidents'
 import { RegieProvider } from './regie-provider'
 import { RegieStoerung } from './regie-stoerung'
 import { RegieRunStrip, RegieTimeline } from './regie-timeline'
@@ -88,6 +89,7 @@ describe('Regie page', () => {
       incident_id: 'i-open',
       key: 'field_complete' as const,
       due_at: new Date(Date.now() + 40_000).toISOString(),
+      withheld: false,
       rolling: false,
       progress: null,
       eta_seconds: null,
@@ -126,6 +128,28 @@ describe('Regie page', () => {
     // Also on the stop itself («Wir übernehmen»): still one person.
     rerender(sheet({ ...stop, crew: [crewMember('Muster Hans', 'p1')] }))
     expect(screen.getByText(/· 1 Person ·/)).toBeInTheDocument()
+  })
+
+  it('a closed incident whose Rapport the Autopilot leaves out says «Rapport bleibt aus»', async () => {
+    const step = {
+      incident_id: 'i-done',
+      key: 'rapport' as const,
+      due_at: null,
+      withheld: true,
+      rolling: false,
+      progress: null,
+      eta_seconds: null,
+    }
+    api.getRegie.mockResolvedValue(
+      regie({ incidents: [{ incident_id: 'i-done', held: false, mitspieler: false, steps: [step] }] }),
+    )
+    renderWithIntl(
+      <RegieProvider eventId="e1">
+        <RegieIncidents />
+      </RegieProvider>,
+    )
+    expect(await screen.findByText('Rapport bleibt aus')).toBeInTheDocument()
+    expect(screen.queryByText(/Rapport eingetroffen/)).not.toBeInTheDocument()
   })
 
   it('the run strip holds the clock and a labelled Pause (owner 24.11.: not in the header bar)', async () => {

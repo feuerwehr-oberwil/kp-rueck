@@ -766,8 +766,8 @@ async def test_simulate_checkin_trickle_schedules(
     editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
 ):
     """Trickle mode returns the schedule instead of checking in immediately."""
-    from app.api.training_simulate import _trickle_tasks
     from app.models import Personnel
+    from app.services.training_trickle import stop as stop_trickle
 
     for i in range(3):
         db_session.add(Personnel(id=uuid4(), name=f"AdF Trickle {i}", status="available"))
@@ -791,9 +791,7 @@ async def test_simulate_checkin_trickle_schedules(
         )
         assert response.status_code == 409
     finally:
-        task = _trickle_tasks.pop(training_event.id, None)
-        if task:
-            task.cancel()
+        stop_trickle(training_event.id)
 
 
 # ============================================

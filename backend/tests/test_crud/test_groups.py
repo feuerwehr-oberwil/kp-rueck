@@ -26,6 +26,7 @@ from app.crud import incidents as incidents_crud
 from app.crud import print_jobs as print_jobs_crud
 from app.models import (
     Event,
+    EventSpecialFunction,
     Incident,
     IncidentAssignment,
     IncidentGroup,
@@ -810,6 +811,37 @@ class TestJetztVerschieben:
             await db_session.scalar(select(PlannedAssignment.id).where(PlannedAssignment.incident_id == target.id))
             is None
         )
+
+    async def test_the_vehicles_fahrer_moves_along_and_the_rest_of_the_crew_stays(
+        self, db_session, test_event, test_user, mock_request, test_vehicle, person_a, person_b
+    ):
+        """Sign-off q33: Anna drives A's TLF and leads A's crew. Moving the TLF to B takes her
+        along – on A she would be double-booked – and A's lead passes to Bruno, as when she moves."""
+        source = await _make_incident(db_session, test_event, test_user, title="A", status="active")
+        target = await _make_incident(db_session, test_event, test_user, title="B", status="active")
+        row = await assignment_crud.assign_resource(
+            db_session, source.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        for person in (person_a, person_b):
+            await assignment_crud.assign_resource(
+                db_session, source.id, "personnel", person.id, test_user, mock_request
+            )
+        db_session.add(
+            EventSpecialFunction(
+                event_id=test_event.id, personnel_id=person_a.id, function_type="driver", vehicle_id=test_vehicle.id
+            )
+        )
+        await db_session.flush()
+        assert (await self._row(db_session, source.id, person_a.id)).is_leader
+
+        moved = await assignment_crud.transfer_assignments(
+            db_session, source.id, target.id, test_user, mock_request, only_assignment_ids=[row.id], exclusive=True
+        )
+
+        assert moved["assignment_ids"][0] == (await self._row(db_session, target.id, test_vehicle.id)).id
+        assert await self._row(db_session, target.id, person_a.id) is not None
+        assert await self._row(db_session, source.id, person_a.id) is None
+        assert (await self._row(db_session, source.id, person_b.id)).is_leader
 
 
 # ============================================

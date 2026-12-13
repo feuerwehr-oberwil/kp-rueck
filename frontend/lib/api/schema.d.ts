@@ -1350,6 +1350,8 @@ export interface paths {
          * Append Journal Line
          * @description A manual line — something that happened and belongs to no card, or one that the
          *     operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+         *     A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
+         *     `event_archived_no_new`; a plain line stays allowed.
          */
         post: operations["append_journal_line_api_events__event_id__journal_post"];
         delete?: never;
@@ -5921,8 +5923,8 @@ export interface paths {
          * Simulate Vehicle Breakdown
          * @description Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
          *
-         *     Raises a critical exercise notification, writes the fact on the incident and stops the
-         *     vehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The
+         *     Raises a critical exercise notification, writes the fact on the incident and parks the
+         *     vehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The
          *     assignment is deliberately left in place: cleaning up is the exercise.
          *
          *     The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
@@ -12265,7 +12267,7 @@ export interface components {
         };
         /**
          * RegieStep
-         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled.
+         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled.
          */
         RegieStep: {
             /**
@@ -12280,6 +12282,8 @@ export interface components {
             key: "reko_arrived" | "reko_report" | "drive_to_incident" | "vehicle_on_scene" | "field_complete" | "drive_to_magazin" | "rapport";
             /** Due At */
             due_at: string | null;
+            /** Withheld */
+            withheld: boolean;
             /** Rolling */
             rolling: boolean;
             /** Progress */
