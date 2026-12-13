@@ -102,6 +102,10 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
   const stepLabel = useStepLabel()
   const { state, clock, placeOf, actions, isBusy } = useRegie()
   const regie = op ? state?.incidents.find((i) => i.incident_id === op.id) : undefined
+  // The stop's own crew and its Auftrag's: both stand in the field (as on /feld). Each person once.
+  const crew = op
+    ? new Set([...op.crew.map((c) => c.personnelId), ...(op.auftragResources?.personnel ?? []).map((p) => p.resourceId)]).size
+    : 0
 
   return (
     <RegieSheet
@@ -110,7 +114,7 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
       title={op ? placeOf(op) : ''}
       description={
         op
-          ? t('regie.sheetLine', { status: getOperationStatusLabel(op.status), crew: op.crew.length, vehicles: op.vehicles.length })
+          ? t('regie.sheetLine', { status: getOperationStatusLabel(op.status), crew, vehicles: op.vehicles.length })
           : ''
       }
     >
@@ -150,12 +154,14 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">{stepLabel(step.key)}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {step.rolling ? (
-                            <DriveProgress step={step} />
+                          {step.withheld ? (
+                            t('regie.rapportWithheld')
                           ) : step.due_at ? (
                             countdownText(Date.parse(step.due_at), clock, (key, values) =>
                               key === 'in' ? t('regie.in', values) : t('regie.due'),
                             )
+                          ) : step.rolling ? (
+                            <DriveProgress step={step} />
                           ) : (
                             t('regie.noDue')
                           )}
@@ -232,7 +238,7 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
           </RegieSheetSection>
 
           <RegieSheetSection title={t('regie.newSite')} hint={t('simulation.fieldReportHint')}>
-            {op.crew.length === 0 ? (
+            {crew === 0 ? (
               <p className="text-xs text-muted-foreground">{t('regie.newSiteNoCrew')}</p>
             ) : (
               <RegieNewSiteForm busy={isBusy(`inject:${op.id}`)} onSend={(text) => actions.fieldReport(op, text)} />

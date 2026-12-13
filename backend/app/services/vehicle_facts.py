@@ -33,33 +33,36 @@ from .audit import log_action
 VehicleFact = Literal["vehicle_on_site", "vehicle_returned", "vehicle_down"]
 
 
-def broke_down_in_exercise() -> ColumnElement[bool]:
-    """True for an `IncidentAssignment` row whose vehicle broke down in the Übung on it.
+def assignment_has_fact(fact: VehicleFact) -> ColumnElement[bool]:
+    """True for an `IncidentAssignment` row whose vehicle has `fact` on that assignment.
 
-    The Übung's «Fahrzeug fällt aus» never touches the shared vehicle's readiness (Astra hunt
-    2026-12-12); this fact, keyed by the assignment, is what marks it down. Used where the
-    exercise picks a vehicle: the next breakdown and the simulated drives.
+    «vehicle_down»: the Übung's «Fahrzeug fällt aus» never touches the shared vehicle's
+    readiness (Astra hunt 2026-12-12); this fact, keyed by the assignment, is what marks it
+    down – the next breakdown and the simulated drives skip it. «vehicle_on_site»: the vehicle
+    reached the Schadenplatz on this stint – the Übung does not drive it out again.
     """
     return (
         select(AuditLog.id)
         .where(AuditLog.resource_type == "incident")
         .where(AuditLog.resource_id == IncidentAssignment.incident_id)
-        .where(AuditLog.action_type == "vehicle_down")
+        .where(AuditLog.action_type == fact)
         .where(AuditLog.changes_json["assignment_id"].astext == cast(IncidentAssignment.id, String))
         .exists()
     )
 
 
-async def exercise_breakdowns(db: AsyncSession, incident_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
-    """The assignment ids on these incidents whose vehicle broke down in the Übung – the
-    same fact as `broke_down_in_exercise`, read once for a whole Regie state."""
+async def assignments_with_fact(
+    db: AsyncSession, incident_ids: Collection[uuid.UUID], fact: VehicleFact
+) -> set[uuid.UUID]:
+    """The assignment ids on these incidents with `fact` – the same rule as
+    `assignment_has_fact`, read once for a whole Regie state."""
     if not incident_ids:
         return set()
     result = await db.execute(
         select(AuditLog.changes_json["assignment_id"].astext)
         .where(AuditLog.resource_type == "incident")
         .where(AuditLog.resource_id.in_(incident_ids))
-        .where(AuditLog.action_type == "vehicle_down")
+        .where(AuditLog.action_type == fact)
     )
     return {uuid.UUID(value) for value in result.scalars() if value}
 

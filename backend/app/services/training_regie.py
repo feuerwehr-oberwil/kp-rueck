@@ -10,34 +10,39 @@ row (a write for another Übung starts a fresh one). The public demo keeps one p
   (`POST …/regie/step/{incident_id}`) and the Autopilot run the same path.
 - `RegieAutopilotTask` (started in the app lifespan, not in demo mode) runs every due primary
   step of the Regie's Übung every few seconds while the Autopilot is on and not paused. It
-  leaves held incidents and Mitspieler incidents alone, and acts in the name of the trainer
-  who switched it on.
+  leaves held incidents and Mitspieler incidents alone, and about one Rapport in five
+  (`rapport_withheld`, «Rapport bleibt aus»), and acts in the name of the trainer who
+  switched it on.
 - Pause freezes everything: the Autopilot and the Automatik skip, every due time and the
   Automatik interval count only un-paused time, GPS drives stand still
   (`GpsSimulation.pause()`), and the check-in trickle waits (`sleep_unpaused`).
   `gps_simulation.paused_at` is this process's pause clock; the task re-applies the row's
   pause after a restart. The demo has no drives (no GPS, `plan_steps`) and pauses each
   Übung on its own (`is_paused`).
+- The end of the Übung (archived, or the Regie moves to another one) switches the Autopilot
+  off and ends the pause (`switch_off_regie`, called from `services/training_end.py`).
 """
 
 import asyncio
 import contextlib
 import logging
 import random
-from collections.abc import Set
+from collections.abc import Awaitable, Callable, Set
 from datetime import UTC, datetime
+from functools import partial
 from uuid import UUID
 
 from fastapi import Request
 from pydantic import ValidationError
-from sqlalchemy import or_, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.crud import incidents as incidents_crud
+from app.crud.feld.visibility import SOURCE_CREW, SOURCE_REKO, visible_by_personnel
 from app.crud.locking import lock_incident_with_group
 from app.database import after_commit, async_session_maker
-from app.models import Event, FeldDeviceClaim, Incident, IncidentAssignment, RekoReport, Setting, User
+from app.models import Event, FeldDeviceClaim, Incident, RekoReport, Setting, User
 from app.schemas.training import (
     RegieBy,
     RegieHistoryItem,
@@ -64,6 +69,7 @@ from app.services.training_lifecycle import (
     kp_move,
     kp_waiting_since,
     plan_steps,
+    rapport_withheld,
     unpaused_seconds,
 )
 from app.services.training_steps import (
@@ -75,7 +81,7 @@ from app.services.training_steps import (
     report_vehicle_on_scene,
     start_incident_drives,
 )
-from app.services.vehicle_facts import exercise_breakdowns, latest_breakdown_at
+from app.services.vehicle_facts import assignments_with_fact, latest_breakdown_at
 from app.websocket_manager import broadcast_incident_update, broadcast_message
 
 logger = logging.getLogger(__name__)
@@ -135,9 +141,31 @@ async def regie_run(db: AsyncSession, event_id: UUID) -> RegieRun:
 
 async def _save(db: AsyncSession, run: RegieRun, user_id: UUID | None) -> None:
     stored = await _stored_run(db, run.event_id)
-    if stored and stored.event_id != run.event_id and stored.paused_at and not run.paused_at:
-        after_commit(db, _resume, stored.event_id)  # the other Übung's ⏸ ends with its Regie
+    if stored and stored.event_id != run.event_id:
+        # The Regie moves to another Übung: the one it leaves ends (drives, ⏸, Automatik, trickle).
+        from app.services.training_end import end_uebung  # circular: it switches this Regie off
+
+        await end_uebung(db, stored.event_id)
     await update_setting(db, event_state_key(STATE_KEY, run.event_id), run.model_dump_json(), user_id)
+
+
+async def switch_off_regie(db: AsyncSession, event_id: UUID) -> None:
+    """The Übung ended (`services/training_end.py`): its Autopilot goes off and its ⏸ ends. Flushes.
+
+    The row is locked first: a Regie that moved to another Übung in the same moment is read as
+    such, and is not taken back by this Übung's write."""
+    key = event_state_key(STATE_KEY, event_id)
+    await db.execute(select(Setting.key).where(Setting.key == key).with_for_update())
+    run = await read_regie_run(db, event_id)
+    if run is None or (not run.autopilot and run.paused_at is None):
+        return
+    run.autopilot = False
+    if run.paused_at is not None:
+        run.pauses.append((run.paused_at, datetime.now(UTC)))
+        run.paused_at = None
+        after_commit(db, _resume, event_id)
+    await _save(db, run, None)
+    await _announce(db, event_id)
 
 
 def _push_history(run: RegieRun, text: str, incident_id: UUID | None, by: RegieBy, at: datetime) -> None:
@@ -181,22 +209,30 @@ async def record_history(
 # ── The computed state ──────────────────────────────────────────────────────
 
 
-def _facts(incident: Incident, broken_down: Set[UUID]) -> IncidentFacts:
+def _facts(incident: Incident, broken_down: Set[UUID], on_site: Set[UUID]) -> IncidentFacts:
     """Lifecycle facts of an incident loaded by `crud.get_incident(s)` (derived fields set).
 
-    A vehicle whose assignment broke down in the Übung (`broken_down`, from
-    `vehicle_facts.exercise_breakdowns`) stays assigned but does not count: it drives nowhere.
+    `broken_down` and `on_site` are assignment ids (`vehicle_facts.assignments_with_fact`).
+    A vehicle whose assignment broke down in the Übung stays assigned but does not count: it
+    drives nowhere. A working vehicle without a drive for this incident that has not reached
+    it yet still drives out (`outbound_since`).
     """
+    working = [v for v in incident.assigned_vehicles if v.assignment_id not in broken_down]
+    driven = {d.vehicle_id for d in gps_simulation.list_drives() if d.incident_id == incident.id}
+    outbound = [v.assigned_at for v in working if v.assignment_id not in on_site and v.vehicle_id not in driven]
     return IncidentFacts(
         incident_id=incident.id,
         status=incident.status,
         status_changed_at=incident.status_changed_at,
         reko_arrived_at=incident.reko_arrived_at,
+        field_arrived_at=incident.field_arrived_at,
         field_complete_reported_at=incident.field_complete_reported_at,
         has_rapport=incident.has_schadenplatz_rapport,
         has_coordinates=incident.location_lat is not None and incident.location_lng is not None,
-        vehicle_ids=tuple(v.vehicle_id for v in incident.assigned_vehicles if v.assignment_id not in broken_down),
-        vehicle_down=any(v.assignment_id in broken_down for v in incident.assigned_vehicles),
+        vehicle_ids=tuple(v.vehicle_id for v in working),
+        outbound_since=min(outbound, default=None),
+        vehicles_reached=bool(working) and all(v.assignment_id in on_site for v in working),
+        vehicle_down=len(working) < len(incident.assigned_vehicles),
     )
 
 
@@ -209,26 +245,38 @@ def leg_drives(facts: IncidentFacts, target: DriveTarget) -> list[SimulatedDrive
     ]
 
 
+def _driving_out(facts: IncidentFacts, clock: datetime) -> bool:
+    """A vehicle of this incident is still on its way to the scene."""
+    return any(not d.arrived(clock) for d in leg_drives(facts, "incident"))
+
+
 async def _mitspieler_ids(db: AsyncSession, event_id: UUID) -> set[UUID]:
     """Incidents with a crew member whose phone is on /feld for this Übung (a live claim).
 
-    The crew plays the field themselves, so the Autopilot leaves the incident alone. A closed
-    incident has released its crew, so there any assignment counts (the Rapport is theirs).
+    The crew plays the field themselves, so the Autopilot leaves the incident alone. Who is
+    crew is /feld's own rule (`visible_by_personnel`): a crew or Reko row on the incident, or
+    the crew of its Auftrag. A closed incident has released its crew, so there a released row
+    counts too (the Rapport is theirs).
     """
-    result = await db.execute(
-        select(IncidentAssignment.incident_id)
-        .distinct()
-        .join(Incident, Incident.id == IncidentAssignment.incident_id)
-        .join(FeldDeviceClaim, FeldDeviceClaim.personnel_id == IncidentAssignment.resource_id)
-        .where(
-            Incident.event_id == event_id,
-            IncidentAssignment.resource_type == "personnel",
-            FeldDeviceClaim.event_id == event_id,
-            FeldDeviceClaim.revoked_at.is_(None),
-            or_(IncidentAssignment.unassigned_at.is_(None), Incident.status == "complete"),
+    claimed = set(
+        await db.scalars(
+            select(FeldDeviceClaim.personnel_id).where(
+                FeldDeviceClaim.event_id == event_id, FeldDeviceClaim.revoked_at.is_(None)
+            )
         )
     )
-    return set(result.scalars().all())
+    if not claimed:
+        return set()
+    visible = await visible_by_personnel(db, event_id)
+    closed = set(
+        await db.scalars(select(Incident.id).where(Incident.event_id == event_id, Incident.status == "complete"))
+    )
+    return {
+        incident_id
+        for person_id in claimed
+        for incident_id, source in visible.get(person_id, {}).items()
+        if source.kind in (SOURCE_CREW, SOURCE_REKO) and (source.is_active or incident_id in closed)
+    }
 
 
 async def _reko_not_relevant(db: AsyncSession, incident_ids: list[UUID]) -> set[UUID]:
@@ -257,19 +305,29 @@ def _step(
 ) -> RegieStep:
     """One step as the page shows it. Only a scheduled step gets a due time.
 
-    A drive step whose drives already exist is under way (or waits on the operator's prompt)
-    and is not due again; «Rückfahrt Magazin» without Magazin coordinates is never due.
+    «Fahrt zu Einsatz» is due only while a vehicle still has to drive out; once all drove, it
+    is under way (or waits on the operator's prompt). «Rückfahrt Magazin» is due while a
+    vehicle has no home drive yet (a late reinforcement too), but not while a vehicle still
+    drives out (it would turn around on the way), and never without Magazin coordinates. A withheld Rapport is
+    never due: the Autopilot leaves it for the trainee's Restliste.
     """
     target = _DRIVE_STEPS.get(planned.key)
     drives = leg_drives(facts, target) if target else []
     clock = gps_simulation.clock()
     rolling = [d for d in drives if not d.arrived(clock)]
-    if drives or (planned.key == "drive_to_magazin" and not magazin):
+    if planned.key == "drive_to_incident" and facts.outbound_since is None:
         scheduled = False
+    home = {d.vehicle_id for d in drives}
+    if planned.key == "drive_to_magazin" and (
+        home >= set(facts.vehicle_ids) or not magazin or _driving_out(facts, clock)
+    ):
+        scheduled = False
+    withheld = planned.key == "rapport" and rapport_withheld(facts.incident_id)
     return RegieStep(
         incident_id=facts.incident_id,
         key=planned.key,
-        due_at=due_at(facts, planned, tempo=run.tempo, pauses=pauses, now=now) if scheduled else None,
+        due_at=due_at(facts, planned, tempo=run.tempo, pauses=pauses, now=now) if scheduled and not withheld else None,
+        withheld=withheld,
         rolling=bool(rolling),
         progress=min(d.progress(clock) for d in rolling) if rolling else None,
         eta_seconds=max(d.eta_seconds(clock) for d in rolling) if rolling else None,
@@ -292,11 +350,13 @@ async def build_state(db: AsyncSession, event_id: UUID, *, now: datetime | None 
 
     incidents: list[RegieIncident] = []
     all_incidents = await incidents_crud.get_incidents(db, event_id, limit=None)
-    broken_down = await exercise_breakdowns(db, [i.id for i in all_incidents])
+    ids = [i.id for i in all_incidents]
+    broken_down = await assignments_with_fact(db, ids, "vehicle_down")
+    on_site = await assignments_with_fact(db, ids, "vehicle_on_site")
     not_relevant = await _reko_not_relevant(db, [i.id for i in all_incidents if i.status == "reko_done"])
     down_at = await latest_breakdown_at(db, [i.id for i in all_incidents if i.status == "enroute"])
     for incident in all_incidents:
-        facts = _facts(incident, broken_down)
+        facts = _facts(incident, broken_down, on_site)
         planned = plan_steps(facts, gps=gps)
         if not planned and incident.status == "complete":
             continue
@@ -369,14 +429,18 @@ async def update_regie(db: AsyncSession, event_id: UUID, change: RegieUpdateRequ
     if change.tempo is not None and change.tempo != run.tempo:
         run.tempo = change.tempo
         after_commit(db, _repace_drives, TEMPO_FACTOR[change.tempo])
+    clock: Callable[[], Awaitable[None]] | None = None
     if change.paused is True and run.paused_at is None:
         run.paused_at = now
-        after_commit(db, _pause, event_id, now)
+        clock = partial(_pause, event_id, now)
     elif change.paused is False and run.paused_at is not None:
         run.pauses.append((run.paused_at, now))
         run.paused_at = None
-        after_commit(db, _resume, event_id)
+        clock = partial(_resume, event_id)
+    # Saved first: a Regie that moves here ends the other Übung, its ⏸ included – this one comes after.
     await _save(db, run, user.id)
+    if clock is not None:
+        after_commit(db, clock)
     return await _announce(db, event_id)
 
 
@@ -463,12 +527,20 @@ async def _step_and_record(
     incident = await incidents_crud.get_incident(db, incident_id)
     if incident is None or incident.event_id != event_id or incident.deleted_at is not None:
         raise NotCurrentStepError("Einsatz nicht in dieser Übung")
-    facts = _facts(incident, await exercise_breakdowns(db, [incident.id]))
+    broken_down = await assignments_with_fact(db, [incident.id], "vehicle_down")
+    on_site = await assignments_with_fact(db, [incident.id], "vehicle_on_site")
+    facts = _facts(incident, broken_down, on_site)
     current = [p.key for p in plan_steps(facts, gps=not settings.demo_mode)]
     if key not in current:
         raise NotCurrentStepError(f"«{STEP_LABELS[key]}» ist für diesen Einsatz gerade kein Schritt")
+    if by == "autopilot" and incident.id in await _mitspieler_ids(db, event_id):
+        # The tick read an earlier state: since then a crew member's phone joined on /feld.
+        raise NotCurrentStepError("Mitspieler spielen diesen Einsatz selbst")
 
     run = await regie_run(db, event_id)
+    if by == "autopilot" and (not run.autopilot or run.paused_at is not None):
+        # The tick read an earlier Regie: since then the Übung ended or paused, or the Regie moved on.
+        raise NotCurrentStepError("Autopilot ist für diese Übung nicht mehr an")
     await run_step(db, incident, key, run=run, user=user, pickup_needed=pickup_needed, request=request)
     if settings.demo_mode:
         # Last, after the step's own row locks (the Ereignis's activity), like the injects that
@@ -563,6 +635,9 @@ async def autopilot_tick(db: AsyncSession) -> int:
     )
     ran = 0
     for step in due:
+        user = await db.get(User, run.autopilot_by)  # again: a skipped step's rollback expired it
+        if user is None:
+            break
         try:
             await _step_and_record(db, run.event_id, step.incident_id, step.key, user=user, by="autopilot")
             await db.commit()  # the task owns this session; the boards refetch on the broadcast

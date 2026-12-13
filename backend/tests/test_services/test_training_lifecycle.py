@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
 
@@ -18,6 +18,7 @@ from app.services.training_lifecycle import (
     kp_move,
     kp_waiting_since,
     plan_steps,
+    rapport_withheld,
     unpaused_seconds,
 )
 
@@ -29,6 +30,7 @@ _BASE = IncidentFacts(
     status="incoming",
     status_changed_at=T0,
     reko_arrived_at=None,
+    field_arrived_at=None,
     field_complete_reported_at=None,
     has_rapport=False,
     has_coordinates=True,
@@ -55,11 +57,19 @@ def _keys(facts: IncidentFacts, gps: bool = True) -> list[str]:
         (_facts("enroute"), False, ["vehicle_on_scene"]),
         (_facts("enroute", has_coordinates=False), True, ["vehicle_on_scene"]),
         (_facts("enroute", vehicle_ids=()), True, ["vehicle_on_scene"]),
+        # Every vehicle reached the scene: the GPS arrival prompt is the KP's.
+        (_facts("enroute", vehicles_reached=True), True, []),
+        # «Angekommen» is filed: the operator moves the card.
+        (_facts("enroute", field_arrived_at=T0), False, []),
+        (_facts("enroute", field_arrived_at=T0), True, []),
         # Its only vehicles broke down in the Übung: the KP replaces them first.
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), True, []),
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), False, []),
         (_facts("active"), True, ["field_complete", "drive_to_magazin"]),
         (_facts("active", field_complete_reported_at=T0), True, ["drive_to_magazin"]),
+        # A replacement or reinforcement assigned on scene drives out first.
+        (_facts("active", outbound_since=T0), True, ["drive_to_incident", "field_complete", "drive_to_magazin"]),
+        (_facts("active", outbound_since=T0), False, ["field_complete"]),
         (_facts("active"), False, ["field_complete"]),
         (_facts("returning"), True, ["drive_to_magazin"]),
         (_facts("complete"), True, ["rapport"]),
@@ -107,6 +117,25 @@ def test_the_step_clock_starts_at_the_reko_arrival_and_the_beendet_report() -> N
     facts = _facts("active", field_complete_reported_at=done)
     step = plan_steps(facts, gps=True)[0]
     assert due_at(facts, step, tempo="normal", pauses=[], now=T0) > done
+
+
+def test_each_vehicle_drives_out_its_dwell_after_its_assignment() -> None:
+    """Not before the card went Unterwegs (disponiert), and a later vehicle on its own clock."""
+    early = _facts("enroute", outbound_since=T0 - timedelta(minutes=10))
+    step = plan_steps(early, gps=True)[0]
+    dwell = timedelta(seconds=DWELL["drive_start"] * jitter(early.incident_id, "drive_to_incident"))
+    assert due_at(early, step, tempo="normal", pauses=[], now=T0) == T0 + dwell
+
+    assigned = T0 + timedelta(minutes=12)
+    later = replace(early, status="active", outbound_since=assigned)
+    step = plan_steps(later, gps=True)[0]
+    assert step.key == "drive_to_incident"
+    assert due_at(later, step, tempo="normal", pauses=[], now=T0) == assigned + dwell
+
+
+def test_about_one_rapport_in_five_stays_missing() -> None:
+    ids = [uuid5(NAMESPACE_URL, f"einsatz-{n}") for n in range(1000)]
+    assert 150 < sum(rapport_withheld(i) for i in ids) < 250
 
 
 def test_jitter_is_stable_and_within_20_percent() -> None:

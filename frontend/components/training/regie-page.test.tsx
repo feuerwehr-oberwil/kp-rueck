@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 
 import type { ApiRegieState } from '@/lib/api/types'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
-import { assignedVehicle, crewMember } from '@/test-utils/operation-fixtures'
+import { assignedVehicle, crewMember, makeOperation } from '@/test-utils/operation-fixtures'
 
 const ops = vi.hoisted(() => ({ list: [] as unknown[], personnel: [] as unknown[] }))
 const api = vi.hoisted(() => ({
@@ -30,6 +30,7 @@ vi.mock('@/lib/websocket-client', () => ({
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))
 
+import { RegieIncidentSheet } from './regie-incident-sheet'
 import { RegieIncidents } from './regie-incidents'
 import { RegieProvider } from './regie-provider'
 import { RegieStoerung } from './regie-stoerung'
@@ -96,6 +97,7 @@ describe('Regie page', () => {
       incident_id: 'i-open',
       key: 'field_complete' as const,
       due_at: new Date(Date.now() + 40_000).toISOString(),
+      withheld: false,
       rolling: false,
       progress: null,
       eta_seconds: null,
@@ -111,6 +113,51 @@ describe('Regie page', () => {
     expect(api.runRegieStep).not.toHaveBeenCalled()
     await userEvent.click(await screen.findByRole('button', { name: 'Fährt selbst' }))
     await waitFor(() => expect(api.runRegieStep).toHaveBeenCalledWith('e1', 'i-open', 'field_complete', false))
+  })
+
+  it('the sheet counts the Auftrag crew of a stop, each person once', async () => {
+    api.getRegie.mockResolvedValue(regie())
+    const hans = { assignmentId: 'ga1', resourceId: 'p1', name: 'Muster Hans' }
+    const stop = makeOperation({
+      status: 'active',
+      crew: [],
+      auftragResources: { personnel: [hans], vehicles: [], materials: [] },
+    })
+    const sheet = (op: typeof stop) => (
+      <RegieProvider eventId="e1">
+        <RegieIncidentSheet op={op} onClose={() => {}} />
+      </RegieProvider>
+    )
+    const { rerender } = renderWithIntl(sheet(stop))
+    expect(await screen.findByText(/· 1 Person ·/)).toBeInTheDocument()
+    expect(screen.queryByText(/Kein Trupp zugewiesen/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Melden' })).toBeInTheDocument()
+
+    // Also on the stop itself («Wir übernehmen»): still one person.
+    rerender(sheet({ ...stop, crew: [crewMember('Muster Hans', 'p1')] }))
+    expect(screen.getByText(/· 1 Person ·/)).toBeInTheDocument()
+  })
+
+  it('a closed incident whose Rapport the Autopilot leaves out says «Rapport bleibt aus»', async () => {
+    const step = {
+      incident_id: 'i-done',
+      key: 'rapport' as const,
+      due_at: null,
+      withheld: true,
+      rolling: false,
+      progress: null,
+      eta_seconds: null,
+    }
+    api.getRegie.mockResolvedValue(
+      regie({ incidents: [{ incident_id: 'i-done', held: false, mitspieler: false, steps: [step], kp_move: null, kp_waiting_since: null }] }),
+    )
+    renderWithIntl(
+      <RegieProvider eventId="e1">
+        <RegieIncidents />
+      </RegieProvider>,
+    )
+    expect(await screen.findByText('Rapport bleibt aus')).toBeInTheDocument()
+    expect(screen.queryByText(/Rapport eingetroffen/)).not.toBeInTheDocument()
   })
 
   it('names what the KP must do and since when, and greys out a breakdown with nothing left to break', async () => {

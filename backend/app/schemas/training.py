@@ -324,11 +324,12 @@ class RegieRun(BaseModel):
 
 
 class RegieStep(BaseModel):
-    """A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled."""
+    """A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled."""
 
     incident_id: UUID
     key: RegieStepKey
     due_at: datetime | None
+    withheld: bool  # the Autopilot leaves this step out (a Rapport that stays missing); «Jetzt» still runs it
     rolling: bool  # a GPS drive for this step is under way
     progress: float | None  # 0..1 of the slowest drive, when rolling
     eta_seconds: float | None
