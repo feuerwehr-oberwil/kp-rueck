@@ -131,7 +131,7 @@ export function ResourceAssignmentDialog({
   useEffect(() => () => clearTimeout(justAssignedTimerRef.current), [])
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
 
-  // Crew and material ticks (deferred until «Fertig»): the operator's changes over the latest
+  // Crew and material ticks (deferred until «übernehmen»): the operator's changes over the latest
   // assigned list, so another desk's add or release while the picker is open stays.
   const crewTicks = useTickChanges(assignedPersonnelIds)
   const materialTicks = useTickChanges(assignedMaterials)
@@ -207,7 +207,7 @@ export function ResourceAssignmentDialog({
     occupiedVehicleIds,
     occupiedMaterialIds,
   })
-  const { askConflict, releaseStaged, clearStagedMoves } = useStagedMoves({ assignTarget, operationId, routeName })
+  const { askConflict, releaseStaged, clearStagedMoves, movePending } = useStagedMoves({ assignTarget, operationId, routeName })
   const filters = useAssignmentFilters({
     open,
     resourceType,
@@ -221,7 +221,7 @@ export function ResourceAssignmentDialog({
   // Every open starts without changes: the tiles show the board. Only on the false→true edge,
   // so a background poll or WS push while the picker is open keeps the operator's ticks.
   const wasOpenRef = useRef(false)
-  // Counts the openings, so a «Fertig» that finishes after a close and reopen leaves the new
+  // Counts the openings, so an «übernehmen» that finishes after a close and reopen leaves the new
   // picker open (`handleConfirm`).
   const openSession = useRef(0)
   const resetCrewTicks = crewTicks.reset
@@ -245,9 +245,9 @@ export function ResourceAssignmentDialog({
     return op ? { number: op.number ?? null, place: getIncidentLocationLabel(op) } : null
   }, [assignTarget, operations, operationId])
 
-  // One «Fertig» at a time: a second click while releases run would free and assign twice.
+  // One «übernehmen» at a time: a second click while releases run would free and assign twice.
   // The ref answers synchronously (a double click); `saving` freezes the picker meanwhile – no
-  // tick, no close – so what «Fertig» commits is what the operator sees.
+  // tick, no close – so what «übernehmen» commits is what the operator sees.
   const committing = useRef(false)
   const [saving, setSaving] = useState(false)
   const close = () => {
@@ -400,7 +400,7 @@ export function ResourceAssignmentDialog({
     return () => window.removeEventListener("keydown", onKey)
   }, [open])
 
-  // Commit changes when "Fertig" is clicked (for crew and materials). A failed staged release
+  // Commit changes on «N Änderungen übernehmen» (crew and materials). A failed staged release
   // keeps the dialog open with its ticks, so the operator sees what did not go through.
   const handleConfirm = async () => {
     if (!operationId) {
@@ -417,6 +417,13 @@ export function ResourceAssignmentDialog({
       // Only the operator's own changes the board does not already show (`useTickChanges`).
       if (resourceType === 'crew') {
         const { add: toAdd, remove: toRemove } = crewTicks.pending()
+        const currentAssigned = new Set(assignedPersonnelIds)
+
+        // Ticked and already here (another desk assigned it since), but a staged move still has
+        // to free it from where it was: «Jetzt verschieben» must not end as a double booking.
+        for (const id of selectedPersonnel) {
+          if (currentAssigned.has(id) && movePending('personnel', id) && !(await releaseStaged('personnel', id))) released = false
+        }
 
         // Add new assignments
         for (const id of toAdd) {
@@ -435,6 +442,11 @@ export function ResourceAssignmentDialog({
       // Process material changes
       if (resourceType === 'materials') {
         const { add: toAdd, remove: toRemove } = materialTicks.pending()
+        const currentAssigned = new Set(assignedMaterials)
+
+        for (const id of selectedMaterials) {
+          if (currentAssigned.has(id) && movePending('material', id) && !(await releaseStaged('material', id))) released = false
+        }
 
         // Add new assignments
         for (const id of toAdd) {
@@ -502,10 +514,23 @@ export function ResourceAssignmentDialog({
     }
   }
 
-  // Pending: an own change the board does not already show.
+  // What «übernehmen» commits (`handleConfirm`), for the footer: the operator's own ticks the
+  // board does not already show (`useTickChanges`), plus each ticked one a live update already
+  // brought here whose staged move still has to free it. A ticked person gone from the roster
+  // since (checked out on another desk) is skipped by the commit, so not counted. Vehicles
+  // apply on the tap and never wait.
   const ticks = resourceType === 'crew' ? crewTicks : resourceType === 'materials' ? materialTicks : null
   const pendingTicks = ticks?.pending()
-  const hasPendingChanges = !!pendingTicks && pendingTicks.add.length + pendingTicks.remove.length > 0
+  let pendingChangeCount = 0
+  if (pendingTicks) {
+    const kind = resourceType === 'crew' ? 'personnel' : 'material'
+    const onRoster = new Set(personnel.map((p) => p.id))
+    const added = kind === 'personnel' ? pendingTicks.add.filter((id) => onRoster.has(id)) : pendingTicks.add
+    const assigned = new Set(kind === 'personnel' ? assignedPersonnelIds : assignedMaterials)
+    const selected = kind === 'personnel' ? selectedPersonnel : selectedMaterials
+    const staged = [...selected].filter((id) => assigned.has(id) && movePending(kind, id)).length
+    pendingChangeCount = added.length + pendingTicks.remove.length + staged
+  }
 
   const resourceList = (
     <div ref={listRef} className="space-y-2">
@@ -578,27 +603,24 @@ export function ResourceAssignmentDialog({
     <AssignmentFilterControls filters={filters} resourceType={resourceType} assignedVehicleNames={assignedVehicleNames} />
   )
 
-  // «Abbrechen» / «Fertig» only where «Fertig» commits a selection (crew, material); a vehicle
-  // is assigned on the tap, so its one button is «Schliessen» – nothing waits to be taken over.
+  // «Abbrechen» and «3 Änderungen übernehmen» while ticks wait (crew, material); with no change
+  // the one button is «Schliessen» – two buttons that both just close would be one too many. A
+  // vehicle is assigned on the tap, so its one button is «Schliessen» too.
+  const commits = resourceType !== 'vehicles' && pendingChangeCount > 0
   const footerButtons = (
     <>
-      {(resourceType === 'crew' || resourceType === 'materials') && (
+      {commits && (
         <Button variant="outline" disabled={saving} onClick={close}>
           {t('common.cancel')}
         </Button>
       )}
       <Button
-        onClick={resourceType === 'vehicles' ? close : handleConfirm}
+        onClick={commits ? handleConfirm : close}
         disabled={saving}
         className="hover-delight"
       >
         {saving && <ShellLoader className="size-4" />}
-        {resourceType === 'vehicles' ? t('common.close') : t('common.done')}
-        {hasPendingChanges && (resourceType === 'crew' || resourceType === 'materials') && (
-          <span className="ml-1.5 px-1.5 py-0.5 text-2xs bg-action-foreground/20 rounded">
-            {t('assignmentDialog.changes')}
-          </span>
-        )}
+        {commits ? t('assignmentDialog.applyChanges', { count: pendingChangeCount }) : t('common.close')}
       </Button>
     </>
   )
@@ -613,7 +635,7 @@ export function ResourceAssignmentDialog({
 
   // PHONE (U3 B, 08.11.2026): the one bottom sheet – grip and swipe-to-close (through
   // `onOpenChange`, like the ✕), the head, the search and filters fixed, the list scrolling,
-  // «Abbrechen» / «Fertig» in a footer that stays on the keys. Full height (`fill`): the sheet
+  // «Abbrechen» / «übernehmen» in a footer that stays on the keys. Full height (`fill`): the sheet
   // does not jump while a search or a filter shortens the list. Opening focuses the sheet, not
   // the search (ui/sheet.tsx) – no keyboard until a tap.
   // DESK: L, a work surface – fixed height and place (dialog-frame.ts), so the list scrolls

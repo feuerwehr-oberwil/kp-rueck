@@ -94,6 +94,21 @@ export function VehicleDriverPrompt() {
   // first, which is what this records.
   const assignedRef = useRef(false)
 
+  /** The «nobody drives it – release?» question, after a fresh look: the rows the picker opened
+   *  with can be minutes old, and a driver set on another desk meanwhile leaves nothing to release.
+   *  A failed look asks anyway – one question too many beats a vehicle left driverless unasked. */
+  const askIfNobodyDrives = async (question: NonNullable<typeof driverless>) => {
+    if (eventId) {
+      try {
+        const rows = await apiClient.getEventSpecialFunctions(eventId)
+        if (driversFromSpecialFunctions(rows).has(question.vehicleId)) return
+      } catch (err) {
+        console.error("Failed to look up the driver before asking to release:", err)
+      }
+    }
+    setDriverless(question)
+  }
+
   // Load the event's special functions so the dialog can exclude personnel who
   // are already driving another vehicle.
   useEffect(() => {
@@ -160,14 +175,17 @@ export function VehicleDriverPrompt() {
         if (open) return
         if (assignedRef.current) {
           assignedRef.current = false
+        } else if (currentDriver) {
+          // Somebody drives it after all (set on another desk while this was open): nothing to
+          // release, so no «nobody drives it» question.
         } else if (vehicleNeedingDriver.incidentId) {
-          setDriverless({
+          void askIfNobodyDrives({
             vehicleName: vehicleNeedingDriver.vehicleName,
             vehicleId: vehicleNeedingDriver.vehicleId,
             incidentId: vehicleNeedingDriver.incidentId,
           })
         } else if (vehicleNeedingDriver.groupId) {
-          setDriverless({
+          void askIfNobodyDrives({
             vehicleName: vehicleNeedingDriver.vehicleName,
             vehicleId: vehicleNeedingDriver.vehicleId,
             groupId: vehicleNeedingDriver.groupId,

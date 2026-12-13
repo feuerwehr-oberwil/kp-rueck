@@ -78,6 +78,11 @@ const eventState = vi.hoisted(() => ({
 vi.mock("@/lib/contexts/auth-context", () => ({ useAuth: () => authState }))
 vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => eventState }))
 vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {}, done: () => {} } }))
+const unmutedToast = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/toast-lifetime", async (original) => ({
+  ...(await original<typeof import("@/lib/toast-lifetime")>()),
+  unmutedToast,
+}))
 
 // A socket that reports "connected" (so the polling fallback never arms) and lets the test emit.
 const ws = vi.hoisted(() => {
@@ -398,6 +403,33 @@ describe("route resources", () => {
     await act(async () => answerDrivers([]))
     await waitFor(() => expect(result.current.board.isAssignmentSettling()).toBe(false))
     expect(result.current.board.vehicleNeedingDriver).toEqual({ vehicleId: "v1", vehicleName: "TLF", groupId: GROUP_ID })
+  })
+
+  // Sol review M5 r1: the Auftrag path used to log the failure and say nothing.
+  it("says so when the driver list does not arrive, and «Fahrer prüfen» looks again", async () => {
+    api.getIncidentGroups.mockResolvedValue([apiGroup()])
+    const { result } = await renderLoaded()
+    api.assignGroupResource.mockResolvedValue(apiAssignment())
+    unmutedToast.mockReset()
+    let fail: () => void = () => {}
+    api.getEventSpecialFunctions.mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = () => reject(new Error("offline")))),
+    )
+
+    await act(async () => {
+      await result.current.assignResource(GROUP_ID, "vehicle", "v1")
+    })
+    await act(async () => fail())
+    await waitFor(() => expect(unmutedToast).toHaveBeenCalledOnce())
+    const [title, options] = unmutedToast.mock.calls[0]
+    expect(title).toBe("Fahrer von TLF nicht geprüft")
+    expect(result.current.board.vehicleNeedingDriver).toBeNull()
+
+    api.getEventSpecialFunctions.mockResolvedValueOnce([])
+    act(() => options.action.onClick())
+    await waitFor(() =>
+      expect(result.current.board.vehicleNeedingDriver).toEqual({ vehicleId: "v1", vehicleName: "TLF", groupId: GROUP_ID }),
+    )
   })
 
   it("refuses an out-of-service vehicle before it reaches the route", async () => {

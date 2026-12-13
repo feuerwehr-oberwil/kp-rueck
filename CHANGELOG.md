@@ -129,6 +129,12 @@ will keep holding.
 
 ### Changed
 
+- **The crew and material picker says what it commits.** Its footer reads «Abbrechen» and «3 Änderungen
+  übernehmen» (the ticks added and taken off); with no change, only «Schliessen». After a vehicle lands
+  on an Einsatz or an Auftrag, a driver list that does not arrive says so, on the phone too – «Fahrer
+  von TLF nicht geprüft» with «Fahrer prüfen», which looks again – instead of skipping the driver
+  question silently.
+
 - **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
   open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
   setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks
