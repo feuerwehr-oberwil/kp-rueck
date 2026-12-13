@@ -42,7 +42,7 @@ class TestReportEndpointSuccess:
         assert "attachment" in disposition
         assert ".pdf" in disposition
         # Slugified event name ("Test Event" -> "test-event")
-        assert "einsatzbericht-test-event-" in disposition
+        assert "einsatztagebuch-test-event-" in disposition
 
         # Body is a real PDF
         assert response.content[:4] == b"%PDF"
