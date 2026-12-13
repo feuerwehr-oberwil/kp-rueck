@@ -62,10 +62,11 @@ async def get_event_by_id(db: AsyncSession, event_id: uuid.UUID) -> Event | None
 
 
 async def ensure_event_open(db: AsyncSession, event_id: uuid.UUID) -> None:
-    """Refuse a new Einsatz or Auftrag on an archived Ereignis (Astra hunt 2026-12-12,
-    kp-rueck-12): another desk can still show the board it had open. Editing what is there
-    stays allowed – a correction after the archive is deliberate. A missing Ereignis is the
-    caller's 404.
+    """Refuse new open work on an archived Ereignis (Astra hunt 2026-12-12, kp-rueck-12): a new
+    Einsatz or Auftrag, a reopened, restored or unmerged card, a check-in, a Pendenz, a new
+    Abholung. Another desk can still show the board it had open. Editing what is there stays
+    allowed – a correction after the archive is deliberate. A missing Ereignis is the caller's
+    404.
 
     Takes the Ereignis' numbering lock first (``lock_incident_numbering``), which
     ``archive_event`` takes too: an archive running at the same time is either committed and

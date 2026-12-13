@@ -14,6 +14,7 @@ import { einsatzWhere, usePersonTileFacts } from "@/components/kanban/person-til
 import { toast } from "sonner"
 import { FormMessage, fieldMessageProps, focusFirstBlockingField, formMessageId } from "@/components/ui/form-message"
 import { apiClient, type ApiEventSpecialFunctionResponse } from "@/lib/api-client"
+import { ApiError } from "@/lib/api/types"
 import { type Person, type Operation, useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { usePersonMatcher } from "@/lib/hooks/use-person-matcher"
@@ -361,9 +362,10 @@ export function DriverAssignmentDialog({
         await refreshOperations()
         setNewPersonName("")
         setShowAddForm(false)
-        toast.error(t('checkInFailedTitle'), {
-          description: t('checkInFailedDescription', { name: created.name }),
-        })
+        // On an archived Ereignis, also why (the person is saved either way).
+        const archived = ApiError.archivedReason(checkInError)
+        const saved = t('checkInFailedDescription', { name: created.name })
+        toast.error(t('checkInFailedTitle'), { description: archived ? `${saved} ${archived}` : saved })
         return
       }
       await refreshOperations()

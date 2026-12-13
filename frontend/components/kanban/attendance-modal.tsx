@@ -44,6 +44,7 @@ import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { CheckCircle2, Circle, LogOut, Users } from 'lucide-react'
 import { apiClient, type ApiPersonnelListItem } from '@/lib/api-client'
+import { ApiError } from '@/lib/api/types'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter, ResponsiveDialogToolbar } from '@/components/ui/responsive-dialog'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { LoadingStatus } from '@/components/ui/shell-loader'
@@ -237,7 +238,7 @@ export function AttendanceModal({
       onAttendanceChange?.()
     } catch (error) {
       console.error('Check-in failed:', error)
-      toast.error(t('writeFailed'))
+      toast.error(t('writeFailed'), { description: ApiError.archivedReason(error) })
       void load()
     }
   }
