@@ -19,14 +19,17 @@ row (a write for another Übung starts a fresh one). The public demo keeps one p
   `gps_simulation.paused_at` is this process's pause clock; the task re-applies the row's
   pause after a restart. The demo has no drives (no GPS, `plan_steps`) and pauses each
   Übung on its own (`is_paused`).
+- The end of the Übung (archived, or the Regie moves to another one) switches the Autopilot
+  off and ends the pause (`switch_off_regie`, called from `services/training_end.py`).
 """
 
 import asyncio
 import contextlib
 import logging
 import random
-from collections.abc import Set
+from collections.abc import Awaitable, Callable, Set
 from datetime import UTC, datetime
+from functools import partial
 from uuid import UUID
 
 from fastapi import Request
@@ -135,9 +138,31 @@ async def regie_run(db: AsyncSession, event_id: UUID) -> RegieRun:
 
 async def _save(db: AsyncSession, run: RegieRun, user_id: UUID | None) -> None:
     stored = await _stored_run(db, run.event_id)
-    if stored and stored.event_id != run.event_id and stored.paused_at and not run.paused_at:
-        after_commit(db, _resume, stored.event_id)  # the other Übung's ⏸ ends with its Regie
+    if stored and stored.event_id != run.event_id:
+        # The Regie moves to another Übung: the one it leaves ends (drives, ⏸, Automatik, trickle).
+        from app.services.training_end import end_uebung  # circular: it switches this Regie off
+
+        await end_uebung(db, stored.event_id)
     await update_setting(db, event_state_key(STATE_KEY, run.event_id), run.model_dump_json(), user_id)
+
+
+async def switch_off_regie(db: AsyncSession, event_id: UUID) -> None:
+    """The Übung ended (`services/training_end.py`): its Autopilot goes off and its ⏸ ends. Flushes.
+
+    The row is locked first: a Regie that moved to another Übung in the same moment is read as
+    such, and is not taken back by this Übung's write."""
+    key = event_state_key(STATE_KEY, event_id)
+    await db.execute(select(Setting.key).where(Setting.key == key).with_for_update())
+    run = await read_regie_run(db, event_id)
+    if run is None or (not run.autopilot and run.paused_at is None):
+        return
+    run.autopilot = False
+    if run.paused_at is not None:
+        run.pauses.append((run.paused_at, datetime.now(UTC)))
+        run.paused_at = None
+        after_commit(db, _resume, event_id)
+    await _save(db, run, None)
+    await _announce(db, event_id)
 
 
 def _push_history(run: RegieRun, text: str, incident_id: UUID | None, by: RegieBy, at: datetime) -> None:
@@ -368,14 +393,18 @@ async def update_regie(db: AsyncSession, event_id: UUID, change: RegieUpdateRequ
     if change.tempo is not None and change.tempo != run.tempo:
         run.tempo = change.tempo
         after_commit(db, _repace_drives, TEMPO_FACTOR[change.tempo])
+    clock: Callable[[], Awaitable[None]] | None = None
     if change.paused is True and run.paused_at is None:
         run.paused_at = now
-        after_commit(db, _pause, event_id, now)
+        clock = partial(_pause, event_id, now)
     elif change.paused is False and run.paused_at is not None:
         run.pauses.append((run.paused_at, now))
         run.paused_at = None
-        after_commit(db, _resume, event_id)
+        clock = partial(_resume, event_id)
+    # Saved first: a Regie that moves here ends the other Übung, its ⏸ included – this one comes after.
     await _save(db, run, user.id)
+    if clock is not None:
+        after_commit(db, clock)
     return await _announce(db, event_id)
 
 
@@ -470,6 +499,9 @@ async def _step_and_record(
         raise NotCurrentStepError(f"«{STEP_LABELS[key]}» ist für diesen Einsatz gerade kein Schritt")
 
     run = await regie_run(db, event_id)
+    if by == "autopilot" and (not run.autopilot or run.paused_at is not None):
+        # The tick read an earlier Regie: since then the Übung ended or paused, or the Regie moved on.
+        raise NotCurrentStepError("Autopilot ist für diese Übung nicht mehr an")
     await run_step(db, incident, key, run=run, user=user, pickup_needed=pickup_needed, request=request)
     if settings.demo_mode:
         # Last, after the step's own row locks (the Ereignis's activity), like the injects that
