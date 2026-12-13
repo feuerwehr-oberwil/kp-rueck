@@ -145,7 +145,12 @@ async def _save(db: AsyncSession, run: RegieRun, user_id: UUID | None) -> None:
 
 
 async def switch_off_regie(db: AsyncSession, event_id: UUID) -> None:
-    """The Übung ended (`services/training_end.py`): its Autopilot goes off and its ⏸ ends. Flushes."""
+    """The Übung ended (`services/training_end.py`): its Autopilot goes off and its ⏸ ends. Flushes.
+
+    The row is locked first: a Regie that moved to another Übung in the same moment is read as
+    such, and is not taken back by this Übung's write."""
+    key = event_state_key(STATE_KEY, event_id)
+    await db.execute(select(Setting.key).where(Setting.key == key).with_for_update())
     run = await read_regie_run(db, event_id)
     if run is None or (not run.autopilot and run.paused_at is None):
         return

@@ -19,10 +19,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import after_commit, after_rollback
-from app.models import Event, Incident, IncidentAssignment, IncidentGroupAssignment, Vehicle
+from app.models import Event, Incident, IncidentAssignment, IncidentGroupAssignment, Setting, Vehicle
 from app.services import training_trickle
 from app.services.gps_simulation import gps_simulation
-from app.services.training_autogen_task import broadcast_autogen_state, read_autogen_state, switch_autogen
+from app.services.settings import event_state_key
+from app.services.training_autogen_task import (
+    ENABLED_KEY,
+    RUN_KEY,
+    broadcast_autogen_state,
+    read_autogen_state,
+    switch_autogen,
+)
 from app.services.training_regie import switch_off_regie
 
 logger = logging.getLogger(__name__)
@@ -36,7 +43,12 @@ async def end_uebung(db: AsyncSession, event_id: UUID) -> None:
     incident_ids = set((await db.scalars(select(Incident.id).where(Incident.event_id == event_id))).all())
     after_commit(db, gps_simulation.stop_incidents, incident_ids)
     after_commit(db, training_trickle.stop, event_id)
-    # The Automatik's rows before the Regie's: the order of a switch-on (`api/training.py`).
+    # Locked, so an Automatik switched on for another Übung in the same moment is read, not
+    # switched off. The Automatik's rows before the Regie's: the order of a switch-on (`api/training.py`).
+    keys = [event_state_key(ENABLED_KEY, event_id), event_state_key(RUN_KEY, event_id)]
+    await db.execute(
+        select(Setting).where(Setting.key.in_(keys)).with_for_update().execution_options(populate_existing=True)
+    )
     automatik = await read_autogen_state(db, event_id)
     if automatik.enabled and automatik.run is not None and automatik.run.event_id == event_id:
         after_commit(db, broadcast_autogen_state, await switch_autogen(db, False, event_id=event_id), event_id)
