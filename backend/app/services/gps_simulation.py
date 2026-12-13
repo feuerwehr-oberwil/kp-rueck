@@ -18,8 +18,7 @@ at the target with speed 0. Positions are a pure function of elapsed time, so th
 
 Park (the Übung's «Fahrzeug fällt aus»): ``park()`` turns a drive into a standstill where the
 vehicle is, with no lifetime: it stays there, masking the real tracker, until it is stopped
-(the Regie's «Stopp», the Übung's end, a real alarm or a restart). Its fix keeps the time of
-the breakdown, so it reads as stale and never confirms an arrival.
+(the Regie's «Stopp», the Übung's end, a real alarm or a restart).
 
 Pause (the Regie's ⏸, `services/training_regie.py`): ``pause()`` freezes the registry's
 clock, so every drive stands where it is with speed 0; ``resume()`` shifts each drive's

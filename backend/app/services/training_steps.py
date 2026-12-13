@@ -262,7 +262,7 @@ async def start_incident_drives(
     Outbound, per vehicle: one that drove to or home from this Einsatz (a drive for it, rolling,
     parked or arrived) or reached it does not drive out again – a replacement or reinforcement
     assigned later does, also while the card is Im Einsatz. Home: a vehicle already driving
-    home is left alone; a finished outbound drive is replaced by the home drive.
+    home from this Einsatz is left alone; any other drive is replaced by the home drive.
     """
     vehicles = await assigned_vehicles(db, incident.id)
     if not vehicles:
@@ -272,7 +272,7 @@ async def start_incident_drives(
         on_site = {v.id for v in await assigned_vehicles(db, incident.id, reached=True)}
         done = on_site | {d.vehicle_id for d in drives if d.incident_id == incident.id}
     else:
-        done = {d.vehicle_id for d in drives if d.kind == "magazin"}
+        done = {d.vehicle_id for d in drives if d.kind == "magazin" and d.incident_id == incident.id}
     to_send = [v for v in vehicles if v.id not in done]
     if not to_send:
         raise StepRefusedError("Alle Fahrzeuge sind schon unterwegs")
