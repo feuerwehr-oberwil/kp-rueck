@@ -23,7 +23,7 @@ Vue principale au chargement de l’application. Affiche toutes les intervention
 
 **« Journal » dans la barre du bas (`J`).** Le journal de l’événement (le « Verlauf » de KP Front), le plus récent en haut. Changements de statut, attributions et retraits, messages du terrain et vers l’équipe, rapports de reconnaissance, alarmes Divera, « sur place », « terminé » et récupérations s’y inscrivent d’eux-mêmes ; une intervention supprimée ou fusionnée garde ses lignes, marquées ; une intervention supprimée s’y [restaure](#restaurer-une-intervention-supprimée). En bas, une ligne pour tout ce qui n’appartient à aucune carte (« Syndic informé », « Courant coupé quartier nord ») – `#` suivi des premières lettres de l’adresse, ou le symbole de chaîne devant la ligne, lie une intervention ; elle s’affiche alors en tête de ligne, `⌫` dans la ligne vide la retire. **`E`** (« entrée », comme dans KP Front) ouvre le journal avec le curseur déjà dans la ligne, et si une carte est sélectionnée, elle est déjà liée (dans la palette de commandes : « Écrire dans le journal »). Chaque ligne porte la date et l’heure. Rien n’est effacé : une entrée erronée se corrige avec le crayon, la ligne indique alors « corrigé hh:mm » et, sur clic, l’ancien libellé. Filtres : Info (écrit à la main), Terrain, Statut, Ressources. Le journal PDF imprime exactement ces entrées. Ce qui est arrivé à une seule intervention se trouve dans son détail, onglet **Chronologie**. Sur le téléphone sous « Plus ».
 
-**« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – total, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne intervention « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » (temps de réaction) du rapport d’intervention (PDF, imprimé en allemand) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
+**« Indicateurs » dans le menu utilisateur (`Z`).** En haut à droite, dans le menu de la personne, aussi via `Cmd/Ctrl+K` et, sur le téléphone, sous « Plus » – plus dans la barre du bas. Une fenêtre au-dessus de la page avec la situation en chiffres – total, en attente (par priorité), en cours, terminées – et les temps de réaction depuis la réception jusqu’à **Engagé**, **Sur place** et **Clôture**, en médiane et P90 par priorité, ainsi que la plus ancienne intervention « haute » encore en attente (un clic l’ouvre). Les mêmes valeurs que le tableau « Reaktionszeiten » (temps de réaction) du journal d’intervention (PDF, imprimé en allemand) ; le mode de calcul se trouve derrière le ⓘ. Pour un exercice, la vue s’appelle **Évaluation de l’exercice** ; pour un événement passé, elle se trouve sous **Événements → ⋯ → Indicateurs**, et au mur dans l’affichage d’état (`/display/status`), au-dessus des interventions.
 
 ### Vue carte (`G M`)
 Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs indiquent la priorité (gris/jaune/rouge).
@@ -76,7 +76,7 @@ Cette page de documentation.
 **Impression et export :** barre du bas → « Imprimer » ou touche `D` ouvre **un seul** panneau à trois colonnes – tout ce qui part sur papier ou dans un fichier au même endroit :
 - **Impression thermique** – instantané du tableau sur l’[imprimante thermique](#imprimante-thermique)
 - **Imprimer l’état (A4)** – aperçu avant impression avec options : filtrer les interventions par statut, vue d’ensemble cartographique (montre tous les lieux d’intervention sur une carte), afficher l’état des véhicules
-- **Export** – rapport (PDF), feuille de situation (PDF) et audit (XLSX) comme fichier sur cet appareil
+- **Export** – journal d’intervention (PDF), feuille de situation (PDF) et audit (XLSX) comme fichier sur cet appareil
 
 ---
 
@@ -284,7 +284,7 @@ pied. La carte demande d’abord et nomme ce qui suit.
 - **Même personne ou même véhicule sur les deux cartes :** une seule attribution reste (celle de la
   carte qui reste).
 - **Deux chefs d’intervention :** celui de la carte qui reste le reste.
-- **Deux rapports :** les deux sont conservés ; le rapport d’intervention (PDF, imprimé en allemand) imprime le second
+- **Deux rapports :** les deux sont conservés ; le journal d’intervention (PDF, imprimé en allemand) imprime le second
   sous « Schadenplatz-Rapport von #7 (zusammengeführt) ».
 - **Statut :** la carte qui reste garde son statut – sauf si l’autre était déjà plus avancée (p. ex.
   « En intervention »), elle reprend alors celui-ci.

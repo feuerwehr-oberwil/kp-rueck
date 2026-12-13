@@ -218,6 +218,13 @@ will keep holding.
   every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
   disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
   one assignment.
+- **«An KP Front übergeben» makes no second Einsatz for an alarm KP Front already has.** A Divera
+  alarm reaches both apps; the hand-over now names it (`upstream_source` + `upstream_id`, both or
+  neither, in `docs/alarm-intake-conformance.json`), and KP Front answers with its Einsatz. A card
+  typed in from a call names the one alarm merged into it. The confirm shows the alarm and says
+  that KP Front may keep its own Einsatz. The intake here accepts the pair and ignores it.
+- **The Ereignis PDF is the «Einsatztagebuch (PDF)»** – button, PDF title and file name
+  (`einsatztagebuch-…pdf`). «Einsatzrapport» is KP Front's signed Rapport of one Einsatz.
 - **Storm night: what one operator sees, the next one sees too.**
   - With an Abschnitt filter on, a new Einsatz in «Eingegangen» without an Abschnitt shows under
     every filter until somebody sorts it; the pill says «Nord · +1 ohne Abschnitt».
