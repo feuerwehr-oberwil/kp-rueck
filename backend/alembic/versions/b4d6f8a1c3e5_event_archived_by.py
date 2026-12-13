@@ -5,7 +5,7 @@ Meier Hans hat archiviert». The name is kept as text at the moment of the archi
 default – an Ereignis archived before says no name.
 
 Revision ID: b4d6f8a1c3e5
-Revises: a3d5e7f9b2c4
+Revises: c4f1a8e2d6b9
 Create Date: 2026-12-13 00:00:00.000000
 """
 
@@ -16,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b4d6f8a1c3e5"
-down_revision: str | Sequence[str] | None = "a3d5e7f9b2c4"
+down_revision: str | Sequence[str] | None = "c4f1a8e2d6b9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
