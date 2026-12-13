@@ -777,6 +777,12 @@
     }
   },
   "events": {
+    "archivedStrip": {
+      "title": "Événement archivé · état à {time}",
+      "byWho": "{name} a archivé – plus rien de nouveau n’y est ajouté. Les corrections restent possibles.",
+      "noWho": "Plus rien de nouveau n’y est ajouté. Les corrections restent possibles.",
+      "choose": "Choisir l’événement actuel"
+    },
     "page": {
       "title": "Événements",
       "newEvent": "Nouvel événement",

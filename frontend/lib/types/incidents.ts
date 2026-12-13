@@ -24,6 +24,8 @@ export interface Event {
   created_at: Date
   updated_at: Date
   archived_at: Date | null
+  /** Who archived it, as the board names them; null before 12.2026 and on a viewer link. */
+  archived_by: string | null
   last_activity_at: Date
   incident_count: number
 }

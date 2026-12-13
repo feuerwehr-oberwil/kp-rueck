@@ -33,6 +33,8 @@ import { MobileIncidentCard } from "./mobile-incident-card"
 import { type DetailTarget } from "@/lib/detail-target"
 import { MobileIncidentDetailSheet } from "./mobile-incident-detail-sheet"
 import { PhoneEventPill, ViewOnlyTag } from "./phone-event-pill"
+import { ArchivedEventStrip } from "@/components/archived-event-strip"
+import { useEvent } from "@/lib/contexts/event-context"
 import { PhoneIntakeFooter } from "./phone-intake-footer"
 
 interface MobileIncidentListViewProps {
@@ -86,6 +88,7 @@ export function MobileIncidentListView({
   const tStatus = useTranslations('kanban.columns')
   const tEmpty = useTranslations('common.emptyState')
   const tLoading = useTranslations('common.loadingWhat')
+  const { selectedEvent } = useEvent()
   // Fetched ONCE for the list and passed into every card — the rich card rows
   // (image #21) name each vehicle's driver.
   const vehicleDrivers = useVehicleDrivers()
@@ -215,6 +218,11 @@ export function MobileIncidentListView({
           {/* A viewer's head says why nothing here writes (owner pick 4A, 24.11.2026). */}
           <ViewOnlyTag className="ml-auto" />
         </div>
+        {/* Archived while open (another desk): the strip's first line, under the head as on
+            the desk (mock pick 14). */}
+        {selectedEvent?.archived_at && (
+          <ArchivedEventStrip archivedAt={selectedEvent.archived_at} className="-mx-4 mb-3 border-t" />
+        )}
 
         {/* Search + ONE funnel (owner, 02.10.2026 — like KP Front's Verlauf): the chip row it
             replaces ran off the right edge at 390px. The funnel is a square that never changes

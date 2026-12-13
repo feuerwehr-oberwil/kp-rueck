@@ -60,6 +60,8 @@ export interface WsEvents {
     | WsUpdate<'create' | 'delete' | 'refresh' | 'merge' | 'unmerge'>
   planned_assignment_update: { event_id: string }
   closure_update: { event_id: string | null }
+  /** An Ereignis was archived or restored – who is on it re-reads it (event-context.tsx). */
+  event_update: WsMessage<'event_update', { event_id: string }>
   special_function_update: WsUpdate<'assign' | 'unassign'>
   reko_update: WsUpdate<'arrived' | 'submit' | 'update', { incident_id: string }>
   notification_update: WsUpdate<'create' | 'dismiss' | 'refresh'>

@@ -132,7 +132,9 @@ async def update_event(db: AsyncSession, event_id: uuid.UUID, event_data: schema
     return event
 
 
-async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str | None = None) -> Event | None:
+async def archive_event(
+    db: AsyncSession, event_id: uuid.UUID, *, revision: str | None = None, by: str | None = None
+) -> Event | None:
     """
     Archive an event (soft delete). Idempotent — archiving twice does not move the timestamp.
 
@@ -157,6 +159,8 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str 
             or a restore takes no lock and does not refuse an archived Ereignis, so one
             committing in the same moment can still slip past the comparison. An alarm
             attached while the archive waited refuses it with the same 409.
+        by: Who archives, as the board names them (`Event.archived_by`). Kept with the first
+            archive only, like its timestamp.
 
     Returns:
         Archived event (with its original timestamp if it was already archived), or None if
@@ -201,7 +205,9 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str 
             )
     now = datetime.now(UTC)
     await db.execute(
-        update(Event).where(Event.id == event_id, Event.archived_at.is_(None)).values(archived_at=now, updated_at=now)
+        update(Event)
+        .where(Event.id == event_id, Event.archived_at.is_(None))
+        .values(archived_at=now, archived_by=by, updated_at=now)
     )
     # The Ereignis is closed: its Divera Rückmeldungen (personal data) go with the same commit.
     from ..services.divera_responses import purge_event
@@ -228,6 +234,7 @@ async def unarchive_event(db: AsyncSession, event_id: uuid.UUID) -> Event | None
         return None
 
     event.archived_at = None
+    event.archived_by = None
     event.updated_at = datetime.now(UTC)
     await db.flush()
     await db.refresh(event)

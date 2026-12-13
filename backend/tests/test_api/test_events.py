@@ -14,7 +14,7 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
@@ -413,6 +413,45 @@ async def test_archive_event_is_idempotent(editor_client: AsyncClient, db_sessio
 
     stored = await db_session.scalar(select(Event.archived_at).where(Event.id == test_event.id))
     assert stored == datetime.fromisoformat(archived_at)
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_an_archive_names_who_and_tells_every_board(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """Another desk still on the Ereignis shows «Meier Hans hat archiviert» at once (mock pick
+    14): the name is kept with the first archive, and the boards hear it after the commit.
+    A restore takes the name away again and is heard the same way."""
+    from unittest.mock import AsyncMock
+
+    broadcast = AsyncMock()
+    monkeypatch.setattr("app.api.events.broadcast_event_update", broadcast)
+
+    archived = await editor_client.post(f"/api/events/{test_event.id}/archive")
+    assert archived.json()["archived_by"] == "fixture_editor"
+    broadcast.assert_awaited_once_with(test_event.id)
+    listed = await editor_client.get(f"/api/events/{test_event.id}")
+    assert listed.json()["archived_by"] == "fixture_editor"
+
+    restored = await editor_client.post(f"/api/events/{test_event.id}/unarchive")
+    assert restored.json()["archived_by"] is None
+    assert broadcast.await_count == 2
+    assert await db_session.scalar(select(Event.archived_by).where(Event.id == test_event.id)) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_second_archive_keeps_the_first_name(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """Like its timestamp: a retried or second archive does not rename who closed it."""
+    await editor_client.post(f"/api/events/{test_event.id}/archive")
+    await db_session.execute(update(User).where(User.username == "fixture_editor").values(display_name="Meier Hans"))
+    await db_session.commit()
+
+    again = await editor_client.post(f"/api/events/{test_event.id}/archive")
+    assert again.json()["archived_by"] == "fixture_editor"
 
 
 @pytest.mark.asyncio

@@ -218,8 +218,15 @@ export function BoardFooter({
             ambiguous. It costs 134px — the two labels below give back more
             than that, so the primary action never has to pay. */}
         <div className="flex shrink-0 items-center gap-3">
+          {/* Locked on an archived Ereignis (the strip under the header says why): it takes
+              no new Einsatz. */}
           <ShortcutTooltip label={tCommon('newIncident')} keys={['N']}>
-            <Button size="sm" className="shadow-sm" onClick={() => setNewEmergencyModalOpen(true)}>
+            <Button
+              size="sm"
+              className="shadow-sm"
+              disabled={!!selectedEvent?.archived_at}
+              onClick={() => setNewEmergencyModalOpen(true)}
+            >
               <Plus {...TOOLBAR_ICON} />
               {tCommon('newIncident')}
             </Button>

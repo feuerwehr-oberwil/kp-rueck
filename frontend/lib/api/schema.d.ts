@@ -7968,6 +7968,8 @@ export interface components {
             updated_at: string;
             /** Archived At */
             archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /**
              * Last Activity At
              * Format: date-time

@@ -14,7 +14,7 @@ from ..config import settings
 from ..crud import events as crud
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
-from ..database import get_db
+from ..database import after_commit, get_db
 from ..demo_scope import refuse_past_login_cap
 from ..environment import ROLE_STANDBY, deployment_role
 from ..middleware.rate_limit import RateLimits, limiter
@@ -23,7 +23,7 @@ from ..services import share_links
 from ..services.audit import log_action
 from ..services.tokens import LinkKind
 from ..utils.errors import ErrorMessages
-from ..websocket_manager import broadcast_personnel_update
+from ..websocket_manager import broadcast_event_update, broadcast_personnel_update
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +63,7 @@ async def list_events(
             "created_at": event.created_at,
             "updated_at": event.updated_at,
             "archived_at": event.archived_at,
+            "archived_by": event.archived_by,
             "last_activity_at": event.last_activity_at,
             "incident_count": incident_counts.get(event.id, 0),
         }
@@ -91,6 +92,7 @@ async def get_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -142,6 +144,7 @@ async def create_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": 0,
     }
@@ -170,6 +173,7 @@ async def update_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -201,9 +205,12 @@ async def archive_event(
     «angemeldet» counts them as present forever. Idempotent like the archive
     itself — a re-archive finds nobody left to check out.
     """
-    event = await crud.archive_event(db, event_id, revision=revision)
+    by = current_user.display_name.strip() or current_user.username
+    event = await crud.archive_event(db, event_id, revision=revision, by=by)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # Every desk and phone still on it shows the archived strip at once (mock pick 14).
+    after_commit(db, broadcast_event_update, event.id)
 
     if checkout_attendees:
         checked_out = await checkin_crud.check_out_all_personnel(
@@ -226,6 +233,7 @@ async def archive_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -243,6 +251,8 @@ async def unarchive_event(
     event = await crud.unarchive_event(db, event_id)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # The strip goes again wherever it stood.
+    after_commit(db, broadcast_event_update, event.id)
 
     incident_count = await crud.get_event_incident_count(db, event.id)
     event_dict = {
@@ -253,6 +263,7 @@ async def unarchive_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }

@@ -22036,6 +22036,17 @@
             ],
             "title": "Archived At"
           },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "last_activity_at": {
             "type": "string",
             "format": "date-time",

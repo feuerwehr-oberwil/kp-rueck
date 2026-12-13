@@ -5,6 +5,7 @@ import { apiClient, type ApiEvent } from '@/lib/api-client'
 import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
+import { wsClient } from '@/lib/websocket-client'
 
 /** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
 type ArchiveOptions = Parameters<typeof apiClient.archiveEvent>[1]
@@ -37,6 +38,7 @@ export const apiEventToEvent = (apiEvent: ApiEvent): Event => ({
   created_at: new Date(apiEvent.created_at),
   updated_at: new Date(apiEvent.updated_at),
   archived_at: apiEvent.archived_at ? new Date(apiEvent.archived_at) : null,
+  archived_by: apiEvent.archived_by ?? null,
   last_activity_at: new Date(apiEvent.last_activity_at),
   incident_count: apiEvent.incident_count,
 })
@@ -153,6 +155,36 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     }
     await refreshEvents()
   }, [selectedEvent, setSelectedEvent, refreshEvents])
+
+  // Another desk archived or restored an Ereignis (mock pick 14): the open one is read again,
+  // so the board shows its archived strip and locks «Neuer Einsatz» at once, and the lists
+  // follow. A socket that comes back reads it again too – a push sent while it was down is
+  // lost. Only the state: the selection itself (localStorage) stays.
+  const selectedEventId = selectedEvent?.id
+  useEffect(() => {
+    if (!selectedEventId) return
+    const reread = () => {
+      apiClient.getEvent(selectedEventId, { skipToast: true })
+        .then((apiEvent) =>
+          setSelectedEventState((current) => (current?.id === apiEvent.id ? apiEventToEvent(apiEvent) : current)),
+        )
+        .catch(() => {}) // deleted meanwhile: the board's own reads say so
+    }
+    const offEvent = wsClient.on('event_update', ({ event_id }) => {
+      if (event_id === selectedEventId) reread()
+      void refreshEvents()
+    })
+    let last = wsClient.getStatus()
+    const offStatus = wsClient.onStatusChange((status) => {
+      if (status === last) return // the subscription replays the current status
+      last = status
+      if (status === 'connected') reread()
+    })
+    return () => {
+      offEvent()
+      offStatus()
+    }
+  }, [selectedEventId, refreshEvents])
 
   // Load events on mount (only when authenticated)
   useEffect(() => {

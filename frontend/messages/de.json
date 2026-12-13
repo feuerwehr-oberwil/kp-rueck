@@ -2867,6 +2867,12 @@
     }
   },
   "events": {
+    "archivedStrip": {
+      "title": "Ereignis archiviert · Stand {time}",
+      "byWho": "{name} hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "noWho": "Hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "choose": "Aktuelles Ereignis wählen"
+    },
     "page": {
       "title": "Ereignisse",
       "newEvent": "Neues Ereignis",
