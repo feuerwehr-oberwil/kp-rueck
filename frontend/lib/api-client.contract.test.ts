@@ -101,7 +101,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'getIncident', 'getIncidentGroups', 'getIncidentParticipants',
     'getIncidentRapport', 'getIncidentRekoReports', 'getIncidentTimeline',
     'getIntakeContext', 'getIntegrations', 'getJournal', 'getKpFrontPreview',
-    'getMaterialGroups', 'getNotificationSettings', 'getNotifications',
+    'getMaterialGroups', 'getNotificationSettings', 'getNotifications', 'getOpenPendenzen',
     'getPlannedAssignments', 'getPrintJob', 'getPrinterStatus', 'getRapportMaterialReturn',
     'getRegie', 'getRekoForm', 'getReportLogoUrl', 'getRosterSnapshot', 'getSetupStatus', 'getStandby',
     'getStandbyConflicts',
