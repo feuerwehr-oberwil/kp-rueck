@@ -571,7 +571,7 @@ function AttendanceRow({
     )
 
   const assigned = facts.find((fact) => fact.kind === 'assigned')
-  const earlier = facts.find((fact) => fact.kind === 'earlier')
+  const earlier = facts.find((fact): fact is Extract<AttendanceFact, { kind: 'earlier' }> => fact.kind === 'earlier')
   const time = facts.find((fact) => fact.kind !== 'assigned' && fact.kind !== 'earlier')
   // A «gegangen» row's click is a return: the row says so.
   const again = state === 'left' && !unavailable
@@ -685,7 +685,9 @@ function AttendanceRow({
               </span>
             )}
             {earlier && (
-              <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{factText(earlier)}</span>
+              <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={earlier.spans.join(' · ')}>
+                {factText(earlier)}
+              </span>
             )}
             {time && <span className={cn('shrink-0 font-mono text-xs', factTone(time))}>{factText(time)}</span>}
             {again && (

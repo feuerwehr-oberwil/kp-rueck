@@ -621,12 +621,15 @@ async def test_the_link_lists_nobodys_earlier_hours(
     editor_client: AsyncClient, parity_event: Event, crew: list[Personnel]
 ):
     """Somebody who went home and came back: the signed-in Appell shows the earlier «von – bis»,
-    the check-in link – anybody holding the QR code – does not."""
+    the check-in link – anybody holding the QR code – does not, in its list or its answers."""
     person = crew[0]
     board = f"/api/personnel/check-in/{person.id}"
-    for step in ("in", "out", "in"):
+    for step in ("in", "out"):
         assert (await editor_client.post(f"{board}/{step}?event_id={parity_event.id}")).status_code == 200
     token = generate_link_token("checkin", parity_event.id)
+    # The return at the door: its answer names no earlier hours either.
+    door = await editor_client.post(f"{board}/in?token={token}")
+    assert (door.status_code, door.json()["earlier_stints"]) == (200, [])
 
     def row(listed: dict) -> dict:
         return next(p for p in listed["personnel"] if p["id"] == str(person.id))

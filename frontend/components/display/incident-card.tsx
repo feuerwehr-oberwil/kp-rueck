@@ -536,7 +536,7 @@ export function DisplayIncidentCard({
                 count > 0 && (
                   <div key={key} data-checked-out className="flex items-center gap-1.5 rounded-sm bg-warning/15 px-1.5 py-1 text-warning-foreground">
                     <LogOut className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
-                    <span className="min-w-0 truncate">{t(key, { count })}</span>
+                    <span className="min-w-0 break-words">{t(key, { count })}</span>
                   </div>
                 ),
             )}

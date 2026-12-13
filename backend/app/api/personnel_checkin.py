@@ -144,6 +144,14 @@ async def list_personnel_for_checkin(
     return response
 
 
+def _door_view(person: schemas.PersonnelCheckInResponse, actor: User | None) -> schemas.PersonnelCheckInResponse:
+    """The answer as the door may see it: the check-in link (no actor) gets nobody's earlier
+    hours – those are the signed-in Appell's (mock pick 16B)."""
+    if actor is None and person.earlier_stints:
+        return person.model_copy(update={"earlier_stints": []})
+    return person
+
+
 def _guest_link_key(request: Request) -> str:
     """The guest door's rate-limit bucket per LINK (Ereignis + generation), not per address: a
     station NATs every phone behind one address. Read from the verified claims, never the raw
@@ -200,7 +208,7 @@ async def check_in_guest(
         "create" if created else "update",
     )
 
-    return person
+    return _door_view(person, None)
 
 
 @router.post("/{personnel_id}/in", response_model=schemas.PersonnelCheckInResponse)
@@ -269,7 +277,7 @@ async def check_in(
             "update",
         )
 
-    return person
+    return _door_view(person, current_user)
 
 
 @router.post("/{personnel_id}/out", response_model=schemas.PersonnelCheckInResponse)
@@ -333,7 +341,7 @@ async def check_out(
             "update",
         )
 
-    return person
+    return _door_view(person, current_user)
 
 
 @router.put("/{personnel_id}/plan", response_model=schemas.PersonnelCheckInResponse)
@@ -387,7 +395,7 @@ async def set_plan(
         "update",
     )
 
-    return person
+    return _door_view(person, current_user)
 
 
 @router.delete("/{personnel_id}", response_model=schemas.PersonnelCheckInResponse)

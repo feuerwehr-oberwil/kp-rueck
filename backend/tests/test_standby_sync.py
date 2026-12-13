@@ -137,6 +137,34 @@ def test_an_attendance_row_that_clashes_keeps_the_leaders_stint_whole():
     assert {**cleared, **{c: v["lost"] for c, v in columns.items()}} == returned
 
 
+def test_an_attendance_conflict_holds_the_whole_stint_even_where_both_sides_agree():
+    """Both sides say «gegangen», at two times: the conflict still holds `checked_in`, so «take
+    the other side» later writes the whole stint – over a return made meanwhile too, never a
+    member present with an old departure."""
+    key = ("event_attendance", "33333333-3333-3333-3333-333333333333")
+    row = lambda **over: {
+        "id": key[1],
+        "event_id": EVENT,
+        "personnel_id": "44444444-4444-4444-4444-444444444444",
+        "checked_in": True,
+        "checked_in_at": "2026-11-09T04:00:00+00:00",
+        "checked_out_at": None,
+        "earlier_stints": [],
+        **over,
+    }
+    base = row()
+    lead = row(checked_in=False, checked_out_at="2026-11-09T05:30:00+00:00")
+    other = row(checked_in=False, checked_out_at="2026-11-09T05:45:00+00:00")
+
+    plan = merge({key: base}, {key: lead}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
+
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert columns["checked_in"]["lost"] is False
+    assert {"id", "event_id", "personnel_id"}.isdisjoint(columns)
+    assert {**row(), **{c: v["lost"] for c, v in columns.items()}} == other
+
+
 HOSTED_REVOKE, BOX_REVOKE = 1 << 16, 1
 
 

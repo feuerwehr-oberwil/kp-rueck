@@ -294,6 +294,8 @@ describe('AttendanceModal', () => {
     const span = `${clockAt(left.checked_in_at!)}–${clockAt(left.checked_out_at!)}`
     await waitFor(() => expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(span))
     expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(`seit ${clockAt(arrival)}`)
+    // Several returns clip the line on a desk row: the hover reads every one.
+    expect(screen.getByTitle(span)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Hofer Silvia/ })).not.toHaveTextContent(clockAt('2026-08-10T19:00:00Z'))
   })
 

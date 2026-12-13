@@ -59,8 +59,9 @@ BOOKKEEPING = frozenset({"updated_at", "last_activity_at"})
 LINK_GENERATIONS = frozenset({"checkin_link_generation", "viewer_link_generation", "alarm_link_generation"})
 # Rows whose columns only mean something together: on a clash, the leader's row stands whole. An
 # attendance row is one stint (arrival, departure, the earlier stints) – mixed column by column,
-# a cleared stint came back in the hours with a member present and no arrival time.
-WHOLE_ROWS = frozenset({"event_attendance"})
+# a cleared stint came back in the hours with a member present and no arrival time. The conflict
+# holds every column but the row's keys (named here), so «take the other side» writes it whole.
+WHOLE_ROWS: dict[str, frozenset[str]] = {"event_attendance": frozenset({"id", "event_id", "personnel_id"})}
 LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
 
 
@@ -432,11 +433,11 @@ def merge(
         if clashes and table in WHOLE_ROWS:
             merged = m
             # The conflict holds the whole other version, so «take the other side» restores the
-            # row as it was there – not only the clashing columns over the leader's others.
+            # row as it was there – not only the clashing columns over whatever stands by then.
             clashes = {
                 col: {"kept": m.get(col), "lost": t.get(col)}
                 for col in dict.fromkeys([*m, *t])
-                if col not in BOOKKEEPING and m.get(col) != t.get(col)
+                if col not in BOOKKEEPING and col not in WHOLE_ROWS[table]
             }
         plan.merged[key] = merged
         if merged != m:

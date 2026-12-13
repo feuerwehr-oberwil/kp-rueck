@@ -534,6 +534,36 @@ class TestOwnAttendance:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_the_desk_hears_a_departure_and_a_return(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        """With the socket up the desk does not poll: «Ich rücke ab» and «Ich bin da» must push,
+        so the card's «ausgecheckt · Noch zugewiesen» comes and goes at once (mock pick 15B)."""
+        from app.api import feld
+
+        heard: list[bool] = []
+
+        async def spy(data: dict, action: str) -> None:
+            heard.append(data["checked_in"])
+
+        monkeypatch.setattr(feld, "broadcast_personnel_update", spy)
+        person = await _person_on_an_incident(db_session, test_event, test_user)
+        token = await feld_device_token(db_session, test_event.id, person.id)
+
+        for present in ("true", "false", "true"):
+            assert (
+                await client.post(f"/api/feld/attendance/{person.id}?token={token}&present={present}")
+            ).status_code == 200
+
+        assert heard == [True, False, True]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_somebody_with_no_assignment_can_still_check_in(
         self, client: AsyncClient, db_session: AsyncSession, test_event: Event
     ):

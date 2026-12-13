@@ -863,6 +863,14 @@ async def set_own_attendance(
     )
     if result is None:
         raise CodedHTTPException(404, ErrorCode.FELD_PERSON_NOT_FOUND, "Person nicht gefunden")
+    # The desk's card and Appell follow at once: a return clears «ausgecheckt · Noch zugewiesen»,
+    # a departure shows it – with the socket up, nothing else would tell them.
+    after_commit(
+        db,
+        broadcast_personnel_update,
+        {"id": str(result.id), "name": result.name, "checked_in": result.checked_in, "event_id": str(event.id)},
+        "update",
+    )
     return result
 
 
