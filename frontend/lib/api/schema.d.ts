@@ -7565,6 +7565,12 @@ export interface components {
             poll_count: number;
             /** Error Count */
             error_count: number;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Started */
+            started: boolean;
+            /** Stale */
+            stale: boolean;
         };
         /**
          * DiveraResponseKindCounts

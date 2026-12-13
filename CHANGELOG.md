@@ -219,6 +219,14 @@ will keep holding.
 
 ### Fixed
 
+- **Divera in the Verbindung menu says when the alarm poll is not getting through.** A refused
+  access key (Divera answers 200 with `success: false`) counted as a good, empty poll, and one
+  good poll ever kept the dot green – also after the loop had stopped. A refusal is a failed poll
+  now; the menu shows «Abruf gestört · letzter Erfolg 02:11» after two failed polls or two missed
+  intervals (judged on the server clock), and «Noch kein Abruf» until the first one. The log has
+  one line when the poll starts failing – the HTTP status or error type, never Divera's message –
+  and one when it recovers. `GET /api/divera/polling/status` adds `consecutive_failures`,
+  `started` and `stale`.
 - **«Fahrzeug fällt aus» in der Übung leaves the real vehicle ready.** The inject marked the
   shared vehicle row «Nicht einsatzbereit», and nothing cleared it: the real TLF stayed out of
   every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
