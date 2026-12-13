@@ -676,7 +676,7 @@ function AttendanceRow({
         ) : (
           <>
             {glyph}
-            <span className="min-w-0 flex-1 truncate" title={name}>
+            <span className="min-w-24 flex-1 truncate" title={name}>
               <PersonName name={person.name} personnelId={person.id} kennung={person.kennung} display={name} />
             </span>
             {assigned && (
@@ -685,7 +685,7 @@ function AttendanceRow({
               </span>
             )}
             {earlier && (
-              <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={earlier.spans.join(' · ')}>
+              <span className="min-w-0 max-w-[40%] truncate font-mono text-xs text-muted-foreground" title={earlier.spans.join(' · ')}>
                 {factText(earlier)}
               </span>
             )}

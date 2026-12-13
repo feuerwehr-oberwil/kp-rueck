@@ -434,10 +434,12 @@ def merge(
             merged = m
             # The conflict holds the whole other version, so «take the other side» restores the
             # row as it was there – not only the clashing columns over whatever stands by then.
+            # Only columns both sides have: a side still on an older schema lacks a new column,
+            # and its absence is no value to restore (Sol r3: `earlier_stints` NOT NULL).
             clashes = {
-                col: {"kept": m.get(col), "lost": t.get(col)}
-                for col in dict.fromkeys([*m, *t])
-                if col not in BOOKKEEPING and col not in WHOLE_ROWS[table]
+                col: {"kept": m[col], "lost": t[col]}
+                for col in m
+                if col in t and col not in BOOKKEEPING and col not in WHOLE_ROWS[table]
             }
         plan.merged[key] = merged
         if merged != m:

@@ -137,7 +137,10 @@ export function reconcileEvent(
     const assignments = assignmentsByIncident[operation.id] || []
     for (const assignment of assignments) {
       if (assignment.resource_type === "personnel") {
-        const person = personById.get(assignment.resource_id)
+        // The row's own word wins over the roster: a check-out between the two reads leaves the
+        // person in the roster but marks the row – it is the newer fact (and on a share link the
+        // roster's name must not show for somebody who went home).
+        const person = assignment.not_present || assignment.went_home ? undefined : personById.get(assignment.resource_id)
         if (person) {
           if (rekoPersonnelIds.has(person.id)) {
             // Every row of a Reko-function person is drawn as their Reko – a crew row too.

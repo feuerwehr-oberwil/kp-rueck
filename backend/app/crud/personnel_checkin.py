@@ -518,8 +518,9 @@ async def clear_personnel_attendance(
     )
     attendance = attendance_result.scalar_one_or_none()
 
-    # A present person has no departure, so a check-in since is «another departure» too.
-    if departure is not None and attendance is not None and attendance.checked_out_at != departure:
+    # A present person has no departure, so a check-in since is «another departure» too; a row
+    # gone already (a second desk's bin took the only stint) is not the stint the click showed.
+    if departure is not None and (attendance is None or attendance.checked_out_at != departure):
         raise CheckOutChangedError
     if attendance is not None:
         if attendance.earlier_stints:

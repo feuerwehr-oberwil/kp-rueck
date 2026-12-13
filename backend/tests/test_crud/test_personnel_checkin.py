@@ -740,6 +740,17 @@ class TestReturningMember:
         await db_session.refresh(row)
         assert row.checked_in
 
+        # The only stint, binned twice: the row is gone, and the second click still hears 409.
+        await checkin_crud.check_out_personnel(**ids)
+        last = await db_session.scalar(select(EventAttendance).where(EventAttendance.id == row.id))
+        assert last is not None
+        while last.earlier_stints:
+            await checkin_crud.clear_personnel_attendance(**ids)
+            await db_session.refresh(last)
+        await checkin_crud.clear_personnel_attendance(**ids, departure=last.checked_out_at)
+        with pytest.raises(checkin_crud.CheckOutChangedError):
+            await checkin_crud.clear_personnel_attendance(**ids, departure=last.checked_out_at)
+
     async def test_the_list_names_the_earlier_stints(
         self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
     ):
