@@ -5,7 +5,6 @@ path uses – so the board cannot tell the exercise from the night. The helpers 
 simulated filer or Rapport live next to `TrainingGenerator` in `services/training.py`.
 """
 
-import asyncio
 import logging
 import random
 from datetime import UTC, datetime
@@ -18,10 +17,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import CurrentEditor
 from ..config import settings
+from ..crud import events as events_crud
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
 from ..crud.locking import lock_incidents_with_groups
-from ..database import after_commit, async_session_maker, get_db
+from ..database import after_commit, get_db
 from ..models import (
     Event,
     EventAttendance,
@@ -46,14 +46,14 @@ from ..schemas import (
     SimulateRapportResponse,
     SimulateVehicleBreakdownResponse,
 )
-from ..services import incident_display, notification_params
+from ..services import incident_display, notification_params, training_trickle
 from ..services.audit import log_action
 from ..services.training import (
     file_simulated_rapport,
     simulated_filer,
     stranded_pickup_note,
 )
-from ..services.training_regie import place, record_history, sleep_unpaused
+from ..services.training_regie import place, record_history
 from ..services.training_simulation_data import (
     RAPPORT_SIM_PROFILE,
     generate_escalation,
@@ -90,34 +90,6 @@ async def get_event_incident(db: AsyncSession, event_id: UUID, incident_id: UUID
     if not incident or incident.event_id != event_id or incident.deleted_at is not None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.INCIDENT_NOT_IN_EVENT)
     return incident
-
-
-# One trickle task per event at most; module-level so requests share the guard
-# and the task isn't garbage-collected mid-run. In-memory only — a backend
-# restart drops pending trickles, which is fine for an exercise aid.
-# `_trickle_pending` counts who has not arrived yet, for the stop's answer.
-_trickle_tasks: dict[UUID, asyncio.Task[None]] = {}
-_trickle_pending: dict[UUID, int] = {}
-
-
-async def _trickle_checkins(event_id: UUID, people: list[tuple[UUID, str]], window_seconds: float) -> None:
-    """Check `people` in one by one at random offsets across the window."""
-    offsets = sorted(random.uniform(window_seconds * 0.05, window_seconds) for _ in people)
-    elapsed = 0.0
-    for (person_id, name), offset in zip(people, offsets, strict=False):
-        await sleep_unpaused(max(0.0, offset - elapsed), event_id)  # the Regie's ⏸ holds the trickle
-        elapsed = offset
-        _trickle_pending[event_id] -= 1
-        try:
-            async with async_session_maker() as db:
-                result = await checkin_crud.check_in_personnel(db, event_id, person_id)
-                await db.commit()
-            if result:
-                await broadcast_personnel_update(
-                    {"id": str(person_id), "name": name, "checked_in": True, "event_id": str(event_id)}, "checkin"
-                )
-        except Exception as e:
-            logger.error("Trickle check-in failed for %s: %s", name, e)
 
 
 @router.post("/events/{event_id}/simulate/checkin", response_model=SimulateCheckinResponse)
@@ -160,17 +132,16 @@ async def simulate_checkin(
     # Select random subset
     to_checkin = random.sample(unchecked, min(count, len(unchecked)))
 
-    # Trickle mode: schedule the arrivals and return immediately.
+    # Trickle mode: schedule the arrivals and return immediately – not on an archived Übung.
     if over_minutes > 0 and to_checkin:
-        existing = _trickle_tasks.get(event_id)
-        if existing and not existing.done():
+        await events_crud.ensure_event_open(db, event_id)
+        if training_trickle.running(event_id):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Ein gestaffeltes Einchecken läuft bereits",
             )
         people = [(p.id, p.name) for p in to_checkin]
-        _trickle_pending[event_id] = len(people)
-        _trickle_tasks[event_id] = asyncio.create_task(_trickle_checkins(event_id, people, over_minutes * 60.0))
+        training_trickle.start(event_id, people, over_minutes * 60.0)
         return SimulateCheckinResponse(
             checked_in=[],
             total_checked_in=len(checked_in_ids),
@@ -207,12 +178,7 @@ async def stop_simulated_checkin(
     # (app/demo_scope.py hides another visitor's); elsewhere a stop always stops.
     if settings.demo_mode and await db.get(Event, event_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
-    task = _trickle_tasks.pop(event_id, None)
-    pending = _trickle_pending.pop(event_id, 0)
-    if not task or task.done():
-        return SimulateCheckinStopResponse(stopped=0)
-    task.cancel()
-    return SimulateCheckinStopResponse(stopped=pending)
+    return SimulateCheckinStopResponse(stopped=training_trickle.stop(event_id))
 
 
 # ---------------------------------------------------------------------------

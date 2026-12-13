@@ -20,6 +20,7 @@
 import { Fragment, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
+import { ApiError } from '@/lib/api/types'
 import { Check, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ShellLoader } from '@/components/ui/shell-loader'
@@ -64,8 +65,8 @@ export function DiveraIncomingBlock({
     setBusy((previous) => new Set(previous).add(personnelId))
     try {
       await onCheckIn(personnelId)
-    } catch {
-      toast.error(t('checkInFailed'))
+    } catch (error) {
+      toast.error(t('checkInFailed'), { description: ApiError.archivedReason(error) })
     } finally {
       setBusy((previous) => {
         const next = new Set(previous)
