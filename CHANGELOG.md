@@ -118,6 +118,11 @@ will keep holding.
 
 ### Changed
 
+- **«Jetzt verschieben» of a vehicle takes its Fahrer along.** The vehicle's Fahrer leaves the
+  old crew with it, in the same transaction; the rest of the crew stays. A Fahrer who led the old
+  card hands the lead on there, as any moved person does. Before, the Fahrer stayed on the old
+  crew while driving the vehicle on the new card – booked twice.
+
 - **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
   open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
   setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks
