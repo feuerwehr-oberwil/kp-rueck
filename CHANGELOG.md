@@ -426,6 +426,11 @@ will keep holding.
 - **Reverse geocoding found no address at all**, so /feld «Standort übernehmen» left the
   address empty: swisstopo's address layer labels a hit with its numeric id, and the address is
   now built from its street, number and postcode.
+- **The Autopilot no longer plays the part of a Trupp on an Auftrag.** A Trupp assigned to the
+  Auftrag (not to each stop) that works its stops from /feld now counts as Mitspieler there, as
+  it does on /feld: the Autopilot leaves the stop alone, and checks again just before each step.
+  «Jetzt» still runs it. The Regie sheet counts the Auftrag crew, so «Neuer Schadenplatz» is
+  open to them instead of «Kein Trupp zugewiesen», and the simulated reports come from them.
 
 ### Security
 

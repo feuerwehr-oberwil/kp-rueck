@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 
 import type { ApiRegieState } from '@/lib/api/types'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
-import { crewMember } from '@/test-utils/operation-fixtures'
+import { crewMember, makeOperation } from '@/test-utils/operation-fixtures'
 
 const ops = vi.hoisted(() => ({ list: [] as unknown[] }))
 const api = vi.hoisted(() => ({
@@ -24,6 +24,7 @@ vi.mock('@/lib/websocket-client', () => ({
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))
 
+import { RegieIncidentSheet } from './regie-incident-sheet'
 import { RegieProvider } from './regie-provider'
 import { RegieStoerung } from './regie-stoerung'
 import { RegieRunStrip, RegieTimeline } from './regie-timeline'
@@ -102,6 +103,27 @@ describe('Regie page', () => {
     expect(api.runRegieStep).not.toHaveBeenCalled()
     await userEvent.click(await screen.findByRole('button', { name: 'Fährt selbst' }))
     await waitFor(() => expect(api.runRegieStep).toHaveBeenCalledWith('e1', 'i-open', 'field_complete', false))
+  })
+
+  it('the sheet counts the Auftrag crew of a stop: «Neuer Schadenplatz» is open to them', async () => {
+    api.getRegie.mockResolvedValue(regie())
+    const stop = makeOperation({
+      status: 'active',
+      crew: [],
+      auftragResources: {
+        personnel: [{ assignmentId: 'ga1', resourceId: 'p1', name: 'Muster Hans' }],
+        vehicles: [],
+        materials: [],
+      },
+    })
+    renderWithIntl(
+      <RegieProvider eventId="e1">
+        <RegieIncidentSheet op={stop} onClose={() => {}} />
+      </RegieProvider>,
+    )
+    expect(await screen.findByText(/· 1 Person ·/)).toBeInTheDocument()
+    expect(screen.queryByText(/Kein Trupp zugewiesen/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Melden' })).toBeInTheDocument()
   })
 
   it('the run strip holds the clock and a labelled Pause (owner 24.11.: not in the header bar)', async () => {
