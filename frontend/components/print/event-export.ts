@@ -46,7 +46,7 @@ export async function downloadEventExport(
   const time = now.toTimeString().slice(0, 5).replace(":", "")
   const filename =
     kind === "report"
-      ? `einsatzbericht-${slug}-${date}.pdf`
+      ? `einsatztagebuch-${slug}-${date}.pdf`
       : kind === "lageblatt"
         ? `lageblatt-${slug}-${date}-${time}.pdf`
         : `audit-${slug}-${date}.xlsx`
