@@ -128,6 +128,23 @@ async def test_viewer_data_omits_the_melder_and_the_internal_notes(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_viewer_data_says_archived_but_not_who(client: AsyncClient, db_session, test_event: Event):
+    """The phone link shows «Ereignis archiviert · Stand …» (mock pick 14); who archived is a
+    user's name and stays off a forwarded link."""
+    test_event.archived_at = datetime.now(UTC)
+    test_event.archived_by = "Meier Hans"
+    await db_session.commit()
+
+    token = generate_link_token("viewer", test_event.id)
+    response = await client.get(f"/api/viewer/data?token={token}")
+    assert response.status_code == 200
+    assert response.json()["event"]["archived_at"] is not None
+    assert response.json()["event"]["archived_by"] is None
+    assert "Meier Hans" not in response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_viewer_data_keeps_the_situation(
     client: AsyncClient,
     test_event: Event,

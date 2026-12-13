@@ -36,6 +36,7 @@ const authState = vi.hoisted((): { isAuthenticated: boolean; loading: boolean; u
 const eventState = vi.hoisted(() => ({
   selectedEvent: { id: "11111111-1111-1111-1111-111111111111" },
   isEventLoaded: true,
+  rereadSelectedEvent: vi.fn(async () => true),
 }))
 vi.mock("./auth-context", () => ({ useAuth: () => authState }))
 vi.mock("./event-context", () => ({ useEvent: () => eventState }))
@@ -139,8 +140,9 @@ beforeEach(() => {
   api.getIncidentGroups.mockReset().mockResolvedValue([])
   api.updateIncident.mockReset().mockImplementation(
     (id: string, body: Record<string, unknown>) =>
-      new Promise<void>((resolve, reject) => {
-        patches.push({ id, body, resolve, reject })
+      // The edit's answer: the card, and nothing a reopen left elsewhere.
+      new Promise((resolve, reject) => {
+        patches.push({ id, body, resolve: () => resolve({ ...incident(id), kept_elsewhere: [] }), reject })
       }),
   )
   refreshPersonnel.mockReset().mockResolvedValue([])

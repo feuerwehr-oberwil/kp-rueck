@@ -11,7 +11,7 @@ and `/timeline`) only check that the incident exists and call in here:
 import uuid
 from collections.abc import Iterable
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,10 +33,16 @@ _RESOURCE_MODELS: tuple[tuple[str, type[Any]], ...] = (
 )
 
 
-async def resource_names(
-    db: AsyncSession, assignments: Iterable[models.IncidentAssignment]
-) -> dict[tuple[str, uuid.UUID], str]:
-    """Names of the assigned resources, keyed by (resource_type, resource_id): one query per kind."""
+class _NamesResource(Protocol):
+    @property
+    def resource_type(self) -> str: ...
+    @property
+    def resource_id(self) -> uuid.UUID: ...
+
+
+async def resource_names(db: AsyncSession, assignments: Iterable[_NamesResource]) -> dict[tuple[str, uuid.UUID], str]:
+    """Names of the given resources (assignment rows or anything with ``resource_type`` and
+    ``resource_id``), keyed by (resource_type, resource_id): one query per kind."""
     rows = list(assignments)
     names: dict[tuple[str, uuid.UUID], str] = {}
     for resource_type, model in _RESOURCE_MODELS:

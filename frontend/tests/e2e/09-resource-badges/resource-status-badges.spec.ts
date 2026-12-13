@@ -218,8 +218,8 @@ async function assignMaterialFromDetail(page: Page, modal: Locator, materialName
 
   await dialog.getByPlaceholder('Suchen …').fill(materialName);
   await dialog.getByRole('button', { name: materialName }).click();
-  // Material selection is staged locally and only written on "Fertig".
-  await dialog.getByRole('button', { name: 'Fertig' }).click();
+  // Material selection is staged locally and only written on «1 Änderung übernehmen».
+  await dialog.getByRole('button', { name: '1 Änderung übernehmen' }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 }
 
@@ -376,7 +376,7 @@ test.describe('Resource summary — assigned state', () => {
     await dialog.getByPlaceholder('Suchen …').fill(material.name);
     // The row is a toggle: clicking an assigned one deselects it.
     await dialog.getByRole('button', { name: material.name }).click();
-    await dialog.getByRole('button', { name: 'Fertig' }).click();
+    await dialog.getByRole('button', { name: '1 Änderung übernehmen' }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
     await expect(heading).toHaveText('Material · 0');
