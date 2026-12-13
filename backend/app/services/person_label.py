@@ -4,7 +4,7 @@ The Kennung (Jahrgang «1985», Personal-Nr. «412») follows a name only when t
 the roster share it: «Meier Alex (1985)», and «Meier Alex (?)» for a namesake without one – the
 reader has to know the name is not unique. The same rule and the same text form as the board's
 print, radio and WhatsApp texts (`personLabelText`, style ``"text"``). Used by the thermal slips,
-the Lageblatt and the Einsatzrapport PDF.
+the Lageblatt and the Einsatztagebuch PDF.
 
 Read the roster's namesakes ONCE per output (`roster_namesakes`) and pass the set along.
 """

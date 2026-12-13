@@ -1337,7 +1337,7 @@ async def kp_front_preview(
     )
     if incident is None:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
-    return kp_front_handoff.preview(incident)
+    return await kp_front_handoff.preview(db, incident)
 
 
 @router.post("/{incident_id}/kp-front", response_model=schemas.KpFrontHandoffResponse)
