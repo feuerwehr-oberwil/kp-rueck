@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import after_commit, after_rollback
-from app.models import Event, Incident, IncidentAssignment, Vehicle
+from app.models import Event, Incident, IncidentAssignment, IncidentGroupAssignment, Vehicle
 from app.services import training_trickle
 from app.services.gps_simulation import gps_simulation
 from app.services.training_autogen_task import broadcast_autogen_state, read_autogen_state, switch_autogen
@@ -36,10 +36,11 @@ async def end_uebung(db: AsyncSession, event_id: UUID) -> None:
     incident_ids = set((await db.scalars(select(Incident.id).where(Incident.event_id == event_id))).all())
     after_commit(db, gps_simulation.stop_incidents, incident_ids)
     after_commit(db, training_trickle.stop, event_id)
-    await switch_off_regie(db, event_id)
+    # The Automatik's rows before the Regie's: the order of a switch-on (`api/training.py`).
     automatik = await read_autogen_state(db, event_id)
     if automatik.enabled and automatik.run is not None and automatik.run.event_id == event_id:
         after_commit(db, broadcast_autogen_state, await switch_autogen(db, False, event_id=event_id), event_id)
+    await switch_off_regie(db, event_id)
 
 
 def stop_all_drives_after_commit(db: AsyncSession, reason: str) -> None:
@@ -68,15 +69,19 @@ async def stop_drives_on_real_dispatch(db: AsyncSession, incident: Incident, old
         return
     if await db.scalar(select(Event.training_flag).where(Event.id == incident.event_id)):
         return
-    names = await db.scalars(
-        select(Vehicle.name)
-        .join(IncidentAssignment, IncidentAssignment.resource_id == Vehicle.id)
-        .where(
-            IncidentAssignment.incident_id == incident.id,
-            IncidentAssignment.resource_type == "vehicle",
-            IncidentAssignment.unassigned_at.is_(None),
-        )
+    # Its own vehicles and, on an Auftrag stop, the route's: GPS automation reads both.
+    own = select(IncidentAssignment.resource_id).where(
+        IncidentAssignment.incident_id == incident.id,
+        IncidentAssignment.resource_type == "vehicle",
+        IncidentAssignment.unassigned_at.is_(None),
     )
+    route = select(IncidentGroupAssignment.resource_id).where(
+        IncidentGroupAssignment.incident_group_id == incident.group_id,
+        IncidentGroupAssignment.resource_type == "vehicle",
+        IncidentGroupAssignment.unassigned_at.is_(None),
+    )
+    vehicle_ids = own if incident.group_id is None else own.union(route)
+    names = await db.scalars(select(Vehicle.name).where(Vehicle.id.in_(vehicle_ids)))
     simulated = {d.vehicle_name.lower() for d in gps_simulation.list_drives()}
     if any(name.lower() in simulated for name in names):
         stop_all_drives_after_commit(db, f"card {incident.id} sent «Unterwegs» with a simulated vehicle")

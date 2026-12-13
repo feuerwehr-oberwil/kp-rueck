@@ -26,8 +26,9 @@ import asyncio
 import contextlib
 import logging
 import random
-from collections.abc import Set
+from collections.abc import Awaitable, Callable, Set
 from datetime import UTC, datetime
+from functools import partial
 from uuid import UUID
 
 from fastapi import Request
@@ -360,14 +361,18 @@ async def update_regie(db: AsyncSession, event_id: UUID, change: RegieUpdateRequ
     if change.tempo is not None and change.tempo != run.tempo:
         run.tempo = change.tempo
         after_commit(db, _repace_drives, TEMPO_FACTOR[change.tempo])
+    clock: Callable[[], Awaitable[None]] | None = None
     if change.paused is True and run.paused_at is None:
         run.paused_at = now
-        after_commit(db, _pause, event_id, now)
+        clock = partial(_pause, event_id, now)
     elif change.paused is False and run.paused_at is not None:
         run.pauses.append((run.paused_at, now))
         run.paused_at = None
-        after_commit(db, _resume, event_id)
+        clock = partial(_resume, event_id)
+    # Saved first: a Regie that moves here ends the other Übung, its ⏸ included – this one comes after.
     await _save(db, run, user.id)
+    if clock is not None:
+        after_commit(db, clock)
     return await _announce(db, event_id)
 
 
@@ -460,6 +465,9 @@ async def _step_and_record(
         raise NotCurrentStepError(f"«{STEP_LABELS[key]}» ist für diesen Einsatz gerade kein Schritt")
 
     run = await regie_run(db, event_id)
+    if by == "autopilot" and (not run.autopilot or run.paused_at is not None):
+        # The tick read an earlier Regie: since then the Übung ended or paused, or the Regie moved on.
+        raise NotCurrentStepError("Autopilot ist für diese Übung nicht mehr an")
     await run_step(db, incident, key, run=run, user=user, pickup_needed=pickup_needed, request=request)
     if settings.demo_mode:
         # Last, after the step's own row locks (the Ereignis's activity), like the injects that
