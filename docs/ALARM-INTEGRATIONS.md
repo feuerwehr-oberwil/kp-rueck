@@ -212,8 +212,10 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   «Korrektur an KP Front: alt → neu». Die Korrektur trägt Alarmzeit und Alarm-Paar der Fassung
   von KP Front (KP Front findet seinen Einsatz zuerst über das Paar); als gehalten gilt danach
   die alte Fassung mit neuer Adresse und Koordinate – eine gleichzeitig geänderte Meldung bleibt
-  amber. Keine Korrektur auf eine leere Adresse, und keine, wenn KP Front eine hier unbekannte
-  Fassung hatte. Kreuzen sich zwei Korrekturen, geht die gespeicherte nochmals.
+  amber. Hatte KP Front den Einsatz schon (`created: false`, etwa der Divera-Alarm in beiden
+  Apps), behält es seine Worte, nimmt aber Adresse und Koordinate: nur diese zählen dann für den
+  Chip und die Korrektur. Keine Korrektur auf eine leere Adresse. Kreuzen sich zwei Korrekturen,
+  geht die gespeicherte nochmals.
 - **Kein zweiter Einsatz für denselben Alarm:** ein Divera-Alarm erreicht beide Apps. Hat KP
   Front den Alarm (`upstream_source` + `upstream_id`) schon in einem Einsatz, antwortet es
   `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.

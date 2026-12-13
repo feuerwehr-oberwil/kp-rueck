@@ -2827,7 +2827,7 @@
       "correctionTitle": "Envoyer une correction à KP Front ?",
       "correctionDescription": "KP Front a la version de {time}. L’équipe voit « Alarme mise à jour » avec la nouvelle adresse et choisit « Reprendre » ou « Masquer ».",
       "correctionConfirm": "Envoyer la correction",
-      "corrected": "Correction envoyée à KP Front. Si l’intervention y est encore ouverte, l’équipe voit la nouvelle adresse.",
+      "corrected": "Correction envoyée à KP Front.",
       "pin": "Coordonnées",
       "doneChanged": "Transmis à {time}. Modifications par radio à KP Front.",
       "notSetUp": "KP Front n’est pas configuré sur ce système – la liste montre ce qui serait envoyé."

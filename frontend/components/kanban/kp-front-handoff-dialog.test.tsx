@@ -51,6 +51,7 @@ const op = makeOperation({
 const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
   fingerprint,
   sent: null,
+  handed_at: null,
   held: null,
   correction: false,
   source_priority: 'high',
@@ -278,18 +279,19 @@ describe('KpFrontHandoffDialog', () => {
   })
 
   // Mock pick 23 A (kp-front #995): a moved address goes as a correction, old next to new.
+  // The board's card may still predate another desk's hand-over (Sol r2): the preview decides.
   it('offers a moved address as a correction, with the old place and pin next to the new ones', async () => {
-    const handed = { ...op, kpFrontHandoffAt: new Date('2026-07-11T00:30:00Z') }
     const now = preview('Rauch aus dem Dachstock', 'fp-2')
     api.getKpFrontPreview.mockResolvedValue({
       ...now,
       sent: 'changed',
+      handed_at: '2026-07-11T00:30:00Z',
       correction: true,
       alarm: { ...now.alarm, address: 'Hauptstrasse 12', lat: 47.51231, lng: 7.55871 },
       held: { ...now.alarm, address: 'Hauptstrasse 10', lat: 47.51203, lng: 7.55842 },
     })
     api.handOverToKpFront.mockResolvedValue({ created: false, corrected: true, incident: {} })
-    renderWithIntl(<Footer operation={handed} />)
+    renderWithIntl(<Footer operation={op} />)
 
     expect(await screen.findByText('Hauptstrasse 10 → Hauptstrasse 12')).toBeInTheDocument()
     expect(screen.getByText('47.51203, 7.55842 → 47.51231, 7.55871')).toBeInTheDocument()
@@ -302,15 +304,14 @@ describe('KpFrontHandoffDialog', () => {
     await waitFor(() => expect(correct).toBeEnabled())
     await userEvent.click(correct)
     expect(api.handOverToKpFront).toHaveBeenCalledWith('op-14', 'fp-2')
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Korrektur an KP Front gesendet. Ist der Einsatz dort noch offen')))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Korrektur an KP Front gesendet.'))
     // A correction is not the «KP Front had it already» case.
     expect(toast.warning).not.toHaveBeenCalled()
   })
 
   it('once handed over sends nothing more when the address stayed – the rest goes by radio', async () => {
-    const handed = { ...op, kpFrontHandoffAt: new Date('2026-07-11T00:30:00Z') }
-    api.getKpFrontPreview.mockResolvedValue({ ...preview('Rauch, Flammen sichtbar', 'fp-2'), sent: 'changed' })
-    renderWithIntl(<Footer operation={handed} />)
+    api.getKpFrontPreview.mockResolvedValue({ ...preview('Rauch, Flammen sichtbar', 'fp-2'), sent: 'changed', handed_at: '2026-07-11T00:30:00Z' })
+    renderWithIntl(<Footer operation={op} />)
 
     const time = formatTime('2026-07-11T00:30:00Z', intlLocaleFor('de'))
     expect(await screen.findByText(`Übergeben um ${time}. Änderungen per Funk an KP Front.`)).toBeInTheDocument()

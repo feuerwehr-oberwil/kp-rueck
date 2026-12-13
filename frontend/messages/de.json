@@ -1393,7 +1393,7 @@
       "correctionTitle": "Korrektur an KP Front senden?",
       "correctionDescription": "KP Front hat die Fassung von {time}. Die Mannschaft sieht «Alarm aktualisiert» mit der neuen Adresse und wählt «Übernehmen» oder «Ausblenden».",
       "correctionConfirm": "Korrektur senden",
-      "corrected": "Korrektur an KP Front gesendet. Ist der Einsatz dort noch offen, sieht die Mannschaft die neue Adresse.",
+      "corrected": "Korrektur an KP Front gesendet.",
       "pin": "Koordinaten",
       "doneChanged": "Übergeben um {time}. Änderungen per Funk an KP Front.",
       "notSetUp": "KP Front ist auf diesem System nicht eingerichtet – die Liste zeigt, was ginge."

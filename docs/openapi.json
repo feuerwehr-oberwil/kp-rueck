@@ -27763,6 +27763,18 @@
             ],
             "title": "Sent"
           },
+          "handed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed At"
+          },
           "held": {
             "anyOf": [
               {

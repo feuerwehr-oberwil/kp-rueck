@@ -10391,6 +10391,8 @@ export interface components {
             alarm_time_known: boolean;
             /** Sent */
             sent?: ("same" | "changed" | "unknown") | null;
+            /** Handed At */
+            handed_at?: string | null;
             held?: components["schemas"]["KpFrontAlarm"] | null;
             /**
              * Correction

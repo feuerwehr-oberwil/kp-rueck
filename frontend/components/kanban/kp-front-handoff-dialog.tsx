@@ -95,8 +95,9 @@ export function KpFrontHandoffDialog({
     enabled: open && !meldungSaving,
   })
   const shown = preview.data
-  const handedAt = operation.kpFrontHandoffAt ? formatTime(operation.kpFrontHandoffAt, locale) : null
-  const correction = handedAt !== null && !!shown?.correction
+  // The preview's own word on the hand-over: the board's card can still predate another desk's.
+  const handedAt = shown?.handed_at ? formatTime(shown.handed_at, locale) : null
+  const correction = !!shown?.correction
   // Handed over, and no address to correct: the rest goes by radio, nothing is sent.
   const done = handedAt !== null && !correction
     ? t(shown?.sent === 'changed' ? 'doneChanged' : 'done', { time: handedAt })
