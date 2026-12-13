@@ -76,6 +76,8 @@ export const queryKeys = {
   eventFigures: scoped("event-figures"),
   eventDiveraResponses: scoped("event-divera-responses"),
   eventRestliste: scoped("event-restliste"),
+  /** The open Pendenzen of an Ereignis – the count on the board's «Verlauf» button. */
+  eventPendenzen: scoped("event-pendenzen"),
   standbyConflicts: scoped("standby-conflicts"),
   /** The Feld door's proof of place and code length, scoped to the link token. */
   feldContext: scoped("feld-context"),
