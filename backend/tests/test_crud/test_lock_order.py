@@ -5,7 +5,9 @@ then its Auftrag while a reorder locked them the other way round (audit 2026-10,
 an archive did not lock the resource an assignment was being written for (F02),
 writers of several resources locked them in their own order, and a personnel delete
 wrote the incidents pointing at the person only after locking the person, and a /feld
-takeover inserted its Meldung (key-sharing the reporter) before locking their Auftrag.
+takeover inserted its Meldung (key-sharing the reporter) before locking their Auftrag, and a
+merge held its target FOR UPDATE while an alarm attach flagged that target under the numbering
+lock.
 Independent, committed sessions (pattern from ``test_group_stop_undo_guard.py``) –
 only a genuine second transaction shows who waits for whom.
 """
@@ -38,7 +40,7 @@ from app.crud import personnel as personnel_crud
 from app.crud import personnel_checkin as checkin_crud
 from app.crud import reko_assignment as reko_assignment_crud
 from app.crud.feld.melden import create_field_report
-from app.crud.locking import lock_groups, lock_incident_with_group, lock_resource
+from app.crud.locking import lock_groups, lock_incident, lock_incident_with_group, lock_resource
 from app.models import (
     AuditLog,
     AuftragTemplate,
@@ -631,6 +633,84 @@ async def test_a_bulk_attach_and_a_single_attach_of_one_of_its_alarms_do_not_dea
     finally:
         async with board.sessions() as db:
             await db.execute(delete(DiveraEmergency).where(DiveraEmergency.id.in_([first_alarm, second_alarm])))
+            await db.commit()
+
+
+async def _numbering_lock_held(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """Until another backend holds an advisory lock – the Ereignis' numbering lock."""
+    async with sessions() as probe:
+        for _ in range(100):
+            held = await probe.scalar(
+                text(
+                    "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database"
+                    " WHERE l.locktype = 'advisory' AND l.granted AND d.datname = current_database()"
+                    " AND l.pid <> pg_backend_pid()"
+                )
+            )
+            await probe.rollback()
+            if held:
+                return
+            await asyncio.sleep(0.05)
+    raise AssertionError("nobody ever took the numbering lock")
+
+
+async def test_an_alarm_attach_and_a_field_merge_into_its_duplicate_do_not_deadlock(board: Board):
+    # An attach takes the Ereignis' numbering lock, then flags the card at the same place (the
+    # flag's foreign key key-shares it). A /feld «Zusammenführen» into that card held it FOR
+    # UPDATE and then waited for the numbering lock with its Meldung: each waited for the other.
+    alarm_id = uuid4()
+    address = "Hauptstrasse 1, 4104 Oberwil"
+    async with board.sessions() as db:
+        loose = await db.get(Incident, board.loose_id)
+        assert loose is not None
+        loose.location_address = address
+        db.add(
+            DiveraEmergency(
+                id=alarm_id,
+                divera_id=910_031,
+                title="Keller überflutet",
+                address=address,
+                received_at=datetime.now(UTC),
+                is_archived=False,
+            )
+        )
+        await db.commit()
+    try:
+        async with board.sessions() as merging, board.sessions() as attaching:
+            # The /feld merge has its target and is about to write its Meldung.
+            target = await lock_incident(merging, board.loose_id)
+            operator = await attaching.get(User, board.user_id)
+            assert target is not None and operator is not None
+            attach = asyncio.create_task(
+                divera_api.attach_emergency_to_event(
+                    alarm_id,
+                    schemas.AttachEmergencyRequest(event_id=board.event_id),
+                    _request(),
+                    MagicMock(),
+                    attaching,
+                    operator,
+                )
+            )
+            await _numbering_lock_held(board.sessions)
+
+            reporter = await merging.get(Personnel, board.person_id)
+            assert reporter is not None
+            payload = schemas.FeldIncidentCreate(title="Wasser", type="elementarereignis", priority="medium")
+            report = asyncio.create_task(
+                create_field_report(merging, board.event_id, reporter, payload, _request(), merge_target=target)
+            )
+            await wait_until_blocked(board.sessions)
+
+            card = await asyncio.wait_for(attach, timeout=10)
+            await attaching.commit()
+            merged, _mode = await asyncio.wait_for(report, timeout=10)
+            await merging.commit()
+
+        assert card.possible_duplicate_of_id == board.loose_id
+        assert merged.merged_into_id == board.loose_id
+    finally:
+        async with board.sessions() as db:
+            await db.execute(delete(DiveraEmergency).where(DiveraEmergency.id == alarm_id))
             await db.commit()
 
 

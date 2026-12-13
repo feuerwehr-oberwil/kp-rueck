@@ -54,6 +54,13 @@ and writes the leaf rows under it. Assigning a special function
 (``special_functions.create_special_function``) takes only step 3 too, so two assigns of
 the same function cannot both insert. A merge locks only incidents, in id order
 (``lock_incident`` / ``lock_pair`` below).
+
+A «mögliches Duplikat» flag key-shares the card it points at (its foreign key) while its writer
+holds the numbering lock: an alarm attach looks the candidate up under that lock, a /feld or
+intake Meldung flags after its insert. ``lock_incident`` therefore takes FOR NO KEY UPDATE, which
+lets that key-share through: a merge holds its target and then takes the numbering lock for its
+new Meldung, and with FOR UPDATE an attach flagging that target waited for the merge while the
+merge waited for the attach (hunt follow-up q35).
 """
 
 import uuid
@@ -162,10 +169,14 @@ async def lock_incident(db: AsyncSession, incident_id: uuid.UUID) -> Incident | 
 
     Two merges into the same card both append to its «Notizen»; without the
     lock the second write would carry the first one's old text and drop its
-    Nachtrag.
+    Nachtrag. FOR NO KEY UPDATE: it excludes every other writer of the row, but
+    not a new card's duplicate flag pointing at it (see the module header).
     """
     incident: Incident | None = await db.scalar(
-        select(Incident).where(Incident.id == incident_id).with_for_update().execution_options(populate_existing=True)
+        select(Incident)
+        .where(Incident.id == incident_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
     )
     return incident
 

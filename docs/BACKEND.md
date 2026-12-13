@@ -36,7 +36,8 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   rule lives above `get_db` in `backend/app/database.py`.
 - **Row locks in one order**: Aufträge (by id) → Einsätze (by id) → the resource row → the
   Ereignis row (`update_event_activity`, last). Alarm rows (by id) come before all of them: a
-  bulk attach locks every alarm before its first card. The helpers and the reasoning are in
+  bulk attach locks every alarm before its first card. A merge holds its card FOR NO KEY UPDATE
+  (`lock_incident`), so a duplicate flag that points at it does not wait. The helpers and the reasoning are in
   `backend/app/crud/locking.py`. A new writer that locks must use the
   helpers, or it deadlocks against completion/reorder. New assignments go through
   `ensure_assignable`.
