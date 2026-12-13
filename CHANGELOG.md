@@ -118,8 +118,10 @@ will keep holding.
 
 ### Changed
 
-- **«Jetzt verschieben» of a vehicle takes its Fahrer along.** The vehicle's Fahrer leaves the
-  old crew with it, in the same transaction; the rest of the crew stays. A Fahrer who led the old
+- **«Jetzt verschieben» of a vehicle takes its Fahrer along.** Moved from one Einsatz, the
+  vehicle's Fahrer leaves the old crew with it, in the same transaction; the rest of the crew
+  stays. The two-step path (an Auftrag, several holders, a closed source) still moves the
+  vehicle alone. A Fahrer who led the old
   card hands the lead on there, as any moved person does. Before, the Fahrer stayed on the old
   crew while driving the vehicle on the new card – booked twice.
 
