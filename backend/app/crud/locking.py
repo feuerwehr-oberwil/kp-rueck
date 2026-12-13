@@ -11,7 +11,9 @@ LOCK ORDER – every writer takes row locks in this order and never backwards:
   4. the Ereignis row (``events``)             written last: ``events.update_event_activity``
 
 Every card INSERT takes the Ereignis' numbering lock (``lock_incident_numbering``) to the
-commit, so a writer that has created a card must not wait for an alarm row after it. A single
+commit, so a writer that has created a card must not wait for an alarm row after it. A new
+Einsatz or Auftrag takes it right before its insert through ``events.ensure_event_open``, and the
+archive takes it after it has locked the Ereignis' alarms (its purge writes them). A single
 attach holds its alarm while it waits for that lock; a bulk attach that took its alarms one by
 one held the lock while it waited for such an alarm. It locks all of them before its first card.
 

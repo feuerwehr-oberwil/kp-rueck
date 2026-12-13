@@ -17,6 +17,7 @@ import { type PersonWhere } from "@/components/kanban/assignment-list-section"
 import { MaterialAssignmentList } from "@/components/kanban/material-assignment-list"
 import { useAssignmentOccupancy } from "@/components/kanban/assignment-occupancy"
 import { useStagedMoves } from "@/components/kanban/assignment-staged-moves"
+import { useTickChanges } from "@/components/kanban/use-tick-changes"
 import { useAssignmentSections } from "@/components/kanban/assignment-sections"
 import { type AssignmentResource, useAssignmentFilters } from "@/components/kanban/assignment-filters"
 import { AssignmentFilterControls } from "@/components/kanban/assignment-filter-controls"
@@ -130,10 +131,12 @@ export function ResourceAssignmentDialog({
   useEffect(() => () => clearTimeout(justAssignedTimerRef.current), [])
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
 
-  // Local selection state for crew and materials (deferred assignment)
-  // These track which items are SELECTED (checked) in the dialog, separate from actual assigned state
-  const [selectedPersonnel, setSelectedPersonnel] = useState<Set<string>>(new Set())
-  const [selectedMaterials, setSelectedMaterials] = useState<Set<string>>(new Set())
+  // Crew and material ticks (deferred until «übernehmen»): the operator's changes over the latest
+  // assigned list, so another desk's add or release while the picker is open stays.
+  const crewTicks = useTickChanges(assignedPersonnelIds)
+  const materialTicks = useTickChanges(assignedMaterials)
+  const selectedPersonnel = crewTicks.selected
+  const selectedMaterials = materialTicks.selected
   // A special-function person pending a double-booking confirmation before they
   // get ticked into the crew selection.
   const [confirmPerson, setConfirmPerson] = useState<Person | null>(null)
@@ -215,25 +218,24 @@ export function ResourceAssignmentDialog({
   })
   const { setSearchQuery, groupedFilteredMaterials, emptyReason } = filters
 
-  // Snapshot the assigned state into the local selection ONLY on the open
-  // transition. Re-snapshotting whenever assignedPersonnelIds/assignedMaterials
-  // change (a background poll, WS push, or optimistic revert that lands while the
-  // dialog is open) was wiping the user's in-progress ticks — boxes appeared to
-  // untick themselves. Guarding on the false→true edge keeps selections stable.
+  // Every open starts without changes: the tiles show the board. Only on the false→true edge,
+  // so a background poll or WS push while the picker is open keeps the operator's ticks.
   const wasOpenRef = useRef(false)
   // Counts the openings, so an «übernehmen» that finishes after a close and reopen leaves the new
   // picker open (`handleConfirm`).
   const openSession = useRef(0)
+  const resetCrewTicks = crewTicks.reset
+  const resetMaterialTicks = materialTicks.reset
   useEffect(() => {
     if (open && !wasOpenRef.current) {
       openSession.current++
-      setSelectedPersonnel(new Set(assignedPersonnelIds))
-      setSelectedMaterials(new Set(assignedMaterials))
+      resetCrewTicks()
+      resetMaterialTicks()
       clearStagedMoves()
       if (initialSearch) setSearchQuery(initialSearch)
     }
     wasOpenRef.current = open
-  }, [open, assignedPersonnelIds, assignedMaterials, initialSearch, clearStagedMoves, setSearchQuery])
+  }, [open, initialSearch, resetCrewTicks, resetMaterialTicks, clearStagedMoves, setSearchQuery])
 
   /** The Einsatz the title's «zu Einsatz» means, named under it (number + address), so the
    *  operator sees WHICH one before ticking. An Auftrag already names itself in the title. */
@@ -261,13 +263,10 @@ export function ResourceAssignmentDialog({
   const isVehicleAssigned = (vehicleId: string) => assignedVehicleIds.includes(vehicleId)
   const isMaterialSelected = (materialId: string) => selectedMaterials.has(materialId)
 
-  // Toggle selection for crew (local state only, doesn't call API)
-  const addPersonToSelection = (person: Person) => {
-    setSelectedPersonnel(prev => {
-      const next = new Set(prev)
-      next.add(person.id)
-      return next
-    })
+  // Toggle selection for crew (local state only, doesn't call API). `confirmed`: the tick came
+  // through a confirm dialog and stays the operator's (`useTickChanges`).
+  const addPersonToSelection = (person: Person, { confirmed = false } = {}) => {
+    crewTicks.set([person.id], true, { confirmed })
     flashJustAssigned(person.id)
   }
 
@@ -275,11 +274,7 @@ export function ResourceAssignmentDialog({
     if (committing.current) return
     // Deselecting is always immediate.
     if (selectedPersonnel.has(person.id)) {
-      setSelectedPersonnel(prev => {
-        const next = new Set(prev)
-        next.delete(person.id)
-        return next
-      })
+      crewTicks.set([person.id], false)
       return
     }
     // Selecting someone bound to another incident/Auftrag → the shared
@@ -287,7 +282,7 @@ export function ResourceAssignmentDialog({
     // Takes precedence over the special-function confirm — one question is enough.
     const bindings = personOccupancy.get(person.id)
     if (bindings?.length) {
-      askConflict('personnel', person.id, naming.inline(person), bindings, () => addPersonToSelection(person))
+      askConflict('personnel', person.id, naming.inline(person), bindings, () => addPersonToSelection(person, { confirmed: true }))
       return
     }
     // Bound elsewhere but not resolvable to a concrete incident/route: nothing
@@ -318,13 +313,9 @@ export function ResourceAssignmentDialog({
     }
   }
 
-  // Add a material to the local selection (free path or after the confirm).
-  const addMaterialToSelection = (materialId: string) => {
-    setSelectedMaterials(prev => {
-      const next = new Set(prev)
-      next.add(materialId)
-      return next
-    })
+  // Add a material to the local selection (free path or, `confirmed`, after the confirm).
+  const addMaterialToSelection = (materialId: string, { confirmed = false } = {}) => {
+    materialTicks.set([materialId], true, { confirmed })
     flashJustAssigned(materialId)
   }
 
@@ -333,11 +324,7 @@ export function ResourceAssignmentDialog({
     if (committing.current) return
     // Deselecting is always immediate.
     if (selectedMaterials.has(material.id)) {
-      setSelectedMaterials(prev => {
-        const next = new Set(prev)
-        next.delete(material.id)
-        return next
-      })
+      materialTicks.set([material.id], false)
       return
     }
     // Selecting a material bound to another incident/Auftrag → the same shared
@@ -345,7 +332,7 @@ export function ResourceAssignmentDialog({
     if (occupiedElsewhereMaterialIds.has(material.id)) {
       const bindings = materialOccupancy.get(material.id)
       if (bindings?.length) {
-        askConflict('material', material.id, material.name, bindings, () => addMaterialToSelection(material.id))
+        askConflict('material', material.id, material.name, bindings, () => addMaterialToSelection(material.id, { confirmed: true }))
         return
       }
       setConfirmMaterial(material)
@@ -358,19 +345,14 @@ export function ResourceAssignmentDialog({
   // occupied-elsewhere items are excluded and stay individual-confirm-only)
   const handleToggleGroupSelection = (groupMaterialIds: string[]) => {
     if (groupMaterialIds.length === 0 || committing.current) return
-    setSelectedMaterials(prev => {
-      const next = new Set(prev)
-      const allSelected = groupMaterialIds.every(id => next.has(id))
-      if (allSelected) {
-        for (const id of groupMaterialIds) next.delete(id)
-      } else {
-        for (const id of groupMaterialIds) {
-          next.add(id)
-        }
-        flashJustAssigned(`group-${groupMaterialIds[0]}`)
-      }
-      return next
-    })
+    // Only the members whose tick flips: an untouched tick stays the operator's own change.
+    const allSelected = groupMaterialIds.every(id => selectedMaterials.has(id))
+    if (allSelected) {
+      materialTicks.set(groupMaterialIds, false)
+    } else {
+      materialTicks.set(groupMaterialIds.filter(id => !selectedMaterials.has(id)), true)
+      flashJustAssigned(`group-${groupMaterialIds[0]}`)
+    }
   }
 
   const { crewSections, vehicleSections, ungroupedMaterialSections, allBusyText } = useAssignmentSections({
@@ -432,10 +414,10 @@ export function ResourceAssignmentDialog({
     let released = true
     try {
       // Process crew changes
+      // Only the operator's own changes the board does not already show (`useTickChanges`).
       if (resourceType === 'crew') {
+        const { add: toAdd, remove: toRemove } = crewTicks.pending()
         const currentAssigned = new Set(assignedPersonnelIds)
-        const toAdd = [...selectedPersonnel].filter(id => !currentAssigned.has(id))
-        const toRemove = [...currentAssigned].filter(id => !selectedPersonnel.has(id))
 
         // Ticked and already here (another desk assigned it since), but a staged move still has
         // to free it from where it was: «Jetzt verschieben» must not end as a double booking.
@@ -459,9 +441,8 @@ export function ResourceAssignmentDialog({
 
       // Process material changes
       if (resourceType === 'materials') {
+        const { add: toAdd, remove: toRemove } = materialTicks.pending()
         const currentAssigned = new Set(assignedMaterials)
-        const toAdd = [...selectedMaterials].filter(id => !currentAssigned.has(id))
-        const toRemove = [...currentAssigned].filter(id => !selectedMaterials.has(id))
 
         for (const id of selectedMaterials) {
           if (currentAssigned.has(id) && movePending('material', id) && !(await releaseStaged('material', id))) released = false
@@ -533,26 +514,23 @@ export function ResourceAssignmentDialog({
     }
   }
 
-  // How many ticks differ from what is assigned (added + taken off), plus each staged move a
-  // live update already brought here (its release is still to do): the footer says what
-  // «übernehmen» commits. A ticked person gone from the roster since (checked out on another
-  // desk) is skipped by the commit, so not counted. Vehicles apply on the tap and never wait.
-  const pendingChangeCount = useMemo(() => {
+  // What «übernehmen» commits (`handleConfirm`), for the footer: the operator's own ticks the
+  // board does not already show (`useTickChanges`), plus each ticked one a live update already
+  // brought here whose staged move still has to free it. A ticked person gone from the roster
+  // since (checked out on another desk) is skipped by the commit, so not counted. Vehicles
+  // apply on the tap and never wait.
+  const ticks = resourceType === 'crew' ? crewTicks : resourceType === 'materials' ? materialTicks : null
+  const pendingTicks = ticks?.pending()
+  let pendingChangeCount = 0
+  if (pendingTicks) {
+    const kind = resourceType === 'crew' ? 'personnel' : 'material'
     const onRoster = new Set(personnel.map((p) => p.id))
-    const changed = (kind: 'personnel' | 'material', assigned: Iterable<string>, selected: ReadonlySet<string>) => {
-      const current = new Set(assigned)
-      let count = 0
-      for (const id of selected) {
-        if (kind === 'personnel' && !current.has(id) && !onRoster.has(id)) continue
-        if (!current.has(id) || movePending(kind, id)) count++
-      }
-      for (const id of current) if (!selected.has(id)) count++
-      return count
-    }
-    if (resourceType === 'crew') return changed('personnel', assignedPersonnelIds, selectedPersonnel)
-    if (resourceType === 'materials') return changed('material', assignedMaterials, selectedMaterials)
-    return 0
-  }, [resourceType, selectedPersonnel, selectedMaterials, assignedPersonnelIds, assignedMaterials, movePending, personnel])
+    const added = kind === 'personnel' ? pendingTicks.add.filter((id) => onRoster.has(id)) : pendingTicks.add
+    const assigned = new Set(kind === 'personnel' ? assignedPersonnelIds : assignedMaterials)
+    const selected = kind === 'personnel' ? selectedPersonnel : selectedMaterials
+    const staged = [...selected].filter((id) => assigned.has(id) && movePending(kind, id)).length
+    pendingChangeCount = added.length + pendingTicks.remove.length + staged
+  }
 
   const resourceList = (
     <div ref={listRef} className="space-y-2">
@@ -730,8 +708,8 @@ export function ResourceAssignmentDialog({
       confirmOccupiedPerson={confirmOccupiedPerson}
       setConfirmOccupiedPerson={setConfirmOccupiedPerson}
       personElsewhereLabel={personElsewhereLabel}
-      addPersonToSelection={addPersonToSelection}
-      addMaterialToSelection={addMaterialToSelection}
+      addPersonToSelection={(person) => addPersonToSelection(person, { confirmed: true })}
+      addMaterialToSelection={(materialId) => addMaterialToSelection(materialId, { confirmed: true })}
     />
     </>
   )

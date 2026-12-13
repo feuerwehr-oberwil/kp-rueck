@@ -30,7 +30,7 @@ import { useViewerSituation } from "@/lib/hooks/use-viewer-situation"
 import { type SituationData } from "@/lib/viewer-data"
 import { IncidentDetailModal } from "@/components/display/incident-detail-modal"
 import { useDisplaySearch } from "@/lib/contexts/display-search-context"
-import { filterIncidents } from "@/lib/incident-search"
+import { filterIncidents, routeSearchIndex } from "@/lib/incident-search"
 import { cn } from "@/lib/utils"
 import { WALL_STACK_BOARD, WALL_STACK_BODY, WALL_STACK_COLUMN } from "@/lib/wall-stack"
 import { EventFiguresView } from "@/components/event-figures"
@@ -224,14 +224,14 @@ function SituationBoard({
   // Typing the name of an Auftrag must find its stops — on the board they carry
   // the route's colour, so «Sturmtour Nord» is how one talks about them. Token
   // mode has no groups context, so the payload's routes stand in for it.
-  const { groups } = useGroups()
-  const groupNames = useMemo(
-    () => new Map((detailGroups ?? groups).map((g) => [g.id, g.name])),
-    [detailGroups, groups],
+  const { groups, getGroupResources } = useGroups()
+  const routeIndex = useMemo(
+    () => (detailGroups ? routeSearchIndex(detailGroups) : routeSearchIndex(groups, getGroupResources)),
+    [detailGroups, groups, getGroupResources],
   )
   const operations = useMemo(
-    () => filterIncidents(allOperations, query, allMaterials, groupNames),
-    [allOperations, query, allMaterials, groupNames],
+    () => filterIncidents(allOperations, query, allMaterials, routeIndex),
+    [allOperations, query, allMaterials, routeIndex],
   )
   const personnel = useMemo(
     () => (!needle ? allPersonnel : allPersonnel.filter((p) =>

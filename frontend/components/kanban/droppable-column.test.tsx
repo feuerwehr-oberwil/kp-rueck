@@ -71,7 +71,15 @@ const INCOMING = columns[0]
 
 /** The board's own wiring, minus the board: one column, folded through the same
  *  per-device set app/page.tsx uses. */
-function Board({ operations, searchActive }: { operations: Operation[]; searchActive?: boolean }) {
+function Board({
+  operations,
+  searchActive,
+  trainingEmptyHint,
+}: {
+  operations: Operation[]
+  searchActive?: boolean
+  trainingEmptyHint?: boolean
+}) {
   const collapsed = useCollapsedSections(BOARD_COLUMN_COLLAPSE_KEY, DEFAULT_COLLAPSED_COLUMN_IDS)
   return (
     <DroppableColumn
@@ -89,6 +97,7 @@ function Board({ operations, searchActive }: { operations: Operation[]; searchAc
       isCollapsed={collapsed.isCollapsed(INCOMING.id)}
       onToggleCollapsed={collapsed.toggle}
       searchActive={searchActive}
+      trainingEmptyHint={trainingEmptyHint}
     />
   )
 }
@@ -158,5 +167,34 @@ describe('an empty column', () => {
     unmount()
     renderWithIntl(<Board operations={[]} />)
     expect(screen.getByText('Noch keine Einsätze.')).toBeInTheDocument()
+  })
+})
+
+// Fable hunt kp-rueck-4 (pick B): an Übung opened as seven empty columns and no word on where
+// the Einsätze come from.
+describe('an empty Übung', () => {
+  beforeEach(() => installStorage())
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says the Übungs-Steuerung plays the Einsätze in, and stays open on a laptop for it', () => {
+    // A laptop: an empty column folds to a strip there – this one must not.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    renderWithIntl(<Board operations={[]} trainingEmptyHint />)
+
+    const hint = screen.getByTestId('training-empty-hint')
+    expect(hint).toHaveTextContent('In einer Übung spielt die Übungs-Steuerung die Einsätze ein. Sie erscheinen hier.')
+    expect(hint).toHaveTextContent('Einen Einsatz selbst erfassen: «Neuer Einsatz» unten links.')
+  })
+
+  it('still says «Keine Treffer.» under a search', () => {
+    installWideScreen()
+    renderWithIntl(<Board operations={[]} searchActive trainingEmptyHint />)
+    expect(screen.getByText('Keine Treffer.')).toBeInTheDocument()
+    expect(screen.queryByTestId('training-empty-hint')).toBeNull()
   })
 })

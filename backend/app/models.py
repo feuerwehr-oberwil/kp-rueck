@@ -491,6 +491,12 @@ class EventAttendance(Base):
     # (checked_in False, both stamps NULL) – that reads «nicht anwesend», like no row.
     planned_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     planned_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Stints that ended before the current one: a member who leaves and comes back to the same
+    # Ereignis keeps the first stint's hours (Astra hunt 2026-12-12, kp-rueck-7). [arrival,
+    # departure] as ISO strings, oldest first; written by check-in, read through `stints()`.
+    earlier_stints: Mapped[list[list[str]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=sa_text("'[]'::jsonb")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -498,6 +504,15 @@ class EventAttendance(Base):
 
     # Relationships
     event: Mapped["Event"] = relationship("Event", back_populates="attendance_records")
+
+    def stints(self) -> list[tuple[datetime, datetime | None]]:
+        """Every stint, oldest first: the earlier ones, then the current one (no departure while
+        the person is still here). Empty for a row without an arrival."""
+        # None on a row built in memory and not yet flushed: the default applies on INSERT.
+        stored = self.earlier_stints or []
+        earlier = [(datetime.fromisoformat(start), datetime.fromisoformat(end)) for start, end in stored]
+        current = [(self.checked_in_at, self.checked_out_at)] if self.checked_in_at is not None else []
+        return earlier + current
 
     __table_args__ = (
         UniqueConstraint("event_id", "personnel_id", name="unique_event_personnel_attendance"),
@@ -780,6 +795,8 @@ class Incident(Base):
     # «An KP Front übergeben» (services/kp_front_handoff.py): when KP Front confirmed that it
     # has this Einsatz. Set once, on its first answer; the card shows «an KP Front hh:mm».
     kp_front_handoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The preview fingerprint of the version KP Front opened; null when it kept an earlier one.
+    kp_front_handoff_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     # "Abholung nötig": the crew is finished and cannot get back on its own —
     # zu Fuss, or the vehicle drove on. Shaped after am_warten / nachbarhilfe

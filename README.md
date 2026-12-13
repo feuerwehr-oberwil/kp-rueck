@@ -215,7 +215,7 @@ and every outbound integration – one deployment per station. Full diagrams and
 ```mermaid
 flowchart TB
   subgraph CLIENT["Browser – command post & mobile"]
-    UI["Kanban board · Map · Reko<br/>Next.js 15 + React 19"]
+    UI["Kanban board · Map · Reko<br/>Next.js 16 + React 19"]
   end
   subgraph DEP["Deployment – one per station (single-tenant)"]
     API["FastAPI<br/>REST + Socket.IO · auth · audit · exports"]
@@ -316,7 +316,7 @@ See [GitHub issues](https://github.com/feuerwehr-oberwil/kp-rueck/issues) for cu
 
 ```text
 kp-rueck/
-├── frontend/                 # Next.js 15 (App Router)
+├── frontend/                 # Next.js 16 (App Router)
 │   ├── app/                  # Pages: board, map, events, resources, settings, help,
 │   │                         #   wall displays (display/), field pages (feld, reko, check-in, alarm)
 │   ├── components/           # React components + shadcn/ui

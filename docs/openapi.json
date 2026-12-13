@@ -2596,7 +2596,7 @@
           "events"
         ],
         "summary": "List Events",
-        "description": "List all events (excluding archived by default).\n\nArgs:\n    include_archived: Include archived events in results\n    skip: Pagination offset\n    limit: Max number of results (max 500)",
+        "description": "List all events (excluding archived by default), the most recently active first.\n\n``total`` counts every event the filter matches, not only this page: the Ereignis list\nasks for the 500 most recent in one request and says when there are more.\n\nArgs:\n    include_archived: Include archived events in results\n    skip: Pagination offset\n    limit: Max number of results (max 500)",
         "operationId": "list_events_api_events__get",
         "parameters": [
           {
@@ -3002,6 +3002,24 @@
             "description": "Also check out everyone still present; Abmeldezeit = archived_at (Ereignisende)."
           },
           {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The Restliste `revision` the archive dialog showed. Changed since: 409 `event_archive_check_changed`, nothing archived.",
+              "title": "Revision"
+            },
+            "description": "The Restliste `revision` the archive dialog showed. Changed since: 409 `event_archive_check_changed`, nothing archived."
+          },
+          {
             "name": "access_token",
             "in": "cookie",
             "required": false,
@@ -3155,6 +3173,70 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/journal/pendenzen": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "Read Open Pendenzen",
+        "description": "The Pendenzen nobody has ticked off yet, soonest due first, in their newest wording –\nthe count on the board's «Verlauf» button, without reading the whole log.",
+        "operationId": "read_open_pendenzen_api_events__event_id__journal_pendenzen_get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JournalEntryOut"
+                  },
+                  "title": "Response Read Open Pendenzen Api Events  Event Id  Journal Pendenzen Get"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -3749,7 +3831,7 @@
           "exports"
         ],
         "summary": "Export Event Report",
-        "description": "Generate a presentable PDF after-action report (Einsatzrapport) for an event.\n\nUnlike the Excel audit export (built for billing), this is a formatted debrief\n/handover document: cover block, summary counts, an incident overview table and\nper-incident detail sections (description, contact, flags, assignments, status\ntimeline, reko summaries).\n\nArgs:\n    event_id: UUID of the event to report on\n\nReturns:\n    StreamingResponse with a PDF file (``application/pdf``).\n\nRaises:\n    404: Event not found\n    500: Report generation failed",
+        "description": "Generate a presentable PDF after-action report (Einsatztagebuch) for an event.\n\nUnlike the Excel audit export (built for billing), this is a formatted debrief\n/handover document: cover block, summary counts, an incident overview table and\nper-incident detail sections (description, contact, flags, assignments, status\ntimeline, reko summaries).\n\nArgs:\n    event_id: UUID of the event to report on\n\nReturns:\n    StreamingResponse with a PDF file (``application/pdf``).\n\nRaises:\n    404: Event not found\n    500: Report generation failed",
         "operationId": "export_event_report_api_exports_events__event_id__report_get",
         "parameters": [
           {
@@ -17093,7 +17175,7 @@
           "training"
         ],
         "summary": "Simulate Vehicle Breakdown",
-        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle becomes unavailable.\n\nStops the vehicle's simulated GPS drive (if any) and raises a critical\nnotification — the trainee has to unassign it and dispatch a replacement.\nThe assignment is deliberately left in place: cleaning up is the exercise.",
+        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle breaks down – in the Übung only.\n\nRaises a critical exercise notification, writes the fact on the incident and stops the\nvehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The\nassignment is deliberately left in place: cleaning up is the exercise.\n\nThe vehicle row is shared with real events, so its readiness (`out_of_service_since`)\nis never touched: a drill that marked the real TLF defect kept it out of every real\nalarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,\nkeyed by the assignment, is what marks the vehicle as down in this Übung.",
         "operationId": "simulate_vehicle_breakdown_api_training_events__event_id__simulate_vehicle_breakdown__incident_id__post",
         "parameters": [
           {
@@ -18713,6 +18795,33 @@
               }
             ],
             "title": "Started At"
+          },
+          "upstream_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-z0-9][a-z0-9_-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Source"
+          },
+          "upstream_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Id"
           }
         },
         "type": "object",
@@ -21059,6 +21168,18 @@
           "error_count": {
             "type": "integer",
             "title": "Error Count"
+          },
+          "consecutive_failures": {
+            "type": "integer",
+            "title": "Consecutive Failures"
+          },
+          "started": {
+            "type": "boolean",
+            "title": "Started"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
           }
         },
         "type": "object",
@@ -21067,7 +21188,10 @@
           "polling",
           "last_poll",
           "poll_count",
-          "error_count"
+          "error_count",
+          "consecutive_failures",
+          "started",
+          "stale"
         ],
         "title": "DiveraPollingStatus",
         "description": "The polling fallback, for the Verbindung indicator."
@@ -22025,6 +22149,19 @@
             "type": "integer",
             "title": "Attendees Present",
             "default": 0
+          },
+          "open_pendenzen": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEntryOut"
+            },
+            "type": "array",
+            "title": "Open Pendenzen",
+            "default": []
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision",
+            "default": ""
           }
         },
         "type": "object",
@@ -27598,6 +27735,28 @@
               }
             ],
             "title": "Number"
+          },
+          "upstream_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Source"
+          },
+          "upstream_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Id"
           }
         },
         "type": "object",
@@ -27679,12 +27838,38 @@
           "fingerprint": {
             "type": "string",
             "title": "Fingerprint"
+          },
+          "source_priority": {
+            "type": "string",
+            "title": "Source Priority"
+          },
+          "alarm_time_known": {
+            "type": "boolean",
+            "title": "Alarm Time Known"
+          },
+          "sent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "same",
+                  "changed",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent"
           }
         },
         "type": "object",
         "required": [
           "alarm",
-          "fingerprint"
+          "fingerprint",
+          "source_priority",
+          "alarm_time_known"
         ],
         "title": "KpFrontPreview",
         "description": "What the confirm shows, and the fingerprint the send carries back (`hand_over`)."
@@ -34604,6 +34789,11 @@
               }
             ],
             "title": "Assignment Ids"
+          },
+          "exclusive": {
+            "type": "boolean",
+            "title": "Exclusive",
+            "default": false
           }
         },
         "type": "object",
@@ -35820,6 +36010,17 @@
             "type": "string",
             "format": "uuid",
             "title": "Event Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
           },
           "title": {
             "type": "string",

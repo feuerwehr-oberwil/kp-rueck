@@ -40,7 +40,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 import httpx
-from sqlalchemy import null, or_, select, update
+from sqlalchemy import func, null, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -407,10 +407,20 @@ async def store_snapshots(db: AsyncSession, parsed_alarms: Mapping[int, dict[str
     if not parsed_alarms:
         return set(), set()
     cutoff = _now() - RETENTION
+    # The alarm rows first, in ascending id (`crud/locking.py`), and only then the archive
+    # state: an archive under way holds these rows for its purge, so this waits for its commit
+    # and then reads it – read before the lock, the purged answers came back.
+    ids = await db.scalars(
+        select(models.DiveraEmergency.id)
+        .where(models.DiveraEmergency.divera_id.in_(list(parsed_alarms.keys())))
+        .order_by(models.DiveraEmergency.id)
+        .with_for_update()
+    )
     result = await db.execute(
         select(models.DiveraEmergency, models.Event.archived_at)
         .outerjoin(models.Event, models.Event.id == models.DiveraEmergency.attached_to_event_id)
-        .where(models.DiveraEmergency.divera_id.in_(list(parsed_alarms.keys())))
+        .where(models.DiveraEmergency.id.in_(list(ids.all())))
+        .execution_options(populate_existing=True)
     )
     rows = [
         emergency
@@ -448,8 +458,11 @@ async def store_snapshots(db: AsyncSession, parsed_alarms: Mapping[int, dict[str
 async def purge_expired(db: AsyncSession) -> int:
     """Delete stored answers past the retention window or on an archived Ereignis. Returns rows."""
     archived = select(models.Event.id).where(models.Event.archived_at.is_not(None))
-    result = await db.execute(
-        update(models.DiveraEmergency)
+    # Locked in ascending id first, the order of every other alarm writer (`crud/locking.py`):
+    # an UPDATE takes its rows in scan order, and an archive locking the same alarms sorted
+    # waited for it while it waited for the archive (Sol review).
+    due = await db.scalars(
+        select(models.DiveraEmergency.id)
         .where(
             models.DiveraEmergency.responses_json.is_not(None),
             or_(
@@ -457,10 +470,19 @@ async def purge_expired(db: AsyncSession) -> int:
                 models.DiveraEmergency.attached_to_event_id.in_(archived),
             ),
         )
+        .order_by(models.DiveraEmergency.id)
+        .with_for_update()
+    )
+    due_ids = list(due.all())
+    if not due_ids:
+        return 0
+    await db.execute(
+        update(models.DiveraEmergency)
+        .where(models.DiveraEmergency.id.in_(due_ids))
         .values(responses_json=null(), responses_updated_at=None)
         .execution_options(synchronize_session=False)
     )
-    return int(getattr(result, "rowcount", 0) or 0)
+    return len(due_ids)
 
 
 async def purge_event(db: AsyncSession, event_id: UUID) -> None:
@@ -599,14 +621,19 @@ async def _roster_for(db: AsyncSession, personnel_ids: Iterable[UUID]) -> dict[U
 
 
 async def _attended_on(db: AsyncSession, event_id: UUID | None) -> set[UUID]:
-    """Personnel with ANY attendance record on the Ereignis – in now, or in and out again.
-    A row that only holds a plan («kommt um 20:00») is not an attendance: they have not come."""
+    """Personnel with ANY attendance record on the Ereignis – in now, in and out again, or an
+    earlier stint whose return was cleared. A row that only holds a plan («kommt um 20:00»)
+    is not an attendance: they have not come."""
     if event_id is None:
         return set()
     result = await db.execute(
         select(models.EventAttendance.personnel_id).where(
             models.EventAttendance.event_id == event_id,
-            or_(models.EventAttendance.checked_in_at.isnot(None), models.EventAttendance.checked_out_at.isnot(None)),
+            or_(
+                models.EventAttendance.checked_in_at.isnot(None),
+                models.EventAttendance.checked_out_at.isnot(None),
+                func.jsonb_array_length(models.EventAttendance.earlier_stints) > 0,
+            ),
         )
     )
     return set(result.scalars().all())
