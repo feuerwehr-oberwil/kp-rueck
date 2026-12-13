@@ -19025,6 +19025,11 @@
             ],
             "title": "Purpose",
             "default": "crew"
+          },
+          "down_in_exercise": {
+            "type": "boolean",
+            "title": "Down In Exercise",
+            "default": false
           }
         },
         "type": "object",
@@ -31709,6 +31714,34 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "kp_move": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "dispatch",
+                  "close",
+                  "replace"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Move"
+          },
+          "kp_waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Waiting Since"
           }
         },
         "type": "object",

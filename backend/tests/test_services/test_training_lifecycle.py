@@ -15,6 +15,7 @@ from app.services.training_lifecycle import (
     all_pauses,
     due_at,
     jitter,
+    kp_move,
     plan_steps,
     unpaused_seconds,
 )
@@ -66,6 +67,23 @@ def _keys(facts: IncidentFacts, gps: bool = True) -> list[str]:
 )
 def test_next_steps(facts: IncidentFacts, gps: bool, expected: list[str]) -> None:
     assert _keys(facts, gps) == expected
+
+
+@pytest.mark.parametrize(
+    ("facts", "reko_not_relevant", "expected"),
+    [
+        (_facts("incoming"), False, "dispatch"),
+        (_facts("reko_done"), False, "dispatch"),
+        # The Reko found nothing to do: only closing the card is left.
+        (_facts("reko_done"), True, "close"),
+        # Every vehicle on the card broke down: the KP sends a replacement.
+        (_facts("enroute", vehicle_ids=(), vehicle_down=True), False, "replace"),
+    ],
+)
+def test_the_kp_move_while_the_field_has_no_step(
+    facts: IncidentFacts, reko_not_relevant: bool, expected: str | None
+) -> None:
+    assert kp_move(facts, reko_not_relevant=reko_not_relevant) == expected
 
 
 def test_the_step_clock_starts_at_the_reko_arrival_and_the_beendet_report() -> None:

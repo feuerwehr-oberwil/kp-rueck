@@ -6584,6 +6584,11 @@ export interface components {
              * @enum {string}
              */
             purpose?: "crew" | "reko";
+            /**
+             * Down In Exercise
+             * @default false
+             */
+            down_in_exercise?: boolean;
         };
         /**
          * AssignmentUpdate
@@ -12227,6 +12232,10 @@ export interface components {
             mitspieler: boolean;
             /** Steps */
             steps: components["schemas"]["RegieStep"][];
+            /** Kp Move */
+            kp_move?: ("dispatch" | "close" | "replace") | null;
+            /** Kp Waiting Since */
+            kp_waiting_since?: string | null;
         };
         /**
          * RegieStateResponse

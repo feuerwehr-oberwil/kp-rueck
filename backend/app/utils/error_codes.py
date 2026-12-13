@@ -174,6 +174,8 @@ class ErrorCode(StrEnum):
     ALARM_TRAINING_ONLY = "alarm_training_only"
     # «Fahrzeug fällt aus» in the Übung: every assigned, ready vehicle already broke down (409).
     TRAINING_NO_VEHICLE_TO_BREAK = "training_no_vehicle_to_break"
+    # A vehicle that broke down in this Übung is assigned again in the same Übung (409).
+    TRAINING_VEHICLE_DOWN = "training_vehicle_down"
     # The undo of an attach after somebody worked on the card (409).
     ALARM_DETACH_CHANGED = "alarm_detach_changed"
     # Personalabgleich and the Divera lists (502 when Divera does not answer).

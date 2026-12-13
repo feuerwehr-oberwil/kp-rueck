@@ -737,6 +737,8 @@ async def simulate_vehicle_breakdown(
     # A broken-down vehicle stops rolling – once the breakdown is committed. The bell is the
     # board's only cue, so it is pushed, not left for the notification watch.
     after_commit(db, gps_simulation.stop, vehicle.name, incident_id=incident.id)
+    # The boards reload the card: its chip now says «ausgefallen (Übung)».
+    after_commit(db, broadcast_incident_update, {"id": str(incident.id), "status": incident.status}, "update")
     after_commit(
         db,
         broadcast_notification_update,

@@ -4,18 +4,24 @@ import userEvent from '@testing-library/user-event'
 
 import type { ApiRegieState } from '@/lib/api/types'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
-import { crewMember } from '@/test-utils/operation-fixtures'
+import { assignedVehicle, crewMember } from '@/test-utils/operation-fixtures'
 
-const ops = vi.hoisted(() => ({ list: [] as unknown[] }))
+const ops = vi.hoisted(() => ({ list: [] as unknown[], personnel: [] as unknown[] }))
 const api = vi.hoisted(() => ({
   getRegie: vi.fn(),
   getAllSettings: vi.fn(async () => ({})),
   runRegieStep: vi.fn(),
   setRegie: vi.fn(),
   simulateEscalation: vi.fn(async () => ({})),
+  getGpsSimulations: vi.fn(async () => []),
 }))
 vi.mock('@/lib/contexts/operations-context', () => ({
-  useOperations: () => ({ operations: ops.list, formatLocation: (s: string) => s, refreshOperations: vi.fn() }),
+  useOperations: () => ({
+    operations: ops.list,
+    personnel: ops.personnel,
+    formatLocation: (s: string) => s,
+    refreshOperations: vi.fn(),
+  }),
 }))
 vi.mock('@/lib/api-client', () => ({ apiClient: api, ApiError: { isConflictError: () => false } }))
 vi.mock('@/lib/websocket-client', () => ({
@@ -24,8 +30,10 @@ vi.mock('@/lib/websocket-client', () => ({
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))
 
+import { RegieIncidents } from './regie-incidents'
 import { RegieProvider } from './regie-provider'
 import { RegieStoerung } from './regie-stoerung'
+import { RegieSwitches } from './regie-switches'
 import { RegieRunStrip, RegieTimeline } from './regie-timeline'
 
 const operation = (id: string, location: string, status: string, priority = 'medium') => ({
@@ -65,6 +73,7 @@ const page = () =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  ops.personnel = []
   ops.list = [
     operation('i-done', 'Bachweg 3', 'complete'),
     operation('i-high', 'Hauptstrasse 1', 'active', 'high'),
@@ -92,7 +101,7 @@ describe('Regie page', () => {
       eta_seconds: null,
     }
     api.getRegie.mockResolvedValue(
-      regie({ incidents: [{ incident_id: 'i-open', held: false, mitspieler: false, steps: [step] }] }),
+      regie({ incidents: [{ incident_id: 'i-open', held: false, mitspieler: false, steps: [step], kp_move: null, kp_waiting_since: null }] }),
     )
     api.runRegieStep.mockResolvedValue(regie())
     page()
@@ -102,6 +111,35 @@ describe('Regie page', () => {
     expect(api.runRegieStep).not.toHaveBeenCalled()
     await userEvent.click(await screen.findByRole('button', { name: 'Fährt selbst' }))
     await waitFor(() => expect(api.runRegieStep).toHaveBeenCalledWith('e1', 'i-open', 'field_complete', false))
+  })
+
+  it('names what the KP must do and since when, and greys out a breakdown with nothing left to break', async () => {
+    ops.list = [{ ...operation('i-down', 'Rebgasse 1', 'enroute'), vehicles: [assignedVehicle('TLF 1', { downInExercise: true })] }]
+    const since = new Date(Date.now() - 380_500).toISOString()
+    api.getRegie.mockResolvedValue(
+      regie({ incidents: [{ incident_id: 'i-down', held: false, mitspieler: false, steps: [], kp_move: 'replace', kp_waiting_since: since }] }),
+    )
+    renderWithIntl(
+      <RegieProvider eventId="e1">
+        <RegieIncidents />
+      </RegieProvider>,
+    )
+    expect(await screen.findByText('KP: Ersatz disponieren · wartet 6:20')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Rebgasse 1/ }))
+    expect(await screen.findAllByText('KP: Ersatz disponieren · wartet 6:20')).toHaveLength(2)
+    expect(screen.getByText('ausgefallen (Übung)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Fahrzeug fällt aus/ })).toBeDisabled()
+  })
+
+  it('a running Automatik with nobody checked in advises «Personal einchecken» first', async () => {
+    api.getRegie.mockResolvedValue(regie({ automatik: { enabled: true, run: null } }))
+    renderWithIntl(
+      <RegieProvider eventId="e1">
+        <RegieSwitches />
+      </RegieProvider>,
+    )
+    expect(await screen.findByText('Noch niemand eingecheckt – zuerst ‹Personal einchecken›.')).toBeInTheDocument()
   })
 
   it('the run strip holds the clock and a labelled Pause (owner 24.11.: not in the header bar)', async () => {

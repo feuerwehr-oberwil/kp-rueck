@@ -12,8 +12,9 @@ Reko, disponieren, closing the incident) stay with the operator on the board:
     → Rapport (once the operator closed the incident, until it is filed)
 
 Incidents whose ball is in the operator's court (Eingegangen, Reko abgeschlossen) have no
-step. Each step has a dwell time (demo-scaled, so a 30–45 min Übung flows), ±20 % jitter
-seeded per incident and step, divided by the tempo factor, and counted in un-paused time.
+step; `kp_move` names what the KP must do there. Each step has a dwell time (demo-scaled,
+so a 30–45 min Übung flows), ±20 % jitter seeded per incident and step, divided by the
+tempo factor, and counted in un-paused time.
 """
 
 import random
@@ -21,6 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
 
+from app.schemas.training import RegieKpMove as KpMove
 from app.schemas.training import RegieStepKey as StepKey
 from app.schemas.training import RegieTempo as Tempo
 
@@ -113,6 +115,23 @@ def plan_steps(facts: IncidentFacts, *, gps: bool) -> list[PlannedStep]:
         case _:
             # "incoming" (operator tasks Reko), "reko_done" (operator disponiert).
             return []
+
+
+def kp_move(facts: IncidentFacts, *, reko_not_relevant: bool) -> KpMove | None:
+    """The KP's pending move on an incident whose field has no step, or None.
+
+    `reko_not_relevant`: the filed Reko said «nicht relevant», so only closing the card is
+    left. Call it when `plan_steps` is empty.
+    """
+    match facts.status:
+        case "incoming":
+            return "dispatch"
+        case "reko_done":
+            return "close" if reko_not_relevant else "dispatch"
+        case "enroute" if facts.vehicle_down and not facts.vehicle_ids:
+            return "replace"
+        case _:
+            return None
 
 
 def step_started_at(facts: IncidentFacts) -> datetime | None:

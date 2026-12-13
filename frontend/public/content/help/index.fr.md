@@ -69,7 +69,7 @@ Configuration du système : utilisateurs, imprimante, style de carte et plus enc
 ### Aide (`G H`)
 Cette page de documentation.
 
-**Réel vs exercice :** un événement peut être marqué « exercice ». Le badge « Exercice » apparaît et les données sont tenues séparément. Les interventions réelles arrivent par la réception des alarmes (Divera, FireHub, webhook, formulaire d’annonce) ou sont saisies à la main.
+**Réel vs exercice :** un événement peut être marqué « exercice ». Le badge « Exercice » apparaît ; interventions, annonces et rapports de l’exercice restent dans l’exercice – seules les positions simulées des véhicules valent partout (voir Mode exercice). Les interventions réelles arrivent par la réception des alarmes (Divera, FireHub, webhook, formulaire d’annonce) ou sont saisies à la main.
 
 **Export d’audit :** Réglages → Import/export → choisir un événement → export Excel. Contient toutes les interventions, les attributions (historique compris), les changements de statut et les rapports de reconnaissance. Pour la facturation et le débriefing. Le journal d’audit est conservé en entier. Il n’est nettoyé que si la personne qui gère le serveur a fixé une durée de conservation (`AUDIT_RETENTION_DAYS`).
 
@@ -903,7 +903,7 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 
 ## Mode exercice et démo
 
-Les événements peuvent être marqués **exercice** (badge « Exercice »). Les données d’exercice sont tenues séparément et ne se mélangent pas aux interventions réelles.
+Les événements peuvent être marqués **exercice** (badge « Exercice »). Interventions, annonces et rapports d’un exercice restent dans l’exercice, et « Un véhicule tombe en panne » ne change pas la disponibilité du véhicule réel. **La position des véhicules est partagée :** tant qu’une course simulée roule (30 minutes au plus), la carte et l’automatisation GPS montrent pour ce véhicule la position simulée au lieu de son vrai traceur – aussi dans un événement réel. Une alarme réelle qui arrive au tableau arrête toutes les courses simulées.
 
 ### Commande d’exercice
 
@@ -911,7 +911,7 @@ Si l’événement sélectionné est un exercice, le bouton **« Commande d’e
 
 **Pilote automatique du terrain.** Le commutateur du haut. Activé, il annonce de lui-même ce que les groupes annoncent d’ordinaire : « Reconnaissance sur place », le rapport de reconnaissance, la course vers l’intervention, « Intervention terminée », le retour à la caserne et, après la clôture, le rapport. Le retour n’existe qu’avec les coordonnées de la caserne saisies ; si elles manquent, on lit sous « Préparer » : « Les coordonnées de la caserne manquent – à saisir dans Réglages → GPS. » Convoquer la reconnaissance, engager et clôturer restent l’affaire du PC : quand la prochaine étape lui revient, le pilote automatique attend. Il tourne sur le serveur et continue donc quand le téléphone de la direction d’exercice est verrouillé.
 
-**Automatisme.** Le deuxième commutateur : « Génère continuellement de nouvelles interventions. » L’intervalle et le nombre maximal se règlent sous « Préparer » ; le maximum atteint, l’automatisme s’arrête et le dit. Sur un ordinateur installé comme miroir de KP Rück en ligne, et dans la démo, le pilote automatique du terrain et l’automatisme ne tournent pas d’eux-mêmes.
+**Automatisme.** Le deuxième commutateur : « Génère continuellement de nouvelles interventions. » L’intervalle et le nombre maximal se règlent sous « Préparer » ; le maximum atteint, l’automatisme s’arrête et le dit. Les 30 premières minutes après l’activation sont la **phase chaude**, à cadence double ; avec « Tempête », cela fait une cadence quadruple – avec un intervalle de 5 minutes, une alarme toutes les 75 secondes. Si personne n’est encore arrivé ou si les arrivées échelonnées sont encore en cours, une remarque s’affiche près du commutateur : d’abord « Enregistrer l’arrivée du personnel ». Sur un ordinateur installé comme miroir de KP Rück en ligne, et dans la démo, le pilote automatique du terrain et l’automatisme ne tournent pas d’eux-mêmes.
 
 **Rythme de l’exercice.** Les trois boutons en dessous : **Calme** divise le rythme par deux, **Tempête** le double, **Normal** est entre les deux. Il vaut pour l’attente avant chaque étape du terrain, la cadence de l’automatisme et la vitesse des courses simulées.
 
@@ -927,7 +927,7 @@ Si l’événement sélectionné est un exercice, le bouton **« Commande d’e
 
 **Joueur.** Si une personne de l’équipe d’une intervention est connectée avec son téléphone sur `/feld` dans cet exercice, l’intervention porte « Joueur » : ce groupe annonce lui-même, et le pilote automatique laisse l’intervention tranquille. Elle ne figure donc pas sous « Ensuite » ; « Maintenant » dans ses actions reste possible.
 
-**« Toutes les interventions ».** Chaque intervention ouverte et chaque intervention clôturée dont le rapport manque encore, avec son statut et – s’il y en a une – la prochaine étape du terrain. Un toucher sur la ligne ouvre ses actions : le commutateur « Retenir », sous « Le terrain annonce » les étapes avec « Maintenant » (quand c’est au PC d’agir, on y lit « La prochaine étape revient au PC. »), sous « Sur le terrain » les perturbations pour cette intervention précise, et les véhicules avec leur course. « Intervention terminée » demande d’abord « Le groupe rentre-t-il par ses propres moyens ? » – « Rentre seul », « Récupération nécessaire » ou « La situation décide ».
+**« Toutes les interventions ».** Chaque intervention ouverte et chaque intervention clôturée dont le rapport manque encore, avec son statut et – s’il y en a une – la prochaine étape du terrain. Un toucher sur la ligne ouvre ses actions : le commutateur « Retenir », sous « Le terrain annonce » les étapes avec « Maintenant » (quand c’est au PC d’agir, on y lit – ainsi que dans la ligne – ce qu’il doit faire et depuis quand, p. ex. « PC : engager · attend depuis 6:20 », « PC : clôturer » après une reconnaissance sans suite ou « PC : engager un remplacement »), sous « Sur le terrain » les perturbations pour cette intervention précise, et les véhicules avec leur course. « Intervention terminée » demande d’abord « Le groupe rentre-t-il par ses propres moyens ? » – « Rentre seul », « Récupération nécessaire » ou « La situation décide ».
 
 **« Injecter une perturbation ».** Le grand bouton du bas (au pupitre, dans la colonne de gauche) ouvre ce que la direction d’exercice présente au PC – d’abord les alarmes, puis les perturbations sur le terrain :
 
@@ -942,9 +942,9 @@ Si l’événement sélectionné est un exercice, le bouton **« Commande d’e
 | Sur le terrain | Effet |
 |----------|---------|
 | **La situation s’aggrave** | Annonce de situation du terrain ; la priorité passe à haute |
-| **Un véhicule tombe en panne** | Un véhicule attribué tombe en panne dans l’exercice – le PC doit engager un remplacement. La disponibilité du véhicule réel ne change pas |
+| **Un véhicule tombe en panne** | Un véhicule attribué tombe en panne dans l’exercice – le PC doit engager un remplacement. Sur la carte d’intervention et dans ses actions, il figure comme « en panne (exercice) », et il ne peut plus être attribué dans cet exercice. La disponibilité du véhicule réel ne change pas |
 | **Demander du renfort** | Le groupe demande du personnel ou du matériel ; ce qui part, c’est le PC qui le décide |
-| **Bloqué** | Le groupe est sans véhicule et doit être récupéré |
+| **Récupération nécessaire** | Le groupe est sans véhicule et doit être récupéré. Quand une récupération attend, la tuile dans les actions de l’intervention s’appelle « Récupération organisée » et lève l’avertissement |
 | **Annonce du terrain** | Une brève annonce du groupe au PC |
 | **Nouvelle place sinistrée …** | Un groupe annonce en texte libre une nouvelle place sinistrée – elle arrive comme une vraie annonce du terrain |
 | **Faire arriver les rapports** | Pour tout l’exercice, sans cible : parmi les interventions clôturées sans rapport, 80 % reçoivent le leur, arrondi vers le bas – s’il n’en manque qu’un, aucun n’arrive. Le reste manque toujours ; relancer fait partie de l’exercice |

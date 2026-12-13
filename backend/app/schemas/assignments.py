@@ -45,6 +45,9 @@ class AssignmentResponse(BaseModel):
     # Why a person is on this Einsatz (plan 26 §27): a work crew or a Reko. The board shows a
     # Reko-function person's rows as Reko; this says which ones really are.
     purpose: Literal["crew", "reko"] = "crew"
+    # A vehicle that broke down on this row in the Übung («Fahrzeug fällt aus»). Only the
+    # board's by-event read sets it; it stays assigned and is refused anywhere else in the Übung.
+    down_in_exercise: bool = False
 
 
 class MaterialCollectedResponse(BaseModel):

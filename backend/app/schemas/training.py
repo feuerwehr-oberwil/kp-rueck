@@ -286,6 +286,9 @@ RegieStepKey = Literal[
     "drive_to_magazin",
     "rapport",
 ]
+# What the KP must do while the field has no step: disponieren, abschliessen (a Reko found
+# nothing to do), Ersatz disponieren (every vehicle on the card broke down).
+RegieKpMove = Literal["dispatch", "close", "replace"]
 RegieTempo = Literal["ruhig", "normal", "sturm"]
 RegieBy = Literal["autopilot", "trainer"]
 
@@ -335,6 +338,10 @@ class RegieIncident(BaseModel):
     held: bool
     mitspieler: bool
     steps: list[RegieStep]  # primary first
+    # Without a field step: the KP's pending move, and since when it waits (the last status
+    # change, or the breakdown for «replace»). None when the field has a step.
+    kp_move: RegieKpMove | None = None
+    kp_waiting_since: datetime | None = None
 
 
 class RegieStateResponse(BaseModel):

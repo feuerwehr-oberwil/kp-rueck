@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings as app_settings
 from app.main import app
-from app.models import Event, FeldDeviceClaim, Incident, IncidentAssignment, Personnel, User, Vehicle
+from app.models import Event, FeldDeviceClaim, Incident, IncidentAssignment, Personnel, RekoReport, User, Vehicle
 from app.services import training_regie
 from app.services.gps_simulation import SimulatedDrive, gps_simulation
 from app.services.training_regie import autopilot_tick
@@ -229,6 +229,55 @@ async def test_a_vehicle_that_broke_down_plans_no_drive(
     assert (await editor_client.post(f"{base}/simulate/vehicle-breakdown/{incident.id}")).status_code == 200
 
     assert _incident((await editor_client.get(f"{base}/regie")).json(), incident)["steps"] == []
+
+
+async def test_a_broken_down_vehicle_is_marked_and_refused_again_in_the_uebung(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    """The card says «ausgefallen (Übung)», and unassigning plus assigning it again elsewhere in
+    the Übung does not «repair» it: the new assignment is a 409."""
+    vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
+    incident = await _reko_incident(db_session, training_event, "Rebgasse")
+    other = await _reko_incident(db_session, training_event, "Hauptstrasse")
+    db_session.add(vehicle)
+    await db_session.flush()
+    assignment = IncidentAssignment(
+        id=uuid4(), incident_id=incident.id, resource_type="vehicle", resource_id=vehicle.id
+    )
+    db_session.add(assignment)
+    await db_session.commit()
+    base = f"/api/training/events/{training_event.id}"
+    assert (await editor_client.post(f"{base}/simulate/vehicle-breakdown/{incident.id}")).status_code == 200
+
+    rows = (await editor_client.get(f"/api/assignments/by-event/{training_event.id}")).json()
+    assert [r["down_in_exercise"] for r in rows[str(incident.id)]] == [True]
+
+    released = await editor_client.post(f"/api/incidents/{incident.id}/unassign/{assignment.id}")
+    assert released.status_code == 204
+    refused = await editor_client.post(
+        f"/api/incidents/{other.id}/assign", json={"resource_type": "vehicle", "resource_id": str(vehicle.id)}
+    )
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "training_vehicle_down"
+
+
+async def test_without_a_field_step_the_state_names_the_kp_move_and_since_when(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    """Eingegangen → disponieren; a Reko that found nothing → abschliessen; both wait since the
+    last status change (here: the card's creation)."""
+    incoming = await _reko_incident(db_session, training_event, "Rebgasse", minutes_ago=6)
+    incoming.status = "incoming"
+    nothing = await _reko_incident(db_session, training_event, "Hauptstrasse")
+    nothing.status = "reko_done"
+    db_session.add(RekoReport(incident_id=nothing.id, token="t", is_draft=False, is_relevant=False))
+    await db_session.commit()
+
+    state = (await editor_client.get(f"/api/training/events/{training_event.id}/regie")).json()
+    row = _incident(state, incoming)
+    assert (row["kp_move"], row["steps"]) == ("dispatch", [])
+    assert datetime.fromisoformat(row["kp_waiting_since"]) == incoming.created_at
+    assert _incident(state, nothing)["kp_move"] == "close"
 
 
 @pytest_asyncio.fixture
