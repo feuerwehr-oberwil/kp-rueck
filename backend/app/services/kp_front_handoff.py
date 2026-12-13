@@ -138,20 +138,41 @@ class KpFrontSend(BaseModel):
 
 
 async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
-    """The alarm this Einsatz would send now, with its fingerprint."""
+    """The alarm this Einsatz would send now, with its fingerprint.
+
+    After the hand-over the alarm time and the upstream pair stay those of the version KP Front
+    holds: KP Front finds its Einsatz by that pair first, so an alarm merged in since must not
+    route a correction to another crew (Sol review #503). The fingerprint covers the version
+    held too: a confirm read before the hand-over was marked is refused, not sent as a correction.
+    """
     started_at = await alarm_started_at(db, incident)
-    alarm = alarm_payload(incident, await upstream(db, incident), started_at=started_at)
-    fingerprint = hashlib.sha256(alarm.model_dump_json().encode()).hexdigest()
     held = _held(incident)
+    if held is None:
+        alarm = alarm_payload(incident, await upstream(db, incident), started_at=started_at)
+        fingerprint = _digest(alarm)
+    else:
+        alarm = alarm_payload(incident, _held_pair(held), started_at=held.started_at)
+        fingerprint = hashlib.sha256(f"{_digest(alarm)}|{_digest(held)}".encode()).hexdigest()
     return KpFrontPreview(
         alarm=alarm,
         fingerprint=fingerprint,
         source_priority=incident.priority,
         alarm_time_known=started_at is not None,
-        sent=_sent_state(incident, fingerprint),
+        sent=_sent_state(incident, _digest(alarm)),
         held=held,
-        correction=held is not None and held.address != alarm.address,
+        # KP Front offers a new address, never an empty one.
+        correction=held is not None and bool(alarm.address) and held.address != alarm.address,
     )
+
+
+def _digest(alarm: KpFrontAlarm) -> str:
+    """The stored fingerprint of a version (`kp_front_handoff_fingerprint`)."""
+    return hashlib.sha256(alarm.model_dump_json().encode()).hexdigest()
+
+
+def _held_pair(held: KpFrontAlarm) -> tuple[str, str] | tuple[None, None]:
+    """The upstream pair KP Front got with its version."""
+    return (held.upstream_source, held.upstream_id) if held.upstream_source and held.upstream_id else (None, None)
 
 
 def _held(incident: Incident) -> KpFrontAlarm | None:
@@ -167,12 +188,7 @@ def sent_changed(incident: Incident) -> bool:
     from that version, so only what the card itself says counts (place, pin, Meldung, title,
     Einsatzart, Priorität, number). False before a hand-over and when the version is unknown."""
     held = _held(incident)
-    if held is None:
-        return False
-    pair: tuple[str, str] | tuple[None, None] = (
-        (held.upstream_source, held.upstream_id) if held.upstream_source and held.upstream_id else (None, None)
-    )
-    return alarm_payload(incident, pair, started_at=held.started_at) != held
+    return held is not None and alarm_payload(incident, _held_pair(held), started_at=held.started_at) != held
 
 
 def _sent_state(incident: Incident, fingerprint: str) -> Literal["same", "changed", "unknown"] | None:
@@ -377,6 +393,53 @@ async def _marked_kp_front_incident(db: AsyncSession, incident_id: uuid.UUID) ->
     return str(value) if value is not None else None
 
 
+async def _record_correction(
+    db: AsyncSession,
+    locked: Incident,
+    held: KpFrontAlarm,
+    alarm: KpFrontAlarm,
+    before: str | None,
+    answer: KpFrontAnswer,
+    user: User,
+    request: Request,
+) -> HandedOver:
+    """Store a correction KP Front took, under the Einsatz's lock (`hand_over`).
+
+    KP Front takes only the address and pin from it (kp-front #995): the version it holds is the
+    old one with those two replaced, so a Meldung changed at the same time keeps the amber chip
+    and goes by radio. Another desk's correction that landed while this one was out: the same one
+    writes no second Verlauf line; another one leaves KP Front holding whichever it took last –
+    the stored one goes again, so KP Front ends where this board says, and this answer says the
+    send did not stick (`created` None, as a send another desk was quicker with).
+    """
+    kept = held.model_copy(update={"address": alarm.address, "lat": alarm.lat, "lng": alarm.lng})
+    stored = locked.kp_front_handoff_fingerprint
+    if stored != before and locked.kp_front_handoff_sent is not None:
+        if stored == _digest(kept):
+            return HandedOver(locked, answer.created, corrected=True)
+        again = KpFrontAlarm.model_validate(locked.kp_front_handoff_sent)
+        await db.commit()
+        await post_alarm(again)
+        return HandedOver(locked, None)
+    locked.kp_front_handoff_at = datetime.now(UTC)
+    locked.kp_front_handoff_fingerprint = _digest(kept)
+    locked.kp_front_handoff_sent = kept.model_dump(mode="json")
+    await log_action(
+        db=db,
+        action_type=AUDIT_ACTION,
+        resource_type="incident",
+        resource_id=locked.id,
+        user=user,
+        changes={
+            "kp_front_incident_id": str(answer.incident_id),
+            "created": answer.created,
+            "correction": {"from": held.address, "to": alarm.address},
+        },
+        request=request,
+    )
+    return HandedOver(locked, answer.created, corrected=True)
+
+
 async def hand_over(
     db: AsyncSession, incident_id: uuid.UUID, fingerprint: str, user: User, request: Request
 ) -> HandedOver | None:
@@ -425,6 +488,8 @@ async def hand_over(
     if incident.kp_front_handoff_at is not None and not now.correction:
         return HandedOver(incident, None)
 
+    # The version this send starts from, to tell a correction that crossed this one.
+    before = incident.kp_front_handoff_fingerprint
     # Hand the pooled connection back before talking to KP Front (up to TIMEOUT_SECONDS): a slow
     # front post must not leave the board without connections. Nothing is pending – this request
     # has only read – and `expire_on_commit=False` keeps the loaded rows usable.
@@ -435,27 +500,8 @@ async def hand_over(
     locked = await lock_incident(db, incident_id)
     if locked is None:
         return None
-    if now.correction:
-        # KP Front took the same reference again and offers the new address to the crew. Its
-        # version is this one now – whichever correction landed last under the lock.
-        old = held.address if held is not None else None
-        locked.kp_front_handoff_at = datetime.now(UTC)
-        locked.kp_front_handoff_fingerprint = fingerprint
-        locked.kp_front_handoff_sent = now.alarm.model_dump(mode="json")
-        await log_action(
-            db=db,
-            action_type=AUDIT_ACTION,
-            resource_type="incident",
-            resource_id=incident_id,
-            user=user,
-            changes={
-                "kp_front_incident_id": str(answer.incident_id),
-                "created": answer.created,
-                "correction": {"from": old, "to": now.alarm.address},
-            },
-            request=request,
-        )
-        return HandedOver(locked, answer.created, corrected=True)
+    if now.correction and held is not None:
+        return await _record_correction(db, locked, held, now.alarm, before, answer, user, request)
     if locked.kp_front_handoff_at is not None:
         # Another desk's send marked it while this one was out. KP Front opened the Einsatz from
         # THIS payload (`created`) – a version to keep, even if the other answer named none, but

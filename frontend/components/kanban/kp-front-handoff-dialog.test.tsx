@@ -295,14 +295,14 @@ describe('KpFrontHandoffDialog', () => {
     expect(screen.getByText('47.51203, 7.55842 → 47.51231, 7.55871')).toBeInTheDocument()
     expect(screen.getByText('Korrektur an KP Front senden?')).toBeInTheDocument()
     const time = formatTime('2026-07-11T00:30:00Z', intlLocaleFor('de'))
-    expect(screen.getByText(new RegExp(`KP Front hat die Fassung von ${time}\\. Die Mannschaft sieht die neue Adresse`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`KP Front hat die Fassung von ${time}\\. Die Mannschaft sieht «Alarm aktualisiert»`))).toBeInTheDocument()
     expect(screen.getByText(/^Bleibt hier:/)).toBeInTheDocument()
 
     const correct = screen.getByRole('button', { name: /Korrektur senden/ })
     await waitFor(() => expect(correct).toBeEnabled())
     await userEvent.click(correct)
     expect(api.handOverToKpFront).toHaveBeenCalledWith('op-14', 'fp-2')
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Korrektur an KP Front gesendet')))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Korrektur an KP Front gesendet. Ist der Einsatz dort noch offen')))
     // A correction is not the «KP Front had it already» case.
     expect(toast.warning).not.toHaveBeenCalled()
   })

@@ -207,10 +207,13 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   («an KP Front 21:04 · seither geändert», `kp_front_changed` im Board): per Funk abgleichen. Hat
   sich die Adresse geändert, öffnet derselbe Knopf «Korrektur an KP Front senden?» mit alter und
   neuer Adresse und Koordinate. Das Senden wiederholt die Referenz mit der neuen Adresse; KP Front
-  bietet sie der Mannschaft an («Standort übernehmen» / «Eigenen Standort behalten», kp-front
+  bietet sie der Mannschaft an («Alarm aktualisiert»: «Übernehmen» / «Ausblenden», kp-front
   #995) und vergleicht nur die Adresse. Die Antwort sagt `corrected: true`, der Verlauf
-  «Korrektur an KP Front: alt → neu». Hatte KP Front eine hier unbekannte Fassung, geht keine
-  Korrektur.
+  «Korrektur an KP Front: alt → neu». Die Korrektur trägt Alarmzeit und Alarm-Paar der Fassung
+  von KP Front (KP Front findet seinen Einsatz zuerst über das Paar); als gehalten gilt danach
+  die alte Fassung mit neuer Adresse und Koordinate – eine gleichzeitig geänderte Meldung bleibt
+  amber. Keine Korrektur auf eine leere Adresse, und keine, wenn KP Front eine hier unbekannte
+  Fassung hatte. Kreuzen sich zwei Korrekturen, geht die gespeicherte nochmals.
 - **Kein zweiter Einsatz für denselben Alarm:** ein Divera-Alarm erreicht beide Apps. Hat KP
   Front den Alarm (`upstream_source` + `upstream_id`) schon in einem Einsatz, antwortet es
   `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.
