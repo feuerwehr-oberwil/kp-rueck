@@ -130,7 +130,12 @@ import { AuftraegeSheet } from "@/components/kanban/auftraege-sheet"
 const noop = () => {}
 
 function renderSheet(overrides: Partial<React.ComponentProps<typeof AuftraegeSheet>> = {}) {
-  return renderWithIntl(
+  return renderWithIntl(sheet(overrides))
+}
+
+/** The sheet as `renderSheet` draws it – for a `rerender`. */
+function sheet(overrides: Partial<React.ComponentProps<typeof AuftraegeSheet>> = {}) {
+  return (
     <AuftraegeSheet
       open
       onOpenChange={noop}
@@ -141,7 +146,7 @@ function renderSheet(overrides: Partial<React.ComponentProps<typeof AuftraegeShe
       canEdit
       onSetStopStatus={noop}
       {...overrides}
-    />,
+    />
   )
 }
 
@@ -217,6 +222,25 @@ describe("AuftraegeSheet — archived Ereignis", () => {
 
     expect(await screen.findByRole("button", { name: /Keller Nord/ })).toBeDisabled()
     expect(screen.getByRole("button", { name: /Neuer Auftrag/ })).toBeDisabled()
+  })
+})
+
+describe("AuftraegeSheet — an archive arriving with the form open", () => {
+  it("keeps the draft and sends nothing", async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderSheet()
+    await user.click(screen.getByRole("button", { name: /Neuer Auftrag/ }))
+    const nameInput = await screen.findByPlaceholderText("Auftragsname")
+    await user.clear(nameInput)
+    await user.type(nameInput, "Sturm-Route West")
+
+    state.archivedAt = new Date("2026-12-13T03:12:00Z")
+    rerender(sheet())
+    expect(screen.getByRole("button", { name: "Erstellen" })).toBeDisabled()
+    await user.type(nameInput, "{Enter}")
+
+    expect(createGroup).not.toHaveBeenCalled()
+    expect(nameInput).toHaveValue("Sturm-Route West")
   })
 })
 

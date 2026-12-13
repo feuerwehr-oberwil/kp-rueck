@@ -437,6 +437,26 @@ async def test_an_archive_names_who_and_tells_every_board(
     assert await db_session.scalar(select(Event.archived_by).where(Event.id == test_event.id)) is None
 
 
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_an_archive_and_a_restore_move_the_sync_version(editor_client: AsyncClient, test_event: Event):
+    """A board on the polling fallback hears no push: the version it polls moves, and it reads
+    the Ereignis again (the archived strip)."""
+
+    async def version() -> str:
+        return (await editor_client.get(f"/api/incidents/sync-version?event_id={test_event.id}")).json()["version"]
+
+    before = await version()
+    await editor_client.post(f"/api/events/{test_event.id}/archive")
+    archived = await version()
+    await editor_client.post(f"/api/events/{test_event.id}/unarchive")
+
+    assert before != archived != await version()
+
+
+logins: list[str | None] = []  # the `login` of each spied push, in order
+
+
 def _spy_on_event_updates(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The Ereignis ids of every `event_update` sent. Wraps the transport, so the real broadcaster
     still runs through the conftest check that nothing is sent before the commit."""
@@ -448,8 +468,10 @@ def _spy_on_event_updates(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     async def spy(self, event_name, data, room=None, **to):
         if event_name == "event_update":
             sent.append(data["event_id"])
+            logins.append(to.get("login"))
         await checked(self, event_name, data, room, **to)
 
+    logins.clear()
     monkeypatch.setattr(WebSocketManager, "broadcast_update", spy)
     return sent
 
@@ -579,6 +601,34 @@ async def test_a_deleted_event_tells_the_boards_still_on_it(
 
     assert response.status_code == 204
     assert sent == [str(archived_event.id)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_deleted_demo_event_tells_its_visitor(
+    admin_client: AsyncClient, db_session: AsyncSession, archived_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """On the demo the push goes to the visitor who owned it – looked up before the delete, as
+    nobody owns it after."""
+    from app.api import events as events_api
+
+    archived_event.demo_session = "visitor-login"
+    await db_session.commit()
+
+    real = events_api.settings
+
+    class DemoSettings:  # the route's demo switch only – the Ereignis reads stay unscoped here
+        demo_mode = True
+
+        def __getattr__(self, name: str) -> object:
+            return getattr(real, name)
+
+    monkeypatch.setattr(events_api, "settings", DemoSettings())
+    sent = _spy_on_event_updates(monkeypatch)
+
+    assert (await admin_client.delete(f"/api/events/{archived_event.id}")).status_code == 204
+
+    assert (sent, logins) == ([str(archived_event.id)], ["visitor-login"])
 
 
 @pytest.mark.asyncio

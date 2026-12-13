@@ -48,6 +48,20 @@ describe('PhoneIntakeFooter', () => {
     expect(screen.queryByRole('button', { name: 'Übungs-Einsatz auslösen' })).toBeNull()
   })
 
+  it('an archive that arrives while the Übung menu is open turns its alarms off', async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderWithIntl(<PhoneIntakeFooter onNewIncident={() => {}} training />)
+    await user.click(screen.getByRole('button', { name: 'Übungs-Einsatz auslösen' }))
+
+    event.selectedEvent.archived_at = new Date('2026-12-13T03:12:00Z')
+    rerender(<PhoneIntakeFooter onNewIncident={() => {}} training />)
+    const kritisch = screen.getByRole('menuitem', { name: 'Kritisch' })
+    expect(kritisch).toHaveAttribute('aria-disabled', 'true')
+    await user.click(kritisch)
+
+    expect(alarm.generate).not.toHaveBeenCalled()
+  })
+
   it('triggers a Kritisch at once from the ▴ menu and says so', async () => {
     const user = userEvent.setup()
     renderWithIntl(<PhoneIntakeFooter onNewIncident={() => {}} training />)

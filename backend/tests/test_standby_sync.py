@@ -360,6 +360,13 @@ def test_who_archived_comes_from_the_side_whose_archive_time_stands():
     plan = merge({key: base}, {key: lead}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
 
     assert plan.merged[key] == lead
+    # one conflict holds both, so «take the other side» takes its time and its name together
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert {c: v["lost"] for c, v in columns.items()} == {
+        "archived_at": other["archived_at"],
+        "archived_by": "Frei Daniel",
+    }
     # one side alone archived again: its time and its name
     plan = merge({key: base}, {key: base}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
     assert plan.merged[key] == other

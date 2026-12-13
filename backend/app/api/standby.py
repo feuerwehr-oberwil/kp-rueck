@@ -375,6 +375,7 @@ async def resolve_conflict(
         body.choice,
     )
     _refresh(background_tasks)
+    background_tasks.add_task(broadcast_event_update, event_id)  # an archive decided here
     return schemas.StandbyResolved(resolved=conflict_id, choice=body.choice)
 
 

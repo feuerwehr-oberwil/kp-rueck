@@ -298,8 +298,9 @@ export function AuftraegeSheet({
     setCreating(true)
   }
 
+  // An archive that arrives while the form is open: the draft stays, nothing is sent.
   const confirmCreate = async () => {
-    if (!newNameField.check()) return
+    if (archived || !newNameField.check()) return
     const name = newName.trim()
     setCreating(false)
     const created = await createGroup({ name, color: newColor })
@@ -419,7 +420,7 @@ export function AuftraegeSheet({
                       />
                     ))}
                   </div>
-                  <Button size="sm" className="h-8" onClick={() => void confirmCreate()}>
+                  <Button size="sm" className="h-8" disabled={archived} onClick={() => void confirmCreate()}>
                     {t("create")}
                   </Button>
                   <Button size="sm" variant="ghost" className="h-8" onClick={() => setCreating(false)}>

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
     getEvent: vi.fn(),
     getEvents: vi.fn(),
     unarchiveEvent: vi.fn(),
+    archiveEvent: vi.fn(),
     listeners,
     statusListeners,
     ws: {
@@ -30,7 +31,7 @@ const mocks = vi.hoisted(() => {
 })
 vi.mock('@/lib/api-client', async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import('@/lib/api-client')>()).ApiError,
-  apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents, unarchiveEvent: mocks.unarchiveEvent },
+  apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents, unarchiveEvent: mocks.unarchiveEvent, archiveEvent: mocks.archiveEvent },
 }))
 vi.mock('@/lib/websocket-client', () => ({ wsClient: mocks.ws }))
 vi.mock('./auth-context', () => ({ useAuth: () => ({ isAuthenticated: true, loading: false }) }))
@@ -149,7 +150,32 @@ describe('an Ereignis archived on another desk', () => {
   })
 })
 
-describe('restoring on this desk', () => {
+describe('archiving and restoring on this desk', () => {
+  it('keeps the archived Ereignis open, so this board shows the strip too', async () => {
+    const { result } = await openOnTheBoard()
+    mocks.archiveEvent.mockResolvedValueOnce(apiEvent(true))
+
+    await act(() => result.current.archiveEvent(ID))
+
+    expect(result.current.selectedEvent?.archived_by).toBe('Meier Hans')
+    expect(storage.get('kp-rueck-selected-event')).toBe(ID)
+  })
+
+  it('a read that left before the restore does not lock the board again', async () => {
+    mocks.getEvent.mockResolvedValueOnce(apiEvent(true))
+    const { result } = renderHook(() => useEvent(), { wrapper })
+    await waitFor(() => expect(result.current.selectedEvent?.archived_by).toBe('Meier Hans'))
+    let answerOld: (value: ReturnType<typeof apiEvent>) => void = () => {}
+    mocks.getEvent.mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve)))
+    act(() => result.current.rereadSelectedEvent())
+    mocks.unarchiveEvent.mockResolvedValueOnce(apiEvent(false))
+
+    await act(() => result.current.unarchiveEvent(ID))
+    await act(async () => answerOld(apiEvent(true)))
+
+    expect(result.current.selectedEvent?.archived_at).toBeNull()
+  })
+
   it('unlocks from its own answer, without its push', async () => {
     mocks.getEvent.mockResolvedValueOnce(apiEvent(true))
     const { result } = renderHook(() => useEvent(), { wrapper })

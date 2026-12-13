@@ -315,6 +315,9 @@ def _merge_row(base: Row, lead: Row, other: Row) -> tuple[Row, dict[str, dict[st
             side = lead if merged.get(owner) == lead.get(owner, _MISSING) else other
             merged[col] = side.get(col)
             clashes.pop(col, None)
+            # The owner clashed: the column joins its conflict, so «take the other side» takes both.
+            if owner in clashes and lead.get(col) != other.get(col):
+                clashes[col] = {"kept": lead.get(col), "lost": other.get(col)}
     return merged, clashes
 
 

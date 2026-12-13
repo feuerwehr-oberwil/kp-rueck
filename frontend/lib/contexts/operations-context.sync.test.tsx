@@ -36,6 +36,7 @@ const authState = vi.hoisted(() => ({ isAuthenticated: true, loading: false }))
 const eventState = vi.hoisted(() => ({
   selectedEvent: { id: "11111111-1111-1111-1111-111111111111" },
   isEventLoaded: true,
+  rereadSelectedEvent: vi.fn(),
 }))
 vi.mock("./auth-context", () => ({ useAuth: () => authState }))
 vi.mock("./event-context", () => ({ useEvent: () => eventState }))
@@ -602,6 +603,27 @@ describe("OperationsProvider — the board never looks current when it is not", 
     })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
     expect(result.current.sync.loadError).not.toBeNull()
+  })
+
+  it("a poll whose version moved reads the open Ereignis again – an archive moves it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(result.current.ops.isLoaded).toBe(true))
+    eventState.rereadSelectedEvent.mockClear()
+    act(() => ws.setStatus("disconnected")) // the fallback poll carries the board
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_500)
+    })
+    expect(eventState.rereadSelectedEvent).not.toHaveBeenCalled() // same version: nothing to read
+
+    api.getSyncVersion.mockResolvedValue({ version: "v2" })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_500)
+    })
+    await waitFor(() => expect(eventState.rereadSelectedEvent).toHaveBeenCalledOnce())
   })
 
   it("an explicit refresh (R / F5) says whether it got through", async () => {

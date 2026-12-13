@@ -38,6 +38,9 @@ export interface BoardSyncInput {
   isAuthenticated: boolean
   selectedEvent: ReturnType<typeof useEvent>["selectedEvent"]
   isEventLoaded: boolean
+  /** The polling fallback reads the open Ereignis again when the version moved: an archive
+   *  or restore moves it, and with the socket down no `event_update` comes. Stable. */
+  rereadSelectedEvent: () => void
   refreshPersonnel: ReturnType<typeof usePersonnelList>["refreshPersonnel"]
   refreshMaterials: ReturnType<typeof useMaterialList>["refreshMaterials"]
   loadMaterialGroups: ReturnType<typeof useMaterialList>["loadMaterialGroups"]
@@ -71,6 +74,7 @@ export function useBoardSync(input: BoardSyncInput) {
     isAuthenticated,
     selectedEvent,
     isEventLoaded,
+    rereadSelectedEvent,
     refreshPersonnel,
     refreshMaterials,
     loadMaterialGroups,
@@ -607,6 +611,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // The load records the version once its snapshot is on screen – recorded here,
         // a failed load left «same version» on the next tick, which certified the old board.
         if (version !== lastSyncVersionRef.current) {
+          rereadSelectedEvent()
           await reloadScheduler.requestAuto()
         } else {
           // Confirmed fresh — keep the stale-data banner honest. Without
@@ -721,6 +726,7 @@ export function useBoardSync(input: BoardSyncInput) {
     isAuthenticated,
     selectedEventId,
     isEventLoaded,
+    rereadSelectedEvent,
     refreshPersonnel,
     refreshMaterials,
     loadMaterialGroups,

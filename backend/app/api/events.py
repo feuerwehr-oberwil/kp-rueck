@@ -335,9 +335,11 @@ async def delete_event(
         holder = await db.scalar(select(EventLead.holder).where(EventLead.event_id == event_id))
         if holder == "standby":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ErrorMessages.EVENT_LED_OFFLINE)
+    # On the demo the push goes to the Ereignis's visitor, read now: after the delete nobody owns it.
+    owner = await db.scalar(select(Event.demo_session).where(Event.id == event_id)) if settings.demo_mode else None
     if not await crud.delete_event(db, event_id, current_user, request):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
     # A desk that still shows it reads it again, gets the 404 and lets the selection go.
-    after_commit(db, broadcast_event_update, event_id)
+    after_commit(db, broadcast_event_update, event_id, owner)
 
     return None

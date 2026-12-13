@@ -88,6 +88,7 @@ export function PhoneIntakeFooter({ onNewIncident, training }: PhoneIntakeFooter
             {ALARMS.map(({ kind, icon: Icon, label }) => (
               <DropdownMenuItem
                 key={kind}
+                disabled={archived}
                 onSelect={() => void fire(kind)}
                 className="min-h-12 justify-center gap-2 rounded-lg border text-sm font-semibold"
               >

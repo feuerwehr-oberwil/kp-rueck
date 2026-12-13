@@ -515,9 +515,17 @@ async def test_a_viewer_cannot_read_open_or_resolved_conflict_details(
 
 
 @pytest.mark.asyncio
-async def test_a_conflict_is_decided_where_the_ereignis_is_led(editor_client: AsyncClient, db_session, two_events):
+async def test_a_conflict_is_decided_where_the_ereignis_is_led(
+    editor_client: AsyncClient, db_session, two_events, monkeypatch
+):
     a, _, ia, _ = two_events
     conflict = await _conflict(db_session, a, ia)
+    heard: list[object] = []
+
+    async def event_update(event_id=None):
+        heard.append(event_id)
+
+    monkeypatch.setattr("app.api.standby.broadcast_event_update", event_update)
 
     listed = (await editor_client.get(f"/api/standby/events/{a.id}/conflicts")).json()
     assert listed["decidable"] is True and listed["conflicts"][0]["columns"]["title"]["lost"] == "Keller (Handy)"
@@ -529,6 +537,7 @@ async def test_a_conflict_is_decided_where_the_ereignis_is_led(editor_client: As
     assert both.status_code == 200
     conn = await _driver(db_session)
     assert (await _titles(conn))["Unwetter"] == "Keller A / Keller (Handy)"
+    assert heard == [a.id]  # a decided archive reaches the archived strip
     assert (
         await editor_client.post(f"/api/standby/conflicts/{conflict}/resolve", json={"choice": "kept"})
     ).status_code == 409
