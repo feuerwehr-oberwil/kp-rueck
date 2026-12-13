@@ -90,7 +90,8 @@ export class UpdateBatcher<T, R = void> {
  * flush: a request sent past an older one in flight can arrive first and be
  * overwritten by it (review F06). If the tab closes while a save is still in
  * flight, the queued edit may not leave – the field said «Wird synchronisiert»,
- * never «Synchronisiert», so nothing claims otherwise.
+ * never «Synchronisiert», so nothing claims otherwise, and the browser asks before
+ * the window closes (`fieldTextsAtRiskOnUnload` in lib/field-save).
  */
 export class KeyedSerialQueue {
   private tails = new Map<string, Promise<void>>()

@@ -118,6 +118,12 @@ will keep holding.
 
 ### Changed
 
+- **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
+  open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The
+  setup checklist no longer opens by itself in an Übung. `/training` on a real Ereignis asks
+  «Welche Übung?»: the open Übungen to switch to, «Neue Übung starten» (desk only; the new Übung
+  opens the Übungs-Steuerung) and the way back to the board – instead of a red dead end.
+
 - **Next.js 16** (from 15.5; security releases for 15 end on 31.01.2027). The frontend still
   builds and runs its dev server with webpack (`next build --webpack`, `next dev --webpack`):
   Turbopack, the 16 default, ignores the `?raw` rule that inlines the boot screen's snail, and
@@ -221,6 +227,45 @@ will keep holding.
   Ereignisse without a word: it shows the 500 most recent now, says «Liste und Suche umfassen die
   500 zuletzt aktiven von 640 Ereignissen.» when there are more, and `GET /api/events/` reports the
   real `total`.
+- **Text fields: what the server holds, and no silent loss on reload.** After «Inzwischen
+  geändert», the board shows the other writer's text at once, so «Diese Fassung übernehmen» shows
+  it even when the board could not reload (it used to show the refused text). Closing or reloading
+  the window now also asks while a text is still being saved or waits behind such a save, and
+  when the texts not yet sent are too long to go out as the page closes – such a text used to be
+  lost without a question.
+- **«Jetzt verschieben» moves in one step.** A resource held by one Einsatz moves through the
+  transfer: either it lands on the target or it stays where it was, with the reason
+  («… nicht verschoben»). It used to be released first and said «verschoben» before the assign
+  – a target closed in between left it on no card. Where it still takes two steps (several
+  holders, an Auftrag, a Reko, a closed source), a failed assign now says «… freigegeben, aber
+  nicht zugewiesen». A Fahrer gives up the role only once the move went through, and a move
+  fulfils the target's «Danach» for that resource.
+- **Reopening an Einsatz leaves what moved on to an Auftrag.** «Wieder öffnen» puts back only
+  the resources that are not Jetzt anywhere else – an Auftrag counted too. A vehicle that went
+  to an Auftrag after the close used to come back onto the reopened card as well: on two at once.
+- **A member who leaves and comes back keeps the first stint's hours.** A second check-in to the
+  same Ereignis overwrote the first arrival and kept the old departure, so 01–03 plus 04–05
+  printed 01:00 in the Ereignis report. Each finished stint is kept now; the report lists one row
+  per stint and rounds the Einsatzstunden once per person over all their stints. The returning
+  row no longer carries the old departure. Automatic migration
+  (`event_attendance.earlier_stints`, default empty).
+- **Divera in the Verbindung menu says when the alarm poll is not getting through.** A refused
+  access key (Divera answers 200 with `success: false`) counted as a good, empty poll, and one
+  good poll ever kept the dot green – also after the loop had stopped. A refusal is a failed poll
+  now; the menu shows «Abruf gestört · letzter Erfolg 02:11» after two failed polls or two missed
+  intervals (judged on the server clock), and «Noch kein Abruf» until the first one. The log has
+  one line when the poll starts failing – the HTTP status or error type, never Divera's message –
+  and one when it recovers. `GET /api/divera/polling/status` adds `consecutive_failures`,
+  `started` and `stale`.
+- **«Fahrzeug fällt aus» in der Übung leaves the real vehicle ready.** The inject marked the
+  shared vehicle row «Nicht einsatzbereit», and nothing cleared it: the real TLF stayed out of
+  every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
+  disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
+  one assignment.
+- **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
+  copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
+  whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips
+  those the board already shows.
 - **The board loads once when it opens.** The page's own refresh joins the provider's first load
   instead of queueing a second one behind it; later opens refresh as before. The socket's first
   room join checks the sync version instead of loading; a rejoin after an outage reloads in full

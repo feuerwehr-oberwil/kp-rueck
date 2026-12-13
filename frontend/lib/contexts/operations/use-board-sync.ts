@@ -49,6 +49,9 @@ export interface BoardSyncInput {
   setIsLoaded: Dispatch<SetStateAction<boolean>>
   setIsLoading: Dispatch<SetStateAction<boolean>>
   isLoadingRef: MutableRefObject<boolean>
+  /** The board's operations as of the newest write; the load sets it with the state, so a
+   *  caller awaiting `refreshOperations` reads the reloaded board before the next render. */
+  operationsRef: MutableRefObject<Operation[]>
   replayPendingUpdatesRef: MutableRefObject<(() => void) | null>
   criticalUpdateInProgress: MutableRefObject<boolean>
   boardDraggingRef: MutableRefObject<boolean>
@@ -82,6 +85,7 @@ export function useBoardSync(input: BoardSyncInput) {
     setIsLoaded,
     setIsLoading,
     isLoadingRef,
+    operationsRef,
     replayPendingUpdatesRef,
     criticalUpdateInProgress,
     boardDraggingRef,
@@ -422,6 +426,7 @@ export function useBoardSync(input: BoardSyncInput) {
         }
 
         setOperations(ops)
+        operationsRef.current = ops
         setGroups(groups)
         setPersonnel(eventScopedPersonnel)
         setMaterials(eventScopedMaterials)
@@ -779,6 +784,7 @@ export function useBoardSync(input: BoardSyncInput) {
     setIsLoaded,
     setIsLoading,
     isLoadingRef,
+    operationsRef,
     replayPendingUpdatesRef,
     criticalUpdateInProgress,
     boardDraggingRef,

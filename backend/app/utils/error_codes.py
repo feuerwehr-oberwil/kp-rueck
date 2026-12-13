@@ -168,6 +168,8 @@ class ErrorCode(StrEnum):
     ALARM_NOT_FOUND = "alarm_not_found"
     ALARM_ALREADY_ATTACHED = "alarm_already_attached"
     ALARM_TRAINING_ONLY = "alarm_training_only"
+    # «Fahrzeug fällt aus» in the Übung: every assigned, ready vehicle already broke down (409).
+    TRAINING_NO_VEHICLE_TO_BREAK = "training_no_vehicle_to_break"
     # The undo of an attach after somebody worked on the card (409).
     ALARM_DETACH_CHANGED = "alarm_detach_changed"
     # Personalabgleich and the Divera lists (502 when Divera does not answer).
