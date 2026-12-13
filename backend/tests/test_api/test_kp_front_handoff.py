@@ -412,32 +412,51 @@ async def test_an_einsatz_from_an_alarm_joins_the_one_kp_front_holds(
 async def test_a_merge_carries_the_mark_and_trennen_takes_it_back(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
-    """The card handed over and then merged into another one: KP Front holds that Einsatz already."""
-    survivor = Incident(
-        title="Rauch im Treppenhaus",
-        type="brandbekaempfung",
-        priority="high",
-        location_address="Hauptstrasse 123, Basel",
-        status="incoming",
-        event_id=test_incident.event_id,
+    """Cards handed over and then merged into another one: KP Front holds that Einsatz already."""
+    survivor, second = (
+        Incident(
+            title=title,
+            type="brandbekaempfung",
+            priority="high",
+            location_address="Hauptstrasse 123, Basel",
+            status="incoming",
+            event_id=test_incident.event_id,
+        )
+        for title in ("Rauch im Treppenhaus", "Brandgeruch")
     )
-    db_session.add(survivor)
+    db_session.add_all([survivor, second])
     await db_session.commit()
 
-    assert (await _send(editor_client, test_incident)).status_code == 200
-    merge = await editor_client.post(f"/api/incidents/{test_incident.id}/merge", json={"target_id": str(survivor.id)})
-    assert merge.status_code == 200, merge.text
+    async def merge(card: Incident) -> None:
+        resp = await editor_client.post(f"/api/incidents/{card.id}/merge", json={"target_id": str(survivor.id)})
+        assert resp.status_code == 200, resp.text
 
-    again = await _send(editor_client, survivor)
-    assert again.status_code == 200, again.text
-    assert again.json()["created"] is None
-    assert len(front.requests) == 1
+    async def unmerge(card: Incident) -> None:
+        resp = await editor_client.post(f"/api/incidents/{card.id}/unmerge")
+        assert resp.status_code == 200, resp.text
 
-    # «Trennen»: the survivor is a card of its own again, one KP Front does not have.
-    unmerge = await editor_client.post(f"/api/incidents/{test_incident.id}/unmerge")
-    assert unmerge.status_code == 200, unmerge.text
-    assert (await _send(editor_client, survivor)).json()["created"] is True
+    async def send_survivor() -> bool | None:
+        resp = await _send(editor_client, survivor)
+        assert resp.status_code == 200, resp.text
+        return resp.json()["created"]
+
+    for card in (test_incident, second):
+        assert (await _send(editor_client, card)).status_code == 200
+    await merge(test_incident)
+    # KP Front holds the merged card's version, not the survivor's.
+    assert (await editor_client.get(_url(survivor))).json()["sent"] == "changed"
+    await merge(second)
+
+    # «Trennen» of one: the other card still merged in is in KP Front.
+    await unmerge(test_incident)
+    assert await send_survivor() is None
     assert len(front.requests) == 2
+
+    # «Trennen» of the last: the survivor is a card of its own, one KP Front does not have.
+    await unmerge(second)
+    assert (await editor_client.get(_url(survivor))).json()["sent"] is None
+    assert await send_survivor() is True
+    assert len(front.requests) == 3
 
 
 @pytest.mark.parametrize(

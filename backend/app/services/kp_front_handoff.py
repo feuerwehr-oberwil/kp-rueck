@@ -345,6 +345,31 @@ async def _marked_kp_front_incident(db: AsyncSession, incident_id: uuid.UUID) ->
     return str(value) if value is not None else None
 
 
+async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uuid.UUID) -> None:
+    """«Trennen» of `leaving_id` from `target`: the mark a merge carried in goes with it.
+
+    A card handed over itself keeps its mark. Any other card's mark came from the cards merged
+    into it (``duplicates.merge_report``): it takes the earliest one still merged in, or none.
+    """
+    own = await db.scalar(
+        select(AuditLog.id).where(AuditLog.resource_id == target.id, AuditLog.action_type == AUDIT_ACTION).limit(1)
+    )
+    if own is not None:
+        return
+    source = await db.scalar(
+        select(Incident)
+        .where(
+            Incident.merged_into_id == target.id,
+            Incident.id != leaving_id,
+            Incident.kp_front_handoff_at.is_not(None),
+        )
+        .order_by(Incident.kp_front_handoff_at)
+        .limit(1)
+    )
+    target.kp_front_handoff_at = source.kp_front_handoff_at if source else None
+    target.kp_front_handoff_fingerprint = source.kp_front_handoff_fingerprint if source else None
+
+
 async def hand_over(
     db: AsyncSession, incident_id: uuid.UUID, fingerprint: str, user: User, request: Request
 ) -> HandedOver | None:

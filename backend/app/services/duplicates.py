@@ -40,6 +40,7 @@ from .. import models
 from ..crud import events as events_crud
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from .audit import log_action
+from .kp_front_handoff import mark_from_merged
 from .merge_requests import move_requests_back, move_requests_in
 from .merge_work import MergeWorkError, move_work_back, move_work_in
 from .notification_service import _haversine_distance_meters
@@ -430,9 +431,8 @@ async def merge_report(
 
     # KP Front already holds this Schadenplatz when the report was handed over: the surviving
     # card keeps that mark, so its hand-over sends nothing a second time
-    # (services/kp_front_handoff.py). Its own mark, if it has one, stays. «Trennen» takes it back.
-    handoff_carried = report.kp_front_handoff_at is not None and target.kp_front_handoff_at is None
-    if handoff_carried:
+    # (services/kp_front_handoff.py). A mark it has already stays. «Trennen»: `mark_from_merged`.
+    if report.kp_front_handoff_at is not None and target.kp_front_handoff_at is None:
         target.kp_front_handoff_at = report.kp_front_handoff_at
         target.kp_front_handoff_fingerprint = report.kp_front_handoff_fingerprint
 
@@ -479,7 +479,6 @@ async def merge_report(
         "filled_fields": filled,
         "priority_from": priority_from,
         "priority_to": target.priority if priority_from else None,
-        "kp_front_handoff_carried": handoff_carried,
         "source": report.source,
         "source_ref": report.source_ref,
         **moved,
@@ -580,10 +579,8 @@ async def unmerge_report(
         # The priority the merge raised goes back — unless somebody set it since.
         if changes.get("priority_from") and target.priority == changes.get("priority_to"):
             target.priority = changes["priority_from"]
-        # The KP Front mark the merge carried over goes back: KP Front holds the report's Einsatz.
-        if changes.get("kp_front_handoff_carried") and target.kp_front_handoff_at == report.kp_front_handoff_at:
-            target.kp_front_handoff_at = None
-            target.kp_front_handoff_fingerprint = None
+        # A KP Front mark the merge carried over goes with the report.
+        await mark_from_merged(db, target, leaving_id=report.id)
         # …and the field's requests go back to the card they were asked on.
         await move_requests_back(db, report=report, target=target, merge_changes=changes, user=user, request=request)
         try:
