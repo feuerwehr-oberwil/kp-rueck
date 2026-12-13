@@ -612,6 +612,109 @@ describe("vor Ort / zurück in the vehicle assignment", () => {
     renderVehicles(undefined)
     expect(screen.queryByRole("button", { name: /zurück|bleibt/ })).toBeNull()
   })
+
+  // Astra kp-rueck-18: a vehicle tap is the assignment, unlike the staged crew and material
+  // ticks – the dialog says so instead of offering a «Fertig» that commits nothing.
+  it("says a tap applies at once and closes with «Schliessen», not «Fertig»", () => {
+    renderVehicles(undefined)
+    expect(screen.getByText(/1 Fahrzeug zugewiesen · Antippen gilt sofort/)).toBeInTheDocument()
+    // The footer button, beside the ✕ that is called «Schliessen» too.
+    expect(screen.getAllByRole("button", { name: "Schliessen" }).some((b) => b.textContent === "Schliessen")).toBe(true)
+    expect(screen.queryByRole("button", { name: /Fertig|Abbrechen/ })).toBeNull()
+  })
+})
+
+describe("1–9 press the Nth tile of the list", () => {
+  it("counts «Zu Fuss» as the first tile, so «2» is the first vehicle drawn", async () => {
+    const user = userEvent.setup()
+    const onToggleZuFuss = vi.fn()
+    const onAssignVehicle = vi.fn()
+    renderWithIntl(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="vehicles"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[{ id: "v1", name: "TLF", type: "Tanklöschfahrzeug" }]}
+        materials={[]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={onAssignVehicle}
+        onAssignMaterial={vi.fn()}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+        onToggleZuFuss={onToggleZuFuss}
+      />,
+    )
+
+    // Number keys are not taken from the search field, where the dialog puts the focus.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await user.keyboard("2")
+    expect(onAssignVehicle).toHaveBeenCalledWith("v1", "TLF", "incident-1")
+    expect(onToggleZuFuss).not.toHaveBeenCalled()
+    await user.keyboard("1")
+    expect(onToggleZuFuss).toHaveBeenCalledTimes(1)
+
+    // A question over the picker (the driver prompt) owns its keys: «1» there changes nothing.
+    const question = document.createElement("div")
+    question.setAttribute("role", "alertdialog")
+    const answer = document.createElement("button")
+    question.append(answer)
+    document.body.append(question)
+    fireEvent.keyDown(answer, { key: "1" })
+    // Sol review r3: its focused button went disabled while it works, and the key lands on the
+    // page body – the question still owns it.
+    fireEvent.keyDown(document.body, { key: "1" })
+    question.remove()
+    expect(onToggleZuFuss).toHaveBeenCalledTimes(1)
+  })
+
+  // Sol review r3: the help counts every tile on screen. Skipping a disabled one shifted the
+  // number of each tile after it.
+  it("counts a disabled tile, and its key does nothing", async () => {
+    const user = userEvent.setup()
+    const onAssignVehicle = vi.fn()
+    renderWithIntl(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="vehicles"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[
+          { id: "v1", name: "TLF", type: "Tanklöschfahrzeug" },
+          { id: "v2", name: "MTW", type: "Mannschaftstransporter" },
+        ]}
+        materials={[]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={onAssignVehicle}
+        onAssignMaterial={vi.fn()}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+        onToggleZuFuss={vi.fn()}
+      />,
+    )
+    const drawn = [...document.querySelectorAll<HTMLButtonElement>("[data-pick-tile]")]
+    const keyOf = (tile: HTMLButtonElement) => String(drawn.indexOf(tile) + 1)
+    // The first vehicle drawn cannot be pressed (like a defective item in a module).
+    const [blocked, free] = drawn.filter((tile) => /TLF|MTW/.test(tile.textContent ?? ""))
+    blocked.disabled = true
+    ;(document.activeElement as HTMLElement | null)?.blur()
+
+    await user.keyboard(keyOf(blocked))
+    expect(onAssignVehicle).not.toHaveBeenCalled()
+    await user.keyboard(keyOf(free))
+    expect(onAssignVehicle).toHaveBeenCalledTimes(1)
+    expect(free.textContent).toContain(onAssignVehicle.mock.calls[0][1])
+  })
 })
 
 // Two desks on one Einsatz: what the other desk does while this picker is open stays, and

@@ -26,7 +26,7 @@ import { AssignmentConfirmDialogs } from "@/components/kanban/assignment-confirm
 import { CrewAssignmentList } from "@/components/kanban/crew-assignment-list"
 import { type AssignableVehicle, VehicleAssignmentList } from "@/components/kanban/vehicle-assignment-list"
 import { usePersonNaming } from "@/components/person-name"
-import { onPickerKeyDown, PICKER_FOOTER } from "@/components/ui/picker-keys"
+import { drawnPickTiles, onPickerKeyDown, PICKER_FOOTER } from "@/components/ui/picker-keys"
 
 interface ResourceAssignmentDialogProps {
   open: boolean
@@ -369,44 +369,28 @@ export function ResourceAssignmentDialog({
   // scene. Depots are free text, so this one match is by name on purpose.
   const assignedVehicleNames = vehicles.filter((v) => assignedVehicleIds.includes(v.id)).map((v) => v.name)
 
-  // Quick number-key assignment (1..9): toggle the Nth visible item of the active
-  // resource type — the same action as clicking it. The onAssign*/onRemove*
-  // callbacks are wired by the parent, so in route-assign mode this assigns to the
-  // Auftrag (via assignResource) exactly like clicking, not to a single incident.
-  // An effect event, so a key always sees the lists and handlers of the latest render.
+  // Quick number-key assignment (1..9): press the Nth tile of the list – «Zu Fuss», a module's
+  // header and the tiles of an open module count, a disabled tile too (its key does nothing),
+  // the tiles of a closed one do not – the same action as clicking it. The onAssign*/onRemove* callbacks are wired by the parent, so in
+  // route-assign mode this assigns to the Auftrag (via assignResource) exactly like clicking.
+  // An effect event, so a key always sees the list of the latest render.
+  const listRef = useRef<HTMLDivElement>(null)
   const onNumberKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const target = e.target as HTMLElement | null
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
     // The compact «Filtern» menu has type-ahead of its own.
     if (target?.closest?.('[role="menu"]')) return
+    // A question over the picker (the driver prompt, a confirm) owns its keys – also when its
+    // focused button went disabled while it works and the key lands on the page body.
+    const list = listRef.current
+    const layers = document.querySelectorAll('[role="dialog"], [role="alertdialog"]')
+    if (list && [...layers].some((layer) => !layer.contains(list))) return
     if (e.key.length !== 1 || e.key < "1" || e.key > "9") return
-    const idx = Number(e.key) - 1
-    // Indexed in the order the grid DRAWS them (free block, then the
-    // spoken-for block) — «3» has to be the third tile on screen.
-    if (resourceType === "vehicles") {
-      const v = vehicleSections.ordered[idx]
-      if (v) {
-        e.preventDefault()
-        handleToggleVehicle(v)
-      }
-    } else if (resourceType === "crew") {
-      const p = crewSections.ordered[idx]
-      if (p) {
-        e.preventDefault()
-        handleTogglePersonSelection(p)
-      }
-    } else if (resourceType === "materials") {
-      const flat = [
-        ...groupedFilteredMaterials.groups.flatMap((g) => g.materials),
-        ...ungroupedMaterialSections.free,
-        ...ungroupedMaterialSections.busy,
-      ]
-      const m = flat[idx]
-      if (m) {
-        e.preventDefault()
-        handleToggleMaterialSelection(m)
-      }
+    const tile = drawnPickTiles(list)[Number(e.key) - 1]
+    if (tile && !tile.matches(":disabled")) {
+      e.preventDefault()
+      tile.click()
     }
   })
   useEffect(() => {
@@ -505,7 +489,12 @@ export function ResourceAssignmentDialog({
       case 'crew':
         return t('assignmentDialog.selectedCountCrew', { selected: selectedPersonnel.size, total: selectablePersonnel.length })
       case 'vehicles':
-        return t('assignmentDialog.vehiclesAssigned', { count: assignedVehicleIds.length }) + (zuFuss ? t('assignmentDialog.zuFussSuffix') : '')
+        // Says what the footer cannot: a tap here is already the assignment (Astra kp-rueck-18).
+        return (
+          t('assignmentDialog.vehiclesAssigned', { count: assignedVehicleIds.length }) +
+          (zuFuss ? t('assignmentDialog.zuFussSuffix') : '') +
+          t('assignmentDialog.vehiclesApplyAtOnce')
+        )
       case 'materials':
         return t('assignmentDialog.selectedCountMaterials', { selected: selectedMaterials.size, total: selectableMaterials.length })
       default:
@@ -519,7 +508,7 @@ export function ResourceAssignmentDialog({
   const hasPendingChanges = !!pendingTicks && pendingTicks.add.length + pendingTicks.remove.length > 0
 
   const resourceList = (
-    <div className="space-y-2">
+    <div ref={listRef} className="space-y-2">
       {resourceType === 'crew' && (
         <CrewAssignmentList
           free={crewSections.free}
@@ -589,8 +578,8 @@ export function ResourceAssignmentDialog({
     <AssignmentFilterControls filters={filters} resourceType={resourceType} assignedVehicleNames={assignedVehicleNames} />
   )
 
-  // «Abbrechen» only where «Fertig» commits a selection (crew, material); a vehicle is
-  // assigned on the tap, so «Fertig» just closes.
+  // «Abbrechen» / «Fertig» only where «Fertig» commits a selection (crew, material); a vehicle
+  // is assigned on the tap, so its one button is «Schliessen» – nothing waits to be taken over.
   const footerButtons = (
     <>
       {(resourceType === 'crew' || resourceType === 'materials') && (
@@ -604,7 +593,7 @@ export function ResourceAssignmentDialog({
         className="hover-delight"
       >
         {saving && <ShellLoader className="size-4" />}
-        {t('common.done')}
+        {resourceType === 'vehicles' ? t('common.close') : t('common.done')}
         {hasPendingChanges && (resourceType === 'crew' || resourceType === 'materials') && (
           <span className="ml-1.5 px-1.5 py-0.5 text-2xs bg-action-foreground/20 rounded">
             {t('assignmentDialog.changes')}
