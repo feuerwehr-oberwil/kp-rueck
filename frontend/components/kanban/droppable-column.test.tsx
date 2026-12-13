@@ -246,6 +246,33 @@ describe('a Hoch card out of sight', () => {
     stop()
   })
 
+  it('goes on to the next card when clicked again before the jump lands', async () => {
+    const user = userEvent.setup()
+    const pointedAt: string[] = []
+    const stop = onIncidentHighlight((id) => pointedAt.push(id))
+    const high = { priority: 'high' as const }
+    renderWithIntl(<Board operations={[op('a'), op('b'), op('c'), op('h1', high), op('d'), op('h2', high)]} />)
+
+    // jsdom never scrolls: both clicks find h1 and h2 still below.
+    const mark = await screen.findByRole('button', { name: 'Eingegangen: 2 Hoch weiter unten' })
+    await user.click(mark)
+    await user.click(mark)
+
+    expect(pointedAt).toEqual(['h1', 'h2'])
+    stop()
+  })
+
+  it('drops a card that left Hoch at once, before the next measure', async () => {
+    const high = { priority: 'high' as const }
+    const cards = (dPriority: 'high' | 'medium') => [op('a'), op('b'), op('c'), op('d', { priority: dPriority }), op('e', high)]
+    const { rerender } = renderWithIntl(<Board operations={cards('high')} />)
+    await screen.findByRole('button', { name: 'Eingegangen: 2 Hoch weiter unten' })
+
+    rerender(<Board operations={cards('medium')} />)
+
+    expect(screen.getByRole('button', { name: 'Eingegangen: 1 Hoch weiter unten' })).toBeInTheDocument()
+  })
+
   it('flies no mark over finished work', async () => {
     const returning = columns.find((c) => c.id === 'returning')!
     renderWithIntl(<Board column={returning} operations={[op('a'), op('b'), op('c'), op('d', { priority: 'high' })]} />)

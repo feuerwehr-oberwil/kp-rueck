@@ -601,10 +601,8 @@ function DraggableOperationBase({
           {/* The title row: priority mark, number, address — nothing else, so
               the address has the card's full width (U9 B, 08.11.2026). The
               card's buttons used to share this row and broke «Mühlematt- /
-              strasse 12» at 1920; they sit in the age row below now.
-              `data-card-title`: what the column's «▲ n» counts as seen
-              (lib/column-hidden-high.ts). */}
-          <div data-card-title className="flex items-start gap-2">
+              strasse 12» at 1920; they sit in the age row below now. */}
+          <div className="flex items-start gap-2">
             <div className="flex items-center flex-shrink-0 mt-0.5">
               {/* The priority mark: the shape says it, the shared mark colour
                   repeats it (Niedrig = the light slate, never a faint grey
@@ -617,7 +615,9 @@ function DraggableOperationBase({
                   «10 Rebbergstrasse 5» has the row to itself, but the longest
                   street names still break. The house number stays with its
                   street (`AddressText`, r21). */}
-              <h3 className={cn("font-bold text-base text-foreground leading-tight", WALL_TEXT_WRAP)}>
+              {/* `data-card-title`: what the column's «▲ n» counts as seen – number and
+                  address, not the Abholung badge below (lib/column-hidden-high.ts). */}
+              <h3 data-card-title className={cn("font-bold text-base text-foreground leading-tight", WALL_TEXT_WRAP)}>
                 {/* The incident's number — what ⌘K takes («14 tlf meier»). Quiet
                     mono, so the address stays the heading. */}
                 <IncidentNumber number={operation.number} className="mr-1.5 text-xs" />

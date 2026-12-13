@@ -8,8 +8,8 @@ import { useEffect, useState } from "react"
  * bottom was found only by scrolling. The column header shows «▲ n» for them
  * (droppable-column.tsx); a click jumps to the next one.
  *
- * A card counts as seen while its title row shows whole: the priority mark, number and
- * address (`data-card-title`, draggable-operation.tsx).
+ * A card counts as seen while its heading shows whole: number and address
+ * (`data-card-title`, draggable-operation.tsx; the priority mark stands beside it).
  */
 
 export interface HiddenCards {
@@ -40,13 +40,16 @@ export function hiddenOutside(
  * direction of the last jump, else the nearest one the other way. Keeping the direction walks
  * every hidden card – starting over from «down» each time, three spread Hoch cards with the
  * last one in view made the clicks swap between the other two (Sol review).
+ * `skip`: the card a jump is still scrolling to – a second click before it lands goes on to
+ * the one after it, not to the same card again.
  */
 export function nextHidden(
   { above, below }: HiddenCards,
   direction: JumpDirection = "down",
+  skip?: string,
 ): { id: string; direction: JumpDirection } | undefined {
-  const down = below[0]
-  const up = above.at(-1)
+  const down = below.find((id) => id !== skip)
+  const up = above.findLast((id) => id !== skip)
   if (direction === "up" && up) return { id: up, direction: "up" }
   if (down) return { id: down, direction: "down" }
   return up ? { id: up, direction: "up" } : undefined

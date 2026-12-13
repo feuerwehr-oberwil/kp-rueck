@@ -124,6 +124,10 @@ const COLUMN_WIDTH = [
   "@min-[1338px]:min-w-[round(down,clamp(260px,calc((100cqw+var(--board-pr,1rem)-54px)/5),320px),1px)]",
 ].join(" ")
 
+/** How long a jump to a hidden Hoch card takes to land: `scrollToCard` waits 100 + 300 ms,
+ *  then scrolls smoothly. */
+const JUMP_LANDS_MS = 1500
+
 // Custom comparison: skip re-render if operations for this column haven't actually changed
 function arePropsEqual(prev: DroppableColumnProps, next: DroppableColumnProps): boolean {
   // Always re-render if non-operation props changed
@@ -256,7 +260,10 @@ export const DroppableColumn = memo(function DroppableColumn({
   const highIds = isCollapsed || FINISHED.includes(column.id)
     ? []
     : operations.filter((op) => op.priority === 'high').map((op) => op.id)
-  const hiddenHigh = useHiddenCards(body, highIds)
+  const measuredHigh = useHiddenCards(body, highIds)
+  // The measure lags a live move by a frame: a card that just left the column or Hoch is out.
+  const stillHigh = (id: string) => highIds.includes(id)
+  const hiddenHigh = { above: measuredHigh.above.filter(stillHigh), below: measuredHigh.below.filter(stillHigh) }
   const hiddenHighCount = hiddenHigh.above.length + hiddenHigh.below.length
   const hiddenHighLabel = t('column.hiddenHigh', {
     count: hiddenHighCount,
@@ -264,14 +271,20 @@ export const DroppableColumn = memo(function DroppableColumn({
   })
   // Which way the last jump went: the next click keeps going that way while there is more.
   const jumpDirectionRef = useRef<JumpDirection>('down')
+  // The card the last jump went to, and when: a click while it still scrolls there (until
+  // `JUMP_LANDS_MS`) goes on to the next one instead of to the same card again.
+  const lastJumpRef = useRef<{ id: string; at: number } | null>(null)
   /** Scroll to, ring and open the next hidden Hoch card – what pointing at a card does on the
    *  board (notification-highlight.ts). `allowModal: false`, as for a sidebar binding: on a
    *  narrow desktop a modal would cover the card the jump just ringed. The mark may vanish
    *  under a keyboard user's focus, so focus goes to the card (its roving tab stop). */
   const showHiddenHigh = () => {
-    const target = nextHidden(hiddenHigh, jumpDirectionRef.current)
+    const last = lastJumpRef.current
+    const landing = last && Date.now() - last.at < JUMP_LANDS_MS ? last.id : undefined
+    const target = nextHidden(hiddenHigh, jumpDirectionRef.current, landing)
     if (!target) return
     jumpDirectionRef.current = target.direction
+    lastJumpRef.current = { id: target.id, at: Date.now() }
     requestIncidentHighlight(target.id, { allowModal: false })
     body?.querySelector<HTMLElement>(`[data-incident-id="${target.id}"]`)?.focus({ preventScroll: true })
   }

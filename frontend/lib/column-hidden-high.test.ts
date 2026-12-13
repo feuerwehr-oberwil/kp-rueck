@@ -32,6 +32,12 @@ describe('nextHidden', () => {
     expect(nextHidden(both, 'up')).toEqual({ id: 'a2', direction: 'up' })
   })
 
+  it('passes over the card a jump is still scrolling to', () => {
+    expect(nextHidden(both, 'down', 'b1')).toEqual({ id: 'b2', direction: 'down' })
+    expect(nextHidden(both, 'up', 'a2')).toEqual({ id: 'a1', direction: 'up' })
+    expect(nextHidden({ above: [], below: ['b1'] }, 'down', 'b1')).toBeUndefined()
+  })
+
   it('turns round when nothing is left that way', () => {
     expect(nextHidden({ above: ['a1', 'a2'], below: [] }, 'down')).toEqual({ id: 'a2', direction: 'up' })
     expect(nextHidden({ above: [], below: ['b1'] }, 'up')).toEqual({ id: 'b1', direction: 'down' })
