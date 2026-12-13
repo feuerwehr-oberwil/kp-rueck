@@ -78,6 +78,8 @@ def test_next_steps(facts: IncidentFacts, gps: bool, expected: list[str]) -> Non
         (_facts("reko_done"), True, "close"),
         # Every vehicle on the card broke down: the KP sends a replacement.
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), False, "replace"),
+        # Rückführung without a drive home to simulate (demo, no vehicles).
+        (_facts("returning", vehicle_ids=()), False, "close"),
     ],
 )
 def test_the_kp_move_while_the_field_has_no_step(

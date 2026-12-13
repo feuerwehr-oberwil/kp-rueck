@@ -115,7 +115,9 @@ describe('Regie page', () => {
 
   it('names what the KP must do and since when, and greys out a breakdown with nothing left to break', async () => {
     ops.list = [{ ...operation('i-down', 'Rebgasse 1', 'enroute'), vehicles: [assignedVehicle('TLF 1', { downInExercise: true })] }]
-    const since = new Date(Date.now() - 380_500).toISOString()
+    const since = new Date(Date.now() - 380_000).toISOString()
+    // The clock runs on: 6:20 now, maybe 6:21 by the time the sheet is open.
+    const line = /^KP: Ersatz disponieren · wartet 6:2[01]$/
     api.getRegie.mockResolvedValue(
       regie({ incidents: [{ incident_id: 'i-down', held: false, mitspieler: false, steps: [], kp_move: 'replace', kp_waiting_since: since }] }),
     )
@@ -124,10 +126,10 @@ describe('Regie page', () => {
         <RegieIncidents />
       </RegieProvider>,
     )
-    expect(await screen.findByText('KP: Ersatz disponieren · wartet 6:20')).toBeInTheDocument()
+    expect(await screen.findByText(line)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Rebgasse 1/ }))
-    expect(await screen.findAllByText('KP: Ersatz disponieren · wartet 6:20')).toHaveLength(2)
+    expect(await screen.findAllByText(line)).toHaveLength(2)
     expect(screen.getByText('ausgefallen (Übung)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Fahrzeug fällt aus/ })).toBeDisabled()
   })

@@ -37,9 +37,11 @@ function useRegieController(eventId: string) {
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   const [pickupFor, setPickupFor] = useState<Operation | null>(null)
   const [sheetIncidentId, setSheetIncidentId] = useState<string | null>(null)
-  // Until when a staggered check-in runs (ms), as far as this page knows: «Vorbereiten» sets
-  // it, the Automatik's advice reads it.
-  const [checkinUntil, setCheckinUntil] = useState<number | null>(null)
+  // Until when a staggered check-in runs (ms), as far as this page knows, and for which Übung:
+  // «Vorbereiten» sets it, the Automatik's advice reads it. Another Übung reads none.
+  const [checkin, setCheckin] = useState<{ eventId: string; until: number } | null>(null)
+  const checkinUntil = checkin?.eventId === eventId ? checkin.until : null
+  const setCheckinUntil = (until: number | null) => setCheckin(until === null ? null : { eventId, until })
 
   const operationById = useMemo(() => new Map(operations.map((op) => [op.id, op])), [operations])
   const placeOf = useCallback(

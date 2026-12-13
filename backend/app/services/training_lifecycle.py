@@ -130,6 +130,9 @@ def kp_move(facts: IncidentFacts, *, reko_not_relevant: bool) -> KpMove | None:
             return "close" if reko_not_relevant else "dispatch"
         case "enroute" if facts.vehicle_down and not facts.vehicle_ids:
             return "replace"
+        case "returning":
+            # No drive home to simulate (demo, no vehicles): closing the card is left.
+            return "close"
         case _:
             return None
 
