@@ -10,6 +10,7 @@ Covers:
   cross-incident conflict allowed, exact-duplicate active row rejected
 """
 
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 from uuid import uuid4
 
@@ -736,6 +737,86 @@ class TestReleaseOnLastStop:
         reopened = await incidents_crud.update_incident_status(db_session, card.id, "active", test_user, mock_request)
 
         assert reopened.kept_elsewhere == []
+        # …and not put back either (Sol review r2): no row on the card for a person who is gone.
+        on_card = await db_session.scalar(
+            select(IncidentAssignment.id).where(
+                IncidentAssignment.incident_id == card.id, IncidentAssignment.unassigned_at.is_(None)
+            )
+        )
+        assert on_card is None
+
+    async def test_reopen_leaves_an_auftrag_vehicle_on_an_auftrag_of_another_ereignis(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Sol review r2: the TLF released by A's last stop went to an Auftrag of another Ereignis.
+        The reopen leaves it there – never on two Aufträge – and names it."""
+        from app.crud import incidents as incidents_crud
+
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="A")
+        stop = await _make_incident(db_session, test_event, test_user, title="A1", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id], test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
+        other_event = Event(id=uuid4(), name="Nachbarort", training_flag=False)
+        db_session.add(other_event)
+        await db_session.flush()
+        far_route = await _make_group(db_session, other_event, test_user, mock_request, name="Fern")
+        await group_assignments_crud.assign_group_resource(
+            db_session, far_route.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+
+        reopened = await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
+
+        assert await group_assignments_crud.get_group_assignments(db_session, route.id) == []
+        assert [(k.resource_id, k.holder_kind) for k in reopened.kept_elsewhere] == [(test_vehicle.id, None)]
+
+    async def test_reopen_puts_no_deleted_vehicle_back_on_the_auftrag(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Sol review r2, the Auftrag side: a vehicle deleted after the last stop closed does not come
+        back as a row pointing at nothing."""
+        from app.crud import incidents as incidents_crud
+
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="A")
+        stop = await _make_incident(db_session, test_event, test_user, title="A1", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id], test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
+        await db_session.delete(test_vehicle)
+        await db_session.flush()
+
+        reopened = await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
+
+        assert reopened.kept_elsewhere == []
+        assert await group_assignments_crud.get_group_assignments(db_session, route.id) == []
+
+    async def test_reopen_brings_back_a_vehicle_whose_new_einsatz_was_deleted(
+        self, db_session, test_event, test_user, mock_request, test_vehicle
+    ):
+        """Sol review r2: a deleted Einsatz holds nothing – its leftover row does not keep the TLF
+        off the reopened Auftrag, and the toast names nothing."""
+        from app.crud import incidents as incidents_crud
+
+        route = await _make_group(db_session, test_event, test_user, mock_request, name="A")
+        stop = await _make_incident(db_session, test_event, test_user, title="A1", status="active")
+        other = await _make_incident(db_session, test_event, test_user, title="B", status="active")
+        await groups_crud.add_stops_to_group(db_session, route.id, [stop.id], test_user, mock_request)
+        await group_assignments_crud.assign_group_resource(
+            db_session, route.id, "vehicle", test_vehicle.id, test_user, mock_request
+        )
+        await incidents_crud.update_incident_status(db_session, stop.id, "complete", test_user, mock_request)
+        await assignment_crud.assign_resource(db_session, other.id, "vehicle", test_vehicle.id, test_user, mock_request)
+        other.deleted_at = datetime.now(UTC)
+        await db_session.flush()
+
+        reopened = await incidents_crud.update_incident_status(db_session, stop.id, "active", test_user, mock_request)
+
+        assert reopened.kept_elsewhere == []
+        assert len(await group_assignments_crud.get_group_assignments(db_session, route.id)) == 1
 
     async def test_reopen_gives_a_stop_back_the_vehicle_its_auftrag_still_mirrors(
         self, db_session, test_event, test_user, mock_request, test_vehicle

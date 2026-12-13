@@ -779,8 +779,6 @@ async def _kept_elsewhere(db: AsyncSession, left: list[LeftElsewhere]) -> list[s
         first.setdefault((item.resource_type, item.resource_id), item)
     unique = list(first.values())
     names = await resource_names(db, unique)
-    # A resource deleted since is nobody's to bring back.
-    unique = [item for item in unique if (item.resource_type, item.resource_id) in names]
     return [
         schemas.KeptElsewhere.model_validate(
             {

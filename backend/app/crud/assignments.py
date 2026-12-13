@@ -18,6 +18,7 @@ from ..models import (
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
+    IncidentGroup,
     IncidentGroupAssignment,
     Material,
     Personnel,
@@ -878,17 +879,19 @@ async def restore_released_assignments(
     for assignment in rows:
         if assignment.unassigned_at is None:
             continue  # already active — nothing to undo
-        conflict = await db.scalar(
-            select(IncidentAssignment.id).where(
-                IncidentAssignment.resource_type == assignment.resource_type,
-                IncidentAssignment.resource_id == assignment.resource_id,
-                IncidentAssignment.unassigned_at.is_(None),
-            )
-        )
+        if not await resource_exists(db, assignment.resource_type, assignment.resource_id):
+            continue  # deleted since: nobody to put back, nobody to name
         holders = await holders_elsewhere(
             db, event_id, assignment.resource_type, assignment.resource_id, except_group_id=own_group_id
         )
-        if conflict is not None or holders:
+        if holders or await held_elsewhere(
+            db,
+            event_id,
+            assignment.resource_type,
+            assignment.resource_id,
+            except_incident_id=assignment.incident_id,
+            except_group_id=own_group_id,
+        ):
             if kept is not None:
                 kept.append(
                     LeftElsewhere(assignment.resource_type, assignment.resource_id, holders[0] if holders else None)
@@ -949,6 +952,64 @@ async def restore_released_assignments(
 
     await db.flush()
     return restored
+
+
+_RESOURCE_MODELS: dict[str, type[Personnel] | type[Vehicle] | type[Material]] = {
+    "personnel": Personnel,
+    "vehicle": Vehicle,
+    "material": Material,
+}
+
+
+async def resource_exists(db: AsyncSession, resource_type: str, resource_id: uuid.UUID) -> bool:
+    """Whether the person, vehicle or material still exists (deletion is permanent)."""
+    model = _RESOURCE_MODELS.get(resource_type)
+    return model is not None and await db.scalar(select(model.id).where(model.id == resource_id)) is not None
+
+
+async def held_elsewhere(
+    db: AsyncSession,
+    event_id: uuid.UUID,
+    resource_type: str,
+    resource_id: uuid.UUID,
+    *,
+    except_incident_id: uuid.UUID | None,
+    except_group_id: uuid.UUID | None,
+) -> bool:
+    """Whether a reopen must leave this resource off: active on any Einsatz or Auftrag (Reko rows
+    included) of this Ereignis or another open one, other than the reopened card and its Auftrag.
+    `holders_elsewhere` names the holder in this Ereignis; this also sees the other Ereignisse. A
+    deleted card or Auftrag, or one of an archived Ereignis, holds nothing."""
+    scope = (Event.archived_at.is_(None)) | (Event.id == event_id)
+    on_incident = (
+        select(IncidentAssignment.id)
+        .join(Incident, Incident.id == IncidentAssignment.incident_id)
+        .join(Event, Event.id == Incident.event_id)
+        .where(
+            IncidentAssignment.resource_type == resource_type,
+            IncidentAssignment.resource_id == resource_id,
+            IncidentAssignment.unassigned_at.is_(None),
+            Incident.deleted_at.is_(None),
+            scope,
+        )
+    )
+    if except_incident_id is not None:
+        on_incident = on_incident.where(IncidentAssignment.incident_id != except_incident_id)
+    on_group = (
+        select(IncidentGroupAssignment.id)
+        .join(IncidentGroup, IncidentGroup.id == IncidentGroupAssignment.incident_group_id)
+        .join(Event, Event.id == IncidentGroup.event_id)
+        .where(
+            IncidentGroupAssignment.resource_type == resource_type,
+            IncidentGroupAssignment.resource_id == resource_id,
+            IncidentGroupAssignment.unassigned_at.is_(None),
+            IncidentGroup.deleted_at.is_(None),
+            scope,
+        )
+    )
+    if except_group_id is not None:
+        on_group = on_group.where(IncidentGroupAssignment.incident_group_id != except_group_id)
+    return (await db.scalar(on_incident.limit(1))) is not None or (await db.scalar(on_group.limit(1))) is not None
 
 
 async def holders_elsewhere(

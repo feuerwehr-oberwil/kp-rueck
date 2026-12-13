@@ -310,6 +310,23 @@ describe("a reopen out of «Abgeschlossen»", () => {
     await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf]))
   })
 
+  // Sol review r2: the answer lands after a switch to another Ereignis – its board has neither the
+  // card nor the Auftrag the toast would open.
+  it("says nothing on the board of an Ereignis switched to meanwhile", async () => {
+    serverIncidents = [incident("1", { status: "complete", location_address: "Konsumstrasse 22" })]
+    reopenKeptToast.mockReset()
+    const rendered = await renderLoaded()
+
+    act(() => { void rendered.result.current.updateOperation("1", { status: "active" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    eventState.selectedEvent = { id: "22222222-2222-2222-2222-222222222222" }
+    rendered.rerender()
+    await act(async () => patches[0].resolve([tlf]))
+
+    await act(async () => {})
+    expect(reopenKeptToast).not.toHaveBeenCalled()
+  })
+
   it("an ordinary move asks nothing of it", async () => {
     reopenKeptToast.mockReset()
     const { result } = await renderLoaded()

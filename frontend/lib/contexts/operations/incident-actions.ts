@@ -135,6 +135,7 @@ export function createIncidentActions(board: BoardMutationContext) {
     // Whose edit this is. A write still queued when the session changes hands
     // is dropped, never sent under the next operator's login.
     const scopeAtEdit = getFieldSaveScope()
+    const eventAtEdit = selectedEventIdRef.current
     const userAtEdit = fieldSaveUser(scopeAtEdit)
 
     // A status move says which status this board showed, so the server can refuse
@@ -304,8 +305,11 @@ export function createIncidentActions(board: BoardMutationContext) {
             (statusGuard?.override ?? statusGuard?.seen) === "complete"
           if (isReopeningOperation || leftComplete || kept.length > 0) {
             await refreshOperations()
-            // What went to another Einsatz or Auftrag meanwhile stayed there: say so (block 17).
-            if (currentOp) reopenKeptToast(getIncidentRefParts(currentOp).place, kept)
+            // What went to another Einsatz or Auftrag meanwhile stayed there: say so (block 17) –
+            // on this Ereignis's board only: after a switch its «Zum Auftrag» would find nothing.
+            if (currentOp && selectedEventIdRef.current === eventAtEdit) {
+              reopenKeptToast(getIncidentRefParts(currentOp).place, kept)
+            }
           }
           return wrote ? batchedUpdates : null
         } catch (err) {

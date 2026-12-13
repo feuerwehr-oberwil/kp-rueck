@@ -390,10 +390,11 @@ async def restore_released_group_resources(
     table included (kp-rueck-3) – except on ``reopened_incident_id``: its own rows, put back
     just before, held the resource next to the Auftrag before the completion too (a `/feld`
     takeover mirrors a stop's vehicle onto the route). Flushes only; the caller holds the
-    resource locks. A row is skipped as well while an Einsatz of another Ereignis holds the
-    resource, as the twin does. ``kept`` collects each skipped resource with where it is.
+    resource locks. A row is skipped as well while an Einsatz or Auftrag of another open Ereignis
+    holds the resource (`held_elsewhere`, as the twin), and for a resource deleted since. ``kept``
+    collects each skipped resource with where it is.
     """
-    from .assignments import LeftElsewhere, holders_elsewhere, parse_released_entries
+    from .assignments import LeftElsewhere, held_elsewhere, holders_elsewhere, parse_released_entries, resource_exists
 
     wanted = parse_released_entries(entries, "group")
     if not wanted:
@@ -405,20 +406,20 @@ async def restore_released_group_resources(
     for assignment in result.scalars().all():
         if assignment.unassigned_at is None:
             continue
+        if not await resource_exists(db, assignment.resource_type, assignment.resource_id):
+            continue  # deleted since: nobody to put back, nobody to name
         holders = await holders_elsewhere(
             db, event_id, assignment.resource_type, assignment.resource_id, except_incident_id=reopened_incident_id
         )
-        # On an Einsatz of another Ereignis: the twin skips the card's row for it (its `conflict`), so
-        # the Auftrag's mirror of that row stays off too – never back here and there at once.
-        elsewhere = await db.scalar(
-            select(IncidentAssignment.id).where(
-                IncidentAssignment.resource_type == assignment.resource_type,
-                IncidentAssignment.resource_id == assignment.resource_id,
-                IncidentAssignment.unassigned_at.is_(None),
-                IncidentAssignment.incident_id != reopened_incident_id,
-            )
-        )
-        if holders or elsewhere is not None:
+        # The same check as the twin's, so a mirrored row never comes back on one side only.
+        if holders or await held_elsewhere(
+            db,
+            event_id,
+            assignment.resource_type,
+            assignment.resource_id,
+            except_incident_id=reopened_incident_id,
+            except_group_id=assignment.incident_group_id,
+        ):
             if kept is not None:
                 kept.append(
                     LeftElsewhere(assignment.resource_type, assignment.resource_id, holders[0] if holders else None)
