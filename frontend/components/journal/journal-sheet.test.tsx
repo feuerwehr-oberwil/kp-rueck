@@ -259,14 +259,17 @@ describe("JournalSheet", () => {
     expect(api.appendJournal.mock.calls[1][1].client_id).toBe(api.appendJournal.mock.calls[0][1].client_id)
   })
 
-  it("says why when an archived Ereignis refuses the line", async () => {
+  it("says why when an archived Ereignis refuses a Pendenz", async () => {
     const user = userEvent.setup()
     const reason = "Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu."
     api.appendJournal.mockRejectedValueOnce(new ApiError(reason, 409, true, "event_archived_no_new"))
     renderSheet()
     await screen.findAllByTestId("journal-row")
+    await user.click(screen.getByRole("button", { name: "Fällig-Zeit setzen" }))
+    await user.click(await screen.findByRole("button", { name: "in 30'" }))
     await user.type(screen.getByRole("textbox", { name: "Neuer Eintrag im Verlauf" }), "Schlüssel zurück{Enter}")
     expect(await screen.findByRole("alert")).toHaveTextContent(reason)
+    expect(api.appendJournal.mock.calls[0][1].due_at).toEqual(expect.any(String))
   })
 
   it("corrects a manual line by appending, and the old wording stays readable", async () => {
