@@ -506,9 +506,11 @@ ABSCHNITTE
 # Response-model fields: the route returns a dict and FastAPI's response_model validates it by
 # key, so no Python code names the field (PR #436 typed these routes).
 noted  # unused variable (app/schemas/alarms.py:111)
+attendees_present  # unused variable (app/schemas/feld.py:972; EventRestliste(**dict) fills it by key)
 polling  # unused variable (app/schemas/divera.py:342)
 last_poll  # unused variable (app/schemas/divera.py:344)
 poll_count  # unused variable (app/schemas/divera.py:345)
+consecutive_failures  # unused variable (app/schemas/divera.py:348)
 unmatched_total  # unused variable (app/schemas/integrations.py:93)
 pending_deactivations  # unused variable (app/schemas/integrations.py:100)
 last_attempt  # unused variable (app/schemas/integrations.py:104)

@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import { ApiError, NetworkError } from "@/lib/api-client"
 import {
+  carriesNewestText,
   classifySaveFailure,
   fieldSaveScope,
   fieldSaveUser,
+  fieldTextsAtRiskOnUnload,
   getFieldSave,
   getFieldSaveScope,
   isSavedTextField,
@@ -71,6 +73,20 @@ describe("field-save store", () => {
     setFieldSaveScope(fieldSaveScope("user-a", "event-1"))
     expect(getFieldSave("inc-1", "notes")).toBeUndefined()
     expect(unsavedFieldDrafts()).toEqual([])
+  })
+
+  it("a request of an earlier session that answers late leaves the next session's draft alone", () => {
+    noteFieldEdit("inc-1", "notes", "a", "")
+    const late = noteFieldSend(noteFieldQueued("inc-1", { notes: "a" }))
+    setFieldSaveScope(fieldSaveScope(null, "event-1"))
+    setFieldSaveScope(fieldSaveScope("user-a", "event-1"))
+    // The same field's first edit again: its version is 1, like the late request's.
+    noteFieldEdit("inc-1", "notes", "b", "")
+    const conflict = { field: "notes" as const, conflict: { text: "theirs", by: null, at: null } }
+
+    expect(carriesNewestText(late, "notes")).toBe(false)
+    noteFieldSettled(late, { ok: false, reason: "conflict", conflict })
+    expect(getFieldSave("inc-1", "notes")).toMatchObject({ status: "pending", draft: "b", conflict: null, inFlight: 0 })
   })
 
   it("lists unsaved drafts per incident for the leave guard", () => {
@@ -296,5 +312,45 @@ describe("field-save contracts", () => {
     expect(textConflictOf(new ApiError("x", 500, true, "text_conflict", { field: "description" }))).toBeNull()
     expect(textConflictOf(new ApiError("x", 409, true, "text_conflict", { field: "priority" }))).toBeNull()
     expect(textConflictOf(new ApiError("x", 409, true, "text_conflict"))).toBeNull()
+  })
+})
+
+describe("unload guard", () => {
+  const atRisk = () => fieldTextsAtRiskOnUnload(() => false)
+
+  it("a short text in the debounce does not ask: `pagehide` flushes it", () => {
+    noteFieldEdit("inc-1", "notes", "Pumpe läuft", "")
+    expect(atRisk()).toBe(false)
+  })
+
+  it("a text in a request that has not answered asks, until the server confirms it", () => {
+    noteFieldEdit("inc-1", "notes", "Pumpe läuft", "")
+    const ticket = noteFieldSend(noteFieldQueued("inc-1", { notes: "Pumpe läuft" }))
+    expect(atRisk()).toBe(true)
+    noteFieldSettled(ticket, { ok: true })
+    expect(atRisk()).toBe(false)
+  })
+
+  it("adds up every text of the flush, with the text it is typed over", () => {
+    noteFieldEdit("inc-1", "notes", "x".repeat(31_000), "")
+    expect(atRisk()).toBe(false)
+    noteFieldEdit("inc-2", "notes", "x".repeat(31_000), "")
+    expect(atRisk()).toBe(true)
+
+    resetFieldSaveForTests()
+    setFieldSaveScope(fieldSaveScope("user-a", "event-1"))
+    noteFieldEdit("inc-1", "notes", "x".repeat(31_000), "y".repeat(31_000))
+    expect(atRisk()).toBe(true)
+  })
+
+  it("counts the bytes of the request body, not the characters", () => {
+    noteFieldEdit("inc-1", "notes", "ä".repeat(31_000), "")
+    expect(atRisk()).toBe(true)
+
+    resetFieldSaveForTests()
+    setFieldSaveScope(fieldSaveScope("user-a", "event-1"))
+    // JSON escapes each quote to two bytes.
+    noteFieldEdit("inc-1", "notes", '"'.repeat(30_500), "")
+    expect(atRisk()).toBe(true)
   })
 })

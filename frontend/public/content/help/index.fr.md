@@ -884,8 +884,8 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 | `↓` | De la recherche à la liste |
 | `↑` `↓` `←` `→` | Vers la tuile suivante (`↑` sur la première : retour à la recherche) |
 | `Espace` | Cocher ou décocher la tuile (dans la recherche : une espace) |
-| `Entrée` | Terminer le choix – « Valider » ou « Terminé », aussi depuis la recherche |
-| `1-9` | Dans la fenêtre d’attribution : cocher ou décocher la n-ième tuile |
+| `Entrée` | Terminer le choix – le bouton principal en bas à droite (« Valider », « Terminé », « Fermer », « Sans conducteur » …), aussi depuis la recherche |
+| `1-9` | Dans la fenêtre d’attribution : cocher ou décocher la n-ième tuile de la liste, comme un clic (« À pied », les en-têtes de module et les tuiles bloquées comptent) – un véhicule s’applique tout de suite (s’il est engagé ailleurs, la fenêtre demande d’abord), l’équipage et le matériel seulement avec « Terminé » |
 
 ### Vue carte (carte de situation)
 | Raccourci | Action |
@@ -942,7 +942,7 @@ Si l’événement sélectionné est un exercice, le bouton **« Commande d’e
 | Sur le terrain | Effet |
 |----------|---------|
 | **La situation s’aggrave** | Annonce de situation du terrain ; la priorité passe à haute |
-| **Un véhicule tombe en panne** | Un véhicule attribué tombe en panne – le PC doit engager un remplacement |
+| **Un véhicule tombe en panne** | Un véhicule attribué tombe en panne dans l’exercice – le PC doit engager un remplacement. La disponibilité du véhicule réel ne change pas |
 | **Demander du renfort** | Le groupe demande du personnel ou du matériel ; ce qui part, c’est le PC qui le décide |
 | **Bloqué** | Le groupe est sans véhicule et doit être récupéré |
 | **Annonce du terrain** | Une brève annonce du groupe au PC |

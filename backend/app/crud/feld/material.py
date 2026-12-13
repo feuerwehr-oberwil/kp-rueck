@@ -4,6 +4,8 @@ Reads across the whole Ereignis rather than one Schadenplatz: material left on
 site, return units, and the attribution that says which crew owes which item.
 """
 
+import hashlib
+import json
 import uuid
 from datetime import datetime
 from typing import Any
@@ -223,7 +225,8 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
     attendees_result = await db.execute(
         select(EventAttendance.id).where(EventAttendance.event_id == event_id, EventAttendance.checked_in)
     )
-    attendees_present = len(attendees_result.scalars().all())
+    attendee_ids = list(attendees_result.scalars().all())
+    open_pendenzen = await event_open_pendenzen(db, event_id)
 
     return {
         "event_id": event_id,
@@ -232,9 +235,33 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
         "material_on_site": material_on_site,
         "open_pickups": open_pickups,
         "open_incidents": open_incidents,
-        "attendees_present": attendees_present,
-        "open_pendenzen": await event_open_pendenzen(db, event_id),
+        "attendees_present": len(attendee_ids),
+        "open_pendenzen": open_pendenzen,
+        "revision": _restliste_revision(
+            # Which cards, not their column: the dialog lists the cards, and Reko → Anfahrt is no
+            # new open work (Sol review).
+            open_incidents=[row["incident_id"] for row in open_incidents],
+            # What the dialog counts: the Rapporte of closed cards (a running card is open anyway),
+            # a pickup by when it was asked for (cleared and asked again is a new one), a tracked
+            # unit by its assignment (a rename is no new work), an untracked one by its name.
+            missing_rapport=[
+                (row["incident_id"], row["rapport_state"]) for row in missing_rapport if row["status"] == "complete"
+            ],
+            open_pickups=[(row["incident_id"], row["since"]) for row in open_pickups],
+            material_on_site=[(row["incident_id"], row["assignment_id"] or row["name"]) for row in material_on_site],
+            attendees=attendee_ids,
+            open_pendenzen=[entry.id for entry in open_pendenzen],
+        ),
     }
+
+
+def _restliste_revision(**facts: list[Any]) -> str:
+    """A short fingerprint of what the archive dialog decides on: which cards are open, the rapports, pickups and units still out, who is checked in, which Pendenzen
+    are open. Titles and texts are left out – an edit there is no new open work. The archive
+    sends the fingerprint it was shown and the server compares it again (Astra hunt
+    2026-12-12, kp-rueck-13)."""
+    canonical = json.dumps({key: sorted(map(str, rows)) for key, rows in facts.items()}, sort_keys=True)
+    return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
 async def material_return_units(
