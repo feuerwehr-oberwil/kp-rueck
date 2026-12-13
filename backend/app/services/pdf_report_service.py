@@ -667,10 +667,14 @@ def _attendance_totals_line(data: EventReportData) -> str:
     raw = 0
     rounded = 0
     for record in data.attendance:
-        if record.checked_in_at is None:
-            continue
-        left = record.checked_out_at or data.event.archived_at
-        minutes = int(max(0.0, (_as_utc(left) - _as_utc(record.checked_in_at)).total_seconds()) // 60)
+        # Per person over all their stints, then rounded: somebody who left and came back is
+        # one person with one total (kp-rueck-7), not two rounded halves. Seconds are summed
+        # before the minutes are cut, so two stints of 3½ min make 6, not 5.
+        seconds = sum(
+            max(0.0, (_as_utc(left or data.event.archived_at) - _as_utc(arrived)).total_seconds())
+            for arrived, left in record.stints()
+        )
+        minutes = int(seconds // 60)
         raw += minutes
         rounded += _rounded_minutes(minutes)
     return LABELS["attendance_totals"].format(
@@ -679,7 +683,8 @@ def _attendance_totals_line(data: EventReportData) -> str:
 
 
 def _attendance_table(data: EventReportData, styles: dict[str, ParagraphStyle]) -> LongTable:
-    """Who was here, from when to when – one row per person who arrived.
+    """Who was here, from when to when – one row per stint: somebody who left and came back
+    has a row for each (kp-rueck-7).
 
     A LongTable like the Einsatztagebuch, because a storm event checks in the whole
     Mannschaft and the list has to split across pages with its header repeating.
@@ -702,22 +707,17 @@ def _attendance_table(data: EventReportData, styles: dict[str, ParagraphStyle]) 
     rows = [header]
     for record in data.attendance:
         person = data.personnel_map.get(record.personnel_id)
-        arrived = record.checked_in_at
-        left = record.checked_out_at
-        duration = (
-            _fmt_duration((_as_utc(left) - _as_utc(arrived)).total_seconds())
-            if arrived is not None and left is not None
-            else ""
-        )
-        rows.append(
-            [
-                _p(data.person_name(person) if person else str(record.personnel_id), styles["cell"]),
-                _p(_text(person.role) if person else "", styles["cell"]),
-                _p(_fmt_dt(arrived), styles["cell"]),
-                _p(_fmt_dt(left) if left is not None else LABELS["attendance_open"], styles["cell"]),
-                _p(duration, styles["cell"]),
-            ]
-        )
+        for arrived, left in record.stints():
+            duration = _fmt_duration((_as_utc(left) - _as_utc(arrived)).total_seconds()) if left is not None else ""
+            rows.append(
+                [
+                    _p(data.person_name(person) if person else str(record.personnel_id), styles["cell"]),
+                    _p(_text(person.role) if person else "", styles["cell"]),
+                    _p(_fmt_dt(arrived), styles["cell"]),
+                    _p(_fmt_dt(left) if left is not None else LABELS["attendance_open"], styles["cell"]),
+                    _p(duration, styles["cell"]),
+                ]
+            )
 
     # Same 25mm clock columns as the Einsatzübersicht (a full "05.08.2026 15:21" is
     # 24.8mm with padding, and «noch anwesend» 22.6mm); Funktion and Dauer are measured

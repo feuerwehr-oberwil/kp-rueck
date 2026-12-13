@@ -71,6 +71,19 @@ describe("buildEventState", () => {
     expect(second.crew).toEqual([])
   })
 
+  // Astra hunt 2026-12-12, kp-rueck-8: a check-out keeps the assignment; the chip vanished.
+  it("keeps the rows of people who checked out while assigned, apart from the crew", () => {
+    const base = snapshot()
+    const { ops } = buildEventState({
+      ...base,
+      assignmentsByIncident: { "i-1": [...base.assignmentsByIncident["i-1"], row("a-gone", "personnel", "p-gone", { is_leader: true })] },
+    })
+    expect(ops[0].checkedOutCrew).toEqual([{ personnelId: "p-gone", assignmentId: "a-gone", isLeader: true }])
+    expect(ops[0].crew.map((member) => member.personnelId)).toEqual(["p-1", "p-2"])
+    expect(ops[0].leaderId).toBe("p-2")
+    expect(ops[1].checkedOutCrew).toBeUndefined()
+  })
+
   it("keeps two people who share a name apart: two crew entries, both assigned", () => {
     const { ops, eventScopedPersonnel } = buildEventState(
       snapshot({
