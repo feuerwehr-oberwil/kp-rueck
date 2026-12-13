@@ -36,6 +36,7 @@ const authState = vi.hoisted((): { isAuthenticated: boolean; loading: boolean; u
 const eventState = vi.hoisted(() => ({
   selectedEvent: { id: "11111111-1111-1111-1111-111111111111" },
   isEventLoaded: true,
+  rereadSelectedEvent: vi.fn(async () => true),
 }))
 vi.mock("./auth-context", () => ({ useAuth: () => authState }))
 vi.mock("./event-context", () => ({ useEvent: () => eventState }))

@@ -449,6 +449,9 @@ class Event(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Who archived it, as the board names them («Meier Hans hat archiviert»): the user's name at
+    # that moment, not a key – the strip on another desk says it, and it never changes after.
+    archived_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     last_activity_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

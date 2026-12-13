@@ -2877,6 +2877,12 @@
     }
   },
   "events": {
+    "archivedStrip": {
+      "title": "Ereignis archiviert · Stand {time}",
+      "byWho": "{name} hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "noWho": "Hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "choose": "Aktuelles Ereignis wählen"
+    },
     "page": {
       "title": "Ereignisse",
       "newEvent": "Neues Ereignis",
@@ -5230,7 +5236,9 @@
         "message": "Meldung",
         "notes": "Notizen",
         "name": "Name",
-        "is_leader": "Einsatzleiter"
+        "is_leader": "Einsatzleiter",
+        "archived_at": "Archiviert am",
+        "archived_by": "Archiviert von"
       },
       "tables": {
         "reko_reports": "Reko",

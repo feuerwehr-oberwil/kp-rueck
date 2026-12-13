@@ -43,6 +43,7 @@ function ev(name: string, openedHoursAgo: number, activeHoursAgo: number): Event
     created_at: ago(openedHoursAgo),
     updated_at: ago(activeHoursAgo),
     archived_at: null,
+    archived_by: null,
     last_activity_at: ago(activeHoursAgo),
     incident_count: 3,
   }

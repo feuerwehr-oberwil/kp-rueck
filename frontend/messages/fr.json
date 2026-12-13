@@ -778,6 +778,12 @@
     }
   },
   "events": {
+    "archivedStrip": {
+      "title": "Événement archivé · état à {time}",
+      "byWho": "{name} a archivé – plus rien de nouveau n’y est ajouté. Les corrections restent possibles.",
+      "noWho": "Plus rien de nouveau n’y est ajouté. Les corrections restent possibles.",
+      "choose": "Choisir l’événement actuel"
+    },
     "page": {
       "title": "Événements",
       "newEvent": "Nouvel événement",
@@ -5230,7 +5236,9 @@
         "message": "Message",
         "notes": "Notes",
         "name": "Nom",
-        "is_leader": "Chef d’intervention"
+        "is_leader": "Chef d’intervention",
+        "archived_at": "Archivé le",
+        "archived_by": "Archivé par"
       },
       "tables": {
         "reko_reports": "Reco",
