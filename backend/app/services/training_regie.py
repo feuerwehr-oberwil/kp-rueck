@@ -18,6 +18,8 @@ row (a write for another Übung starts a fresh one). The public demo keeps one p
   `gps_simulation.paused_at` is this process's pause clock; the task re-applies the row's
   pause after a restart. The demo has no drives (no GPS, `plan_steps`) and pauses each
   Übung on its own (`is_paused`).
+- The end of the Übung (archived, or the Regie moves to another one) switches the Autopilot
+  off and ends the pause (`switch_off_regie`, called from `services/training_end.py`).
 """
 
 import asyncio
@@ -133,9 +135,26 @@ async def regie_run(db: AsyncSession, event_id: UUID) -> RegieRun:
 
 async def _save(db: AsyncSession, run: RegieRun, user_id: UUID | None) -> None:
     stored = await _stored_run(db, run.event_id)
-    if stored and stored.event_id != run.event_id and stored.paused_at and not run.paused_at:
-        after_commit(db, _resume, stored.event_id)  # the other Übung's ⏸ ends with its Regie
+    if stored and stored.event_id != run.event_id:
+        # The Regie moves to another Übung: the one it leaves ends (drives, ⏸, Automatik, trickle).
+        from app.services.training_end import end_uebung  # circular: it switches this Regie off
+
+        await end_uebung(db, stored.event_id)
     await update_setting(db, event_state_key(STATE_KEY, run.event_id), run.model_dump_json(), user_id)
+
+
+async def switch_off_regie(db: AsyncSession, event_id: UUID) -> None:
+    """The Übung ended (`services/training_end.py`): its Autopilot goes off and its ⏸ ends. Flushes."""
+    run = await read_regie_run(db, event_id)
+    if run is None or (not run.autopilot and run.paused_at is None):
+        return
+    run.autopilot = False
+    if run.paused_at is not None:
+        run.pauses.append((run.paused_at, datetime.now(UTC)))
+        run.paused_at = None
+        after_commit(db, _resume, event_id)
+    await _save(db, run, None)
+    await _announce(db, event_id)
 
 
 def _push_history(run: RegieRun, text: str, incident_id: UUID | None, by: RegieBy, at: datetime) -> None:

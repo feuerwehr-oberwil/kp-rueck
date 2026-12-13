@@ -215,6 +215,11 @@ async def archive_event(db: AsyncSession, event_id: uuid.UUID, *, revision: str 
     from ..services.divera_responses import purge_event
 
     await purge_event(db, event_id)
+    if event.training_flag:
+        # «Übung beendet»: its drives, ⏸, Autopilot, Automatik and check-in trickle stop too.
+        from ..services.training_end import end_uebung
+
+        await end_uebung(db, event_id)
     await db.flush()
     await db.refresh(event)
     return event

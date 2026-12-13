@@ -966,6 +966,9 @@ async def update_incident(
     if incident.status != old_status:
         # Decided before the transition row joins the session — see the helper.
         print_due = await _dispatch_print_due(db, incident.id, old_status, incident.status)
+        from ..services import training_end  # circular: it reaches the Regie, which reads incidents
+
+        await training_end.stop_drives_on_real_dispatch(db, incident, old_status)
         transition = StatusTransition(
             incident_id=incident.id,
             from_status=old_status,
@@ -1100,6 +1103,9 @@ async def update_incident_status(
 
     # Decided before the transition row joins the session — see the helper.
     print_due = await _dispatch_print_due(db, incident.id, old_status, new_status)
+    from ..services import training_end  # circular: it reaches the Regie, which reads incidents
+
+    await training_end.stop_drives_on_real_dispatch(db, incident, old_status)
 
     # Create status transition record. It is written BEFORE the release below so
     # the release has a transition to hang its record on — undoing a completion
