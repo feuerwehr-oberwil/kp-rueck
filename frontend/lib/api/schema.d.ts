@@ -1151,7 +1151,10 @@ export interface paths {
         };
         /**
          * List Events
-         * @description List all events (excluding archived by default).
+         * @description List all events (excluding archived by default), the most recently active first.
+         *
+         *     ``total`` counts every event the filter matches, not only this page: the Ereignis list
+         *     asks for the 500 most recent in one request and says when there are more.
          *
          *     Args:
          *         include_archived: Include archived events in results
@@ -14047,6 +14050,8 @@ export interface components {
              * Format: uuid
              */
             event_id: string;
+            /** Number */
+            number?: number | null;
             /** Title */
             title: string;
             type: components["schemas"]["IncidentType"];

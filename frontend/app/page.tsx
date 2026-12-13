@@ -59,7 +59,7 @@ import { EventSelectionEmptyState } from "@/components/empty-states/event-select
 import { BoardLoadErrorPanel } from "@/components/board-load-error"
 import { SidePanel } from "@/components/kanban/side-panel"
 import { useVehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
-import { filterIncidents } from "@/lib/incident-search"
+import { filterIncidents, routeSearchIndex } from "@/lib/incident-search"
 import { MobileIncidentListView } from "@/components/mobile/mobile-incident-list-view"
 import { IncidentDialogs, useIncidentDialogs } from "@/components/kanban/incident-dialogs"
 import { cn } from "@/lib/utils"
@@ -397,17 +397,13 @@ export default function FireStationDashboard() {
   // Memoize filtered operations to avoid unnecessary recalculations on every render.
   // The predicate itself lives in lib/incident-search so the /display board and
   // status page search exactly the same fields (§ display parity).
-  // groupId → Auftrag name, so searching a route's name also turns up the
-  // incidents that are stops on it. The operation itself only carries `groupId`,
-  // so the name has to come from the groups context.
-  const groupNames = useMemo(
-    () => new Map(groups.map((group) => [group.id, group.name])),
-    [groups],
-  )
+  // A route's name and resources also turn up the incidents that are stops on it. The
+  // operation itself only carries `groupId`, so they come from the groups context.
+  const routeIndex = useMemo(() => routeSearchIndex(groups, getGroupResources), [groups, getGroupResources])
 
   const filteredOperations = useMemo(
-    () => filterIncidents(operations, searchQuery, materials, groupNames),
-    [operations, searchQuery, materials, groupNames],
+    () => filterIncidents(operations, searchQuery, materials, routeIndex),
+    [operations, searchQuery, materials, routeIndex],
   )
 
   const showAllCards = useCallback(() => {

@@ -21,6 +21,8 @@ const archiveEvent = vi.hoisted(() => vi.fn())
 const deleteEvent = vi.hoisted(() => vi.fn())
 const createEvent = vi.hoisted(() => vi.fn())
 const role = vi.hoisted(() => ({ isAdmin: true }))
+/** What the server says it has; null = exactly the listed ones. */
+const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
 const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   event_id: 'evt-active',
   missing_rapport: [],
@@ -44,6 +46,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
     events: EVENTS,
+    eventsTotal: serverTotal.current ?? EVENTS.length,
     selectedEvent: null,
     setSelectedEvent: nav.select,
     createEvent,
@@ -154,6 +157,24 @@ async function openDialog(name: 'Archivieren' | 'Löschen') {
 beforeEach(() => {
   role.isAdmin = true
   phone.current = false
+  serverTotal.current = null
+})
+
+describe('Ereignisse — a capped list says so', () => {
+  afterEach(() => cleanup())
+
+  it('names how many it shows of how many there are, and says nothing when it shows all', async () => {
+    serverTotal.current = 640
+    renderWithIntl(<EventsPage />)
+    expect(await screen.findByTestId('events-capped')).toHaveTextContent(
+      'Liste und Suche umfassen die 2 zuletzt aktiven von 640 Ereignissen.',
+    )
+    cleanup()
+    serverTotal.current = null
+    renderWithIntl(<EventsPage />)
+    await screen.findAllByTestId('event-card')
+    expect(screen.queryByTestId('events-capped')).toBeNull()
+  })
 })
 
 describe('Ereignisse — auf dem Telefon nur wechseln', () => {
@@ -161,9 +182,12 @@ describe('Ereignisse — auf dem Telefon nur wechseln', () => {
 
   it('offers no «Neues Ereignis», no Archivieren, Wiederherstellen or Löschen – the exports stay', async () => {
     phone.current = true
+    vi.mocked(apiClient.getEventRestliste).mockClear()
     const user = userEvent.setup()
     renderWithIntl(<EventsPage />)
     expect(screen.queryByRole('button', { name: 'Neues Ereignis' })).toBeNull()
+    // The Restliste chips are desk-only, and each row's chips are a request of their own.
+    expect(apiClient.getEventRestliste).not.toHaveBeenCalled()
 
     const active = screen.getAllByTestId('event-card').find((c) => within(c).queryByText('Sturm Ost')) as HTMLElement
     expect(within(active).getByRole('button', { name: 'Auswählen' })).toBeInTheDocument()

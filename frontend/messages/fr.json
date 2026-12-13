@@ -785,6 +785,7 @@
       "lastActivityRelative": "dernière activité {rel}",
       "toBoard": "Vers le tableau",
       "archiveDisclosure": "Archives ({count})",
+      "cappedHint": "La liste et la recherche portent sur les {shown} événements les plus récemment actifs sur {total}.",
       "rowActions": "Actions",
       "rowMissingRapport": "{count} sans rapport",
       "rowOpenPickups": "{count, plural, one {# récupération} other {# récupérations}}",

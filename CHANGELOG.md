@@ -219,6 +219,14 @@ will keep holding.
 
 ### Fixed
 
+- **Search finds an Einsatz by its number and by its Auftrag's resources; the Ereignis list shows
+  more and says when it shows fewer.** On the board, the phone, the wall screens and a share link, «14» or «#14» finds
+  Einsatz 14 (the whole number – «1» does not find it), and a stop of an Auftrag is found by the
+  route's vehicles, people and devices («TLF»), not only by its name; a share link knows the
+  route's name only. The Ereignis list (and its search) stopped at the 100 most recently active
+  Ereignisse without a word: it shows the 500 most recent now, says «Liste und Suche umfassen die
+  500 zuletzt aktiven von 640 Ereignissen.» when there are more, and `GET /api/events/` reports the
+  real `total`.
 - **Text fields: what the server holds, and no silent loss on reload.** After «Inzwischen
   geändert», the board shows the other writer's text at once, so «Diese Fassung übernehmen» shows
   it even when the board could not reload (it used to show the refused text). Closing or reloading
