@@ -987,7 +987,6 @@
       "rekoBy": "Reconnaissance par {name}, {time}",
       "rekoByName": "Reconnaissance par {name}",
       "summaryFallback": "Annonce, effectif et matériel",
-      "driver": "Conducteur : {name}",
       "vehicleViaAuftrag": "Mission – vient avec"
     },
     "rapportState": {
@@ -4885,7 +4884,6 @@
       "fieldReportHint": "Le groupe annonce une nouvelle place sinistrée – arrive comme une vraie annonce."
     },
     "regie": {
-      "titleIdle": "Exercice",
       "titleRunning": "Exercice en cours · {time}",
       "titlePaused": "Exercice en pause · {time}",
       "pause": "Mettre l’exercice en pause",

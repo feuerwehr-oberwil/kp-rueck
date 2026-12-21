@@ -4063,7 +4063,6 @@
       "fieldReportHint": "Der Trupp meldet einen neuen Schadenplatz – trifft ein wie eine echte Meldung."
     },
     "regie": {
-      "titleIdle": "Übung",
       "titleRunning": "Übung läuft · {time}",
       "titlePaused": "Übung pausiert · {time}",
       "pause": "Übung pausieren",
@@ -4521,7 +4520,6 @@
       "rekoBy": "Reko von {name}, {time}",
       "rekoByName": "Reko von {name}",
       "summaryFallback": "Meldung, Mannschaft und Material",
-      "driver": "Fahrer: {name}",
       "vehicleViaAuftrag": "Auftrag – fährt mit"
     },
     "rapportState": {
