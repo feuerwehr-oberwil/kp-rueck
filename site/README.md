@@ -224,9 +224,10 @@ Die kleine Fassung und das JPEG entstehen an dem einen Shot, der im Skript `hero
 
 ### Loops
 
-A few device pictures move: the hero's board and Feld view and the Meldung chapter play a short
-muted loop over their still while they are on screen (script «Loops» in `index.template.html`;
-its `LOOPS` list names them). The still stays underneath – for crawlers, the lightbox, reduced
+A few device pictures move: three stills have a short muted loop that plays over them while
+they are on screen (script «Loops» in `index.template.html`; its `LOOPS` list names them). Every
+picture of such a still moves, so five places on the page: the board in the hero and in its
+chapter, the Feld view in the hero and in its chapter, and the Meldung chapter. The still stays underneath – for crawlers, the lightbox, reduced
 motion, Data Saver, a refused autoplay and the single-file hand-out. A pause button stops all
 of them (WCAG 2.2.2).
 
