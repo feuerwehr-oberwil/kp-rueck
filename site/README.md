@@ -23,7 +23,9 @@ site/
   apple-touch-icon.png  ← dieselbe Marke randlos in 180 px (iOS-Home-Bildschirm, Lesezeichen)
   shots/                ← Screenshots aus einer echten Instanz: shots/desktop/, shots/phone/
                           (generiert, WebP; shots/dark/<gerät>/ nachts; kleinere Kopien in <gerät>/<breite>/)
-  capture.mjs           ← nimmt shots/ neu auf
+  shots/clips/          ← Standbilder der drei Lern-Clips im Streifen «Die App in Clips»
+  loops/                ← kurze stumme MP4 über einigen Bildern: loops/<gerät>/, nachts loops/dark/<gerät>/
+  capture.mjs           ← nimmt shots/ und loops/ neu auf
   build.mjs             ← baut aus Vorlage + Texten die Seiten
   llms.txt              ← Kurzbeschreibung für Sprachmodelle (von Hand gepflegt)
   CNAME                 ← kp-rueck.ch für GitHub Pages
@@ -162,8 +164,19 @@ single-file hand-out in `dist/` carries no tab icon.
 
 ## Screenshots aktualisieren
 
+**Alles neu, in einem Befehl** – Bilder und Loops, beide Themes, ohne die README-PNGs, dann bauen:
+
+```bash
+FFMPEG=~/.local/share/x-ffmpeg/ffmpeg node site/capture.mjs --site-only && node site/build.mjs
+```
+
+Der Lauf dauert einige Minuten. Aus einer Agent-Shell, die lange Jobs anhält, über
+`systemd-run --user --unit=kp-capture --working-directory=$PWD …` starten. Einzeln:
+
 ```bash
 node site/capture.mjs                            # gegen https://demo.kp-rueck.ch
+node site/capture.mjs --stills                   # nur die Bilder, keine Loops
+node site/capture.mjs --loops                    # nur die Loops
 node site/capture.mjs --base http://localhost:3000
 node site/capture.mjs --only board,karte         # nur einzelne Bilder
 node site/capture.mjs --device phone             # nur ein Gerät
@@ -209,6 +222,40 @@ encodiert wird im Chromium, den Playwright ohnehin mitbringt (keine zweite Abhä
 
 Die kleine Fassung und das JPEG entstehen an dem einen Shot, der im Skript `hero: true` trägt.
 
+### Loops
+
+A few device pictures move: the hero's board and Feld view and the Meldung chapter play a short
+muted loop over their still while they are on screen (script «Loops» in `index.template.html`;
+its `LOOPS` list names them). The still stays underneath – for crawlers, the lightbox, reduced
+motion, Data Saver, a refused autoplay and the single-file hand-out. A pause button stops all
+of them (WCAG 2.2.2).
+
+Every site capture records them too (`--loops` alone, `--stills` without). Each loop is recorded
+from Chromium's screencast on the still's device and named after it: `loops/desktop/board.mp4`
+moves `shots/desktop/board.webp`, night twin under `loops/dark/`. The scenes (`loopScenes` in
+`capture.mjs`) drag, tap and type on the demo; every sign-in there opens its own Demo-Lage, so a
+take needs no reset and leaves only one more Lage until the next reset. The screencast shows no
+pointer, so the scene draws one: an arrow on the desk, a touch ring on the phone. The phone loop
+is the app alone, in CSS pixels scaled up to 780 wide (a little softer than the still); the page
+lays it between the still's status-bar and home-indicator gaps. The encoding needs **ffmpeg** –
+on `PATH`, or `FFMPEG=/path/to/ffmpeg`; the run checks for it before the first page. A new loop
+is a scene in `loopScenes` plus its name in `LOOPS`.
+
+### Clip-Standbilder
+
+Der Streifen «Die App in Clips» (`#lernen`) verlinkt drei Clips der Lern-Clips-Seite
+(`https://lernen.kp-front.ch/?app=rueck&clip=<id>`). Nummer und Länge stehen in der Vorlage und
+kommen aus `https://lernen.kp-front.ch/rueck/catalogue.json`, Anzahl und Minuten in `clips.p`
+ebenso. Die Standbilder sind Einzelbilder der Clips, 800 × 450:
+
+```bash
+curl -sO https://lernen.kp-front.ch/rueck/das-board-ueberblick.mp4
+ffmpeg -ss 12 -i das-board-ueberblick.mp4 -frames:v 1 -vf scale=800:-1:flags=lanczos \
+  -c:v libwebp -quality 80 site/shots/clips/das-board-ueberblick.webp
+```
+
+(`zuweisen-ziehen` bei 37 s, `reko-und-status-rekolink` bei 42 s – ein Moment ohne Abdunklung.)
+
 Zwei Dinge zur Demo: jeder Besuch legt eine eigene Übungslage an, und die Demo wird bei jedem
 Start zurückgesetzt (sie schläft, wenn niemand sie nutzt) und, ist sie wach, um 00:00. Ein
 Capture-Lauf hinterlässt also eine zusätzliche Lage, die beim nächsten Reset wieder verschwindet.
@@ -224,11 +271,13 @@ Wer die Templates umbenennt, muss die `?template=…`-Links in `index.template.h
 
 ## Design
 
-Das Aussehen («Schweizer Plakat × Tageslicht») steckt komplett in `landing.css`, und **diese
+Das Aussehen («Schweizer Plakat × Tageslicht») steckt in `landing.css`, und **diese
 Datei ist in kp-rueck und kp-front identisch** (`landing-runtime` in
 [`shared/MANIFEST.json`](../shared/MANIFEST.json)). Wer das Design ändert, ändert es zuerst in
 kp-front und folgt dann den Schritten in [`shared/README.md`](../shared/README.md) (Kopie,
-Manifest, gleichnamiger Branch) – sonst schlägt der Shared-Files-Check fehl. Nur Vorlage, Texte und
+Manifest, gleichnamiger Branch) – sonst schlägt der Shared-Files-Check fehl. Was nur eine der
+beiden Seiten hat, steht in deren Vorlage als `<style>` gleich nach dem Stylesheet: hier das
+dunkle Hero-Band, die Loops und der Clip-Streifen. Nur Vorlage, Texte und
 `config.json` unterscheiden sich: Inhalt, Bilder und die gegenseitige Verlinkung
 (`kp-rueck.ch` ⇄ `kp-front.ch`). Die Schwesterseite steht als `sister` in `config.json`;
 `build.mjs` hängt den Sprachordner an, so führt `/fr/` auf `https://kp-front.ch/fr/`. Nur die
