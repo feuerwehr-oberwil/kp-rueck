@@ -821,7 +821,8 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
           value={message}
           onChange={(e) => setMessage(e.target.value.replace(/\s*\n\s*/g, ' '))}
           onKeyDown={(e) => {
-            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            // keyCode 229: Safari confirms IME text with an Enter whose isComposing is false.
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
             e.preventDefault()
             e.currentTarget.form?.requestSubmit()
           }}
