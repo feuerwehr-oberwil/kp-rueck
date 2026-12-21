@@ -18,7 +18,7 @@ test('alarm, long address and Meldung', async ({ page, adminRequest, seededEvent
   await page.goto(link);
   const address = page.getByPlaceholder(/Adresse (suchen|eingeben)/);
   await settle(page, address);
-  await address.fill('Mühlemattstrasse 15, Oberwil');
+  await address.fill('Mühlemattstrasse 15, Hinterhaus, 4104 Oberwil BL');
   // Enter takes the free text; a blur with the geocoder list open does not.
   await address.press('Enter');
   await page.getByPlaceholder(/Brennt im Keller/).fill('Wasser läuft über die Lichtschächte in den Heizungsraum');
