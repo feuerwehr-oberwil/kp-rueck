@@ -813,7 +813,8 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
         </Label>
         {/* One line that grows: a caller's sentence cut mid-word at the field's edge read as
             broken (owner, 21.12.2026, pick 1C). Still one line of text – Enter (with or without
-            Shift) sends the form as the input did, and a pasted line break becomes a space. */}
+            Shift) sends the form as the input did, and a pasted line break becomes a space. No
+            resize grip: it grows by itself. */}
         <Textarea
           id={MESSAGE_FIELD_ID}
           rows={1}
@@ -825,7 +826,7 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
             e.currentTarget.form?.requestSubmit()
           }}
           placeholder={t('messagePlaceholder')}
-          className="mt-2 min-h-12 py-3 text-base"
+          className="mt-2 min-h-12 resize-none py-3 text-base"
           aria-required="true"
           aria-invalid={showMessageError || undefined}
           aria-describedby={showMessageError ? formMessageId(MESSAGE_FIELD_ID) : undefined}
