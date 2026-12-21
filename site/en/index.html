@@ -1005,8 +1005,8 @@
   // single-file hand-out embeds its stills as data: URIs, which match nothing here – it stays
   // still. A theme switch swaps to the other twin. Each loop carries a pause button that stops
   // or restarts all of them (WCAG 2.2.2: motion longer than 5 s needs a way to stop it); an open
-  // dialog (the lightbox) holds them too, and turning on reduced motion while the page is open
-  // stops them for good.
+  // dialog (the lightbox) or a hidden tab holds them too, and turning on reduced motion while the
+  // page is open stops them for good.
   (function () {
     var LOOPS = ['desktop/board', 'phone/feld', 'phone/meldung'];
     var still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1019,7 +1019,7 @@
       return video.dataset.base + 'loops/' + (root.dataset.theme === 'dark' ? 'dark/' : '') + video.dataset.loop + '.mp4';
     };
     var run = function (video) {
-      if (stopped || !video.inView || document.querySelector('dialog[open]')) return;
+      if (stopped || document.hidden || !video.inView || document.querySelector('dialog[open]')) return;
       if (!video.getAttribute('src')) video.src = srcOf(video);
       video.play().catch(function (err) {
         // Autoplay refused (iOS Low Power Mode): the still stays and the button offers to play –
@@ -1085,8 +1085,13 @@
       videos.forEach(function (video) { if (held) video.pause(); else run(video); });
     });
     dialogs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+    // A hidden tab holds them too; coming back plays the ones on screen again.
+    document.addEventListener('visibilitychange', function () {
+      videos.forEach(function (video) { if (document.hidden) video.pause(); else run(video); });
+    });
     still.addEventListener('change', function () {
       if (!still.matches) return;
+      stopped = true;
       io.disconnect();
       dialogs.disconnect();
       videos.forEach(function (video) { video.pause(); video.remove(); video.toggle.remove(); });

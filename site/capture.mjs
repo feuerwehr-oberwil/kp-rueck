@@ -267,23 +267,30 @@ const shots = [
   },
 ]
 
+/** Signs in as the demo editor, or with KP_RUECK_USER / KP_RUECK_PASS; true on the demo. */
 const login = async (page) => {
   const demoEditor = page.getByRole('button', { name: /Anmelden als Bearbeiter/i })
   const isDemo = await demoEditor.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)
-  if (isDemo) return demoEditor.click()
+  if (isDemo) {
+    await demoEditor.click()
+    return true
+  }
   const user = process.env.KP_RUECK_USER
   const pass = process.env.KP_RUECK_PASS
   if (!user || !pass) throw new Error('No demo login found – set KP_RUECK_USER / KP_RUECK_PASS')
   await page.fill('#username', user)
   await page.fill('#password', pass)
   await page.click('button[type=submit]')
+  return false
 }
 
-/** Opens the instance and signs in; on the demo every sign-in opens its own Demo-Lage. */
+/** Opens the instance and signs in; on the demo every sign-in opens its own Demo-Lage.
+ *  Returns true on the demo. */
 const signIn = async (page) => {
   await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 })
-  await login(page)
+  const isDemo = await login(page)
   await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 45000 })
+  return isDemo
 }
 
 /** A browser context on device `d` in the app palette `theme`, the welcome dialog already seen
@@ -607,7 +614,12 @@ const captureLoops = async (browser, scenes, theme) => {
     try {
       const page = await ctx.newPage()
       page.on('pageerror', (e) => console.warn('  ! page error:', String(e).slice(0, 120)))
-      await signIn(page)
+      // A loop scene drags people and reports status. Only a demo sign-in, with its own fresh
+      // Demo-Lage, is safe for that: on a real instance the loops are skipped, the stills stay.
+      if (!(await signIn(page))) {
+        console.log('  – skipped: loops run only on a demo sign-in')
+        continue
+      }
       await page.goto(base + scene.path, { waitUntil: 'domcontentloaded', timeout: 60000 })
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
       await scene.prep(page)
