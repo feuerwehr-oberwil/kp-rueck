@@ -812,15 +812,15 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
           {t('messageLabel')} <span className="text-muted-foreground" aria-hidden="true">*</span>
         </Label>
         {/* One line that grows: a caller's sentence cut mid-word at the field's edge read as
-            broken (owner, 21.12.2026, pick 1C). Still one line of text – Enter sends the form
-            as the input did, and a pasted line break becomes a space. */}
+            broken (owner, 21.12.2026, pick 1C). Still one line of text – Enter (with or without
+            Shift) sends the form as the input did, and a pasted line break becomes a space. */}
         <Textarea
           id={MESSAGE_FIELD_ID}
           rows={1}
           value={message}
           onChange={(e) => setMessage(e.target.value.replace(/\s*\n\s*/g, ' '))}
           onKeyDown={(e) => {
-            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
             e.preventDefault()
             e.currentTarget.form?.requestSubmit()
           }}

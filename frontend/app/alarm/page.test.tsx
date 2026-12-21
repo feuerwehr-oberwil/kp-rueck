@@ -119,6 +119,16 @@ describe('AlarmPage', () => {
     expect(screen.getByRole('button', { name: /Weiteren Alarm erfassen/ })).toBeInTheDocument()
   })
 
+  it('the Meldung grows but stays one line: Shift+Enter goes to the review step, not a new line', async () => {
+    const user = userEvent.setup()
+    await renderForm()
+
+    await user.type(screen.getByLabelText('Ort'), 'Hauptstrasse 12')
+    await user.type(screen.getByLabelText(/Meldung/), 'Baum{Shift>}{Enter}{/Shift}')
+    expect(screen.getByText('Stimmt das so?')).toBeInTheDocument()
+    expect(screen.getByText('Baum')).toBeInTheDocument()
+  })
+
   // Phone sweep 24.11.2026: the back gesture on «Stimmt das so?» returned nowhere useful – it
   // left /alarm and the typed alarm with it.
   it('the back gesture on the review step returns to the form with everything typed', async () => {
