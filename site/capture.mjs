@@ -284,6 +284,18 @@ const login = async (page) => {
   return false
 }
 
+/** True when `base` offers the demo sign-in: only there do the loops run (see captureLoops). */
+const isDemoInstance = async (browser) => {
+  const page = await browser.newPage()
+  try {
+    await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 })
+    return await page.getByRole('button', { name: /Anmelden als Bearbeiter/i })
+      .waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)
+  } finally {
+    await page.close()
+  }
+}
+
 /** Opens the instance and signs in; on the demo every sign-in opens its own Demo-Lage.
  *  Returns true on the demo. */
 const signIn = async (page) => {
@@ -614,12 +626,8 @@ const captureLoops = async (browser, scenes, theme) => {
     try {
       const page = await ctx.newPage()
       page.on('pageerror', (e) => console.warn('  ! page error:', String(e).slice(0, 120)))
-      // A loop scene drags people and reports status. Only a demo sign-in, with its own fresh
-      // Demo-Lage, is safe for that: on a real instance the loops are skipped, the stills stay.
-      if (!(await signIn(page))) {
-        console.log('  – skipped: loops run only on a demo sign-in')
-        continue
-      }
+      // run() checked for the demo already; this guards the real data if the sign-in changed.
+      if (!(await signIn(page))) throw new Error('Loop scene reached a non-demo sign-in – stopped')
       await page.goto(base + scene.path, { waitUntil: 'domcontentloaded', timeout: 60000 })
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
       await scene.prep(page)
@@ -650,19 +658,26 @@ const run = async () => {
   }
   const devices = arg('device') ? [arg('device')] : Object.keys(DEVICES)
   const stills = !loopsOnly
-  const loops = !stillsOnly && !docsOnly ? loopPlan(devices) : []
+  let loops = !stillsOnly && !docsOnly ? loopPlan(devices) : []
   if (loopsOnly && !loops.length) throw new Error(`These flags select no loop (loops: ${loopScenes.map((s) => `${s.device}/${s.name}`).join(', ')})`)
   if (stills && !devices.some((d) => planFor(d).length)) throw new Error('These flags select no shot – nothing to capture')
-  // Before the first page: a missing ffmpeg found after the stills would cost the whole run.
-  if (loops.length) {
-    try { execFileSync(FFMPEG, ['-version'], { stdio: 'ignore' }) } catch {
-      throw new Error(`The loops need ffmpeg: put it on PATH or set FFMPEG=/path/to/ffmpeg (or skip them with --stills)`)
-    }
-  }
   const browser = await chromium.launch()
   let taken = 0
   let recorded = 0
   try {
+    // A real instance (signed in with KP_RUECK_USER) gets the stills only: a loop scene drags
+    // people and reports status, which only a demo sign-in's own Demo-Lage may take.
+    if (loops.length && !(await isDemoInstance(browser))) {
+      if (loopsOnly) throw new Error(`--loops needs the demo sign-in, and ${base} offers none`)
+      console.log(`Loops skipped: ${base} is not a demo`)
+      loops = []
+    }
+    // Before the first page: a missing ffmpeg found after the stills would cost the whole run.
+    if (loops.length) {
+      try { execFileSync(FFMPEG, ['-version'], { stdio: 'ignore' }) } catch {
+        throw new Error(`The loops need ffmpeg: put it on PATH or set FFMPEG=/path/to/ffmpeg (or skip them with --stills)`)
+      }
+    }
     for (const theme of themes) {
       if (stills) for (const device of devices) taken += await capture(browser, device, theme)
       recorded += await captureLoops(browser, loops, theme)
