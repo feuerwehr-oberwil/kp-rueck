@@ -85,6 +85,8 @@ export function useMapShortcuts({
       // typeahead and toggled the marker labels behind it.
       if (isTypingTarget(e.target)) return
       if (isOverlayOpen()) return
+      // Ctrl, Cmd and Alt combos are the browser's (Ctrl+F, Cmd+R, Cmd+1).
+      if (e.metaKey || e.ctrlKey || e.altKey) return
 
       // g-prefix navigation. Must sit BEFORE the single-letter shortcuts below:
       // `s` alone focuses the search, `G S` opens the settings, and only the hook
@@ -99,13 +101,12 @@ export function useMapShortcuts({
       }
 
       // '/' or 'S' key to focus search (S for Suche - Swiss-German keyboard friendly)
-      if (e.key === '/' || ((e.key === 's' || e.key === 'S') && !e.metaKey && !e.ctrlKey)) {
+      if (e.key === '/' || e.key === 's' || e.key === 'S') {
         e.preventDefault()
         document.getElementById('map-search-input')?.focus()
       }
       // 'z' key to reset zoom
-      else if ((e.key === 'z' || e.key === 'Z') && !e.metaKey && !e.ctrlKey) {
-        // Only prevent default if no modifier keys (allows cmd+z/ctrl+z for undo)
+      else if (e.key === 'z' || e.key === 'Z') {
         e.preventDefault()
         resetZoom()
       }
@@ -125,24 +126,22 @@ export function useMapShortcuts({
         }
       }
       // 'r' or 'F5' key to refresh data
-      else if ((e.key === 'r' || e.key === 'R' || e.key === 'F5') && !e.metaKey && !e.ctrlKey) {
-        // Only prevent default if no modifier keys are pressed
-        // This allows cmd+r / ctrl+r to work normally for browser refresh
+      else if (e.key === 'r' || e.key === 'R' || e.key === 'F5') {
         e.preventDefault()
         void refreshIncidents()
       }
       // 'l' key to toggle marker labels
-      else if ((e.key === 'l' || e.key === 'L') && !e.metaKey && !e.ctrlKey) {
+      else if (e.key === 'l' || e.key === 'L') {
         e.preventDefault()
         changeView({ type: 'toggle', option: 'showLabels' })
       }
       // 'i' key to toggle assignment lines (only with GPS — see gpsAvailable)
-      else if ((e.key === 'i' || e.key === 'I') && !e.metaKey && !e.ctrlKey && gpsAvailable) {
+      else if ((e.key === 'i' || e.key === 'I') && gpsAvailable) {
         e.preventDefault()
         changeView({ type: 'toggle', option: 'showAssignmentLines' })
       }
       // '1'-'5' keys to zoom in on the corresponding vehicle
-      else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      else if (e.key >= '1' && e.key <= '5' && !e.shiftKey) {
         const vehicle = vehicleTypes.find((v) => v.key === e.key)
         if (vehicle) {
           e.preventDefault()
@@ -152,7 +151,7 @@ export function useMapShortcuts({
       // 'p'/'k'/'f'/'t'/'a' pick the "Färben nach" dimension — exactly a menu
       // click, so the Reko-Editor and route-overlay colour overrides behave the
       // same as if the Ansicht menu item had been chosen.
-      else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+      else {
         const colorDim = COLOR_BY_SHORTCUTS.find(([key]) => key === e.key.toLowerCase())?.[1]
         if (colorDim) {
           e.preventDefault()

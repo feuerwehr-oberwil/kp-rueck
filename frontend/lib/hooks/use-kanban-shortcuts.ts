@@ -176,6 +176,19 @@ const SHIFT_PRIORITY_KEYS: Record<string, Operation["priority"]> = {
   "#": "high",
 }
 
+/** The three panel keys sit behind AltGr (Windows: Ctrl+Alt) or Option on a Swiss keyboard. */
+const PANEL_CHARACTERS = new Set(["[", "]", "\\"])
+
+/**
+ * True for a key held with Ctrl, Cmd or Alt: that is the browser's or the system's (Ctrl+0 resets
+ * the zoom, Ctrl+Backspace deletes a word), never a board key. Shift alone stays ours – Shift+1–3
+ * set the priority.
+ */
+function isBrowserCombo(e: KeyboardEvent): boolean {
+  if (e.altKey && !e.metaKey && PANEL_CHARACTERS.has(e.key)) return false
+  return e.ctrlKey || e.metaKey || e.altKey
+}
+
 /**
  * Wires every keyboard shortcut on the main kanban page. Each shortcut
  * dispatches into a named callback in `actions` rather than mutating
@@ -224,6 +237,7 @@ export function useKanbanShortcuts(
       // `modalOpen` — it is unmanaged Radix state — and it owns the keyboard
       // while it is up.
       if (isMenuOpen()) return
+      if (isBrowserCombo(e)) return
 
       // g-prefix navigation owns its own state machine.
       if (gPrefix.handleKey(e)) return
@@ -244,11 +258,9 @@ export function useKanbanShortcuts(
       //
       // A BARE arrow only. `defaultPrevented` leaves an arrow that a widget
       // below already used (the side panel's tabs are nonmodal, so they are not
-      // covered by `modalOpen`) with that widget. The modifier keys are not ours
-      // either — Alt+← and Alt+→ are the browser's history, and swallowing those
-      // would be a worse bug than the one this branch fixes.
+      // covered by `modalOpen`) with that widget.
       const direction: BoardDirection | null = directionFromKey(e.key)
-      if (direction && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      if (direction && !e.defaultPrevented && !e.shiftKey) {
         e.preventDefault()
         actions.onMoveSelection(direction)
         return
@@ -298,46 +310,47 @@ export function useKanbanShortcuts(
       // Search
       if (
         e.key === "/" ||
-        ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey)
+        e.key === "s" ||
+        e.key === "S"
       ) {
         e.preventDefault()
         actions.onFocusSearch()
         return
       }
-      if ((e.key === "p" || e.key === "P") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "p" || e.key === "P") {
         e.preventDefault()
         actions.onFocusPersonnel()
         return
       }
-      if ((e.key === "m" || e.key === "M") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "m" || e.key === "M") {
         e.preventDefault()
         actions.onFocusMaterial()
         return
       }
 
       // Sheets / modals
-      if ((e.key === "f" || e.key === "F") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "f" || e.key === "F") {
         e.preventDefault()
         actions.onToggleVehicleFooter()
         return
       }
-      if ((e.key === "n" || e.key === "N") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "n" || e.key === "N") {
         e.preventDefault()
         actions.onOpenNewEmergency()
         return
       }
-      if ((e.key === "a" || e.key === "A") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "a" || e.key === "A") {
         e.preventDefault()
         actions.onToggleAuftraege()
         return
       }
-      if ((e.key === "d" || e.key === "D") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "d" || e.key === "D") {
         e.preventDefault()
         actions.onTogglePrint()
         return
       }
       // «Teilen» — the Links & QR sheet, everything the board hands out.
-      if ((e.key === "t" || e.key === "T") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "t" || e.key === "T") {
         e.preventDefault()
         actions.onToggleLinks()
         return
@@ -346,13 +359,13 @@ export function useKanbanShortcuts(
       // is refresh; letter-matched like its siblings (a letter key prints the
       // same character on QWERTZ and QWERTY, so e.key is safe here — only the
       // Shift+digit bindings above need e.code).
-      if ((e.key === "o" || e.key === "O") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "o" || e.key === "O") {
         e.preventDefault()
         actions.onToggleRapporte()
         return
       }
       // «Zahlen» — the Kennzahlen sheet. `k` is the map, `a` Aufträge.
-      if ((e.key === "z" || e.key === "Z") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "z" || e.key === "Z") {
         e.preventDefault()
         actions.onToggleFigures()
         return
@@ -361,7 +374,7 @@ export function useKanbanShortcuts(
       // `E` — «Eintrag schreiben»: the Verlauf opens with the caret in
       // its line. The same key as in KP Front, so the habit carries over. It
       // used to open the card detail, which Enter and Space do now.
-      if ((e.key === "e" || e.key === "E") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.key === "e" || e.key === "E") {
         if (actions.onWriteJournal) {
           e.preventDefault()
           actions.onWriteJournal()
@@ -369,7 +382,7 @@ export function useKanbanShortcuts(
         return
       }
       // «Journal» — the Verlauf. `j` was free; letter-matched like `o`.
-      if ((e.key === "j" || e.key === "J") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "j" || e.key === "J") {
         e.preventDefault()
         actions.onToggleJournal()
         return
@@ -402,12 +415,12 @@ export function useKanbanShortcuts(
       // map mode, so it required an open panel. It navigates to /map now, which
       // is nothing to do with the panel — with the panel folded the key did
       // nothing at all, silently, while the palette advertised it. Ungated.
-      if ((e.key === "k" || e.key === "K") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "k" || e.key === "K") {
         e.preventDefault()
         actions.onSidePanelMap()
         return
       }
-      if ((e.key === "b" || e.key === "B") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "b" || e.key === "B") {
         e.preventDefault()
         actions.onToggleNotifications()
         return
@@ -418,7 +431,7 @@ export function useKanbanShortcuts(
       // link on the board, because on a dense board the pointer rests over a
       // card nearly all the time. They only open the hovered card when nothing
       // that they already mean something to has focus.
-      if ((e.key === "Enter" || e.key === " ") && !e.metaKey && !e.ctrlKey && !isActivationTarget(e.target)) {
+      if ((e.key === "Enter" || e.key === " ") && !isActivationTarget(e.target)) {
         // Hover first — the pointer is the more specific intent when it is on a
         // card — then the selection, which is where a keyboard-only operator
         // is. (Enter on the focused card is handled by the card itself, which
@@ -435,7 +448,7 @@ export function useKanbanShortcuts(
       }
 
       // Refresh
-      if ((e.key === "r" || e.key === "R" || e.key === "F5") && !e.metaKey && !e.ctrlKey) {
+      if (e.key === "r" || e.key === "R" || e.key === "F5") {
         e.preventDefault()
         const toastId = toast.loading(translateOutsideReact("kanban.shortcuts.refreshing"))
         actions
