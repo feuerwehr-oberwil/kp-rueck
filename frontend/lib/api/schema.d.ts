@@ -767,6 +767,9 @@ export interface paths {
          *        auto-attach enabled — otherwise it stays in the pool for manual attachment
          *     4. Broadcasts WebSocket notification to frontend
          *     5. Returns 200 OK to Divera
+         *
+         *     A repeat of a known alarm is ignored, except for coordinates its first version did not have
+         *     (``fill_late_pin``).
          */
         post: operations["receive_divera_webhook_api_divera_webhook_post"];
         delete?: never;

@@ -1602,7 +1602,7 @@
           "divera"
         ],
         "summary": "Receive Divera Webhook",
-        "description": "Receive Divera 24/7 webhook and store emergency.\n\nThis endpoint receives webhooks from Divera and:\n1. Validates webhook secret (query param or X-Webhook-Secret header)\n2. Stores the emergency in divera_emergencies table\n3. Auto-attaches it (as a new incident) to the newest active event that has\n   auto-attach enabled — otherwise it stays in the pool for manual attachment\n4. Broadcasts WebSocket notification to frontend\n5. Returns 200 OK to Divera",
+        "description": "Receive Divera 24/7 webhook and store emergency.\n\nThis endpoint receives webhooks from Divera and:\n1. Validates webhook secret (query param or X-Webhook-Secret header)\n2. Stores the emergency in divera_emergencies table\n3. Auto-attaches it (as a new incident) to the newest active event that has\n   auto-attach enabled — otherwise it stays in the pool for manual attachment\n4. Broadcasts WebSocket notification to frontend\n5. Returns 200 OK to Divera\n\nA repeat of a known alarm is ignored, except for coordinates its first version did not have\n(``fill_late_pin``).",
         "operationId": "receive_divera_webhook_api_divera_webhook_post",
         "requestBody": {
           "content": {
