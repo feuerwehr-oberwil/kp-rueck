@@ -802,7 +802,8 @@ class Incident(Base):
     )
 
     # «An KP Front übergeben» (services/kp_front_handoff.py): when KP Front confirmed that it
-    # has this Einsatz. Set once, on its first answer; the card shows «an KP Front hh:mm».
+    # has this Einsatz. Set once, on its first answer, or carried over from a card merged into this
+    # one (services/duplicates.py); the card shows «an KP Front hh:mm».
     kp_front_handoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # The preview fingerprint of the version KP Front opened; null when it kept an earlier one.
     kp_front_handoff_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)

@@ -305,7 +305,9 @@ copiées, jamais déplacées ; les temps de réaction comptent dès le premier m
 Les alarmes du système d’alarme – Divera ou un autre système via l’interface webhook
 ouverte (`docs/ALARM-INTEGRATIONS.md`) – arrivent d’abord dans les **Alarmes entrantes**.
 Si le rattachement automatique est activé pour un événement, elles figurent en plus directement
-comme carte dans « Reçu ».
+comme carte dans « Reçu ». Une alarme déclenchée il y a plus de 24 heures n’est pas rattachée
+automatiquement (Divera laisse souvent des alarmes ouvertes pendant des jours) : elle reste dans
+les Alarmes entrantes et peut y être rattachée à la main.
 
 - **Ouvrir :** le symbole de boîte de réception en haut, à côté de la cloche. Le chiffre qu’il
   porte compte les **nouvelles** alarmes des dernières 24 heures. Un deuxième clic dessus,
