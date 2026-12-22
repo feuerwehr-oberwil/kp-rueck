@@ -98,6 +98,7 @@ below; a deliberate exception goes into the rule's allow-list with its reason.
 | focus | `--ring` (= `--sel-line`) | red/amber only via the field-state helpers |
 | «this one» – landed, highlighted | `this-one-ring` (globals.css) | two beats of ink, then gone |
 | Hoch / Mittel / Niedrig | `--prio-high` / `--prio-medium` / `--prio-low` (`border-l-prio-*`, `text-prio-*`, `bg-prio-*`); hex mirror `PRIORITY_COLORS` | one value per priority, test-pinned |
+| an empty checkbox, a switch that is off | `--control-edge` | ≥ 3:1 on every surface; text fields keep `--input` |
 | danger / error | `destructive`, text `text-destructive` | |
 | «schau hin» | `warning` fill / edge, `text-warning` (= `warning-foreground`); words on the solid fill `text-on-warning` | dark ink day and night, never amber on amber |
 | frei / verfügbar | `--free`, read only through `RESOURCE_STATE_*` / `RESOURCE_FREE_TEXT_CLASS` | |
