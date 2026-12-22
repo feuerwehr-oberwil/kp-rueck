@@ -133,6 +133,10 @@ will keep holding.
 
 ### Changed
 
+- **An alarm older than 24 hours is no longer auto-attached.** Divera keeps alarms open for
+  days, and the poll put last week's alarm on tonight's Ereignis. Measured from the sender's own
+  alarm time (`started_at`, Divera's `ts_create`); the alarm stays in the Alarmeingang for a
+  manual attach. An alarm without a time attaches as before.
 - **The crew and material picker says what it commits.** Its footer reads «Abbrechen» and «3 Änderungen
   übernehmen» (the ticks added and taken off); with no change, only «Schliessen». After a vehicle lands
   on an Einsatz or an Auftrag, a driver list that does not arrive says so, on the phone too – «Fahrer
