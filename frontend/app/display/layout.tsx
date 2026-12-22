@@ -39,8 +39,8 @@ const displayPages = [
 
 /**
  * The control bar's own scale, in px from `sm` up. The wall boards fit `<html>`'s font size to their
- * cards (use-wall-fit), and that is known only in the browser: a rem bar was painted at 16px first and
- * then moved 30–35px sideways when the board had found its size – and at every new size after that.
+ * cards (use-wall-fit), and only the browser knows that size: a bar in rem would move sideways when the
+ * board has found it, and again at every new size.
  * `--spacing` and `--text-*` are what Tailwind's sizes are made of, so everything in the bar follows.
  */
 const BAR_IN_PX = "sm:[--spacing:4px] sm:[--text-xs:12px] sm:[--text-sm:14px] sm:[--text-base:16px] sm:[--radius:12px]"
@@ -253,7 +253,7 @@ function DisplayChrome({
           Token/viewer mode omits the back link so there's no path to the editor.
           From `sm` up the two things read across the room – which Ereignis, what
           time – are pinned in px (Ereignis 18/600, clock 20/600 mono), and so is the rest
-          of the bar (`BAR_IN_PX`): a rem bar made the name 12px on a full board (hill climb r19).
+          of the bar (`BAR_IN_PX`): in rem the name shrinks to 12px on a full board.
           On a phone (below `md`, the app's phone breakpoint) the page tabs move to a
           bar of their own at the bottom, with their words (`PhoneDisplayTabs`); below
           `sm` the name keeps one line (phone sweep 24.11.2026, field.8 – it wrapped to

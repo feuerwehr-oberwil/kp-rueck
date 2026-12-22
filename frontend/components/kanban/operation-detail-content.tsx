@@ -379,8 +379,8 @@ export function OperationDetailContent({
   // `overflow-x-hidden`: a long unbroken value (URL in the Meldung, a wide
   // chip row) must wrap or clip — the panel itself never scrolls sideways.
   // `-mr-1 pr-1`: the rows' hover ground stands out by 4px (`-mx-1`, route-resource-sections.tsx).
-  // Without that room the box was 4px wider inside than outside, and bringing a row into view
-  // slid the whole tab to the left.
+  // Without that room the box is 4px wider inside than outside, and bringing a row into view
+  // slides the whole tab to the left.
   const tabPanelClass = "-mr-1 min-h-0 flex-1 overflow-y-scroll overflow-x-hidden pr-1"
   /**
    * The last child of every scrolling tab: the shared `ScrollEndFade` (r18). The
