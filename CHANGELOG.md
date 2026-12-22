@@ -133,6 +133,12 @@ will keep holding.
 
 ### Changed
 
+- **«Jetzt verschieben» of a vehicle takes its Fahrer along.** Moved from one Einsatz, the
+  vehicle's Fahrer leaves the old crew with it, in the same transaction; the rest of the crew
+  stays. The two-step path (an Auftrag, several holders, a closed source) still moves the
+  vehicle alone. A Fahrer who led the old
+  card hands the lead on there, as any moved person does. Before, the Fahrer stayed on the old
+  crew while driving the vehicle on the new card – booked twice.
 - **An alarm older than 24 hours is no longer auto-attached.** Divera keeps alarms open for
   days, and the poll put last week's alarm on tonight's Ereignis. Measured from the sender's own
   alarm time (`started_at`, Divera's `ts_create`); the alarm stays in the Alarmeingang for a
