@@ -43,8 +43,10 @@ import { cn } from '@/lib/utils'
 type Section = 'rapport' | 'material' | 'pickup'
 
 const BOX = 'mt-3 space-y-1 rounded-lg border border-border/60 bg-muted/20 p-2'
-/** One count. As tall as the print button, so a line keeps its height when that one is allowed. */
-const LINE = 'flex min-h-8 w-full items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-muted/60'
+/** As tall as the print button, so a line keeps its height when that one is allowed; 44px to a finger. */
+const LINE_HEIGHT = 'min-h-8 pointer-coarse:min-h-11'
+/** One count. */
+const LINE = `flex ${LINE_HEIGHT} w-full items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-muted/60`
 
 /** How many lines the Ereignis this device last showed had: the room to keep while they are read. */
 interface LastLines {
@@ -134,7 +136,7 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
     return (
       <div aria-hidden={!failed} className={cn(BOX, failed ? 'relative' : 'invisible')} data-testid="restliste-room">
         {Array.from({ length: lastLines }, (_, i) => (
-          <div key={i} className="min-h-8 pointer-coarse:min-h-11" />
+          <div key={i} className={LINE_HEIGHT} />
         ))}
         {/* There was open work here: its room stays, and says that nobody knows it now. */}
         {failed && (
