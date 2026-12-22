@@ -94,6 +94,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   update of the page until the file is in: on the board, the click that picked a card took effect
   late and the next key was lost (22.12.2026). Import such a stylesheet in `app/layout.tsx` too;
   `scripts/check-late-css.mjs` checks it after the build.
+- **What a page loads first has a budget**: `scripts/check-first-screen.mjs` runs after the build
+  and compares each page's gzipped scripts and stylesheets with
+  `scripts/first-screen-baseline.json` (+5 %). Red means an import came in: make it late. If the
+  growth is wanted, run it with `--update`, in a commit of its own with the reason.
 
 ## Phone layout
 - **The phone frame (owner picks 1A + 2A, 24.11.2026)**: the pages about the open Ereignis
