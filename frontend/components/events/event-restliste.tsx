@@ -142,7 +142,7 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
         {failed && (
           <div className="absolute inset-0 flex items-center justify-between gap-2 px-3 text-xs text-muted-foreground">
             <span role="status">{t('loadFailed')}</span>
-            <Button variant="ghost" size="xs" disabled={restliste.isFetching} onClick={() => void restliste.refetch()}>
+            <Button variant="ghost" size="xs" className={LINE_HEIGHT} disabled={restliste.isFetching} onClick={() => void restliste.refetch()}>
               {t('retry')}
             </Button>
           </div>

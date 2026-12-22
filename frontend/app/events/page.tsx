@@ -684,7 +684,7 @@ export default function EventsPage() {
               ) : error && events.length === 0 ? (
                 <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-4 py-8 text-sm">
                   {t('page.loadFailed')}
-                  <Button variant="outline" size="sm" onClick={() => void refreshEvents()}>{t('page.retry')}</Button>
+                  <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void refreshEvents()}>{t('page.retry')}</Button>
                 </div>
               ) : (
                 <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
