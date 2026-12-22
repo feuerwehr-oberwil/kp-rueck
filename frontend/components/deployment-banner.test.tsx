@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen, waitFor } from '@testing-library/react'
+import { useIsFetching } from '@tanstack/react-query'
+import { screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
 const mocks = vi.hoisted(() => ({
@@ -59,9 +60,12 @@ describe('DeploymentBanner', () => {
     let answer!: (value: unknown) => void
     mocks.getDeployment.mockReturnValue(new Promise((resolve) => { answer = resolve }))
 
-    const { container } = renderWithIntl(<DeploymentBanner />)
-    // the query hands its result on in a later task: wait past it, or this passes before the answer
-    await act(async () => { answer(null); await new Promise((r) => setTimeout(r, 50)) })
+    // the band shows no difference when the answer lands, so a second reader says that it has
+    const Asking = () => <i>{useIsFetching() ? 'asking' : 'answered'}</i>
+    const { container } = renderWithIntl(<><DeploymentBanner /><Asking /></>)
+    await screen.findByText('asking')
+    answer(null)
+    await screen.findByText('answered')
 
     expect(container.querySelector('[data-deployment-band]')).toHaveClass('invisible')
   })
