@@ -246,6 +246,13 @@
     "choiceDialog": {
       "cancel": "Abbrechen",
       "cancelHint": "Esc oder Enter: nichts ändern"
+    },
+    "link": {
+      "invalidTitle": "Link ungültig oder abgelaufen",
+      "invalidHint": "Beim KP einen neuen Link verlangen.",
+      "unreachableTitle": "Keine Verbindung",
+      "unreachableHint": "Der Link konnte nicht geprüft werden. Netz prüfen, dann erneut versuchen.",
+      "retry": "Erneut versuchen"
     }
   },
   "nav": {
@@ -1265,7 +1272,9 @@
       "regeneratedNote": "Der bisherige Link gilt nicht mehr.",
       "regenerateFailed": "Link nicht neu erzeugt",
       "regenerateHalf": "Neuer Link nicht erzeugt",
-      "regenerateHalfNote": "Der bisherige Link gilt nicht mehr. Links & QR schliessen und wieder öffnen, dann steht der neue bereit."
+      "regenerateHalfNote": "Der bisherige Link gilt nicht mehr. In der Zeile «Erneut laden» drücken, dann steht der neue bereit.",
+      "notLoaded": "Link nicht geladen",
+      "reload": "Erneut laden"
     },
     "completion": {
       "title": "Einsatz abschliessen?",
@@ -2855,7 +2864,7 @@
       "preparingLogin": "Anmeldung wird vorbereitet …",
       "checkingServer": "Serververbindung wird geprüft …",
       "serverUnreachableTitle": "Server nicht erreichbar",
-      "serverUnreachableDescription": "Der Backend-Server ist momentan nicht verfügbar. Bitte stelle sicher, dass der Server läuft.",
+      "serverUnreachableDescription": "KP Rück ist gerade nicht erreichbar. Netz prüfen – die Seite versucht es von selbst weiter.",
       "retry": "Erneut versuchen"
     }
   },
@@ -3071,6 +3080,10 @@
       "oldestHigh": "Ältester offener «Hoch»-Einsatz: <b>{place}</b> – wartet seit <b>{age}</b>",
       "noOpenHigh": "Kein «Hoch»-Einsatz offen",
       "personnel": "Personal: <b>{present}</b> anwesend, <b>{free}</b> frei"
+    },
+    "notLoaded": {
+      "title": "Ereignisse nicht geladen",
+      "body": "Der Server hat nicht geantwortet oder einen Fehler gemeldet. Es kann trotzdem ein Ereignis offen sein. Wird automatisch erneut versucht."
     }
   },
   "reko": {
@@ -3125,8 +3138,6 @@
     },
     "form": {
       "arrivalError": "Ankunft melden fehlgeschlagen",
-      "invalidLink": "Dieser Reko-Link ist nicht mehr gültig. Bitte fordere einen neuen Link an.",
-      "invalidTitle": "Link ungültig oder abgelaufen",
       "unknownIncident": "Unbekannt",
       "draftVersions": "Mehrere Entwürfe für diesen Bericht sind auf dem Gerät gespeichert. Wähle eine Fassung zum Weiterbearbeiten. Die anderen bleiben auf diesem Gerät.",
       "draftAt": "Entwurf von {time}",
@@ -3806,12 +3817,14 @@
   },
   "errors": {
     "api": {
-      "title": "API Fehler",
+      "title": "Das hat nicht geklappt",
       "noErrorDetails": "Keine Fehlerdetails verfügbar",
       "connectionTitle": "Server nicht erreichbar – angezeigt wird der letzte Stand",
       "unknown": "Unbekannter Fehler",
       "photoUploadFailed": "Foto-Upload fehlgeschlagen",
-      "uploadTimeout": "Upload dauerte zu lange – nichts hochgeladen"
+      "uploadTimeout": "Upload dauerte zu lange – nichts hochgeladen",
+      "serverFault": "Der Server hat gerade eine Störung. In einem Moment erneut versuchen.",
+      "tooManyRequests": "Zu viele Anfragen. Kurz warten, dann erneut versuchen."
     },
     "appError": {
       "title": "Ein Fehler ist aufgetreten",
@@ -4425,7 +4438,6 @@
       "training": "Übung",
       "rekoCompleted": "Reko-Bericht ausgefüllt",
       "rekoOnSite": "Reko vor Ort",
-      "invalidLink": "Ungültiger oder abgelaufener Link. Bitte einen neuen Link anfordern.",
       "readOnly": "Nur Ansicht",
       "showCompleted": "Abgeschlossen anzeigen"
     },
@@ -4446,8 +4458,6 @@
   },
   "intake": {
     "alarm": {
-      "invalidTitle": "Link ungültig oder abgelaufen",
-      "invalidDescription": "Dieser Alarm-Link ist nicht mehr gültig. Bitte fordere einen neuen Link an.",
       "another": "Weiteren Alarm erfassen",
       "submitError": "Der Alarm ist nicht bestätigt – die Angaben bleiben im Formular.",
       "submitErrorHint": "Bitte per Funk oder Telefon an den KP melden.",
@@ -4489,16 +4499,13 @@
       "hintsCorrectionHelp": "Ergänzungen werden hinzugefügt – was bereits beim KP steht, bleibt stehen."
     },
     "checkin": {
-      "retrying": "Verbindung unterbrochen",
       "willRetry": "Die Anwesenheitsliste wird automatisch erneut geladen.",
       "lastKnown": "Letzter Stand. Die Anwesenheitsliste wird automatisch erneut geladen.",
-      "invalidCode": "Ungültiger oder abgelaufener Code. Bitte QR-Code erneut scannen.",
       "missingCode": "Zugriffscode fehlt. Bitte QR-Code scannen.",
       "checkoutBlocked": "Auschecken nicht möglich",
       "checkoutBlockedDescription": "Diese Person ist einem Einsatz zugewiesen und kann nicht ausgecheckt werden.",
       "statusError": "Status ändern fehlgeschlagen",
       "statusErrorDescription": "Bitte versuche es erneut.",
-      "accessRequired": "Zugriff erforderlich",
       "title": "Personal-Check-in",
       "eventLabel": "Ereignis:",
       "statsTotal": "Gesamt: {count}",
@@ -4520,9 +4527,7 @@
   },
   "feld": {
     "title": "Feld",
-    "accessRequired": "Zugriff erforderlich",
     "missingCode": "Zugriffscode fehlt. Bitte QR-Code scannen.",
-    "invalidCode": "Ungültiger oder abgelaufener Code. Bitte QR-Code erneut scannen.",
     "sync": {
       "stale": "Keine Verbindung – Stand {time}",
       "failedTitle": "Keine Verbindung",

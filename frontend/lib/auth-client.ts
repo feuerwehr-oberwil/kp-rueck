@@ -6,6 +6,7 @@
 import { getApiUrl } from './env';
 import type { ApiUser } from './api/types';
 import type { Out } from './api/wire';
+import { isRefusedStatus } from './api/types/common';
 import { detailOf } from './api/error-codes';
 import { isRecord } from './utils/safe-storage';
 import { translateOutsideReact } from './i18n-messages';
@@ -174,46 +175,19 @@ export async function localLogin(): Promise<User | null> {
 }
 
 /**
- * Get current authenticated user
- * Returns null if not authenticated or on network error
- *
- * Error handling:
- * - 401 Unauthorized: Not logged in → returns null
- * - Network error: Backend unavailable → returns null (logs error)
- * - Timeout: Request took too long → returns null (logs error)
+ * Who is signed in, or `null` when the server says nobody (a 4xx). Throws when it did not say:
+ * a fault, a timeout, no connection. «Signed out» would show a login form that cannot work
+ * either; AuthProvider keeps the two apart and asks again.
  */
 export async function getCurrentUser(): Promise<User | null> {
-  try {
-    const response = await fetchWithTimeout(`${getApiUrl()}/api/auth/me`, {
-      credentials: 'include',
-    }, 10000);
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        // Not authenticated - this is expected, don't log
-        return null;
-      }
-      // Server error - log for debugging
-      console.error(`[Auth] getCurrentUser failed with status ${response.status}`);
-      return null;
-    }
-
-    return await readUser(response);
-  } catch (error) {
-    // Silently handle expected network errors during development
-    // (backend not running, network unavailable, etc.)
-    if (error instanceof AuthError) {
-      // NETWORK_ERROR is deliberately silent: "backend not reachable" is the
-      // ordinary dev case and ProtectedRoute already shows it on screen.
-      if (error.type === AuthErrorType.TIMEOUT) {
-        console.warn('[Auth] Request timeout - backend may be slow');
-      }
-    } else {
-      // Only log unexpected errors
-      console.error('[Auth] Unexpected error:', error);
-    }
-    return null;
+  const response = await fetchWithTimeout(`${getApiUrl()}/api/auth/me`, {
+    credentials: 'include',
+  }, 10000);
+  if (isRefusedStatus(response.status)) return null;
+  if (!response.ok) {
+    throw new AuthError(`Sitzung nicht geprüft (${response.status})`, AuthErrorType.SERVER_ERROR, response.status);
   }
+  return await readUser(response);
 }
 
 /**

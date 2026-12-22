@@ -1,11 +1,15 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ getEvent: vi.fn(), getEvents: vi.fn(), auth: { isAuthenticated: true, loading: false } }))
-vi.mock('@/lib/api-client', () => ({ apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents } }))
+vi.mock('@/lib/api-client', async () => ({
+  ...(await import('@/lib/api/types/common')),
+  apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents },
+}))
 vi.mock('./auth-context', () => ({ useAuth: () => mocks.auth }))
 
+import { ApiError } from '@/lib/api/types/common'
 import { EventProvider, useEvent } from './event-context'
 
 const ID = '7920dc15-1f39-45f0-924a-ac144dafa878'
@@ -65,11 +69,40 @@ describe('EventProvider restoring the last Ereignis on launch', () => {
 
   it('reports «loaded, no Ereignis» once when the stored one no longer exists', async () => {
     storage.set('kp-rueck-selected-event', ID)
-    mocks.getEvent.mockRejectedValue(new Error('404'))
+    mocks.getEvent.mockRejectedValue(new ApiError('Ereignis nicht gefunden', 404))
     const { result } = renderHook(() => useEvent(), { wrapper })
     await waitFor(() => expect(result.current.isEventLoaded).toBe(true))
     expect(result.current.selectedEvent).toBeNull()
     expect(storage.has('kp-rueck-selected-event')).toBe(false)
+  })
+
+  describe('while the server has a fault', () => {
+    beforeEach(() => void vi.useFakeTimers())
+    afterEach(() => void vi.useRealTimers())
+
+    // A forgotten Ereignis is opened a second time in a storm (sweep 22.12.2026).
+    it('keeps the stored one, says so, and opens it once the server answers', async () => {
+      storage.set('kp-rueck-selected-event', ID)
+      const fault = new ApiError('Der Server hat gerade ein Problem.', 502)
+      mocks.getEvent.mockRejectedValue(fault)
+      mocks.getEvents.mockRejectedValue(fault)
+      const { result } = renderHook(() => useEvent(), { wrapper })
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(result.current.isEventLoaded).toBe(true)
+      expect(result.current.selectedEvent).toBeNull()
+      expect(result.current.error).not.toBeNull()
+      expect(storage.get('kp-rueck-selected-event')).toBe(ID)
+
+      const row = {
+        id: ID, name: 'Unwetter Oberwil', training_flag: false, created_at: '2026-10-02T00:00:00Z',
+        updated_at: '2026-10-02T00:00:00Z', archived_at: null, last_activity_at: '2026-10-02T00:00:00Z', incident_count: 21,
+      }
+      mocks.getEvent.mockResolvedValue(row)
+      mocks.getEvents.mockResolvedValue({ events: [row], total: 1 })
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(result.current.selectedEvent?.id).toBe(ID)
+      expect(result.current.error).toBeNull()
+    })
   })
 })
 

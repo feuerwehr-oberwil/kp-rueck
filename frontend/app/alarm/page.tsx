@@ -26,7 +26,7 @@ import { getIncidentTypeLabel } from '@/lib/incident-types'
 import type { IncidentType, IncidentPriority } from '@/lib/types/incidents'
 import { apiClient } from '@/lib/api-client'
 import { REQUEST_TIMEOUT_MS } from '@/lib/api/http'
-import { ApiError } from '@/lib/api/types/common'
+import { ApiError, isRefused } from '@/lib/api/types/common'
 import { useHistoryLevel } from '@/lib/hooks/use-history-level'
 import { getApiUrl } from '@/lib/env'
 import { queryKeys } from '@/lib/query/keys'
@@ -35,7 +35,7 @@ import { useReader } from '@/lib/query/reader'
 import { cn, CONTACT_PHONE_MAX, sanitizePhoneInput } from '@/lib/utils'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 import { FormMessage, focusFirstBlockingField, formMessageId } from '@/components/ui/form-message'
-import { LinkInvalidCard, LinkPageHeader } from '@/components/link-page/link-page'
+import { LinkInvalidCard, LinkPageHeader, LinkUnreachableCard } from '@/components/link-page/link-page'
 import { usePointerFine } from '@/lib/hooks/use-pointer-fine'
 import { TrainingBadge } from '@/components/training-mode-chrome'
 
@@ -93,7 +93,7 @@ function CenteredSpinner() {
   )
 }
 
-type Status = 'loading' | 'invalid' | 'ready' | 'success'
+type Status = 'loading' | 'invalid' | 'unreachable' | 'ready' | 'success'
 
 /** One row of the form, as the review step and the receipt both show it. */
 interface AlarmRow {
@@ -318,6 +318,8 @@ function AlarmIntake() {
   /** The receipt's «Meldung korrigieren» is open. Separate from `status` so
    *  cancelling drops straight back onto the receipt it came from. */
   const [correcting, setCorrecting] = useState(false)
+  /** «Erneut versuchen» asks for the link once more. */
+  const [attempt, setAttempt] = useState(0)
 
   // Validate the token / load event context on mount.
   useEffect(() => {
@@ -334,22 +336,24 @@ function AlarmIntake() {
         setTrainingFlag(ctx.event.training_flag)
         setStatus('ready')
       })
-      .catch(() => {
-        if (!cancelled) setStatus('invalid')
+      .catch((error: unknown) => {
+        if (!cancelled) setStatus(isRefused(error) ? 'invalid' : 'unreachable')
       })
     return () => {
       cancelled = true
     }
-  }, [token])
+  }, [token, attempt])
 
   if (status === 'loading') return <AlarmBody><CenteredSpinner /></AlarmBody>
 
-  if (status === 'invalid') {
-    return (
-      <AlarmBody>
-      <LinkInvalidCard title={t('invalidTitle')} description={t('invalidDescription')} />
-      </AlarmBody>
-    )
+  if (status === 'invalid') return <AlarmBody><LinkInvalidCard /></AlarmBody>
+
+  if (status === 'unreachable') {
+    const retry = () => {
+      setStatus('loading')
+      setAttempt((n) => n + 1)
+    }
+    return <AlarmBody><LinkUnreachableCard onRetry={retry} /></AlarmBody>
   }
 
   // The correction: the same form, prefilled, sending a PUT instead of a POST.

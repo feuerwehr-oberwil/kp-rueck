@@ -69,14 +69,20 @@ describe("passwordless local login on mount", () => {
     expect(client.localLogin).toHaveBeenCalledTimes(1)
   })
 
-  it("treats a failing session probe as signed out and still tries once", async () => {
-    client.getCurrentUser.mockRejectedValue(new Error("backend down"))
-    client.localLogin.mockResolvedValue(null)
+  it("keeps «no answer» apart from «signed out», and asks again until the server says who it is", async () => {
+    client.getCurrentUser.mockRejectedValueOnce(new Error("502")).mockResolvedValue(EDITOR)
 
     const { result } = mount()
 
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.user).toBeNull()
+    expect(result.current.sessionUnknown).toBe(true)
+    // The one local attempt is not spent on a server that does not answer.
+    expect(client.localLogin).not.toHaveBeenCalled()
+
+    await act(async () => void await result.current.recheckSession())
+    expect(result.current.user).toEqual(EDITOR)
+    expect(result.current.sessionUnknown).toBe(false)
   })
 
   it("does not sign back in when the operator signs out", async () => {

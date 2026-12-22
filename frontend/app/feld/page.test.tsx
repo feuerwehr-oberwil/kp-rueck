@@ -275,6 +275,22 @@ describe('/feld handing the phone to someone else', () => {
     expect(claimFeldPerson).toHaveBeenCalledTimes(1)
   })
 
+  it('a name the server could not take is «Keine Verbindung», not a dead link, and goes back to the list', async () => {
+    document.cookie = 'feld-device-token=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/feld'
+    document.cookie = 'feld-selected-person=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/feld'
+    unlockFeld.mockResolvedValue({ token: 'picker-token', personnel: [PERSON], event_name: 'Sturm' })
+    claimFeldPerson.mockRejectedValue(new ApiError('Der Server hat gerade ein Problem.', 502))
+    const user = userEvent.setup()
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
+    renderWithIntl(<FeldPage />)
+    await user.type(await screen.findByRole('textbox'), '471302')
+    await user.click(await screen.findByText('Muster Hans'))
+    expect(await screen.findByRole('heading', { name: 'Keine Verbindung' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Zurück' }))
+    expect(await screen.findByText('Muster Hans')).toBeInTheDocument()
+  })
+
   it('returns a revoked bound link to the rescan prompt using the real API status', async () => {
     setParams({ token: boundLink })
     getFeldAssignments.mockRejectedValue(new ApiError('Ungültiger Zugriffscode', 401))

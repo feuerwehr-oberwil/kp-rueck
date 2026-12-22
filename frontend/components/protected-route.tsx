@@ -31,15 +31,19 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { checkBackendHealth } from '@/lib/auth-client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BootScreen } from '@/components/boot-screen';
 import { useBootGate, useLaunchCoverUp } from '@/lib/boot-cover';
+import { usePolling } from '@/lib/hooks/use-polling';
 import { homeFor, mayOpen } from '@/lib/role-home';
 import { isMobileViewport, useIsMobile } from '@/components/ui/use-mobile';
 
+/** The unreachable screen asks again this often; nobody has to press «Erneut versuchen». */
+const RETRY_MS = 5_000;
+
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const t = useTranslations('login.protectedRoute');
-  const { user, loading } = useAuth();
+  const { user, loading, sessionUnknown, recheckSession } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   // Render: may this user see this page? The redirect below asks the viewport itself –
@@ -52,6 +56,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loading && !user) {
+      if (sessionUnknown) return; // no answer yet: the unreachable screen below asks again
       setCheckingBackend(true);
       void checkBackendHealth().then((isHealthy) => {
         setBackendAvailable(isHealthy);
@@ -67,14 +72,24 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       if (!mayOpen(user.role, pathname, phone)) router.replace(homeFor(user.role, phone));
     }
     // `isMobile`: a phone turned past `md` (or a window widened) is asked again
-  }, [user, loading, router, pathname, isMobile]);
+  }, [user, loading, sessionUnknown, router, pathname, isMobile]);
+
+  const unreachable = !loading && !checkingBackend && !user && (sessionUnknown || !backendAvailable);
+  const retry = useCallback(async () => {
+    const found = await recheckSession();
+    if (found === undefined) return;
+    setBackendAvailable(true);
+    // After `sessionUnknown` the effect above goes to the login form.
+    if (found === null && !sessionUnknown) router.push('/login');
+  }, [recheckSession, sessionUnknown, router]);
+  usePolling(retry, { intervalMs: RETRY_MS, enabled: unreachable, immediate: false, pauseWhenHidden: false });
 
   // The launch cover (components/boot-cover.tsx) waits for the session before anything else:
   // decided means signed in on a page this role may open, or the server-unreachable screen.
   // Signed out and bounced viewers are on their way to another route, which lifts the cover.
   useBootGate(
     'session',
-    !loading && !checkingBackend && (user ? mayEnter : !backendAvailable),
+    !loading && !checkingBackend && (user ? mayEnter : unreachable),
     loading ? t('preparingLogin') : t('checkingServer'),
     0,
   );
@@ -87,8 +102,8 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Backend is offline - show error
-  if (!loading && !user && !backendAvailable) {
+  // No answer from the server: say so, never a login form that cannot work
+  if (unreachable) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="text-center max-w-md mx-auto p-6">

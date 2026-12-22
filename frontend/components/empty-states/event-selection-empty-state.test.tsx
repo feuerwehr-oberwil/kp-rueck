@@ -168,10 +168,12 @@ describe('EventSelectionEmptyState with an orange MeteoSchweiz warning and no Er
     expect(ctx.createEvent).not.toHaveBeenCalled()
   })
 
-  it('makes no offer on an event list that failed to load', () => {
+  it('says that the list did not load, instead of «Ereignis wählen» or an offer', () => {
     wx.weather = stormy
     ctx.error = 'Failed to load events'
     renderWithIntl(<EventSelectionEmptyState />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Erneut versuchen')
+    expect(screen.queryByRole('heading', { name: 'Ereignis wählen' })).toBeNull()
     expect(screen.queryByText('Ereignis vorbereiten?')).toBeNull()
   })
 

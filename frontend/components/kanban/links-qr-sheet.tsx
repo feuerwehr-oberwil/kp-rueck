@@ -97,6 +97,10 @@ export function LinksQrSheet({
   /** While the opening's links are still coming, «Link neu erzeugen» waits: a link of that
    *  batch landing after the new one would put the ended link back into the row. */
   const [linksLoading, setLinksLoading] = useState(false)
+  /** The opening's links are in: a row still without one says so and offers «Erneut laden». */
+  const [linksSettled, setLinksSettled] = useState(false)
+  /** The row whose «Erneut laden» is on its way. */
+  const [reloading, setReloading] = useState<LinkKey | null>(null)
   const surface = useOpenSurface()
   /**
    * The day the Feld link dies, from its mint. The print puts it on the Feld
@@ -136,6 +140,7 @@ export function LinksQrSheet({
     if (!open || !eventId) return
     let cancelled = false
     setLinksLoading(true)
+    setLinksSettled(false)
     void Promise.all(
       LINK_KEYS.map(async key => {
         try {
@@ -149,6 +154,7 @@ export function LinksQrSheet({
       if (cancelled) return
       setUrls(Object.fromEntries(pairs.filter(([, url]) => url)) as Partial<Record<LinkKey, string>>)
       setLinksLoading(false)
+      setLinksSettled(true)
     })
     return () => {
       cancelled = true
@@ -177,6 +183,21 @@ export function LinksQrSheet({
       cancelled = true
     }
   }, [open, eventId])
+
+  /** «Erneut laden» in a row whose link did not come. A failure leaves the row as it is. */
+  const reload = async (key: LinkKey) => {
+    if (!eventId) return
+    setReloading(key)
+    try {
+      const url = await generate(key, eventId)
+      setUrls(current => ({ ...current, [key]: url }))
+    } catch (error) {
+      console.error(`Failed to generate the ${key} link:`, error)
+      toast.error(t("notLoaded"))
+    } finally {
+      setReloading(null)
+    }
+  }
 
   const handleCopy = async (key: LinkKey) => {
     const url = urls[key]
@@ -212,7 +233,7 @@ export function LinksQrSheet({
       toast.success(t(`${key}.regenerated`), { description: t("regeneratedNote") })
     } catch (error) {
       // The old link has ended, the new one did not come: the row must not offer the dead one.
-      // Reopening the sheet generates the new link.
+      // Its «Erneut laden» generates the new link.
       console.error(`Failed to generate the new ${key} link:`, error)
       setUrls(current => ({ ...current, [key]: undefined }))
       toast.error(t("regenerateHalf"), { description: t("regenerateHalfNote") })
@@ -246,6 +267,7 @@ export function LinksQrSheet({
    *  copy stand in one column on every row. */
   const linkRow = (key: LinkKey, bare = false) => {
     const url = urls[key]
+    const notLoaded = !url && linksSettled
     return (
       <div
         key={key}
@@ -275,48 +297,69 @@ export function LinksQrSheet({
               who it is for ("Tablet an der Tür – Anwesenheit") was the
               same fact twice, and the longer half was the vaguer one. */}
           <div className="text-sm font-medium">{t(`${key}.title`)}</div>
+          {notLoaded && <p role="status" className="text-xs text-muted-foreground">{t("notLoaded")}</p>}
         </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 max-md:basis-full max-md:justify-end">
-          <Button variant="ghost" size="sm" asChild disabled={!url} title={tCommon("openInNewTab")}>
-            <a href={url ?? "#"} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="size-3.5" />
-            </a>
+        {/* Without a link the row offers the one thing that helps, not four dead buttons. */}
+        {notLoaded ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto shrink-0"
+            onClick={() => void reload(key)}
+            disabled={reloading !== null}
+          >
+            <RefreshCw className="size-3.5" />
+            {t("reload")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void handleCopy(key)} disabled={!url}>
-            {copied === key ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-          </Button>
-          {printerEnabled && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handlePrint(key)}
-              disabled={!url}
-              title={tCommon("printQrCode")}
-            >
-              <Printer className="size-3.5" />
+        ) : (
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 max-md:basis-full max-md:justify-end">
+            {url ? (
+              <Button variant="ghost" size="sm" asChild title={tCommon("openInNewTab")}>
+                <a href={url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="size-3.5" />
+                </a>
+              </Button>
+            ) : (
+              <Button variant="ghost" size="sm" disabled title={tCommon("openInNewTab")}>
+                <ExternalLink className="size-3.5" />
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={() => void handleCopy(key)} disabled={!url}>
+              {copied === key ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
             </Button>
-          )}
-          {isEditor && isRegenerable(key) && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setRegenerating(key)}
-              disabled={!url || linksLoading}
-              title={t("regenerate")}
-              aria-label={t("regenerate")}
-            >
-              <RefreshCw className="size-3.5" />
-            </Button>
-          )}
-          {isEditor && !isRegenerable(key) && (
-            <span aria-hidden className="invisible flex">
-              <Button variant="outline" size="sm" tabIndex={-1}>
+            {printerEnabled && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handlePrint(key)}
+                disabled={!url}
+                title={tCommon("printQrCode")}
+              >
+                <Printer className="size-3.5" />
+              </Button>
+            )}
+            {isEditor && isRegenerable(key) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setRegenerating(key)}
+                disabled={!url || linksLoading}
+                title={t("regenerate")}
+                aria-label={t("regenerate")}
+              >
                 <RefreshCw className="size-3.5" />
               </Button>
-            </span>
-          )}
-        </div>
+            )}
+            {isEditor && !isRegenerable(key) && (
+              <span aria-hidden className="invisible flex">
+                <Button variant="outline" size="sm" tabIndex={-1}>
+                  <RefreshCw className="size-3.5" />
+                </Button>
+              </span>
+            )}
+          </div>
+        )}
       </div>
     )
   }

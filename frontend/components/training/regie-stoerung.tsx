@@ -289,7 +289,8 @@ export function RegieStoerung({ className }: { className?: string }) {
 
   return (
     <>
-      <Button size="lg" className={cn('w-full', className)} onClick={() => setOpen(true)} disabled={!state}>
+      {/* `outline`: the ink button of this page is the next step, a Störung is the rare one. */}
+      <Button variant="outline" size="lg" className={cn('w-full', className)} onClick={() => setOpen(true)} disabled={!state}>
         <Zap className="size-4" />
         {t('regie.stoerung')}
       </Button>

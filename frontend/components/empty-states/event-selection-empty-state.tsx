@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Kbd } from '@/components/ui/kbd'
 import { LoadingStatus } from '@/components/ui/shell-loader'
+import { EventsNotLoaded } from '@/components/board-load-error'
 import { TrainingBadge } from '@/components/training-mode-chrome'
 import { apiEventToEvent, useEvent } from '@/lib/contexts/event-context'
 import { apiClient } from '@/lib/api-client'
@@ -41,6 +42,9 @@ const NO_DECLINED: DeclinedWarning[] = []
  * With no Ereignis open and a MeteoSchweiz warning of level 3 or higher in force, an editor's
  * desk gets the offer instead of the fallback card (`WarningOfferCard`, block 32 C); «Nicht
  * jetzt» brings the fallback card back for that warning.
+ *
+ * A list that was never read is no «no Ereignis open»: `EventsNotLoaded`, without a way to open a
+ * second one.
  */
 export function EventSelectionEmptyState() {
   const t = useTranslations('events')
@@ -102,7 +106,9 @@ export function EventSelectionEmptyState() {
     <div className="flex min-h-full flex-col items-center justify-center gap-4 bg-background p-4">
       {/* A freshly claimed board lands here: what the station still has to set up (admin only). */}
       <StationSetupStrip className="w-full max-w-2xl" />
-      {isLoading && events.length === 0 ? (
+      {error !== null && events.length === 0 ? (
+        <EventsNotLoaded />
+      ) : isLoading && events.length === 0 ? (
         <LoadingStatus size="surface" className="text-sm">{t('emptyState.loading')}</LoadingStatus>
       ) : offer ? (
         <WarningOfferCard

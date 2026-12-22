@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { ShieldAlert } from 'lucide-react'
+import { RefreshCw, ShieldAlert, WifiOff } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 /**
@@ -51,15 +53,39 @@ export function LinkPageHeader({
 }
 
 /**
- * «Link ungültig oder abgelaufen» — the one card a dead link gets on a link page (/alarm, /reko):
- * one message in the reader's words, no toast beside it, and no «Zurück» into a login screen.
+ * «Link ungültig oder abgelaufen» — the one card a dead link gets, on every page a link opens
+ * (/alarm, /reko, /feld, /check-in, /display): one message with the one next step (a new link from
+ * the KP), no toast beside it, and no «Zurück» into a login screen. Only when the server refused
+ * the link (`isRefused`) or the address carries none – then `description` says what to scan.
  */
-export function LinkInvalidCard({ title, description }: { title: ReactNode; description: ReactNode }) {
+export function LinkInvalidCard({ description }: { description?: ReactNode }) {
+  const t = useTranslations('common.link')
   return (
     <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center">
       <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-destructive" aria-hidden />
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+      <h2 className="text-lg font-semibold">{t('invalidTitle')}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{description ?? t('invalidHint')}</p>
+    </div>
+  )
+}
+
+/**
+ * The link was not checked: no network, or a server fault. Neutral, not red – a new link would
+ * not help. `onRetry` where the page does not ask again by itself.
+ */
+export function LinkUnreachableCard({ description, onRetry }: { description?: ReactNode; onRetry?: () => void }) {
+  const t = useTranslations('common.link')
+  return (
+    <div role="status" className="rounded-lg border border-border bg-card p-6 text-center">
+      <WifiOff className="mx-auto mb-3 h-10 w-10 text-muted-foreground" aria-hidden />
+      <h2 className="text-lg font-semibold">{t('unreachableTitle')}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{description ?? t('unreachableHint')}</p>
+      {onRetry && (
+        <Button size="lg" className="mt-6 w-full" onClick={onRetry}>
+          <RefreshCw aria-hidden="true" />
+          {t('retry')}
+        </Button>
+      )}
     </div>
   )
 }

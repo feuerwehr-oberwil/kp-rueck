@@ -355,6 +355,13 @@
     "choiceDialog": {
       "cancel": "Annuler",
       "cancelHint": "Échap ou Entrée : ne rien changer"
+    },
+    "link": {
+      "invalidTitle": "Lien non valable ou échu",
+      "invalidHint": "Demande un nouveau lien au PC.",
+      "unreachableTitle": "Pas de connexion",
+      "unreachableHint": "Le lien n’a pas pu être vérifié. Vérifie le réseau, puis réessaie.",
+      "retry": "Réessayer"
     }
   },
   "display": {
@@ -460,7 +467,6 @@
       "training": "Exercice",
       "rekoCompleted": "Rapport de reconnaissance rempli",
       "rekoOnSite": "Reconnaissance sur place",
-      "invalidLink": "Lien non valable ou échu. Demande un nouveau lien.",
       "readOnly": "Lecture seule",
       "showCompleted": "Afficher les clôturées"
     },
@@ -613,12 +619,14 @@
   },
   "errors": {
     "api": {
-      "title": "Erreur d’API",
+      "title": "Cela n’a pas fonctionné",
       "noErrorDetails": "Aucun détail d’erreur disponible",
       "connectionTitle": "Serveur injoignable – affichage du dernier état connu",
       "unknown": "Erreur inconnue",
       "photoUploadFailed": "Échec de l’envoi de la photo",
-      "uploadTimeout": "Envoi trop long – rien n’a été envoyé"
+      "uploadTimeout": "Envoi trop long – rien n’a été envoyé",
+      "serverFault": "Le serveur a un problème en ce moment. Réessaie dans un instant.",
+      "tooManyRequests": "Trop de demandes. Attends un instant, puis réessaie."
     },
     "appError": {
       "title": "Une erreur est survenue",
@@ -944,13 +952,15 @@
       "oldestHigh": "Plus ancienne intervention « haute » en attente : <b>{place}</b> – depuis <b>{age}</b>",
       "noOpenHigh": "Aucune intervention « haute » en attente",
       "personnel": "Personnel : {present, plural, one {<b>#</b> présent} other {<b>#</b> présents}}, {free, plural, one {<b>#</b> libre} other {<b>#</b> libres}}"
+    },
+    "notLoaded": {
+      "title": "Événements non chargés",
+      "body": "Le serveur n’a pas répondu ou a signalé une erreur. Un événement est peut-être ouvert malgré tout. Nouvelle tentative automatique."
     }
   },
   "feld": {
     "title": "Terrain",
-    "accessRequired": "Accès requis",
     "missingCode": "Code d’accès manquant. Scanne le code QR.",
-    "invalidCode": "Code non valable ou échu. Scanne à nouveau le code QR.",
     "sync": {
       "stale": "Pas de connexion – état de {time}",
       "failedTitle": "Pas de connexion",
@@ -1727,8 +1737,6 @@
   },
   "intake": {
     "alarm": {
-      "invalidTitle": "Lien non valable ou échu",
-      "invalidDescription": "Ce lien d’alarme n’est plus valable. Demande un nouveau lien.",
       "another": "Saisir une autre alarme",
       "submitError": "L’alarme n’est pas confirmée – les données restent dans le formulaire.",
       "submitErrorHint": "Annonce-la au PC par radio ou par téléphone.",
@@ -1770,16 +1778,13 @@
       "hintsCorrectionHelp": "Les compléments s'ajoutent – ce qui est déjà au PC reste tel quel."
     },
     "checkin": {
-      "retrying": "Connexion interrompue",
       "willRetry": "La liste de présence sera rechargée automatiquement.",
       "lastKnown": "Dernier état connu. La liste de présence sera rechargée automatiquement.",
-      "invalidCode": "Code non valable ou échu. Scanne à nouveau le code QR.",
       "missingCode": "Code d’accès manquant. Scanne le code QR.",
       "checkoutBlocked": "Départ impossible",
       "checkoutBlockedDescription": "Cette personne est attribuée à une intervention et ne peut pas être annoncée partante.",
       "statusError": "Échec du changement de statut",
       "statusErrorDescription": "Réessaie.",
-      "accessRequired": "Accès requis",
       "title": "Arrivée du personnel",
       "eventLabel": "Événement :",
       "statsTotal": "Total : {count}",
@@ -2725,7 +2730,9 @@
       "regeneratedNote": "L'ancien lien n'est plus valable.",
       "regenerateFailed": "Lien non recréé",
       "regenerateHalf": "Nouveau lien non créé",
-      "regenerateHalfNote": "L'ancien lien n'est plus valable. Fermez et rouvrez Liens & QR, le nouveau sera alors disponible."
+      "regenerateHalfNote": "L’ancien lien n’est plus valable. Appuie sur « Recharger » dans la ligne pour obtenir le nouveau.",
+      "notLoaded": "Lien non chargé",
+      "reload": "Recharger"
     },
     "completion": {
       "title": "Clore l'intervention ?",
@@ -2927,7 +2934,7 @@
       "preparingLogin": "Préparation de la connexion …",
       "checkingServer": "Vérification de la liaison au serveur …",
       "serverUnreachableTitle": "Serveur injoignable",
-      "serverUnreachableDescription": "Le serveur backend n’est pas disponible pour l’instant. Assure-toi qu’il tourne.",
+      "serverUnreachableDescription": "KP Rück n’est pas joignable pour l’instant. Vérifie le réseau – la page réessaie d’elle-même.",
       "retry": "Réessayer"
     }
   },
@@ -3788,8 +3795,6 @@
     },
     "form": {
       "arrivalError": "Échec de l’annonce d’arrivée",
-      "invalidLink": "Ce lien de reconnaissance n’est plus valable. Demande un nouveau lien.",
-      "invalidTitle": "Lien non valable ou expiré",
       "unknownIncident": "Inconnue",
       "draftVersions": "Plusieurs brouillons de ce rapport sont enregistrés sur cet appareil. Choisis la version à reprendre. Les autres restent sur cet appareil.",
       "draftAt": "Brouillon de {time}",

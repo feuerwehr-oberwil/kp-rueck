@@ -11,7 +11,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertCircle, Binoculars, MapPin, CircleCheck, CloudCheck, CloudOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { apiClient, type ApiDangersAssessment, type ApiEffortEstimation, type ApiRekoReportResponse } from '@/lib/api-client'
-import { ApiError } from '@/lib/api/types'
+import { isRefused } from '@/lib/api/types'
 import { LinkInvalidCard } from '@/components/link-page/link-page'
 import {
   EMPTY_REKO_FORM,
@@ -45,12 +45,11 @@ function linkPhotoUrl(incidentId: string, token: string, filename: string): stri
 
 export default function RekoForm() {
   const params = useSearchParams()
-  const t = useTranslations('reko.form')
   const incidentId = params.get('incident_id')
   const token = params.get('token')
   const personnelId = params.get('personnel_id')
   // A link without its incident or token is dead before it loads: the /alarm card.
-  if (!incidentId || !token) return <LinkInvalidCard title={t('invalidTitle')} description={t('invalidLink')} />
+  if (!incidentId || !token) return <LinkInvalidCard />
   return <FieldReport key={JSON.stringify([incidentId, token, personnelId])} incidentId={incidentId}
     token={token} personnelId={personnelId} returnTo={params.get('return_to')} />
 }
@@ -289,9 +288,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       } catch (error) {
         if (!active) return
         console.error('Failed to load form:', error)
-        // 4xx = the server refused this link (expired, revoked, wrong incident);
-        // anything else is the connection, which a new link would not fix.
-        if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        if (isRefused(error)) {
           setLinkInvalid(true)
         } else {
           setValidationError(t('loadError'))
@@ -490,7 +487,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   }
 
   if (linkInvalid) {
-    return <LinkInvalidCard title={t('invalidTitle')} description={t('invalidLink')} />
+    return <LinkInvalidCard />
   }
 
   if (validationError) {

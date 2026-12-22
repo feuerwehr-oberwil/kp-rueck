@@ -77,6 +77,7 @@ import { ArchivedEventStrip } from "@/components/archived-event-strip"
 import { useLockableOpen } from "@/lib/hooks/use-lockable-open"
 import { BoardHeader } from "@/components/board/board-header"
 import { useAbschnittFilter } from "@/components/board/abschnitt-filter"
+import { useSearchColumns } from "@/lib/hooks/use-search-columns"
 import { abschnittCounts, matchesAbschnitt } from "@/lib/abschnitt"
 import { BoardDialogs, IncidentDialogs } from "@/components/lazy-surfaces"
 import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation"
@@ -423,6 +424,12 @@ export default function FireStationDashboard() {
       : filteredOperations.filter((op) => matchesAbschnitt(op, abschnitt.filter)),
     [filteredOperations, abschnitt.filter],
   )
+  const searchColumns = useSearchColumns({
+    searchQuery,
+    hits: boardOperations,
+    isFolded: collapsedColumns.isCollapsed,
+    scroller: boardScroller,
+  })
 
   /**
    * The event's normal case: the Einsatzart that a clear majority of the
@@ -752,8 +759,8 @@ export default function FireStationDashboard() {
                       canDrag={isEditor}
                       onDragActiveChange={setBoardDragging}
                       onSort={isEditor ? handleColumnSort : undefined}
-                      isCollapsed={collapsedColumns.isCollapsed(column.id)}
-                      onToggleCollapsed={collapsedColumns.toggle}
+                      isCollapsed={searchColumns.isCollapsed(column.id)}
+                      onToggleCollapsed={searchColumns.heldOpen(column.id) ? undefined : collapsedColumns.toggle}
                       searchActive={searchQuery.trim() !== "" || abschnitt.filter !== null}
                       trainingEmptyHint={column.id === "incoming" && !!selectedEvent?.training_flag && operations.length === 0}
                     />

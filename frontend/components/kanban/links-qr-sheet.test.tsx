@@ -124,6 +124,19 @@ describe('LinksQrSheet – «Link neu erzeugen»', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
+  it('says which link did not come, without an open button, and loads it again from the row', async () => {
+    const user = userEvent.setup()
+    api.generateFeldLink.mockRejectedValueOnce(new Error('502'))
+    openSheet()
+
+    expect(await screen.findByText('Link nicht geladen')).toBeInTheDocument()
+    expect(rowLinks()).toHaveLength(3)
+
+    await user.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    await waitFor(() => expect(rowLinks()[1]).toContain('/feld?token=feld-1'))
+    expect(screen.queryByText('Link nicht geladen')).not.toBeInTheDocument()
+  })
+
   it('waits until the opening\'s links have come, so none of them lands after a new one', async () => {
     let finishAlarm: (value: { link: string }) => void = () => {}
     api.generateAlarmLink.mockReturnValueOnce(new Promise(resolve => { finishAlarm = resolve }))

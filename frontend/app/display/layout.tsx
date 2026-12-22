@@ -28,6 +28,7 @@ import { useReplaceRoute } from "@/lib/hooks/use-replace-route"
 import { useViewerFeed, ViewerPayloadContext } from "@/lib/hooks/use-viewer-situation"
 import { DisplayStaleBanner } from "@/components/display/display-stale-banner"
 import { LoadingStatus } from "@/components/ui/shell-loader"
+import { LinkInvalidCard } from "@/components/link-page/link-page"
 
 const displayPages = [
   { href: "/display/map", labelKey: "pageMap", icon: Map },
@@ -416,7 +417,8 @@ function DisplayChrome({
           <div className="flex h-full items-center justify-center px-6 text-center text-muted-foreground">
             {sessionPending || toTokenBoard || feed.status === 'loading'
               ? <LoadingStatus size="surface">{tCommon('loading')}</LoadingStatus>
-              : <p role="status">{feed.status === 'invalid' ? t('tokenBoard.invalidLink') : t('common.retrying')}</p>}
+              : feed.status === 'invalid' ? <div className="w-full max-w-md text-foreground"><LinkInvalidCard /></div>
+              : <p role="status">{t('common.retrying')}</p>}
           </div>
         ) : (
           <ViewerPayloadContext.Provider value={feed.snapshot?.payload ?? null}>

@@ -1,11 +1,12 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
-import { ApiError, apiClient, type ApiEvent } from '@/lib/api-client'
+import { ApiError, apiClient, isRefused, type ApiEvent } from '@/lib/api-client'
 import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
 import { wsClient } from '@/lib/websocket-client'
+import { usePolling } from '@/lib/hooks/use-polling'
 import { readItem, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
 
 /** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
@@ -23,6 +24,8 @@ interface EventContextType {
    *  this device last had it open, so a title can stand at its width before the read answers.
    *  Null once loaded, and on a device that has none. */
   restoringEvent: RestoringEvent | null
+  /** Why the list was not read. While it stands, an empty `events` says nothing: show
+   *  «nicht geladen» (`EventsNotLoaded`), never «kein Ereignis». The read repeats by itself. */
   error: string | null
   refreshEvents: () => Promise<void>
   createEvent: (name: string, trainingFlag: boolean, autoAttachDivera?: boolean) => Promise<Event>
@@ -38,6 +41,8 @@ interface EventContextType {
 const EventContext = createContext<EventContextType | undefined>(undefined)
 
 const SELECTED_EVENT_KEY = 'kp-rueck-selected-event'
+/** How long after a failed read of the list or the remembered Ereignis the next one goes out. */
+const REREAD_MS = 10_000
 /** The title of the selected Ereignis, remembered beside its id (`restoringEvent`). */
 const SELECTED_EVENT_TITLE_KEY = 'kp-rueck-selected-event-title'
 
@@ -73,6 +78,8 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const [isEventLoaded, setIsEventLoaded] = useState(false)
   const [restoringEvent, setRestoringEvent] = useState<RestoringEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The remembered Ereignis was not read (no answer, a server fault): it stays remembered.
+  const [restoreFailed, setRestoreFailed] = useState(false)
   // One freshness counter for the answers about the open Ereignis – the re-reads and this
   // desk's own archive/restore answers: only the newest applies, so a read that left before a
   // restore cannot lock the board again. An answer for another Ereignis than the one open now
@@ -103,42 +110,41 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     writeJson(SELECTED_EVENT_TITLE_KEY, { id, name, training_flag })
   }, [selectedEvent])
 
-  // Load selected event from localStorage on mount (only when authenticated)
-  useEffect(() => {
-    if (authLoading || !isAuthenticated) {
-      return
-    }
-
+  /** Read the Ereignis this device remembers and open it. Only a 404 forgets it: a server fault
+   *  or no network is no proof that it is gone, and in a storm a forgotten Ereignis is opened a
+   *  second time (sweep 22.12.2026). */
+  const restoreSelected = useCallback(async () => {
     const savedEventId = localStorage.getItem(SELECTED_EVENT_KEY)
-    if (savedEventId) {
-      // Validate that the saved ID is a valid UUID before making API call
-      if (!isValidUUID(savedEventId)) {
-        console.warn('Invalid event ID in localStorage, removing:', savedEventId)
-        localStorage.removeItem(SELECTED_EVENT_KEY)
-        setIsEventLoaded(true)
-        return
-      }
-
-      // skipToast: this is a bootstrap probe; a stale event in localStorage
-      // shouldn't surface as an "API Fehler" toast — we just clear it.
-      // «Loaded» and the restored Ereignis land in ONE callback, never as two steps: a render
+    // An answer counts only while nobody chose another Ereignis meanwhile.
+    const stillAsked = () => selectedIdRef.current === undefined && localStorage.getItem(SELECTED_EVENT_KEY) === savedEventId
+    let failed = false
+    if (savedEventId && !isValidUUID(savedEventId)) {
+      console.warn('Invalid event ID in localStorage, removing:', savedEventId)
+      localStorage.removeItem(SELECTED_EVENT_KEY)
+    } else if (savedEventId) {
+      // «Loaded» and the restored Ereignis land in ONE step (below), never as two: a render
       // that saw «loaded, no Ereignis» even once would let the board declare itself loaded and
       // empty, and the launch cover would lift onto «Kein Ereignis ausgewählt» (owner, prod,
       // 03.10.2026: that frame, then the restored board).
-      apiClient.getEvent(savedEventId, { skipToast: true })
-        .then(apiEvent => {
-          showSelected(apiEventToEvent(apiEvent))
-          setIsEventLoaded(true)
-        })
-        .catch(err => {
-          console.warn('Stale event in localStorage, clearing:', err)
-          localStorage.removeItem(SELECTED_EVENT_KEY)
-          setIsEventLoaded(true)
-        })
-    } else {
-      setIsEventLoaded(true)
+      try {
+        const event = apiEventToEvent(await apiClient.getEvent(savedEventId, { skipToast: true }))
+        if (stillAsked()) showSelected(event)
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          if (stillAsked()) localStorage.removeItem(SELECTED_EVENT_KEY)
+        } else {
+          // Another refusal (403) will not pass by asking again.
+          failed = stillAsked() && !isRefused(err)
+        }
+      }
     }
-  }, [authLoading, isAuthenticated, showSelected])
+    setRestoreFailed(failed)
+    setIsEventLoaded(true)
+  }, [showSelected])
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) return
+    void restoreSelected()
+  }, [authLoading, isAuthenticated, restoreSelected])
 
   // On logout, drop the selected event (state + localStorage) so the next user
   // on a shared command-post machine doesn't land inside the previous operator's
@@ -169,19 +175,35 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     }
   }, [showSelected])
 
-  const refreshEvents = useCallback(async () => {
+  // The last error stands until a read gets through: cleared at the start, «nicht geladen» and
+  // «wird geladen» would take turns while the server is down.
+  const readEvents = useCallback(async (options?: { skipToast: boolean }) => {
     setIsLoading(true)
-    setError(null)
     try {
-      const response = await apiClient.getEvents(true) // Include archived
+      const response = await apiClient.getEvents(true, options) // Include archived
       setEvents(response.events.map(apiEventToEvent))
       setEventsTotal(response.total)
+      setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events')
     } finally {
       setIsLoading(false)
     }
   }, [])
+  const refreshEvents = useCallback(() => readEvents(), [readEvents])
+
+  // What was not read is read again, without a toast each time. Also in a hidden tab: a wall
+  // screen has nobody to bring it to the front.
+  const readAgain = useCallback(
+    () => Promise.all([restoreFailed ? restoreSelected() : undefined, error !== null ? readEvents({ skipToast: true }) : undefined]),
+    [restoreFailed, restoreSelected, error, readEvents],
+  )
+  usePolling(readAgain, {
+    intervalMs: REREAD_MS,
+    enabled: isAuthenticated && (restoreFailed || error !== null),
+    immediate: false,
+    pauseWhenHidden: false,
+  })
 
   const createEvent = useCallback(async (name: string, trainingFlag: boolean, autoAttachDivera: boolean = false): Promise<Event> => {
     const apiEvent = await apiClient.createEvent({ name, training_flag: trainingFlag, auto_attach_divera: autoAttachDivera })

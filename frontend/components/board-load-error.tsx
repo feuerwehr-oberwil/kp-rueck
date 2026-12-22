@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import { useTranslations } from "next-intl"
 import { CloudOff, RefreshCw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ShellLoader } from "@/components/ui/shell-loader"
+import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations } from "@/lib/contexts/operations-context"
 
 /**
@@ -29,37 +30,53 @@ import { useOperations } from "@/lib/contexts/operations-context"
 export function BoardLoadErrorPanel() {
   const t = useTranslations("common.boardLoadError")
   const { refreshOperations } = useOperations()
+  return (
+    <div className="flex h-full items-start justify-center px-4 pt-[12vh]">
+      <LoadErrorCard title={t("title")} body={t("body")} onRetry={refreshOperations} />
+    </div>
+  )
+}
+
+/** The same card for the list of Ereignisse (`useEvent().error`): start page and /events. The
+ *  store reads it again by itself every few seconds, and the card says so. */
+export function EventsNotLoaded() {
+  const t = useTranslations("events.notLoaded")
+  const { refreshEvents } = useEvent()
+  return <LoadErrorCard title={t("title")} body={t("body")} onRetry={refreshEvents} />
+}
+
+function LoadErrorCard({ title, body, onRetry }: { title: string; body: string; onRetry: () => Promise<unknown> }) {
+  const t = useTranslations("common.boardLoadError")
+  const titleId = useId()
   const [retrying, setRetrying] = useState(false)
 
   const retry = async () => {
     setRetrying(true)
     try {
-      await refreshOperations()
+      await onRetry()
     } finally {
       setRetrying(false)
     }
   }
 
   return (
-    <div className="flex h-full items-start justify-center px-4 pt-[12vh]">
-      <section
-        role="alert"
-        aria-labelledby="board-load-error-title"
-        className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border border-destructive/40 bg-card px-8 py-8 text-center shadow-sm animate-in fade-in duration-300"
-      >
-        <span className="flex size-12 items-center justify-center rounded-full bg-destructive/10">
-          <CloudOff className="size-6 text-destructive" aria-hidden="true" />
-        </span>
-        <h2 id="board-load-error-title" className="text-lg font-semibold text-foreground">
-          {t("title")}
-        </h2>
-        <p className="text-sm text-muted-foreground">{t("body")}</p>
-        <Button className="mt-2" onClick={() => void retry()} disabled={retrying}>
-          {retrying ? <ShellLoader /> : <RefreshCw aria-hidden="true" />}
-          {t("retry")}
-        </Button>
-      </section>
-    </div>
+    <section
+      role="alert"
+      aria-labelledby={titleId}
+      className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border border-destructive/40 bg-card px-8 py-8 text-center shadow-sm animate-in fade-in duration-300"
+    >
+      <span className="flex size-12 items-center justify-center rounded-full bg-destructive/10">
+        <CloudOff className="size-6 text-destructive" aria-hidden="true" />
+      </span>
+      <h2 id={titleId} className="text-lg font-semibold text-foreground">
+        {title}
+      </h2>
+      <p className="text-sm text-muted-foreground">{body}</p>
+      <Button className="mt-2" onClick={() => void retry()} disabled={retrying}>
+        {retrying ? <ShellLoader /> : <RefreshCw aria-hidden="true" />}
+        {t("retry")}
+      </Button>
+    </section>
   )
 }
 

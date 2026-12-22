@@ -13,7 +13,7 @@ import { getApiUrl } from '../env'
 import { emitAppEvent } from '../app-events'
 import { toast } from 'sonner'
 import { translateOutsideReact } from '../i18n-messages'
-import { ApiError, NetworkError } from './types'
+import { ApiError, isRefusedStatus, NetworkError } from './types'
 import { detailOf, errorCodeOf, errorParamsOf, messageForErrorCode } from './error-codes'
 
 /**
@@ -42,6 +42,8 @@ export const PHOTO_UPLOAD_TIMEOUT_MS = 60_000
 // again. Consumers (the stale-data banner) subscribe so a REST outage raises
 // the permanent band even while the WebSocket still claims to be connected.
 const CONNECTION_TOAST_ID = 'api-connection-lost'
+// A server that answers with a fault: one toast for all of them, in words (see `send`).
+const SERVER_FAULT_TOAST_ID = 'api-server-fault'
 let restReachable = true
 const restListeners = new Set<(reachable: boolean) => void>()
 
@@ -114,6 +116,9 @@ export function markRestReachable() {
   setRestReachable(true)
   dismissOutageToast(CONNECTION_TOAST_ID)
 }
+
+/** The `detail` of the backend's catch-all 500 (backend/app/main.py): no sentence to show. */
+const UNHANDLED_DETAIL = 'Interner Serverfehler'
 
 /** What `request()` accepts on top of `fetch`'s own options. */
 export type RequestOptions = RequestInit & {
@@ -222,7 +227,9 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
     // console.warn, not error: the Next.js error overlay must not take over the page.
     console.warn(`[API Error] ${method} ${endpoint}: ${response.status} ${response.statusText}`, errorText)
 
-    let errorMessage = `${response.status} ${response.statusText}`
+    // The operator reads a sentence, never the status line or a proxy's English text (that is
+    // in the console above): the backend's own one if it sent one, else what the class means.
+    let ownSentence: string | undefined
     let errorCode: string | undefined
     let errorParams: Record<string, string | number> | undefined
     try {
@@ -231,17 +238,21 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
       // fallback for a code this build does not know.
       errorCode = errorCodeOf(errorJson)
       errorParams = errorParamsOf(errorJson)
-      errorMessage = messageForErrorCode(errorJson) ?? detailOf(errorJson) ?? errorMessage
+      ownSentence = messageForErrorCode(errorJson) ?? detailOf(errorJson)
+      if (ownSentence === UNHANDLED_DETAIL) ownSentence = undefined
     } catch {
-      // Not JSON: the text itself, when it is short enough to be a message.
-      if (errorText && errorText.length < 200) errorMessage = errorText
+      // Not JSON: a proxy's page.
     }
 
-    const isRetryable = response.status >= 500 || response.status === 429 || response.status === 408
-    if (isRetryable && retryCount < maxRetries) {
+    // Not a refusal: the same request may pass in a moment.
+    const isFault = !isRefusedStatus(response.status)
+    if (isFault && retryCount < maxRetries) {
       await sleep(getBackoffDelay(retryCount))
       continue
     }
+    const errorMessage = ownSentence ?? translateOutsideReact(
+      response.status === 429 ? 'errors.api.tooManyRequests' : isFault ? 'errors.api.serverFault' : 'errors.api.unknown',
+    )
 
     const isConflict = response.status === 409
     const error = new ApiError(errorMessage, response.status, isConflict, errorCode, errorParams)
@@ -257,7 +268,11 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
 
     // No toast for 401 (the session-expired event above says it once) nor for 409 (the
     // caller says it with context).
-    if (!skipToast && response.status !== 401 && !isConflict) {
+    if (!skipToast && isFault && !ownSentence) {
+      // Every request of a page fails together: one toast, not nine. The banner says it for
+      // the reads while it is up.
+      if (!isGetRequest || outageVoiceClaims === 0) toast.error(errorMessage, { id: SERVER_FAULT_TOAST_ID })
+    } else if (!skipToast && response.status !== 401 && !isConflict) {
       toast.error(translateOutsideReact('errors.api.title'), {
         description: errorMessage,
       })

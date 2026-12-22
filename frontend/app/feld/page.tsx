@@ -14,7 +14,7 @@
  * field pages are the exception — this one is read on a phone in the rain.
  */
 
-import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { Suspense, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useHistoryLevel } from '@/lib/hooks/use-history-level'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -24,7 +24,6 @@ import { ArrowLeft } from 'lucide-react'
 import {
   apiClient,
   FeldUnlockError,
-  NetworkError,
   type ApiFeldPersonnel,
   type ApiFeldUnlockResponse,
   type ApiFeldAssignment,
@@ -55,7 +54,8 @@ import {
   owesRapport,
   rekoWindowClosed,
 } from '@/lib/feld-assignment'
-import { ApiError } from '@/lib/api/types/common'
+import { LinkInvalidCard, LinkUnreachableCard } from '@/components/link-page/link-page'
+import { ApiError, isRefused } from '@/lib/api/types/common'
 
 /** `code` is the door (plan 26): the link alone opens nothing, so the page asks
  *  for the Feld-Code before it can even show the picker. A device that has
@@ -155,7 +155,7 @@ function FeldSurface() {
   // picker or the list) and the crew's Aufträge are in — then the page appears complete.
   const tLoading = useTranslations('common')
   useBootGate('feld', !loading && !loadingAssignments, tLoading('loading'))
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReactNode>(null)
   /** Whether the error screen offers a way back. A missing token has none —
    *  there is no page behind it — but a failed claim does: the picker is still
    *  right there, and a dead end is the wrong answer to "das Netz war kurz weg". */
@@ -283,7 +283,7 @@ function FeldSurface() {
   // identity change would drag a crew back out of whatever they had navigated to.
   const passDoor = useEffectEvent(() => {
     if (!linkToken) {
-      setError(t('missingCode'))
+      setError(<LinkInvalidCard description={t('missingCode')} />)
       setLoading(false)
       return
     }
@@ -379,7 +379,7 @@ function FeldSurface() {
       // QR-Code erneut scannen» to somebody standing in a cellar sends them
       // back to a poster in the vehicle hall for nothing — and the screen it
       // said it on had no way out at all.
-      setError(err instanceof NetworkError ? t('claim.offline') : t('invalidCode'))
+      setError(isRefused(err) ? <LinkInvalidCard /> : <LinkUnreachableCard description={t('claim.offline')} />)
       setErrorRecoverable(true)
     }
   }, [token, admit, setFeld, loadAssignments, forgetDevice, t])
@@ -572,9 +572,8 @@ function FeldSurface() {
   if (error) {
     return (
       <div className="min-h-dvh bg-background flex items-center justify-center p-4">
-        <div className="max-w-md text-center">
-          <div className="text-destructive text-xl font-semibold mb-2">{t('accessRequired')}</div>
-          <div className="text-muted-foreground">{error}</div>
+        <div className="w-full max-w-md">
+          {error}
           {/* The way out. Without it the only exit from a claim that failed
               once was closing the tab — and the crew's own list was one tap
               away the whole time. */}

@@ -420,6 +420,21 @@ describe('apiClient — the transport rules every method inherits', () => {
     unsubscribe()
   })
 
+  // Sweep 22.12.2026: a restart of the server stacked nine «API Fehler – 502 Bad Gateway».
+  it('a server with a fault raises one toast in words, never the proxy\'s page or its code', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockImplementation(async () => new Response('<html>502 Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' }))
+    const failures = [1, 2, 3].map(() => apiClient.getAllSettings().catch((error: unknown) => error))
+    await vi.runAllTimersAsync()
+    for (const error of await Promise.all(failures)) {
+      expect(error).toBeInstanceOf(ApiError)
+      expect((error as ApiError).message).not.toMatch(/502|Gateway/)
+    }
+    // Every call carries the same id, so sonner shows one.
+    expect(new Set(toast.error.mock.calls.map(([, options]) => options?.id))).toEqual(new Set(['api-server-fault']))
+    expect(toast.error.mock.calls[0][0]).not.toMatch(/502|Gateway/)
+  })
+
   // UX-DESKTOP-11: the stale banner already says it – a red sticky toast on top was a second voice.
   it('stays quiet while the stale banner holds the outage, and a claim takes a raised toast down', async () => {
     vi.useFakeTimers()
