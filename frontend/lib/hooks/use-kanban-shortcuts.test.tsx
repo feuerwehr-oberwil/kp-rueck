@@ -18,7 +18,7 @@ vi.mock("sonner", () => ({
 }));
 
 const openCommandPalette = vi.fn();
-vi.mock("@/components/ui/command-palette", () => ({
+vi.mock("@/lib/app-events", () => ({
   openCommandPalette: () => openCommandPalette(),
 }));
 

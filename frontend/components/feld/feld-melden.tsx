@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Plus } from 'lucide-react'
 
-import { FeldMeldenSheet } from '@/components/feld/feld-melden-sheet'
+import { FeldMeldenSheet } from '@/components/lazy-surfaces'
 import { Button } from '@/components/ui/button'
 import type { ApiFeldAssignment, ApiFeldOwnReport } from '@/lib/api-client'
 

@@ -52,7 +52,7 @@ export { useIncidents } from "./operations/use-incidents"
 
 export function OperationsProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading: authLoading, user } = useAuth()
-  const { selectedEvent, isEventLoaded } = useEvent()
+  const { selectedEvent, isEventLoaded, rereadSelectedEvent } = useEvent()
 
   // Text drafts belong to one operator in one Ereignis (lib/field-save). A
   // different user — or a signed-out session — drops the previous one's.
@@ -182,7 +182,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     if (!dragging) replayPendingUpdatesRef.current?.()
   }, [])
 
-  const { alertAudioRef, alertAudioUnlockedRef } = useAlertAudio()
+  const { alertAudioRef, alertAudioPreload, ringAlert } = useAlertAudio()
 
   // Flush debounced board edits when the page is hidden or closed — the
   // debounce window must not silently swallow the last edit (classic case:
@@ -226,6 +226,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     isAuthenticated,
     selectedEvent,
     isEventLoaded,
+    rereadSelectedEvent,
     refreshPersonnel,
     refreshMaterials,
     loadMaterialGroups,
@@ -243,8 +244,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     boardDraggingRef,
     assignmentHoldsRef,
     mutationEpochRef,
-    alertAudioRef,
-    alertAudioUnlockedRef,
+    ringAlert,
   })
 
   const cancelResourceConflict = useCallback(() => setResourceConflict(null), [])
@@ -541,7 +541,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
         {/* Namesakes on the roster show their Kennung (components/person-name.tsx). */}
         <PersonNamingProvider roster={personnel}>{children}</PersonNamingProvider>
       </BoardSyncStatusContext.Provider>
-      <audio ref={alertAudioRef} src="/alerts/mixkit-digital-quick-tone-2866.wav" preload="auto" />
+      <audio ref={alertAudioRef} src="/alerts/mixkit-digital-quick-tone-2866.wav" preload={alertAudioPreload} />
     </OperationsContext.Provider>
   )
 }

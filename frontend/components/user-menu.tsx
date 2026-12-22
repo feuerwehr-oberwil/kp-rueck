@@ -27,7 +27,6 @@ import { VersionLabel } from '@/components/version-label';
 import { VideoGuidesMenuItem } from '@/components/clip-links';
 import { useLogout } from '@/lib/hooks/use-logout';
 import { usePolling } from '@/lib/hooks/use-polling';
-import { openCommandPalette } from '@/components/ui/command-palette';
 import { openAlarmInbox } from '@/components/alarm-inbox/alarm-inbox-store';
 import { toggleFigures } from '@/components/figures-dialog';
 import { useCommandPaletteHint } from '@/lib/hooks/use-is-mac';
@@ -48,7 +47,7 @@ import {
   readLageblattInterval,
 } from '@/lib/lageblatt';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/components/ui/hover-card';
-import { onAppEvent } from '@/lib/app-events';
+import { onAppEvent, openCommandPalette } from '@/lib/app-events';
 
 interface UserMenuProps {
   // Quick action callbacks (optional, for pages that support them)

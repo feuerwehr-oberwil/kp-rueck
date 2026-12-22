@@ -30,6 +30,21 @@ will keep holding.
 
 ### Added
 
+- **A Hoch card scrolled out of its column shows in the column header.** Beside the count, a
+  red «▲ 1» says how many Hoch cards sit above or below the visible part («1 Hoch weiter
+  unten»); a click scrolls to the next one, rings it and opens it. Not on Rückfahrt and
+  Abgeschlossen.
+- **A reopen says what stayed elsewhere.** Reopening a card out of «Abgeschlossen» puts its crew back, except
+  what went to another Einsatz or Auftrag meanwhile. A toast now names that: «Konsumstrasse 22 wieder offen –
+  TLF bleibt bei Auftrag «Keller Süd» – nicht zurückgeholt.» with «Zum Auftrag» / «Zum Einsatz». The status
+  and edit answers carry `kept_elsewhere` for it; the broadcast does not.
+
+- **An archived Ereignis says so on every screen still open on it.** When another desk archives,
+  the board shows a strip under the header at once: «Ereignis archiviert · Stand 04:12 – Meier
+  Hans hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.» with
+  «Aktuelles Ereignis wählen»; «Neuer Einsatz» is locked. The phone and the wall/share-link
+  display show the first line (a share link never names who archived). New column
+  `events.archived_by` (migration) and a live `event_update` push on archive and restore.
 - **Die Übungs-Steuerung is a «Regie» now, made for the phone.** A Feld-Autopilot reports what
   the field would report – Reko vor Ort, Reko-Bericht, the drives, «Einsatz beendet», Rapporte –
   on its own, at the pace of Ruhig / Normal / Sturm. The trainer sees what comes next with a
@@ -128,6 +143,11 @@ will keep holding.
   days, and the poll put last week's alarm on tonight's Ereignis. Measured from the sender's own
   alarm time (`started_at`, Divera's `ts_create`); the alarm stays in the Alarmeingang for a
   manual attach. An alarm without a time attaches as before.
+- **The crew and material picker says what it commits.** Its footer reads «Abbrechen» and «3 Änderungen
+  übernehmen» (the ticks added and taken off); with no change, only «Schliessen». After a vehicle lands
+  on an Einsatz or an Auftrag, a driver list that does not arrive says so, on the phone too – «Fahrer
+  von TLF nicht geprüft» with «Fahrer prüfen», which looks again – instead of skipping the driver
+  question silently.
 
 - **An empty Übung says what comes next.** On an Übung board with no Einsatz, «Eingegangen» stays
   open and says that the Übungs-Steuerung injects the Einsätze, and how to enter one yourself. The

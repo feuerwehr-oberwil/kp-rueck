@@ -99,6 +99,7 @@ function event(overrides: Partial<Event> = {}): Event {
     created_at: new Date('2026-08-01T08:00:00Z'),
     updated_at: new Date('2026-08-01T08:00:00Z'),
     archived_at: null,
+    archived_by: null,
     last_activity_at: new Date('2026-08-01T09:00:00Z'),
     incident_count: 7,
     ...overrides,

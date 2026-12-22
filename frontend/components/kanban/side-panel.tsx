@@ -7,10 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useEvent } from "@/lib/contexts/event-context"
 import type { Operation } from "@/lib/contexts/operations-context"
-import {
-  OperationDetailContent,
-  type OperationDetailContentProps,
-} from "@/components/kanban/operation-detail-content"
+import { OperationDetailContent } from "@/components/lazy-surfaces"
+import type { OperationDetailContentProps } from "@/components/kanban/operation-detail-content"
+import { useAfterFirstScreen } from "@/lib/first-screen"
 import { SIDE_PANEL_BREAKPOINT } from "@/lib/layout-breakpoints"
 import { useUnsavedDraftLeaveGuard } from "@/components/kanban/field-save-status"
 import { SlideRail } from "@/components/ui/slide-rail"
@@ -60,6 +59,9 @@ export function SidePanel({
   useEffect(() => {
     if (isWideEnough === false && mode !== 'collapsed') onModeChange('collapsed')
   }, [isWideEnough, mode, onModeChange])
+
+  // The detail mounts with the first picked Einsatz: its code is there before that.
+  useAfterFirstScreen(() => void OperationDetailContent.prefetch())
 
   if (isWideEnough !== true) return null
 

@@ -1,9 +1,9 @@
 // The house eslint plugin: where an owner correction becomes a check (AGENTS.md › «A correction
 // becomes a check»). eslint.config.mjs registers it as `kp` and scopes each rule.
 //
-// Every rule here is a WARNING that the per-rule ratchet holds (scripts/lint-ratchet.mjs ·
+// Most rules here are WARNINGS that the per-rule ratchet holds (scripts/lint-ratchet.mjs ·
 // eslint-ratchet.json): the existing count may only go down, a new occurrence fails `pnpm lint`.
-// A rule that the code already meets everywhere belongs in eslint.config.mjs as an error instead.
+// A rule that the code already meets everywhere is an error (eslint.config.mjs).
 // Rule tests: scripts/eslint-kp.test.mjs.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -14,6 +14,12 @@ const TIMERS = new Set(["setTimeout", "setInterval", "requestAnimationFrame", "r
 const READ_HOOKS = new Set(["useEffect", "useLayoutEffect", "useCallback", "usePolling"]);
 /** an `apiClient` method that reads */
 const READ_METHOD = /^(get|list|fetch)[A-Z]/;
+/** the hooks that hold a server answer: `useQuery`, `useThingQuery` (a `useSuspense…Query` always has one) */
+const QUERY_HOOK = /^use(?!Suspense)\w*Query$/;
+/** what a query says about itself – reading one of these means the file knows «not yet» from «none» */
+const ANSWERED = new Set([
+  "isPending", "isLoading", "isInitialLoading", "isFetching", "isSuccess", "isFetched", "isFetchedAfterMount", "isPlaceholderData", "status",
+]);
 /** `window.setTimeout(…)`: the globals a timer is reached through (React namespaces come from imports) */
 const GLOBALS = new Set(["window", "globalThis", "self"]);
 /** attributes and props that a user reads or a screen reader speaks */
@@ -88,6 +94,20 @@ function rendered(e) {
   return [];
 }
 
+const isEmptyList = (e) => e?.type === "ArrayExpression" && e.elements.length === 0;
+/** `x ?? []` / `x || []` around `node` */
+const fallsBackToEmpty = (node) =>
+  node.parent.type === "LogicalExpression" && node.parent.operator !== "&&" && node.parent.left === node && isEmptyList(node.parent.right);
+/** `!x`, `x === …`, `x && …`, `x ? …`: the code asks whether there is a value */
+const isAsked = (node) => {
+  const p = node.parent;
+  if (p.type === "UnaryExpression") return p.operator === "!";
+  if (p.type === "BinaryExpression") return /^[!=]==?$/.test(p.operator);
+  if (p.type === "LogicalExpression") return p.operator === "&&" && p.left === node;
+  return (p.type === "ConditionalExpression" || p.type === "IfStatement") && p.test === node;
+};
+const propName = (node) => (node.computed || node.key?.type !== "Identifier" ? undefined : node.key.name);
+
 /** @type {import('eslint').ESLint.Plugin} */
 export default {
   // An ESLint cache keys on the config, where a plugin is its name and version: the content hash
@@ -135,6 +155,55 @@ export default {
             context.report({ node: c, messageId: "read", data: { name: c.property.name, hook } });
             return;
           }
+        },
+      }),
+    },
+
+    // «Not known yet» is not «none»: a query's data that falls back to `[]` draws «Keine …» (or a
+    // small list that then grows) until the answer is in. Most jumps of the layout-shift round of
+    // 22.12.2026 came from this. Reports `data = []` and `data ?? []` on a query of the same file
+    // when nothing there asks the query whether it has answered (`isPending`, `isSuccess`, `!data`).
+    "no-empty-before-loaded": {
+      meta: {
+        type: "suggestion",
+        schema: [],
+        messages: {
+          empty: "This query's data falls back to [] and nothing here asks whether it has answered: «not loaded» looks like «none». Read isPending (or keep undefined) and say LoadingStatus – docs/FRONTEND.md › Loading states.",
+        },
+      },
+      create: (context) => ({
+        VariableDeclarator(node) {
+          const call = node.init;
+          if (call?.type !== "CallExpression" || call.callee.type !== "Identifier" || !QUERY_HOOK.test(call.callee.name)) return;
+          const refs = (name) =>
+            context.sourceCode.getDeclaredVariables(node).find((v) => v.name === name)?.references
+              .filter((r) => r.isRead()).map((r) => r.identifier) ?? [];
+          const empties = [];
+          const readData = (use) => {
+            if (fallsBackToEmpty(use)) empties.push(use.parent.right);
+            return isAsked(use);
+          };
+          if (node.id.type === "ObjectPattern") {
+            for (const p of node.id.properties) {
+              if (p.type !== "Property" || ANSWERED.has(propName(p))) return; // `...rest` may carry it
+              if (propName(p) !== "data") continue;
+              const target = p.value.type === "AssignmentPattern" ? p.value.left : p.value;
+              if (p.value.type === "AssignmentPattern" && isEmptyList(p.value.right)) {
+                empties.push(p.value.right);
+                continue; // `!data` asks nothing here: the default is always there
+              }
+              if (target.type === "Identifier" && refs(target.name).map(readData).includes(true)) return;
+            }
+          } else if (node.id.type === "Identifier") {
+            for (const use of refs(node.id.name)) {
+              const m = use.parent;
+              // handed on whole: what the other side asks is not visible from here
+              if (m.type !== "MemberExpression" || m.object !== use || m.computed) return;
+              if (ANSWERED.has(m.property.name)) return;
+              if (m.property.name === "data" && readData(m)) return;
+            }
+          }
+          for (const e of empties) context.report({ node: e, messageId: "empty" });
         },
       }),
     },

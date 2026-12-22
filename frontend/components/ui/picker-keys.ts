@@ -32,7 +32,7 @@ const STEPS: Partial<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowRight: 1, Ar
  * - **Space** ticks / unticks the focused tile: tiles are buttons, so that is the browser's own
  *   activation, untouched here. In the search field Space types a space (names have spaces).
  * - **Enter** anywhere in the picker – the search field and the tiles included – is the main
- *   answer: the LAST button of the `PICKER_FOOTER` («Übernehmen», «Fertig», «Als Reko
+ *   answer: the LAST button of the `PICKER_FOOTER` («Übernehmen», «3 Änderungen übernehmen», «Als Reko
  *   markieren»), and only while it is enabled. Another control (Abbrechen, «Filter
  *   zurücksetzen», the ✕) keeps its own Enter.
  * - **↓** from the search field goes to the first tile; ↓ / ↑ (and → / ←) walk the tiles in

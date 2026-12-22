@@ -17,6 +17,7 @@ from ..logging_config import get_logger
 from ..standby import SUBSCRIPTION
 from ..websocket_manager import (
     broadcast_closure_update,
+    broadcast_event_update,
     broadcast_group_update,
     broadcast_incident_update,
     broadcast_personnel_update,
@@ -47,6 +48,7 @@ async def _watch() -> None:
                     await broadcast_group_update({}, "refresh")
                     await broadcast_personnel_update({}, "refresh")
                     await broadcast_closure_update()
+                    await broadcast_event_update()  # an archive or restore mirrored in
                 last = position
         except Exception as exc:  # a failed probe must never end the loop
             logger.warning(f"Standby watch probe failed: {exc}")

@@ -141,4 +141,19 @@ describe('Regie page', () => {
     await waitFor(() => expect(api.setRegie).toHaveBeenCalledWith('e1', { paused: true }))
     expect(await screen.findByRole('button', { name: 'Übung fortsetzen' })).toHaveTextContent('Weiter')
   })
+
+  it('before the clock starts the run strip draws nothing – no card that says only «Übung» (owner 21.12.)', async () => {
+    api.getRegie.mockResolvedValue(regie({ running_seconds: null }))
+    renderWithIntl(
+      <RegieProvider eventId="e1">
+        <div data-testid="strip">
+          <RegieRunStrip />
+        </div>
+        <RegieTimeline />
+      </RegieProvider>,
+    )
+    // The timeline shows once the state has landed; by then the strip has had its say.
+    expect(await screen.findByText('Als Nächstes')).toBeInTheDocument()
+    expect(screen.getByTestId('strip')).toBeEmptyDOMElement()
+  })
 })
