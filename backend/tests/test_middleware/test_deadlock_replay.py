@@ -1,6 +1,7 @@
 """A save the database cancelled is repeated once – and never one that did something already."""
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from types import SimpleNamespace
@@ -8,13 +9,13 @@ from unittest.mock import patch
 
 import pytest
 import pytest_asyncio
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.database import AppSession, commit_request, get_db
+from app.database import AppSession, commit_request, get_db, never_repeat
 from app.middleware.deadlock_replay import DeadlockReplayMiddleware
 from app.models import Incident
 from tests.conftest import wait_until_blocked
@@ -88,6 +89,31 @@ async def test_a_save_that_lost_a_deadlock_is_repeated_and_answers(board, caplog
     ]
 
 
+async def _answers_its_own_500(db: AsyncSession, _attempt: int) -> None:
+    try:  # as the alarm intake and the Divera webhook do
+        await db.execute(CANCELLED)
+    except DBAPIError:
+        raise HTTPException(500, "Alarm konnte nicht verarbeitet werden") from None
+
+
+async def _goes_on(db: AsyncSession, _attempt: int) -> None:
+    with contextlib.suppress(DBAPIError):  # as the automatic print does: the save must not fail for it
+        await db.execute(CANCELLED)
+    await db.execute(text("SELECT 1"))  # «current transaction is aborted»
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("save", [_answers_its_own_500, _goes_on])
+async def test_a_deadlock_the_route_caught_is_repeated_too(board, save: Save):
+    async def once(db: AsyncSession, attempt: int) -> None:
+        if attempt == 1:
+            await save(db, attempt)
+
+    board.save = once
+    response = await board.client.post("/save")
+    assert (response.status_code, response.json()) == (200, {"attempt": 2})
+
+
 async def _always_cancelled(db: AsyncSession, _attempt: int) -> None:
     await db.execute(CANCELLED)
 
@@ -95,6 +121,11 @@ async def _always_cancelled(db: AsyncSession, _attempt: int) -> None:
 async def _cancelled_after_a_commit(db: AsyncSession, _attempt: int) -> None:
     await db.execute(text("SELECT 1"))
     await db.commit()  # as the routes do that then call Divera or KP Front
+    await db.execute(CANCELLED)
+
+
+async def _cancelled_after_an_outside_effect(db: AsyncSession, _attempt: int) -> None:
+    never_repeat()
     await db.execute(CANCELLED)
 
 
@@ -108,6 +139,7 @@ async def _another_error(db: AsyncSession, _attempt: int) -> None:
     [
         pytest.param(_always_cancelled, {"url": "/save"}, 2, id="cancelled again: only one repeat"),
         pytest.param(_cancelled_after_a_commit, {"url": "/save"}, 1, id="something was committed"),
+        pytest.param(_cancelled_after_an_outside_effect, {"url": "/save"}, 1, id="something outside was done"),
         pytest.param(_another_error, {"url": "/save"}, 1, id="another database error"),
         pytest.param(_always_cancelled, {"url": "/save", "files": {"photo": b"jpg"}}, 1, id="an upload"),
         pytest.param(_always_cancelled, {"url": "/api/standby/sync"}, 1, id="the standby sync"),

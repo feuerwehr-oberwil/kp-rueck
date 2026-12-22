@@ -5,11 +5,12 @@ them (SQLSTATE 40P01) and rolls it back whole; the other goes through. The opera
 got «Interner Serverfehler» and had to save again. Each repeat is one WARNING in the log – that is
 also how we learn how often it happens.
 
-Repeated only while nothing of the first try is out:
+Repeated is a request that failed – an exception, or a 5xx its route made of it – after a deadlock,
+and only while nothing of the first try is out:
 
-- no answer sent, and nothing committed (``database.request_commits``). A route that commits in the
-  middle would do that part twice; the ones that alarm over Divera or hand over to KP Front commit
-  before they send. Broadcasts wait for the commit (``after_commit``), so none went out.
+- no answer sent, and nothing a rollback does not undo (``database.RequestRun.final``). A route that
+  commits in the middle would do that part twice; the ones that alarm over Divera or hand over to
+  KP Front commit before they send. Broadcasts wait for the commit (``after_commit``).
 - not an upload: its files are on disk, its body is megabytes.
 - not the standby sync: the box asks again by itself (``app/standby_sync.py``).
 
@@ -19,14 +20,12 @@ Pure ASGI, like its neighbours.
 
 import logging
 
-from sqlalchemy.exc import DBAPIError
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from ..database import RequestCommits, request_commits
+from ..database import RequestRun, request_run
 
 logger = logging.getLogger(__name__)
 
-_DEADLOCK = "40P01"
 _STANDBY_SYNC = "/api/standby/"
 
 
@@ -46,8 +45,10 @@ class DeadlockReplayMiddleware:
             return
 
         untouched = dict(scope)  # the router writes its match into the first try's scope
+        run = RequestRun()
         read: list[Message] = []
         answered = False
+        withheld = False  # the route's own 5xx for the cancelled save: the repeat answers instead
 
         async def keeping_receive() -> Message:
             message = await receive()
@@ -55,20 +56,24 @@ class DeadlockReplayMiddleware:
             return message
 
         async def watched_send(message: Message) -> None:
-            nonlocal answered
-            answered = True
-            await send(message)
+            nonlocal answered, withheld
+            if message["type"] == "http.response.start":
+                withheld = message["status"] >= 500 and run.deadlocked and not run.final
+            if not withheld:
+                answered = True
+                await send(message)
 
-        commits = RequestCommits()
-        token = request_commits.set(commits)
+        token = request_run.set(run)
         try:
             await self.app(scope, keeping_receive, watched_send)
-            return
-        except DBAPIError as exc:
-            if getattr(exc.orig, "sqlstate", None) != _DEADLOCK or answered or commits.any:
+        except Exception:
+            if answered or run.final or not run.deadlocked:
                 raise
+        else:
+            if not withheld:
+                return
         finally:
-            request_commits.reset(token)
+            request_run.reset(token)
 
         logger.warning("%s %s: cancelled by a database deadlock, repeating it once", scope["method"], scope["path"])
         again = iter(read)

@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
 from fastapi import Depends
-from sqlalchemy import Delete, Update
-from sqlalchemy.engine import CursorResult
+from sqlalchemy import Delete, Update, event
+from sqlalchemy.engine import CursorResult, Engine, ExceptionContext
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -34,14 +34,33 @@ _AFTER_ROLLBACK = "kp_after_rollback"
 
 
 @dataclass
-class RequestCommits:
-    """Has anything been committed during this request? Then it must not run a second time."""
+class RequestRun:
+    """What ``middleware/deadlock_replay.py`` must know about the request it runs."""
 
-    any: bool = False
+    #: Postgres cancelled one of its transactions because of a deadlock.
+    deadlocked: bool = False
+    #: It did something a rollback does not undo – it must not run a second time.
+    final: bool = False
 
 
-#: Set per request by ``middleware/deadlock_replay.py``, marked by every ``AppSession.commit()``.
-request_commits: ContextVar[RequestCommits | None] = ContextVar("request_commits", default=None)
+#: Set per request by ``middleware/deadlock_replay.py``.
+request_run: ContextVar[RequestRun | None] = ContextVar("request_run", default=None)
+
+
+def never_repeat() -> None:
+    """Call before an effect outside the database that is not queued with ``after_commit``: this
+    request is not repeated after a deadlock. Every ``AppSession.commit()`` does it too."""
+    if (run := request_run.get()) is not None:
+        run.final = True
+
+
+@event.listens_for(Engine, "handle_error")
+def _note_deadlock(context: ExceptionContext) -> None:
+    """Noted here and not from the exception a request ends with: routes catch it, answer their own
+    500, or run into the follow-up error of the cancelled transaction."""
+    run = request_run.get()
+    if run is not None and getattr(context.original_exception, "sqlstate", None) == "40P01":
+        run.deadlocked = True
 
 
 class AppSession(AsyncSession):
@@ -55,8 +74,7 @@ class AppSession(AsyncSession):
 
     async def commit(self) -> None:
         await super().commit()
-        if (commits := request_commits.get()) is not None:
-            commits.any = True
+        never_repeat()
         self.info.pop(_AFTER_ROLLBACK, None)
         queued = self.info.pop(_AFTER_COMMIT, [])
         for emit in queued:
