@@ -2272,7 +2272,13 @@
         "clear": "Retirer",
         "save": "Enregistrer",
         "chipHint": "Clic : modifier ou retirer"
-      }
+      },
+      "checkedOut": "{name} parti à {time} · encore attribué",
+      "notCheckedIn": "{name} pas annoncé présent · encore attribué",
+      "releaseCheckedOut": "Libérer",
+      "releaseCheckedOutTitle": "Libérer {name} de cette intervention",
+      "checkedOutCount": "{count, plural, one {# parti} other {# partis}} · encore attribué",
+      "notCheckedInCount": "{count, plural, one {# non enregistré} other {# non enregistrés}} · encore attribué"
     },
     "column": {
       "ariaLabelWithCount": "colonne {title} ({count, plural, one {# intervention} other {# interventions}})",
@@ -2640,6 +2646,9 @@
       "since": "depuis {time}",
       "unavailable": "indisponible",
       "leftAt": "départ {time}",
+      "againClick": "Clic : de nouveau présent",
+      "againTap": "Toucher : de nouveau présent",
+      "removeEntry": "Supprimer l’entrée {from} – {to}",
       "assignedChip": "attribuée",
       "assignedTo": "attribuée : {where}",
       "assignedTitle": "{name} est encore attribué",

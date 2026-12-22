@@ -27,7 +27,7 @@ import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { attachClosestEdge, extractClosestEdge, type Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
 import { DropIndicator } from '@atlaskit/pragmatic-drag-and-drop-react-drop-indicator/box'
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
-import { sameCrew, sameVehicles } from "@/lib/operation-equality"
+import { sameCheckedOut, sameCrew, sameVehicles } from "@/lib/operation-equality"
 import { takesAssignments } from "@/lib/assignable"
 import { isResourceDrag, type BoardDragSource, type BoardDropTarget } from "@/lib/board-drag"
 import { rapportApplies } from "@/lib/rapport-visibility"
@@ -277,6 +277,7 @@ function DraggableOperationBase({
   // A hidden block has to take its separator and its gap with it.
   const showRekoPerson = cardView.reko && !!operation.assignedReko
   const showCrewRow = cardView.mannschaft && !auftrag && operation.crew.length > 0
+  const showCheckedOut = cardView.mannschaft && !auftrag && (operation.checkedOutCrew?.length ?? 0) > 0
   const showVehicleRow = cardView.fahrzeuge && !auftrag && (operation.zuFuss || operation.vehicles.length > 0)
   const showMaterialRow = cardView.material && !auftrag && operation.materials.length > 0
   // Nachbarhilfe is a status, not a detail — it stays on every preset, same as
@@ -286,7 +287,7 @@ function DraggableOperationBase({
   // resource block — and no longer a reason to render that block at all, which
   // it used to be for an incident carrying nothing else.
   const showResourceBlock =
-    showRekoPerson || showCrewRow || showVehicleRow || showMaterialRow
+    showRekoPerson || showCrewRow || showCheckedOut || showVehicleRow || showMaterialRow
   const showMeldungBlock = cardView.meldung && !!operation.notes
   const showMelderBlock = cardView.melder && !!(operation.contact || operation.contactPhone)
   const showAuftragBlock = cardView.auftrag && !!auftrag
@@ -960,6 +961,7 @@ function DraggableOperationBase({
                 materials={materials}
                 showRekoPerson={showRekoPerson}
                 showCrewRow={showCrewRow}
+                showCheckedOut={showCheckedOut}
                 showVehicleRow={showVehicleRow}
                 showMaterialRow={showMaterialRow}
                 vehicleDrivers={vehicleDrivers}
@@ -1215,6 +1217,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.leaderId === nextProps.operation.leaderId &&
     prevProps.operation.leaderName === nextProps.operation.leaderName &&
     sameCrew(prevProps.operation.crew, nextProps.operation.crew) &&
+    sameCheckedOut(prevProps.operation.checkedOutCrew, nextProps.operation.checkedOutCrew) &&
     sameStrings(prevProps.operation.materials, nextProps.operation.materials) &&
     sameVehicles(prevProps.operation.vehicles, nextProps.operation.vehicles) &&
     // The driver in «Name · Funkrufname (Fahrer)» lives OUTSIDE the operation —

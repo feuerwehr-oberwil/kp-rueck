@@ -30,6 +30,13 @@ will keep holding.
 
 ### Added
 
+- **Somebody who went home while still assigned shows on the card.** An amber line under the
+  crew says «Frei Daniel ausgecheckt 02:31 · Noch zugewiesen», with «Freigeben» for editors; the
+  wall and the share link show only «1 ausgecheckt · noch zugewiesen». In the Appell, a click on
+  a «gegangen» row checks the person in again and keeps the first stint («von – bis» in the row,
+  as in KP Front); «Eintrag löschen» is a bin at the row end and takes the latest stint only. The
+  board's assignments carry `not_present`, the attendance lists `earlier_stints` (additive).
+
 - **A Hoch card scrolled out of its column shows in the column header.** Beside the count, a
   red «▲ 1» says how many Hoch cards sit above or below the visible part («1 Hoch weiter
   unten»); a click scrolls to the next one, rings it and opens it. Not on Rückfahrt and

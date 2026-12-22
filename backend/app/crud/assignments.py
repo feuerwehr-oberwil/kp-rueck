@@ -15,6 +15,7 @@ from .. import schemas
 from ..models import (
     AuditLog,
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
@@ -758,20 +759,45 @@ async def get_assignments_by_event(
 
     result = await db.execute(assignments_query)
     assignments = result.scalars().all()
+    not_present = await _not_present(
+        db, event_id, {a.resource_id for a in assignments if a.resource_type == "personnel"}
+    )
     # The vehicles that broke down in the Übung: the card says «ausgefallen (Übung)».
     broken_down = await assignments_with_fact(db, incident_ids, "vehicle_down")
 
     # Group by incident_id
     assignments_by_incident: dict[uuid.UUID, list[schemas.AssignmentResponse]] = {}
     for assignment in assignments:
-        if assignment.incident_id not in assignments_by_incident:
-            assignments_by_incident[assignment.incident_id] = []
-
-        response = schemas.AssignmentResponse.model_validate(assignment)
-        response.down_in_exercise = assignment.id in broken_down
-        assignments_by_incident[assignment.incident_id].append(response)
+        row = schemas.AssignmentResponse.model_validate(assignment)
+        if assignment.resource_type == "personnel":
+            row.not_present = not_present.get(assignment.resource_id)
+        row.down_in_exercise = assignment.id in broken_down
+        assignments_by_incident.setdefault(assignment.incident_id, []).append(row)
 
     return assignments_by_incident
+
+
+async def _not_present(
+    db: AsyncSession, event_id: uuid.UUID, personnel_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, schemas.NotPresent]:
+    """Of these assigned people, who is not checked in at the Ereignis – with the departure of
+    somebody who went home. A check-out keeps the assignment on purpose (kp-rueck-8); the card
+    shows it so the desk releases it."""
+    if not personnel_ids:
+        return {}
+    rows = await db.execute(
+        select(Personnel.id, Personnel.name, EventAttendance.checked_in, EventAttendance.checked_out_at)
+        .outerjoin(
+            EventAttendance,
+            and_(EventAttendance.personnel_id == Personnel.id, EventAttendance.event_id == event_id),
+        )
+        .where(Personnel.id.in_(personnel_ids))
+    )
+    return {
+        person_id: schemas.NotPresent(name=name, checked_out_at=checked_out_at)
+        for person_id, name, checked_in, checked_out_at in rows.all()
+        if not checked_in
+    }
 
 
 async def auto_release_incident_resources(
