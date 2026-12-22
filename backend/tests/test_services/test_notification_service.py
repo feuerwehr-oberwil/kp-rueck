@@ -1693,9 +1693,12 @@ class TestVehicleOnSite:
     """«TLF 1 vor Ort»: a vehicle with a GPS fix close to its Einsatz."""
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("own_einsatz", [False, True])
     async def test_an_auftrag_vehicle_rings_at_the_stop_it_stands_at(
-        self, db_session: AsyncSession, notif_event: Event, test_user: User
+        self, db_session: AsyncSession, notif_event: Event, test_user: User, own_einsatz: bool
     ):
+        """At the nearest stop – unless it is on one of the stops by itself too (a `/feld` takeover
+        leaves both rows): the Regie reads the arrival from that row."""
         route = IncidentGroup(id=uuid4(), event_id=notif_event.id, name="Sturmholz Nord")
         vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available")
         db_session.add_all([route, vehicle])
@@ -1728,7 +1731,13 @@ class TestVehicleOnSite:
                 IncidentGroupAssignment(incident_group_id=route.id, resource_type="vehicle", resource_id=vehicle.id),
             ]
         )
+        await db_session.flush()
+        own_row = None
+        if own_einsatz:
+            own_row = IncidentAssignment(incident_id=next_door.id, resource_type="vehicle", resource_id=vehicle.id)
+            db_session.add(own_row)
         await db_session.commit()
+        at = next_door if own_row else here
 
         fix = VehiclePosition(
             device_id=1,
@@ -1742,9 +1751,11 @@ class TestVehicleOnSite:
         with patch("app.services.traccar_poller.traccar_poller.cached_positions", return_value=[fix]):
             alerts = await _check_geofence_alerts(db_session, notif_event.id, NotificationSettings())
 
-        assert [(a.type, a.incident_id) for a in alerts] == [("vehicle_arrived", here.id)]
-        facts = await db_session.scalars(select(AuditLog.resource_id).where(AuditLog.action_type == "vehicle_on_site"))
-        assert list(facts) == [here.id]
+        assert [(a.type, a.incident_id) for a in alerts] == [("vehicle_arrived", at.id)]
+        fact = (await db_session.scalars(select(AuditLog).where(AuditLog.action_type == "vehicle_on_site"))).one()
+        assert fact.resource_id == at.id
+        if own_row:
+            assert (fact.changes_json or {})["assignment_id"] == str(own_row.id)
 
 
 class TestNotificationTypeConstraintParity:
