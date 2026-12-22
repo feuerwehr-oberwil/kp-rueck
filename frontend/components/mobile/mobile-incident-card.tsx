@@ -22,6 +22,7 @@ import { ChevronUp, ChevronDown, Minus, Binoculars, AlertTriangle } from "lucide
 import { type Operation } from "@/lib/contexts/operations-context"
 import { IncidentNumber } from "@/components/ui/incident-number"
 import { IncidentTimeRow } from "@/components/ui/incident-time"
+import { AmWartenChip } from "@/components/mobile/am-warten-chip"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { LeaderGlyph } from "@/components/kanban/leader-badge"
 import { DuplicateFlag } from "@/components/duplicates/duplicate-flag"
@@ -259,6 +260,12 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
         )}
       </div>
 
+      {operation.amWarten && (
+        <div className="mt-1.5 flex pl-6">
+          <AmWartenChip operation={operation} />
+        </div>
+      )}
+
       {/* The fact block (image #21): Meldung, Mannschaft, Fahrzeuge (with
           driver and the stays/returns word), Reko. Rows without a value
           disappear, so a fresh card stays two lines tall. */}
@@ -341,6 +348,8 @@ export const MobileIncidentCard = memo(MobileIncidentCardBase, (prevProps, nextP
     prev.number === next.number &&
     prev.status === next.status &&
     prev.priority === next.priority &&
+    prev.amWarten === next.amWarten &&
+    prev.amWartenNote === next.amWartenNote &&
     prev.location === next.location &&
     // The fact block renders these, so they all gate the memo — a comparator
     // that ignores a field leaves stale text on screen after a poll.
