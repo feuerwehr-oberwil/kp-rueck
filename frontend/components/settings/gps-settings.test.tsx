@@ -26,6 +26,7 @@ const capability = (configured: boolean) => ({
 });
 
 beforeEach(() => {
+  localStorage.clear();
   // Default for the older specs below: the registry never answers, which means
   // "we don't know yet" and must lock nothing.
   getIntegrations.mockReset().mockRejectedValue(new Error("offline"));
