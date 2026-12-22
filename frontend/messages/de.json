@@ -343,7 +343,8 @@
       "logoutDescription": "Dieses Gerät ist danach abgemeldet. Zum Weiterarbeiten meldet sich jemand wieder an.",
       "cancel": "Abbrechen",
       "version": "Version {label}",
-      "versionHint": "Stand dieser Installation: Version · Commit · Build-Datum"
+      "versionHint": "Stand dieser Installation: Version · Commit · Build-Datum",
+      "logoutUnsaved": "{count, plural, one {1 Text ist nicht gespeichert und geht verloren.} other {# Texte sind nicht gespeichert und gehen verloren.}}"
     }
   },
   "kanban": {
@@ -841,7 +842,7 @@
     },
     "column": {
       "ariaLabelWithCount": "Spalte {title} ({count, plural, one {# Einsatz} other {# Einsätze}})",
-      "ariaLabel": "{title} column",
+      "ariaLabel": "Spalte {title}",
       "collapse": "Spalte einklappen",
       "dropHere": "Einsatz hier ablegen",
       "empty": "Noch keine Einsätze.",
@@ -1102,7 +1103,7 @@
       "routenEditor": "Auftrags-Editor",
       "stopsCount": "Zugewiesene Einsätze ({count})",
       "deleteTitle": "Auftrag «{name}» löschen?",
-      "deleteDescription": "Die Einsätze bleiben auf dem Board. Nur der Auftrag wird gelöscht.",
+      "deleteDescription": "Mannschaft, Fahrzeuge und Material werden frei, die Reihenfolge der Stopps geht verloren. Die Einsätze bleiben auf dem Board.",
       "deleteConfirm": "Löschen",
       "map": "Karte",
       "dragStop": "Stopp verschieben",
@@ -1696,7 +1697,9 @@
       "assign": "Zuweisen",
       "remove": "Vormerkung löschen",
       "queuePos": "{position}. Danach",
-      "bandAria": "Danach vorgemerkt: {names}"
+      "bandAria": "Danach vorgemerkt: {names}",
+      "removeTitle": "Vormerkung von {name} löschen?",
+      "removeDescription": "Eine neue Vormerkung kommt ans Ende der Reihe."
     }
   },
   "map": {
@@ -2003,6 +2006,14 @@
       "removeFailed": "Sperrung konnte nicht entfernt werden",
       "saveFailed": "Sperrung konnte nicht gespeichert werden",
       "textMissing": "Ein kurzer Text fehlt noch."
+    },
+    "controls": {
+      "map": "Karte",
+      "marker": "Markierung",
+      "zoomIn": "Vergrössern",
+      "zoomOut": "Verkleinern",
+      "closePopup": "Schliessen",
+      "attribution": "Quellen der Karte"
     }
   },
   "settings": {
@@ -3134,7 +3145,9 @@
       "chooseFile": "Datei wählen",
       "denseHint": "ziehen, einfügen oder Datei wählen",
       "photoNumber": "Foto {number}",
-      "removePhoto": "Foto {number} verwerfen"
+      "removePhoto": "Foto {number} löschen",
+      "removeTitle": "Foto löschen?",
+      "removeDescription": "Das lässt sich nicht rückgängig machen."
     },
     "form": {
       "arrivalError": "Ankunft melden fehlgeschlagen",
@@ -3721,7 +3734,8 @@
       "severityWarning": "Warnung",
       "severityInfo": "Info",
       "moveToActive": "Nach «Im Einsatz» verschieben",
-      "moveToComplete": "Nach Rückfahrt"
+      "moveToComplete": "Nach Rückfahrt",
+      "ariaLabel": "Meldung: {severity}"
     },
     "messages": {
       "feldCodeRotated": "Feld-Code für {event} nach zu vielen Fehlversuchen neu erzeugt",
@@ -3780,7 +3794,9 @@
         "outOfService": "{resource} ist nicht einsatzbereit.",
         "resourceGone": "{resource} ist nicht mehr auf dem Board.",
         "unavailable": "{resource} ist als nicht verfügbar gemeldet.",
-        "changedMeanwhile": "Inzwischen anderswo zugewiesen oder entfernt – die neuere Zuweisung bleibt."
+        "changedMeanwhile": "Inzwischen anderswo zugewiesen oder entfernt – die neuere Zuweisung bleibt.",
+        "replaced": "Inzwischen ist {where} auf Reko – diese neuere Zuweisung bleibt.",
+        "notReko": "{resource} hat die Reko-Funktion nicht mehr."
       }
     },
     "planned": {

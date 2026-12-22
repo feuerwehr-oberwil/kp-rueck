@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { translateOutsideReact } from '@/lib/i18n-messages'
 import { getApiUrl } from '@/lib/env'
 import { cn } from '@/lib/utils'
+import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 
 /**
@@ -183,6 +184,28 @@ interface PhotoUploadProps {
   /** Open a stored photo in the incident's viewer (`components/photos/photo-viewer.tsx`).
    *  Absent where no viewer is mounted: the thumbnails stay pictures. */
   onOpenPhoto?: (filename: string) => void
+}
+
+/** The ✕ in a photo's corner. The button (`className`: its size) is larger than the disc it shows. */
+function RemovePhotoButton({ label, disabled, onClick, className }: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  className: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className={cn("absolute right-0 top-0 flex cursor-pointer items-center justify-center text-destructive disabled:hidden", className)}
+    >
+      <span className="flex size-6 items-center justify-center rounded-full bg-background/90 shadow-sm ring-1 ring-destructive/50">
+        <X className="size-4" />
+      </span>
+    </button>
+  )
 }
 
 export default function PhotoUpload({
@@ -419,6 +442,10 @@ export default function PhotoUpload({
   const queuedCount = queue.filter(item => item.state.status !== 'done').length
   const doneCount = queue.filter(item => item.state.status === 'done').length
 
+  /** The photo whose ✕ was pressed: the question before the file is gone from the server. */
+  const [askRemove, setAskRemove] = useState<string | null>(null)
+
+  /** After the question. Throws when the delete failed, so the question stays for a retry. */
   async function handleRemovePhoto(filename: string) {
     try {
       // Delete from backend first
@@ -439,6 +466,7 @@ export default function PhotoUpload({
     } catch (error) {
       console.error('Delete failed:', error)
       toast.error(t('deleteFailed'))
+      throw error
     }
   }
 
@@ -635,20 +663,13 @@ export default function PhotoUpload({
                   className="absolute inset-0 cursor-zoom-in"
                 />
               )}
-              <button
-                type="button"
-                onClick={() => void handleRemovePhoto(filename)}
+              <RemovePhotoButton
+                label={t('removePhoto', { number: index + 1 })}
                 disabled={disabled}
-                aria-label={t('removePhoto', { number: index + 1 })}
-                className={cn(
-                  "flex cursor-pointer items-center justify-center text-destructive transition-opacity disabled:hidden",
-                  onOpenPhoto
-                    ? "absolute right-1 top-1 size-6 rounded-full bg-background/90 opacity-0 shadow-sm group-hover:opacity-100 focus-visible:opacity-100"
-                    : "absolute inset-0 bg-background/70 opacity-0 group-hover:opacity-100",
-                )}
-              >
-                <X className="size-4" />
-              </button>
+                onClick={() => setAskRemove(filename)}
+                // With a mouse the ✕ comes on hover; a finger has no hover, so there it stands.
+                className="size-8 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100"
+              />
             </span>
           ))}
           <button
@@ -690,15 +711,12 @@ export default function PhotoUpload({
                       className="absolute inset-0 cursor-zoom-in"
                     />
                   )}
-                  <button
-                    type="button"
-                    onClick={() => void handleRemovePhoto(filename)}
+                  <RemovePhotoButton
+                    label={t('removePhoto', { number: index + 1 })}
                     disabled={disabled}
-                    aria-label={t('removePhoto', { number: index + 1 })}
-                    className="absolute top-1 right-1 cursor-pointer p-1 bg-background/90 text-destructive ring-1 ring-destructive/50 rounded-full hover:bg-background transition-colors shadow-md disabled:hidden"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                    onClick={() => setAskRemove(filename)}
+                    className="size-11"
+                  />
                 </div>
               ))}
             </div>
@@ -719,6 +737,15 @@ export default function PhotoUpload({
             </p>
           )}
         </>
+      )}
+      {askRemove && (
+        <DeleteConfirmDialog
+          open
+          onOpenChange={(open) => !open && setAskRemove(null)}
+          title={t('removeTitle')}
+          description={t('removeDescription')}
+          onConfirm={() => handleRemovePhoto(askRemove)}
+        />
       )}
     </div>
   )

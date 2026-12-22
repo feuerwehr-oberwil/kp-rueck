@@ -332,6 +332,16 @@ export function unsavedFieldDrafts(incidentId?: string): Array<{ incidentId: str
   return out
 }
 
+/** How many texts of the current user the server has not confirmed (any Ereignis): failed, in
+ *  conflict, being typed or on their way. «Abmelden» loses every one of them. */
+export function unconfirmedFieldTextCount(): number {
+  const user = userOf(scope)
+  if (user === null) return 0
+  let count = 0
+  for (const [key, entry] of entries) if (entry.draft !== null && userOfKey(key) === user) count++
+  return count
+}
+
 /** What the `pagehide` flush may carry, with room for the rest of each body: browsers refuse
  *  more than 64 KiB in flight across all of the page's keepalive requests together. */
 const KEEPALIVE_TEXT_BYTES = 60_000

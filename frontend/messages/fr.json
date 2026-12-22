@@ -1732,7 +1732,9 @@
       "assign": "Attribuer",
       "remove": "Supprimer la planification",
       "queuePos": "{position}e ensuite",
-      "bandAria": "Planifié ensuite : {names}"
+      "bandAria": "Planifié ensuite : {names}",
+      "removeTitle": "Supprimer la planification de {name} ?",
+      "removeDescription": "Une nouvelle planification se met à la fin de la file."
     }
   },
   "intake": {
@@ -2299,7 +2301,7 @@
     },
     "column": {
       "ariaLabelWithCount": "colonne {title} ({count, plural, one {# intervention} other {# interventions}})",
-      "ariaLabel": "colonne {title}",
+      "ariaLabel": "Colonne {title}",
       "collapse": "Replier la colonne",
       "dropHere": "Déposer l’intervention ici",
       "empty": "Aucune intervention",
@@ -2560,7 +2562,7 @@
       "routenEditor": "Éditeur de mission",
       "stopsCount": "Interventions attribuées ({count})",
       "deleteTitle": "Supprimer la mission « {name} » ?",
-      "deleteDescription": "Les interventions restent sur le tableau. Seule la mission est supprimée.",
+      "deleteDescription": "L’effectif, les véhicules et le matériel sont libérés, l’ordre des étapes est perdu. Les interventions restent sur le tableau.",
       "deleteConfirm": "Supprimer",
       "map": "Carte",
       "dragStop": "Déplacer l’étape",
@@ -3242,6 +3244,14 @@
       "removeFailed": "La fermeture n’a pas pu être retirée",
       "saveFailed": "La fermeture n’a pas pu être enregistrée",
       "textMissing": "Il manque encore un texte court."
+    },
+    "controls": {
+      "map": "Carte",
+      "marker": "Repère",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "closePopup": "Fermer",
+      "attribution": "Sources de la carte"
     }
   },
   "nav": {
@@ -3332,7 +3342,8 @@
       "logoutDescription": "Cet appareil sera ensuite déconnecté. Pour continuer, quelqu’un se reconnecte.",
       "cancel": "Annuler",
       "version": "Version {label}",
-      "versionHint": "État de cette installation : version · commit · date du build"
+      "versionHint": "État de cette installation : version · commit · date du build",
+      "logoutUnsaved": "{count, plural, one {1 texte n’est pas enregistré et sera perdu.} other {# textes ne sont pas enregistrés et seront perdus.}}"
     }
   },
   "notifications": {
@@ -3525,7 +3536,8 @@
       "severityWarning": "Avertissement",
       "severityInfo": "Info",
       "moveToActive": "Déplacer vers « En intervention »",
-      "moveToComplete": "Vers Retour"
+      "moveToComplete": "Vers Retour",
+      "ariaLabel": "Annonce : {severity}"
     },
     "messages": {
       "feldCodeRotated": "Nouveau code terrain pour {event} après trop de tentatives erronées",
@@ -3584,7 +3596,9 @@
         "outOfService": "{resource} n’est pas opérationnel.",
         "resourceGone": "{resource} n’est plus sur le tableau.",
         "unavailable": "{resource} est signalé comme indisponible.",
-        "changedMeanwhile": "Entre-temps attribué ailleurs ou supprimé – l’attribution plus récente reste."
+        "changedMeanwhile": "Entre-temps attribué ailleurs ou supprimé – l’attribution plus récente reste.",
+        "replaced": "Entre-temps, {where} est en reconnaissance – cette attribution plus récente est conservée.",
+        "notReko": "{resource} n’a plus la fonction de reconnaissance."
       }
     },
     "planned": {
@@ -3791,7 +3805,9 @@
       "chooseFile": "Choisir un fichier",
       "denseHint": "glisser, coller ou choisir un fichier",
       "photoNumber": "Photo {number}",
-      "removePhoto": "Abandonner la photo {number}"
+      "removePhoto": "Supprimer la photo {number}",
+      "removeTitle": "Supprimer la photo ?",
+      "removeDescription": "Cette action est irréversible."
     },
     "form": {
       "arrivalError": "Échec de l’annonce d’arrivée",

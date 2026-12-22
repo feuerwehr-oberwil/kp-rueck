@@ -339,7 +339,8 @@ describe('field report autosave', () => {
       // While the save is out: this phone deletes one photo and uploads another; the KP deletes
       // one and adds one – the answer was read before this phone's two landed.
       deleteRekoPhoto.mockResolvedValueOnce(undefined)
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Foto 1 verwerfen' })) })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Foto 1 löschen' })) })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Löschen' })) })
       uploadRekoPhoto.mockResolvedValueOnce({ filename: 'neu.jpg' })
       const input = container.querySelector('input[type="file"]:not([capture])') as HTMLInputElement
       await act(async () => {
