@@ -600,7 +600,12 @@ export function ResourceAssignmentDialog({
 
   // The search and the filters above the list — the same on the dialog and the phone sheet.
   const filterControls = (
-    <AssignmentFilterControls filters={filters} resourceType={resourceType} assignedVehicleNames={assignedVehicleNames} />
+    <AssignmentFilterControls
+      filters={filters}
+      resourceType={resourceType}
+      assignedVehicleNames={assignedVehicleNames}
+      focusSearch={stepHost !== null}
+    />
   )
 
   // «Abbrechen» and «3 Änderungen übernehmen» while ticks wait (crew, material); with no change

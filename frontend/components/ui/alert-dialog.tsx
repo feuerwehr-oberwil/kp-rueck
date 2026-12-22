@@ -7,6 +7,7 @@ import type { VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 import { OVERLAY_CLASS } from '@/components/ui/overlay'
+import { ReturnFocus } from '@/components/ui/return-focus'
 import { RootFlag } from '@/components/ui/root-flag'
 import { dialogFrameClass, type DialogSize } from '@/components/ui/dialog-frame'
 
@@ -63,6 +64,7 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = 'sm',
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & { size?: DialogSize }) {
   return (
@@ -81,7 +83,10 @@ function AlertDialogContent({
           className,
         )}
         {...props}
-      />
+      >
+        {children}
+        <ReturnFocus />
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }

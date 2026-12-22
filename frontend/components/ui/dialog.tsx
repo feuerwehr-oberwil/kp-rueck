@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { ignoreToastLayer } from '@/lib/toast-layer'
 import { OVERLAY_CLASS } from '@/components/ui/overlay'
+import { ReturnFocus } from '@/components/ui/return-focus'
 import { RootFlag } from '@/components/ui/root-flag'
 import { dialogFrameClass, type DialogSize } from '@/components/ui/dialog-frame'
 import { useSurfaceStepHost } from '@/components/ui/surface-step'
@@ -144,6 +145,7 @@ function DialogContent({
           </DialogPrimitive.Close>
         )}
         {step.slot}
+        <ReturnFocus />
       </DialogPrimitive.Content>
     </DialogPortal>
   )

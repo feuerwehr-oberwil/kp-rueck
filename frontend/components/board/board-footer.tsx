@@ -53,7 +53,7 @@ export type FooterSheet = 'links' | 'vehicles' | 'print' | 'auftraege' | 'rappor
  * reachable as a tooltip and as the accessible name, which is unchanged for a
  * screen reader either way.
  */
-function ToolbarToggle({
+export function ToolbarToggle({
   icon: Icon,
   label,
   active,
@@ -93,9 +93,14 @@ function ToolbarToggle({
         // priority/danger here, the selection blue means «chosen» (DESIGN.md → Colour roles).
         active ? "bg-foreground/[0.09] text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
+      // The finger or the left mouse button acts on the way down. Enter, Space and a screen
+      // reader send a click without a pointer (`detail` 0), which no pointerdown came before.
       onPointerDown={(e) => {
         e.stopPropagation()
-        onActivate()
+        if (e.button === 0) onActivate()
+      }}
+      onClick={(e) => {
+        if (e.detail === 0) onActivate()
       }}
       disabled={disabled}
       // The tooltip carries the name (and the key) at every width, so the icon-only

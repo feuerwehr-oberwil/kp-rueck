@@ -9,6 +9,7 @@ import { ignoreToastLayer } from '@/lib/toast-layer'
 import { openHoleOver } from '@/lib/backdrop-hole'
 import { OVERLAY_CLASS } from '@/components/ui/overlay'
 import { CloseLabel, CORNER_CLOSE_CLASS } from '@/components/ui/dialog'
+import { ReturnFocus } from '@/components/ui/return-focus'
 import { useSurfaceStepHost } from '@/components/ui/surface-step'
 import { registerBottomSheet, scheduleSheetTop } from '@/lib/viewport-insets'
 import {
@@ -575,6 +576,7 @@ function SheetContent({
         </div>
       )}
       {children}
+      <ReturnFocus />
       {swipe && (
         // What the swipe presses: the close goes through Radix → the caller's onOpenChange.
         <SheetPrimitive.Close ref={closeRef} hidden tabIndex={-1} aria-hidden="true" data-slot="sheet-swipe-close" />
