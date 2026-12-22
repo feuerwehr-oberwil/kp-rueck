@@ -156,7 +156,7 @@ export function VehicleAssignmentList({
 
   return (
     <div className="space-y-4">
-      {/* «Zu Fuss» and «Verfügbar · 0» go with a list a search or a
+      {/* «Zu Fuss» and «Frei · 0» go with a list a search or a
           filter emptied: next to «Keine Treffer» they read as the
           one hit. With truly no fleet, «Zu Fuss» is still a choice. */}
       {(free.length > 0 || allBusy ||

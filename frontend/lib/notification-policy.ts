@@ -7,7 +7,7 @@ import type { IncidentStatus } from '@/lib/types/incidents'
  *
  * Severity alone was the whole policy until `/feld` (plan 25) arrived: five new
  * types that are all `info` except one, which would have made "Angekommen" and
- * "Rapport erfasst" shout exactly as loudly as a depleted material. Severity
+ * "Rapport abgeschlossen" shout exactly as loudly as a depleted material. Severity
  * still decides how a notification *looks*; this decides whether it earns the
  * screen.
  *

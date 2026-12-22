@@ -460,7 +460,7 @@ export function VehicleStatusSheet({ open, onOpenChange, eventId, canEdit = fals
                 // One place: the whole row opens it. Several: each is its own link.
                 const rowTarget = targets.length === 1 && targets[0].incidentId ? targets[0] : null
                 const isClickable = !!rowTarget
-                // Out on an Einsatz OR on an Auftrag: either way not «Verfügbar».
+                // Out on an Einsatz OR on an Auftrag: either way not «Frei».
                 const isBound = targets.length > 0
                 // The clock and «Lange» follow the oldest Einsatz.
                 const durationMinutes = vehicle.deployments.find((deployment) => deployment.kind === "einsatz")?.duration_minutes ?? null
@@ -666,7 +666,7 @@ export function VehicleStatusSheet({ open, onOpenChange, eventId, canEdit = fals
                         </div>
 
                         {/* Status Badges — right-aligned in their own fixed track, so
-                            «Verfügbar» sits under «Verfügbar» however many badges
+                            «Frei» sits under «Frei» however many badges
                             the row above carries. */}
                         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
                           {statusBadges}

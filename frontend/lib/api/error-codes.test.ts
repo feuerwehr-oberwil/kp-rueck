@@ -63,7 +63,7 @@ describe('a /feld request that fails with a code', () => {
     const error = await apiClient.feldReportArrived('incident', 'person', 'token').catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).message).toBe('Ce lieu d’intervention ne t’est pas attribué.')
+    expect((error as ApiError).message).toBe('Cette place sinistrée ne t’est pas attribuée.')
     expect((error as ApiError).code).toBe('feld_incident_not_assigned')
     expect((error as ApiError).status).toBe(403)
   })

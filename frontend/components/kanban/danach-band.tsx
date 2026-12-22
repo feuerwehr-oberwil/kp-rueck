@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
  * - Waiting: a dashed grey band «DANACH» – never a colour of its own (blue is an Auftrag,
  *   docs/DESIGN.md «Colour roles»); a resource further back in its queue says «2. Danach».
  * - Ready (the resource is free, this is its first Danach): the band turns warning-amber,
- *   «DANACH · JETZT FREI», with «Zuteilen» for the ready ones. Nothing moves by itself (pick 5).
+ *   «DANACH · JETZT FREI», with «Zuweisen» for the ready ones. Nothing moves by itself (pick 5).
  *
  * Reads the plans from `PlannedProvider` itself, so the card's memo gate needs no new prop: a
  * context change re-renders this child on its own. Renders nothing without plans.
@@ -38,7 +38,7 @@ function DanachBandBody({ plans, className }: { plans: PlannedAssignment[]; clas
   }
   const ready = plans.filter((plan) => plan.ready)
   const anyReady = ready.length > 0
-  /** «Zuteilen» for every ready plan, one after the other: each promote locks the same holder.
+  /** «Zuweisen» for every ready plan, one after the other: each promote locks the same holder.
    *  Never rejects – a refused promote is its own toast. */
   const promoteReady = async () => {
     for (const plan of ready) await promote(plan.id)

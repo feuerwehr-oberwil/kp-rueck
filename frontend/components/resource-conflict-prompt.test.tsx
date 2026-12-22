@@ -83,7 +83,7 @@ describe('ResourceConflictPrompt', () => {
     const move = screen.getByRole('button', { name: 'Jetzt verschieben' })
     expect(move).toHaveAccessibleDescription('TLF verlässt 11 · Bahnhofstrasse 12 und ist danach nur noch auf 13 · Rebgasse 8.')
     expect(screen.getByRole('button', { name: 'Danach vormerken' })).toHaveAccessibleDescription(
-      'TLF bleibt auf 11 · Bahnhofstrasse 12 und steht auf 13 · Rebgasse 8 als Danach. Sobald frei, erscheint «Zuteilen» – nichts bewegt sich von selbst.',
+      'TLF bleibt auf 11 · Bahnhofstrasse 12 und steht auf 13 · Rebgasse 8 als Danach. Sobald frei, erscheint «Zuweisen» – nichts bewegt sich von selbst.',
     )
     await userEvent.click(move)
     expect(board.resolveResourceConflict).toHaveBeenCalledWith('move')
@@ -154,7 +154,7 @@ describe('ResourceConflictPrompt', () => {
   })
 })
 
-// The help's «Bereits im Einsatz» row once gave French answers the dialog no longer had
+// The help's «Gebunden» row once gave French answers the dialog no longer had
 // («Déplacer ici (D)», «Tenir sur les deux (T)», Manuel's review 04.12.2026): it names both
 // answers with the labels and keys of its own language.
 describe('the help names the dialog as it is', () => {

@@ -35,7 +35,7 @@ const FIELD_TYPES = new Set([
   // a request that moved with a merge (R2 × R13) — «übernommen von …» / «zurück von …»
   "field_request_moved",
   "field_request_returned",
-  // the crew's own «Wir fahren selbst» (23.11.2026) – never the KP's «Abholung erledigt»
+  // the crew's own «Wir fahren selbst» (23.11.2026) – never the KP's «Abholung disponiert»
   "field_pickup_self",
   // a card the crew reported on /feld (the Chronik builds this row, the journal does not)
   "field_reported",

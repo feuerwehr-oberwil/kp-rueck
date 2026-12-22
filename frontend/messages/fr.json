@@ -47,16 +47,16 @@
         "title": "Imprimante prête",
         "detailsDisabled": "Imprimante désactivée",
         "detailsOnline": "Imprimante joignable",
-        "detailsOffline": "Service d’impression hors ligne",
+        "detailsOffline": "Imprimante injoignable",
         "testPrint": "Impression de test",
         "description": "L’impression de test confirme que les fiches d’intervention peuvent être imprimées"
       },
       "fallback-ready": {
-        "title": "Activer le repli papier",
-        "detailsActive": "Routine d’instantané active",
-        "detailsInactive": "Aucun instantané automatique du tableau configuré",
+        "title": "Papier en cas de panne",
+        "detailsActive": "Impression automatique active",
+        "detailsInactive": "Aucune impression automatique configurée",
         "setup": "Configurer",
-        "description": "Impression automatique (thermique) ou téléchargement automatique de la feuille de situation en cas de panne"
+        "description": "Impression automatique ou feuille de situation en fichier, en cas de panne"
       }
     },
     "actions": {
@@ -441,7 +441,7 @@
       "pagesNav": "Vues"
     },
     "map": {
-      "authRequired": "Connecte-toi ou utilise un code d’accès (?token=xxx)"
+      "authRequired": "Connecte-toi ou utilise un lien d’accès."
     },
     "status": {
       "accessRequired": "Accès requis",
@@ -465,7 +465,7 @@
       "unknown": "Inconnu",
       "incidentCount": "{count, plural, one {# intervention} other {# interventions}}",
       "training": "Exercice",
-      "rekoCompleted": "Rapport de reconnaissance rempli",
+      "rekoCompleted": "Rapport de reconnaissance transmis",
       "rekoOnSite": "Reconnaissance sur place",
       "readOnly": "Lecture seule",
       "showCompleted": "Afficher les clôturées"
@@ -677,9 +677,9 @@
       "feld_form_token_invalid": "Code d’accès invalide",
       "feld_event_not_found": "Événement introuvable",
       "feld_person_not_found": "Personne introuvable",
-      "feld_person_no_access": "Aucun lieu d’intervention n’est enregistré pour cette personne dans cet événement.",
+      "feld_person_no_access": "Aucune place sinistrée n’est enregistrée pour cette personne dans cet événement.",
       "feld_not_magazin": "Cette personne ne gère pas la caserne dans cet événement.",
-      "feld_incident_not_assigned": "Ce lieu d’intervention ne t’est pas attribué.",
+      "feld_incident_not_assigned": "Cette place sinistrée ne t’est pas attribuée.",
       "feld_report_not_yours": "Cette annonce n’est pas la tienne.",
       "feld_report_taken_over": "Le PC a déjà repris cette annonce. Modifications par radio, s’il te plaît.",
       "feld_merge_target_closed": "Ce lieu d’intervention n’est plus ouvert. Annonce-le à nouveau.",
@@ -690,7 +690,7 @@
       "photo_invalid_extension": "Ce format de fichier n’est pas pris en charge. Formats acceptés : {allowed}.",
       "photo_invalid": "L’image est endommagée ou illisible.",
       "photo_too_large": "Fichier trop volumineux – {max_mb} Mo au maximum.",
-      "photo_too_many_pixels": "Image trop grande (dimensions en pixels).",
+      "photo_too_many_pixels": "Image trop grande.",
       "photo_limit": "{max} photos au maximum par rapport.",
       "feld_token_other_person": "Ce code d’accès appartient à une autre personne.",
       "feld_plan_invalid": "Cette heure ne va pas. Choisis-en une autre.",
@@ -750,7 +750,7 @@
       "field_message_empty": "Message vide",
       "field_request_not_found": "Demande introuvable",
       "field_request_changed": "Cette demande a été modifiée entre-temps – veuillez recharger.",
-      "pickup_done": "Une récupération terminée n’est pas rouverte – en demander une nouvelle (« Récupération nécessaire »).",
+      "pickup_done": "Une récupération organisée n’est pas rouverte – en demander une nouvelle (« Récupération nécessaire »).",
       "unmerge_conflict": "Conflit lors du traitement",
       "alarm_exists": "L’alarme existe déjà",
       "alarm_webhook_failed": "Le webhook n’a pas pu être traité",
@@ -1015,7 +1015,7 @@
     "rapportState": {
       "none": "pas de rapport",
       "draft": "Brouillon",
-      "submitted": "Rapport saisi"
+      "submitted": "Rapport clôturé"
     },
     "leader": {
       "none": "aucun CI saisi",
@@ -1051,7 +1051,7 @@
       "arrivedAction": "Annoncer l'arrivée",
       "completeAction": "Annoncer la fin de l'intervention",
       "rapportNext": "ensuite : saisir le rapport",
-      "rapportDone": "Rapport saisi",
+      "rapportDone": "Rapport clôturé",
       "reportNow": "annoncer",
       "rapportAction": "Saisir le rapport",
       "messageRequired": "Le message manque.",
@@ -1097,10 +1097,10 @@
       "fallbackVehicle": "Un véhicule"
     },
     "board": {
-      "cardRapportTooltip": "Rapport de place sinistrée saisi",
-      "cardNoRapportTooltip": "Aucun rapport saisi",
-      "nudgeCompleteText": "Le terrain annonce la fin – déplacer vers Retour ?",
-      "nudgeArrivedText": "Le terrain annonce l’arrivée – déplacer vers Intervention ?",
+      "cardRapportTooltip": "Rapport de place sinistrée clôturé",
+      "cardNoRapportTooltip": "Rapport pas encore clôturé",
+      "nudgeCompleteText": "Le terrain annonce la fin – déplacer vers « Retour » ?",
+      "nudgeArrivedText": "Le terrain annonce l’arrivée – déplacer vers « En intervention » ?",
       "nudgeConfirm": "Déplacer",
       "nudgeDismiss": "Masquer l’indication"
     },
@@ -1136,7 +1136,7 @@
     },
     "rapport": {
       "sectionTitle": "Rapport de place sinistrée",
-      "stateSubmitted": "saisi",
+      "stateSubmitted": "clôturé",
       "stateMissing": "pas de rapport",
       "stateNotDispatched": "pas encore engagé",
       "notDispatched": "Un rapport ne se saisit qu’une fois la place sinistrée engagée.",
@@ -1216,7 +1216,7 @@
         "back": "Retour au rapport"
       },
       "autosaveHint": "Enregistré en continu – pas besoin de clôturer.",
-      "submitted": "Rapport saisi.",
+      "submitted": "Rapport clôturé.",
       "submittedBadge": "Clôturé {at}",
       "submitError": "Le rapport n’a pas pu être clôturé. Réessaie.",
       "unsentChanges": "Modifications pas encore transmises",
@@ -1384,7 +1384,7 @@
       "kommandopostenTitle": "Tu es au poste de commandement",
       "kommandopostenBody": "Tu gères la situation sur le tableau. Ici, seul le terrain apparaît.",
       "driverTitle": "Tu conduis {vehicle}",
-      "driverBody": "Dès que {vehicle} est engagé, l’intervention apparaît ici.",
+      "driverBody": "Dès que {vehicle} est engagé, la place sinistrée apparaît ici.",
       "rekoTitle": "Tu es attribué à la reconnaissance",
       "rekoBody": "Dès que le PC t’attribue une reco, elle apparaît ici."
     },
@@ -1524,7 +1524,7 @@
       "recommended": "Recommandée",
       "openCount": "{count} ouvertes",
       "noOpenWork": "libre",
-      "doneCount": "{count} faites",
+      "doneCount": "{count} transmises",
       "distanceOpenTooltip": "Distance à vol d’oiseau jusqu’à la reco ouverte la plus proche",
       "distanceLastTooltip": "Distance à vol d’oiseau jusqu’à la dernière intervention attribuée",
       "distanceLastSuffix": "(dernière)",
@@ -1533,7 +1533,7 @@
       "pickLine": "Qui fait la reconnaissance ?"
     },
     "card": {
-      "rekoCompleted": "Rapport de reconnaissance rempli",
+      "rekoCompleted": "Rapport de reconnaissance transmis",
       "rekoOnSite": "Reconnaissance sur place",
       "showOnMap": "Afficher sur la carte",
       "assignReko": "Attribuer la reconnaissance",
@@ -1623,7 +1623,7 @@
     },
     "vehicleStatus": {
       "bound": "Engagé",
-      "available": "Disponible",
+      "available": "Libre",
       "unavailable": "Indisponible",
       "loadError": "Échec du chargement de l’état des véhicules",
       "title": "État des véhicules",
@@ -1715,13 +1715,13 @@
     },
     "mobilePersonnel": {
       "title": "Personnel",
-      "availableCount": "{available}/{total} disponibles",
+      "availableCount": "{available}/{total} libres",
       "searchPlaceholder": "Rechercher du personnel …",
       "roleOther": "Autres",
       "rekoBadge": "Reco",
       "state": {
-        "available": "disponible",
-        "assigned": "attribuée",
+        "available": "libre",
+        "assigned": "engagée",
         "unavailable": "indisponible"
       },
       "noResults": "Aucune personne trouvée"
@@ -1793,7 +1793,7 @@
       "searchPlaceholder": "Rechercher du personnel …",
       "loading": "Chargement …",
       "noneFound": "Aucune personne trouvée",
-      "badgeAssigned": "En intervention",
+      "badgeAssigned": "Engagé",
       "badgeCheckedIn": "Présent",
       "badgeNotCheckedIn": "Absent",
       "checkedOut": "{name} : départ enregistré.",
@@ -1929,8 +1929,8 @@
       "noEventSelected": "Aucun événement sélectionné.",
       "removeNamed": "Libérer {name}",
       "rekoStillSaving": "{name} est encore en cours d’enregistrement comme reconnaissance – réessayez dans un instant",
-      "available": "Disponible",
-      "inUse": "En intervention",
+      "available": "Libre",
+      "inUse": "Engagé",
       "counterLoading": "–/– disponibles",
       "visibleCounter": "{shown} sur {total} affichés",
       "zuFuss": "À pied",
@@ -2117,13 +2117,13 @@
         "description": "les plus anciens d’abord",
         "descriptionFiled": "les plus récents d’abord",
         "tabOpen": "En attente ({count})",
-        "tabFiled": "Saisis ({count})",
+        "tabFiled": "Clôturés ({count})",
         "draft": "Brouillon",
-        "completedAt": "Clôturé {time}",
+        "completedAt": "Intervention clôturée {time}",
         "changedAt": "Mis à jour {time}",
         "since": "depuis {duration}",
-        "empty": "Tous les rapports sont saisis.",
-        "emptyFiled": "Aucun rapport saisi pour l’instant."
+        "empty": "Tous les rapports sont clôturés.",
+        "emptyFiled": "Aucun rapport clôturé pour l’instant."
       },
       "materialOnSite": {
         "toggle": "{count, plural, one {# pièce de matériel sur place} other {# pièces de matériel sur place}}",
@@ -2254,7 +2254,7 @@
       "priorityLowAria": "Priorité basse",
       "intakeTooltip": "Saisie par téléphone / au guichet – à vérifier",
       "feldTooltip": "Annoncé par une équipe sur le terrain – à vérifier",
-      "rekoDoneTooltip": "Rapport de reconnaissance rempli",
+      "rekoDoneTooltip": "Rapport de reconnaissance transmis",
       "showOnMap": "Afficher sur la carte",
       "onSiteSince": "sur place {time}",
       "doubleBookedTooltip": "{name} est sur plusieurs interventions – double attribution",
@@ -2466,11 +2466,11 @@
       "vehicleOnSceneHint": "{name} est déjà attribué à cette intervention",
       "driverBadge": "Conducteur",
       "specialFnConfirmTitle": "{name} est déjà {func}",
-      "specialFnConfirmBody": "{name} est déjà en intervention ({func}). L’attribuer quand même à l’effectif ?",
+      "specialFnConfirmBody": "{name} est déjà engagé ({func}). L’attribuer quand même à l’effectif ?",
       "specialFnConfirmAction": "Attribuer quand même",
-      "occupiedElsewhere": "En intervention",
-      "sectionFree": "Disponibles · {count}",
-      "sectionBusy": "Déjà en intervention · {count}",
+      "occupiedElsewhere": "Engagé",
+      "sectionFree": "Libres · {count}",
+      "sectionBusy": "Engagés · {count}",
       "occupiedConfirmTitle": "{name} est déjà attribué",
       "occupiedConfirmBody": "{name} est déjà attribué : {label}. L’attribuer quand même ?",
       "occupiedConfirmAction": "Attribuer quand même",
@@ -2525,7 +2525,7 @@
     "person": {
       "doubleBookedTooltip": "Sur {count} interventions – double attribution",
       "driverFunction": "Chauffeur {vehicle}",
-      "engagedTooltip": "En intervention : {label}"
+      "engagedTooltip": "Engagé : {label}"
     },
     "material": {
       "consumable": "Consommable",
@@ -2924,7 +2924,7 @@
     },
     "callback": {
       "microsoftError": "Erreur Microsoft : {error}",
-      "noAuthCode": "Aucun code d’autorisation reçu",
+      "noAuthCode": "Connexion Microsoft incomplète – connecte-toi à nouveau.",
       "microsoftLoginFailed": "Échec de la connexion Microsoft",
       "loginFailed": "Échec de la connexion",
       "backToLogin": "Retour à la connexion",
@@ -3252,7 +3252,7 @@
       "statusOffline": "Hors ligne",
       "statusError": "Erreur",
       "wsConnecting": "Connexion",
-      "wsRealtime": "Temps réel",
+      "wsRealtime": "Active",
       "wsFailed": "Échec",
       "printerUnavailable": "Indisponible",
       "printerDisabled": "Désactivée",
@@ -3268,8 +3268,8 @@
       "vehicleStatus": "État des véhicules",
       "print": "Imprimer",
       "connection": "Liaison",
-      "apiLabel": "API",
-      "websocketLabel": "WebSocket",
+      "apiLabel": "Serveur",
+      "websocketLabel": "Mise à jour en direct",
       "printerLabel": "Imprimante",
       "diveraLabel": "Divera",
       "display": "Affichage",
@@ -3524,7 +3524,7 @@
       "severityCritical": "Critique",
       "severityWarning": "Avertissement",
       "severityInfo": "Info",
-      "moveToActive": "Déplacer vers Intervention",
+      "moveToActive": "Déplacer vers « En intervention »",
       "moveToComplete": "Vers Retour"
     },
     "messages": {
@@ -3540,7 +3540,7 @@
       "noPersonnel": "Plus de personnel disponible – toutes les personnes présentes sont attribuées",
       "materialsNone": "Plus aucune pièce de matériel disponible à « {location} »",
       "materialsLow": "Plus que {count, plural, one {# pièce de matériel disponible} other {# pièces de matériel disponibles}} à « {location} »",
-      "missingLocation": "L’intervention « {title} » n’a pas de position géocodée",
+      "missingLocation": "L’intervention « {title} » n’a pas de point sur la carte",
       "storageDatabase": "Base de données : {used, number} Go occupés – limite de {limit, number} Go dépassée",
       "storagePhotos": "Stockage photos : {used, number} Go occupés – limite de {limit, number} Go dépassée",
       "vehicleOnSite": "{vehicle} sur place",
@@ -3555,8 +3555,8 @@
       "movedTo": "{what} – carte déplacée dans « {column} »",
       "pickupNeeded": "Récupération nécessaire",
       "pickupNeededNote": "Récupération nécessaire – {note}",
-      "pickupDone": "Récupération effectuée",
-      "rapportSubmitted": "Rapport saisi",
+      "pickupDone": "Récupération réglée",
+      "rapportSubmitted": "Rapport clôturé",
       "fieldReport": "Nouvelle place sinistrée",
       "fieldReportDirect": "Nouvelle place sinistrée – le groupe s’y rend directement",
       "fieldReportMerged": "Complément du terrain",
@@ -3617,14 +3617,14 @@
       "failedRetry": "Échec de l’impression – nouvelle tentative en cours",
       "unknownError": "Motif inconnu",
       "notPickedUp": "Le service d’impression ne répond pas",
-      "notPickedUpHint": "Le travail attend dans la file – l’agent d’impression tourne-t-il ?",
+      "notPickedUpHint": "Le travail attend dans la file – l’ordinateur de l’imprimante est-il allumé ?",
       "offline": "Résultat d’impression inconnu",
-      "offlineHint": "Pas de liaison en temps réel avec le serveur – va voir à l’imprimante.",
+      "offlineHint": "Pas de connexion – va voir à l’imprimante.",
       "noResult": "Aucun retour de l’imprimante",
       "noResultHint": "Le travail a été récupéré mais pas confirmé – va voir à l’imprimante.",
       "checkPrinter": "Vérifier l’imprimante",
       "subjectSlip": "Fiche d’intervention",
-      "subjectBoard": "Instantané du tableau",
+      "subjectBoard": "Impression du tableau",
       "subjectTest": "Impression de test",
       "subjectAbholliste": "Liste de récupération"
     },
@@ -3647,7 +3647,7 @@
     },
     "thermoSheet": {
       "title": "Impression thermique",
-      "description": "Imprimer l’instantané du tableau sur l’imprimante thermique.",
+      "description": "Imprimer le tableau sur l’imprimante thermique.",
       "personnelOverview": "Vue d’ensemble du personnel",
       "printing": "Impression en cours …"
     },
@@ -3761,7 +3761,7 @@
       "title": "Reconnaissance",
       "noPersonnel": "Aucune personne de reconnaissance disponible",
       "openCount": "{count} ouvertes",
-      "doneCount": "{count} terminées",
+      "doneCount": "{count} transmises",
       "totalCount": "{count, plural, one {# intervention au total} other {# interventions au total}}",
       "completed": "Terminée"
     },
@@ -3775,10 +3775,10 @@
       "uploading": "Envoi en cours …",
       "noPhotos": "Aucune photo envoyée pour l’instant",
       "loadFailed": "L’image n’a pas pu être chargée",
-      "canvasUnavailable": "Canvas non disponible",
-      "conversionFailed": "Échec de la conversion",
+      "canvasUnavailable": "La photo n’a pas pu être traitée – reprends-la.",
+      "conversionFailed": "La photo n’a pas pu être traitée – reprends-la.",
       "rowWaiting": "En attente",
-      "rowUploading": "{percent} % · réduit à 1920 px",
+      "rowUploading": "{percent} % · réduit",
       "rowRetrying": "{percent} % · essai {attempt} sur {total}",
       "rowSent": "Envoyée",
       "rowFailed": "{count, plural, one {Abandonné après # essai} other {Abandonné après # essais}}",
@@ -4896,16 +4896,16 @@
       "injectArrived": "Annoncer l’arrivée",
       "injectArrivedDesc": "Le groupe s’annonce sur la place sinistrée – fixe l’heure d’arrivée.",
       "injectRapport": "Rapport arrivé",
-      "injectRapportDesc": "Un rapport de place sinistrée rempli arrive.",
+      "injectRapportDesc": "Un rapport de place sinistrée clôturé arrive.",
       "injectFieldMessage": "Annonce du terrain",
       "injectFieldMessageDesc": "Brève annonce du groupe au PC – cloche et journal.",
       "injectPickupNeeded": "Récupération nécessaire",
       "injectPickupNeededDesc": "Le groupe est sans véhicule et doit être récupéré.",
       "injectPickupDone": "Récupération organisée",
-      "injectPickupDoneDesc": "La récupération a eu lieu – l’avertissement est levé.",
+      "injectPickupDoneDesc": "Le transport est organisé – l’avertissement est levé.",
       "arrivedReported": "Arrivée annoncée",
       "pickupCleared": "Récupération organisée",
-      "rapportFiled": "Rapport saisi",
+      "rapportFiled": "Rapport clôturé",
       "rapportFiledBy": "Saisi par {name} (terrain)",
       "rapportFiledByPhotos": "Saisi par {name} (terrain) · {count, plural, one {# photo} other {# photos}}",
       "fieldMessageSent": "Annonce du terrain arrivée",
@@ -5125,7 +5125,7 @@
       "restored": "Intervention restaurée",
       "assigned": "{name} attribué",
       "unassigned": "{name} libéré de l'intervention",
-      "reko": "Rapport de reconnaissance reçu",
+      "reko": "Rapport de reconnaissance transmis",
       "rekoWith": "Rapport de reconnaissance reçu : {text}",
       "alarm": "Alarme Divera déclenchée ({count} destinataires)",
       "alarmPlain": "Alarme Divera déclenchée",
@@ -5144,8 +5144,8 @@
         "field_complete": "Intervention terminée signalée",
         "field_complete_cleared": "« Terminé » retiré",
         "field_pickup_requested": "Récupération nécessaire",
-        "field_pickup_cleared": "Récupération effectuée",
-        "rapport_submitted": "Rapport de place sinistrée saisi",
+        "field_pickup_cleared": "Récupération organisée",
+        "rapport_submitted": "Rapport de place sinistrée clôturé",
         "reko_arrived": "Reconnaissance sur place",
         "reko_arrived_cleared": "Arrivée de la reconnaissance retirée",
         "field_request_in_progress": "Demande en cours",

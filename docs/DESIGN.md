@@ -164,7 +164,7 @@ a ✓ on green.
   hollow ink ring (`inset-ring`, the dot keeps its size), nicht verfügbar = faint grey.
   The outline badge for gebunden is ink as well. A written «n frei» is `RESOURCE_FREE_TEXT_CLASS`.
 - **Green has two roles, told apart by shape** (ENT-11 A): **frei / verfügbar** – the dot and
-  badge above, via `--free` only; and **✓ bestätigt** – «Synchronisiert», Rapport erfasst,
+  badge above, via `--free` only; and **✓ bestätigt** – «Synchronisiert», Rapport abgeschlossen,
   Import abgeschlossen, Reko vor Ort, a sent Meldung – always with a ✓ or the word, only via the
   `success` token. On the Lagekarte a small green dot on a vehicle label says «sendet» (COL-04 A).
   Green is never «selected» (a toggled filter such as «Nur verfügbare» uses the selected state

@@ -199,7 +199,7 @@ describe("Reko gate – into «Reko abgeschlossen» without a report", () => {
     act(() => ref.controller!.requestStatusChange("incident-1", "reko_done"))
     const finish = await screen.findByRole("button", { name: "Reko abschliessen" })
     expect(finish).toBeDisabled()
-    expect(finish).toHaveAccessibleDescription(/Eingereicht wird mit der Antwort auf «Einsatz relevant\?»/)
+    expect(finish).toHaveAccessibleDescription(/Übermittelt wird mit der Antwort auf «Einsatz relevant\?»/)
 
     // Content without the answer is a draft – the quiet way out stays, and says so.
     await user.type(screen.getByRole("textbox", { name: "Zusammenfassung" }), "Keller nass")

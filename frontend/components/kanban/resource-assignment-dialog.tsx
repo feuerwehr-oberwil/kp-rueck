@@ -148,7 +148,7 @@ export function ResourceAssignmentDialog({
   const [confirmOccupiedPerson, setConfirmOccupiedPerson] = useState<Person | null>(null)
 
   // Everyone checked in is selectable. People bound to another incident/Auftrag
-  // or holding a special function sink into the «Bereits im Einsatz» block below
+  // or holding a special function sink into the «Gebunden» block below
   // (amber-flagged, confirm-guarded) instead of being hidden — the old
   // «Alle anzeigen» toggle predated that split and is gone with it.
   const selectablePersonnel = personnel

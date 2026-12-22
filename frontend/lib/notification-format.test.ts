@@ -117,13 +117,13 @@ describe('notificationParts — /feld', () => {
       what: 'Abholung nötig – 2 Personen hinten', where: 'Bahnhofstrasse 1', who: 'Bendik Dimitri', source: 'feld',
     })
     expect(parts(needed, fr).what).toBe('Récupération nécessaire – 2 Personen hinten')
-    expect(parts({ ...needed, params: { ...needed.params, needed: false, note: null } }, fr).what).toBe('Récupération effectuée')
+    expect(parts({ ...needed, params: { ...needed.params, needed: false, note: null } }, fr).what).toBe('Récupération réglée')
   })
 
   it('rapport_submitted: a field actor without a name is «vom Feld»', () => {
     const row = { type: 'rapport_submitted', params: { place: 'Bahnhofstrasse 1', actor_kind: 'field', actor_name: null } }
-    expect(parts(row)).toEqual({ what: 'Rapport erfasst', where: 'Bahnhofstrasse 1', who: 'vom Feld', source: 'feld' })
-    expect(parts(row, fr)).toMatchObject({ what: 'Rapport saisi', who: 'du terrain' })
+    expect(parts(row)).toEqual({ what: 'Rapport abgeschlossen', where: 'Bahnhofstrasse 1', who: 'vom Feld', source: 'feld' })
+    expect(parts(row, fr)).toMatchObject({ what: 'Rapport clôturé', who: 'du terrain' })
   })
 })
 
@@ -198,7 +198,7 @@ describe('notificationParts — system notifications stay one line', () => {
       params: { hours: 4, count: 7, people: [{ name: 'Müller Hans', hours: 6 }, { name: 'Meier Anna', hours: 5 }], more: 5 },
     }
     expect(parts(row)).toEqual({
-      what: '7 Personen seit über 4h im Einsatz', who: 'Müller Hans (6h), Meier Anna (5h) und 5 weitere', source: 'system',
+      what: '7 Personen seit über 4h anwesend', who: 'Müller Hans (6h), Meier Anna (5h) und 5 weitere', source: 'system',
     })
     expect(parts(row, fr)).toEqual({
       what: '7 personnes en service depuis plus de 4h', who: 'Müller Hans (6h), Meier Anna (5h) et 5 autres', source: 'system',

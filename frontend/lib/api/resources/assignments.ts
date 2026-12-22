@@ -111,7 +111,7 @@ export class AssignmentsApi {
     })
   }
 
-  /** «Zuteilen»: the Danach becomes Jetzt. 409 `resource_busy` while it is still Jetzt elsewhere. */
+  /** «Zuweisen»: the Danach becomes Jetzt. 409 `resource_busy` while it is still Jetzt elsewhere. */
   async promotePlanned(plannedId: string): Promise<ApiAssignment | ApiGroupAssignment> {
     return httpRequest<ApiAssignment | ApiGroupAssignment>(`/api/planned-assignments/${plannedId}/promote`, {
       method: 'POST',

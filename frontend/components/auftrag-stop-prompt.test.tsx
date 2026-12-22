@@ -53,7 +53,7 @@ describe('AuftragStopPrompt', () => {
     ask()
     const plan = screen.getByRole('button', { name: 'Danach vormerken' })
     expect(plan).toHaveAccessibleDescription(
-      'TLF fährt den Auftrag «Nord» weiter und steht auf Blumenweg 21 als Danach. Sobald frei, erscheint «Zuteilen» – nichts bewegt sich von selbst.',
+      'TLF fährt den Auftrag «Nord» weiter und steht auf Blumenweg 21 als Danach. Sobald frei, erscheint «Zuweisen» – nichts bewegt sich von selbst.',
     )
     expect(screen.getByText('TLF · Danach')).toBeInTheDocument()
   })

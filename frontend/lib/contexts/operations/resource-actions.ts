@@ -811,7 +811,7 @@ export function createResourceActions(board: BoardMutationContext) {
     const { resourceType, resourceId, resourceName, targetOperationId } = conflict
 
     // «Danach vormerken» (owner pick 2B, 24.11.2026): nothing leaves where it is now; the
-    // board offers «Zuteilen» once it is free.
+    // board offers «Zuweisen» once it is free.
     if (action === "plan") {
       await planNext(resourceType, resourceId, resourceName, {
         kind: "incident",

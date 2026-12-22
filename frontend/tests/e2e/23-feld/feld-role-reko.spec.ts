@@ -246,7 +246,7 @@ test.describe('/feld als Reko-Trupp', () => {
     // No Rapport chip: the trupp does not owe a Schadenplatz-Rapport, and a
     // «kein Rapport» badge on their row would be a debt they cannot settle.
     await expect(rekoRow.getByText('kein Rapport', { exact: true })).toHaveCount(0);
-    await expect(rekoRow.getByText('Rapport erfasst', { exact: true })).toHaveCount(0);
+    await expect(rekoRow.getByText('Rapport abgeschlossen', { exact: true })).toHaveCount(0);
   });
 
   test('die Reko-Zeile nennt keinen Einsatzleiter – die Crew-Zeile daneben schon', async ({

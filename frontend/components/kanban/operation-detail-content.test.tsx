@@ -658,7 +658,7 @@ describe("OperationDetailContent", () => {
     // The operator was last working in Verlauf on this card.
     storage.set("kp-rueck:incident-detail-tabs", JSON.stringify([["incident-1", "history"]]))
 
-    // A "Rapport erfasst" notification: they clicked one specific thing.
+    // A "Rapport abgeschlossen" notification: they clicked one specific thing.
     const fromBell = renderWithIntl(
       <OperationDetailContent
         operation={operation}

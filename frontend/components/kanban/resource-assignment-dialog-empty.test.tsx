@@ -84,7 +84,7 @@ describe("(a) a filter emptied the list", () => {
     expect(document.body.textContent).not.toContain("bereits zugewiesen")
   })
 
-  it("hides the «Zu Fuss» pseudo-row and «Verfügbar · 0» while filtered empty", async () => {
+  it("hides the «Zu Fuss» pseudo-row and «Frei · 0» while filtered empty", async () => {
     const user = userEvent.setup()
     renderDialog({ vehicles: [TLF], onToggleZuFuss: vi.fn() })
     expect(screen.getByText("Zu Fuss")).toBeDefined()
@@ -92,7 +92,7 @@ describe("(a) a filter emptied the list", () => {
     await user.click(screen.getByRole("button", { name: "Nur zugewiesene" }))
 
     expect(screen.queryByText("Zu Fuss")).toBeNull()
-    expect(screen.queryByText(/Verfügbar · 0/)).toBeNull()
+    expect(screen.queryByText(/Frei · 0/)).toBeNull()
   })
 
   it("«Filter zurücksetzen» lifts the filters and keeps the search and the ticks", async () => {
@@ -185,7 +185,7 @@ describe("(d) everything is taken", () => {
       renderDialog({ resourceType: "materials", materials: [material({ id: "m1" })] })
 
       expect(screen.getByText(/Kein Material ist frei/)).toBeDefined()
-      expect(screen.getByText(/Bereits im Einsatz · 1/)).toBeDefined()
+      expect(screen.getByText(/Gebunden · 1/)).toBeDefined()
       expect(screen.getByRole("button", { name: /Tauchpumpe Gr\./ })).toBeDefined()
       expect(screen.queryByRole("status")).toBeNull()
     } finally {

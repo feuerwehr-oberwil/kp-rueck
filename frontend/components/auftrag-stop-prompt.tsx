@@ -20,7 +20,7 @@ const strong = (chunks: ReactNode) => <strong className="font-semibold text-fore
  *   the vehicle still drives the Auftrag; otherwise it says so and the question closes, it is
  *   out of date. It has no undo.
  * - «Danach vormerken» (D) leaves the vehicle on the Auftrag and plans it for the Einsatz next;
- *   «Zuteilen» comes once it is free (owner picks 2B and «Auftrag works like an Einsatz»,
+ *   «Zuweisen» comes once it is free (owner picks 2B and «Auftrag works like an Einsatz»,
  *   24.11.2026 – it used to be «Nur zusätzlich zuweisen», a double booking).
  *
  * A failed write keeps the question open (the groups context toasts the failure).

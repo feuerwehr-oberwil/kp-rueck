@@ -143,7 +143,7 @@ describe('PhoneNotificationSheet', () => {
     renderWithIntl(<PhoneNotificationSheet open onOpenChange={() => {}} />)
     expect(screen.getByText('Zu erledigen')).toBeDefined()
     expect(screen.getByText(/TLF → 2 · Mühlemattstrasse 12/)).toBeDefined()
-    expect(screen.queryByRole('button', { name: /Zuteilen/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Zuweisen/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Verwerfen' })).toBeNull()
   })
 })

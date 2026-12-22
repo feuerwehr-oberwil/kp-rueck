@@ -359,13 +359,13 @@ describe('the card routes each block into the detail', () => {
 
   it('opens the Reko tab from the «Reko erfasst» glyph', async () => {
     const onClick = mount()
-    await userEvent.click(screen.getByRole('button', { name: 'Reko-Bericht ausgefüllt' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reko-Bericht übermittelt' }))
     expect(onClick).toHaveBeenCalledWith('reko', undefined)
   })
 
   it('opens the Rapport tab from the Schadenplatz-Rapport glyph', async () => {
     const onClick = mount({}, operation({ hasSchadenplatzRapport: true }))
-    await userEvent.click(screen.getByRole('button', { name: 'Schadenplatz-Rapport erfasst' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Schadenplatz-Rapport abgeschlossen' }))
     expect(onClick).toHaveBeenCalledWith('rapport', undefined)
   })
 
@@ -404,7 +404,7 @@ describe('the card routes each block into the detail', () => {
 
     it('leaves Enter on a button inside it to that button', async () => {
       const onClick = mount({ isSelected: true })
-      screen.getByRole('button', { name: 'Reko-Bericht ausgefüllt' }).focus()
+      screen.getByRole('button', { name: 'Reko-Bericht übermittelt' }).focus()
       await userEvent.keyboard('{Enter}')
       expect(onClick).toHaveBeenCalledWith('reko', undefined)
       expect(onClick).not.toHaveBeenCalledWith(undefined, undefined)

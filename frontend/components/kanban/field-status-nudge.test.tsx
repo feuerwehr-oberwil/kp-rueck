@@ -80,7 +80,7 @@ describe("FieldStatusNudge", () => {
   it("asks to move an arrival that has not reached Einsatz yet", () => {
     renderWithIntl(<FieldStatusNudge operation={operation({ status: "enroute", fieldArrivedAt: new Date() })} />)
 
-    expect(screen.getByText("Feld meldet angekommen – nach Einsatz verschieben?")).toBeDefined()
+    expect(screen.getByText("Feld meldet angekommen – nach «Im Einsatz» verschieben?")).toBeDefined()
   })
 
   it("does not re-ask about an arrival on a card already in or past Einsatz", () => {

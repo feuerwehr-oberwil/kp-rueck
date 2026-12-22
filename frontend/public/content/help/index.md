@@ -19,7 +19,7 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 
 **«Dienstzeiten» am Fuss der Personen-Leiste.** Wer da ist, seit wann und wie viel er schon gemacht hat – alle Anwesenden, wer am längsten da ist zuoberst. Spalten: **Name · Seit · Anwesend · Eingesetzt · Pause · Einsätze · Jetzt**. *Anwesend* zählt ab dem Check-in (gelb ab der Einstellung «Personalermüdung», standardmässig 4 h, rot ab dem Anderthalbfachen), *Eingesetzt* die Zeit auf einem Einsatz oder Auftrag, *Pause* die Zeit anwesend, aber auf keinem Einsatz und keinem Auftrag; *Einsätze* zählt die Einsätze dieses Ereignisses (ein Auftrag einmal, ein innert zwei Minuten zurückgenommenes Ziehen gar nicht). Ein Klick auf einen Spaltenkopf sortiert danach, nochmals umgekehrt – «wer hat am meisten, wer am wenigsten» ist ein Klick. **Alle · Frei · Im Einsatz** und eine Suche nach Name oder Ort grenzen ein. Auch über `Cmd/Ctrl+K` und auf dem Handy im Personal-Sheet (dort Suchfeld und ein Trichter-Menü, das auch die Sortierung enthält). Eine Ansicht, kein Dienstplan – von hier aus wird niemand eingeteilt oder alarmiert.
 
-**«Rapporte» in der Fusszeile (`O`).** Zählt die abgeschlossenen Schadenplätze, zu denen noch kein Schadenplatz-Rapport erfasst ist, und öffnet die Liste – **Offen** (das Älteste zuoberst, denn daran erinnert sich am Ende niemand mehr) und **Erfasst**. Ein Klick auf eine Zeile springt zum Einsatz.
+**«Rapporte» in der Fusszeile (`O`).** Zählt die abgeschlossenen Schadenplätze, zu denen der Schadenplatz-Rapport noch nicht abgeschlossen ist, und öffnet die Liste – **Offen** (das Älteste zuoberst, denn daran erinnert sich am Ende niemand mehr) und **Abgeschlossen**. Ein Klick auf eine Zeile springt zum Einsatz.
 
 **«Verlauf» in der Fusszeile (`J`).** Das Journal des Ereignisses, wie in KP Front «Verlauf» genannt, das Neueste zuoberst. Statuswechsel, Zuweisungen und Abzüge, Meldungen vom Feld und an den Trupp, Reko-Berichte, Divera-Alarme, «vor Ort», «beendet» und Abholungen stehen von selbst darin; ein gelöschter oder zusammengeführter Einsatz bleibt mit seinen Zeilen stehen und ist so markiert; ein gelöschter lässt sich dort [wiederherstellen](#gelöschten-einsatz-wiederherstellen). Unten eine Zeile für alles, was zu keiner Karte gehört («Gemeindepräsident informiert», «Strom Quartier Nord aus») – mit `#` und den ersten Buchstaben der Adresse oder mit dem Kettensymbol vor der Zeile wird ein Einsatz verknüpft; er steht dann vorne in der Zeile, `⌫` in der leeren Zeile nimmt ihn wieder weg. **`E`** («Eintrag», wie in KP Front) öffnet den Verlauf gleich mit dem Cursor in der Zeile, und ist eine Karte ausgewählt, ist sie schon verknüpft (in der Befehlspalette: «Eintrag in den Verlauf schreiben»). Jede Zeile trägt Datum und Uhrzeit. Gelöscht wird nichts: ein falscher Eintrag wird mit dem Stift korrigiert, die Zeile zeigt dann «korrigiert hh:mm» und auf Klick den alten Wortlaut. Filter: Info (von Hand geschrieben), Feld, Status, Ressourcen. Das PDF-Einsatztagebuch druckt genau diese Einträge. Was mit einem einzelnen Einsatz geschah, zeigt sein Detail im Reiter **Chronik**. Auf dem Handy unter «Mehr».
 
@@ -74,7 +74,7 @@ Diese Dokumentationsseite.
 **Audit-Export:** Einstellungen → Import/Export → Ereignis auswählen → Excel-Export. Enthält alle Einsätze, Zuweisungen (inkl. Historie), Statusänderungen und Reko-Berichte. Für Abrechnung und Nachbesprechung. Das Audit-Protokoll bleibt vollständig erhalten. Aufgeräumt wird es nur, wenn die Person, die den Server betreut, eine Aufbewahrungsfrist gesetzt hat (`AUDIT_RETENTION_DAYS`).
 
 **Drucken & Export:** Footer → «Drucken» oder Taste `D` öffnet **ein** Slide-up mit drei Spalten – alles, was auf Papier oder in eine Datei geht, an einer Stelle:
-- **Thermodruck** – Board-Snapshot auf den [Thermodrucker](#thermodrucker)
+- **Thermodruck** – Board-Ausdruck auf den [Thermodrucker](#thermodrucker)
 - **Status drucken (A4)** – Druckvorschau mit Optionen: Einsätze nach Status filtern, Karten-Übersicht (zeigt alle Einsatzorte auf einer Karte), Fahrzeugstatus einblenden
 - **Export** – Einsatztagebuch (PDF), Lageblatt (PDF) und Audit (XLSX) als Datei auf dieses Gerät
 
@@ -245,7 +245,7 @@ ersten Minuten passieren muss, in dieser Reihenfolge:
 7. **Fahrzeug-Fahrer zuweisen** – hakt sich selbst ab, wenn jedes Fahrzeug einen Fahrer hat
 8. **Magazin-Personal zuweisen** – gegebenenfalls; hakt sich ab der ersten Person selbst ab
 9. **Drucker bereit** – hakt sich selbst ab, wenn der Thermodrucker erreichbar ist oder in den Einstellungen ausgeschaltet
-10. **Papier-Fallback aktivieren** – hakt sich selbst ab, sobald er eingerichtet ist
+10. **Papier für den Ausfall** – hakt sich selbst ab, sobald er eingerichtet ist
 
 - **Einige Zeilen haken sich selbst ab**, sobald die Lage es zeigt (siehe oben).
   Jede andere Zeile hakst du **von Hand** ab und machst sie wieder
@@ -281,7 +281,7 @@ selbst zusammengeführt: ihre Karte zeigt «Mögliches Duplikat von …» mit **
 
 Jeder **offene** Einsatz lässt sich zusammenführen, auch einer, an dem schon gearbeitet wird. Was
 auf der Karte ist, zieht mit um: Mannschaft, Fahrzeuge, Material, Reko-Berichte (mit Fotos), der
-Rapport, Meldungen an den Trupp, Anfragen vom Feld und die Hinweise Nachbarhilfe, Am Warten, Zu Fuss.
+Rapport, Meldungen an den Trupp, Anforderungen vom Feld und die Hinweise Nachbarhilfe, Am Warten, Zu Fuss.
 Vorher fragt die Karte nach und nennt, was mitkommt.
 
 - **Auf beiden Karten dieselbe Person oder dasselbe Fahrzeug:** es bleibt bei einer Zuweisung (der
@@ -368,7 +368,7 @@ meldet er seine Feststellungen über Funk, und du erfasst den Bericht im KP – 
 - Keine Reko-Zeile: Es ist noch keine Reko zugewiesen.
 - Reko-Zeile mit Fernglas und Name: Die Reko ist zugewiesen. Ist sie vor Ort, steht
   «vor Ort HH:MM» hinter dem Namen.
-- Fernglas-Knopf in der Zeile mit der Zeit: Der Reko-Bericht ist eingereicht. Ein Klick
+- Fernglas-Knopf in der Zeile mit der Zeit: Der Reko-Bericht ist übermittelt. Ein Klick
   öffnet ihn.
 
 ### Ressourcen zuweisen und losschicken
@@ -505,14 +505,14 @@ das einzige Eingabegerät, das das System noch hat.
 **Reko-Bericht über Funk.** Im Einsatz-Detail, Reiter *Reko*, steht der Reko-Bericht
 des Einsatzes als offenes Formular – auch bei einem Einsatz, bei dem noch nie jemand
 draussen war. Es ist dasselbe Formular wie auf dem Reko-Link: Trupp und KP
-bearbeiten denselben Bericht. Hat der Trupp schon eingereicht, ergänzt du seinen
+bearbeiten denselben Bericht. Hat der Trupp schon übermittelt, ergänzt du seinen
 Bericht direkt; ein zweiter Bericht entsteht nicht. Erfassungsweg und Absender bleiben
 nachvollziehbar: in der Chronik des Einsatzes und in den Ausdrucken mit «(Feld)» oder
 «(Funkmeldung)». Fotos, die per WhatsApp oder
 Telefon hereinkommen, hängst du unter «Fotos» an, auch nachträglich.
 Einen Speichern-Knopf gibt es nicht: jede Angabe wird sofort gespeichert, und
 oben rechts im Block steht kurz «Synchronisiert – hh:mm». Ein neuer Bericht bleibt ein Entwurf,
-bis **«Einsatz relevant?»** beantwortet ist (Ja oder Nein) – dann ist er eingereicht wie
+bis **«Einsatz relevant?»** beantwortet ist (Ja oder Nein) – dann ist er übermittelt wie
 ein Bericht des Trupps: die Reko gilt als erledigt, die Glocke meldet den Bericht, und
 steht der Einsatz in «Reko», kommt er auf «Reko abgeschlossen».
 Ein Statuswechsel reicht nichts ein.
@@ -535,9 +535,9 @@ dasselbe [Telefon-Abzeichen](#telefon-laufkundschaft-abzeichen) wie eine Meldung
 dass eine Bedienperson es so erfasst hat. Für die Statistik ist das kein Herkunftsbeleg.
 
 **Woran man sieht, welcher Weg es war.** Gedruckte und exportierte Unterlagen
-(Lageblatt, Ereignisbericht-PDF, Einsätze-Export, Thermo-Board-Snapshot) schreiben
+(Lageblatt, Ereignisbericht-PDF, Einsätze-Export, Thermo-Board-Ausdruck) schreiben
 **«(Feld)»** neben eine Erfassung vom Feld. **«(Funkmeldung)»** kennzeichnet eine
-Erfassung im KP. Ein Bericht, den der Trupp eingereicht und der KP ergänzt hat, zeigt
+Erfassung im KP. Ein Bericht, den der Trupp übermittelt und der KP ergänzt hat, zeigt
 beide Einträge, jeden mit seiner Herkunft. Beim Normalfall – ein AdF checkt sich
 selbst ein – steht bewusst nichts.
 
@@ -769,7 +769,7 @@ In den folgenden Situationen blendet das System automatisch eine Rückfrage ein.
 | Situation | Abfrage |
 |-----------|---------|
 | **Fahrzeug ohne Fahrer zuweisen** | Direkt beim Zuweisen erscheint die Fahrer-Auswahl – auch bei einem Auftrag. Eine Person antippen setzt das Häkchen, «Übernehmen» macht sie zum Fahrer; der bisherige Fahrer steht mit «aktuell» da, und wer ihn abwählt, bekommt «Ohne Fahrer». «Abbrechen» lässt das Fahrzeug bewusst ohne Fahrer; der Auftrag zeigt dann «Kein Fahrer · Fahrer wählen», und Disponiert-Text, WhatsApp-Text und A4-Druck sagen «ohne Fahrer». |
-| **Bereits im Einsatz** (Doppelbelegung) | Eine Person, ein Fahrzeug oder ein Gerät ist nur einmal vorhanden und «Jetzt» nur auf einer Karte – beim erneuten Zuweisen eine Karte von Hand wählen: **Jetzt verschieben** (`V`, von der anderen Karte entfernen; ein Fahrzeug von einem einzigen Einsatz nimmt seinen Fahrer mit, die übrige Mannschaft bleibt) oder **Danach vormerken** (`D`, bleibt, wo es ist; die neue Karte zeigt es gestrichelt unter «Danach», und sobald es frei ist, erscheint dort «Zuteilen»). Enter und Esc ändern nichts. |
+| **Schon gebunden** (Doppelbelegung) | Eine Person, ein Fahrzeug oder ein Gerät ist nur einmal vorhanden und «Jetzt» nur auf einer Karte – beim erneuten Zuweisen eine Karte von Hand wählen: **Jetzt verschieben** (`V`, von der anderen Karte entfernen; ein Fahrzeug von einem einzigen Einsatz nimmt seinen Fahrer mit, die übrige Mannschaft bleibt) oder **Danach vormerken** (`D`, bleibt, wo es ist; die neue Karte zeigt es gestrichelt unter «Danach», und sobald es frei ist, erscheint dort «Zuweisen»). Enter und Esc ändern nichts. |
 | **In die Reko-Spalte ohne Reko-Person** | Wird ein Einsatz nach «Reko» verschoben, ohne dass eine Reko-Person zugewiesen ist, öffnet sich gleich die Reko-Auswahl «Reko zuweisen»: eine Person wählen und **Zuweisen** – die Karte bleibt in «Reko», die Person erhält das Reko-Formular. Die gestrichelte Zeile «Ohne Reko-Person verschieben» lässt die Karte ohne Zuweisung dort; «Abbrechen» oder `Esc` stellt sie zurück. |
 | **Nach «Reko abgeschlossen» ohne Reko-Bericht** | Die Karte wartet, und das Reko-Formular «Reko-Bericht · …» öffnet sich; jedes Feld wird sofort gespeichert. Eingereicht wird der Bericht mit der Antwort auf «Einsatz relevant?» – erst dann geht **Reko abschliessen**, das die Karte nach «Reko abgeschlossen» schiebt. Solange die Frage offen ist, schiebt «Ohne Bericht abschliessen» sie ohne Bericht; Erfasstes bleibt Entwurf. «Abbrechen» oder `Esc` lässt die Karte, wo sie war. |
 | **Disponieren ohne Ressourcen** | Fehlen beim Verschieben nach «Disponiert» **Personal, Fahrzeuge oder Material** (Fahrzeuge entfallen bei «zu Fuss»), erscheint die Abfrage «Ressourcen fehlen» – fehlt nur eines davon, heisst sie «Mannschaft fehlt», «Fahrzeug fehlt» oder «Material fehlt». Jede Zeile nennt, was schon da ist: die Mannschaft mit dem EL zuerst, jedes Fahrzeug mit seinem Fahrer und «bleibt vor Ort» oder «kehrt zurück» zum Umstellen, das Material mit Namen; «Hinzufügen» öffnet die Zuweisung. Nach dem Zuweisen steht die Abfrage wieder da; fehlt nichts mehr, heisst sie «Alles bereit», und **Disponieren** führt zum Funk-/Alarm-Dialog. Ohne Fahrzeug bietet die Zeile **Zuweisen** und **Zu Fuss** an: «Zu Fuss» markiert den Einsatz «zu Fuss» und gilt als Antwort. Fehlt nur noch Material, führt **Disponieren** ohne Rückfrage weiter. Fehlt Mannschaft oder Fahrzeug, fragt der erste Klick auf **Disponieren** nach: die Zeile wird gelb («Keine Mannschaft – wirklich so ausrücken?» oder «Kein Fahrzeug – wirklich so ausrücken?»), und der Knopf sagt, was er tun wird – «Ohne Mannschaft disponieren», «Ohne Fahrzeug disponieren» oder «Ohne Mannschaft und Fahrzeug disponieren». Erst der zweite Klick (oder `Enter`) disponiert unterbestückt. **Zurück** oder `Esc` nimmt die Rückfrage zurück. |
@@ -887,7 +887,7 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 | `↑` `↓` `←` `→` | Zur nächsten Kachel (`↑` auf der ersten: zurück in die Suche) |
 | `Leertaste` | Kachel an- oder abwählen (in der Suche: ein Leerzeichen) |
 | `Enter` | Auswahl abschliessen – die Hauptschaltfläche unten rechts («Übernehmen», «… Änderungen übernehmen», «Fertig», «Schliessen», «Ohne Fahrer» …), auch aus der Suche |
-| `1-9` | Im Zuweisen-Dialog: die n-te Kachel der Liste an- oder abwählen, wie ein Klick («Zu Fuss», Modulköpfe und gesperrte Kacheln zählen mit) – ein Fahrzeug gilt sofort (ist es anderswo eingeteilt, fragt der Dialog zuerst), Mannschaft und Material erst mit «… Änderungen übernehmen» |
+| `1-9` | Im Zuweisen-Dialog: die n-te Kachel der Liste an- oder abwählen, wie ein Klick («Zu Fuss», Modulköpfe und gesperrte Kacheln zählen mit) – ein Fahrzeug gilt sofort (ist es anderswo zugewiesen, fragt der Dialog zuerst), Mannschaft und Material erst mit «… Änderungen übernehmen» |
 
 ### Kartenansicht (Lagekarte)
 | Shortcut | Aktion |
@@ -980,7 +980,7 @@ Für Personen ohne Login: Fusszeile → «Links & QR» → **Wandanzeige** – e
 
 **Der Link zeigt neu auch das Reko-Ergebnis**: relevant ja/nein, Gefahren, Aufwandschätzung, Kurzbericht **und die Fotos vom Schadenplatz**. Vorher stand dort nur, *dass* eine Reko stattgefunden hat – was den Link für die Gemeinde oder eine Nachbarwehr wenig wert machte.
 
-> **Wer den Link hat, sieht das.** Bewusst **nicht** enthalten: das Feld «Weitere Bemerkungen» (freier Text, in dem regelmässig Anwohner namentlich vorkommen), **wer** den Bericht erfasst hat, und die Fotos eines noch nicht eingereichten Entwurfs. Fotos aus dem Schadenplatz-Rapport bleiben ebenfalls hinter der Anmeldung. Der Link gilt für **ein** Ereignis: ein weitergegebener Link öffnet nichts aus einem anderen. Entsprechend überlegt weitergeben.
+> **Wer den Link hat, sieht das.** Bewusst **nicht** enthalten: das Feld «Weitere Bemerkungen» (freier Text, in dem regelmässig Anwohner namentlich vorkommen), **wer** den Bericht erfasst hat, und die Fotos eines noch nicht übermittelten Entwurfs. Fotos aus dem Schadenplatz-Rapport bleiben ebenfalls hinter der Anmeldung. Der Link gilt für **ein** Ereignis: ein weitergegebener Link öffnet nichts aus einem anderen. Entsprechend überlegt weitergeben.
 
 ### Alarm-Link (Telefon / Laufkundschaft)
 
@@ -1007,8 +1007,8 @@ Im Benutzermenü (oben rechts) zeigt der Bereich «Verbindung» den Status aller
 
 | System | Bedeutung |
 |--------|-----------|
-| **Backend** | API-Server Verbindung |
-| **WebSocket** | Echtzeit-Updates (Polling-Fallback wenn offline) |
+| **Server** | Verbindung zu KP Rück |
+| **Laufende Aktualisierung** | Änderungen der anderen erscheinen sofort (sonst alle paar Sekunden) |
 | **Drucker** | Thermodrucker-Status: Deaktiviert / Bereit / Fehler |
 
 **Neue Version verfügbar.** Läuft auf dem Server eine neuere Version als die offene Seite, erscheint leise «Neue Version verfügbar · Neu laden» – neu laden, sobald es passt. Wandanzeigen laden sich selbst neu, einmal pro neuer Version. Die Versionsangabe («v‹Version› · ‹Commit› · ‹Datum›») steht im Benutzermenü unter «Abmelden».
@@ -1148,7 +1148,7 @@ Die lokale Instanz läuft auf dem Rechner, der den Server betreibt: `http://<die
 
 ## Thermodrucker
 
-Druckt Einsatzzettel und Board-Snapshots auf einem **80 mm** ESC/POS Thermodrucker (z. B. Epson TM-T20III oder kompatibel). Die Formatierung ist fix auf 80 mm ausgelegt – 48 Zeichen pro Zeile in Schrift A; auf einem 58-mm-Gerät bricht jede Zeile um.
+Druckt Einsatzzettel und Board-Ausdrucke auf einem **80 mm** ESC/POS Thermodrucker (z. B. Epson TM-T20III oder kompatibel). Die Formatierung ist fix auf 80 mm ausgelegt – 48 Zeichen pro Zeile in Schrift A; auf einem 58-mm-Gerät bricht jede Zeile um.
 
 ### Aufbau
 
@@ -1166,14 +1166,14 @@ Ein **Print-Agent** läuft auf einem Raspberry Pi im Kommandoposten-Netzwerk. Er
 | Auftrag | Auslöser | Inhalt |
 |---------|----------|--------|
 | **Einsatzzettel** | Automatisch beim Wechsel auf **«Disponiert / Anfahrt»** – einmal pro Einsatz –, oder jederzeit von Hand über Rechtsklick → «Einsatzzettel drucken» | Adresse, Typ, Priorität, Beschreibung, Fahrzeuge, Personal, Material |
-| **Board-Snapshot** | Footer → «Drucken» (oder Taste `D`) → Spalte **Thermodruck** → Optionen wählen → «Drucken» | Ereignis-Übersicht, Einsätze mit Details, Fahrzeugstatus, Personal-Liste |
+| **Board-Ausdruck** | Footer → «Drucken» (oder Taste `D`) → Spalte **Thermodruck** → Optionen wählen → «Drucken» | Ereignis-Übersicht, Einsätze mit Details, Fahrzeugstatus, Personal-Liste |
 | **QR-Code-Zettel** | Fusszeile → «Links & QR» (Check-in, Feld, Alarm, Wandanzeige) → Drucker-Symbol | Titel, Kurzbeschreibung und scannbarer QR-Code des Links – zum Verteilen auf Papier |
 
 ### QR-Code-Zettel
 
 Jede Zeile im Sheet «Links & QR» (Check-in, Feld, Alarm erfassen, Wandanzeige) hat neben «Kopieren» und «Öffnen» ein Drucker-Symbol (nur sichtbar, wenn der Drucker aktiviert ist). Der Feld-Zettel trägt zusätzlich den Feld-Code und das Ablaufdatum des Links. Damit wird ein kompakter Zettel mit dem QR-Code und einer kurzen Beschreibung gedruckt – praktisch, um jemandem den passenden Link in die Hand zu drücken, ohne ein Gerät teilen zu müssen.
 
-### Board-Snapshot Optionen
+### Optionen für den Board-Ausdruck
 
 Die Spalte **Thermodruck** im Drucken-Slide-up hat dazu drei Schalter:
 
