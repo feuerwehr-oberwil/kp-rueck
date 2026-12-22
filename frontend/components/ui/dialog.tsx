@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { ignoreToastLayer } from '@/lib/toast-layer'
 import { OVERLAY_CLASS } from '@/components/ui/overlay'
+import { RootFlag } from '@/components/ui/root-flag'
 import { dialogFrameClass, type DialogSize } from '@/components/ui/dialog-frame'
 import { useSurfaceStepHost } from '@/components/ui/surface-step'
 
@@ -67,7 +68,11 @@ function DialogOverlay({
         className,
       )}
       {...props}
-    />
+    >
+      {/* The footer toolbar goes under it (globals.css). Inside, so a non-modal dialog, which
+          has no overlay, sets nothing. */}
+      <RootFlag name="data-modal" />
+    </DialogPrimitive.Overlay>
   )
 }
 

@@ -11,7 +11,7 @@
 
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import type { FeldUnlockFailure } from '@/lib/api/resources/feld'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { renderWithIntl } from '@/test-utils/render-with-intl'
@@ -1042,7 +1042,9 @@ describe('/feld offers «Melden» from the detail view as well', () => {
     expect(screen.getByRole('button', { name: 'Neuer Schadenplatz' })).toBeInTheDocument()
     // One sheet, not one per view: the node is built once and mounted by
     // whichever view is on screen.
-    expect(screen.getAllByTestId('feld-melden-sheet')).toHaveLength(1)
+    // (A lazy chunk: the tap asks for it and it lands a moment later.)
+    fireEvent.click(screen.getByRole('button', { name: 'Neuer Schadenplatz' }))
+    expect(await screen.findAllByTestId('feld-melden-sheet')).toHaveLength(1)
   })
 
   it('stays away from the people who are AT the station', async () => {

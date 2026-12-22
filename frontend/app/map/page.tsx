@@ -34,12 +34,11 @@ import { ProtectedRoute } from "@/components/protected-route"
 import { useBootGate } from "@/lib/boot-cover"
 import { TrainingBand } from "@/components/training-mode-chrome"
 import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation"
-import { OperationDetailModal } from "@/components/kanban/operation-detail-modal"
-import { MobileIncidentDetailSheet } from "@/components/mobile/mobile-incident-detail-sheet"
+import { IncidentDialogs, loadMapView, MobileIncidentDetailSheet, OperationDetailModal } from "@/components/lazy-surfaces"
 import { incidentDetailTarget } from "@/lib/incident-detail"
 import { type DetailTarget } from "@/lib/detail-target"
 import type { OperationDetailSection, OperationDetailTab } from "@/lib/hooks/use-operation-detail-shortcuts"
-import { IncidentDialogs, useIncidentDialogs } from "@/components/kanban/incident-dialogs"
+import { useIncidentDialogs } from "@/components/kanban/use-incident-dialogs"
 import { toast } from "sonner"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import { useOperationHandlers } from "@/lib/hooks/use-operation-handlers"
@@ -65,7 +64,7 @@ import { useMarkerColors } from "./use-marker-colors"
 import { useRailWidth } from "./use-rail-width"
 
 // Dynamically import map to avoid SSR issues – MapLibre GL needs a browser (WebGL, workers)
-const MapView = dynamic(() => import("@/components/map/map-view"), {
+const MapView = dynamic(loadMapView, {
   ssr: false,
   loading: () => (
     <div className="w-full h-full flex items-center justify-center bg-muted rounded-lg">
@@ -719,6 +718,7 @@ export default function MapPage() {
                 />
               ) : (
               <MapIncidentRail
+                loaded={operationsLoaded}
                 viewMenu={viewMenu}
                 isEditor={isEditor}
                 onEnterPlanning={enterPlanning}

@@ -82,6 +82,7 @@ vi.mock("@/components/ui/use-mobile", () => ({ useIsMobile: () => phone.current 
 import { PersonnelSettings } from "@/components/settings/personnel-settings";
 
 beforeEach(() => {
+  localStorage.clear();
   phone.current = false;
   getAllPersonnel.mockReset().mockResolvedValue([]);
   createPersonnel.mockReset();

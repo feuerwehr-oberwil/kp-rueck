@@ -14,16 +14,16 @@ from ..config import settings
 from ..crud import events as crud
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
-from ..database import get_db
+from ..database import after_commit, get_db
 from ..demo_scope import refuse_past_login_cap
 from ..environment import ROLE_STANDBY, deployment_role
 from ..middleware.rate_limit import RateLimits, limiter
-from ..models import EventLead
+from ..models import Event, EventLead, User
 from ..services import share_links
 from ..services.audit import log_action
 from ..services.tokens import LinkKind
 from ..utils.errors import ErrorMessages
-from ..websocket_manager import broadcast_personnel_update
+from ..websocket_manager import broadcast_event_update, broadcast_personnel_update
 
 logger = logging.getLogger(__name__)
 
@@ -67,12 +67,19 @@ async def list_events(
             "created_at": event.created_at,
             "updated_at": event.updated_at,
             "archived_at": event.archived_at,
+            "archived_by": _archived_by_for(event, current_user),
             "last_activity_at": event.last_activity_at,
             "incident_count": incident_counts.get(event.id, 0),
         }
         event_responses.append(schemas.EventResponse.model_validate(event_dict))
 
     return schemas.EventListResponse(events=event_responses, total=total)
+
+
+def _archived_by_for(event: Event, user: User) -> str | None:
+    """Who archived the Ereignis, for an editor or admin; a viewer (the signed-in wall) reads only
+    that it is archived – the share links get the same (`api/viewer.py`)."""
+    return event.archived_by if user.role in ("editor", "admin") else None
 
 
 @router.get("/{event_id}", response_model=schemas.EventResponse)
@@ -95,6 +102,7 @@ async def get_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": _archived_by_for(event, current_user),
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -146,6 +154,7 @@ async def create_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": 0,
     }
@@ -174,6 +183,7 @@ async def update_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -205,9 +215,12 @@ async def archive_event(
     «angemeldet» counts them as present forever. Idempotent like the archive
     itself — a re-archive finds nobody left to check out.
     """
-    event = await crud.archive_event(db, event_id, revision=revision)
+    by = current_user.display_name.strip() or current_user.username
+    event = await crud.archive_event(db, event_id, revision=revision, by=by)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # Every desk and phone still on it shows the archived strip at once (mock pick 14).
+    after_commit(db, broadcast_event_update, event.id)
 
     if checkout_attendees:
         checked_out = await checkin_crud.check_out_all_personnel(
@@ -230,6 +243,7 @@ async def archive_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -247,6 +261,8 @@ async def unarchive_event(
     event = await crud.unarchive_event(db, event_id)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # The strip goes again wherever it stood.
+    after_commit(db, broadcast_event_update, event.id)
 
     incident_count = await crud.get_event_incident_count(db, event.id)
     event_dict = {
@@ -257,6 +273,7 @@ async def unarchive_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -322,7 +339,11 @@ async def delete_event(
         holder = await db.scalar(select(EventLead.holder).where(EventLead.event_id == event_id))
         if holder == "standby":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ErrorMessages.EVENT_LED_OFFLINE)
+    # On the demo the push goes to the Ereignis's visitor, read now: after the delete nobody owns it.
+    owner = await db.scalar(select(Event.demo_session).where(Event.id == event_id)) if settings.demo_mode else None
     if not await crud.delete_event(db, event_id, current_user, request):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # A desk that still shows it reads it again, gets the 404 and lets the selection go.
+    after_commit(db, broadcast_event_update, event_id, owner)
 
     return None

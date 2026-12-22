@@ -49,6 +49,7 @@
       "loadingBoard": "Einsätze werden geladen …"
     },
     "loading": "Wird geladen …",
+    "loadFailedRetrying": "Laden fehlgeschlagen – wird erneut versucht.",
     "loadingWhat": {
       "settings": "Einstellungen werden geladen …",
       "vehicles": "Fahrzeuge werden geladen …",
@@ -837,7 +838,8 @@
       "collapsedHint": "{title} – {count} – zum Aufklappen klicken",
       "statusDistinctionHint": "Rückfahrt: Arbeiten am Schadenplatz beendet, Ressourcen noch auf der Rückfahrt. Abgeschlossen: Einsatz vollständig erledigt, Ressourcen freigegeben, offene Rückmeldungen geprüft.",
       "overdueTitle": "{count} überfällig: {titles}",
-      "overdueMore": "… und {count} weitere"
+      "overdueMore": "… und {count} weitere",
+      "hiddenHigh": "{count} Hoch {where, select, below {weiter unten} above {weiter oben} other {ausser Sicht}}"
     },
     "search": {
       "noVehicleKeyword": "ohne fahrzeug"
@@ -1037,7 +1039,7 @@
       "filterGroupDepot": "Standort",
       "filterGroupMaterialType": "Typ",
       "filterGroupAssignment": "Zuweisung",
-      "changes": "Änderungen",
+      "applyChanges": "{count, plural, one {# Änderung übernehmen} other {# Änderungen übernehmen}}",
       "vehicleDriver": "Fahrer: {name}",
       "vehicleNoDriver": "Kein Fahrer",
       "outOfService": "Nicht einsatzbereit"
@@ -2879,6 +2881,12 @@
     }
   },
   "events": {
+    "archivedStrip": {
+      "title": "Ereignis archiviert · Stand {time}",
+      "byWho": "{name} hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "noWho": "Hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "choose": "Aktuelles Ereignis wählen"
+    },
     "page": {
       "title": "Ereignisse",
       "newEvent": "Neues Ereignis",
@@ -3535,7 +3543,16 @@
       "assignFailedTitle": "Nicht zugewiesen",
       "assignConflictDescription": "{name} wurde gerade von jemand anderem geändert – nichts zugewiesen.",
       "assignFailedDescription": "{name} konnte nicht zugewiesen werden.",
+      "reopenKeptTitle": "{place} wieder offen",
+      "reopenKeptAuftrag": "{count, plural, one {{names} bleibt bei Auftrag «{holder}» – nicht zurückgeholt.} other {{names} bleiben bei Auftrag «{holder}» – nicht zurückgeholt.}}",
+      "reopenKeptEinsatz": "{count, plural, one {{names} bleibt bei Einsatz «{holder}» – nicht zurückgeholt.} other {{names} bleiben bei Einsatz «{holder}» – nicht zurückgeholt.}}",
+      "reopenKeptElsewhere": "{count, plural, one {{names} ist anderswo eingeteilt – nicht zurückgeholt.} other {{names} sind anderswo eingeteilt – nicht zurückgeholt.}}",
+      "reopenKeptToAuftrag": "Zum Auftrag",
+      "reopenKeptToEinsatz": "Zum Einsatz",
       "assignFailedFollowupTitle": "Nicht zugewiesen",
+      "driverNotCheckedTitle": "Fahrer von {vehicle} nicht geprüft",
+      "driverNotCheckedDescription": "Die Fahrerliste kam nicht an – Fahrer jetzt wählen.",
+      "driverNotCheckedAction": "Fahrer prüfen",
       "assignRekoFailedTitle": "Reko nicht zugewiesen",
       "assignRekoFailedDescription": "{name} konnte nicht als Reko zugewiesen werden.",
       "errorTitle": "Fehler",
@@ -4052,7 +4069,6 @@
       "fieldReportHint": "Der Trupp meldet einen neuen Schadenplatz – trifft ein wie eine echte Meldung."
     },
     "regie": {
-      "titleIdle": "Übung",
       "titleRunning": "Übung läuft · {time}",
       "titlePaused": "Übung pausiert · {time}",
       "pause": "Übung pausieren",
@@ -4518,7 +4534,6 @@
       "rekoBy": "Reko von {name}, {time}",
       "rekoByName": "Reko von {name}",
       "summaryFallback": "Meldung, Mannschaft und Material",
-      "driver": "Fahrer: {name}",
       "vehicleViaAuftrag": "Auftrag – fährt mit"
     },
     "rapportState": {
@@ -5237,7 +5252,9 @@
         "message": "Meldung",
         "notes": "Notizen",
         "name": "Name",
-        "is_leader": "Einsatzleiter"
+        "is_leader": "Einsatzleiter",
+        "archived_at": "Archiviert am",
+        "archived_by": "Archiviert von"
       },
       "tables": {
         "reko_reports": "Reko",

@@ -35,7 +35,7 @@ vi.mock("@/lib/contexts/groups-context", () => ({
   }),
 }))
 
-import { useIncidentDialogs } from "@/components/kanban/incident-dialogs"
+import { useIncidentDialogs, type IncidentDialogsController } from "@/components/kanban/use-incident-dialogs"
 import { makeOperation } from "@/test-utils/operation-fixtures"
 
 const stop = makeOperation({ id: "incident-1", groupId: null, status: "incoming" })
@@ -93,6 +93,24 @@ describe("useIncidentDialogs", () => {
     expect(transferAssignments).not.toHaveBeenCalled()
     expect(refreshOperations).toHaveBeenCalledOnce()
     expect(result.current.view.transfer).toBeNull()
+  })
+
+  // Before the lazy dialogs are in, the loading window reads `asked` and cancels with it.
+  it.each([
+    ["an assignment", (dialogs: IncidentDialogsController) => dialogs.openAssignment("crew", "incident-1")],
+    ["the Auftrag picker", (dialogs: IncidentDialogsController) => dialogs.openAuftragPicker("incident-1")],
+    ["a transfer", (dialogs: IncidentDialogsController) => dialogs.openTransfer("incident-1")],
+    ["a status gate", (dialogs: IncidentDialogsController) => dialogs.statusWorkflow.requestStatusChange("incident-1", "enroute")],
+    ["the Funkdurchsage", (dialogs: IncidentDialogsController) => dialogs.statusWorkflow.openDisponiert("incident-1")],
+  ])("says that %s is asked for, and cancels it", async (_, open) => {
+    const { result } = renderHook(() => useIncidentDialogs())
+    const askedFor = () => result.current.asked.filter(([asked]) => asked)
+    expect(askedFor()).toEqual([])
+
+    await act(async () => open(result.current))
+    expect(askedFor()).toHaveLength(1)
+    act(() => askedFor()[0][1]())
+    expect(askedFor()).toEqual([])
   })
 
   it("opens no assignment dialog for a closed Einsatz – not through its Auftrag either", () => {

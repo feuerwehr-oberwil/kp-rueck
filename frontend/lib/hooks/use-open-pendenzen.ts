@@ -11,9 +11,9 @@ import { usePollOptions } from "@/lib/query/poll"
  * «Verlauf» button, so the next operator sees them without opening the Verlauf (Fable hunt
  * 11.12.2026, kp-rueck-2). Reads `GET …/journal/pendenzen` once and again on every
  * `journal_update` (`lib/query/socket-bridge.ts`); every 30 s while the socket is down.
- * 0 until the first answer.
+ * Undefined until the first answer.
  */
-export function useOpenPendenzenCount(eventId: string | null): number {
+export function useOpenPendenzenCount(eventId: string | null): number | undefined {
   const poll = usePollOptions(30_000, { skipWhileWsConnected: true })
   const reader = useReader()
   const query = useQuery({
@@ -21,5 +21,5 @@ export function useOpenPendenzenCount(eventId: string | null): number {
     queryFn: eventId ? () => apiClient.getOpenPendenzen(eventId) : skipToken,
     ...poll,
   })
-  return query.data?.length ?? 0
+  return query.data?.length
 }

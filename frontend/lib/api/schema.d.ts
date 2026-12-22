@@ -7993,6 +7993,8 @@ export interface components {
             updated_at: string;
             /** Archived At */
             archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /**
              * Last Activity At
              * Format: date-time
@@ -10050,6 +10052,183 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /**
+         * IncidentUpdateResponse
+         * @description The answer to a status change or an edit: the card, plus what a reopen out of
+         *     «Abgeschlossen» left elsewhere (empty otherwise). Only the caller gets the list –
+         *     the WebSocket broadcast carries the plain card.
+         */
+        IncidentUpdateResponse: {
+            /** Title */
+            title: string;
+            type: components["schemas"]["IncidentType"];
+            priority: components["schemas"]["IncidentPriority"];
+            /** Location Address */
+            location_address?: string | null;
+            /** Location Lat */
+            location_lat?: string | null;
+            /** Location Lng */
+            location_lng?: string | null;
+            /** @default incoming */
+            status?: components["schemas"]["IncidentStatus"];
+            /** Description */
+            description?: string | null;
+            /** Contact */
+            contact?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /**
+             * Nachbarhilfe
+             * @default false
+             */
+            nachbarhilfe?: boolean;
+            /** Nachbarhilfe Note */
+            nachbarhilfe_note?: string | null;
+            /**
+             * Am Warten
+             * @default false
+             */
+            am_warten?: boolean;
+            /** Am Warten Note */
+            am_warten_note?: string | null;
+            /**
+             * Zu Fuss
+             * @default false
+             */
+            zu_fuss?: boolean;
+            /** Abschnitt */
+            abschnitt?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Number */
+            number?: number | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position?: number;
+            /**
+             * Group Position
+             * @default 0
+             */
+            group_position?: number;
+            /**
+             * Source
+             * @default operator
+             */
+            source?: string;
+            /** Source Ref */
+            source_ref?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Created By */
+            created_by?: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Status Changed At */
+            status_changed_at?: string | null;
+            /**
+             * Assigned Vehicles
+             * @default []
+             */
+            assigned_vehicles?: components["schemas"]["AssignedVehicle"][];
+            /**
+             * Has Completed Reko
+             * @default false
+             */
+            has_completed_reko?: boolean;
+            /** Reko Arrived At */
+            reko_arrived_at?: string | null;
+            /**
+             * Reko Arrived By Kp
+             * @default false
+             */
+            reko_arrived_by_kp?: boolean;
+            /** Field Complete Reported At */
+            field_complete_reported_at?: string | null;
+            /** Field Complete Reported By */
+            field_complete_reported_by?: string | null;
+            /** Field Arrived At */
+            field_arrived_at?: string | null;
+            /** Field Arrived By */
+            field_arrived_by?: string | null;
+            /**
+             * Field Arrived By Automation
+             * @default false
+             */
+            field_arrived_by_automation?: boolean;
+            /**
+             * Has Schadenplatz Rapport
+             * @default false
+             */
+            has_schadenplatz_rapport?: boolean;
+            /**
+             * Has Schadenplatz Rapport Draft
+             * @default false
+             */
+            has_schadenplatz_rapport_draft?: boolean;
+            /**
+             * Has Been Dispatched
+             * @default false
+             */
+            has_been_dispatched?: boolean;
+            /**
+             * Pickup Needed
+             * @default false
+             */
+            pickup_needed?: boolean;
+            /** Pickup Note */
+            pickup_note?: string | null;
+            /** Pickup Requested At */
+            pickup_requested_at?: string | null;
+            /** Pickup Requested By */
+            pickup_requested_by?: string | null;
+            /** Kp Front Handoff At */
+            kp_front_handoff_at?: string | null;
+            /**
+             * Field Requests
+             * @default []
+             */
+            field_requests?: components["schemas"]["FieldRequestResponse"][];
+            /** Leader Name */
+            leader_name?: string | null;
+            /** Effective Leader Id */
+            effective_leader_id?: string | null;
+            /** Location Display */
+            location_display?: string | null;
+            /** Possible Duplicate Of Id */
+            possible_duplicate_of_id?: string | null;
+            /**
+             * Kept Elsewhere
+             * @default []
+             */
+            kept_elsewhere?: components["schemas"]["KeptElsewhere"][];
+            /**
+             * From Real Alarm
+             * @description This incident came from a genuine dispatch alarm, not a simulated drill one.
+             */
+            readonly from_real_alarm: boolean;
+        };
         /** InstallIdResult */
         InstallIdResult: {
             /** Installid */
@@ -10279,6 +10458,32 @@ export interface components {
             entries: components["schemas"]["JournalEntryOut"][];
             /** Latest Seq */
             latest_seq: number;
+        };
+        /**
+         * KeptElsewhere
+         * @description A resource a reopen left where it is: released by the completion, Jetzt elsewhere since.
+         *     ``holder_*``: the Einsatz (``incident``) or Auftrag (``group``) of this Ereignis that has it;
+         *     None when what holds it is outside this Ereignis.
+         */
+        KeptElsewhere: {
+            /**
+             * Resource Type
+             * @enum {string}
+             */
+            resource_type: "personnel" | "vehicle" | "material";
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Name */
+            name: string;
+            /** Holder Kind */
+            holder_kind?: ("incident" | "group") | null;
+            /** Holder Id */
+            holder_id?: string | null;
+            /** Holder Label */
+            holder_label?: string | null;
         };
         /**
          * KnownProvider
@@ -16987,7 +17192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IncidentResponse"];
+                    "application/json": components["schemas"]["IncidentUpdateResponse"];
                 };
             };
             /** @description Validation Error */
@@ -17057,7 +17262,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IncidentResponse"];
+                    "application/json": components["schemas"]["IncidentUpdateResponse"];
                 };
             };
             /** @description Validation Error */

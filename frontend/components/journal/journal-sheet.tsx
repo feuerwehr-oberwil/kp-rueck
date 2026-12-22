@@ -53,7 +53,10 @@ import { useCurrentTime } from "@/lib/hooks/use-current-time"
 import { JournalTimeline } from "@/components/journal/journal-timeline"
 import { restoreDeletedIncident } from "@/lib/restore-incident"
 import { JournalText } from "@/components/journal/journal-text"
+import { useHeldHeight } from "@/lib/hooks/use-held-height"
 import { useJournal } from "@/lib/hooks/use-journal"
+import { useLastKnown } from "@/lib/hooks/use-last-known"
+import { isRecord } from "@/lib/utils/safe-storage"
 import { getIncidentTypeLabel } from "@/lib/incident-types"
 import { cn, formatLocationForDisplay, getGlobalHomeCity } from "@/lib/utils"
 import { FooterSheet } from "@/components/ui/footer-sheet"
@@ -151,6 +154,15 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
     return rows
   }, [lines])
   const counts = useMemo(() => journalCounts(lines), [lines])
+  // Until the log is in, the sheet stands at its last height and its filters at their last widths.
+  const firstRead = isLoading && entries.length === 0
+  const held = useHeldHeight<HTMLDivElement>("kp-journal-height", firstRead)
+  const countWidths = useLastKnown("kp-journal-counts", firstRead || !open ? undefined : { all: lines.length, ...counts }, isRecord)
+  const count = (key: "all" | ApiJournalCategory, value: number) => (
+    <span className={cn("tabular-nums text-muted-foreground", firstRead && "invisible")}>
+      {firstRead ? String(countWidths?.[key] ?? value) : value}
+    </span>
+  )
   const shown = useMemo(() => filterJournal(lines, ticked), [lines, ticked])
   const filtering = ticked.size > 0
   const tickedLabels = JOURNAL_CATEGORIES.filter((c) => ticked.has(c)).map((c) => t(`filters.${c}`)).join(" · ")
@@ -188,6 +200,8 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
     <FooterSheet
       open={open}
       onOpenChange={onOpenChange}
+      ref={held.ref}
+      style={held.style}
       // The same frame and header as every other footer sheet (Fahrzeuge, Aufträge,
       // Links & QR, Drucken): px-6 py-4, the plain title, controls on its right.
       className="flex flex-col gap-0 max-w-3xl mx-auto px-6 py-4 pb-sheet-safe sm:pb-4 modal-h-tall"
@@ -246,7 +260,7 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
               onClick={showAll}
             >
               {t("filters.all")}
-              <span className="tabular-nums text-muted-foreground">{lines.length}</span>
+              {count("all", lines.length)}
             </Button>
             {JOURNAL_CATEGORIES.map((c) => (
               <Button
@@ -257,7 +271,7 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
                 onClick={() => toggle(c)}
               >
                 {t(`filters.${c}`)}
-                <span className="tabular-nums text-muted-foreground">{counts[c]}</span>
+                {count(c, counts[c])}
               </Button>
             ))}
           </div>
@@ -314,7 +328,7 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
       )}
 
       <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2" data-testid="journal-list">
-        {isLoading && entries.length === 0 ? (
+        {firstRead ? (
           <div className="flex justify-center py-8">
             <LoadingStatus size="surface">{t("loading")}</LoadingStatus>
           </div>

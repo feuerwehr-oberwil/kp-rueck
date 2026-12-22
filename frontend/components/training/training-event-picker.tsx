@@ -11,6 +11,7 @@ import { useIntlLocale } from "@/lib/date-locale"
 import { formatDateTime } from "@/lib/format-time"
 import { queryKeys } from "@/lib/query/keys"
 import { useReader } from "@/lib/query/reader"
+import { useHeldHeight } from "@/lib/hooks/use-held-height"
 import type { Event } from "@/lib/types/incidents"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft, Plus } from "lucide-react"
@@ -37,6 +38,7 @@ export function TrainingEventPicker({ current }: { current: Event }) {
     queryKey: queryKeys.openEvents.for(useReader()),
     queryFn: async () => (await apiClient.getEvents(false)).events.map(apiEventToEvent),
   })
+  const held = useHeldHeight<HTMLDivElement>("kp-training-picker-height", openEvents.isFetching)
   const { isViewer } = useAuth()
   const isMobile = useIsMobile()
   const locale = useIntlLocale()
@@ -56,45 +58,47 @@ export function TrainingEventPicker({ current }: { current: Event }) {
       </div>
 
       {/* No rows while a read is out (also a retry): only its answer counts. */}
-      {openEvents.isFetching ? (
-        <LoadingStatus size="surface" className="text-sm">{t("loading")}</LoadingStatus>
-      ) : openEvents.isError ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
-          <p className="text-muted-foreground">{t("loadFailed")}</p>
-          <Button variant="outline" size="sm" onClick={() => void openEvents.refetch()}>
-            {tRegie("retry")}
-          </Button>
-        </div>
-      ) : openTrainings.length > 0 ? (
-        <ul className="divide-y divide-border rounded-lg border border-border">
-          {openTrainings.map((event) => (
-            <li key={event.id} data-testid="training-picker-row" className="flex items-center gap-3 px-4 py-3">
-              <TrainingBadge square label={tKanban("dashboard.training")} />
-              <div className="min-w-0 flex-1">
-                <p className="break-words font-semibold">{event.name}</p>
-                <p className="text-xs tabular-nums text-muted-foreground">
-                  {t("opened", { at: formatDateTime(event.created_at, locale) })} ·{" "}
-                  <span className="whitespace-nowrap">
-                    {tEvents("page.incidentCountShort", { count: event.incident_count })}
-                  </span>
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={t("openNamed", { name: event.name, at: formatDateTime(event.created_at, locale) })}
-                onClick={() => setSelectedEvent(event)}
-              >
-                {t("open")}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-          {t("none")}
-        </p>
-      )}
+      <div ref={held.ref} style={held.style}>
+        {openEvents.isFetching ? (
+          <LoadingStatus className="text-sm">{t("loading")}</LoadingStatus>
+        ) : openEvents.isError ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
+            <p className="text-muted-foreground">{t("loadFailed")}</p>
+            <Button variant="outline" size="sm" onClick={() => void openEvents.refetch()}>
+              {tRegie("retry")}
+            </Button>
+          </div>
+        ) : openTrainings.length > 0 ? (
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {openTrainings.map((event) => (
+              <li key={event.id} data-testid="training-picker-row" className="flex items-center gap-3 px-4 py-3">
+                <TrainingBadge square label={tKanban("dashboard.training")} />
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-semibold">{event.name}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">
+                    {t("opened", { at: formatDateTime(event.created_at, locale) })} ·{" "}
+                    <span className="whitespace-nowrap">
+                      {tEvents("page.incidentCountShort", { count: event.incident_count })}
+                    </span>
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={t("openNamed", { name: event.name, at: formatDateTime(event.created_at, locale) })}
+                  onClick={() => setSelectedEvent(event)}
+                >
+                  {t("open")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+            {t("none")}
+          </p>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {canCreate && (

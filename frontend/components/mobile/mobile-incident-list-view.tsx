@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { BoardLoadErrorPanel } from "@/components/board-load-error"
 import { EmptyState } from "@/components/ui/empty-state"
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
 import { useVehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
@@ -31,8 +32,10 @@ import {
 } from "@/lib/mobile-incident-sort"
 import { MobileIncidentCard } from "./mobile-incident-card"
 import { type DetailTarget } from "@/lib/detail-target"
-import { MobileIncidentDetailSheet } from "./mobile-incident-detail-sheet"
+import { MobileIncidentDetailSheet } from "@/components/lazy-surfaces"
 import { PhoneEventPill, ViewOnlyTag } from "./phone-event-pill"
+import { ArchivedEventStrip } from "@/components/archived-event-strip"
+import { useEvent } from "@/lib/contexts/event-context"
 import { PhoneIntakeFooter } from "./phone-intake-footer"
 
 interface MobileIncidentListViewProps {
@@ -41,7 +44,10 @@ interface MobileIncidentListViewProps {
   formatLocation: (address: string) => string
   isEditor?: boolean
   isTraining?: boolean
+  /** No answer about this Ereignis yet: the list says so, never «Keine aktiven Einsätze». */
   isLoading?: boolean
+  /** The first load failed and nothing has got through since (`boardNeverLoaded`). */
+  loadFailed?: boolean
   /** Opens «Neuer Einsatz» (the keyboard-aware bottom sheet). Editors only — pass it only to them. */
   onNewIncident?: () => void
   /** Open this Einsatz's sheet from outside — a notification, the board's `?detail=1` link
@@ -78,6 +84,7 @@ export function MobileIncidentListView({
   isEditor = false,
   isTraining = false,
   isLoading = false,
+  loadFailed = false,
   onNewIncident,
   openRequest = null,
 }: MobileIncidentListViewProps) {
@@ -86,6 +93,7 @@ export function MobileIncidentListView({
   const tStatus = useTranslations('kanban.columns')
   const tEmpty = useTranslations('common.emptyState')
   const tLoading = useTranslations('common.loadingWhat')
+  const { selectedEvent } = useEvent()
   // Fetched ONCE for the list and passed into every card — the rich card rows
   // (image #21) name each vehicle's driver.
   const vehicleDrivers = useVehicleDrivers()
@@ -215,6 +223,11 @@ export function MobileIncidentListView({
           {/* A viewer's head says why nothing here writes (owner pick 4A, 24.11.2026). */}
           <ViewOnlyTag className="ml-auto" />
         </div>
+        {/* Archived while open (another desk): the strip's first line, under the head as on
+            the desk (mock pick 14). */}
+        {selectedEvent?.archived_at && (
+          <ArchivedEventStrip archivedAt={selectedEvent.archived_at} className="-mx-4 mb-3 border-t" />
+        )}
 
         {/* Search + ONE funnel (owner, 02.10.2026 — like KP Front's Verlauf): the chip row it
             replaces ran off the right edge at 390px. The funnel is a square that never changes
@@ -320,6 +333,8 @@ export function MobileIncidentListView({
       >
         {isLoading ? (
           <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading("incidents")}</LoadingStatus>
+        ) : loadFailed ? (
+          <BoardLoadErrorPanel />
         ) : filteredOperations.length === 0 ? (
           // Why it is empty, and the one way out (#3): the search found
           // nothing → «Suche leeren»; the status chip hides what it found →
