@@ -365,26 +365,29 @@ async def _pickup_acks(
             acks.setdefault(incident_id, {})["pickup_seen"] = True
 
         there = await vehicles_at(db, [incidents[incident_id] for incident_id in open_requests])
-        # Released rows too: «Übertragen» releases the row of a vehicle that stays with the crew.
-        own = await db.scalars(
-            select(IncidentAssignment).where(
-                IncidentAssignment.incident_id.in_(list(open_requests)),
+        # «Wir übernehmen» and «Übertragen» give the Auftrag a new row for a vehicle one of its
+        # stops has; «Übertragen» releases the stop's row, so released ones count too.
+        stop_rows = await db.execute(
+            select(Incident.group_id, IncidentAssignment)
+            .join(Incident, Incident.id == IncidentAssignment.incident_id)
+            .where(
+                Incident.group_id.in_({incidents[i].group_id for i in open_requests if incidents[i].group_id}),
                 IncidentAssignment.resource_type == "vehicle",
             )
         )
-        own_rows: dict[tuple[uuid.UUID, uuid.UUID], list[IncidentAssignment]] = {}
-        for own_row in own:
-            own_rows.setdefault((own_row.incident_id, own_row.resource_id), []).append(own_row)
+        on_a_stop: dict[tuple[uuid.UUID | None, uuid.UUID], list[IncidentAssignment]] = {}
+        for group_id, stop_row in stop_rows.tuples():
+            on_a_stop.setdefault((group_id, stop_row.resource_id), []).append(stop_row)
         for incident_id, requested_at in open_requests.items():
-            # The earliest vehicle put there after the request – not one that was with the crew
-            # already and only moved up to the Auftrag.
+            # The earliest vehicle put there after the request – not one that was out already and
+            # only moved up to the Auftrag.
             for vehicle, row in sorted(there[incident_id], key=lambda at: at[1].assigned_at):
-                stayed = any(
+                moved_up = isinstance(row, IncidentGroupAssignment) and any(
                     before.assigned_at < requested_at
                     and (before.unassigned_at is None or before.unassigned_at >= row.assigned_at)
-                    for before in own_rows.get((incident_id, vehicle.id), [])
+                    for before in on_a_stop.get((row.incident_group_id, vehicle.id), [])
                 )
-                if row.assigned_at >= requested_at and not stayed:
+                if row.assigned_at >= requested_at and not moved_up:
                     acks.setdefault(incident_id, {})["pickup_vehicle"] = vehicle.name
                     break
 

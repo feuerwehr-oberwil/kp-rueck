@@ -1148,6 +1148,12 @@ class TestPickupAcks:
         own.unassigned_at = now
         await db_session.commit()
         assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] is None
+        # … or came to the Auftrag from another of its stops.
+        other_stop = await _incident(db_session, test_event, test_user, "Nebenan")
+        other_stop.group_id, other_stop.group_position = group.id, 1
+        own.incident_id = other_stop.id
+        await db_session.commit()
+        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] is None
 
         mowa = await _vehicle(db_session, "Mowa")
         db_session.add(

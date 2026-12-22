@@ -564,7 +564,7 @@ async def own_reports(
     # actually wants from the board's side of the story: "das TLF 2 fährt hin"
     # is the answer to "hat das jemand gesehen?".
     vehicles = {
-        incident_id: list(dict.fromkeys(vehicle.name for vehicle, _ in found))
+        incident_id: list({vehicle.id: vehicle.name for vehicle, _ in found}.values())
         for incident_id, found in (await vehicles_at(db, incidents)).items()
     }
 
