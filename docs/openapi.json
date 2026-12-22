@@ -2596,7 +2596,7 @@
           "events"
         ],
         "summary": "List Events",
-        "description": "List all events (excluding archived by default).\n\nArgs:\n    include_archived: Include archived events in results\n    skip: Pagination offset\n    limit: Max number of results (max 500)",
+        "description": "List all events (excluding archived by default), the most recently active first.\n\n``total`` counts every event the filter matches, not only this page: the Ereignis list\nasks for the 500 most recent in one request and says when there are more.\n\nArgs:\n    include_archived: Include archived events in results\n    skip: Pagination offset\n    limit: Max number of results (max 500)",
         "operationId": "list_events_api_events__get",
         "parameters": [
           {
@@ -3002,6 +3002,24 @@
             "description": "Also check out everyone still present; Abmeldezeit = archived_at (Ereignisende)."
           },
           {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The Restliste `revision` the archive dialog showed. Changed since: 409 `event_archive_check_changed`, nothing archived.",
+              "title": "Revision"
+            },
+            "description": "The Restliste `revision` the archive dialog showed. Changed since: 409 `event_archive_check_changed`, nothing archived."
+          },
+          {
             "name": "access_token",
             "in": "cookie",
             "required": false,
@@ -3169,6 +3187,70 @@
         }
       }
     },
+    "/api/events/{event_id}/journal/pendenzen": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "Read Open Pendenzen",
+        "description": "The Pendenzen nobody has ticked off yet, soonest due first, in their newest wording –\nthe count on the board's «Verlauf» button, without reading the whole log.",
+        "operationId": "read_open_pendenzen_api_events__event_id__journal_pendenzen_get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JournalEntryOut"
+                  },
+                  "title": "Response Read Open Pendenzen Api Events  Event Id  Journal Pendenzen Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{event_id}/journal": {
       "get": {
         "tags": [
@@ -3243,7 +3325,7 @@
           "journal"
         ],
         "summary": "Append Journal Line",
-        "description": "A manual line — something that happened and belongs to no card, or one that the\noperator wants on record next to a card (`incident_id`). Idempotent on `client_id`.",
+        "description": "A manual line — something that happened and belongs to no card, or one that the\noperator wants on record next to a card (`incident_id`). Idempotent on `client_id`.\nA Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409\n`event_archived_no_new`; a plain line stays allowed.",
         "operationId": "append_journal_line_api_events__event_id__journal_post",
         "parameters": [
           {
@@ -4520,7 +4602,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IncidentResponse"
+                  "$ref": "#/components/schemas/IncidentUpdateResponse"
                 }
               }
             }
@@ -4694,7 +4776,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IncidentResponse"
+                  "$ref": "#/components/schemas/IncidentUpdateResponse"
                 }
               }
             }
@@ -9378,6 +9460,25 @@
               "title": "Event Id"
             },
             "description": "Event whose attendance row is removed"
+          },
+          {
+            "name": "departure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again).",
+              "title": "Departure"
+            },
+            "description": "The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again)."
           },
           {
             "name": "access_token",
@@ -17006,7 +17107,7 @@
           "training"
         ],
         "summary": "Simulate Pickup",
-        "description": "Inject \"Abholung nötig\" / \"Abholung erledigt\" on its own (decision 24).\n\nUntil now a pickup could only be simulated bundled with \"Einsatz beendet\",\nwhich is the one moment a real crew often does *not* know yet: the vehicle\ndrives on half an hour later, and only then do three people need a lift. The\nother half — \"der Bus war da\" — had no way in at all, so an exercise could\nraise the warning but never clear it.\n\nGoes through ``crud.feld.record_pickup``, so the Restliste, the map and the\nwarning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»\nis the lift that came (``self_drive=False``), never «Wir fahren selbst».",
+        "description": "Inject \"Abholung nötig\" / \"Abholung disponiert\" on its own (decision 24).\n\nUntil now a pickup could only be simulated bundled with \"Einsatz beendet\",\nwhich is the one moment a real crew often does *not* know yet: the vehicle\ndrives on half an hour later, and only then do three people need a lift. The\nother half — \"der Bus war da\" — had no way in at all, so an exercise could\nraise the warning but never clear it.\n\nGoes through ``crud.feld.record_pickup``, so the Restliste, the map and the\nwarning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»\nis the lift that came (``self_drive=False``), never «Wir fahren selbst».",
         "operationId": "simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post",
         "parameters": [
           {
@@ -17093,7 +17194,7 @@
           "training"
         ],
         "summary": "Simulate Vehicle Breakdown",
-        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle becomes unavailable.\n\nStops the vehicle's simulated GPS drive (if any) and raises a critical\nnotification — the trainee has to unassign it and dispatch a replacement.\nThe assignment is deliberately left in place: cleaning up is the exercise.",
+        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle breaks down – in the Übung only.\n\nRaises a critical exercise notification, writes the fact on the incident and parks the\nvehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The\nassignment is deliberately left in place: cleaning up is the exercise.\n\nThe vehicle row is shared with real events, so its readiness (`out_of_service_since`)\nis never touched: a drill that marked the real TLF defect kept it out of every real\nalarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,\nkeyed by the assignment, is what marks the vehicle as down in this Übung.",
         "operationId": "simulate_vehicle_breakdown_api_training_events__event_id__simulate_vehicle_breakdown__incident_id__post",
         "parameters": [
           {
@@ -18943,6 +19044,21 @@
             ],
             "title": "Purpose",
             "default": "crew"
+          },
+          "not_present": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotPresent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "down_in_exercise": {
+            "type": "boolean",
+            "title": "Down In Exercise",
+            "default": false
           }
         },
         "type": "object",
@@ -19042,6 +19158,27 @@
         "type": "object",
         "title": "AttendancePlanUpdate",
         "description": "«kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).\n\nA PATCH: only the fields sent change, and an explicit null clears one. The client\nresolves the typed «22:00» to an instant (it knows the station's clock and which day is\nmeant, `lib/planned-times.ts`), so the server stores what it is given – tz-aware only."
+      },
+      "AttendanceStint": {
+        "properties": {
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked In At"
+          },
+          "checked_out_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_in_at",
+          "checked_out_at"
+        ],
+        "title": "AttendanceStint",
+        "description": "One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`)."
       },
       "AuditCleanupHealth": {
         "properties": {
@@ -21086,6 +21223,18 @@
           "error_count": {
             "type": "integer",
             "title": "Error Count"
+          },
+          "consecutive_failures": {
+            "type": "integer",
+            "title": "Consecutive Failures"
+          },
+          "started": {
+            "type": "boolean",
+            "title": "Started"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
           }
         },
         "type": "object",
@@ -21094,7 +21243,10 @@
           "polling",
           "last_poll",
           "poll_count",
-          "error_count"
+          "error_count",
+          "consecutive_failures",
+          "started",
+          "stale"
         ],
         "title": "DiveraPollingStatus",
         "description": "The polling fallback, for the Verbindung indicator."
@@ -21981,6 +22133,17 @@
             ],
             "title": "Archived At"
           },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "last_activity_at": {
             "type": "string",
             "format": "date-time",
@@ -22052,6 +22215,19 @@
             "type": "integer",
             "title": "Attendees Present",
             "default": 0
+          },
+          "open_pendenzen": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEntryOut"
+            },
+            "type": "array",
+            "title": "Open Pendenzen",
+            "default": []
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision",
+            "default": ""
           }
         },
         "type": "object",
@@ -26884,6 +27060,487 @@
         "title": "IncidentUpdate",
         "description": "Schema for updating incident: the create rules (`IncidentFields`), every field optional.\n\nThe free-text fields, the coordinates, `group_id` and the two move fields may be sent\nas null; the other columns cannot be emptied. `internal_notes` carries no length cap:\nmerges and `/feld` append to it on the server, so a note may already be past any\nlimit a form would set."
       },
+      "IncidentUpdateResponse": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "type": {
+            "$ref": "#/components/schemas/IncidentType"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/IncidentPriority"
+          },
+          "location_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Address"
+          },
+          "location_lat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Lat"
+          },
+          "location_lng": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Lng"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IncidentStatus",
+            "default": "incoming"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "contact_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Phone"
+          },
+          "internal_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "nachbarhilfe": {
+            "type": "boolean",
+            "title": "Nachbarhilfe",
+            "default": false
+          },
+          "nachbarhilfe_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nachbarhilfe Note"
+          },
+          "am_warten": {
+            "type": "boolean",
+            "title": "Am Warten",
+            "default": false
+          },
+          "am_warten_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Am Warten Note"
+          },
+          "zu_fuss": {
+            "type": "boolean",
+            "title": "Zu Fuss",
+            "default": false
+          },
+          "abschnitt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abschnitt"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "default": 0
+          },
+          "group_position": {
+            "type": "integer",
+            "title": "Group Position",
+            "default": 0
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "operator"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "status_changed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Changed At"
+          },
+          "assigned_vehicles": {
+            "items": {
+              "$ref": "#/components/schemas/AssignedVehicle"
+            },
+            "type": "array",
+            "title": "Assigned Vehicles",
+            "default": []
+          },
+          "has_completed_reko": {
+            "type": "boolean",
+            "title": "Has Completed Reko",
+            "default": false
+          },
+          "reko_arrived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reko Arrived At"
+          },
+          "reko_arrived_by_kp": {
+            "type": "boolean",
+            "title": "Reko Arrived By Kp",
+            "default": false
+          },
+          "field_complete_reported_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Complete Reported At"
+          },
+          "field_complete_reported_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Complete Reported By"
+          },
+          "field_arrived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Arrived At"
+          },
+          "field_arrived_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Arrived By"
+          },
+          "field_arrived_by_automation": {
+            "type": "boolean",
+            "title": "Field Arrived By Automation",
+            "default": false
+          },
+          "has_schadenplatz_rapport": {
+            "type": "boolean",
+            "title": "Has Schadenplatz Rapport",
+            "default": false
+          },
+          "has_schadenplatz_rapport_draft": {
+            "type": "boolean",
+            "title": "Has Schadenplatz Rapport Draft",
+            "default": false
+          },
+          "has_been_dispatched": {
+            "type": "boolean",
+            "title": "Has Been Dispatched",
+            "default": false
+          },
+          "pickup_needed": {
+            "type": "boolean",
+            "title": "Pickup Needed",
+            "default": false
+          },
+          "pickup_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Note"
+          },
+          "pickup_requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Requested At"
+          },
+          "pickup_requested_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Requested By"
+          },
+          "kp_front_handoff_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Handoff At"
+          },
+          "field_requests": {
+            "items": {
+              "$ref": "#/components/schemas/FieldRequestResponse"
+            },
+            "type": "array",
+            "title": "Field Requests",
+            "default": []
+          },
+          "leader_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader Name"
+          },
+          "effective_leader_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Leader Id"
+          },
+          "location_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Display"
+          },
+          "possible_duplicate_of_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Possible Duplicate Of Id"
+          },
+          "kept_elsewhere": {
+            "items": {
+              "$ref": "#/components/schemas/KeptElsewhere"
+            },
+            "type": "array",
+            "title": "Kept Elsewhere",
+            "default": []
+          },
+          "from_real_alarm": {
+            "type": "boolean",
+            "title": "From Real Alarm",
+            "description": "This incident came from a genuine dispatch alarm, not a simulated drill one.",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "type",
+          "priority",
+          "id",
+          "event_id",
+          "created_at",
+          "updated_at",
+          "from_real_alarm"
+        ],
+        "title": "IncidentUpdateResponse",
+        "description": "The answer to a status change or an edit: the card, plus what a reopen out of\n«Abgeschlossen» left elsewhere (empty otherwise). Only the caller gets the list –\nthe WebSocket broadcast carries the plain card."
+      },
       "InstallIdResult": {
         "properties": {
           "installId": {
@@ -27433,6 +28090,74 @@
         ],
         "title": "JournalPage",
         "description": "Rows with seq > since_seq, oldest seq first. `latest_seq` is the next cursor."
+      },
+      "KeptElsewhere": {
+        "properties": {
+          "resource_type": {
+            "type": "string",
+            "enum": [
+              "personnel",
+              "vehicle",
+              "material"
+            ],
+            "title": "Resource Type"
+          },
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "holder_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "incident",
+                  "group"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Kind"
+          },
+          "holder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Id"
+          },
+          "holder_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_type",
+          "resource_id",
+          "name"
+        ],
+        "title": "KeptElsewhere",
+        "description": "A resource a reopen left where it is: released by the completion, Jetzt elsewhere since.\n``holder_*``: the Einsatz (``incident``) or Auftrag (``group``) of this Ereignis that has it;\nNone when what holds it is outside this Ereignis."
       },
       "KnownProvider": {
         "properties": {
@@ -28650,6 +29375,32 @@
         "title": "MicrosoftLoginStartResponse",
         "description": "The server-generated authorization URL; browser proof stays in an HttpOnly cookie."
       },
+      "NotPresent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "checked_out_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NotPresent",
+        "description": "A person assigned here who is not checked in at the Ereignis: went home (``checked_out_at``)\nor never checked in (``None``). The card names them and offers «Freigeben» (mock pick 15B)."
+      },
       "NotificationDismiss": {
         "properties": {
           "version": {
@@ -29557,6 +30308,14 @@
             ],
             "title": "Planned Until"
           },
+          "earlier_stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceStint"
+            },
+            "type": "array",
+            "title": "Earlier Stints",
+            "default": []
+          },
           "is_assigned": {
             "type": "boolean",
             "title": "Is Assigned",
@@ -29768,6 +30527,14 @@
               }
             ],
             "title": "Planned Until"
+          },
+          "earlier_stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceStint"
+            },
+            "type": "array",
+            "title": "Earlier Stints",
+            "default": []
           },
           "is_assigned": {
             "type": "boolean",
@@ -31636,6 +32403,34 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "kp_move": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "dispatch",
+                  "close",
+                  "replace"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Move"
+          },
+          "kp_waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Waiting Since"
           }
         },
         "type": "object",
@@ -31790,6 +32585,10 @@
             ],
             "title": "Due At"
           },
+          "withheld": {
+            "type": "boolean",
+            "title": "Withheld"
+          },
           "rolling": {
             "type": "boolean",
             "title": "Rolling"
@@ -31822,12 +32621,13 @@
           "incident_id",
           "key",
           "due_at",
+          "withheld",
           "rolling",
           "progress",
           "eta_seconds"
         ],
         "title": "RegieStep",
-        "description": "A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled."
+        "description": "A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled."
       },
       "RegieStepRequest": {
         "properties": {
@@ -34716,6 +35516,11 @@
               }
             ],
             "title": "Assignment Ids"
+          },
+          "exclusive": {
+            "type": "boolean",
+            "title": "Exclusive",
+            "default": false
           }
         },
         "type": "object",
@@ -35674,6 +36479,11 @@
             "type": "boolean",
             "title": "Is Leader",
             "default": false
+          },
+          "went_home": {
+            "type": "boolean",
+            "title": "Went Home",
+            "default": false
           }
         },
         "type": "object",
@@ -35932,6 +36742,17 @@
             "type": "string",
             "format": "uuid",
             "title": "Event Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
           },
           "title": {
             "type": "string",

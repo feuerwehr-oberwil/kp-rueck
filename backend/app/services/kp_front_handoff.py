@@ -46,7 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import settings
 from ..crud.locking import lock_incident
 from ..environment import blocked_reason
-from ..models import AuditLog, DiveraEmergency, Event, Incident, User
+from ..models import AuditLog, DiveraEmergency, Event, Incident, JournalEntry, User
 from ..utils.error_codes import DomainError, ErrorCode
 from .audit import log_action
 from .event_lead import system_leads
@@ -214,7 +214,7 @@ def _sent_state(incident: Incident, fingerprint: str) -> Literal["same", "change
     return "same" if sent == fingerprint else "changed"
 
 
-def _alarm_time(emergency: DiveraEmergency) -> datetime | None:
+def alarm_sent_at(emergency: DiveraEmergency) -> datetime | None:
     """When the alarm went out, as its sender said, in UTC: `started_at` (the generic intake;
     without an offset it is station time) or Divera's `ts_create` (Unix seconds). None when the
     sender gave neither, or a value no clock reads – the card's creation then stands in. A
@@ -253,7 +253,7 @@ async def alarm_started_at(db: AsyncSession, incident: Incident) -> datetime | N
     named = tuple_(DiveraEmergency.source, DiveraEmergency.source_id).in_(pairs) if pairs else None
     linked = DiveraEmergency.created_incident_id.in_(cards)
     alarms = await db.scalars(select(DiveraEmergency).where(or_(linked, named) if named is not None else linked))
-    times = [time for alarm in alarms if (time := _alarm_time(alarm)) is not None]
+    times = [time for alarm in alarms if (time := alarm_sent_at(alarm)) is not None]
     return min(times) if times else None
 
 
@@ -450,6 +450,35 @@ async def _record_correction(
         request=request,
     )
     return HandedOver(locked, answer.created, corrected=True)
+
+
+async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uuid.UUID) -> None:
+    """«Trennen» of `leaving_id` from `target`: the mark a merge carried in goes with it.
+
+    A card handed over itself keeps its mark – its Verlauf line says so (the journal is kept and
+    goes with a standby sync; the audit row may be swept or stay on the other system). Any other
+    card's mark came from the cards merged into it (``duplicates.merge_report``): it takes the
+    earliest one still merged in, or none.
+    """
+    own = await db.scalar(
+        select(JournalEntry.id)
+        .where(JournalEntry.incident_id == target.id, JournalEntry.data["action"].astext == AUDIT_ACTION)
+        .limit(1)
+    )
+    if own is not None:
+        return
+    source = await db.scalar(
+        select(Incident)
+        .where(
+            Incident.merged_into_id == target.id,
+            Incident.id != leaving_id,
+            Incident.kp_front_handoff_at.is_not(None),
+        )
+        .order_by(Incident.kp_front_handoff_at)
+        .limit(1)
+    )
+    target.kp_front_handoff_at = source.kp_front_handoff_at if source else None
+    target.kp_front_handoff_fingerprint = source.kp_front_handoff_fingerprint if source else None
 
 
 async def hand_over(

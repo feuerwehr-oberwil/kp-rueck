@@ -16,11 +16,14 @@ import { toast } from 'sonner'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { Event } from '@/lib/types/incidents'
 import type { ApiEventRestliste } from '@/lib/api/types/feld'
+import { ApiError } from '@/lib/api/types/common'
 
 const archiveEvent = vi.hoisted(() => vi.fn())
 const deleteEvent = vi.hoisted(() => vi.fn())
 const createEvent = vi.hoisted(() => vi.fn())
 const role = vi.hoisted(() => ({ isAdmin: true }))
+/** What the server says it has; null = exactly the listed ones. */
+const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
 const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   event_id: 'evt-active',
   missing_rapport: [],
@@ -29,11 +32,14 @@ const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   open_incidents: [],
   attendees_present: 0,
   incident_total: 0,
+  open_pendenzen: [],
+  revision: 'r-0',
 }))
 
+const nav = vi.hoisted(() => ({ query: '', push: vi.fn(), select: vi.fn() }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: nav.push, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.query),
   // the page mounts useGlobalNavigation, which reads the path to know which
   // g-prefix key means «already here»
   usePathname: () => '/events',
@@ -42,8 +48,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
     events: EVENTS,
+    eventsTotal: serverTotal.current ?? EVENTS.length,
     selectedEvent: null,
-    setSelectedEvent: vi.fn(),
+    setSelectedEvent: nav.select,
     createEvent,
     archiveEvent,
     unarchiveEvent: vi.fn(),
@@ -64,7 +71,7 @@ vi.mock('@/lib/api-client', () => ({
   },
 }))
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
 
 // Chrome around the cards — this test is about the two confirmation dialogs.
 vi.mock('@/components/protected-route', () => ({
@@ -92,10 +99,31 @@ function event(overrides: Partial<Event> = {}): Event {
     created_at: new Date('2026-08-01T08:00:00Z'),
     updated_at: new Date('2026-08-01T08:00:00Z'),
     archived_at: null,
+    archived_by: null,
     last_activity_at: new Date('2026-08-01T09:00:00Z'),
     incident_count: 7,
     ...overrides,
   }
+}
+
+/** An open Pendenz without an Einsatz, as the Restliste lists it. */
+const PENDENZ: ApiEventRestliste['open_pendenzen'][number] = {
+  id: 'j-1',
+  seq: 4,
+  event_id: 'evt-active',
+  incident_id: null,
+  incident_title: null,
+  incident_deleted: false,
+  kind: 'manual',
+  category: 'manual',
+  text: 'Melderin zurückrufen',
+  data: null,
+  occurred_at: '2026-12-11T20:00:00Z',
+  created_at: '2026-12-11T20:00:00Z',
+  author_name: 'Huber',
+  corrects_id: null,
+  due_at: '2026-12-11T21:00:00Z',
+  resolves_id: null,
 }
 
 const EVENTS: Event[] = [
@@ -132,6 +160,24 @@ async function openDialog(name: 'Archivieren' | 'Löschen') {
 beforeEach(() => {
   role.isAdmin = true
   phone.current = false
+  serverTotal.current = null
+})
+
+describe('Ereignisse — a capped list says so', () => {
+  afterEach(() => cleanup())
+
+  it('names how many it shows of how many there are, and says nothing when it shows all', async () => {
+    serverTotal.current = 640
+    renderWithIntl(<EventsPage />)
+    expect(await screen.findByTestId('events-capped')).toHaveTextContent(
+      'Liste und Suche umfassen die 2 zuletzt aktiven von 640 Ereignissen.',
+    )
+    cleanup()
+    serverTotal.current = null
+    renderWithIntl(<EventsPage />)
+    await screen.findAllByTestId('event-card')
+    expect(screen.queryByTestId('events-capped')).toBeNull()
+  })
 })
 
 describe('Ereignisse — auf dem Telefon nur wechseln', () => {
@@ -139,9 +185,12 @@ describe('Ereignisse — auf dem Telefon nur wechseln', () => {
 
   it('offers no «Neues Ereignis», no Archivieren, Wiederherstellen or Löschen – the exports stay', async () => {
     phone.current = true
+    vi.mocked(apiClient.getEventRestliste).mockClear()
     const user = userEvent.setup()
     renderWithIntl(<EventsPage />)
     expect(screen.queryByRole('button', { name: 'Neues Ereignis' })).toBeNull()
+    // The Restliste chips are desk-only, and each row's chips are a request of their own.
+    expect(apiClient.getEventRestliste).not.toHaveBeenCalled()
 
     const active = screen.getAllByTestId('event-card').find((c) => within(c).queryByText('Sturm Ost')) as HTMLElement
     expect(within(active).getByRole('button', { name: 'Auswählen' })).toBeInTheDocument()
@@ -193,9 +242,9 @@ describe('Ereignisse — Archivieren/Löschen bestätigen', () => {
 
     await user.dblClick(within(dialog).getByRole('button', { name: 'Archivieren' }))
 
-    expect(archiveEvent).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(archiveEvent).toHaveBeenCalledTimes(1))
     // No open attendance in the mocked Restliste, so the sweep stays off.
-    expect(archiveEvent).toHaveBeenCalledWith('evt-active', { checkoutAttendees: false })
+    expect(archiveEvent).toHaveBeenCalledWith('evt-active', { checkoutAttendees: false, revision: 'r-0' })
   })
 
   it('sperrt beide Wege aus dem Löschdialog, solange der Request läuft', async () => {
@@ -263,6 +312,26 @@ describe('Ereignisse — Fehlschläge sind sichtbar', () => {
     // Offen bleiben heisst: der eingetippte Name ist nicht weg.
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(within(dialog).getByRole('textbox')).toHaveValue('Sturm West')
+  })
+
+  it('«Neue Übung starten» from /training: the dialog has «Übung» set, and the new Übung opens /training', async () => {
+    nav.query = 'action=create-training'
+    createEvent.mockResolvedValue(event({ id: 'evt-new', name: 'Übung Dez', training_flag: true }))
+    const user = userEvent.setup()
+    try {
+      renderWithIntl(<EventsPage />)
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByRole('button', { name: 'Übung' })).toHaveAttribute('aria-pressed', 'true')
+      await user.type(within(dialog).getByRole('textbox'), 'Übung Dez')
+      await user.click(within(dialog).getByRole('button', { name: 'Erstellen' }))
+      await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/training'))
+      expect(createEvent).toHaveBeenCalledWith('Übung Dez', true, false)
+      // Selected before /training opens: else it asks «Welche Übung?» for the old Ereignis.
+      expect(nav.select).toHaveBeenCalledWith(expect.objectContaining({ id: 'evt-new' }))
+      expect(nav.select.mock.invocationCallOrder[0]).toBeLessThan(nav.push.mock.invocationCallOrder.at(-1)!)
+    } finally {
+      nav.query = ''
+    }
   })
 
   it('zeigt «Löschen fehlgeschlagen» und lässt den Dialog offen', async () => {
@@ -334,6 +403,95 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(archiveEvent).not.toHaveBeenCalled()
+  })
+
+  // Fable hunt 11.12.2026 (kp-rueck-2): an archived Ereignis never rings for a due Pendenz.
+  it('names the open Pendenzen with the way to the Verlauf, and archives only «trotzdem»', async () => {
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({ ...EMPTY_RESTLISTE, open_pendenzen: [PENDENZ] })
+    const { user, dialog } = await openDialog('Archivieren')
+
+    expect(await within(dialog).findByText('1 Pendenz offen')).toBeInTheDocument()
+    expect(within(dialog).getByText('Melderin zurückrufen')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Im Verlauf zeigen' })).toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' })).toBeEnabled())
+    // Pendenzen alone are open work too: Enter does not archive.
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(archiveEvent).not.toHaveBeenCalled()
+  })
+
+  // Astra hunt 2026-12-12 (kp-rueck-13): the check is from when the dialog opened – another desk
+  // may add work. The server compares the check's revision; a changed one archives nothing.
+  it('sends the revision it showed; a changed check is shown again before anything is archived', async () => {
+    let deskBAdded = false
+    vi.mocked(apiClient.getEventRestliste).mockImplementation(async () =>
+      deskBAdded ? { ...EMPTY_RESTLISTE, open_pendenzen: [PENDENZ], revision: 'r-1' } : EMPTY_RESTLISTE,
+    )
+    archiveEvent.mockRejectedValueOnce(
+      new ApiError('Seit der Prüfung geändert', 409, true, 'event_archive_check_changed'),
+    )
+    archiveEvent.mockResolvedValue(undefined)
+    const { user, dialog } = await openDialog('Archivieren')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Archivieren' })).toBeEnabled())
+
+    deskBAdded = true
+    await user.click(within(dialog).getByRole('button', { name: 'Archivieren' }))
+    expect(await within(dialog).findByText('1 Pendenz offen')).toBeInTheDocument()
+    expect(archiveEvent).toHaveBeenLastCalledWith('evt-active', { checkoutAttendees: false, revision: 'r-0' })
+    expect(toast.warning).toHaveBeenCalledWith('Seit der Prüfung geändert – bitte erneut prüfen.')
+    expect(toast.error).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' }))
+    await waitFor(() => expect(archiveEvent).toHaveBeenCalledTimes(2))
+    expect(archiveEvent).toHaveBeenLastCalledWith('evt-active', { checkoutAttendees: false, revision: 'r-1' })
+  })
+
+  // Astra hunt 2026-12-12 (kp-rueck-14): a draft rapport is easy to forget at the last step.
+  it('names the open Rapporte of closed cards, with the drafts and the way to them', async () => {
+    const card = (id: string, number: number, status: string, rapport_state: 'none' | 'draft') => ({
+      incident_id: id,
+      title: `Karte ${number}`,
+      number,
+      location_address: null,
+      location_display: `Weg ${number}`,
+      status,
+      rapport_state,
+      pickup_note: null,
+      since: null,
+    })
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({
+      ...EMPTY_RESTLISTE,
+      missing_rapport: [card('i-1', 1, 'complete', 'draft'), card('i-2', 2, 'complete', 'none'), card('i-3', 3, 'reko', 'none')],
+    })
+    const { user, dialog } = await openDialog('Archivieren')
+
+    expect(await within(dialog).findByText('2 Rapporte offen · 1 Entwurf')).toBeInTheDocument()
+    expect(within(dialog).getByText('1 · Weg 1, 2 · Weg 2')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Rapporte prüfen' })).toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Trotzdem archivieren' })).toBeEnabled())
+    // Open Rapporte alone are open work too (Sol review): Enter does not archive.
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(archiveEvent).not.toHaveBeenCalled()
+  })
+
+  // Sol review: Railway rolls the frontend out before or after the backend.
+  it('takes an answer without Pendenzen (an older backend) as a failed check', async () => {
+    const { open_pendenzen: _, ...older } = EMPTY_RESTLISTE
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue(older as typeof EMPTY_RESTLISTE)
+    const { dialog } = await openDialog('Archivieren')
+
+    await within(dialog).findByText('Restliste konnte nicht geladen werden')
+  })
+
+  // Sol review round 2: an older backend without `revision` does not recheck at the archive.
+  it('takes an answer without a revision (an older backend) as a failed check', async () => {
+    vi.mocked(apiClient.getEventRestliste).mockResolvedValue({ ...EMPTY_RESTLISTE, revision: '' })
+    const { dialog } = await openDialog('Archivieren')
+
+    await within(dialog).findByText('Restliste konnte nicht geladen werden')
   })
 
   it('sagt, wenn die Prüfung fehlschlägt, und archiviert dann nur ausdrücklich ohne sie', async () => {

@@ -14,9 +14,10 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import schemas
 from app.models import AuditLog, Event, Incident, PrintJob, User
 
 
@@ -145,6 +146,20 @@ async def test_list_events_pagination(editor_client: AsyncClient, db_session: As
     assert response.status_code == 200
     data = response.json()
     assert len(data["events"]) == 2
+    # kp-rueck-22: `total` counts every event, not the page – the list can tell it got fewer.
+    assert data["total"] == 5
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_ereignis_list_asks_for_all_of_them_at_once(editor_client: AsyncClient, archived_event: Event):
+    """kp-rueck-22: the Ereignis list asks for the server's maximum of 500 in one request (it
+    stopped at 100); `total` honours the archive filter like the list."""
+    everything = await editor_client.get("/api/events/?limit=500&include_archived=true")
+    assert everything.status_code == 200, everything.text
+    assert everything.json()["total"] == 1
+    assert (await editor_client.get("/api/events/")).json()["total"] == 0
+    assert (await editor_client.get("/api/events/?limit=501")).status_code == 422
 
 
 @pytest.mark.asyncio
@@ -166,6 +181,23 @@ async def test_list_events_with_incident_count(editor_client: AsyncClient, event
 
     event = next(e for e in data["events"] if e["id"] == str(event_with_incidents.id))
     assert event["incident_count"] == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_incident_count_leaves_out_deleted_incidents(
+    editor_client: AsyncClient, db_session: AsyncSession, event_with_incidents: Event
+):
+    """A deleted or merged Einsatz (soft-deleted) is off the board, so it is off the count too."""
+    first = (await db_session.scalars(select(Incident).where(Incident.event_id == event_with_incidents.id))).first()
+    assert first is not None
+    first.deleted_at = datetime.now(UTC)
+    await db_session.commit()
+
+    listed = (await editor_client.get("/api/events/")).json()["events"]
+    assert next(e for e in listed if e["id"] == str(event_with_incidents.id))["incident_count"] == 2
+    single = (await editor_client.get(f"/api/events/{event_with_incidents.id}")).json()
+    assert single["incident_count"] == 2
 
 
 # ============================================
@@ -399,6 +431,102 @@ async def test_archive_event_is_idempotent(editor_client: AsyncClient, db_sessio
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_an_archive_names_who_and_tells_every_board(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """Another desk still on the Ereignis shows «Meier Hans hat archiviert» at once (mock pick
+    14): the name is kept with the first archive, and the boards hear it after the commit.
+    A restore takes the name away again and is heard the same way."""
+    sent = _spy_on_event_updates(monkeypatch)
+
+    archived = await editor_client.post(f"/api/events/{test_event.id}/archive")
+    assert archived.json()["archived_by"] == "fixture_editor"
+    assert sent == [str(test_event.id)]
+    listed = await editor_client.get(f"/api/events/{test_event.id}")
+    assert listed.json()["archived_by"] == "fixture_editor"
+
+    restored = await editor_client.post(f"/api/events/{test_event.id}/unarchive")
+    assert restored.json()["archived_by"] is None
+    assert sent == [str(test_event.id)] * 2
+    assert await db_session.scalar(select(Event.archived_by).where(Event.id == test_event.id)) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_an_archive_and_a_restore_move_the_sync_version(editor_client: AsyncClient, test_event: Event):
+    """A board on the polling fallback hears no push: the version it polls moves, and it reads
+    the Ereignis again (the archived strip)."""
+
+    async def version() -> str:
+        return (await editor_client.get(f"/api/incidents/sync-version?event_id={test_event.id}")).json()["version"]
+
+    before = await version()
+    await editor_client.post(f"/api/events/{test_event.id}/archive")
+    archived = await version()
+    await editor_client.post(f"/api/events/{test_event.id}/unarchive")
+
+    assert before != archived != await version()
+
+
+logins: list[str | None] = []  # the `login` of each spied push, in order
+
+
+def _spy_on_event_updates(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The Ereignis ids of every `event_update` sent. Wraps the transport, so the real broadcaster
+    still runs through the conftest check that nothing is sent before the commit."""
+    from app.websocket_manager import WebSocketManager
+
+    sent: list[str] = []
+    checked = WebSocketManager.broadcast_update
+
+    async def spy(self, event_name, data, room=None, **to):
+        if event_name == "event_update":
+            sent.append(data["event_id"])
+            logins.append(to.get("login"))
+        await checked(self, event_name, data, room, **to)
+
+    logins.clear()
+    monkeypatch.setattr(WebSocketManager, "broadcast_update", spy)
+    return sent
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_viewer_reads_archived_but_not_who(
+    viewer_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """The signed-in wall (viewer role) says «archiviert» and names nobody, like a share link."""
+    test_event.archived_at = datetime.now(UTC)
+    test_event.archived_by = "Meier Hans"
+    await db_session.commit()
+
+    detail = (await viewer_client.get(f"/api/events/{test_event.id}")).json()
+    listed = next(
+        e
+        for e in (await viewer_client.get("/api/events/?include_archived=true")).json()["events"]
+        if e["id"] == str(test_event.id)
+    )
+
+    assert detail["archived_at"] and listed["archived_at"]
+    assert detail["archived_by"] is None and listed["archived_by"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_second_archive_keeps_the_first_name(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """Like its timestamp: a retried or second archive does not rename who closed it."""
+    await editor_client.post(f"/api/events/{test_event.id}/archive")
+    await db_session.execute(update(User).where(User.username == "fixture_editor").values(display_name="Meier Hans"))
+    await db_session.commit()
+
+    again = await editor_client.post(f"/api/events/{test_event.id}/archive")
+    assert again.json()["archived_by"] == "fixture_editor"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_archive_event_not_found(editor_client: AsyncClient):
     """Test archiving a non-existent event."""
     response = await editor_client.post(f"/api/events/{uuid4()}/archive")
@@ -473,6 +601,48 @@ async def test_delete_event_requires_auth(client: AsyncClient, archived_event: E
     """Test that deleting event requires authentication."""
     response = await client.delete(f"/api/events/{archived_event.id}")
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_deleted_event_tells_the_boards_still_on_it(
+    admin_client: AsyncClient, archived_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """A desk still showing the Ereignis reads it again, gets the 404 and lets it go."""
+    sent = _spy_on_event_updates(monkeypatch)
+
+    response = await admin_client.delete(f"/api/events/{archived_event.id}")
+
+    assert response.status_code == 204
+    assert sent == [str(archived_event.id)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_deleted_demo_event_tells_its_visitor(
+    admin_client: AsyncClient, db_session: AsyncSession, archived_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """On the demo the push goes to the visitor who owned it – looked up before the delete, as
+    nobody owns it after."""
+    from app.api import events as events_api
+
+    archived_event.demo_session = "visitor-login"
+    await db_session.commit()
+
+    real = events_api.settings
+
+    class DemoSettings:  # the route's demo switch only – the Ereignis reads stay unscoped here
+        demo_mode = True
+
+        def __getattr__(self, name: str) -> object:
+            return getattr(real, name)
+
+    monkeypatch.setattr(events_api, "settings", DemoSettings())
+    sent = _spy_on_event_updates(monkeypatch)
+
+    assert (await admin_client.delete(f"/api/events/{archived_event.id}")).status_code == 204
+
+    assert (sent, logins) == ([str(archived_event.id)], ["visitor-login"])
 
 
 @pytest.mark.asyncio
@@ -637,3 +807,198 @@ async def test_event_response_structure(editor_client: AsyncClient, test_event: 
     ]
     for field in expected_fields:
         assert field in data, f"Missing field: {field}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_archived_event_takes_no_new_einsatz_or_auftrag(editor_client: AsyncClient, archived_event: Event):
+    """A desk that still shows the archived board cannot add to it (Astra hunt 2026-12-12, kp-rueck-12)."""
+    einsatz = await editor_client.post(
+        "/api/incidents/",
+        json={
+            "event_id": str(archived_event.id),
+            "title": "Nachzügler",
+            "type": "brandbekaempfung",
+            "priority": "medium",
+        },
+    )
+    auftrag = await editor_client.post(
+        "/api/incident-groups/", json={"event_id": str(archived_event.id), "name": "Route West"}
+    )
+
+    for refused in (einsatz, auftrag):
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["code"] == "event_archived_no_new"
+
+
+@pytest.mark.asyncio
+async def test_archived_event_takes_no_intake_or_training_card(db_session: AsyncSession, archived_event: Event):
+    """Sol review: the public intake and the Übung generator insert cards without
+    `create_incident` – they refuse an archived Ereignis too."""
+    from app.crud.incidents import create_public_incident
+    from app.models import EmergencyTemplate
+    from app.services.training import TrainingGenerator
+    from app.utils.error_codes import DomainError
+
+    template = EmergencyTemplate(
+        title_pattern="Wasser im Keller",
+        message_pattern="Keller 20 cm",
+        incident_type="elementarereignis",
+        category="normal",
+    )
+    attempts = {
+        "intake": lambda: create_public_incident(
+            db_session,
+            archived_event.id,
+            schemas.PublicIncidentCreate(title="Nachzügler", type="elementarereignis", priority="medium"),
+            request=None,
+        ),
+        "training": lambda: TrainingGenerator(db_session)._create_incident_from(
+            archived_event.id, template, address="Hauptstrasse 1", latitude=None, longitude=None
+        ),
+    }
+    for name, attempt in attempts.items():
+        with pytest.raises(DomainError) as refused:
+            await attempt()
+        assert refused.value.code == "event_archived_no_new", name
+
+
+@pytest.mark.asyncio
+async def test_a_second_archive_that_waited_returns_the_first(db_session: AsyncSession, test_event: Event):
+    """Sol review: two archives read the Ereignis before either wrote it. The second, let
+    through the numbering lock after the first committed, returns the archived Ereignis –
+    not a stale-check 409 against the check-out the first one did."""
+    from sqlalchemy import update
+
+    from app.crud.events import archive_event, get_event_by_id
+
+    stale = await get_event_by_id(db_session, test_event.id)
+    assert stale is not None and stale.archived_at is None
+    # The first archive, committed meanwhile; this session's copy still says «open».
+    await db_session.execute(
+        update(Event)
+        .where(Event.id == test_event.id)
+        .values(archived_at=datetime.now(UTC))
+        .execution_options(synchronize_session=False)
+    )
+    assert stale.archived_at is None
+
+    archived = await archive_event(db_session, test_event.id, revision="shown-before-the-first")
+
+    assert archived is not None and archived.archived_at is not None
+
+
+@pytest.mark.asyncio
+async def test_an_alarm_attached_while_the_archive_waits_sends_the_dialog_back(
+    db_session: AsyncSession, test_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """Sol review round 2: an alarm attached between the archive's alarm lock and its numbering
+    lock is not locked, and the purge must not wait for it – the archive refuses with the
+    stale-check 409 instead, and nothing is archived."""
+    from app.crud import events as events_crud
+    from app.models import DiveraEmergency
+    from app.utils.error_codes import DomainError
+
+    real_lock = events_crud.lock_incident_numbering
+
+    async def attach_meanwhile(db: AsyncSession, event_id) -> None:
+        db.add(DiveraEmergency(id=uuid4(), divera_id=4242, title="Spät", attached_to_event_id=event_id))
+        await db.flush()
+        await real_lock(db, event_id)
+
+    monkeypatch.setattr(events_crud, "lock_incident_numbering", attach_meanwhile)
+
+    with pytest.raises(DomainError) as refused:
+        await events_crud.archive_event(db_session, test_event.id, revision=None)
+
+    assert refused.value.code == "event_archive_check_changed"
+    assert await db_session.scalar(select(Event.archived_at).where(Event.id == test_event.id)) is None
+
+
+async def _card_on(db: AsyncSession, event: Event, user: User, **fields: object) -> Incident:
+    defaults: dict[str, object] = {"title": "Keller", "type": "elementarereignis", "priority": "medium"}
+    card = Incident(**(defaults | fields), status="active", event_id=event.id, created_by=user.id)
+    db.add(card)
+    await db.commit()
+    return card
+
+
+@pytest.mark.asyncio
+async def test_archived_event_takes_no_check_in(editor_client: AsyncClient, archived_event: Event, test_personnel):
+    """q30: nobody arrives at an archived Ereignis – the roll call was closed with it."""
+    refused = await editor_client.post(
+        f"/api/personnel/check-in/{test_personnel.id}/in", params={"event_id": str(archived_event.id)}
+    )
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text
+
+
+@pytest.mark.asyncio
+async def test_archived_event_takes_no_pendenz_but_a_plain_line(editor_client: AsyncClient, archived_event: Event):
+    """q30: a Pendenz is open work and would never ring; a plain Nachtrag stays allowed."""
+    url = f"/api/events/{archived_event.id}/journal"
+    due = datetime.now(UTC).isoformat()
+
+    pendenz = await editor_client.post(url, json={"client_id": "p-1", "text": "Schlüssel zurück", "due_at": due})
+    line = await editor_client.post(url, json={"client_id": "l-1", "text": "Nachtrag: Hauswart informiert"})
+
+    assert (pendenz.status_code, pendenz.json()["code"]) == (409, "event_archived_no_new"), pendenz.text
+    assert line.status_code == 201, line.text
+
+
+@pytest.mark.asyncio
+async def test_a_pendenz_retried_after_the_archive_gets_its_row(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """Sol review: the answer was lost, the Ereignis archived, the retry comes – it lands once."""
+    url = f"/api/events/{test_event.id}/journal"
+    body = {"client_id": "p-lost", "text": "Schlüssel zurück", "due_at": datetime.now(UTC).isoformat()}
+    first = await editor_client.post(url, json=body)
+    assert first.status_code == 201, first.text
+    test_event.archived_at = datetime.now(UTC)
+    await db_session.commit()
+
+    retry = await editor_client.post(url, json=body)
+
+    assert (retry.status_code, retry.json()["id"]) == (201, first.json()["id"]), retry.text
+
+
+@pytest.mark.asyncio
+async def test_archived_event_takes_no_new_abholung(
+    editor_client: AsyncClient, db_session: AsyncSession, archived_event: Event, test_editor: User
+):
+    """q30: a crew left waiting for a lift on a closed Ereignis would wait forever."""
+    card = await _card_on(db_session, archived_event, test_editor)
+
+    refused = await editor_client.post(f"/api/incidents/{card.id}/field-report", json={"pickup_needed": True})
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text
+
+
+@pytest.mark.asyncio
+async def test_archived_event_restores_no_deleted_card(
+    editor_client: AsyncClient, db_session: AsyncSession, archived_event: Event, test_editor: User
+):
+    """q30: «Rückgängig» on a delete would put an open card on a closed Ereignis."""
+    card = await _card_on(db_session, archived_event, test_editor, deleted_at=datetime.now(UTC))
+
+    refused = await editor_client.post(f"/api/incidents/{card.id}/restore")
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text
+
+
+@pytest.mark.asyncio
+async def test_archived_event_unmerges_no_card(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_editor: User
+):
+    """q30: «Trennen» after the archive would bring the merged report back as an open card."""
+    target = await _card_on(db_session, test_event, test_editor)
+    report = await _card_on(db_session, test_event, test_editor, title="Wasser im Keller")
+    merged = await editor_client.post(f"/api/incidents/{report.id}/merge", json={"target_id": str(target.id)})
+    assert merged.status_code == 200, merged.text
+    test_event.archived_at = datetime.now(UTC)
+    await db_session.commit()
+
+    refused = await editor_client.post(f"/api/incidents/{report.id}/unmerge")
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text

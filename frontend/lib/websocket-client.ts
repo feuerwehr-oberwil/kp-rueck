@@ -60,12 +60,16 @@ export interface WsEvents {
     | WsUpdate<'create' | 'delete' | 'refresh' | 'merge' | 'unmerge'>
   planned_assignment_update: { event_id: string }
   closure_update: { event_id: string | null }
+  /** An Ereignis was archived, restored or deleted – who is on it re-reads it (event-context.tsx).
+   *  `event_id` null: a standby mirror moved and names no Ereignis – every board re-reads its own. */
+  event_update: WsMessage<'event_update', { event_id: string | null }>
   special_function_update: WsUpdate<'assign' | 'unassign'>
   reko_update: WsUpdate<'arrived' | 'submit' | 'update', { incident_id: string }>
   notification_update: WsUpdate<'create' | 'dismiss' | 'refresh'>
   print_job_update: WsUpdate<'update', PrintJobEvent>
   kp_message_update: WsUpdate<'created' | 'merged' | 'unmerged'>
-  journal_update: WsUpdate<'created'>
+  /** A manual line (a Pendenz, its correction or «Erledigt»): api/journal.py. */
+  journal_update: WsUpdate<'created', { event_id: string; seq: number }>
   divera_responses_update: { event_ids: string[]; incident_ids: string[] }
   vehicle_positions_update: { data: ApiVehiclePosition[] }
   vehicle_trails_update: { data: ApiVehicleTrail[] }
@@ -95,6 +99,9 @@ export interface WsEvents {
   training_autogen: WsMessage<'training_autogen', ApiAutogenState>
   /** The demo sandbox was wiped and re-seeded (nightly or by hand). */
   demo_reset: WsMessage<'demo_reset', object>
+  /** Not a broadcast: the server's answer to this socket's `join` – from here on, the room's
+   *  events reach it. */
+  joined: { room: string }
 }
 
 export type WsEventName = keyof WsEvents

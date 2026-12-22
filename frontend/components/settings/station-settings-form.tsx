@@ -220,20 +220,22 @@ export function useSettingSaver(failedMessage: string) {
 
 /**
  * The quiet line under a setting's control: «Wird synchronisiert …» while the PATCH is
- * out, then «Synchronisiert – hh:mm» once the server confirmed – the same words and the
- * same few seconds as under a text field of the Einsatz detail (`FieldSaveStatus`).
+ * out, then «Synchronisiert – hh:mm» for a few seconds once the server confirmed – the
+ * words of the Einsatz detail's fields (`FieldSaveStatus`). It stands in the padding
+ * between two rows, out of the flow: it comes and goes with every save, and the settings
+ * below must not step down and up with it.
  * These settings save by themselves on blur or on a click and have no button, so
  * without it only a failure ever said anything. A failure is still the toast.
  */
 export function SettingSaveLine({
   saving,
   savedAt,
-  className = 'mt-1',
+  beside = false,
 }: {
   saving: boolean;
   savedAt: Date | undefined;
-  /** Default: the gap under a field. Beside a switch pass none. */
-  className?: string;
+  /** In the row beside a switch, instead of under a field. */
+  beside?: boolean;
 }) {
   const t = useTranslations('kanban.fieldSave');
   // The confirmation whose line has run out – by identity, so a newer one shows at once.
@@ -245,20 +247,25 @@ export function SettingSaveLine({
     return () => window.clearTimeout(id);
   }, [savedAt]);
 
-  if (saving) {
-    return (
-      <p role="status" aria-live="polite" className={cn('text-xs text-muted-foreground', className)}>
-        {t('saving')}
-      </p>
-    );
-  }
-  if (!savedAt || expired === savedAt) return null;
-  return (
-    <p role="status" aria-live="polite" className={cn('flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground', className)}>
-      <Check className="size-3 shrink-0 text-success" aria-hidden="true" />
-      {t('savedAt', { time: formatClockTime(savedAt) })}
+  if (!saving && (!savedAt || expired === savedAt)) return null;
+  const line = (
+    <p
+      role="status"
+      aria-live="polite"
+      className={cn(
+        'flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground',
+        !beside && 'absolute top-1 left-0 leading-none',
+      )}
+    >
+      {saving || !savedAt ? t('saving') : (
+        <>
+          <Check className="size-3 shrink-0 text-success" aria-hidden="true" />
+          {t('savedAt', { time: formatClockTime(savedAt) })}
+        </>
+      )}
     </p>
   );
+  return beside ? line : <div className="relative">{line}</div>;
 }
 
 /** Per-key additions the page knows and the config does not. */
@@ -410,7 +417,7 @@ export function StationSettingsForm({
         // A switch keeps the right edge; its line stands beside it, so the row does not
         // grow and shrink with every click.
         <div className="ml-auto flex items-center justify-end gap-2">
-          <SettingSaveLine saving={isSaving(config.key)} savedAt={savedAt[config.key]} className="" />
+          <SettingSaveLine saving={isSaving(config.key)} savedAt={savedAt[config.key]} beside />
           {renderSettingInput(config)}
         </div>
       ) : (

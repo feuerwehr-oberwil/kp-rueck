@@ -12,6 +12,7 @@ import { useEvent } from '@/lib/contexts/event-context'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useStandby } from '@/lib/contexts/standby-context'
 import { apiClient } from '@/lib/api-client'
+import { ApiError } from '@/lib/api/types/common'
 import type { ApiEventRestliste } from '@/lib/api/types/feld'
 import type { Event } from '@/lib/types/incidents'
 import { Button } from '@/components/ui/button'
@@ -47,6 +48,7 @@ import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
+import { OPEN_JOURNAL_PARAM, OPEN_RAPPORTE_PARAM } from '@/components/board/use-board-sheets'
 
 /**
  * The two open-work counts as quiet amber chips on a list row. The full
@@ -93,6 +95,14 @@ function RestlisteRowChips({ eventId }: { eventId: string }) {
   )
 }
 
+/** A Restliste with every part the archive dialog reads. Railway rolls the frontend and the
+ *  backend out one by one: the new page can meet an old backend, whose answer has no
+ *  `open_pendenzen` or no `revision` yet (no recheck at the archive) – that check is not whole
+ *  («Prüfung fehlgeschlagen»). */
+function isWholeRestliste(restliste: ApiEventRestliste | null): restliste is ApiEventRestliste {
+  return restliste !== null && Array.isArray(restliste.open_pendenzen) && Boolean(restliste.revision)
+}
+
 /** Hand a fetched blob to the browser as a download, then clean up the object URL. */
 function downloadBlob(blob: Blob, filename: string) {
   const url = window.URL.createObjectURL(blob)
@@ -115,7 +125,7 @@ export default function EventsPage() {
   const tTraining = useTranslations('kanban')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { events, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  const { events, eventsTotal, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
   // Permanent delete is admin-only (DELETE /api/events/{id}); archiving stays with editors, and
   // so do the exports (CurrentEditor). A viewer reaches this page on a phone only, to switch.
   const { isAdmin, isViewer } = useAuth()
@@ -142,6 +152,9 @@ export default function EventsPage() {
   const [newEventName, setNewEventName] = useState('')
   const [nameMissing, setNameMissing] = useState(false)
   const [newEventTraining, setNewEventTraining] = useState(false)
+  // The dialog came from /training's «Neue Übung starten»: a new Übung opens the
+  // Übungs-Steuerung there instead of the board.
+  const [fromTraining, setFromTraining] = useState(false)
   const [newEventAutoAttachDivera, setNewEventAutoAttachDivera] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
   // Archive and delete run against the same button the operator just clicked, and
@@ -185,10 +198,16 @@ export default function EventsPage() {
   const archiveRestliste =
     archiveCheck.state === 'done' && archiveCheckState === 'done' ? archiveCheck.restliste : null
   const archiveOpenIncidents = archiveRestliste?.open_incidents.length ?? 0
-  // Enter archives only an Ereignis the check found without open Einsätze. With open ones the
-  // focus is on «Abbrechen» and the confirm is drawn as quiet as it. It also starts on
-  // «Abbrechen» while the check loads and stays there when it failed: what is open is not known.
-  const archiveOnEnter = archiveRestliste !== null && archiveOpenIncidents === 0
+  // An archived Ereignis rings for no Pendenz, and nobody chases a closed card's missing
+  // Rapport after it: both count like open Einsätze here.
+  const archiveOpenWork =
+    archiveOpenIncidents +
+    (archiveRestliste?.open_pendenzen.length ?? 0) +
+    (archiveRestliste?.missing_rapport.filter((i) => i.status === 'complete').length ?? 0)
+  // Enter archives only an Ereignis the check found without open Einsätze, Pendenzen or Rapporte. With
+  // open ones the focus is on «Abbrechen» and the confirm is drawn as quiet as it. It also starts
+  // on «Abbrechen» while the check loads and stays there when it failed: what is open is not known.
+  const archiveOnEnter = archiveRestliste !== null && archiveOpenWork === 0
 
   useEffect(() => {
     if (!showArchiveDialog || !targetEvent) return
@@ -200,7 +219,9 @@ export default function EventsPage() {
       .then((restliste) => {
         if (current) {
           setArchiveCheck(
-            restliste ? { state: 'done', eventId: targetEvent.id, restliste } : { state: 'failed', eventId: targetEvent.id },
+            isWholeRestliste(restliste)
+              ? { state: 'done', eventId: targetEvent.id, restliste }
+              : { state: 'failed', eventId: targetEvent.id },
           )
         }
       })
@@ -266,10 +287,11 @@ export default function EventsPage() {
       setNewEventName('')
       setNewEventTraining(false)
       setNewEventAutoAttachDivera(true)
+      setFromTraining(false)
 
       // Automatically select and navigate to new event
       setSelectedEvent(event)
-      router.push('/')
+      router.push(fromTraining && newEventTraining ? '/training' : '/')
     } catch (error) {
       console.error('Failed to create event:', error)
       // Same shape as the export failures below: German first, raw detail second.
@@ -315,16 +337,29 @@ export default function EventsPage() {
 
   // ConfirmDialog onConfirm: it shows the busy state and closes on success; a rethrow
   // keeps the question open after the toast.
+  // The check is from when the dialog opened, and an archived Ereignis rings for no Pendenz
+  // (notification_watch skips it). So the archive sends the check's `revision` and the server
+  // compares it again (Astra hunt 2026-12-12, kp-rueck-13): changed since – a new card, a late
+  // check-in – it archives nothing, the dialog shows the new check and the next press decides on
+  // that. A failed reload does not block: the dialog then says the check failed.
   const handleArchive = async () => {
     if (!targetEvent) return
+    const eventId = targetEvent.id
     try {
-      await archiveEvent(targetEvent.id, {
+      await archiveEvent(eventId, {
         // Unknown attendance (failed check): the checkbox is the whole answer.
         checkoutAttendees:
           archiveCheckout && (archiveCheckState === 'failed' || (archiveRestliste?.attendees_present ?? 0) > 0),
+        revision: archiveRestliste?.revision || undefined,
       })
       setTargetEvent(null)
     } catch (error) {
+      if (ApiError.isConflictError(error) && error.code === 'event_archive_check_changed') {
+        const now = await apiClient.getEventRestliste(eventId).catch(() => null)
+        setArchiveCheck(isWholeRestliste(now) ? { state: 'done', eventId, restliste: now } : { state: 'failed', eventId })
+        toast.warning(t('archiveDialog.changedSinceCheck'))
+        throw error
+      }
       console.error('Failed to archive event:', error)
       toast.error(t('page.archiveFailed'), {
         description: error instanceof Error ? error.message : undefined,
@@ -493,6 +528,7 @@ export default function EventsPage() {
     setNewEventName('')
     setNewEventTraining(false)
     setNewEventAutoAttachDivera(true)
+    setFromTraining(false)
   }
   // A typed name survives Esc, a click beside the dialog and «Abbrechen»: closing asks first.
   const createGuard = useUnsavedChangesWarning({
@@ -514,11 +550,18 @@ export default function EventsPage() {
     return () => window.removeEventListener('keydown', handleEscape)
   }, [])
 
-  // Auto-open create dialog when action=create query param is present
+  // Auto-open create dialog when action=create query param is present. `create-training`
+  // comes from /training's «Neue Übung starten»: «Übung» is set already.
   useEffect(() => {
     const action = searchParams.get('action')
-    if (action === 'create') {
+    if (action === 'create' || action === 'create-training') {
       setShowCreateDialog(true)
+      if (action === 'create-training') {
+        // Same as a click on «Übung»: a drill attaches no Divera alarms by itself.
+        setNewEventTraining(true)
+        setNewEventAutoAttachDivera(false)
+        setFromTraining(true)
+      }
       // Remove the query param after opening the dialog to prevent reopening on refresh
       router.replace('/events', { scroll: false })
     }
@@ -649,7 +692,8 @@ export default function EventsPage() {
                           <span className="min-w-0 break-words text-[15px] font-medium">{event.name}</span>
                           {event.training_flag && <TrainingBadge label={tTraining('dashboard.training')} />}
                         </div>
-                        <RestlisteRowChips eventId={event.id} />
+                        {/* Not on the phone: the chips are desk-only (lg), and each one is a request. */}
+                        {!isMobile && <RestlisteRowChips eventId={event.id} />}
                         <span className="hidden w-24 shrink-0 text-right text-sm tabular-nums text-muted-foreground sm:block">
                           {t('page.incidentCountShort', { count: event.incident_count })}
                         </span>
@@ -721,6 +765,13 @@ export default function EventsPage() {
                   </div>
                 )}
               </div>
+            )}
+            {/* The list asks for the server's maximum; older Ereignisse beyond it are not lost,
+                only not listed – say so instead of hiding them. */}
+            {eventsTotal > events.length && (
+              <p data-testid="events-capped" className="mt-4 text-center text-sm text-muted-foreground">
+                {t('page.cappedHint', { shown: events.length, total: eventsTotal })}
+              </p>
             )}
           </div>
         </main>
@@ -815,7 +866,7 @@ export default function EventsPage() {
         description={t('archiveDialog.question', { name: targetEvent?.name ?? '' })}
         cancelText={t('archiveDialog.cancel')}
         initialFocus={archiveOnEnter ? 'confirm' : 'cancel'}
-        variant={archiveOpenIncidents > 0 ? 'outline' : 'default'}
+        variant={archiveOpenWork > 0 ? 'outline' : 'default'}
         confirmDisabled={archiveCheckState === 'loading' ? 'waiting' : false}
         confirmText={
           archiveCheckState === 'failed'
@@ -824,6 +875,8 @@ export default function EventsPage() {
           (archiveRestliste.open_incidents.length > 0 ||
             archiveRestliste.open_pickups.length > 0 ||
             archiveRestliste.material_on_site.length > 0 ||
+            archiveRestliste.open_pendenzen.length > 0 ||
+            archiveRestliste.missing_rapport.some((i) => i.status === 'complete') ||
             archiveRestliste.attendees_present > 0)
             ? t('archiveDialog.confirmAnyway')
             : t('archiveDialog.confirm')
@@ -859,6 +912,12 @@ export default function EventsPage() {
             const openPickups = archiveRestliste.open_pickups
             const materialOnSite = archiveRestliste.material_on_site
             const attendees = archiveRestliste.attendees_present
+            // An archived Ereignis never rings for a due Pendenz (Fable hunt 11.12.2026, kp-rueck-2).
+            const openPendenzen = archiveRestliste.open_pendenzen
+            // Rapporte of closed cards only – the board's backlog rule (`isOpenRapport`): a running
+            // Schadenplatz owes none yet (Astra hunt 2026-12-12, kp-rueck-14).
+            const openRapporte = archiveRestliste.missing_rapport.filter((i) => i.status === 'complete')
+            const rapportDrafts = openRapporte.filter((i) => i.rapport_state === 'draft').length
             const summarize = (names: string[]) =>
               names.slice(0, 3).join(', ') +
               (names.length > 3 ? ` ${t('archiveDialog.moreItems', { count: names.length - 3 })}` : '')
@@ -891,6 +950,40 @@ export default function EventsPage() {
                 key: 'material',
                 label: t('archiveDialog.materialOnSite', { count: materialOnSite.length }),
                 detail: summarize(materialOnSite.map((u) => u.name)),
+              })
+            }
+            if (openPendenzen.length > 0) {
+              rows.push({
+                key: 'pendenzen',
+                label: t('archiveDialog.openPendenzen', { count: openPendenzen.length }),
+                detail: summarize(openPendenzen.map((p) => p.text ?? '')),
+                action: {
+                  label: t('archiveDialog.showInJournal'),
+                  onClick: () => {
+                    if (!targetEvent) return
+                    setSelectedEvent(targetEvent)
+                    setShowArchiveDialog(false)
+                    router.push(`/?${OPEN_JOURNAL_PARAM}=1`)
+                  },
+                },
+              })
+            }
+            if (openRapporte.length > 0) {
+              rows.push({
+                key: 'rapporte',
+                label:
+                  t('archiveDialog.openRapporte', { count: openRapporte.length }) +
+                  (rapportDrafts > 0 ? ` · ${t('archiveDialog.rapportDrafts', { count: rapportDrafts })}` : ''),
+                detail: summarize(openRapporte.map((i) => restlisteRef(i, i.title))),
+                action: {
+                  label: t('archiveDialog.checkRapporte'),
+                  onClick: () => {
+                    if (!targetEvent) return
+                    setSelectedEvent(targetEvent)
+                    setShowArchiveDialog(false)
+                    router.push(`/?${OPEN_RAPPORTE_PARAM}=1`)
+                  },
+                },
               })
             }
             if (attendees > 0) {

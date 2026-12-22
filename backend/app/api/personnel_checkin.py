@@ -107,7 +107,7 @@ async def list_personnel_for_checkin(
     `event_id` (board). Reading the roll-call is not an edit, so a viewer may do it.
     Unavailable personnel are hidden unless asked for.
     """
-    resolved_event_id, _user = await _resolve_event_and_actor(
+    resolved_event_id, actor = await _resolve_event_and_actor(
         request=request,
         token=token,
         event_id=event_id,
@@ -130,13 +130,26 @@ async def list_personnel_for_checkin(
         include_unavailable=include_unavailable,
     )
 
-    return schemas.CheckInListResponse(
+    response = schemas.CheckInListResponse(
         # Pydantic validates each PersonnelCheckInResponse into the narrower PersonnelListItem
         # by attribute (from_attributes=True); mypy cannot express that model-to-model coercion.
         personnel=personnel,  # type: ignore[arg-type]
         event_id=event.id,
         event_name=event.name,
     )
+    if actor is None:
+        # The check-in link shows nobody's earlier hours: those are the signed-in Appell's.
+        for item in response.personnel:
+            item.earlier_stints = []
+    return response
+
+
+def _door_view(person: schemas.PersonnelCheckInResponse, actor: User | None) -> schemas.PersonnelCheckInResponse:
+    """The answer as the door may see it: the check-in link (no actor) gets nobody's earlier
+    hours – those are the signed-in Appell's (mock pick 16B)."""
+    if actor is None and person.earlier_stints:
+        return person.model_copy(update={"earlier_stints": []})
+    return person
 
 
 def _guest_link_key(request: Request) -> str:
@@ -195,7 +208,7 @@ async def check_in_guest(
         "create" if created else "update",
     )
 
-    return person
+    return _door_view(person, None)
 
 
 @router.post("/{personnel_id}/in", response_model=schemas.PersonnelCheckInResponse)
@@ -264,7 +277,7 @@ async def check_in(
             "update",
         )
 
-    return person
+    return _door_view(person, current_user)
 
 
 @router.post("/{personnel_id}/out", response_model=schemas.PersonnelCheckInResponse)
@@ -328,7 +341,7 @@ async def check_out(
             "update",
         )
 
-    return person
+    return _door_view(person, current_user)
 
 
 @router.put("/{personnel_id}/plan", response_model=schemas.PersonnelCheckInResponse)
@@ -382,7 +395,7 @@ async def set_plan(
         "update",
     )
 
-    return person
+    return _door_view(person, current_user)
 
 
 @router.delete("/{personnel_id}", response_model=schemas.PersonnelCheckInResponse)
@@ -392,6 +405,13 @@ async def clear_attendance(
     background_tasks: BackgroundTasks,
     request: Request,
     event_id: uuid.UUID = Query(..., description="Event whose attendance row is removed"),
+    departure: datetime | None = Query(
+        default=None,
+        description=(
+            "The departure of the stint the bin shows. 409 when the current stint has another one"
+            " (taken already, or the person checked in again)."
+        ),
+    ),
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
     """Back to "nicht anwesend" — the third step of the board's roll-call cycle.
@@ -401,13 +421,19 @@ async def clear_attendance(
     which belongs to whoever keeps it. Idempotent: clearing a person who has no
     attendance row simply reports them absent.
     """
-    person = await crud.clear_personnel_attendance(
-        db=db,
-        event_id=event_id,
-        personnel_id=personnel_id,
-        current_user=current_user,
-        request=request,
-    )
+    try:
+        person = await crud.clear_personnel_attendance(
+            db=db,
+            event_id=event_id,
+            personnel_id=personnel_id,
+            current_user=current_user,
+            request=request,
+            departure=departure,
+        )
+    except crud.CheckOutChangedError as e:
+        raise HTTPException(
+            status_code=409, detail="Die Anwesenheit hat sich inzwischen geändert – nichts gelöscht."
+        ) from e
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 

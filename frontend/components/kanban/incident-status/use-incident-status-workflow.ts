@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { onStatusConflict } from "@/lib/status-conflict"
 import type { Material, Operation, OperationStatus } from "@/lib/contexts/operations-context"
 import type { IncidentGroup } from "@/lib/types/groups"
-import { findAuftragForStop, isBackwardTransition, remainingRouteStops, routeClosesWith, startableNextStop } from "@/lib/kanban-utils"
+import type { AskedDialog } from "@/lib/lazy-surface"
+import { FINISHED_STOP_STATUSES, findAuftragForStop, isBackwardTransition, remainingRouteStops, routeClosesWith, startableNextStop } from "@/lib/kanban-utils"
 import { vehicleOnSite } from "@/lib/vehicle-on-site"
 import { usePersonNaming } from "@/components/person-name"
 import { sortCrewByLeader } from "@/lib/crew-order"
@@ -382,11 +383,12 @@ export function useIncidentStatusWorkflow({
    * route has nothing left to start (see there for the reasons).
    *
    * Derived rather than stored, so a route edited while the dialog is open
-   * cannot leave the board offering a stop that has since been dispatched.
+   * cannot leave the board offering a stop that has since been dispatched – nor
+   * the next stop after another device put the finished one back.
    */
   const nextStopPrompt = useMemo(() => {
     const finished = operationById(nextStopAfterId)
-    if (!finished) return null
+    if (!finished || !FINISHED_STOP_STATUSES.includes(finished.status)) return null
     const auftrag = findAuftragForStop(groups, finished)
     if (!auftrag) return null
     const next = startableNextStop(auftrag, operations, finished.id)
@@ -484,6 +486,12 @@ export function useIncidentStatusWorkflow({
     return startableNextStop(completionContinuation.auftrag, operations, materialDecisionOperation.id)
   }, [completionContinuation, materialDecisionOperation, operations])
 
+  const closeDisponiert = () => {
+    setDisponiertOperationId(null)
+    setDisponiertRepeat(false)
+  }
+  const closeNextStopPrompt = () => setNextStopAfterId(null)
+
   // Closes the completion gate once `resolveMaterialDecision` has written its answers.
   const clearGate = useCallback(() => setGate(null), [])
   const materialDecision = useCompletionMaterial({
@@ -515,6 +523,13 @@ export function useIncidentStatusWorkflow({
     getResourceCoverage,
     suspendGateForAssignment,
     resumeGateAfterAssignment,
+    /** The open gate, the Funkdurchsage and the next-stop question, each with its «Abbrechen»;
+     *  see `asked` in `useIncidentDialogs`. */
+    asked: [
+      [shownGate, () => shownGate && cancelGate(shownGate.kind)],
+      [operationById(disponiertOperationId), closeDisponiert],
+      [nextStopPrompt, closeNextStopPrompt],
+    ] satisfies AskedDialog[],
     /** Abbrechen on a gate — see `cancelGate`. */
     cancelGate,
     /** Proceed past a gate («Trotzdem …», «Status korrigieren», a Reko
@@ -522,10 +537,7 @@ export function useIncidentStatusWorkflow({
     closeGate,
     disponiertOperation: operationById(disponiertOperationId),
     disponiertRepeat,
-    closeDisponiert: () => {
-      setDisponiertOperationId(null)
-      setDisponiertRepeat(false)
-    },
+    closeDisponiert,
     openDisponiert: (operationId: string) => {
       if (gate?.kind === "missingResources") {
         setGate(null)
@@ -546,7 +558,7 @@ export function useIncidentStatusWorkflow({
     missingResourcesOperation: gateOperation("missingResources"),
     returningVehicleOperation: gateOperation("returningVehicle"),
     nextStopPrompt,
-    closeNextStopPrompt: () => setNextStopAfterId(null),
+    closeNextStopPrompt,
     /**
      * Put a stop on Einsatz — the ONE way the board starts the next stop of a
      * route, called both from the «Nächsten Stopp starten?» prompt and from the

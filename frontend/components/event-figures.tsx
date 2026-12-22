@@ -21,6 +21,7 @@ import { ageLevel } from "@/lib/kanban-utils"
 import { PRIORITY_DOT_CLASSES, type Priority } from "@/lib/priority"
 import { cn } from "@/lib/utils"
 import { useEventFigures } from "@/lib/hooks/use-event-figures"
+import { useHeldHeight } from "@/lib/hooks/use-held-height"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -253,12 +254,13 @@ export function EventFiguresPanel({
 }: Omit<EventFiguresViewProps, "figures"> & { eventId: string | null | undefined; enabled?: boolean }) {
   const t = useTranslations("events.figures")
   const { figures, failed } = useEventFigures(eventId, { enabled })
+  const held = useHeldHeight<HTMLDivElement>("kp-figures-height", !!eventId && !figures && !failed)
   if (!eventId) return <EmptyState compact title={t("noEvent")} />
   if (!figures) {
     return failed ? (
       <p role="alert" className="py-6 text-center text-sm text-destructive">{t("loadFailed")}</p>
     ) : (
-      <div className="flex justify-center py-8">
+      <div className="flex justify-center py-8" style={held.style}>
         <LoadingStatus size="surface" className="text-sm">{t("loading")}</LoadingStatus>
       </div>
     )
@@ -267,7 +269,9 @@ export function EventFiguresPanel({
   return (
     <>
       {failed && <p role="status" className="mb-2 text-xs text-muted-foreground">{t("stale")}</p>}
-      <EventFiguresView figures={figures} {...view} />
+      <div ref={held.ref}>
+        <EventFiguresView figures={figures} {...view} />
+      </div>
     </>
   )
 }

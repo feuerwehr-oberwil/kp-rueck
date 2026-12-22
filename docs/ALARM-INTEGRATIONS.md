@@ -121,7 +121,9 @@ produzieren darf.
   nichts wurde doppelt angelegt.
 - `auto_attached_incident_id` ist gesetzt, wenn der Alarm automatisch als
   Einsatz an das aktive Ereignis angehängt wurde (Auto-Anhängen im Ereignis
-  aktiviert; Übungs-Ereignisse erhalten nie automatische Alarme).
+  aktiviert; Übungs-Ereignisse erhalten nie automatische Alarme). Ein Alarm,
+  dessen `started_at` (Divera: `ts_create`) mehr als 24 Stunden zurückliegt,
+  wird nie automatisch angehängt; er bleibt im Pool für das Anhängen von Hand.
 
 ## Stabilität der Schnittstelle
 

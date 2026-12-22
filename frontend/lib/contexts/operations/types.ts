@@ -72,6 +72,20 @@ export interface OperationVehicle {
   /** «Fahrer bleibt beim Fahrzeug» on this assignment. Absent until the assign
    *  POST answered — then nothing is said about it. */
   driverStay?: boolean
+  /** It broke down on this assignment in the Übung («Fahrzeug fällt aus»): the chip says
+   *  «ausgefallen (Übung)», and the server refuses it anywhere else in the Übung. */
+  downInExercise?: boolean
+}
+
+/** One person on a card who is no longer checked in (`Operation.checkedOutCrew`). */
+export interface CheckedOutMember {
+  personnelId: string
+  assignmentId: string
+  isLeader: boolean
+  name: string | null
+  checkedOutAt: Date | null
+  /** Checked out (a departure), not «never checked in»: the share link knows this, not the time. */
+  wentHome: boolean
 }
 
 export interface Operation {
@@ -89,6 +103,13 @@ export interface Operation {
   incidentType: string
   dispatchTime: Date
   crew: CrewMember[]
+  /** Rows of people who are assigned here but no longer checked in (Astra hunt 2026-12-12,
+   *  kp-rueck-8): a check-out keeps the assignment on purpose and the desk must release it, but
+   *  `crew` holds only people present. The card draws an amber line per person with
+   *  «Freigeben» (mock pick 15B); a share link only counts them. `name` and `checkedOutAt`
+   *  come with the assignment row (`not_present`) – `checkedOutAt` null: never checked in.
+   *  Absent when there are none. */
+  checkedOutCrew?: CheckedOutMember[]
   priority: Priority
   status: OperationStatus
   coordinates: IncidentCoordinates
@@ -262,9 +283,16 @@ export interface OperationsContextType {
    * the board page must not re-render on every tick to learn a boolean.
    */
   boardNeverLoaded: boolean
+  /** The Ereignis whose board is on screen: set by the first load that got through (a partial
+   *  one counts), null before it and after a switch. Right after a switch the previous
+   *  Ereignis's board is still in state – compare with the selected one before deciding on it. */
+  paintedEventId: string | null
   formatLocation: (fullAddress: string) => string
   /** Resolves true once the board is the server's, false when the load failed. */
   refreshOperations: () => Promise<boolean>
+  /** The board page's open: joins the provider's first load while it is out, otherwise
+   *  `refreshOperations`. */
+  refreshOperationsOnOpen: () => Promise<void>
   /** Resolves true when the removal was persisted (or ran local-only), false
    * when it failed and was rolled back — callers that chain a follow-up
    * action (e.g. "remove from incident, then make driver") must check it. */

@@ -18,13 +18,15 @@ import { useEvent } from '@/lib/contexts/event-context';
 import { getApiUrl } from '@/lib/env';
 import { apiClient } from '@/lib/api-client';
 import type { ApiDiveraPollingStatus } from '@/lib/api/types';
+import { diveraPollState } from '@/lib/divera-poll-state';
+import { formatTime } from '@/lib/format-time';
+import { useIntlLocale } from '@/lib/date-locale';
 import { wsClient, type WebSocketStatus } from '@/lib/websocket-client';
 import { AccountBlock } from '@/components/auth/account-block';
 import { VersionLabel } from '@/components/version-label';
 import { VideoGuidesMenuItem } from '@/components/clip-links';
 import { useLogout } from '@/lib/hooks/use-logout';
 import { usePolling } from '@/lib/hooks/use-polling';
-import { openCommandPalette } from '@/components/ui/command-palette';
 import { openAlarmInbox } from '@/components/alarm-inbox/alarm-inbox-store';
 import { toggleFigures } from '@/components/figures-dialog';
 import { useCommandPaletteHint } from '@/lib/hooks/use-is-mac';
@@ -45,7 +47,7 @@ import {
   readLageblattInterval,
 } from '@/lib/lageblatt';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/components/ui/hover-card';
-import { onAppEvent } from '@/lib/app-events';
+import { onAppEvent, openCommandPalette } from '@/lib/app-events';
 
 interface UserMenuProps {
   // Quick action callbacks (optional, for pages that support them)
@@ -67,6 +69,7 @@ export function UserMenu({
   onPrint,
 }: UserMenuProps = {}) {
   const t = useTranslations('nav.userMenu');
+  const locale = useIntlLocale();
   const { user, isEditor, isAuthenticated } = useAuth();
   const tAccount = useTranslations('nav.account');
   const { requestLogout, logoutDialog } = useLogout();
@@ -246,17 +249,33 @@ export function UserMenu({
     return t('printerReady');
   };
 
+  // The alarm polling fallback (lib/divera-poll-state): green only while polls go through.
+  const divera = diveraStatus ? diveraPollState(diveraStatus) : ({ kind: 'off' } as const);
   const getDiveraStatusColor = () => {
-    if (!diveraStatus?.configured) return "bg-muted-foreground";
-    // Errors with no successful poll yet = the connection is genuinely broken.
-    if (diveraStatus.error_count && !diveraStatus.poll_count) return "bg-destructive";
-    return "bg-success";
+    switch (divera.kind) {
+      case 'off':
+      case 'waiting':
+        return "bg-muted-foreground";
+      case 'ok':
+        return "bg-success";
+      case 'broken':
+        return "bg-destructive";
+    }
   };
 
   const getDiveraStatusText = () => {
-    if (!diveraStatus?.configured) return t('diveraNotConfigured');
-    if (diveraStatus.error_count && !diveraStatus.poll_count) return t('statusError');
-    return t('statusConnected');
+    switch (divera.kind) {
+      case 'off':
+        return t('diveraNotConfigured');
+      case 'waiting':
+        return t('diveraWaiting');
+      case 'ok':
+        return t('statusConnected');
+      case 'broken':
+        return divera.lastSuccess
+          ? t('diveraBrokenSince', { time: formatTime(divera.lastSuccess, locale) })
+          : t('diveraBroken');
+    }
   };
 
   const connectionRow = (
@@ -340,19 +359,19 @@ export function UserMenu({
             <HoverCardContent side="left" sideOffset={8} align="start" className="w-56">
               <div className="flex flex-col gap-2 text-sm">
                 <div className="flex items-center gap-2">
-                  <div className={`h-2 w-2 rounded-full ${getStatusColor()}`} />
+                  <div className={`size-2 shrink-0 rounded-full ${getStatusColor()}`} />
                   <span>{t('apiLabel')}: {getStatusText()}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className={`h-2 w-2 rounded-full ${getWsStatusColor()}`} />
+                  <div className={`size-2 shrink-0 rounded-full ${getWsStatusColor()}`} />
                   <span>{t('websocketLabel')}: {getWsStatusText()}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className={`h-2 w-2 rounded-full ${getPrinterStatusColor()}`} />
+                  <div className={`size-2 shrink-0 rounded-full ${getPrinterStatusColor()}`} />
                   <span>{t('printerLabel')}: {getPrinterStatusText()}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className={`h-2 w-2 rounded-full ${getDiveraStatusColor()}`} />
+                  <div className={`size-2 shrink-0 rounded-full ${getDiveraStatusColor()}`} />
                   <span>{t('diveraLabel')}: {getDiveraStatusText()}</span>
                 </div>
               </div>

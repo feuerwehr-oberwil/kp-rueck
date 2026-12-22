@@ -39,7 +39,7 @@ import { CategorySortOrder } from './category-sort-order';
 import { DemoLock } from './demo-lock';
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog';
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog';
-import { ArchiveDialogs, ArchiveToggle, LifecycleCells, LifecycleHeads, SortableHead } from './inventory-table';
+import { ArchiveDialogs, ArchiveToggle, InventoryLoading, LifecycleCells, LifecycleHeads, SortableHead } from './inventory-table';
 import { rowState, rowStateRank, useArchivableInventory, useInventoryDialog } from './use-archivable-inventory';
 import {
   materialFormDefaults,
@@ -446,6 +446,7 @@ export function MaterialSettings({ demoMode = false }: { demoMode?: boolean }) {
 
           <ArchiveToggle inventory={inventory} />
 
+          {!inventory.loaded ? <InventoryLoading /> : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -507,6 +508,7 @@ export function MaterialSettings({ demoMode = false }: { demoMode?: boolean }) {
               })}
             </TableBody>
           </Table>
+          )}
           </DemoLock>
           </SettingCard>
         </TabsContent>

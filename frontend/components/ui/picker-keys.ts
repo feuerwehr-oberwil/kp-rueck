@@ -8,6 +8,19 @@ export const PICKER_FOOTER_ATTR = 'data-picker-footer'
 export const PICK_TILE = { [PICK_TILE_ATTR]: '' } as const
 export const PICKER_FOOTER = { [PICKER_FOOTER_ATTR]: '' } as const
 
+/** The tiles of a picker a person can see, pressable or not, in the order they are drawn – a
+ *  tile in a closed module (`inert` while collapsed) is not one. The assignment dialog's 1–9
+ *  keys count this list, so the number matches the tile on screen. */
+export function drawnPickTiles(root: ParentNode | null): HTMLElement[] {
+  if (!root) return []
+  return [...root.querySelectorAll<HTMLElement>(`[${PICK_TILE_ATTR}]`)].filter((tile) => !tile.closest('[inert]'))
+}
+
+/** The drawn tiles a person can press (not disabled): the list the arrows walk. */
+export function visiblePickTiles(root: ParentNode | null): HTMLElement[] {
+  return drawnPickTiles(root).filter((tile) => !tile.matches(':disabled'))
+}
+
 const STEPS: Partial<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
 
 /**
@@ -19,7 +32,7 @@ const STEPS: Partial<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowRight: 1, Ar
  * - **Space** ticks / unticks the focused tile: tiles are buttons, so that is the browser's own
  *   activation, untouched here. In the search field Space types a space (names have spaces).
  * - **Enter** anywhere in the picker – the search field and the tiles included – is the main
- *   answer: the LAST button of the `PICKER_FOOTER` («Übernehmen», «Fertig», «Als Reko
+ *   answer: the LAST button of the `PICKER_FOOTER` («Übernehmen», «3 Änderungen übernehmen», «Als Reko
  *   markieren»), and only while it is enabled. Another control (Abbrechen, «Filter
  *   zurücksetzen», the ✕) keeps its own Enter.
  * - **↓** from the search field goes to the first tile; ↓ / ↑ (and → / ←) walk the tiles in
@@ -51,7 +64,7 @@ export function onPickerKeyDown(event: KeyboardEvent<HTMLElement>): void {
 
   const step = STEPS[event.key]
   if (step === undefined) return
-  const tiles = [...picker.querySelectorAll<HTMLElement>(`[${PICK_TILE_ATTR}]:not(:disabled)`)]
+  const tiles = visiblePickTiles(picker)
   let next: HTMLElement | null | undefined
   if (tile) {
     const at = tiles.indexOf(tile)

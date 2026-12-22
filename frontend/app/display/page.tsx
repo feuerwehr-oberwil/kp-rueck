@@ -9,6 +9,8 @@ import { ArrowLeft, Check, Hourglass, LogOut, Map, LayoutGrid, BarChart3, type L
 
 import { useEvent } from "@/lib/contexts/event-context"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { useHeldHeight } from "@/lib/hooks/use-held-height"
+import { LoadingStatus } from "@/components/ui/shell-loader"
 import { cn } from "@/lib/utils"
 import { TrainingBadge } from "@/components/training-mode-chrome"
 
@@ -40,8 +42,9 @@ import { TrainingBadge } from "@/components/training-mode-chrome"
 export default function DisplayIndexPage() {
   const t = useTranslations('display.layout')
   const te = useTranslations('events.page')
-  const { selectedEvent, setSelectedEvent, events, refreshEvents } = useEvent()
-  const { isAuthenticated, isViewer } = useAuth()
+  const tCommon = useTranslations('common')
+  const { selectedEvent, setSelectedEvent, events, isLoading, refreshEvents } = useEvent()
+  const { isAuthenticated, isViewer, loading: authLoading } = useAuth()
   // Same «Abmelden?» as the user menu and the Mehr sheet, then /login.
   const { requestLogout, logoutDialog } = useLogout()
   const tAccount = useTranslations('nav.account')
@@ -55,6 +58,10 @@ export default function DisplayIndexPage() {
 
   // Archived events are finished work — nothing a wall should be showing.
   const openEvents = events.filter((event) => event.archived_at === null)
+  // The page is centred, so the list decides where the four buttons above it stand: until it has
+  // been read it keeps the height it last had on this screen.
+  const listed = isAuthenticated && (!isLoading || events.length > 0)
+  const list = useHeldHeight<HTMLDivElement>('kp-display-events-height', !listed)
 
   return (
     // `m-auto` rather than `justify-center`: a centred flex child that outgrows
@@ -75,12 +82,15 @@ export default function DisplayIndexPage() {
           <DisplayLink href={token ? `/display/bereitschaft?token=${token}` : "/display/bereitschaft"} label={t('pageStandby')} icon={Hourglass} />
         </nav>
 
-        {!token && isAuthenticated && (
+        {!token && (isAuthenticated || authLoading) && (
           <section className="w-full max-w-md space-y-2">
             <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {te('title')}
             </h2>
-            {openEvents.length === 0 ? (
+            <div ref={list.ref} style={list.style}>
+            {!listed ? (
+              <LoadingStatus className="flex rounded-lg border border-border bg-card px-4 py-3 text-sm">{tCommon('loading')}</LoadingStatus>
+            ) : openEvents.length === 0 ? (
               <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
                 {te('emptyNone')}
               </p>
@@ -133,6 +143,7 @@ export default function DisplayIndexPage() {
                 })}
               </ul>
             )}
+            </div>
           </section>
         )}
 
@@ -148,11 +159,11 @@ export default function DisplayIndexPage() {
               {t('backToEditor')}
             </Link>
           )}
-          {isAuthenticated && (
+          {(isAuthenticated || authLoading) && (
             <button
               type="button"
               onClick={requestLogout}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-destructive"
+              className={cn("flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-destructive", authLoading && "invisible")}
             >
               <LogOut className="h-3.5 w-3.5" />
               {tAccount('logout')}

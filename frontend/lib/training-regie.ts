@@ -77,15 +77,30 @@ const crewed = (op: InjectFacts) => open(op) && op.crew.length > 0
 const FITS: Record<RegieInject, (op: InjectFacts) => boolean> = {
   escalate: (op) => open(op) && op.priority !== 'high',
   reinforcement: crewed,
-  breakdown: (op) => open(op) && op.vehicles.length > 0,
+  // A vehicle that broke down already cannot break down again (the server's 409).
+  breakdown: (op) => open(op) && op.vehicles.some((vehicle) => !vehicle.downInExercise),
   pickup: (op) => crewed(op) && !op.pickupNeeded && (op.status === 'active' || op.status === 'returning'),
   fieldMessage: crewed,
   fieldReport: crewed,
 }
 
+/** Whether an inject fits this incident – the menu's grey and the ⋯ sheet's tile, one rule. */
+export function injectFits(inject: RegieInject, op: InjectFacts): boolean {
+  return FITS[inject](op)
+}
+
 /** The incidents an inject can hit, in board order. */
 export function injectCandidates<T extends InjectFacts>(inject: RegieInject, operations: readonly T[]): T[] {
-  return operations.filter((op) => FITS[inject](op))
+  return operations.filter((op) => injectFits(inject, op))
+}
+
+/**
+ * The advice under a running Automatik when its alarms would meet an empty board: nobody
+ * checked in, or the staggered check-in still trickles in. Null when the crew is there.
+ */
+export function automatikCrewAdvice(checkedIn: number, trickling: boolean): 'noCrew' | 'trickling' | null {
+  if (checkedIn === 0) return 'noCrew'
+  return trickling ? 'trickling' : null
 }
 
 /** Target «zufällig»: one fitting open incident, or null when none fits. */

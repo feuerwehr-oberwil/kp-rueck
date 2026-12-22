@@ -368,7 +368,8 @@ async def detach_emergency_from_event(
     )
     if emergency.attached_to_event_id is None or emergency.created_incident_id != request_data.incident_id:
         raise changed
-    incident = await lock_incident(db, request_data.incident_id)
+    # FOR UPDATE, like a card a merge folds away: the card leaves the board (crud/locking.py).
+    incident = await lock_incident(db, request_data.incident_id, folded_away=True)
     if incident is None or incident.deleted_at is not None or incident.status != "incoming" or incident.group_id:
         raise changed
     assigned = await db.scalar(
@@ -421,6 +422,9 @@ async def bulk_attach_emergencies(
     # All alarms before the first card (lock order, crud/locking.py): a card takes the
     # Ereignis' numbering lock, and a single attach of one of them waits for it.
     await divera_crud.lock_divera_emergencies(db, request_data.emergency_ids)
+    # An archived Ereignis refuses the whole request with its reason (409), not one
+    # generic line per alarm.
+    await events_crud.ensure_event_open(db, request_data.event_id)
 
     for emergency_id in request_data.emergency_ids:
         title: str | None = None

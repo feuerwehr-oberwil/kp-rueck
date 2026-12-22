@@ -9,14 +9,15 @@ Tests cover:
 - Permission enforcement (editor vs viewer)
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import DiveraEmergency, Event, Setting
 
@@ -485,6 +486,23 @@ async def test_attach_emergency_different_event_allowed(
 # ============================================
 # Bulk Attach Tests
 # ============================================
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_bulk_attach_to_an_archived_event_is_refused_with_its_reason(
+    editor_client: AsyncClient, test_emergency: DiveraEmergency, db_session: AsyncSession
+):
+    """One 409 with the reason, not one generic line per alarm (Sol review)."""
+    archived_event = Event(id=uuid4(), name="Archiviert", training_flag=False, archived_at=datetime.now(UTC))
+    db_session.add(archived_event)
+    await db_session.commit()
+    response = await editor_client.post(
+        "/api/divera/emergencies/bulk-attach",
+        json={"event_id": str(archived_event.id), "emergency_ids": [str(test_emergency.id)]},
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "event_archived_no_new"
 
 
 @pytest.mark.asyncio
@@ -965,6 +983,51 @@ async def test_a_real_alarm_stops_every_simulated_gps_drive(
         assert not gps_simulation.any_active()
     finally:
         await gps_simulation.stop()  # never leak a drive into another test
+
+
+async def _poll_alarm_sent_hours_ago(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, hours: int
+) -> DiveraEmergency:
+    """Take in one open Divera alarm through the poll, as it went out `hours` ago."""
+    from app import schemas
+    from app.services import divera_poller
+
+    maker = async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    monkeypatch.setattr(divera_poller, "async_session_maker", maker)
+    monkeypatch.setattr(divera_poller, "broadcast_emergency_received", AsyncMock())
+    sent = datetime.now(UTC) - timedelta(hours=hours)
+    payload = schemas.DiveraWebhookPayload(id=556000 + hours, title="FEUER Schopf", ts_create=int(sent.timestamp()))
+    assert await divera_poller._take_in_polled_alarm(payload)
+    return (
+        await db_session.execute(select(DiveraEmergency).where(DiveraEmergency.divera_id == payload.id))
+    ).scalar_one()
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_poll_auto_attaches_an_alarm_of_the_last_24_hours(
+    db_session: AsyncSession, auto_attach_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    emergency = await _poll_alarm_sent_hours_ago(db_session, monkeypatch, 23)
+    assert emergency.attached_to_event_id == auto_attach_event.id
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_poll_leaves_an_older_open_alarm_in_the_pool_for_a_manual_attach(
+    editor_client: AsyncClient, db_session: AsyncSession, auto_attach_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """Divera keeps an alarm open for days: last week's must not land on tonight's Ereignis
+    (sign-off q31). It stays in the Alarmeingang, and the operator can still attach it."""
+    emergency = await _poll_alarm_sent_hours_ago(db_session, monkeypatch, 25)
+    assert emergency.attached_to_event_id is None
+
+    listed = await editor_client.get("/api/divera/emergencies", params={"attached": "false"})
+    assert str(emergency.id) in [e["id"] for e in listed.json()["emergencies"]]
+    response = await editor_client.post(
+        f"/api/divera/emergencies/{emergency.id}/attach", json={"event_id": str(auto_attach_event.id)}
+    )
+    assert response.status_code == 201
 
 
 # ============================================

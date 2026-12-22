@@ -29,6 +29,15 @@ export class ApiError extends Error {
   static isConflictError(error: unknown): error is ApiError {
     return error instanceof ApiError && error.status === 409
   }
+
+  /**
+   * The server's sentence when the Ereignis is archived and takes nothing new
+   * (`event_archived_no_new`), else undefined. A retry fails the same way, so a toast
+   * says this instead of a generic failure.
+   */
+  static archivedReason(error: unknown): string | undefined {
+    return error instanceof ApiError && error.code === 'event_archived_no_new' ? error.message : undefined
+  }
 }
 
 /**

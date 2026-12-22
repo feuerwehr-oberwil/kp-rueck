@@ -43,3 +43,7 @@ export function onAppEvent<K extends keyof AppEvents>(name: K, listener: (detail
   window.addEventListener(name, handler)
   return () => window.removeEventListener(name, handler)
 }
+
+/** Open ⌘K from a mouse entry point or a key (the user menu, the welcome card, «/»). The palette
+ *  itself is a lazy chunk (`components/lazy-surfaces.ts`). */
+export const openCommandPalette = () => emitAppEvent('kp:open-command-palette')

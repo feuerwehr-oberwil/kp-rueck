@@ -299,6 +299,19 @@ class AssignedVehicle(BaseModel):
     driver_stay: bool = False
 
 
+class KeptElsewhere(BaseModel):
+    """A resource a reopen left where it is: released by the completion, Jetzt elsewhere since.
+    ``holder_*``: the Einsatz (``incident``) or Auftrag (``group``) of this Ereignis that has it;
+    None when what holds it is outside this Ereignis."""
+
+    resource_type: Literal["personnel", "vehicle", "material"]
+    resource_id: UUID
+    name: str
+    holder_kind: Literal["incident", "group"] | None = None
+    holder_id: UUID | None = None
+    holder_label: str | None = None
+
+
 class IncidentResponse(IncidentBase):
     """Full incident schema with database fields."""
 
@@ -450,6 +463,14 @@ class IncidentResponse(IncidentBase):
         if value is None:
             return None
         return str(value)
+
+
+class IncidentUpdateResponse(IncidentResponse):
+    """The answer to a status change or an edit: the card, plus what a reopen out of
+    «Abgeschlossen» left elsewhere (empty otherwise). Only the caller gets the list –
+    the WebSocket broadcast carries the plain card."""
+
+    kept_elsewhere: list[KeptElsewhere] = []
 
 
 # Status transitions

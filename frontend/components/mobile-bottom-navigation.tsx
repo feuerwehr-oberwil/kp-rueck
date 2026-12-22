@@ -35,15 +35,19 @@ import { topLoading } from '@/components/ui/top-loading-bar'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
+import { prefetchOn } from '@/lib/lazy-surface'
 import { Sheet, SheetBody, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useNavReserve } from '@/components/viewport-insets'
 import { toggleFigures } from '@/components/figures-dialog'
-import { PhoneQuickSheets, type PhoneQuickSheet } from '@/components/mobile/phone-quick-sheets'
+import { PhoneQuickSheets, prefetchMapView } from '@/components/lazy-surfaces'
+import type { PhoneQuickSheet } from '@/components/mobile/phone-quick-sheets'
 import { PhoneNotificationSheet } from '@/components/notifications/phone-notification-sheet'
 import { useNewAlarmCount } from '@/components/alarm-inbox/alarm-inbox-button'
+import { useLastKnown } from '@/lib/hooks/use-last-known'
+import { isBoolean } from '@/lib/utils/safe-storage'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { useNotifications } from '@/lib/contexts/notification-context'
 import { useBellCount, useOpenFieldRequests } from '@/lib/hooks/use-field-requests'
@@ -74,6 +78,7 @@ interface MobileBottomNavigationProps {
   hasSelectedEvent?: boolean
 }
 
+
 /** «9+» past nine, like the desk's bell. */
 const badgeText = (count: number) => (count > 9 ? '9+' : String(count))
 
@@ -82,7 +87,9 @@ export function MobileBottomNavigation({
   hasSelectedEvent = true,
 }: MobileBottomNavigationProps) {
   const t = useTranslations('nav.mobileBottomNav')
-  const { isEditor, isViewer, isAuthenticated } = useAuth()
+  const { isEditor, isViewer, isAuthenticated, loading: authLoading } = useAuth()
+  // Until the session has answered: whether this device was signed in last time.
+  const signedIn = useLastKnown('kp-last-signedIn', authLoading ? undefined : isAuthenticated, isBoolean) ?? false
   const { selectedEvent } = useEvent()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [meldungenOpen, setMeldungenOpen] = useState(false)
@@ -177,6 +184,7 @@ export function MobileBottomNavigation({
             <Link
               key={tab.id}
               href={tab.href}
+              {...(tab.id === 'map' ? prefetchOn(prefetchMapView) : {})}
               // Next calls it for an in-app navigation only – not a modified click into a new tab
               onNavigate={() => {
                 if (TAB_OF_PAGE[currentPage] === tab.id) {
@@ -212,13 +220,14 @@ export function MobileBottomNavigation({
           <Users className="h-5 w-5" aria-hidden="true" />
           <span className="text-xs font-medium">{t('personnel')}</span>
         </button>
-        {/* Signed in only (/help is public). Its count subscribes to the bell and the
+        {/* Signed in only (/help is public) – its place is kept while the session is being asked,
+            so the four tiles beside it do not close up and spread again. Its count subscribes to the bell and the
             Alarmeingang, so only a phone counts: the desk's hidden bar shows a plain tile. */}
-        {isAuthenticated && (
+        {signedIn && (
           <MeldungenTile
             ref={meldungenTileRef}
-            className={cn(tabClass, litClass(null))}
-            live={isMobile}
+            className={cn(tabClass, litClass(null), !isAuthenticated && "invisible")}
+            live={isMobile && isAuthenticated}
             onOpen={() => setMeldungenOpen(true)}
           />
         )}

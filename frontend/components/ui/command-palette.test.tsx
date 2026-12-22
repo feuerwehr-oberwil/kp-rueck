@@ -18,7 +18,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
 
-import { CommandPalette, openCommandPalette } from "./command-palette"
+import { openCommandPalette } from "@/lib/app-events"
+import { useCommandPaletteOpen } from "@/lib/hooks/use-command-palette-open"
+import { CommandPalette } from "./command-palette"
+
+/** As the shell mounts it. */
+const Palette = () => <CommandPalette {...useCommandPaletteOpen()} />
 
 const vocabulary: DispatchVocabulary = {
   incidents: [
@@ -45,7 +50,7 @@ function setup(extra: Partial<CommandPaletteHandlers> = {}) {
     onOpenIncident,
     ...extra,
   }
-  renderWithIntl(<CommandPalette />)
+  renderWithIntl(<Palette />)
   act(() => openCommandPalette())
   return { onDispatch, onDispatchJump, onOpenIncident, user: userEvent.setup() }
 }
@@ -254,7 +259,7 @@ describe("CommandPalette — the existing list keeps working", () => {
 
   it("has no dispatch block where the board registered no vocabulary", async () => {
     handlers = {}
-    renderWithIntl(<CommandPalette />)
+    renderWithIntl(<Palette />)
     act(() => openCommandPalette())
     const user = userEvent.setup()
     await typeIn(user, "14 tlf")

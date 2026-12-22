@@ -97,7 +97,10 @@ export function QuickAddPersonnel({
           checkedIn = true
         } catch (checkInError) {
           console.error('Failed to auto-check-in new person:', checkInError)
-          // Don't fail the whole operation if check-in fails
+          // The person is saved either way; say the check-in did not happen (and why, on an archived Ereignis).
+          toast.error(t('addedNotCheckedIn', { name: createdPerson.name }), {
+            description: ApiError.archivedReason(checkInError),
+          })
         }
       }
 

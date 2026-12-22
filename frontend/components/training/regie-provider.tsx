@@ -23,7 +23,7 @@ export type RegieFieldInject = RegieInject | 'arrived' | 'rapport'
 
 function useRegieController(eventId: string) {
   const t = useTranslations('training')
-  const { operations, formatLocation, refreshOperations } = useOperations()
+  const { operations, personnel, formatLocation, refreshOperations } = useOperations()
   const automatikSettings = useAutomatikSettings(true)
   const { state, receivedAt, apply, reload, failed } = useTrainingRegie(eventId, () =>
     toast.info(t('autogen.stoppedAtMax'), { description: t('autogen.stoppedAtMaxDescription') }),
@@ -37,6 +37,11 @@ function useRegieController(eventId: string) {
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   const [pickupFor, setPickupFor] = useState<Operation | null>(null)
   const [sheetIncidentId, setSheetIncidentId] = useState<string | null>(null)
+  // Until when a staggered check-in runs (ms), as far as this page knows, and for which Übung:
+  // «Vorbereiten» sets it, the Automatik's advice reads it. Another Übung reads none.
+  const [checkin, setCheckin] = useState<{ eventId: string; until: number } | null>(null)
+  const checkinUntil = checkin?.eventId === eventId ? checkin.until : null
+  const setCheckinUntil = (until: number | null) => setCheckin(until === null ? null : { eventId, until })
 
   const operationById = useMemo(() => new Map(operations.map((op) => [op.id, op])), [operations])
   const placeOf = useCallback(
@@ -235,6 +240,9 @@ function useRegieController(eventId: string) {
     operationById,
     placeOf,
     automatikSettings,
+    checkedIn: personnel.length,
+    checkinUntil,
+    setCheckinUntil,
     isBusy: (key: string) => busy.has(key),
     openIncident: setSheetIncidentId,
     sheetIncidentId,

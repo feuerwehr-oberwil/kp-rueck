@@ -36,9 +36,9 @@ export function GpsSimBanner() {
     queryFn: () => apiClient.getGpsSimulations(),
     enabled: isAuthenticated,
   })
-  const drives = query.isError ? [] : (query.data ?? [])
+  const drives = query.data
 
-  if (!isAuthenticated || drives.length === 0) return null
+  if (!isAuthenticated || query.isError || !drives?.length) return null
 
   const names = drives.map((d) => d.vehicle_name).join(", ")
 
