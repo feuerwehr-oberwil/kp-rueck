@@ -54,6 +54,14 @@ def never_repeat() -> None:
         run.final = True
 
 
+def deadlock_repeats() -> bool:
+    """For an ``except`` that goes on without the part that failed (one alarm of several): true when
+    a deadlock cancelled it and the whole request will run again – re-raise then. False on the
+    repeat itself, so a second deadlock costs only that part."""
+    run = request_run.get()
+    return run is not None and run.deadlocked and not run.final
+
+
 @event.listens_for(Engine, "handle_error")
 def _note_deadlock(context: ExceptionContext) -> None:
     """Noted here and not from the exception a request ends with: routes catch it, answer their own

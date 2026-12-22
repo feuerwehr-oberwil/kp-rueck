@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -11,13 +12,13 @@ import pytest
 import pytest_asyncio
 from fastapi import Depends, FastAPI, HTTPException, Request
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.database import AppSession, commit_request, get_db, never_repeat
 from app.middleware.deadlock_replay import DeadlockReplayMiddleware
-from app.models import Incident
+from app.models import DiveraEmergency, Event, Incident
 from tests.conftest import wait_until_blocked
 
 CANCELLED = text("DO $$ BEGIN RAISE EXCEPTION 'deadlock detected' USING ERRCODE = '40P01'; END $$")
@@ -175,3 +176,43 @@ async def test_the_board_repeats_its_saves(
     assert (response.status_code, len(tries)) == (200, 2)
     await db_session.refresh(test_incident)
     assert test_incident.description == "Zweiter Versuch"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("cancelled", "errors"),
+    [
+        pytest.param(1, [], id="once: the repeat attaches all of them"),
+        pytest.param(2, ["«Baum auf Strasse»: Alarm konnte nicht angehängt werden"], id="again: the others stay"),
+    ],
+)
+async def test_a_deadlock_on_one_of_several_alarms_repeats_them_all(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, cancelled: int, errors: list[str]
+):
+    """«Mehrere Alarme zuordnen» goes on after a failed alarm, so the request itself never fails."""
+    from app.api import divera as api
+
+    alarms = [
+        DiveraEmergency(divera_id=41000 + i, title=title, received_at=datetime.now(UTC))
+        for i, title in enumerate(["Keller unter Wasser", "Baum auf Strasse", "Dach abgedeckt"])
+    ]
+    db_session.add_all(alarms)
+    await db_session.commit()
+    real, tries = api.attach, []
+
+    async def attach(db: AsyncSession, emergency: DiveraEmergency, *args, **kwargs):
+        attached = await real(db, emergency, *args, **kwargs)
+        if emergency.title == "Baum auf Strasse":
+            tries.append(1)
+            if len(tries) <= cancelled:
+                await db.execute(CANCELLED)
+        return attached
+
+    body = {"event_id": str(test_event.id), "emergency_ids": [str(alarm.id) for alarm in alarms]}
+    with patch.object(api, "attach", attach):
+        response = await editor_client.post("/api/divera/emergencies/bulk-attach", json=body)
+
+    assert (response.status_code, len(tries)) == (200, 2)
+    assert response.json()["errors"] == errors
+    cards = await db_session.scalar(select(func.count()).where(Incident.event_id == test_event.id))
+    assert cards == len(response.json()["created"]) == 3 - len(errors)

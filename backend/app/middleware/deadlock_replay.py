@@ -14,6 +14,9 @@ and only while nothing of the first try is out:
 - not an upload: its files are on disk, its body is megabytes.
 - not the standby sync: the box asks again by itself (``app/standby_sync.py``).
 
+A route that goes on after a failed part (one alarm of several) would answer 200 and get no repeat:
+it re-raises while ``database.deadlock_repeats()`` says so.
+
 Mounted innermost (``main.py``), so the audit row and the headers are those of the final answer.
 Pure ASGI, like its neighbours.
 """
