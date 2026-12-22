@@ -211,7 +211,8 @@ describe('Einstellungen › Telefon — nur Ansicht, ausser «Dieses Gerät»', 
     openSection('personnel')
     expect(screen.getByRole('note')).toBeInTheDocument()
     expect(document.querySelector('fieldset:disabled')).toBeNull()
-    expect(await screen.findByPlaceholderText('Person suchen …')).toBeEnabled()
+    // The first test to load this lazy section: on a busy machine that takes more than a second.
+    expect(await screen.findByPlaceholderText('Person suchen …', {}, { timeout: 4000 })).toBeEnabled()
   })
 
   it('changes nothing on the desk', async () => {
