@@ -201,9 +201,9 @@ async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload)
     """A repeated Divera alarm brings the place its first version did not have: the pool alarm and
     its card get it, silently. Flushes; the caller commits.
 
-    Called for every alarm the pool knows already (webhook and poll). Only the first place counts,
-    so a point somebody set or took off the card stays theirs. A card whose address was changed
-    since, and one that was deleted or merged away, keeps what it has.
+    Called for every alarm the pool knows already (webhook and poll). Only the first place counts:
+    a point somebody set stays, and one they took off after this filled it stays off. A card whose
+    address was changed since, and one that was deleted or merged away, keeps what it has.
     """
     place = pin(payload.lat, payload.lng)
     known = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id) if place else None
@@ -212,7 +212,7 @@ async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload)
     emergency = await divera_crud.lock_divera_emergency(db, known.id)
     if emergency is None or pin(emergency.latitude, emergency.longitude):
         return
-    emergency.latitude, emergency.longitude = Decimal(place[0]), Decimal(place[1])
+    emergency.latitude, emergency.longitude = payload.lat, payload.lng
     card = await lock_incident(db, emergency.created_incident_id) if emergency.created_incident_id else None
     if (
         card is None
@@ -222,7 +222,7 @@ async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload)
     ):
         await db.flush()
         return
-    card.location_lat, card.location_lng = emergency.latitude, emergency.longitude
+    card.location_lat, card.location_lng = Decimal(place[0]), Decimal(place[1])
     card.updated_at = datetime.now(UTC)
     await db.flush()
     response = await board_response(db, card)
