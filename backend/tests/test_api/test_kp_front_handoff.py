@@ -93,8 +93,11 @@ async def test_hands_over_once_and_writes_one_verlauf_line(
     assert body["type"] == "Brandbekämpfung"
     assert (body["lat"], body["lng"]) == (pytest.approx(47.5596), pytest.approx(7.5886))
     assert body["text"].endswith(f"Übergeben von KP Rück · Einsatz {test_incident.number}")
-    # The caller stays here – nothing of them is in the payload.
-    assert "Meier" not in sent.content.decode() and "079" not in sent.content.decode()
+    # The caller stays here – nothing of them is in the payload, the number in no form. Not a
+    # bare «079»: that turns up in the random source_id about one run in 200.
+    sent_text = sent.content.decode()
+    assert "Meier" not in sent_text
+    assert "079 123 45 67" not in sent_text and "0791234567" not in sent_text
 
     # A second click: no second send, the same mark.
     second = await _send(editor_client, test_incident)
