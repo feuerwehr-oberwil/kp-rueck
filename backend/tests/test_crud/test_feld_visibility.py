@@ -1126,22 +1126,26 @@ class TestPickupAcks:
         await db_session.commit()
         incident.group_id = group.id
         now = datetime.now(UTC)
-        # The crew's own vehicle: at the stop before the request, copied to the Auftrag after it
-        # (`mirror_to_auftrag`). It is no pickup.
+        # The crew's own vehicle: at the stop before the request, on the Auftrag after it. It is
+        # no pickup, whether its stop row stays («Wir übernehmen») or is released («Übertragen»).
         there = await _vehicle(db_session, "TLF 1")
+        own = IncidentAssignment(
+            incident_id=incident.id,
+            resource_type="vehicle",
+            resource_id=there.id,
+            assigned_at=now - timedelta(hours=1),
+        )
         db_session.add_all(
             [
-                IncidentAssignment(
-                    incident_id=incident.id,
-                    resource_type="vehicle",
-                    resource_id=there.id,
-                    assigned_at=now - timedelta(hours=1),
-                ),
+                own,
                 IncidentGroupAssignment(
                     incident_group_id=group.id, resource_type="vehicle", resource_id=there.id, assigned_at=now
                 ),
             ]
         )
+        await db_session.commit()
+        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] is None
+        own.unassigned_at = now
         await db_session.commit()
         assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] is None
 

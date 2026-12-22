@@ -7,7 +7,6 @@ dangers, KP messages, pickup acknowledgements). Who may see which Schadenplatz i
 """
 
 import uuid
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import and_, select
@@ -366,14 +365,28 @@ async def _pickup_acks(
             acks.setdefault(incident_id, {})["pickup_seen"] = True
 
         there = await vehicles_at(db, [incidents[incident_id] for incident_id in open_requests])
+        # Released rows too: «Übertragen» releases the row of a vehicle that stays with the crew.
+        own = await db.scalars(
+            select(IncidentAssignment).where(
+                IncidentAssignment.incident_id.in_(list(open_requests)),
+                IncidentAssignment.resource_type == "vehicle",
+            )
+        )
+        own_rows: dict[tuple[uuid.UUID, uuid.UUID], list[IncidentAssignment]] = {}
+        for own_row in own:
+            own_rows.setdefault((own_row.incident_id, own_row.resource_id), []).append(own_row)
         for incident_id, requested_at in open_requests.items():
-            # A vehicle at both levels is there since the first of its rows.
-            since: dict[str, datetime] = {}
-            for vehicle, row in there[incident_id]:
-                since[vehicle.name] = min(row.assigned_at, since.get(vehicle.name, row.assigned_at))
-            sent = {name: at for name, at in since.items() if at >= requested_at}
-            if sent:
-                acks.setdefault(incident_id, {})["pickup_vehicle"] = min(sent, key=sent.__getitem__)
+            # The earliest vehicle put there after the request – not one that was with the crew
+            # already and only moved up to the Auftrag.
+            for vehicle, row in sorted(there[incident_id], key=lambda at: at[1].assigned_at):
+                stayed = any(
+                    before.assigned_at < requested_at
+                    and (before.unassigned_at is None or before.unassigned_at >= row.assigned_at)
+                    for before in own_rows.get((incident_id, vehicle.id), [])
+                )
+                if row.assigned_at >= requested_at and not stayed:
+                    acks.setdefault(incident_id, {})["pickup_vehicle"] = vehicle.name
+                    break
 
     cleared_candidates = [incident_id for incident_id, incident in incidents.items() if not incident.pickup_needed]
     if cleared_candidates:

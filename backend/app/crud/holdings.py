@@ -60,9 +60,10 @@ async def open_holdings(db: AsyncSession, event_id: uuid.UUID, resource_type: st
 async def vehicles_at(
     db: AsyncSession, incidents: Collection[Incident]
 ) -> dict[uuid.UUID, list[tuple[Vehicle, IncidentAssignment | IncidentGroupAssignment]]]:
-    """Per Einsatz the vehicles at it now, in board order, each with the row that puts it there: the
-    Einsatz's own or its Auftrag's, which covers every stop. A vehicle at both levels is in the list
-    twice (``group_assignments.mirror_to_auftrag``); the caller says which row counts."""
+    """Per Einsatz the vehicles at it now, each with the row that puts it there: the Einsatz's own
+    first, then its Auftrag's, which covers every stop – both in board order. A vehicle at both
+    levels is in the list twice (``group_assignments.mirror_to_auftrag``); the caller says which row
+    counts."""
     found: dict[uuid.UUID, list[tuple[Vehicle, IncidentAssignment | IncidentGroupAssignment]]] = {
         incident.id: [] for incident in incidents
     }
@@ -74,6 +75,7 @@ async def vehicles_at(
             IncidentAssignment.resource_type == "vehicle",
             IncidentAssignment.unassigned_at.is_(None),
         )
+        .order_by(Vehicle.display_order, Vehicle.name)
     )
     for vehicle, row in own.tuples():
         found[row.incident_id].append((vehicle, row))
@@ -85,11 +87,10 @@ async def vehicles_at(
             IncidentGroupAssignment.resource_type == "vehicle",
             IncidentGroupAssignment.unassigned_at.is_(None),
         )
+        .order_by(Vehicle.display_order, Vehicle.name)
     )
     for vehicle, route_row in on_route.tuples():
         for incident in incidents:
             if incident.group_id == route_row.incident_group_id:
                 found[incident.id].append((vehicle, route_row))
-    for vehicles in found.values():
-        vehicles.sort(key=lambda at: (at[0].display_order, at[0].name))
     return found
