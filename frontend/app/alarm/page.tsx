@@ -55,7 +55,7 @@ function AlarmBody({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The /alarm frame: the shared link-page header (solid, 56px, the same bar as /check-in, /feld
+ * The /alarm frame: the shared link-page header (solid, 61px, the same bar as /check-in, /feld
  * and /reko) with the Ereignis as its context line, then the column. The screens put their
  * title in the bar instead of a 24px heading of their own. In an Übung the ÜBUNGSMODUS badge
  * sits at the bar's right end, not in a row of its own above the form (owner, 24.11.2026).
