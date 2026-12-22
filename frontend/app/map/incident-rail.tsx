@@ -197,7 +197,7 @@ export function MapIncidentRail({
                           // ONE selected state (A2): the selection wash, nothing else. It
                           // was a grey wash plus a 2px bar inset 4px top and
                           // bottom — two shapes that never lined up (owner, 02.10.).
-                          className={`group relative flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 transition-colors ${
+                          className={`group relative flex h-8 phone:h-11 cursor-pointer items-center gap-2 rounded-md px-2 transition-colors ${
                             isSelected ? 'bg-sel-wash' : 'hover:bg-muted/50'
                           }`}
                           aria-current={isSelected ? 'true' : undefined}

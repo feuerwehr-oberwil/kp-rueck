@@ -181,7 +181,8 @@ export function FooterSheet({ open, onOpenChange, children, className, style, sh
       <SheetContent
         ref={ref}
         side="bottom"
-        hideCloseButton={!!footerOffset}
+        // The last measured offset outlives a turn to portrait, where the sheet is a phone sheet.
+        hideCloseButton={!isMobile && !!footerOffset}
         overlayOffset={isMobile ? undefined : footerOffset}
         // Desktop: stop at the notification sidebar's edge instead of sliding
         // underneath it. The sidebar publishes its width as a root CSS var

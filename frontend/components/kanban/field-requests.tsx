@@ -125,7 +125,7 @@ export function FieldRequestItem({
 
   return (
     <li
-      className="rounded-lg border border-border/70 bg-card p-2.5"
+      className={cn('rounded-lg border border-border/70 p-2.5', request.status === 'done' ? 'bg-muted/30' : 'bg-card')}
       data-request-status={request.status}
     >
       <div className="flex items-start justify-between gap-2">

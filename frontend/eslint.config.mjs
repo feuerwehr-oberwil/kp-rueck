@@ -37,7 +37,7 @@ const SYNTAX = [
   // Grey is the quietest words get: a second fade measured 2.7:1 (sweep 22.12.2026). Glyphs
   // (components, `svg`) and a grip `button` may still be fainter.
   {
-    selector: "JSXOpeningElement[name.name=/^(p|span|div|li|a|label|h[1-6]|d[dt]|t[dh])$/] :matches(Literal[value=/\\btext-muted-foreground\\/\\d/], TemplateElement[value.raw=/\\btext-muted-foreground\\/\\d/])",
+    selector: "JSXOpeningElement[name.name=/^(p|span|div|li|a|label|h[1-6]|d[dt]|t[dh])$/] > JSXAttribute[name.name='className'] :matches(Literal[value=/(^|\\s)([a-z-]+:)*text-muted-foreground\\/\\d/], TemplateElement[value.raw=/(^|\\s)([a-z-]+:)*text-muted-foreground\\/\\d/])",
     message: "Words are text-muted-foreground, never faded again (…/60): under 4.5:1.",
   },
   // Sign-off 24.11.2026: the merge kept the base variant's `dark:` fill under the new one (dark

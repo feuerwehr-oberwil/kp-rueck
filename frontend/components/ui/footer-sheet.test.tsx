@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { screen } from "@testing-library/react"
 import { useState } from "react"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
@@ -12,7 +12,8 @@ import { SheetTitle } from "@/components/ui/sheet"
 // nothing absorbs the pointer and the sheet has to decide for itself what
 // counts as "outside". On a phone it is a plain modal sheet and none of this
 // applies.
-vi.mock("@/components/ui/use-mobile", () => ({ useIsMobile: () => false }))
+const viewport = vi.hoisted(() => ({ phone: false }))
+vi.mock("@/components/ui/use-mobile", () => ({ useIsMobile: () => viewport.phone }))
 
 /**
  * A footer sheet whose content opens a picker in a portal — the /feld «Neue
@@ -130,19 +131,40 @@ describe("FooterSheet footer pills", () => {
   })
 })
 
-describe("FooterSheet on a page without a footer (/feld on a tablet)", () => {
-  it("stands on the screen's edge with its own ✕; above a toolbar it has neither", () => {
-    const sheet = (
+describe("FooterSheet and its ✕", () => {
+  const page = (footer?: string) => (
+    <>
       <FooterSheet open onOpenChange={() => {}}>
         <SheetTitle>Neuer Schadenplatz</SheetTitle>
       </FooterSheet>
-    )
-    const { unmount } = renderWithIntl(sheet)
-    expect(screen.getByRole("button", { name: "Schliessen" })).toBeInTheDocument()
-    expect(document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]')?.style.bottom).toBe("")
-    unmount()
+      {footer && <footer>{footer}</footer>}
+    </>
+  )
+  const close = () => screen.queryByRole("button", { name: "Schliessen" })
+  // At the desk an edge frame carries the offset, and the sheet stands in it.
+  const bottom = () =>
+    document.querySelector<HTMLElement>('[data-slot="sheet-edge-frame"], [data-slot="sheet-content"]')?.style.bottom
 
-    renderWithIntl(<>{sheet}<footer>Werkzeuge</footer></>)
-    expect(screen.queryByRole("button", { name: "Schliessen" })).not.toBeInTheDocument()
+  afterEach(() => {
+    viewport.phone = false
+    vi.restoreAllMocks()
+  })
+
+  it("stands on the screen's edge with its own ✕ on a page without a footer (/feld on a tablet)", () => {
+    renderWithIntl(page())
+    expect(close()).toBeInTheDocument()
+    expect(bottom()).toBe("")
+  })
+
+  it("stands above the toolbar without one, and gets it when the tablet turns to portrait", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1024, 52))
+    const { rerender } = renderWithIntl(page("Werkzeuge"))
+    expect(close()).not.toBeInTheDocument()
+    expect(bottom()).toBe("52px")
+
+    viewport.phone = true
+    rerender(page("Werkzeuge"))
+    expect(close()).toBeInTheDocument()
+    expect(bottom()).toBe("")
   })
 })
