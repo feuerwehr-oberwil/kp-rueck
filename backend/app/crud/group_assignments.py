@@ -9,7 +9,7 @@ row on the same Auftrag is rejected.
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Request
 from sqlalchemy import and_, func, select
@@ -35,6 +35,9 @@ from ..utils.errors import ErrorMessages
 from .assignments import _reko_personnel_ids, ensure_assignable, leader_not_personnel_error, leader_rank, released_error
 from .locking import lock_groups, lock_resource
 from .planned_assignments import ensure_not_busy, fulfil
+
+if TYPE_CHECKING:
+    from .assignments import LeftElsewhere
 
 
 async def mirror_to_auftrag(
@@ -375,6 +378,7 @@ async def restore_released_group_resources(
     current_user: User | None,
     request: Request | None,
     reopened_incident_id: uuid.UUID | None = None,
+    kept: "list[LeftElsewhere] | None" = None,
 ) -> int:
     """Undo the last-stop release when the stop is reopened — the group twin of
     ``assignments.restore_released_assignments``.
@@ -386,9 +390,12 @@ async def restore_released_group_resources(
     table included (kp-rueck-3) – except on ``reopened_incident_id``: its own rows, put back
     just before, held the resource next to the Auftrag before the completion too (a `/feld`
     takeover mirrors a stop's vehicle onto the route). Flushes only; the caller holds the
-    resource locks.
+    resource locks. A row is skipped as well while an Einsatz or Auftrag of another Ereignis holds
+    the resource (`held_elsewhere`, as the twin), for a resource deleted since, and – quietly – for
+    one assigned to this Auftrag again since. ``kept`` collects each skipped resource with where it
+    is.
     """
-    from .assignments import jetzt_elsewhere, parse_released_entries
+    from .assignments import LeftElsewhere, held_elsewhere, holders_elsewhere, parse_released_entries, resource_exists
 
     wanted = parse_released_entries(entries, "group")
     if not wanted:
@@ -400,9 +407,35 @@ async def restore_released_group_resources(
     for assignment in result.scalars().all():
         if assignment.unassigned_at is None:
             continue
-        if await jetzt_elsewhere(
+        if not await resource_exists(db, assignment.resource_type, assignment.resource_id):
+            continue  # deleted since: nobody to put back, nobody to name
+        back_already = await db.scalar(
+            select(IncidentGroupAssignment.id).where(
+                IncidentGroupAssignment.incident_group_id == assignment.incident_group_id,
+                IncidentGroupAssignment.resource_type == assignment.resource_type,
+                IncidentGroupAssignment.resource_id == assignment.resource_id,
+                IncidentGroupAssignment.unassigned_at.is_(None),
+            )
+        )
+        if back_already is not None:
+            continue  # assigned to this Auftrag again since: it is here, nothing to restore or name
+        holders = await holders_elsewhere(
             db, event_id, assignment.resource_type, assignment.resource_id, except_incident_id=reopened_incident_id
+        )
+        # The same check as the twin's, so a mirrored row never comes back on one side only.
+        if holders or await held_elsewhere(
+            db,
+            event_id,
+            assignment.resource_type,
+            assignment.resource_id,
+            except_incident_id=reopened_incident_id,
+            except_group_id=assignment.incident_group_id,
+            reko_holds=False,
         ):
+            if kept is not None:
+                kept.append(
+                    LeftElsewhere(assignment.resource_type, assignment.resource_id, holders[0] if holders else None)
+                )
             continue
         assignment.unassigned_at = None
         restored += 1

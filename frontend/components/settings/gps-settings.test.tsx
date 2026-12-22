@@ -26,6 +26,7 @@ const capability = (configured: boolean) => ({
 });
 
 beforeEach(() => {
+  localStorage.clear();
   // Default for the older specs below: the registry never answers, which means
   // "we don't know yet" and must lock nothing.
   getIntegrations.mockReset().mockRejectedValue(new Error("offline"));
@@ -110,6 +111,15 @@ describe("GpsSettingsCard – Ortungsdienst", () => {
     renderCard({ "gps.automation_enabled": "false" });
 
     expect(masterSwitch()).toBeEnabled();
+  });
+
+  it("keeps the note's room, and locks nothing, where the last visit had no tracker", async () => {
+    localStorage.setItem("kp-unconfigured-vehicles", "true");
+    getIntegrations.mockReturnValue(new Promise(() => {}));
+    renderCard({});
+
+    expect(masterSwitch()).toBeEnabled();
+    expect(screen.getByRole("note")).toHaveClass("invisible");
   });
 
   it("unlocks once a tracker is configured", async () => {

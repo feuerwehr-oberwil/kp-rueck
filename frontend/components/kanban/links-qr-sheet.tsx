@@ -376,7 +376,7 @@ export function LinksQrSheet({
                     <span className="min-w-0 break-words text-sm text-muted-foreground md:flex-1">
                       {attendance
                         ? tAttendance("rowCount", { present: attendance.present, total: attendance.total })
-                        : ""}
+                        : "\u00a0" /* keeps the line until the count is in */}
                     </span>
                   </div>
                   <Button size="sm" variant="outline" className="shrink-0" onClick={onOpenAttendance}>

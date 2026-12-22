@@ -1,16 +1,16 @@
 "use client"
 
 /**
- * The quiet line under a text field of the Einsatz detail — «Wird synchronisiert
- * …», «Synchronisiert – 09:41», «Nicht synchronisiert» — and, on a failure, the kept
- * text's two ways out («Erneut synchronisieren», «Text kopieren»). When the failure is
- * a conflict (somebody else saved the field meanwhile, review F05) the block
- * turns amber, quotes the other text and asks: «Meinen Text behalten» or
- * «Diese Fassung übernehmen» (mockup 2A, owner 26.10.2026).
+ * How a text field of the Einsatz detail says where its save stands – «Wird synchronisiert …»,
+ * «Synchronisiert – 09:41», «Nicht synchronisiert».
  *
- * Option B of the save-status mockups (runde3-neu §3): the line sits under the
- * field being saved, because that is where the operator is looking and where
- * a failure has to be said anyway. One field's line follows only that field —
+ * Saving and saved are a small mark inside the field (`FieldSaveMarked`): it comes and goes with
+ * every save, so it takes no room of its own and the rows below never move. A failure is a block
+ * under the field (`FieldSaveStatus`), with the kept text's two ways out («Erneut
+ * synchronisieren», «Text kopieren»): that is where the operator is looking, and an error may
+ * take space. When the failure is a conflict (somebody else saved the field meanwhile, review
+ * F05) the block turns amber, quotes the other text and asks: «Meinen Text behalten» or «Diese
+ * Fassung übernehmen» (mockup 2A, owner 26.10.2026). One field's state follows only that field –
  * see `lib/field-save` for what «Synchronisiert» is allowed to mean.
  *
  * «Synchronisiert» does not stay. The Reko form's footer kept saying «Synchronisiert
@@ -21,7 +21,7 @@
  * as they are true.
  */
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { AlertCircle, Check, Copy, RefreshCw } from "lucide-react"
 import { ShellLoader } from "@/components/ui/shell-loader"
@@ -41,7 +41,7 @@ import {
 import { formatClockTime } from "@/lib/incident-time"
 import { cn, copyToClipboard } from "@/lib/utils"
 
-/** How long «Synchronisiert – hh:mm» stays before the line goes quiet. */
+/** How long «Synchronisiert – hh:mm» stays before it goes quiet. */
 export const SAVED_LINE_MS = 5_000
 
 /** The red edge a field gets while it holds text the server has not got. */
@@ -102,41 +102,83 @@ export function useFieldSave(incidentId: string, field: SavedTextField, serverVa
   }, [entry, server, incidentId, field])
 }
 
-export function FieldSaveStatus({
-  view,
-  onRetry,
-  part = "all",
-  className,
-}: {
+/**
+ * A text field with its save state inside its trailing edge: trail while saving, ✓ when saved,
+ * ! when failed; the words are the mark's `title` and a live region. The field keeps `pr-7` free
+ * for it. `multiline`: the mark stands on the first line instead of the middle.
+ */
+export function FieldSaveMarked({ view, multiline = false, children }: {
   view: FieldSaveView
-  /** Send the kept draft again — the caller's own update path. */
-  onRetry: (draft: string) => void
-  /**
-   * `all` — the line under the field (default).
-   * `mark` — only a small icon for INSIDE the field's trailing edge: trail
-   *   while saving, ✓ when saved, ! when failed; the words are its `title`
-   *   and a live region. Never takes layout space — for rows that must keep
-   *   their height (the toggle notes, owner 02.10.).
-   * `failure` — only the failure block (reason, «Erneut synchronisieren», «Text
-   *   kopieren»): an error is allowed to take space, saving/saved are not.
-   */
-  part?: "all" | "mark" | "failure"
-  className?: string
+  multiline?: boolean
+  children: ReactNode
 }) {
   const t = useTranslations("kanban.fieldSave")
   const { entry } = view
   const savedAt = entry?.status === "saved" ? entry.savedAt : null
-  // The savedAt whose line has run out — compared by identity, so a newer
+  // The savedAt whose mark has run out — compared by identity, so a newer
   // confirmation shows at once without waiting for an effect to reset a flag.
   const [expiredSavedAt, setExpiredSavedAt] = useState<Date | null>(null)
-  const [copied, setCopied] = useState(false)
-
   useEffect(() => {
     if (!savedAt) return
     const left = Math.max(0, SAVED_LINE_MS - (Date.now() - savedAt.getTime()))
     const id = window.setTimeout(() => setExpiredSavedAt(savedAt), left)
     return () => window.clearTimeout(id)
   }, [savedAt])
+
+  const saving = entry?.status === "pending" || entry?.status === "saving"
+  const failed = entry?.status === "failed"
+  const label = saving
+    ? t("saving")
+    : failed
+      ? t("failed")
+      : savedAt && savedAt !== expiredSavedAt
+        ? t("savedAt", { time: formatClockTime(savedAt) })
+        : null
+
+  return (
+    <div className="relative">
+      {children}
+      {label && (
+        <span
+          role={failed ? undefined : "status"}
+          aria-live={failed ? undefined : "polite"}
+          title={label}
+          className={cn(
+            "absolute right-2 inline-flex size-4 items-center justify-center",
+            multiline ? "top-1.5" : "top-1/2 -translate-y-1/2",
+          )}
+        >
+          {saving ? (
+            <ShellLoader className="size-3.5" />
+          ) : failed ? (
+            <AlertCircle
+              className={cn("size-3.5", entry?.conflict ? "text-warning-foreground" : "text-destructive")}
+              aria-hidden="true"
+            />
+          ) : (
+            <Check className="size-3.5 text-success" aria-hidden="true" />
+          )}
+          <span className="sr-only">{label}</span>
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** The failure of a field's save, under the field; nothing while it is quiet, saving or saved. */
+export function FieldSaveStatus({
+  view,
+  onRetry,
+  className,
+}: {
+  view: FieldSaveView
+  /** Send the kept draft again — the caller's own update path. */
+  onRetry: (draft: string) => void
+  className?: string
+}) {
+  const t = useTranslations("kanban.fieldSave")
+  const { entry } = view
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!copied) return
@@ -154,50 +196,7 @@ export function FieldSaveStatus({
     }
   }, [view.draft])
 
-  if (!entry) return null
-
-  if (part === "mark") {
-    const saving = entry.status === "pending" || entry.status === "saving"
-    const shownSavedAt = savedAt && expiredSavedAt !== savedAt ? savedAt : null
-    const failed = entry.status === "failed"
-    const label = saving
-      ? t("saving")
-      : failed
-        ? t("failed")
-        : shownSavedAt && t("savedAt", { time: formatClockTime(shownSavedAt) })
-    if (!label) return null
-    return (
-      <span
-        role={failed ? undefined : "status"}
-        aria-live={failed ? undefined : "polite"}
-        title={label}
-        className={cn("pointer-events-auto inline-flex size-4 items-center justify-center", className)}
-      >
-        {saving ? (
-          <ShellLoader className="size-3.5" />
-        ) : failed ? (
-          <AlertCircle
-            className={cn("size-3.5", entry.conflict ? "text-warning-foreground" : "text-destructive")}
-            aria-hidden="true"
-          />
-        ) : (
-          <Check className="size-3.5 text-success" aria-hidden="true" />
-        )}
-        <span className="sr-only">{label}</span>
-      </span>
-    )
-  }
-
-  if (part === "failure" && entry.status !== "failed") return null
-
-  if (entry.status === "pending" || entry.status === "saving") {
-    return <SyncStatusLine state={{ status: "saving" }} className={className} />
-  }
-
-  if (entry.status === "saved") {
-    if (!entry.savedAt) return null
-    return <SyncStatusLine state={{ status: "saved", savedAt: entry.savedAt }} className={className} />
-  }
+  if (entry?.status !== "failed") return null
 
   if (entry.conflict) {
     const { conflict } = entry
@@ -290,8 +289,7 @@ export type SyncState =
  * the board's Reko form (owner pick 19.11.2026, «Auto-save»): «Wird synchronisiert …»,
  * «Synchronisiert – hh:mm» for `SAVED_LINE_MS`, then quiet; «Nicht synchronisiert.» with
  * the reason and «Erneut synchronisieren» (`onRetry`) while a save failed. No automatic
- * resend – same rule as `lib/field-save`. `FieldSaveStatus` draws its saving and saved
- * states through it.
+ * resend – same rule as `lib/field-save`.
  */
 export function SyncStatusLine({ state, onRetry, className }: {
   state: SyncState

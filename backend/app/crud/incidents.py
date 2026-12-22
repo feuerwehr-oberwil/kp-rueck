@@ -4,7 +4,7 @@ import logging
 import uuid
 from collections.abc import Iterable
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Request
 from sqlalchemy import and_, func, select
@@ -34,6 +34,9 @@ from . import events as events_crud
 from . import feld as feld_crud
 from .active_resources import active_deployments
 from .locking import lock_groups, lock_incident_with_group, lock_resources
+
+if TYPE_CHECKING:
+    from .assignments import LeftElsewhere
 
 
 class StatusChangedError(Exception):
@@ -774,6 +777,31 @@ async def _apply_completion_release(
     await feld_crud.close_messages_on_completion(db, incident, user=current_user, request=request)
 
 
+async def _kept_elsewhere(db: AsyncSession, left: list["LeftElsewhere"]) -> list[schemas.KeptElsewhere]:
+    """What the restores skipped, named, once per resource: a crew member released from both the
+    card and its Auftrag is skipped by both restores but stayed in one place."""
+    from ..services.incident_history import resource_names  # lazy: that module imports crud
+
+    first: dict[tuple[str, uuid.UUID], LeftElsewhere] = {}
+    for item in left:
+        first.setdefault((item.resource_type, item.resource_id), item)
+    unique = list(first.values())
+    names = await resource_names(db, unique)
+    return [
+        schemas.KeptElsewhere.model_validate(
+            {
+                "resource_type": item.resource_type,
+                "resource_id": item.resource_id,
+                "name": names.get((item.resource_type, item.resource_id), ""),
+                "holder_kind": item.holder.kind if item.holder else None,
+                "holder_id": item.holder.holder_id if item.holder else None,
+                "holder_label": item.holder.label if item.holder else None,
+            }
+        )
+        for item in unique
+    ]
+
+
 async def _undo_completion_release(
     db: AsyncSession,
     incident: Incident,
@@ -824,12 +852,14 @@ async def _undo_completion_release(
         # an assign of one of them that runs meanwhile is seen, not raced (Astra hunt 2026-12-12,
         # kp-rueck-3). Both restores then skip what is Jetzt on another Einsatz or Auftrag.
         await lock_resources(db, await _released_resources(db, entries))
+        left: list[LeftElsewhere] = []
         await assignments_crud.restore_released_assignments(
-            db, entries, incident.event_id, current_user, request, own_group_id=incident.group_id
+            db, entries, incident.event_id, current_user, request, own_group_id=incident.group_id, kept=left
         )
         group_restored = await group_assignments_crud.restore_released_group_resources(
-            db, entries, incident.event_id, current_user, request, reopened_incident_id=incident.id
+            db, entries, incident.event_id, current_user, request, reopened_incident_id=incident.id, kept=left
         )
+        incident.kept_elsewhere = await _kept_elsewhere(db, left)
         await planned_crud.restore_dropped(db, entries, incident.event_id)
         completion.released_assignments_json = None
         # Same flag the release sets: it is what makes the caller broadcast the
@@ -1124,7 +1154,9 @@ async def update_incident_status(
             raise ValueError("Completing an incident requires an acting user")
         incident.completed_at = datetime.now(UTC)
         await _apply_completion_release(db, incident, transition, current_user, request)
-    elif old_status == "complete":
+    elif old_status == "complete" and new_status != "complete":
+        # Only a real reopen: «Abgeschlossen» sent again (a retried completion) keeps the record
+        # for the reopen that comes later and puts nobody back on a closed card.
         if current_user is None:
             raise ValueError("Reopening a completed incident requires an acting user")
         incident.completed_at = None

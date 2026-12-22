@@ -25,6 +25,7 @@ const apiEvent = (overrides: Partial<ApiEvent>): ApiEvent => ({
   created_at: '2026-11-28T18:30:00Z',
   updated_at: '2026-11-28T18:30:00Z',
   archived_at: null,
+  archived_by: null,
   last_activity_at: '2026-11-28T19:00:00Z',
   incident_count: 0,
   auto_attach_divera: false,

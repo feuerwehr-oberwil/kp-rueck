@@ -19,7 +19,12 @@ import { useTranslations } from 'next-intl';
 import { DemoLock } from '@/components/settings/demo-lock';
 import { SettingCard, SettingRow } from '@/components/settings/setting-row';
 import { SettingSaveLine, useSettingSaver } from '@/components/settings/station-settings-form';
+import { useLastKnown } from '@/lib/hooks/use-last-known';
 import { downloadLageblatt } from '@/lib/lageblatt';
+import { isRecord } from '@/lib/utils/safe-storage';
+
+const isRows = (value: unknown): value is { autoPrint: boolean; printerConfigured: boolean } =>
+  isRecord(value) && typeof value.autoPrint === 'boolean' && typeof value.printerConfigured === 'boolean';
 
 export function FallbackSettings({
   demoMode = false,
@@ -83,7 +88,12 @@ export function FallbackSettings({
   // Ohne eingerichteten Thermodrucker bewirkt der Schnappschuss-Schalter nichts – darum ist
   // er dann gesperrt und sagt weshalb, statt sich umlegen zu lassen und zu schweigen. Ein
   // bereits gespeichertes «an» bleibt stehen und wirkt wieder, sobald der Drucker steht.
-  const printerMissing = loaded && !printerConfigured ? t('fallback.autoPrintPrinterRequired') : null;
+  // The stored values decide whether the first row carries the printer's note and whether the
+  // interval has a row. Until they are read, the two keep the room they had on the last visit,
+  // unseen – the Lageblatt download below them stays usable and stays put.
+  const rows = useLastKnown('kp-fallback-rows', loaded ? { autoPrint, printerConfigured } : undefined, isRows)
+    ?? { autoPrint, printerConfigured: true };
+  const printerMissing = !rows.printerConfigured ? t('fallback.autoPrintPrinterRequired') : null;
 
   return (
     <SettingCard subtitle={t('fallback.intro')}>
@@ -94,23 +104,25 @@ export function FallbackSettings({
           htmlFor="fallback-auto-print"
           hint={t('fallback.autoPrintHint')}
           icon={<Printer className="size-3.5 text-muted-foreground" />}
+          className={loaded ? undefined : 'invisible'}
           unavailable={printerMissing}
           unavailableBadge={t('common.notConfiguredBadge')}
         >
           <Switch
             id="fallback-auto-print"
-            checked={autoPrint}
+            checked={rows.autoPrint}
             title={printerMissing ?? undefined}
             onCheckedChange={(on) => void handleAutoPrintToggle(on)}
             disabled={!loaded || !printerConfigured || isSaving('fallback.auto_print_enabled')}
           />
         </SettingRow>
 
-        {autoPrint && (
+        {rows.autoPrint && (
           <SettingRow
             label={t('fallback.intervalLabel')}
             htmlFor="fallback-interval"
             hint={t('fallback.intervalHint')}
+            className={loaded ? undefined : 'invisible'}
           >
             <div>
               <Input
@@ -119,10 +131,10 @@ export function FallbackSettings({
                 className="w-24"
                 min={5}
                 max={120}
-                value={interval}
+                value={loaded ? interval : ''}
                 onChange={(e) => setIntervalMin(e.target.value)}
                 onBlur={(e) => void handleIntervalBlur(e.target.value)}
-                disabled={isSaving('fallback.auto_print_interval_min')}
+                disabled={!loaded || isSaving('fallback.auto_print_interval_min')}
               />
               <SettingSaveLine
                 saving={isSaving('fallback.auto_print_interval_min')}
