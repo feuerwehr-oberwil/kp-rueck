@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { useNotifications } from "@/lib/contexts/notification-context"
 import { apiClient } from "@/lib/api-client"
 import { getIncidentRefParts } from "@/lib/incident-types"
-import { storeFieldNudgeConfirmation } from "@/components/kanban/field-status-nudge"
+import { answerFieldNudge } from "@/components/kanban/field-status-nudge"
 import type { useClosedStopGuard } from "@/lib/hooks/use-closed-stop-guard"
 import type { IncidentDialogsController } from "@/components/kanban/use-incident-dialogs"
 import type { OpenIncidentDetail } from "./use-board-selection"
@@ -145,10 +145,7 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   // has packed up is not a Schadenplatz the KP has closed.
   useEffect(() => {
     if (!isEditor) return
-    registerFieldActionHandler((incidentId, kind) => {
-      storeFieldNudgeConfirmation(incidentId, kind)
-      void changeStatusToTop(incidentId, kind === "complete" ? "returning" : "active")
-    })
+    registerFieldActionHandler((incidentId, kind) => answerFieldNudge(incidentId, kind, changeStatusToTop))
     return () => registerFieldActionHandler(null)
   }, [isEditor, registerFieldActionHandler, changeStatusToTop])
 
