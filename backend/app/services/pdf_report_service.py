@@ -852,7 +852,7 @@ _FIELD_LABELS: dict[str, str] = {
     "field_complete": "Einsatz beendet gemeldet",
     "field_complete_cleared": "Meldung «beendet» zurückgenommen",
     "field_pickup_requested": "Abholung nötig",
-    "field_pickup_cleared": "Abholung erledigt",
+    "field_pickup_cleared": "Abholung disponiert",
     "field_pickup_self": "Fährt selbst zurück",
     "vehicle_on_site": "Fahrzeug am Einsatzort",
     "vehicle_returned": "Fahrzeug zurück im Magazin",
@@ -863,9 +863,9 @@ _FIELD_LABELS: dict[str, str] = {
     "rapport_submitted": "Schadenplatz-Rapport erfasst",
     "reko_arrived": "Reko vor Ort",
     "reko_arrived_cleared": "Reko-Ankunft zurückgenommen",
-    "field_request_in_progress": "Anfrage in Arbeit",
-    "field_request_done": "Anfrage erledigt",
-    "field_request_open": "Anfrage wieder offen",
+    "field_request_in_progress": "Anforderung in Arbeit",
+    "field_request_done": "Anforderung erledigt",
+    "field_request_open": "Anforderung wieder offen",
 }
 _FIELD_SOURCES: dict[str, str] = {"kp": "im KP erfasst", "gps": "GPS", "training": "Übung"}
 
