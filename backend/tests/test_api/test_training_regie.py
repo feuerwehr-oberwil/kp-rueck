@@ -231,6 +231,193 @@ async def test_a_vehicle_that_broke_down_plans_no_drive(
     assert _incident((await editor_client.get(f"{base}/regie")).json(), incident)["steps"] == []
 
 
+async def test_without_gps_the_arrival_leaves_the_move_to_the_kp(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    """«Fahrzeug vor Ort» without coordinates: the crew files «Angekommen» – as a field filing,
+    which on /feld would move the card – and the card stays Unterwegs for the operator."""
+    incident = await _reko_incident(db_session, training_event, "Rebgasse")
+    incident.status = "enroute"
+    person = Personnel(id=uuid4(), name="Muster Hans", role="Gruppenführer", status="available")
+    db_session.add(person)
+    await db_session.flush()
+    db_session.add(
+        IncidentAssignment(id=uuid4(), incident_id=incident.id, resource_type="personnel", resource_id=person.id)
+    )
+    await db_session.commit()
+    base = f"/api/training/events/{training_event.id}/regie"
+
+    response = await editor_client.post(f"{base}/step/{incident.id}", json={"key": "vehicle_on_scene"})
+    assert response.status_code == 200
+    assert _incident(response.json(), incident)["steps"] == []
+    await db_session.refresh(incident)
+    assert incident.status == "enroute"
+    board = (await editor_client.get(f"/api/incidents/{incident.id}")).json()
+    assert board["field_arrived_at"] is not None
+
+
+async def test_a_reinforcement_drives_out_on_its_own_clock(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """The TLF is on scene, the card Im Einsatz and «beendet»; the Pio assigned as reinforcement gets
+    its own «Fahrt zu Einsatz», due its dwell after its assignment – only the Pio drives, and the
+    Rückfahrt waits until it arrived instead of turning it round on the way, then sends it home."""
+    from app.services.settings import update_setting
+    from app.services.traccar_poller import traccar_poller
+    from app.services.vehicle_facts import record_vehicle_fact
+    from app.traccar import traccar_client
+
+    async def no_positions() -> list:
+        return []
+
+    async def no_polling() -> None:
+        return None
+
+    monkeypatch.setattr(traccar_client, "get_vehicle_positions", no_positions)
+    monkeypatch.setattr(traccar_poller, "start_polling", no_polling)
+    tlf = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
+    pio = Vehicle(id=uuid4(), name="Pio 1", type="Pio", status="available", display_order=2)
+    incident = await _reko_incident(db_session, training_event, "Rebgasse")
+    incident.status = "active"
+    incident.location_lat, incident.location_lng = 47.5, 7.55
+    incident.field_complete_reported_at = datetime.now(UTC) - timedelta(minutes=10)
+    await update_setting(db_session, "firestation_latitude", "47.5164", None)
+    await update_setting(db_session, "firestation_longitude", "7.5618", None)
+    db_session.add_all([tlf, pio])
+    await db_session.flush()
+    on_scene = IncidentAssignment(
+        id=uuid4(),
+        incident_id=incident.id,
+        resource_type="vehicle",
+        resource_id=tlf.id,
+        assigned_at=datetime.now(UTC) - timedelta(minutes=10),
+    )
+    db_session.add(on_scene)
+    await db_session.flush()
+    await record_vehicle_fact(
+        db_session,
+        incident_id=incident.id,
+        fact="vehicle_on_site",
+        vehicle_name=tlf.name,
+        source="gps",
+        assignment_id=on_scene.id,
+    )
+    await db_session.commit()
+    base = f"/api/training/events/{training_event.id}/regie"
+    [home] = _incident((await editor_client.get(base)).json(), incident)["steps"]
+    assert home["key"] == "drive_to_magazin" and home["due_at"] is not None
+
+    assigned = datetime.now(UTC)
+    db_session.add(
+        IncidentAssignment(
+            id=uuid4(),
+            incident_id=incident.id,
+            resource_type="vehicle",
+            resource_id=pio.id,
+            assigned_at=assigned,
+        )
+    )
+    await db_session.commit()
+    first = _incident((await editor_client.get(base)).json(), incident)["steps"][0]
+    assert first["key"] == "drive_to_incident"
+    due = datetime.fromisoformat(first["due_at"])
+    assert assigned + timedelta(seconds=30) < due < assigned + timedelta(seconds=60)
+
+    response = await editor_client.post(f"{base}/step/{incident.id}", json={"key": "drive_to_incident"})
+    assert response.status_code == 200
+    assert [d.vehicle_name for d in gps_simulation.list_drives()] == ["Pio 1"]
+    [home] = _incident(response.json(), incident)["steps"]
+    assert home["key"] == "drive_to_magazin" and home["due_at"] is None
+
+    # The TLF already drives home; once the Pio arrived, it is sent home too.
+    [pio_drive] = gps_simulation.list_drives()
+    pio_drive.started_at -= timedelta(minutes=10)
+    await gps_simulation.start(
+        SimulatedDrive(
+            vehicle_id=tlf.id,
+            vehicle_name=tlf.name,
+            start_lat=47.5,
+            start_lng=7.55,
+            target_lat=47.5164,
+            target_lng=7.5618,
+            target_label="Magazin",
+            kind="magazin",
+            cruise_kmh=40.0,
+            started_at=datetime.now(UTC),
+            incident_id=incident.id,
+        )
+    )
+    [home] = _incident((await editor_client.get(base)).json(), incident)["steps"]
+    assert home["key"] == "drive_to_magazin" and home["due_at"] is not None
+
+
+async def test_a_second_vehicle_is_due_while_the_first_still_rolls(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    """Unterwegs: the TLF's drive rolls, so the card's drive step used to be «under way» – the Pio
+    assigned after it never drove out unless the trainer pressed «Jetzt»."""
+    tlf = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available", display_order=1)
+    pio = Vehicle(id=uuid4(), name="Pio 1", type="Pio", status="available", display_order=2)
+    incident = await _reko_incident(db_session, training_event, "Rebgasse")
+    incident.status = "enroute"
+    incident.location_lat, incident.location_lng = 47.5, 7.55
+    db_session.add_all([tlf, pio])
+    await db_session.flush()
+    for vehicle in (tlf, pio):
+        db_session.add(
+            IncidentAssignment(id=uuid4(), incident_id=incident.id, resource_type="vehicle", resource_id=vehicle.id)
+        )
+    await db_session.commit()
+    await gps_simulation.start(
+        SimulatedDrive(
+            vehicle_id=tlf.id,
+            vehicle_name=tlf.name,
+            start_lat=47.5164,
+            start_lng=7.5618,
+            target_lat=47.5,
+            target_lng=7.55,
+            target_label="Rebgasse 1",
+            kind="incident",
+            cruise_kmh=40.0,
+            started_at=datetime.now(UTC),
+            incident_id=incident.id,
+        )
+    )
+
+    [step] = _incident((await editor_client.get(f"/api/training/events/{training_event.id}/regie")).json(), incident)[
+        "steps"
+    ]
+    assert step["key"] == "drive_to_incident" and step["rolling"] is True
+    assert step["due_at"] is not None
+
+
+async def test_the_autopilot_leaves_some_rapporte_missing(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    """A closed incident picked to keep its Rapport missing is never due; the others are."""
+    from app.services.training_lifecycle import rapport_withheld
+
+    ids = (uuid4() for _ in range(1000))
+    missing, filed = next(i for i in ids if rapport_withheld(i)), next(i for i in ids if not rapport_withheld(i))
+    for incident_id in (missing, filed):
+        db_session.add(
+            Incident(
+                id=incident_id,
+                event_id=training_event.id,
+                title=f"Einsatz {incident_id}",
+                type="brandbekaempfung",
+                priority="medium",
+                status="complete",
+            )
+        )
+    await db_session.commit()
+
+    state = (await editor_client.get(f"/api/training/events/{training_event.id}/regie")).json()
+    rows = {row["incident_id"]: row["steps"][0] for row in state["incidents"]}
+    assert rows[str(missing)] == {**rows[str(missing)], "key": "rapport", "withheld": True, "due_at": None}
+    assert rows[str(filed)]["withheld"] is False and rows[str(filed)]["due_at"] is not None
+
+
 @pytest_asyncio.fixture
 async def other_visitor(client: AsyncClient, test_editor: User) -> AsyncGenerator[AsyncClient, None]:
     """A second browser on the public demo: the same shared account, its own login session."""

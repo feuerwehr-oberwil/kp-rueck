@@ -16,6 +16,10 @@ cruise (default 40 km/h), linear deceleration over the final stretch, then parke
 at the target with speed 0. Positions are a pure function of elapsed time, so the
 10s poll cadence needs no incremental state.
 
+Park (the Übung's «Fahrzeug fällt aus»): ``park()`` turns a drive into a standstill where the
+vehicle is, with no lifetime: it stays there, masking the real tracker, until it is stopped
+(the Regie's «Stopp», the Übung's end, a real alarm or a restart).
+
 Pause (the Regie's ⏸, `services/training_regie.py`): ``pause()`` freezes the registry's
 clock, so every drive stands where it is with speed 0 and its fix keeps the pause's time;
 ``resume()`` shifts each drive's ``started_at`` by the pause, so it rolls on from the same spot.
@@ -88,6 +92,7 @@ class SimulatedDrive:
     cruise_kmh: float
     started_at: datetime
     incident_id: uuid.UUID | None = None  # the incident this drive goes to or comes home from
+    parked: bool = False  # broke down where it stands (`GpsSimulation.park`): never expires
 
     @property
     def total_m(self) -> float:
@@ -148,7 +153,7 @@ class SimulatedDrive:
         return max(0.0, t_total - (now - self.started_at).total_seconds())
 
     def expired(self, now: datetime) -> bool:
-        return (now - self.started_at).total_seconds() > MAX_LIFETIME_SECONDS
+        return not self.parked and (now - self.started_at).total_seconds() > MAX_LIFETIME_SECONDS
 
 
 class GpsSimulation:
@@ -250,6 +255,25 @@ class GpsSimulation:
         if removed:
             await self._broadcast_status()
         return removed
+
+    async def park(self, vehicle_name: str, *, incident_id: uuid.UUID) -> bool:
+        """Stop one vehicle's drive for this incident where it stands; True when there was one.
+
+        The Übung's breakdown: the vehicle neither rolls on nor jumps back to its real tracker
+        (usually the Magazin). A drive for another incident is left alone.
+        """
+        async with self._lock:
+            key = vehicle_name.lower()
+            drive = self._drives.get(key)
+            if drive is None or drive.incident_id != incident_id:
+                return False
+            now = self.clock()
+            lat, lng, _ = drive.position_at(now)
+            self._drives[key] = replace(
+                drive, start_lat=lat, start_lng=lng, target_lat=lat, target_lng=lng, started_at=now, parked=True
+            )
+        await self._broadcast_status()
+        return True
 
     async def stop_incidents(self, incident_ids: Set[uuid.UUID]) -> int:
         """Stop every drive to or from one of these incidents (the end of their Übung)."""

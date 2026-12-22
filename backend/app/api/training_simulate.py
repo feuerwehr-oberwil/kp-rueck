@@ -60,7 +60,7 @@ from ..services.training_simulation_data import (
     generate_field_message,
     generate_reinforcement_request,
 )
-from ..services.vehicle_facts import broke_down_in_exercise, record_vehicle_fact
+from ..services.vehicle_facts import assignment_has_fact, record_vehicle_fact
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
@@ -636,8 +636,8 @@ async def simulate_vehicle_breakdown(
 ) -> SimulateVehicleBreakdownResponse:
     """Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
 
-    Raises a critical exercise notification, writes the fact on the incident and stops the
-    vehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The
+    Raises a critical exercise notification, writes the fact on the incident and parks the
+    vehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The
     assignment is deliberately left in place: cleaning up is the exercise.
 
     The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
@@ -661,7 +661,7 @@ async def simulate_vehicle_breakdown(
         .where(IncidentAssignment.unassigned_at.is_(None))
         .where(Vehicle.out_of_service_since.is_(None))
         .where(Vehicle.archived_at.is_(None))
-        .where(~broke_down_in_exercise())
+        .where(~assignment_has_fact("vehicle_down"))
     )
     candidates = list(candidates_result.tuples().all())
     if not candidates:
@@ -700,9 +700,9 @@ async def simulate_vehicle_breakdown(
     # back with the 500, so a retry does not break a SECOND vehicle down (hunt 2026-11-24).
     await db.flush()
 
-    # A broken-down vehicle stops rolling – once the breakdown is committed. The bell is the
-    # board's only cue, so it is pushed, not left for the notification watch.
-    after_commit(db, gps_simulation.stop, vehicle.name, incident_id=incident.id)
+    # A broken-down vehicle stays where it broke down – once the breakdown is committed. The
+    # bell is the board's only cue, so it is pushed, not left for the notification watch.
+    after_commit(db, gps_simulation.park, vehicle.name, incident_id=incident.id)
     after_commit(
         db,
         broadcast_notification_update,
