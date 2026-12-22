@@ -187,7 +187,7 @@ export function BoardFooter({
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
   const tChecklist = useTranslations('checklist.setup')
-  // While the Ereignis is restored the training tool only keeps its room (`invisible` below).
+  // While the Ereignis is restored the training tool only keeps its room (`pending` below).
   const { restoringEvent } = useEvent()
   const training = (selectedEvent ?? restoringEvent)?.training_flag ?? false
   const openPendenzen = useOpenPendenzenCount(selectedEvent?.id ?? null)
@@ -383,8 +383,8 @@ export function BoardFooter({
             ...(counts.openRapports > 0 || counts.filedRapports > 0
               ? [{
                   key: 'rapporte',
+                  pending: !answered,
                   node: (
-                    <div className={cn("shrink-0", !answered && "invisible")}>
                     <ToolbarToggle
                       icon={FileText}
                       label={tDash('rapporte')}
@@ -394,7 +394,6 @@ export function BoardFooter({
                       title={tDash('rapportBacklog.toggleTitle', { count: counts.openRapports })}
                       onActivate={() => setActiveFooterSheet(rapportBacklogSheetOpen ? null : 'rapporte')}
                     />
-                    </div>
                   ),
                 }]
               : []),
@@ -447,8 +446,9 @@ export function BoardFooter({
               ? [{
                   key: 'training',
                   separatorBefore: true,
+                  pending: !selectedEvent,
                   node: (
-                    <Link href="/training" className={cn("shrink-0", !selectedEvent && "invisible")}>
+                    <Link href="/training" className="shrink-0">
                       <Button
                         size="xs"
                         variant="ghost"

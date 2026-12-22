@@ -226,7 +226,8 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
   )
 
   const waiting = !pool.loaded && (pool.loading || !pool.failed)
-  // The phone's sheet is as tall as its list; the desktop panel fills its band anyway.
+  // The phone's sheet is as tall as its list and the bulk action under it; the desktop panel
+  // fills its band anyway.
   const held = useHeldHeight<HTMLDivElement>('kp-alarm-inbox-height', waiting)
 
   const now = Date.now()
@@ -459,17 +460,19 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
         </Button>
       </div>
 
-      {/* relative: the chips' sr-only words are positioned inside the scroller, not the page */}
-      <SheetBody ref={held.ref} style={isMobile ? held.style : undefined} className="relative pb-4">{body}</SheetBody>
+      <div ref={held.ref} style={isMobile ? held.style : undefined} className="flex min-h-0 flex-1 flex-col">
+        {/* relative: the chips' sr-only words are positioned inside the scroller, not the page */}
+        <SheetBody className="relative pb-4">{body}</SheetBody>
 
-      {canAttachAll && isMobile && (
-        <SheetFooter className="border-t border-border px-4 pt-3 pb-0">
-          <Button onClick={() => setAttachFor(groups.fresh)}>
-            <Link2 className="size-4" />
-            {t('attachAllCount', { count: groups.fresh.length })}
-          </Button>
-        </SheetFooter>
-      )}
+        {canAttachAll && isMobile && (
+          <SheetFooter className="border-t border-border px-4 pt-3 pb-0">
+            <Button onClick={() => setAttachFor(groups.fresh)}>
+              <Link2 className="size-4" />
+              {t('attachAllCount', { count: groups.fresh.length })}
+            </Button>
+          </SheetFooter>
+        )}
+      </div>
 
       <AttachAlarmsDialog alarms={attachFor} onClose={() => setAttachFor(null)} onAttached={() => void reloadAlarmPool()} />
     </>
