@@ -245,6 +245,10 @@ will keep holding.
   the Restliste, the printed Abholliste and the Magazin list on `/feld`. It stands there now with
   the last stop's address, and «Abgeholt» takes it off.
 
+- **«TLF 1 vor Ort» also for a vehicle on an Auftrag.** The bell and the Verlauf line came only for
+  a vehicle on the Einsatz itself. It counts at the stop it is nearest to. And the roster sync no
+  longer switches off somebody who is out with an Auftrag.
+
 - **`/feld` names an Auftrag's vehicle where it named only the Einsatz's own.** «Von mir gemeldet»
   says «Disponiert · Pio», and a crew waiting for its Abholung reads which vehicle is coming, also
   when the KP put that vehicle on the Auftrag.

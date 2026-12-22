@@ -25,17 +25,21 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.crud.events import update_event_activity
 from app.models import (
+    AuditLog,
     Event,
     EventAttendance,
     EventLead,
     FieldRequest,
     Incident,
     IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
     Material,
     Notification,
     Personnel,
     Setting,
     User,
+    Vehicle,
 )
 from app.schemas import NotificationSettings
 from app.services import notification_params as texts
@@ -44,6 +48,7 @@ from app.services.notification_service import (
     _auto_resolve_stale_notifications,
     _check_data_quality_alerts,
     _check_event_size_alerts,
+    _check_geofence_alerts,
     _check_resource_alerts,
     _check_time_based_alerts,
     _deduplicate_and_save,
@@ -55,6 +60,7 @@ from app.services.notification_service import (
     save_notification_settings,
 )
 from app.services.storage_usage import BYTES_PER_GB, StorageUsage
+from app.traccar import VehiclePosition
 from tests.conftest import wait_until_blocked
 
 # ============================================
@@ -1681,6 +1687,64 @@ class TestAutoResolution:
         assert depot_notification.dismissed_at is not None
         # dismissed_by should be None for auto-resolved
         assert depot_notification.dismissed_by is None
+
+
+class TestVehicleOnSite:
+    """«TLF 1 vor Ort»: a vehicle with a GPS fix close to its Einsatz."""
+
+    @pytest.mark.asyncio
+    async def test_an_auftrag_vehicle_rings_at_the_stop_it_stands_at(
+        self, db_session: AsyncSession, notif_event: Event, test_user: User
+    ):
+        route = IncidentGroup(id=uuid4(), event_id=notif_event.id, name="Sturmholz Nord")
+        vehicle = Vehicle(id=uuid4(), name="TLF 1", type="TLF", status="available")
+        db_session.add_all([route, vehicle])
+        await db_session.flush()
+        # Two stops 50 m apart, one far away: all three disponiert with the Auftrag.
+        here, next_door, far = (
+            Incident(
+                id=uuid4(),
+                title=title,
+                type="elementarereignis",
+                priority="medium",
+                status="enroute",
+                location_address=title,
+                location_lat=lat,
+                location_lng="7.5500000",
+                event_id=notif_event.id,
+                group_id=route.id,
+                group_position=position,
+                created_by=test_user.id,
+            )
+            for position, (title, lat) in enumerate(
+                [("Rebweg 1", "47.5100000"), ("Rebweg 5", "47.5104500"), ("Feldweg 9", "47.5300000")]
+            )
+        )
+        db_session.add_all(
+            [
+                here,
+                next_door,
+                far,
+                IncidentGroupAssignment(incident_group_id=route.id, resource_type="vehicle", resource_id=vehicle.id),
+            ]
+        )
+        await db_session.commit()
+
+        fix = VehiclePosition(
+            device_id=1,
+            device_name="TLF 1",
+            unique_id="1",
+            status="online",
+            latitude=47.51,
+            longitude=7.55,
+            last_update=datetime.now(UTC),
+        )
+        with patch("app.services.traccar_poller.traccar_poller.cached_positions", return_value=[fix]):
+            alerts = await _check_geofence_alerts(db_session, notif_event.id, NotificationSettings())
+
+        assert [(a.type, a.incident_id) for a in alerts] == [("vehicle_arrived", here.id)]
+        facts = await db_session.scalars(select(AuditLog.resource_id).where(AuditLog.action_type == "vehicle_on_site"))
+        assert list(facts) == [here.id]
 
 
 class TestNotificationTypeConstraintParity:

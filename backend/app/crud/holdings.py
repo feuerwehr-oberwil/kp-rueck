@@ -3,8 +3,9 @@
 A person, a vehicle or a unit of material belongs to one Einsatz (``IncidentAssignment``) or to an
 Auftrag, a route with several stops (``IncidentGroupAssignment``). Code that reads only the first
 table misses everything on a route: the Restliste never listed an Auftrag's pump. Readers ask here
-instead of joining the tables themselves. A module that still has its own queries moves over with
-its next change (``planned_assignments.jetzt_holders`` is one).
+instead of joining the tables themselves; ``active_resources`` is the same question as a subquery. A
+module that still has its own queries moves over with its next change
+(``planned_assignments.jetzt_holders`` is one).
 """
 
 import uuid
