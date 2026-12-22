@@ -12,6 +12,7 @@ import json
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -49,6 +50,12 @@ from app.services.rapport_rows import (
 
 _LOCATION_CASES: list[dict[str, str]] = json.loads(
     (Path(__file__).parent / "location_display_cases.json").read_text(encoding="utf-8")
+)["cases"]
+
+# How long somebody served, shared with KP Front (shared/README.md): one presence must not be two
+# different hours in the two reports.
+_HOURS_CASES: list[dict[str, Any]] = json.loads(
+    (Path(__file__).parents[3] / "docs" / "attendance-hours-cases.json").read_text(encoding="utf-8")
 )["cases"]
 
 
@@ -580,6 +587,33 @@ class TestAnwesenheit:
             build_event_report_pdf(await collect_event_report_data(db_session, test_event.id), generated_by="u")
         )
         assert "Einsatzstunden 00:06" in text
+
+    @pytest.mark.parametrize("case", _HOURS_CASES, ids=lambda case: case["name"])
+    def test_the_hours_both_products_agree_on(self, simple_event: Event, case: dict[str, Any]):
+        *earlier, current = case["blocks"]
+        record = EventAttendance(
+            id=uuid4(),
+            event_id=simple_event.id,
+            personnel_id=uuid4(),
+            checked_in=False,
+            checked_in_at=datetime.fromisoformat(current[0]),
+            checked_out_at=datetime.fromisoformat(current[1]),
+            earlier_stints=earlier,
+        )
+        simple_event.archived_at = datetime(2026, 6, 2, 12, 0, tzinfo=UTC)
+        data = EventReportData(
+            event=simple_event,
+            incidents=[],
+            assignments=[],
+            transitions=[],
+            reko_reports=[],
+            incident_map={},
+            attendance=[record],
+        )
+
+        text = _extract_text(build_event_report_pdf(data, generated_by="u"))
+        clock = lambda minutes: f"{minutes // 60:02d}:{minutes % 60:02d}"
+        assert f"Einsatzstunden {clock(case['minutes'])} · gerundet {clock(case['rounded'])}" in text
 
     def test_no_heading_without_a_single_check_in(self, simple_event: Event, simple_incident: Incident):
         data = EventReportData(
