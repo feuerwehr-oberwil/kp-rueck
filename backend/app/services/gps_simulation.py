@@ -17,8 +17,11 @@ at the target with speed 0. Positions are a pure function of elapsed time, so th
 10s poll cadence needs no incremental state.
 
 Pause (the Regie's ⏸, `services/training_regie.py`): ``pause()`` freezes the registry's
-clock, so every drive stands where it is with speed 0; ``resume()`` shifts each drive's
-``started_at`` by the pause, so it rolls on from the same spot.
+clock, so every drive stands where it is with speed 0 and its fix keeps the pause's time;
+``resume()`` shifts each drive's ``started_at`` by the pause, so it rolls on from the same spot.
+
+Ending: the end of an Übung stops its drives (``stop_incidents``, `services/training_end.py`);
+a real alarm or a real dispatch of a simulated vehicle stops them all.
 """
 
 import asyncio
@@ -26,6 +29,7 @@ import contextlib
 import logging
 import math
 import uuid
+from collections.abc import Set
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Literal
@@ -247,6 +251,16 @@ class GpsSimulation:
             await self._broadcast_status()
         return removed
 
+    async def stop_incidents(self, incident_ids: Set[uuid.UUID]) -> int:
+        """Stop every drive to or from one of these incidents (the end of their Übung)."""
+        async with self._lock:
+            keys = [key for key, d in self._drives.items() if d.incident_id in incident_ids]
+            for key in keys:
+                del self._drives[key]
+        if keys:
+            await self._broadcast_status()
+        return len(keys)
+
     def overlay(self, positions: list["VehiclePosition"]) -> list["VehiclePosition"]:
         """Mask real positions of simulated vehicles and append the simulated ones.
 
@@ -290,7 +304,9 @@ class GpsSimulation:
                     longitude=lng,
                     speed=0.0 if self.paused_at else speed,
                     course=_bearing_deg(drive.start_lat, drive.start_lng, drive.target_lat, drive.target_lng),
-                    last_update=datetime.now(UTC),
+                    # The drives' clock: a paused fix keeps its time and goes stale, so GPS
+                    # automation never takes a frozen practice position for a vehicle on scene.
+                    last_update=now,
                     address=None,
                 )
             )

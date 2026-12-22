@@ -1013,6 +1013,10 @@ async def update_incident(
         elif old_status == "complete":
             incident.completed_at = None
             await _undo_completion_release(db, incident, current_user, request)
+        # After the reopen above put its vehicles back.
+        from ..services import training_end  # circular: it reaches the Regie, which reads incidents
+
+        await training_end.stop_drives_on_real_dispatch(db, incident, old_status)
 
     # Capture after state
     after_state = {
@@ -1157,6 +1161,10 @@ async def update_incident_status(
             raise ValueError("Reopening a completed incident requires an acting user")
         incident.completed_at = None
         await _undo_completion_release(db, incident, current_user, request)
+    # After the reopen above put its vehicles back.
+    from ..services import training_end  # circular: it reaches the Regie, which reads incidents
+
+    await training_end.stop_drives_on_real_dispatch(db, incident, old_status)
 
     # Log to audit
     await log_action(

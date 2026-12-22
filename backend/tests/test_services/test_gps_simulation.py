@@ -147,3 +147,14 @@ async def test_pause_freezes_a_drive_and_resume_continues_from_there():
     assert sim.paused_at is None
     lat, lng = sim.current_position("Pio") or (0.0, 0.0)
     assert (lat, lng) == pytest.approx(frozen, abs=1e-5)  # the five paused minutes did not count
+
+
+@pytest.mark.asyncio
+async def test_a_paused_fix_keeps_the_time_of_the_pause():
+    """A frozen practice position goes stale, so GPS automation does not prompt on it."""
+    sim = GpsSimulation()
+    await sim.start(_drive())
+    paused_at = datetime.now(UTC) - timedelta(minutes=5)
+    await sim.pause(paused_at)
+
+    assert sim.overlay([])[0].last_update == paused_at

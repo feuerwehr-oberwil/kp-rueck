@@ -340,6 +340,14 @@ will keep holding.
   every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
   disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
   one assignment.
+- **An Übung that ends takes its simulation with it.** Archiving an Übung, or the Regie moving
+  to another one, stops its simulated drives and its trickled check-in, ends the ⏸ and switches
+  the Autopilot and the Automatik off. Before, the drives masked the real position of their
+  vehicles for up to 30 minutes – after a ⏸ until the backend restarted – and both switches
+  stayed «an».
+- **A paused Übung no longer prompts on a real Einsatz.** A paused simulated position keeps the
+  time of the ⏸, so GPS automation reads it as stale. A regular card sent «Unterwegs» with a
+  vehicle that has a simulated drive stops every drive, as a real alarm already did.
 - **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
   copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
   whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips
