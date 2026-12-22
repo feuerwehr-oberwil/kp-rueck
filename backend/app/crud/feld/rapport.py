@@ -5,7 +5,9 @@ The reconcile helpers are the heart of it — the board's assignments are the
 one against the other without ever losing a hand-typed row.
 """
 
+import contextlib
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 
@@ -67,6 +69,7 @@ CONCURRENT_EDITOR_WINDOW = timedelta(minutes=5)
 async def _board_material_units(
     db: AsyncSession,
     incident_id: uuid.UUID,
+    stored: Sequence[object] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[uuid.UUID, dict[str, Any]]]:
     """Every material unit the board has (or had) on this incident.
 
@@ -74,6 +77,10 @@ async def _board_material_units(
     belongs in the record, and the crew that used it is the only one who can say
     so. Ordered by depot, then name, so a crew with fourteen units reads them in
     the order it knows from the shelf.
+
+    An Auftrag's units are not the stop's to answer, so they are left out – except the ones a
+    ``stored`` checklist names already: the KP answered «Vor Ort» for them at this stop
+    (``material.apply_material_decisions``).
     """
     result = await db.execute(
         select(IncidentAssignment, Material)
@@ -84,9 +91,18 @@ async def _board_material_units(
         )
         .order_by(Material.location_sort_order, Material.location, Material.name, IncidentAssignment.assigned_at)
     )
+    of_auftrag = await db.execute(
+        select(IncidentGroupAssignment, Material)
+        .join(Material, Material.id == IncidentGroupAssignment.resource_id)
+        .where(
+            IncidentGroupAssignment.id.in_(_stored_assignment_ids(stored)),
+            IncidentGroupAssignment.resource_type == "material",
+        )
+        .order_by(Material.location_sort_order, Material.location, Material.name)
+    )
     ordered: list[dict[str, Any]] = []
     by_assignment: dict[uuid.UUID, dict[str, Any]] = {}
-    for assignment, material in result.all():
+    for assignment, material in [*result.tuples(), *of_auftrag.tuples()]:
         unit = {
             "assignment_id": assignment.id,
             "material_id": material.id,
@@ -97,6 +113,15 @@ async def _board_material_units(
         ordered.append(unit)
         by_assignment[assignment.id] = unit
     return ordered, by_assignment
+
+
+def _stored_assignment_ids(stored: Sequence[object] | None) -> set[uuid.UUID]:
+    """The assignment ids a stored material checklist names; an unreadable row names none."""
+    ids: set[uuid.UUID] = set()
+    for row in stored or []:
+        with contextlib.suppress(TypeError, ValueError):
+            ids.add(uuid.UUID(str(row.get("assignment_id") if isinstance(row, dict) else None)))
+    return ids
 
 
 async def _route_assigned_ids(
@@ -411,8 +436,9 @@ async def get_rapport(
     result = await db.execute(select(SchadenplatzReport).where(SchadenplatzReport.incident_id == incident.id))
     report = result.scalar_one_or_none()
 
-    board_units, board_by_assignment = await _board_material_units(db, incident.id)
-    materials = reconcile_materials(report.materials_json if report else None, board_units, board_by_assignment)
+    stored_materials = report.materials_json if report else None
+    board_units, board_by_assignment = await _board_material_units(db, incident.id, stored_materials)
+    materials = reconcile_materials(stored_materials, board_units, board_by_assignment)
 
     fleet = await _fleet_vehicles(db, incident)
     vehicles = reconcile_vehicles(
@@ -613,7 +639,7 @@ async def save_rapport(
             setattr(report, field, getattr(payload, field))
 
     if "materials" in provided and payload.materials is not None:
-        board_units, board_by_assignment = await _board_material_units(db, incident.id)
+        board_units, board_by_assignment = await _board_material_units(db, incident.id, report.materials_json)
         ticks = {row.assignment_id: row for row in payload.materials}
         # Reconcile FIRST, then apply the ticks: a unit the KP added while the
         # crew was typing has to appear even though the payload knows nothing

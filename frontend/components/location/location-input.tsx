@@ -51,6 +51,9 @@ interface LocationInputProps {
   longitude: number | null
   onAddressChange: (address: string | null) => void
   onCoordinatesChange: (lat: number | null, lon: number | null) => void
+  /** What stands in the field while somebody types, before it is taken as the address – for a host
+   *  that keeps a draft. Escape reports the address it goes back to. */
+  onTyping?: (text: string) => void
   disabled?: boolean
   autoFocus?: boolean
   /** Show error styling for validation feedback */
@@ -103,6 +106,7 @@ export function LocationInput({
   longitude,
   onAddressChange,
   onCoordinatesChange,
+  onTyping,
   disabled = false,
   autoFocus = false,
   error = false,
@@ -351,6 +355,7 @@ export function LocationInput({
       setAddressSearchOpen(false)
       setEditing(false)
       setAddressSearchQuery(address ?? "")
+      onTyping?.(address ?? "")
       return
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -601,6 +606,7 @@ export function LocationInput({
                     setEditing(true)
                     setAddressSearchQuery(e.target.value)
                     setAddressSearchOpen(true)
+                    onTyping?.(e.target.value)
                   }}
                   onMouseDown={(e) => {
                     focusingClickRef.current = document.activeElement !== e.currentTarget

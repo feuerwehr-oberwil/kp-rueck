@@ -25,6 +25,7 @@ import { toast } from "sonner"
 
 import { detailTargetForJournalEntry, type DetailTarget } from "@/lib/detail-target"
 import { apiClient, type ApiJournalCategory, type ApiJournalEntry } from "@/lib/api-client"
+import { ApiError } from "@/lib/api/types"
 import type { Operation } from "@/lib/contexts/operations-context"
 import {
   JOURNAL_CATEGORIES,
@@ -764,8 +765,9 @@ function JournalComposer({
       onWritten(entry)
     } catch (e) {
       console.error("journal write failed", e)
-      // The line stays in the field; sending again reuses its id, so it lands once.
-      setError(t("saveFailed"))
+      // The line stays in the field; sending again reuses its id, so it lands once. A Pendenz
+      // on an archived Ereignis fails every time: say why.
+      setError(ApiError.archivedReason(e) ?? t("saveFailed"))
     } finally {
       setSending(false)
     }

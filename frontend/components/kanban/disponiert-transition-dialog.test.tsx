@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { screen } from "@testing-library/react"
+import { act, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 import type { Operation } from "@/lib/contexts/operations-context"
@@ -20,9 +20,11 @@ const groups = [{ id: "g", name: "Testauftrag", stopIds: ["first", "second"], la
 vi.mock("@/lib/contexts/groups-context", () => ({
   useGroups: () => ({ groups, recordAnnouncement }),
 }))
-vi.mock("@/lib/contexts/operations-context", () => ({ useOperations: () => ({ operations: stops }) }))
+vi.mock("@/lib/contexts/operations-context", () => ({ useOperations: () => ({ operations: stops, changeStatusToTop }) }))
+const changeStatusToTop = vi.hoisted(() => vi.fn(async (_id: string, _status: string) => true))
 const toastError = vi.hoisted(() => vi.fn())
-vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn(), info: vi.fn() } }))
+const toastSuccess = vi.hoisted(() => vi.fn())
+vi.mock("sonner", () => ({ toast: { error: toastError, success: toastSuccess, info: vi.fn() } }))
 const copyToClipboard = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/utils", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/utils")>(), copyToClipboard }))
 vi.mock("@/lib/message-template", async (importOriginal) => {
@@ -80,6 +82,21 @@ describe("DisponierTransitionDialog — Funkdurchsage recorded only when spoken"
     // The batch offer and the Aufgebot are still to come; the button is done.
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(screen.getByRole("button", { name: "Durchgegeben" })).toBeDisabled()
+  })
+})
+
+describe("DisponierTransitionDialog — the rest of the Auftrag", () => {
+  it.each([true, false])("says «disponiert» only for what the server saved (saved=%s)", async (saved) => {
+    toastSuccess.mockClear()
+    const write = Promise.withResolvers<boolean>()
+    changeStatusToTop.mockReturnValueOnce(write.promise)
+    renderWithIntl(<DisponierTransitionDialog open onOpenChange={vi.fn()} operation={stops[0]} materials={[]} />)
+    await userEvent.setup().click(screen.getByRole("button", { name: "Auch den anderen Stopp disponieren" }))
+    expect(changeStatusToTop).toHaveBeenLastCalledWith("second", "enroute")
+    expect(toastSuccess).not.toHaveBeenCalled()
+
+    await act(async () => write.resolve(saved))
+    expect(toastSuccess.mock.calls).toEqual(saved ? [["1 weiterer Stopp disponiert"]] : [])
   })
 })
 

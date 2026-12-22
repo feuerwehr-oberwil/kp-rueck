@@ -146,7 +146,12 @@ async def get_viewer_data(
         vehicles=[schemas.Vehicle.model_validate(v) for v in vehicles],
         vehicle_positions=vehicle_positions,
         assignments={
-            incident_id: [schemas.ViewerAssignment.model_validate(a) for a in assignment_list]
+            incident_id: [
+                schemas.ViewerAssignment.model_validate(a).model_copy(
+                    update={"went_home": a.not_present is not None and a.not_present.checked_out_at is not None}
+                )
+                for a in assignment_list
+            ]
             for incident_id, assignment_list in assignments.items()
         },
         special_functions=[schemas.ViewerSpecialFunction.model_validate(sf) for sf in special_functions],

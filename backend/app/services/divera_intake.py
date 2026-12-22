@@ -308,16 +308,15 @@ def _fit(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def _card_pin(emergency: models.DiveraEmergency) -> tuple[str | None, str | None]:
-    """The card's coordinates: both axes or none.
+def pin(lat: float | None, lng: float | None) -> tuple[str, str] | None:
+    """An alarm's coordinates as a card takes them: both axes or none.
 
     Divera sends `0, 0` for an alarm without a location, so that pair is no pin; one zero axis
     is a real coordinate. Half a pair (a native Divera payload may carry one axis) gives a card
     without a pin – the card refuses half a pair, and the alarm must not stick in the pool.
     """
-    lat, lng = emergency.latitude, emergency.longitude
     if lat is None or lng is None or (lat == 0 and lng == 0):
-        return None, None
+        return None
     return str(lat), str(lng)
 
 
@@ -365,7 +364,7 @@ def incident_create_from_emergency(
         drop_prefixes=description_filter_prefixes,
         label_prefixes=description_label_prefixes,
     )
-    lat, lng = _card_pin(emergency)
+    lat, lng = pin(emergency.latitude, emergency.longitude) or (None, None)
     return schemas.IncidentCreate(
         event_id=event_id,
         title=_fit(emergency.title, TITLE_MAX),

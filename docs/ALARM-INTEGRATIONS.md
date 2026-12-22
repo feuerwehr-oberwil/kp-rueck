@@ -121,7 +121,9 @@ produzieren darf.
   nichts wurde doppelt angelegt.
 - `auto_attached_incident_id` ist gesetzt, wenn der Alarm automatisch als
   Einsatz an das aktive Ereignis angehängt wurde (Auto-Anhängen im Ereignis
-  aktiviert; Übungs-Ereignisse erhalten nie automatische Alarme).
+  aktiviert; Übungs-Ereignisse erhalten nie automatische Alarme). Ein Alarm,
+  dessen `started_at` (Divera: `ts_create`) mehr als 24 Stunden zurückliegt,
+  wird nie automatisch angehängt; er bleibt im Pool für das Anhängen von Hand.
 
 ## Stabilität der Schnittstelle
 
@@ -175,7 +177,7 @@ bekannt, KP Rück immer 200.
 Der umgekehrte Weg, ein Einsatz nach dem anderen: «An KP Front übergeben» in der Fusszeile des
 Einsatz-Details schickt diesen Einsatz an KP Fronts `POST /api/alarms`, und KP Front legt daraus
 einen eigenen Einsatz an. Der Einsatz bleibt hier auf dem Board. Danach wird nichts
-synchronisiert.
+synchronisiert – ausser einer Korrektur der Adresse (unten).
 
 - **Einschalten:** `KP_FRONT_ALARM_URL` (KP Fronts Endpunkt vollständig,
   `https://front.example.org/api/alarms`) und `KP_FRONT_ALARM_SECRET` (KP Fronts
@@ -198,14 +200,33 @@ synchronisiert.
 - **Einmal:** KP Front legt pro `(source, source_id)` einen Einsatz an. Ein zweiter Klick, eine
   Wiederholung nach einem Timeout oder dieselbe Übergabe von der Standby-Box ergibt keinen
   zweiten. Hier wartet die App auf KP Fronts Antwort, dann schreibt sie die Verlauf-Zeile
-  «An KP Front übergeben» und markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort
-  bleibt hier alles, wie es war: nochmals senden. Hatte KP Front den Einsatz schon (die Antwort
-  auf ein früheres Senden ging verloren), behält KP Front jene Fassung – die App sagt es, und
-  Änderungen seither werden in KP Front nachgetragen.
+  «An KP Front übergeben» – bei `created: false` «An KP Front gesendet, nicht bestätigt» – und
+  markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort bleibt hier alles, wie es war:
+  nochmals senden.
+- **Bestätigt ist nur `created: true`:** dann hat KP Front seinen Einsatz aus dieser Fassung
+  angelegt (`incidents.kp_front_handoff_sent`). `created: false` heisst nur, dass KP Front einen
+  Einsatz dazu hat: es behält seine Fassung, bietet eine neue Adresse der Mannschaft an, solange
+  der Einsatz dort offen ist (kp-front #995), tut auf einem geschlossenen nichts – und antwortet
+  jedes Mal gleich. Diese Nutzlast steht in `incidents.kp_front_handoff_unconfirmed`, und die Karte
+  bleibt amber: per Funk abgleichen.
+- **Chip der Karte** (`kp_front_status` im Board): grau «an KP Front 21:04» (`same`; `unknown` für
+  bestätigte Übergaben von vor der Speicherung), amber «· seither geändert» (`changed`),
+  «· gesendet, nicht bestätigt» (`unconfirmed`: KP Front hatte den Einsatz schon, etwa den Divera-Alarm in beiden
+  Apps) und «· Korrektur gesendet, nicht bestätigt» (`correction_unconfirmed`).
+- **Korrektur der Adresse:** hat sich die Adresse seit dem letzten Senden geändert, öffnet derselbe
+  Knopf «Korrektur an KP Front senden?» mit alter und neuer Adresse und Koordinate. Das Senden
+  wiederholt Referenz, Alarmzeit und Alarm-Paar der letzten Fassung mit dem jetzigen Stand: KP Front
+  sucht zuerst die erste Übergabe unter dieser Referenz, dann den Alarm. Auf einem Einsatz, den KP
+  Front noch hat, zählen nur Adresse und Koordinate. Die Antwort sagt `corrected: true`, der Verlauf
+  «Korrektur an KP Front gesendet, nicht bestätigt: alt → neu»; Fassung und Zeit der Übergabe
+  bleiben. Hat KP Front seinen Einsatz gelöscht, legt es einen neuen an (`created: true`): eine neue
+  Übergabe. Keine Korrektur auf eine leere Adresse und keine von einer Karte, die die Übergabe nur
+  aus einer Zusammenführung hat.
 - **Kein zweiter Einsatz für denselben Alarm:** ein Divera-Alarm erreicht beide Apps. Hat KP
   Front den Alarm (`upstream_source` + `upstream_id`) schon in einem Einsatz, antwortet es
   `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.
-- **Aus:** im Demo, in einer Übung, auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
+- **Aus:** im Demo, in einer Übung (dort zeigt jede Übung den Knopf, auch ohne KP Front: die
+  Liste und wie man die Übergabe per Funk übt; Senden bleibt aus), auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
   Ereignis gerade nicht führt (Standby, [`STANDBY.md`](STANDBY.md)) – dort übergibt das andere.
   `GET /api/integrations` meldet den Zustand unter `kp_front` (`off`, `demo`, `blocked`, `ready`).
 

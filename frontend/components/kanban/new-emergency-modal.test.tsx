@@ -283,6 +283,47 @@ describe('NewEmergencyModal — Abmeldung während des Erstellens (hunt follow-u
     expect(sessionStorage.getItem('kp-new-incident-draft:user-1:event-1')).toBeNull()
   })
 
+  it('a reload before «Erstellen» keeps what was typed', async () => {
+    const user = userEvent.setup()
+    const dialog = <NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={vi.fn()} eventId="event-1" />
+    const first = renderWithIntl(dialog)
+    await user.type(screen.getByLabelText('Meldung'), 'Wasser im Ke')
+    first.unmount()
+
+    renderWithIntl(dialog)
+    expect(screen.getByLabelText('Meldung')).toHaveValue('Wasser im Ke')
+
+    // Emptied by hand: nothing is left to come back.
+    await user.clear(screen.getByLabelText('Meldung'))
+    expect(sessionStorage.getItem('kp-new-incident-draft:user-1:event-1')).toBeNull()
+  })
+
+  it('a reload keeps a choice made before anything is typed', async () => {
+    const user = userEvent.setup()
+    const dialog = <NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={vi.fn()} eventId="event-1" />
+    const first = renderWithIntl(dialog)
+    await user.click(screen.getByRole('button', { name: 'Telefonisch' }))
+    first.unmount()
+
+    renderWithIntl(dialog)
+    expect(screen.getByRole('button', { name: 'Telefonisch' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('an address emptied after a failed create does not come back with the Ereignis', async () => {
+    const user = userEvent.setup()
+    const dialog = (eventId: string) => (
+      <NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={vi.fn().mockResolvedValue(false)} eventId={eventId} />
+    )
+    const { rerender } = renderWithIntl(dialog('event-1'))
+    await user.type(screen.getByLabelText('Ort'), 'Hauptstrasse 12')
+    await user.click(screen.getByRole('button', { name: 'Einsatz erstellen' }))
+    await user.clear(screen.getByLabelText('Ort'))
+
+    rerender(dialog('event-2'))
+    rerender(dialog('event-1'))
+    expect(screen.getByLabelText('Ort')).toHaveValue('')
+  })
+
   it('a reopen keeps the form as it was left – an Einsatzort emptied after a failed create stays empty', async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()

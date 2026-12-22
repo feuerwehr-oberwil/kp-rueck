@@ -107,6 +107,13 @@ class Personnel(PersonnelBase):
     updated_at: datetime
 
 
+class AttendanceStint(BaseModel):
+    """One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`)."""
+
+    checked_in_at: datetime
+    checked_out_at: datetime
+
+
 # Check-in schemas
 class PersonnelCheckInResponse(BaseModel):
     """Response with check-in status."""
@@ -124,6 +131,8 @@ class PersonnelCheckInResponse(BaseModel):
     checked_out_at: datetime | None = None
     planned_from: datetime | None = None
     planned_until: datetime | None = None
+    # Stints before the current one, oldest first: somebody who went home and came back.
+    earlier_stints: list[AttendanceStint] = []
     is_assigned: bool = False  # Whether assigned to any incident in this event
     # False when the request found its state already there and wrote nothing (a check-out of
     # somebody another operator already sent home): the board offers no undo for it.
@@ -193,6 +202,8 @@ class PersonnelListItem(BaseModel):
     # The Appell's time chips and the phone's «bis …» line.
     planned_from: datetime | None = None
     planned_until: datetime | None = None
+    # The Appell's earlier «von – bis» times of somebody who went home and came back.
+    earlier_stints: list[AttendanceStint] = []
     is_assigned: bool = False  # Whether assigned to any incident in this event
 
 

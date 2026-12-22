@@ -1602,7 +1602,7 @@
           "divera"
         ],
         "summary": "Receive Divera Webhook",
-        "description": "Receive Divera 24/7 webhook and store emergency.\n\nThis endpoint receives webhooks from Divera and:\n1. Validates webhook secret (query param or X-Webhook-Secret header)\n2. Stores the emergency in divera_emergencies table\n3. Auto-attaches it (as a new incident) to the newest active event that has\n   auto-attach enabled — otherwise it stays in the pool for manual attachment\n4. Broadcasts WebSocket notification to frontend\n5. Returns 200 OK to Divera",
+        "description": "Receive Divera 24/7 webhook and store emergency.\n\nThis endpoint receives webhooks from Divera and:\n1. Validates webhook secret (query param or X-Webhook-Secret header)\n2. Stores the emergency in divera_emergencies table\n3. Auto-attaches it (as a new incident) to the newest active event that has\n   auto-attach enabled — otherwise it stays in the pool for manual attachment\n4. Broadcasts WebSocket notification to frontend\n5. Returns 200 OK to Divera\n\nA repeat of a known alarm is ignored, except for coordinates its first version did not have\n(``fill_late_pin``).",
         "operationId": "receive_divera_webhook_api_divera_webhook_post",
         "requestBody": {
           "content": {
@@ -3325,7 +3325,7 @@
           "journal"
         ],
         "summary": "Append Journal Line",
-        "description": "A manual line — something that happened and belongs to no card, or one that the\noperator wants on record next to a card (`incident_id`). Idempotent on `client_id`.",
+        "description": "A manual line — something that happened and belongs to no card, or one that the\noperator wants on record next to a card (`incident_id`). Idempotent on `client_id`.\nA Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409\n`event_archived_no_new`; a plain line stays allowed.",
         "operationId": "append_journal_line_api_events__event_id__journal_post",
         "parameters": [
           {
@@ -6177,7 +6177,7 @@
           "incidents"
         ],
         "summary": "Hand Over To Kp Front",
-        "description": "«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).\n\nAnswers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on\na marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a\nrole that refuses it, 409 `kp_front_not_leading` where the other system leads the\nEreignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview\n(`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP\nFront said no; `kp_front_unreachable` when its answer did not come or could not be read –\nKP Front may have the Einsatz then, and a retry settles it without a second one.",
+        "description": "«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).\n\nAnswers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on\na marked card: no send, the same card – unless its address moved since the last send, then it\ngoes as a correction (`corrected`, mock pick 23 A). `created: false` confirms nothing of what\nwas sent: the card says «gesendet, nicht bestätigt» (`kp_front_status`). 403 `kp_front_off` in the demo, an Übung or on a\nrole that refuses it, 409 `kp_front_not_leading` where the other system leads the\nEreignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview\n(`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP\nFront said no; `kp_front_unreachable` when its answer did not come or could not be read –\nKP Front may have the Einsatz then, and a retry settles it without a second one.",
         "operationId": "hand_over_to_kp_front_api_incidents__incident_id__kp_front_post",
         "parameters": [
           {
@@ -9460,6 +9460,25 @@
               "title": "Event Id"
             },
             "description": "Event whose attendance row is removed"
+          },
+          {
+            "name": "departure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again).",
+              "title": "Departure"
+            },
+            "description": "The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again)."
           },
           {
             "name": "access_token",
@@ -17088,7 +17107,7 @@
           "training"
         ],
         "summary": "Simulate Pickup",
-        "description": "Inject \"Abholung nötig\" / \"Abholung erledigt\" on its own (decision 24).\n\nUntil now a pickup could only be simulated bundled with \"Einsatz beendet\",\nwhich is the one moment a real crew often does *not* know yet: the vehicle\ndrives on half an hour later, and only then do three people need a lift. The\nother half — \"der Bus war da\" — had no way in at all, so an exercise could\nraise the warning but never clear it.\n\nGoes through ``crud.feld.record_pickup``, so the Restliste, the map and the\nwarning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»\nis the lift that came (``self_drive=False``), never «Wir fahren selbst».",
+        "description": "Inject \"Abholung nötig\" / \"Abholung disponiert\" on its own (decision 24).\n\nUntil now a pickup could only be simulated bundled with \"Einsatz beendet\",\nwhich is the one moment a real crew often does *not* know yet: the vehicle\ndrives on half an hour later, and only then do three people need a lift. The\nother half — \"der Bus war da\" — had no way in at all, so an exercise could\nraise the warning but never clear it.\n\nGoes through ``crud.feld.record_pickup``, so the Restliste, the map and the\nwarning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»\nis the lift that came (``self_drive=False``), never «Wir fahren selbst».",
         "operationId": "simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post",
         "parameters": [
           {
@@ -17175,7 +17194,7 @@
           "training"
         ],
         "summary": "Simulate Vehicle Breakdown",
-        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle breaks down – in the Übung only.\n\nRaises a critical exercise notification, writes the fact on the incident and stops the\nvehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The\nassignment is deliberately left in place: cleaning up is the exercise.\n\nThe vehicle row is shared with real events, so its readiness (`out_of_service_since`)\nis never touched: a drill that marked the real TLF defect kept it out of every real\nalarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,\nkeyed by the assignment, is what marks the vehicle as down in this Übung.",
+        "description": "Inject \"Fahrzeug fällt aus\": a random assigned vehicle breaks down – in the Übung only.\n\nRaises a critical exercise notification, writes the fact on the incident and parks the\nvehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The\nassignment is deliberately left in place: cleaning up is the exercise.\n\nThe vehicle row is shared with real events, so its readiness (`out_of_service_since`)\nis never touched: a drill that marked the real TLF defect kept it out of every real\nalarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,\nkeyed by the assignment, is what marks the vehicle as down in this Übung.",
         "operationId": "simulate_vehicle_breakdown_api_training_events__event_id__simulate_vehicle_breakdown__incident_id__post",
         "parameters": [
           {
@@ -19025,6 +19044,21 @@
             ],
             "title": "Purpose",
             "default": "crew"
+          },
+          "not_present": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotPresent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "down_in_exercise": {
+            "type": "boolean",
+            "title": "Down In Exercise",
+            "default": false
           }
         },
         "type": "object",
@@ -19124,6 +19158,27 @@
         "type": "object",
         "title": "AttendancePlanUpdate",
         "description": "«kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).\n\nA PATCH: only the fields sent change, and an explicit null clears one. The client\nresolves the typed «22:00» to an instant (it knows the station's clock and which day is\nmeant, `lib/planned-times.ts`), so the server stores what it is given – tz-aware only."
+      },
+      "AttendanceStint": {
+        "properties": {
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked In At"
+          },
+          "checked_out_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_in_at",
+          "checked_out_at"
+        ],
+        "title": "AttendanceStint",
+        "description": "One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`)."
       },
       "AuditCleanupHealth": {
         "properties": {
@@ -26359,6 +26414,24 @@
             ],
             "title": "Kp Front Handoff At"
           },
+          "kp_front_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "same",
+                  "changed",
+                  "unconfirmed",
+                  "correction_unconfirmed",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Status"
+          },
           "field_requests": {
             "items": {
               "$ref": "#/components/schemas/FieldRequestResponse"
@@ -27398,6 +27471,24 @@
             ],
             "title": "Kp Front Handoff At"
           },
+          "kp_front_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "same",
+                  "changed",
+                  "unconfirmed",
+                  "correction_unconfirmed",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Status"
+          },
           "field_requests": {
             "items": {
               "$ref": "#/components/schemas/FieldRequestResponse"
@@ -28380,6 +28471,11 @@
               }
             ],
             "title": "Created"
+          },
+          "corrected": {
+            "type": "boolean",
+            "title": "Corrected",
+            "default": false
           }
         },
         "type": "object",
@@ -28414,6 +28510,8 @@
                 "enum": [
                   "same",
                   "changed",
+                  "unconfirmed",
+                  "correction_unconfirmed",
                   "unknown"
                 ]
               },
@@ -28422,6 +28520,33 @@
               }
             ],
             "title": "Sent"
+          },
+          "handed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed At"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontAlarm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correction": {
+            "type": "boolean",
+            "title": "Correction",
+            "default": false
           }
         },
         "type": "object",
@@ -29282,6 +29407,32 @@
         ],
         "title": "MicrosoftLoginStartResponse",
         "description": "The server-generated authorization URL; browser proof stays in an HttpOnly cookie."
+      },
+      "NotPresent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "checked_out_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NotPresent",
+        "description": "A person assigned here who is not checked in at the Ereignis: went home (``checked_out_at``)\nor never checked in (``None``). The card names them and offers «Freigeben» (mock pick 15B)."
       },
       "NotificationDismiss": {
         "properties": {
@@ -30190,6 +30341,14 @@
             ],
             "title": "Planned Until"
           },
+          "earlier_stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceStint"
+            },
+            "type": "array",
+            "title": "Earlier Stints",
+            "default": []
+          },
           "is_assigned": {
             "type": "boolean",
             "title": "Is Assigned",
@@ -30401,6 +30560,14 @@
               }
             ],
             "title": "Planned Until"
+          },
+          "earlier_stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceStint"
+            },
+            "type": "array",
+            "title": "Earlier Stints",
+            "default": []
           },
           "is_assigned": {
             "type": "boolean",
@@ -32269,6 +32436,34 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "kp_move": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "dispatch",
+                  "close",
+                  "replace"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Move"
+          },
+          "kp_waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Waiting Since"
           }
         },
         "type": "object",
@@ -32423,6 +32618,10 @@
             ],
             "title": "Due At"
           },
+          "withheld": {
+            "type": "boolean",
+            "title": "Withheld"
+          },
           "rolling": {
             "type": "boolean",
             "title": "Rolling"
@@ -32455,12 +32654,13 @@
           "incident_id",
           "key",
           "due_at",
+          "withheld",
           "rolling",
           "progress",
           "eta_seconds"
         ],
         "title": "RegieStep",
-        "description": "A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled."
+        "description": "A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled."
       },
       "RegieStepRequest": {
         "properties": {
@@ -36311,6 +36511,11 @@
           "is_leader": {
             "type": "boolean",
             "title": "Is Leader",
+            "default": false
+          },
+          "went_home": {
+            "type": "boolean",
+            "title": "Went Home",
             "default": false
           }
         },

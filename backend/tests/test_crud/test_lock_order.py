@@ -5,7 +5,9 @@ then its Auftrag while a reorder locked them the other way round (audit 2026-10,
 an archive did not lock the resource an assignment was being written for (F02),
 writers of several resources locked them in their own order, and a personnel delete
 wrote the incidents pointing at the person only after locking the person, and a /feld
-takeover inserted its Meldung (key-sharing the reporter) before locking their Auftrag.
+takeover inserted its Meldung (key-sharing the reporter) before locking their Auftrag, and a
+merge held its target FOR UPDATE while an alarm attach flagged that target under the numbering
+lock.
 Independent, committed sessions (pattern from ``test_group_stop_undo_guard.py``) –
 only a genuine second transaction shows who waits for whom.
 """
@@ -25,6 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app import schemas
 from app.api import divera as divera_api
+from app.api import incidents as incidents_api
+from app.api import journal as journal_api
 from app.api import reko as reko_api
 from app.crud import assignments as assignments_crud
 from app.crud import auftrag_templates as auftrag_templates_crud
@@ -38,7 +42,13 @@ from app.crud import personnel as personnel_crud
 from app.crud import personnel_checkin as checkin_crud
 from app.crud import reko_assignment as reko_assignment_crud
 from app.crud.feld.melden import create_field_report
-from app.crud.locking import lock_groups, lock_incident_with_group, lock_resource
+from app.crud.locking import (
+    lock_groups,
+    lock_incident,
+    lock_incident_numbering,
+    lock_incident_with_group,
+    lock_resource,
+)
 from app.models import (
     AuditLog,
     AuftragTemplate,
@@ -634,6 +644,121 @@ async def test_a_bulk_attach_and_a_single_attach_of_one_of_its_alarms_do_not_dea
             await db.commit()
 
 
+async def _numbering_lock_held(sessions: async_sessionmaker[AsyncSession], pid: int) -> None:
+    """Until backend ``pid`` holds an advisory lock – the Ereignis' numbering lock."""
+    async with sessions() as probe:
+        for _ in range(100):
+            held = await probe.scalar(
+                text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted AND pid = :pid"),
+                {"pid": pid},
+            )
+            await probe.rollback()
+            if held:
+                return
+            await asyncio.sleep(0.05)
+    raise AssertionError("the attach never took the numbering lock")
+
+
+async def _flagging_alarm(board: Board) -> UUID:
+    """An alarm at the address of ``board.loose_id``: its attach flags that card (committed)."""
+    alarm_id = uuid4()
+    address = "Hauptstrasse 1, 4104 Oberwil"
+    async with board.sessions() as db:
+        loose = await db.get(Incident, board.loose_id)
+        assert loose is not None
+        loose.location_address = address
+        db.add(
+            DiveraEmergency(
+                id=alarm_id,
+                divera_id=910_031,
+                title="Keller überflutet",
+                address=address,
+                received_at=datetime.now(UTC),
+                is_archived=False,
+            )
+        )
+        await db.commit()
+    return alarm_id
+
+
+async def _attach(board: Board, db: AsyncSession, alarm_id: UUID) -> schemas.IncidentResponse:
+    """The board's single attach of ``alarm_id``, in ``db``, without a merge."""
+    operator = await db.get(User, board.user_id)
+    assert operator is not None
+    return await divera_api.attach_emergency_to_event(
+        alarm_id, schemas.AttachEmergencyRequest(event_id=board.event_id), _request(), MagicMock(), db, operator
+    )
+
+
+async def test_an_alarm_attach_and_a_field_merge_into_its_duplicate_do_not_deadlock(board: Board):
+    # An attach takes the Ereignis' numbering lock, then flags the card at the same place (the
+    # flag's foreign key key-shares it). A /feld «Zusammenführen» into that card held it FOR
+    # UPDATE and then waited for the numbering lock with its Meldung: each waited for the other.
+    alarm_id = await _flagging_alarm(board)
+    try:
+        async with board.sessions() as merging, board.sessions() as attaching:
+            # The /feld merge has its target and is about to write its Meldung.
+            target = await lock_incident(merging, board.loose_id)
+            assert target is not None
+            pid = await attaching.scalar(text("SELECT pg_backend_pid()"))
+            attach = asyncio.create_task(_attach(board, attaching, alarm_id))
+            await _numbering_lock_held(board.sessions, pid)
+
+            reporter = await merging.get(Personnel, board.person_id)
+            assert reporter is not None
+            payload = schemas.FeldIncidentCreate(title="Wasser", type="elementarereignis", priority="medium")
+            report = asyncio.create_task(
+                create_field_report(merging, board.event_id, reporter, payload, _request(), merge_target=target)
+            )
+            await wait_until_blocked(board.sessions)
+
+            card = await asyncio.wait_for(attach, timeout=10)
+            await attaching.commit()
+            merged, _mode = await asyncio.wait_for(report, timeout=10)
+            await merging.commit()
+
+        assert card.possible_duplicate_of_id == board.loose_id
+        assert merged.merged_into_id == board.loose_id
+    finally:
+        async with board.sessions() as db:
+            await db.execute(delete(DiveraEmergency).where(DiveraEmergency.id == alarm_id))
+            await db.commit()
+
+
+async def test_merging_a_card_away_waits_for_a_flag_on_it_and_moves_the_flag(board: Board):
+    # The card a merge folds away stays FOR UPDATE: its merge moves every flag that points at it
+    # to the target, so an attach that flagged it and has not committed must go first (Sol review).
+    alarm_id = await _flagging_alarm(board)
+    try:
+        async with board.sessions() as attaching, board.sessions() as merging:
+            card = await _attach(board, attaching, alarm_id)
+            assert card.possible_duplicate_of_id == board.loose_id
+            user = await merging.get(User, board.user_id)
+            assert user is not None
+            merge = asyncio.create_task(
+                incidents_api.merge_incident_into(
+                    board.loose_id,
+                    schemas.MergeIntoRequest(target_id=board.stop_id),
+                    _request(),
+                    BackgroundTasks(),
+                    merging,
+                    user,
+                )
+            )
+            await wait_until_blocked(board.sessions)
+            await attaching.commit()
+            await asyncio.wait_for(merge, timeout=10)
+            await merging.commit()
+
+        async with board.sessions() as db:
+            flag = await db.scalar(select(Incident.possible_duplicate_of_id).where(Incident.id == card.id))
+        assert flag == board.stop_id
+    finally:
+        async with board.sessions() as db:
+            await db.execute(delete(DiveraEmergency).where(DiveraEmergency.id == alarm_id))
+            await db.commit()
+
+
 async def test_a_reopen_waits_for_an_archive_under_way_and_is_refused(board: Board):
     # Reopening a card after the archive dialog's check slipped past it: the Ereignis closed
     # with an open Einsatz (Sol review). A reopen is open work again, like a new card.
@@ -655,6 +780,92 @@ async def test_a_reopen_waits_for_an_archive_under_way_and_is_refused(board: Boa
         await reopening.rollback()
 
     assert refused.value.code == ErrorCode.EVENT_ARCHIVED_NO_NEW
+
+
+async def test_a_check_in_waits_for_an_archive_under_way_and_is_refused(board: Board):
+    # q30: a check-in committing in the same moment as the archive slipped past its check-out of
+    # everyone present – the Ereignis closed with somebody «anwesend» forever.
+    async with board.sessions() as archiving, board.sessions() as arriving:
+        assert await events_crud.archive_event(archiving, board.event_id) is not None
+        check_in = asyncio.create_task(checkin_crud.check_in_personnel(arriving, board.event_id, board.person_id))
+        await wait_until_blocked(board.sessions)
+        await archiving.commit()
+
+        with pytest.raises(DomainError) as refused:
+            await asyncio.wait_for(check_in, timeout=10)
+        await arriving.rollback()
+
+    assert refused.value.code == ErrorCode.EVENT_ARCHIVED_NO_NEW
+
+
+def _crews_abholung(db: AsyncSession, board: Board) -> asyncio.Task[bool]:
+    """A crew's «Abholung nötig» on the loose card: card lock, numbering lock, then the reporter."""
+
+    async def ask() -> bool:
+        loose = await db.get(Incident, board.loose_id)
+        assert loose is not None
+        actor = feld_crud.FieldActor(personnel_id=board.person_id, personnel_name="Muster Max")
+        return await feld_crud.record_pickup(db, loose, actor=actor, needed=True)
+
+    return asyncio.create_task(ask())
+
+
+async def test_a_check_in_and_a_crews_abholung_do_not_deadlock(board: Board):
+    # Sol review: the Abholung holds the numbering lock and key-shares its reporter. A check-in
+    # that held the reporter FOR UPDATE while it waited for that lock deadlocked with it.
+    async with board.sessions() as holder, board.sessions() as asking, board.sessions() as arriving:
+        await lock_incident_numbering(holder, board.event_id)
+        pickup = _crews_abholung(asking, board)
+        await wait_until_blocked(board.sessions)
+        check_in = asyncio.create_task(checkin_crud.check_in_personnel(arriving, board.event_id, board.person_id))
+        await wait_until_blocked(board.sessions, count=2)
+        await holder.commit()
+
+        assert await asyncio.wait_for(pickup, timeout=10)
+        await asking.commit()
+        assert await asyncio.wait_for(check_in, timeout=10) is not None
+        await arriving.commit()
+
+
+async def test_a_check_in_and_a_solo_takeover_do_not_deadlock(board: Board):
+    # Sol review round 2: «Wir übernehmen» alone holds the numbering lock and then locks its
+    # reporter; a check-in that held the person while it waited for that lock deadlocked with it.
+    async with board.sessions() as holder, board.sessions() as reporting, board.sessions() as arriving:
+        await lock_incident_numbering(holder, board.event_id)
+        takeover = asyncio.create_task(_report_and_take_over(board, reporting))
+        await wait_until_blocked(board.sessions)
+        check_in = asyncio.create_task(checkin_crud.check_in_personnel(arriving, board.event_id, board.person_id))
+        await wait_until_blocked(board.sessions, count=2)
+        await holder.commit()
+
+        await asyncio.wait_for(takeover, timeout=10)
+        await reporting.commit()
+        assert await asyncio.wait_for(check_in, timeout=10) is not None
+        await arriving.commit()
+
+
+async def test_a_card_pendenz_and_a_crews_abholung_do_not_deadlock(board: Board):
+    # Sol review: a Pendenz on a card took the numbering lock and then key-shared the card, which
+    # the Abholung held while it waited for that lock. The Pendenz locks the card first now.
+    payload = schemas.JournalEntryCreate(
+        client_id="pendenz-1", text="Schlüssel zurück", incident_id=board.loose_id, due_at=datetime.now(UTC)
+    )
+    async with board.sessions() as holder, board.sessions() as writing, board.sessions() as asking:
+        await lock_incident_numbering(holder, board.event_id)
+        user = await writing.get(User, board.user_id)
+        assert user is not None
+        pendenz = asyncio.create_task(
+            journal_api.append_journal_line(board.event_id, payload, BackgroundTasks(), writing, user)
+        )
+        await wait_until_blocked(board.sessions)
+        pickup = _crews_abholung(asking, board)
+        await wait_until_blocked(board.sessions, count=2)
+        await holder.commit()
+
+        assert (await asyncio.wait_for(pendenz, timeout=10)).due_at is not None
+        await writing.commit()
+        assert await asyncio.wait_for(pickup, timeout=10)
+        await asking.commit()
 
 
 async def test_a_poll_that_read_before_an_archive_does_not_store_its_answers_again(board: Board):

@@ -7,9 +7,18 @@ import type { ApiAutogenState, ApiRegieState } from "@/lib/api/types"
 import { usePolling } from "@/lib/hooks/use-polling"
 import { wsClient } from "@/lib/websocket-client"
 
-/** Broadcasts after which the Regie state may have changed: its own, the board's, the
- *  Automatik switching itself off, and a drive starting or ending. */
-const REFETCH_ON = ["training_regie", "incident_update", "training_autogen", "gps_sim_status"] as const
+/** Broadcasts after which the Regie state may have changed: its own, the board's (a
+ *  replacement vehicle or an edited Reko changes the KP's move too), the Automatik switching
+ *  itself off, and a drive starting or ending. */
+const REFETCH_ON = [
+  "training_regie",
+  "incident_update",
+  "assignment_update",
+  "assignments_transferred",
+  "reko_update",
+  "training_autogen",
+  "gps_sim_status",
+] as const
 
 /**
  * The Übungs-Steuerung's state for the Übung `eventId` (null = not a training Ereignis:

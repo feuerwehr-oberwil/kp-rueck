@@ -206,8 +206,11 @@ export function NotificationCard({
               // The row itself opens the incident; this button answers instead.
               onClick={(event) => {
                 event.stopPropagation()
-                fieldAction(incidentId, nudge.kind)
-                if (!notification.dismissed && onDismiss) onDismiss(notification.id)
+                // The dismissal is for every desk, so it waits: a move that was not saved
+                // leaves the entry, and the question in it.
+                void fieldAction(incidentId, nudge.kind).then((moved) => {
+                  if (moved && onDismiss) onDismiss(notification.id)
+                })
               }}
             >
               <ArrowRight className="size-3.5" />
