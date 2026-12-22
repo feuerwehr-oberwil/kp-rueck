@@ -277,8 +277,9 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
   falls back to the German `message` on one line, so nothing is lost. Never parse `message`.
 - **«Synchronisiert» means the server confirmed it** (`lib/field-save.ts`, `components/kanban/field-save-status.tsx`)
   – KP Front's word for the same fact; Front's «gespeichert» means «on this device». The detail's
-  free-text fields (and the self-saving settings) show «Wird synchronisiert …» / «Synchronisiert – hh:mm» /
-  «Nicht synchronisiert» under the field.
+  free-text fields say it with a mark inside the field (`FieldSaveMarked`: trail / ✓ / !, the words are its
+  title), so a save never moves the rows below; only a failure opens a block under the field. The
+  self-saving settings write «Wird synchronisiert …» / «Synchronisiert – hh:mm» into the padding under theirs.
   - `updateOperation` (the one funnel) feeds the store. A field is «saved» only when the PATCH
     that carries its NEWEST text has answered.
   - PATCHes run one at a time per incident (`KeyedSerialQueue`, no line-skipping – not even on

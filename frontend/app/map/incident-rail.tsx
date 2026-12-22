@@ -11,6 +11,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { ClosureIcon } from "@/components/map/closure-marker"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
 import { Reveal } from "@/components/ui/reveal"
+import { LoadingStatus } from "@/components/ui/shell-loader"
 import { ScrollEndFade } from "@/components/ui/scroll-end-fade"
 import { SearchInput } from "@/components/ui/search-input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -26,8 +27,11 @@ import { RAIL_TOOL } from "./view-menu"
  * header (title, «Ansicht», the three editor modes, the search) outside the scroller, so it never
  * moves – no sticky, no overscroll spring – and the one-line rows in status sections below.
  * A section heading toggles its status group, for the list AND the map markers.
+ * The sections mount with their rows: drawn before the Einsätze are in, they would say «0» and
+ * then slide open under the pointer.
  */
 export function MapIncidentRail({
+  loaded,
   viewMenu,
   isEditor,
   onEnterPlanning,
@@ -46,6 +50,8 @@ export function MapIncidentRail({
   onOpenDetail,
   onEnterClosures,
 }: {
+  /** The first read of the Einsätze has answered. */
+  loaded: boolean
   viewMenu: ReactNode
   isEditor: boolean
   onEnterPlanning: () => void
@@ -67,6 +73,7 @@ export function MapIncidentRail({
   onEnterClosures: () => void
 }) {
   const t = useTranslations('map')
+  const tLoading = useTranslations('common.loadingWhat')
   const editorTools = [
     { key: 'auftrag', Icon: Milestone, label: t('page.routePlanningShort'), name: t('page.routePlanning'), onEnter: onEnterPlanning },
     { key: 'reko', Icon: Binoculars, label: t('rekoMode.short'), name: t('rekoMode.title'), onEnter: onEnterReko },
@@ -135,6 +142,9 @@ export function MapIncidentRail({
           board's cards: detail lives on the marker's hover card and
           behind «Details anzeigen» (double-click, or the icon that
           appears on hover). */}
+      {!loaded ? (
+        <LoadingStatus className="flex justify-center py-6 text-sm">{tLoading('incidents')}</LoadingStatus>
+      ) : (
       <div className="space-y-3">
         {(['open', 'active', 'completed'] as StatusGroup[]).map((group) => {
           const rows = sections[group]
@@ -259,6 +269,7 @@ export function MapIncidentRail({
           </p>
         )}
       </div>
+      )}
       <ScrollEndFade surface="panel" />
       </div>
     </>

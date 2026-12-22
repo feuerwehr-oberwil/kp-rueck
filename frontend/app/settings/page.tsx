@@ -319,6 +319,9 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
   },
 ];
 
+/** The sections drawn from the station's key/value settings. */
+const STATION_VALUE_SECTIONS: ReadonlySet<string> = new Set(['alerting', 'alarmIntake', 'gps']);
+
 export default function SettingsPage() {
   const t = useTranslations('settings');
   const tLoading = useTranslations('common.loadingWhat');
@@ -364,6 +367,10 @@ export default function SettingsPage() {
   // Called after the audit hook so the settings fetch keeps its place among the effects.
   const stationSettings = useStationSettings({ enabled: isAuthenticated, canEdit: isEditor });
   const { settings, setSettings, serverSettings, loading, error, isSaving, savedAt, updateSetting } = stationSettings;
+
+  // Sections whose rows ARE these values: «off», an empty text or a default drawn before they are
+  // read is wrong, and switches, notes and self-sizing fields then change the height of the page.
+  const valuesPending = STATION_VALUE_SECTIONS.has(activeSection) && loading;
 
   // Navigate to section
   const navigateToSection = (sectionId: SectionId) => {
@@ -480,6 +487,13 @@ export default function SettingsPage() {
 
   // Render content based on active section
   const renderContent = () => {
+    if (valuesPending) {
+      return (
+        <SettingCard>
+          <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('settings')}</LoadingStatus>
+        </SettingCard>
+      );
+    }
     switch (activeSection) {
       case 'general':
         return (

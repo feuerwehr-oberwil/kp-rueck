@@ -60,6 +60,17 @@ beforeEach(() => {
 });
 
 describe("VehicleSettings", () => {
+  it("draws no table before the rows are in", async () => {
+    let answer: (rows: ApiVehicle[]) => void = () => {};
+    getVehicles.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    renderWithIntl(<VehicleSettings />);
+    expect(await screen.findByText("Wird geladen …")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    answer([apiVehicle()]);
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
   it("creates a vehicle on happy-path submit", async () => {
     const created = apiVehicle({ name: "Pio", radio_call_sign: "Omega 2", display_order: 1 });
     createVehicle.mockResolvedValue(created);

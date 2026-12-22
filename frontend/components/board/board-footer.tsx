@@ -25,9 +25,11 @@ import { CardViewMenu } from "@/components/kanban/card-view-menu"
 import type { selectFiledRapports, selectOpenRapports } from "@/components/kanban/rapport-backlog-sheet"
 import { TOOLBAR_ICON, ToolbarOverflow } from "@/components/kanban/toolbar-overflow"
 import { EventSetupChecklist } from "@/components/event-setup-checklist"
-import type { useEvent } from "@/lib/contexts/event-context"
+import { useEvent } from "@/lib/contexts/event-context"
 import { cn } from "@/lib/utils"
+import { useLastKnown } from "@/lib/hooks/use-last-known"
 import { useOpenPendenzenCount } from "@/lib/hooks/use-open-pendenzen"
+import { isRecord } from "@/lib/utils/safe-storage"
 
 /** The footer sheets. Only one is open at a time; `'print'` is the one
  *  print/export sheet (thermal slip, A4 status print, per-event export);
@@ -58,6 +60,7 @@ function ToolbarToggle({
   title,
   shortcut,
   count,
+  countPending = false,
   onActivate,
 }: {
   icon: LucideIcon
@@ -72,6 +75,8 @@ function ToolbarToggle({
    *  same reason the Bereitschaft badge does: the number IS the information, and
    *  an icon on its own does not carry it. */
   count?: number
+  /** `count` is the last visit's, holding the badge's room until this one's is in. */
+  countPending?: boolean
   onActivate: () => void
 }) {
   return (
@@ -99,7 +104,7 @@ function ToolbarToggle({
       <Icon {...TOOLBAR_ICON} />
       <span className="hidden text-xs xl:inline">{label}</span>
       {count !== undefined && (
-        <Badge variant="secondary" className="h-4 px-1.5 text-[11px] font-medium tabular-nums">
+        <Badge variant="secondary" className={cn("h-4 px-1.5 text-[11px] font-medium tabular-nums", countPending && "invisible")}>
           {count}
         </Badge>
       )}
@@ -107,6 +112,19 @@ function ToolbarToggle({
     </ShortcutTooltip>
   )
 }
+
+/** What the row says besides its tools – the parts that arrive with the board's data. */
+interface FooterCounts {
+  checklist: { completed: number; total: number }
+  openRapports: number
+  filedRapports: number
+  openPendenzen: number
+}
+
+const isFooterCounts = (value: unknown): value is FooterCounts =>
+  isRecord(value) && isRecord(value.checklist)
+  && [value.checklist.completed, value.checklist.total, value.openRapports, value.filedRapports, value.openPendenzen]
+    .every((count) => typeof count === 'number')
 
 type CardViewMenuProps = ComponentProps<typeof CardViewMenu>
 
@@ -126,6 +144,8 @@ export interface BoardFooterProps {
   printSheetOpen: boolean
   rapportBacklogSheetOpen: boolean
   selectedEvent: ReturnType<typeof useEvent>["selectedEvent"]
+  /** The checklist and the Rapporte of `selectedEvent` are in (or there is no Ereignis). */
+  answered: boolean
   setActiveFooterSheet: Dispatch<SetStateAction<FooterSheet | null>>
   setAttendanceOpen: Dispatch<SetStateAction<boolean>>
   setAuftraegeFocusGroupId: Dispatch<SetStateAction<string | null>>
@@ -153,6 +173,7 @@ export function BoardFooter({
   printSheetOpen,
   rapportBacklogSheetOpen,
   selectedEvent,
+  answered,
   setActiveFooterSheet,
   setAttendanceOpen,
   setAuftraegeFocusGroupId,
@@ -166,9 +187,25 @@ export function BoardFooter({
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
   const tChecklist = useTranslations('checklist.setup')
+  // While the Ereignis is restored the training tool only keeps its room (`pending` below).
+  const { restoringEvent } = useEvent()
+  const training = (selectedEvent ?? restoringEvent)?.training_flag ?? false
   const openPendenzen = useOpenPendenzenCount(selectedEvent?.id ?? null)
-  const checklistShown =
-    !!selectedEvent && checklistProgress.total > 0 && checklistProgress.completed < checklistProgress.total
+  // The checklist button, the Rapporte pill and the Verlauf badge arrive with the data, in the
+  // middle of a centred row: until they do, the row keeps the room they took on the last visit,
+  // or every tool would step aside as somebody reaches for it.
+  const pending = !answered || (!!selectedEvent && openPendenzen === undefined)
+  const live: FooterCounts = {
+    checklist: checklistProgress,
+    openRapports: openRapports.length,
+    filedRapports: filedRapports.length,
+    openPendenzen: openPendenzen ?? 0,
+  }
+  const lastKnown = useLastKnown('kp-board-footerCounts', pending ? undefined : live, isFooterCounts)
+  const counts = answered ? live : lastKnown ?? live
+  const pendenzen = openPendenzen ?? lastKnown?.openPendenzen ?? 0
+  const checklist = counts.checklist
+  const checklistShown = checklist.total > 0 && checklist.completed < checklist.total
   return (
     <>
     {/* Desktop Footer.
@@ -241,7 +278,7 @@ export function BoardFooter({
             <Button
               size="sm"
               variant="outline"
-              className={cn(checklistPopoverOpen && "bg-foreground/[0.09]")}
+              className={cn(checklistPopoverOpen && "bg-foreground/[0.09]", !answered && "invisible")}
               onClick={() => {
                 if (!checklistPopoverOpen) setActiveFooterSheet(null)
                 handleChecklistOpenChange(!checklistPopoverOpen)
@@ -249,8 +286,8 @@ export function BoardFooter({
               aria-expanded={checklistPopoverOpen}
               // Icon-only below 2xl, so the tooltip has to carry the name —
               // same contract as `ToolbarToggle`.
-              title={`${tDash('readiness')} ${checklistProgress.completed}/${checklistProgress.total}`}
-              aria-label={`${tDash('readiness')} ${checklistProgress.completed}/${checklistProgress.total}`}
+              title={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
+              aria-label={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
             >
               <ClipboardCheck {...TOOLBAR_ICON} />
               {/* The word collapses like every other footer label; the
@@ -258,7 +295,7 @@ export function BoardFooter({
                   the clipboard icon alone does not carry a count. */}
               <span className="hidden 2xl:inline">{tDash('readiness')}</span>
               <Badge variant="secondary" className="h-5 px-1.5 text-xs font-medium tabular-nums">
-                {checklistProgress.completed}/{checklistProgress.total}
+                {checklist.completed}/{checklist.total}
               </Badge>
             </Button>
           )}
@@ -343,17 +380,18 @@ export function BoardFooter({
                the sheet's second tab still answers "was haben wir letzte
                Woche geschrieben?". The badge is omitted at zero rather
                than shown as «0»: it counts OFFEN and nothing else. */
-            ...(openRapports.length > 0 || filedRapports.length > 0
+            ...(counts.openRapports > 0 || counts.filedRapports > 0
               ? [{
                   key: 'rapporte',
+                  pending: !answered,
                   node: (
                     <ToolbarToggle
                       icon={FileText}
                       label={tDash('rapporte')}
                       shortcut="O"
                       active={rapportBacklogSheetOpen}
-                      count={openRapports.length > 0 ? openRapports.length : undefined}
-                      title={tDash('rapportBacklog.toggleTitle', { count: openRapports.length })}
+                      count={counts.openRapports > 0 ? counts.openRapports : undefined}
+                      title={tDash('rapportBacklog.toggleTitle', { count: counts.openRapports })}
                       onActivate={() => setActiveFooterSheet(rapportBacklogSheetOpen ? null : 'rapporte')}
                     />
                   ),
@@ -370,8 +408,9 @@ export function BoardFooter({
                   label={tDash('journal')}
                   shortcut="J"
                   active={journalSheetOpen}
-                  count={openPendenzen > 0 ? openPendenzen : undefined}
-                  title={openPendenzen > 0 ? tDash('journalOpenTitle', { count: openPendenzen }) : undefined}
+                  count={pendenzen > 0 ? pendenzen : undefined}
+                  countPending={openPendenzen === undefined}
+                  title={openPendenzen ? tDash('journalOpenTitle', { count: openPendenzen }) : undefined}
                   disabled={!selectedEvent}
                   onActivate={() => {
                     if (!selectedEvent) return
@@ -403,10 +442,11 @@ export function BoardFooter({
                 />
               ),
             },
-            ...(selectedEvent?.training_flag
+            ...(training
               ? [{
                   key: 'training',
                   separatorBefore: true,
+                  pending: !selectedEvent,
                   node: (
                     <Link href="/training" className="shrink-0">
                       <Button

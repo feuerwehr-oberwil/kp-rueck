@@ -32,6 +32,8 @@ export function useExcelImport(activeSection: string, isEditor: boolean) {
   // `replace` mode, and the mode buttons have to state their price before a file is
   // even chosen – so the counts are fetched rather than inferred from the preview.
   const [stock, setStock] = useState<ImportStock | null>(null);
+  // The counts are out, or could not be read.
+  const [stockPending, setStockPending] = useState(true);
   const [replaceConfirmOpen, setReplaceConfirmOpen] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -50,6 +52,8 @@ export function useExcelImport(activeSection: string, isEditor: boolean) {
     } catch (err) {
       console.error('Failed to count existing resources:', err);
       setStock(null);
+    } finally {
+      setStockPending(false);
     }
   };
 
@@ -189,6 +193,7 @@ export function useExcelImport(activeSection: string, isEditor: boolean) {
     preview,
     importMode,
     stock,
+    stockPending,
     replaceConfirmOpen,
     setReplaceConfirmOpen,
     importLoading,

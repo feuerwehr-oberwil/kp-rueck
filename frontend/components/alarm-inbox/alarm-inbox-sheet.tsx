@@ -15,7 +15,7 @@
  * Viewers never see it – the interactive pages are closed to them (`ProtectedRoute`).
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { formatAgo } from '@/lib/duration'
@@ -35,7 +35,9 @@ import { SearchInput } from '@/components/ui/search-input'
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { ResizeGrip } from '@/components/ui/resize-grip'
+import { useHeldHeight } from '@/lib/hooks/use-held-height'
 import { useResizableWidth } from '@/lib/hooks/use-resizable-width'
+import { isRecord, readJson, writeJson } from '@/lib/utils/safe-storage'
 import {
   Sheet,
   SheetBody,
@@ -58,29 +60,42 @@ import { AttachAlarmsDialog } from './attach-alarms-dialog'
 import { useDirectAttach } from './use-direct-attach'
 import { TrainingBadge } from '@/components/training-mode-chrome'
 
+interface PanelBand {
+  top: number
+  bottom: number
+}
+
+const PANEL_BAND_KEY = 'kp-alarm-inbox-band'
+const isPanelBand = (value: unknown): value is PanelBand =>
+  isRecord(value) && typeof value.top === 'number' && typeof value.bottom === 'number'
+
 /**
  * Where the desktop panel may stand: from the bottom of the page header (the one holding the
  * inbox icon) to the top of the footer toolbar, so neither is covered. Re-measured while open
  * – the board draws its header and footer only once it has loaded, and a route change brings
- * other ones.
+ * other ones. While a page has neither yet, the panel stands where this device last had it.
  */
-function usePanelBand(active: boolean) {
+function usePanelBand(active: boolean): PanelBand {
   const pathname = usePathname()
-  const [band, setBand] = useState({ top: 0, bottom: 0 })
-  useEffect(() => {
+  const [band, setBand] = useState<PanelBand>(() => readJson(PANEL_BAND_KEY, isPanelBand, { top: 0, bottom: 0 }))
+  useLayoutEffect(() => {
     if (!active) return
     let frame = 0
+    const read = () => {
+      const header = document.querySelector(`[${ALARM_INBOX_TRIGGER_ATTR}]`)?.closest('header')
+      const footer = document.querySelector('footer')
+      if (!header && !footer) return
+      const top = header ? Math.max(0, Math.round(header.getBoundingClientRect().bottom)) : 0
+      const bottom = footer ? Math.max(0, Math.round(window.innerHeight - footer.getBoundingClientRect().top)) : 0
+      setBand((was) => (was.top === top && was.bottom === bottom ? was : { top, bottom }))
+      writeJson(PANEL_BAND_KEY, { top, bottom })
+    }
     const measure = () => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const header = document.querySelector(`[${ALARM_INBOX_TRIGGER_ATTR}]`)?.closest('header')
-        const footer = document.querySelector('footer')
-        const top = header ? Math.max(0, Math.round(header.getBoundingClientRect().bottom)) : 0
-        const bottom = footer ? Math.max(0, Math.round(window.innerHeight - footer.getBoundingClientRect().top)) : 0
-        setBand((was) => (was.top === top && was.bottom === bottom ? was : { top, bottom }))
-      })
+      frame = requestAnimationFrame(read)
     }
-    measure()
+    // Before the first paint, so the panel opens where it stays.
+    read()
     window.addEventListener('resize', measure)
     const observer = new MutationObserver(measure)
     observer.observe(document.body, { childList: true, subtree: true })
@@ -210,6 +225,11 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
     [tPool],
   )
 
+  const waiting = !pool.loaded && (pool.loading || !pool.failed)
+  // The phone's sheet is as tall as its list and the bulk action under it; the desktop panel
+  // fills its band anyway.
+  const held = useHeldHeight<HTMLDivElement>('kp-alarm-inbox-height', waiting)
+
   const now = Date.now()
   const needle = query.trim().toLowerCase()
   const matches = needle
@@ -294,7 +314,7 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
   )
 
   let body: ReactNode
-  if (!pool.loaded && pool.failed && !pool.loading) {
+  if (!pool.loaded && !waiting) {
     body = (
       <EmptyState
         compact
@@ -303,10 +323,10 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
         action={{ label: t('reload'), onClick: () => void reloadAlarmPool() }}
       />
     )
-  } else if (!pool.loaded) {
+  } else if (waiting) {
     body = (
-      <div className="flex h-48 items-center justify-center">
-        <LoadingStatus size="surface" className="text-sm">
+      <div className={cn('flex h-48 items-center justify-center', isMobile && held.style && 'h-full')}>
+        <LoadingStatus size={isMobile && held.style ? 'inline' : 'surface'} className="text-sm">
           {tPool('loading')}
         </LoadingStatus>
       </div>
@@ -440,17 +460,19 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
         </Button>
       </div>
 
-      {/* relative: the chips' sr-only words are positioned inside the scroller, not the page */}
-      <SheetBody className="relative pb-4">{body}</SheetBody>
+      <div ref={held.ref} style={isMobile ? held.style : undefined} className="flex min-h-0 flex-1 flex-col">
+        {/* relative: the chips' sr-only words are positioned inside the scroller, not the page */}
+        <SheetBody className="relative pb-4">{body}</SheetBody>
 
-      {canAttachAll && isMobile && (
-        <SheetFooter className="border-t border-border px-4 pt-3 pb-0">
-          <Button onClick={() => setAttachFor(groups.fresh)}>
-            <Link2 className="size-4" />
-            {t('attachAllCount', { count: groups.fresh.length })}
-          </Button>
-        </SheetFooter>
-      )}
+        {canAttachAll && isMobile && (
+          <SheetFooter className="border-t border-border px-4 pt-3 pb-0">
+            <Button onClick={() => setAttachFor(groups.fresh)}>
+              <Link2 className="size-4" />
+              {t('attachAllCount', { count: groups.fresh.length })}
+            </Button>
+          </SheetFooter>
+        )}
+      </div>
 
       <AttachAlarmsDialog alarms={attachFor} onClose={() => setAttachFor(null)} onAttached={() => void reloadAlarmPool()} />
     </>

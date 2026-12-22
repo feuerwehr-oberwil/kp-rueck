@@ -32,7 +32,7 @@ import { DetailField } from '@/components/kanban/detail-field';
 import { PlusCircle } from 'lucide-react';
 import { apiClient, ApiVehicle } from '@/lib/api-client';
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog';
-import { ArchiveDialogs, ArchiveToggle, LifecycleCells, LifecycleHeads, SortableHead } from './inventory-table';
+import { ArchiveDialogs, ArchiveToggle, InventoryLoading, LifecycleCells, LifecycleHeads, SortableHead } from './inventory-table';
 import { rowState, rowStateRank, useArchivableInventory, useInventoryDialog } from './use-archivable-inventory';
 import {
   vehicleFormDefaults,
@@ -254,6 +254,7 @@ export function VehicleSettings() {
 
       <ArchiveToggle inventory={inventory} className="pb-3" />
 
+      {!inventory.loaded ? <InventoryLoading /> : (
       <Table>
         <TableHeader>
           <TableRow>
@@ -294,6 +295,7 @@ export function VehicleSettings() {
           })}
         </TableBody>
       </Table>
+      )}
       </SettingCard>
 
       <ArchiveDialogs

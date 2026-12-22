@@ -1,5 +1,7 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { computeVisibleCount } from './toolbar-overflow'
+import { computeVisibleCount, ToolbarOverflow } from './toolbar-overflow'
 
 // The footer's whole promise is "nothing is unreachable at any width". That
 // reduces to this arithmetic: the DOM only supplies the three numbers. The cases
@@ -36,5 +38,29 @@ describe('computeVisibleCount', () => {
 
   it('handles an empty toolbar without reserving anything', () => {
     expect(computeVisibleCount([], 90, 500, GAP)).toBe(0)
+  })
+})
+
+describe('ToolbarOverflow', () => {
+  // jsdom lays nothing out, so every item is behind «Mehr» here.
+  it('«Mehr» neither counts nor lists a control that is only expected', async () => {
+    const user = userEvent.setup()
+    const strip = (pending: boolean) => (
+      <ToolbarOverflow
+        moreLabel="Mehr"
+        moreTitle={(count) => `${count} weitere`}
+        items={[
+          { key: 'print', node: <button>Drucken</button> },
+          { key: 'training', pending, node: <button>Übungs-Steuerung</button> },
+        ]}
+      />
+    )
+    const { rerender } = render(strip(true))
+    await user.click(screen.getByRole('button', { name: '1 weitere' }))
+    expect(screen.getByRole('button', { name: 'Drucken' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Übungs-Steuerung' })).toBeNull()
+
+    rerender(strip(false))
+    expect(screen.getByRole('button', { name: 'Übungs-Steuerung' })).toBeInTheDocument()
   })
 })

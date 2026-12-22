@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PrioritySelect } from "@/components/kanban/priority-select"
 import { DetailField, DetailFlags, DENSE_CONTROL } from "@/components/kanban/detail-field"
-import { FieldSaveStatus, fieldSaveEdgeClass, useFieldSave } from "@/components/kanban/field-save-status"
+import { FieldSaveMarked, FieldSaveStatus, fieldSaveEdgeClass, useFieldSave } from "@/components/kanban/field-save-status"
 import { FieldReportFlags } from "@/components/kanban/field-report-flags"
 import { AbschnittField } from "@/components/kanban/abschnitt-field"
 import { LocationInput } from "@/components/location/location-input"
@@ -119,33 +119,35 @@ export function OverviewFields({
       alignStart
       footer={<FieldSaveStatus view={notesSave} onRetry={(notes) => onUpdate({ notes })} />}
     >
-      <Textarea
-        id="notes"
-        placeholder={t('detail.meldungPlaceholder')}
-        value={notesSave.value}
-        disabled={!canEdit}
-        aria-invalid={notesSave.failed || undefined}
-        onChange={(e) => onUpdate({ notes: e.target.value })}
-        // Grows with what is in it. `h-auto` is what makes that work:
-        // DENSE_CONTROL's height is an explicit one, and an explicit
-        // height beats the base Textarea's `field-sizing-content` — which
-        // is how a dictated Meldung ended up scrolling inside five rems
-        // and clipped mid-word. The floor is ONE line — an empty Meldung
-        // must not reserve a void — and the max-height is where it goes
-        // back to scrolling rather than pushing the form off the panel.
-        className={cn(
-          DENSE_CONTROL,
-          // `resize-none`: the field already grows with its content
-          // (`field-sizing-content`), so the corner grabber offered a second,
-          // worse way to do the same thing - and on a borderless control it was
-          // the only thing drawing a visible edge.
-          "h-auto resize-none py-1",
-          // Three lines of floor: the field must READ as a textarea, not a textbox.
-          dense ? "max-h-[14rem] min-h-[3.75rem]" : "max-h-[20rem] min-h-[3.75rem]",
-          dense && DENSE_TEXT_LINES,
-          fieldSaveEdgeClass(notesSave),
-        )}
-      />
+      <FieldSaveMarked view={notesSave} multiline>
+        <Textarea
+          id="notes"
+          placeholder={t('detail.meldungPlaceholder')}
+          value={notesSave.value}
+          disabled={!canEdit}
+          aria-invalid={notesSave.failed || undefined}
+          onChange={(e) => onUpdate({ notes: e.target.value })}
+          // Grows with what is in it. `h-auto` is what makes that work:
+          // DENSE_CONTROL's height is an explicit one, and an explicit
+          // height beats the base Textarea's `field-sizing-content` — which
+          // is how a dictated Meldung ended up scrolling inside five rems
+          // and clipped mid-word. The floor is ONE line — an empty Meldung
+          // must not reserve a void — and the max-height is where it goes
+          // back to scrolling rather than pushing the form off the panel.
+          className={cn(
+            DENSE_CONTROL,
+            // `resize-none`: the field already grows with its content
+            // (`field-sizing-content`), so the corner grabber offered a second,
+            // worse way to do the same thing - and on a borderless control it was
+            // the only thing drawing a visible edge.
+            "h-auto resize-none py-1 pr-7",
+            // Three lines of floor: the field must READ as a textarea, not a textbox.
+            dense ? "max-h-[14rem] min-h-[3.75rem]" : "max-h-[20rem] min-h-[3.75rem]",
+            dense && DENSE_TEXT_LINES,
+            fieldSaveEdgeClass(notesSave),
+          )}
+        />
+      </FieldSaveMarked>
     </DetailField>
 
     {/* One per line, both mounts: two half-width controls sharing a row is
@@ -196,15 +198,17 @@ export function OverviewFields({
       htmlFor="contact"
       footer={<FieldSaveStatus view={contactSave} onRetry={(contact) => onUpdate({ contact })} />}
     >
-      <Input
-        id="contact"
-        placeholder={t('common.contactPlaceholder')}
-        value={contactSave.value}
-        disabled={!canEdit}
-        aria-invalid={contactSave.failed || undefined}
-        onChange={(e) => onUpdate({ contact: e.target.value })}
-        className={cn(DENSE_CONTROL, fieldSaveEdgeClass(contactSave))}
-      />
+      <FieldSaveMarked view={contactSave}>
+        <Input
+          id="contact"
+          placeholder={t('common.contactPlaceholder')}
+          value={contactSave.value}
+          disabled={!canEdit}
+          aria-invalid={contactSave.failed || undefined}
+          onChange={(e) => onUpdate({ contact: e.target.value })}
+          className={cn(DENSE_CONTROL, "pr-7", fieldSaveEdgeClass(contactSave))}
+        />
+      </FieldSaveMarked>
     </DetailField>
 
     {/* Contact phone */}
@@ -224,18 +228,20 @@ export function OverviewFields({
         </a>
       ) : undefined}
     >
-      <Input
-        id="contact-phone"
-        type="tel"
-        inputMode="tel"
-        placeholder={t('common.contactPhonePlaceholder')}
-        value={contactPhoneSave.value}
-        maxLength={CONTACT_PHONE_MAX}
-        disabled={!canEdit}
-        aria-invalid={contactPhoneSave.failed || undefined}
-        onChange={(e) => onUpdate({ contactPhone: sanitizePhoneInput(e.target.value) })}
-        className={cn(DENSE_CONTROL, fieldSaveEdgeClass(contactPhoneSave))}
-      />
+      <FieldSaveMarked view={contactPhoneSave}>
+        <Input
+          id="contact-phone"
+          type="tel"
+          inputMode="tel"
+          placeholder={t('common.contactPhonePlaceholder')}
+          value={contactPhoneSave.value}
+          maxLength={CONTACT_PHONE_MAX}
+          disabled={!canEdit}
+          aria-invalid={contactPhoneSave.failed || undefined}
+          onChange={(e) => onUpdate({ contactPhone: sanitizePhoneInput(e.target.value) })}
+          className={cn(DENSE_CONTROL, "pr-7", fieldSaveEdgeClass(contactPhoneSave))}
+        />
+      </FieldSaveMarked>
     </DetailField>
 
     {/* Notes and the flags that qualify the incident stay in this column:
@@ -250,35 +256,37 @@ export function OverviewFields({
         <FieldSaveStatus view={internalNotesSave} onRetry={(internalNotes) => onUpdate({ internalNotes })} />
       }
     >
-      <Textarea
-        id="internalNotes"
-        placeholder={t('common.internalNotesPlaceholder')}
-        value={internalNotesSave.value}
-        disabled={!canEdit}
-        aria-invalid={internalNotesSave.failed || undefined}
-        onChange={(e) => onUpdate({ internalNotes: e.target.value })}
-        // Same auto-grow as «Meldung» above — see there for why `h-auto`.
-        className={cn(
-          DENSE_CONTROL,
-          // `resize-none`: the field already grows with its content
-          // (`field-sizing-content`), so the corner grabber offered a second,
-          // worse way to do the same thing - and on a borderless control it was
-          // the only thing drawing a visible edge.
-          "h-auto resize-none py-1",
-          // Three lines of floor: the field must READ as a textarea, not a textbox.
-          dense ? "max-h-[14rem] min-h-[3.75rem]" : "max-h-[20rem] min-h-[3.75rem]",
-          // …once it is in use. EMPTY and unfocused (its placeholder showing) it is
-          // one row of the form's height (r21): most incidents have no Notizen, and
-          // the three-line floor pushed «Kräfte» under the panel's footer on a
-          // laptop. Focus or a first letter gives it the floor back. Height only –
-          // the value, its draft and the save line under it are untouched.
-          dense
-            ? "placeholder-shown:not-focus:min-h-(--field-h-dense)"
-            : "placeholder-shown:not-focus:min-h-(--field-h)",
-          dense && DENSE_TEXT_LINES,
-          fieldSaveEdgeClass(internalNotesSave),
-        )}
-      />
+      <FieldSaveMarked view={internalNotesSave} multiline>
+        <Textarea
+          id="internalNotes"
+          placeholder={t('common.internalNotesPlaceholder')}
+          value={internalNotesSave.value}
+          disabled={!canEdit}
+          aria-invalid={internalNotesSave.failed || undefined}
+          onChange={(e) => onUpdate({ internalNotes: e.target.value })}
+          // Same auto-grow as «Meldung» above — see there for why `h-auto`.
+          className={cn(
+            DENSE_CONTROL,
+            // `resize-none`: the field already grows with its content
+            // (`field-sizing-content`), so the corner grabber offered a second,
+            // worse way to do the same thing - and on a borderless control it was
+            // the only thing drawing a visible edge.
+            "h-auto resize-none py-1 pr-7",
+            // Three lines of floor: the field must READ as a textarea, not a textbox.
+            dense ? "max-h-[14rem] min-h-[3.75rem]" : "max-h-[20rem] min-h-[3.75rem]",
+            // …once it is in use. EMPTY and unfocused (its placeholder showing) it is
+            // one row of the form's height (r21): most incidents have no Notizen, and
+            // the three-line floor pushed «Kräfte» under the panel's footer on a
+            // laptop. Focus or a first letter gives it the floor back. Height only –
+            // the value, its draft and the save mark in it are untouched.
+            dense
+              ? "placeholder-shown:not-focus:min-h-(--field-h-dense)"
+              : "placeholder-shown:not-focus:min-h-(--field-h)",
+            dense && DENSE_TEXT_LINES,
+            fieldSaveEdgeClass(internalNotesSave),
+          )}
+        />
+      </FieldSaveMarked>
     </DetailField>
 
     {/* The flags stand together, last and out of the way, as ONE row of
@@ -326,7 +334,7 @@ export function OverviewFields({
           // the row keeps its height while saving and after; only a failure
           // opens the line below — an error may take space (owner 02.10.).
           note: (
-            <div className="relative">
+            <FieldSaveMarked view={nachbarhilfeNoteSave}>
               <Input
                 placeholder={t('common.nachbarhilfePlaceholder')}
                 aria-label={t('common.nachbarhilfe')}
@@ -336,17 +344,10 @@ export function OverviewFields({
                 onChange={(e) => onUpdate({ nachbarhilfeNote: e.target.value })}
                 className={cn(DENSE_CONTROL, "pr-7", fieldSaveEdgeClass(nachbarhilfeNoteSave))}
               />
-              <FieldSaveStatus
-                part="mark"
-                view={nachbarhilfeNoteSave}
-                onRetry={(nachbarhilfeNote) => onUpdate({ nachbarhilfeNote })}
-                className="absolute top-1/2 right-2 -translate-y-1/2"
-              />
-            </div>
+            </FieldSaveMarked>
           ),
           footer: (
             <FieldSaveStatus
-              part="failure"
               view={nachbarhilfeNoteSave}
               onRetry={(nachbarhilfeNote) => onUpdate({ nachbarhilfeNote })}
             />
@@ -360,7 +361,7 @@ export function OverviewFields({
           checked: operation.amWarten || false,
           onToggle: (checked: boolean) => canEdit && onUpdate({ amWarten: checked }),
           note: (
-            <div className="relative">
+            <FieldSaveMarked view={amWartenNoteSave}>
               <Input
                 placeholder={t('common.amWartenPlaceholder')}
                 aria-label={t('common.amWarten')}
@@ -370,16 +371,10 @@ export function OverviewFields({
                 onChange={(e) => onUpdate({ amWartenNote: e.target.value })}
                 className={cn(DENSE_CONTROL, "pr-7", fieldSaveEdgeClass(amWartenNoteSave))}
               />
-              <FieldSaveStatus
-                part="mark"
-                view={amWartenNoteSave}
-                onRetry={(amWartenNote) => onUpdate({ amWartenNote })}
-                className="absolute top-1/2 right-2 -translate-y-1/2"
-              />
-            </div>
+            </FieldSaveMarked>
           ),
           footer: (
-            <FieldSaveStatus part="failure" view={amWartenNoteSave} onRetry={(amWartenNote) => onUpdate({ amWartenNote })} />
+            <FieldSaveStatus view={amWartenNoteSave} onRetry={(amWartenNote) => onUpdate({ amWartenNote })} />
           ),
         },
       ]}
