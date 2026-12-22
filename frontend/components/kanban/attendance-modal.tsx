@@ -58,6 +58,7 @@ import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/ui/search-input'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CheckOutAssignedDialog } from '@/components/attendance/check-out-assigned-dialog'
+import { useCheckOutUndo } from '@/components/attendance/use-check-out-undo'
 import { QuickAddPersonnel } from '@/components/quick-add-personnel'
 import { DiveraIncomingBlock } from '@/components/kanban/divera-incoming-block'
 import { PlannedTimeClock, PlannedTimePicker, type PlanKind } from '@/components/attendance/planned-time'
@@ -238,6 +239,7 @@ export function AttendanceModal({
   // board's roster row carries the functions; the Appell row's name, Grad and tags win.
   const matchesPerson = usePersonMatcher()
   const { personnel: boardPersonnel } = useOperations()
+  const offerUndo = useCheckOutUndo(eventId)
   const visible = useMemo(() => {
     if (!search.trim()) return sorted
     const boardById = new Map(boardPersonnel.map((p) => [p.id, p]))
@@ -269,15 +271,35 @@ export function AttendanceModal({
     try {
       applyAnswer(await request)
     } catch (error) {
-      console.error(`${what} failed:`, error)
-      toast.error(t('writeFailed'), { description: ApiError.archivedReason(error) })
-      void load()
+      writeFailed(what, error)
     }
+  }
+  const writeFailed = (what: string, error: unknown) => {
+    console.error(`${what} failed:`, error)
+    toast.error(t('writeFailed'), { description: ApiError.archivedReason(error) })
+    void load()
   }
 
   const checkIn = (person: ApiPersonnelListItem) => write(apiClient.checkInPersonnelForEvent(person.id, eventId), 'Check-in')
 
-  const checkOut = (person: ApiPersonnelListItem) => write(apiClient.checkOutPersonnelForEvent(person.id, eventId), 'Check-out')
+  /**
+   * `onlyIfFree`: the row's own click on somebody shown free – the server refuses (409) when they
+   * are bound after all, and the Appell asks. After the question it goes without it. The toast's
+   * «Rückgängig» puts the same stint back.
+   */
+  const checkOut = async (person: ApiPersonnelListItem, { onlyIfFree = false }: { onlyIfFree?: boolean } = {}) => {
+    try {
+      const answer = await apiClient.checkOutPersonnelForEvent(person.id, eventId, { onlyIfFree })
+      applyAnswer(answer)
+      offerUndo(person, answer, { key: 'appell-check-out', onBack: (row) => (row ? applyAnswer(row) : void load()) })
+    } catch (error) {
+      if (onlyIfFree && ApiError.isConflictError(error) && !ApiError.archivedReason(error)) {
+        setConfirmOut({ person, where: assignmentLabelFor?.(person) ?? '' })
+        return
+      }
+      writeFailed('Check-out', error)
+    }
+  }
 
   /** The bin: names the stint it shows by its departure, so a stale click takes nothing else. */
   const clearAttendance = (person: ApiPersonnelListItem) =>
@@ -315,7 +337,7 @@ export function AttendanceModal({
       const where = assignmentLabelFor?.(person)
       // Warn, then proceed — and never release the assignment behind their back.
       if (where) setConfirmOut({ person, where })
-      else await checkOut(person)
+      else await checkOut(person, { onlyIfFree: true })
     })
   }
 

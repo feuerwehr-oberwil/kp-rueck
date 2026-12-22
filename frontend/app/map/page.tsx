@@ -86,7 +86,6 @@ export default function MapPage() {
     changeStatusToTop,
     assignVehicleToOperation,
     assignRekoPersonToOperation,
-    removeReko,
     deleteOperation,
     isLoaded: operationsLoaded,
     specialFunctions,
@@ -259,7 +258,7 @@ export default function MapPage() {
       const operation = operations.find((op) => op.id === incidentId)
       if (!person || !operation) return
       const tap = rekoEditorTap(operation, rekoPersonId)
-      if (tap.kind === "release") removeReko(incidentId)
+      if (tap.kind === "release") void release.releaseReko(incidentId)
       else if (tap.kind === "saving") toast.info(tKanban('common.rekoStillSaving', { name: person.name }))
       else if (tap.kind === "replace") {
         setRekoOverwrite({

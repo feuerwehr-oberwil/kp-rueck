@@ -72,6 +72,10 @@ export function useReleaseUndo() {
     switch (r.kind) {
       case "personnel":
         return o.assignPersonToOperation(r.personId, r.name, r.operationId)
+      case "reko":
+        return r.purpose === "crew"
+          ? o.assignPersonToOperation(r.personId, r.name, r.operationId)
+          : o.assignRekoPersonToOperation(r.personId, r.name, r.operationId)
       case "vehicle":
         return o.assignVehicleToOperation(r.vehicleId, r.name, r.operationId)
       case "material":
@@ -120,7 +124,7 @@ export function useReleaseUndo() {
           toast.error(translateOutsideReact("notifications.release.restoreFailedTitle", values), {
             description: translateOutsideReact(`notifications.release.reason.${block.reason}`, {
               ...values,
-              where: block.reason === "elsewhere" ? block.where : "",
+              where: "where" in block ? block.where : "",
             }),
           })
           return
@@ -168,6 +172,20 @@ export function useReleaseUndo() {
       const targetLabel = incidentLabel(operationId)
       const ok = await ops.removeCrew(operationId, personnelId)
       if (ok && member) offer({ kind: "personnel", operationId, personId: personnelId, name: member.name, targetLabel })
+      return ok
+    },
+    [offer, incidentLabel],
+  )
+
+  const releaseReko = useCallback(
+    async (operationId: string): Promise<boolean> => {
+      const ops = latest.current.ops
+      const reko = ops.operations.find((op) => op.id === operationId)?.assignedReko
+      const targetLabel = incidentLabel(operationId)
+      const ok = await ops.removeReko(operationId)
+      if (ok && reko) {
+        offer({ kind: "reko", operationId, personId: reko.id, name: reko.name, targetLabel, purpose: reko.purpose ?? "reko" })
+      }
       return ok
     },
     [offer, incidentLabel],
@@ -252,7 +270,7 @@ export function useReleaseUndo() {
   const restore = useCallback((item: Released) => undo([item]), [undo])
 
   return useMemo(
-    () => ({ releaseCrew, releaseMaterial, releaseVehicle, releaseStop, releaseRouteResource, restore }),
-    [releaseCrew, releaseMaterial, releaseVehicle, releaseStop, releaseRouteResource, restore],
+    () => ({ releaseCrew, releaseReko, releaseMaterial, releaseVehicle, releaseStop, releaseRouteResource, restore }),
+    [releaseCrew, releaseReko, releaseMaterial, releaseVehicle, releaseStop, releaseRouteResource, restore],
   )
 }

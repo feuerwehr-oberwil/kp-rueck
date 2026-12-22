@@ -1,10 +1,12 @@
 "use client"
 
+import { useState } from "react"
 import { Clock, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { usePlanned, type PlannedAssignment } from "@/lib/contexts/planned-context"
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog"
 import { cn } from "@/lib/utils"
 
 /**
@@ -15,6 +17,7 @@ import { cn } from "@/lib/utils"
  *   docs/DESIGN.md «Colour roles»); a resource further back in its queue says «2. Danach».
  * - Ready (the resource is free, this is its first Danach): the band turns warning-amber,
  *   «DANACH · JETZT FREI», with «Zuweisen» for the ready ones. Nothing moves by itself (pick 5).
+ * - The ✕ asks: planning it again puts the resource at the end of its queue, so there is no undo.
  *
  * Reads the plans from `PlannedProvider` itself, so the card's memo gate needs no new prop: a
  * context change re-renders this child on its own. Renders nothing without plans.
@@ -36,6 +39,7 @@ function DanachBandBody({ plans, className }: { plans: PlannedAssignment[]; clas
       plan.resource_type === "personnel" ? personnel : plan.resource_type === "vehicle" ? vehicles : materials
     return list.find((item) => item.id === plan.resource_id)?.name ?? "…"
   }
+  const [askRemove, setAskRemove] = useState<PlannedAssignment | null>(null)
   const ready = plans.filter((plan) => plan.ready)
   const anyReady = ready.length > 0
   /** «Zuweisen» for every ready plan, one after the other: each promote locks the same holder.
@@ -80,7 +84,7 @@ function DanachBandBody({ plans, className }: { plans: PlannedAssignment[]; clas
                 className="-mr-0.5 rounded p-0.5 hover:bg-muted"
                 aria-label={`${t("remove")}: ${nameOf(plan)}`}
                 title={t("remove")}
-                onClick={() => void remove(plan.id)}
+                onClick={() => setAskRemove(plan)}
               >
                 <X className="size-3" aria-hidden="true" />
               </button>
@@ -96,6 +100,18 @@ function DanachBandBody({ plans, className }: { plans: PlannedAssignment[]; clas
         >
           {t("assign")}
         </button>
+      )}
+      {askRemove && (
+        <DeleteConfirmDialog
+          open
+          onOpenChange={(open) => !open && setAskRemove(null)}
+          title={t("removeTitle", { name: nameOf(askRemove) })}
+          description={t("removeDescription")}
+          onConfirm={async () => {
+            // A refused delete is its own toast; the question stays for a retry.
+            if (!(await remove(askRemove.id))) throw new Error("Vormerkung not deleted")
+          }}
+        />
       )}
     </div>
   )

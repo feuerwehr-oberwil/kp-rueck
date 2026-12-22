@@ -100,7 +100,6 @@ export default function FireStationDashboard() {
     formatLocation,
     refreshOperations,
     refreshOperationsOnOpen,
-    removeReko,
     updateOperation,
     setBoardDragging,
     createOperation,
@@ -730,7 +729,7 @@ export default function FireStationDashboard() {
                       onRemoveMaterial={(operationId, materialId) => void release.releaseMaterial(operationId, materialId)}
                       onRemoveVehicle={(operationId, vehicleId) => void release.releaseVehicle(operationId, vehicleId)}
                       onToggleDriverStay={handleToggleDriverStay}
-                      onRemoveReko={removeReko}
+                      onRemoveReko={(operationId) => void release.releaseReko(operationId)}
                       onCardClick={handleCardClick}
                       onCardSelect={handleCardSelect}
                       onCardHover={setHoveredOperationId}

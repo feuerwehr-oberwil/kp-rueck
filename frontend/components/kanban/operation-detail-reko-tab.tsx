@@ -7,8 +7,9 @@ import RekoReportSection from "@/components/reko/reko-report-section"
 import { DetailField, DetailGroupHeading } from "@/components/kanban/detail-field"
 import { FieldReportsRow } from "@/components/kanban/field-reports-row"
 import { PersonName } from "@/components/person-name"
-import { type Operation, useOperations } from "@/lib/contexts/operations-context"
+import type { Operation } from "@/lib/contexts/operations-context"
 import { type RekoLinkActions } from "@/lib/hooks/use-reko-link-actions"
+import type { useReleaseUndo } from "@/lib/hooks/use-release-undo"
 import { cn } from "@/lib/utils"
 import { detailTabLayout, type DetailLayout } from "@/components/kanban/operation-detail-tab-layout"
 
@@ -37,6 +38,7 @@ export function RekoTab({
   canAssignReko,
   assignedRekoPersonnel,
   rekoLinks,
+  release,
   openRekoDialog,
   openRekoTransferDialog,
   onRequestComplete,
@@ -47,12 +49,12 @@ export function RekoTab({
   canAssignReko: boolean
   assignedRekoPersonnel: Operation['assignedReko']
   rekoLinks: RekoLinkActions
+  release: Pick<ReturnType<typeof useReleaseUndo>, "releaseReko">
   openRekoDialog: () => void
   openRekoTransferDialog: () => void
   onRequestComplete?: (operationId: string) => void
 }) {
   const t = useTranslations('kanban')
-  const { removeReko } = useOperations()
   const { sectionStep, tabGridClass, tabColumnBreakClass } = detailTabLayout(layout)
   const {
     copied: rekoCopied,
@@ -128,7 +130,7 @@ export function RekoTab({
                     type="button"
                     className={ROW_ACTION}
                     disabled={!operation.assignedReko.assignmentId}
-                    onClick={() => removeReko(operation.id)}
+                    onClick={() => void release.releaseReko(operation.id)}
                     title={t(operation.assignedReko.assignmentId ? 'common.removeNamed' : 'common.rekoStillSaving', { name: operation.assignedReko.name })}
                   >
                     <UserMinus className="size-3" />

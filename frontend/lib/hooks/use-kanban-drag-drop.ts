@@ -15,7 +15,7 @@ interface UseKanbanDragDropProps {
   reorderColumn: (orderedIds: string[]) => void
   assignPersonToOperation: (personId: string, personName: string, operationId: string) => void
   /** Never rejects: a failed assign rolls back and toasts. */
-  assignRekoPersonToOperation: (personId: string, personName: string, operationId: string) => Promise<void>
+  assignRekoPersonToOperation: (personId: string, personName: string, operationId: string) => Promise<boolean>
   assignMaterialToOperation: (materialId: string, operationId: string) => void
   assignVehicleToOperation?: (vehicleId: string, vehicleName: string, operationId: string) => void
   onOperationDrop?: (operationId: string) => void

@@ -288,13 +288,13 @@ export function OperationDetailContent({
     )
   }, [layout, canEdit, acceptsAssignments, operation.id, tab])
 
-  // Shortcut targets that are not on screen: Shift+1/2/3 sets the priority,
-  // `0` and `1`..`5` touch "zu Fuss" / the quick-assign fleet — all on
-  // Übersicht. Bring that tab forward so the operator sees the change they just
+  // The board's keys stay live beside the side panel, and their targets may not be
+  // on screen: Shift+1/2/3 sets the priority, `0` and `1`..`5` touch "zu Fuss" / the
+  // quick-assign fleet — all on Übersicht. Bring that tab forward so the operator sees the change they just
   // made. Editors only — a viewer's keypress changes nothing, so it must not
   // move the view either.
   useOperationDetailShortcutTabs({
-    enabled: active && canEdit,
+    enabled: active && canEdit && layout === 'panel',
     availableVehicleCount,
     onFocusTab: selectTab,
   })
@@ -571,6 +571,7 @@ export function OperationDetailContent({
               canAssignReko={canAssignReko}
               assignedRekoPersonnel={assignedRekoPersonnel}
               rekoLinks={rekoLinks}
+              release={release}
               openRekoDialog={() => setRekoDialogOpen(true)}
               openRekoTransferDialog={() => setRekoTransferDialogOpen(true)}
               onRequestComplete={onRequestComplete}

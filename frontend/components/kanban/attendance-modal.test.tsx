@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { ApiError } from '@/lib/api/types'
 import type { ApiPersonnelListItem } from '@/lib/api-client'
 
 const getEventCheckInList = vi.fn()
@@ -12,7 +13,10 @@ const getEventDiveraResponses = vi.fn().mockResolvedValue(notConfigured)
 const setAttendancePlan = vi.fn()
 const clearPersonnelAttendance = vi.fn()
 
-vi.mock('@/lib/api-client', () => ({
+const undoToast = vi.fn()
+vi.mock('@/lib/toast-undo', () => ({ undoToast: (...args: unknown[]) => undoToast(...args) }))
+vi.mock('@/lib/api-client', async () => ({
+  ApiError: (await import('@/lib/api/types')).ApiError,
   apiClient: {
     getEventCheckInList: (...args: unknown[]) => getEventCheckInList(...args),
     checkInPersonnelForEvent: (...args: unknown[]) => checkInPersonnelForEvent(...args),
@@ -224,6 +228,7 @@ describe('AttendanceModal', () => {
     checkInPersonnelForEvent.mockClear()
     checkOutPersonnelForEvent.mockClear()
     clearPersonnelAttendance.mockReset()
+    undoToast.mockClear()
   })
 
   it('shows the three numbers and refuses to offer an action the backend would reject', async () => {
@@ -261,9 +266,30 @@ describe('AttendanceModal', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Frey Marc/ }))
     await waitFor(() => expect(checkInPersonnelForEvent).toHaveBeenCalledWith('Frey Marc', 'ev-1'))
 
+    checkOutPersonnelForEvent.mockResolvedValueOnce({
+      ...present, checked_in: false, checked_out_at: '2026-08-10T19:30:00Z', changed: true,
+    })
     await userEvent.click(screen.getByRole('button', { name: /Bürgin Anton/ }))
     await waitFor(() =>
-      expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1')
+      expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1', { onlyIfFree: true })
+    )
+    // «Rückgängig» puts the same stint back, by its departure.
+    await waitFor(() => expect(undoToast).toHaveBeenCalledWith('Bürgin Anton ausgecheckt', expect.anything()))
+    checkInPersonnelForEvent.mockResolvedValueOnce({ ...present, changed: true })
+    await act(() => undoToast.mock.calls[0][1].onUndo())
+    expect(checkInPersonnelForEvent).toHaveBeenLastCalledWith('Bürgin Anton', 'ev-1', { resume: '2026-08-10T19:30:00Z' })
+    expect(screen.getByRole('button', { name: /Bürgin Anton/ })).toHaveTextContent(`seit ${clockAt(present.checked_in_at!)}`)
+  })
+
+  it('asks when the server knows the person is bound and the row did not', async () => {
+    getEventCheckInList.mockResolvedValue({ personnel: [present], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    checkOutPersonnelForEvent.mockRejectedValueOnce(new ApiError('bound', 409, true)).mockResolvedValueOnce({})
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
+
+    await userEvent.click(await screen.findByRole('button', { name: /Bürgin Anton/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Trotzdem auschecken' }))
+    await waitFor(() =>
+      expect(checkOutPersonnelForEvent).toHaveBeenLastCalledWith('Bürgin Anton', 'ev-1', { onlyIfFree: false })
     )
   })
 
@@ -381,7 +407,7 @@ describe('AttendanceModal', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Trotzdem auschecken' }))
     await waitFor(() =>
-      expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1')
+      expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1', { onlyIfFree: false })
     )
   })
 })
