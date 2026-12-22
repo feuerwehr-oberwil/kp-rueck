@@ -18,7 +18,7 @@ import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { usePersonnel } from "@/lib/contexts/personnel-context"
 import { formatDuration } from "@/lib/duration"
-import { getIncidentRefParts } from "@/lib/incident-types"
+import { getIncidentLocationLabel } from "@/lib/incident-types"
 import { formatClock, formatDay } from "@/lib/journal"
 import { summarizeRoster } from "@/lib/resource-status"
 import { copyToClipboard } from "@/lib/utils"
@@ -31,7 +31,7 @@ export function Lagemeldung({ figures, loadedAt }: { figures: ApiEventFigures; l
   const t = useTranslations("events.lagemeldung")
   const tCommon = useTranslations("kanban.common")
   const { selectedEvent } = useEvent()
-  const { operations, isLoaded, boardNeverLoaded } = useOperations()
+  const { operations, paintedEventId } = useOperations()
   const { personnel } = usePersonnel()
   if (!selectedEvent) return null
 
@@ -39,6 +39,9 @@ export function Lagemeldung({ figures, loadedAt }: { figures: ApiEventFigures; l
   const oldest = figures.oldest_waiting_high
   const oldestCard = operations.find((op) => op.id === oldest?.incident_id)
   const roster = summarizeRoster(personnel)
+  // Until the board of THIS Ereignis is in, the roster is empty or still the last one's: the line
+  // about people waits, and so does the copy – never three lines, never a wrong «0 anwesend».
+  const boardLoaded = paintedEventId === selectedEvent.id
 
   const lines: Line[] = [
     ["head", {
@@ -57,14 +60,14 @@ export function Lagemeldung({ figures, loadedAt }: { figures: ApiEventFigures; l
     }],
     oldest
       ? ["oldestHigh", {
-          // The place without the Einsatz number: outside the KP nobody knows the number.
-          place: oldestCard ? getIncidentRefParts(oldestCard).place : oldest.title,
+          // Without the Einsatz number, which nobody outside the KP knows, and never the Meldung
+          // text: it can carry a name or a phone number, and this line leaves the app.
+          place: oldestCard ? getIncidentLocationLabel(oldestCard) : oldest.title,
           age: formatDuration(loadedAt.getTime() - new Date(oldest.created_at).getTime()),
         }]
       : ["noOpenHigh", {}],
   ]
-  // Before the roster is in, «0 anwesend» would be a false statement: the line waits.
-  if (isLoaded && !boardNeverLoaded) lines.push(["personnel", { present: roster.total, free: roster.free }])
+  if (boardLoaded) lines.push(["personnel", { present: roster.total, free: roster.free }])
 
   const copy = async () => {
     try {
@@ -81,7 +84,7 @@ export function Lagemeldung({ figures, loadedAt }: { figures: ApiEventFigures; l
         <h3 id="lagemeldung-title" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {t("title")}
         </h3>
-        <Button variant="outline" size="sm" onClick={() => void copy()}>
+        <Button variant="outline" size="sm" disabled={!boardLoaded} onClick={() => void copy()}>
           <Copy aria-hidden />
           {t("copy")}
         </Button>
