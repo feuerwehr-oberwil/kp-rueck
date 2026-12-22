@@ -620,7 +620,20 @@ export function ResourceAssignmentDialog({
         className="hover-delight"
       >
         {saving && <ShellLoader className="size-4" />}
-        {commits ? t('assignmentDialog.applyChanges', { count: pendingChangeCount }) : t('common.close')}
+        {commits ? (
+          // «10 Änderungen …», unseen in the same grid cell, holds the width: with «1 Änderung» or
+          // «9 …» on the button, each tick moved «Abbrechen» beside it.
+          <span className="grid tabular-nums">
+            <span className="col-start-1 row-start-1">
+              {t('assignmentDialog.applyChanges', { count: pendingChangeCount })}
+            </span>
+            <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+              {t('assignmentDialog.applyChanges', { count: Math.max(10, pendingChangeCount) })}
+            </span>
+          </span>
+        ) : (
+          t('common.close')
+        )}
       </Button>
     </>
   )
