@@ -46,6 +46,9 @@ export interface JournalState {
 export function useJournal(eventId: string | null, open: boolean): JournalState {
   const [entries, setEntries] = useState<ApiJournalEntry[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  // The Ereignis whose first read is over, answered or not: until then the drawer is loading from
+  // its very first render, not from the effect that starts the read.
+  const [readFor, setReadFor] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const cursor = useRef(0)
   // Which Ereignis the held rows, the cursor and a running request belong to. Switching
@@ -64,6 +67,7 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
     setEntries([])
     setFailed(false)
     setIsLoading(false)
+    setReadFor(null)
     cursor.current = 0
     loadedFor.current = null
   }, [eventId])
@@ -87,7 +91,10 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
       setFailed(true)
     } finally {
       if (inflight.current === gen) inflight.current = null
-      if (first && gen === generation.current) setIsLoading(false)
+      if (first && gen === generation.current) {
+        setIsLoading(false)
+        setReadFor(eventId)
+      }
     }
   }, [eventId])
 
@@ -113,5 +120,6 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
     setEntries((held) => mergeJournal(held, [entry]))
   }, [])
 
-  return { entries, isLoading, failed, reload: () => void fetchNew(), accept }
+  const firstRead = open && !!eventId && readFor !== eventId
+  return { entries, isLoading: isLoading || firstRead, failed, reload: () => void fetchNew(), accept }
 }

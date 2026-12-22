@@ -61,8 +61,10 @@ export function RegieSwitches() {
   }
 
   return (
-    <Card>
-      <CardContent className="space-y-3">
+    // The page's card inset: `py-4`, `px-4 sm:px-6`, like the other cards on /training – the
+    // Card default (24px all round) set this one card apart (owner, 21.12.2026).
+    <Card className="py-4">
+      <CardContent className="space-y-3 px-4 sm:px-6">
         <SwitchRow
           id="regie-autopilot"
           label={t('regie.autopilot')}

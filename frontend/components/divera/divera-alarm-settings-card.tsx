@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select"
 import { apiClient } from "@/lib/api-client"
 import { useDeploymentBlock } from "@/lib/hooks/use-deployment"
-import { useIntegrationCapability } from "@/lib/hooks/use-integrations"
+import { useExpectsUnconfigured, useIntegrationCapability } from "@/lib/hooks/use-integrations"
 import { SettingUnavailableBadge } from "@/components/settings/setting-unavailable"
 import {
   SettingBlock,
@@ -103,6 +103,7 @@ export function DiveraAlarmSettingsCard({
   // senden» button on the board, and the failure shows up days later, mid-incident.
   // Until the registry has answered we do not claim either way: the switch stays as it is.
   const notConfigured = alertingCapability !== null && !alertingCapability.configured
+  const expectsHint = useExpectsUnconfigured("alerting")
 
   useEffect(() => {
     if (!enabled) return
@@ -161,7 +162,9 @@ export function DiveraAlarmSettingsCard({
       subtitle={
         <>
           {t("cardDescription")}
-          {notConfigured && <span className="mt-1 block">{t("notConfiguredHint")}</span>}
+          {(notConfigured || expectsHint) && (
+            <span className={notConfigured ? "mt-1 block" : "invisible mt-1 block"}>{t("notConfiguredHint")}</span>
+          )}
         </>
       }
       action={

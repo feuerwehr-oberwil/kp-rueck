@@ -638,6 +638,9 @@ export function LocationInput({
                   }}
                   onKeyDown={handleAddressKeyDown}
                   className={cn(
+                    // A long address ends in «…» instead of being cut mid-letter at the
+                    // edge (owner, 21.12.2026, pick 1C); the whole text shows while typing.
+                    "text-ellipsis",
                     // `DENSE_CONTROL`, not a copy of it. This row used to
                     // hand-roll the same classes, which is why it was the ONE
                     // field of the detail left without a box when the skin grew

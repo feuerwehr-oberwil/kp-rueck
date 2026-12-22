@@ -347,6 +347,10 @@
     "zoom": "Enlarge",
     "hint": "Swipe to move the image"
   },
+  "loops": {
+    "pause": "Pause videos",
+    "play": "Play videos"
+  },
   "footer": {
     "origin": "Born out of the operational work of <a href=\"https://www.feuerwehr-oberwil.ch\" target=\"_blank\" rel=\"noopener\">Feuerwehr Oberwil BL</a> – because on incidents we kept seeing the same sources of error: double bookings, scattered information and transcription mistakes made by hand. Every fire brigade runs its own KP Rück, with its own crew, its own vehicles and its own data.",
     "demo": "Demo",
@@ -359,5 +363,14 @@
     },
     "security": "Security",
     "privacy": "Privacy"
+  },
+  "clips": {
+    "eyebrow": "Learn",
+    "h2": "The app in clips.",
+    "p": "58 short clips, 74 minutes in all, narrated in German: every move shown once – for a drill, or to look something up after six months.",
+    "link": "All clips on lernen.kp-front.ch",
+    "ueberblick": "The overview",
+    "ziehen": "Dragging the crew onto the card",
+    "reko": "The recon on the phone"
   }
 }

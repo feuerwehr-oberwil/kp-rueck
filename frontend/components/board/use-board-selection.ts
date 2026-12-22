@@ -40,6 +40,17 @@ interface UseBoardSelectionInput {
  * a card from outside – a notification, a `?highlight=` deep link, the other
  * window, a highlight event. The board page calls it once and passes its pieces on.
  */
+/**
+ * The vertical half of `scrollToCard`: the card centred in its column – unless it is taller
+ * than the column's view, where centring put its title above the view (Sol review, #500); it
+ * lines up at the top then (`scroll-m-4` on the card keeps a margin).
+ */
+export function scrollCardInColumn(card: HTMLElement): void {
+  const view = card.closest<HTMLElement>('[data-board-scroll]')
+  const tall = !!view && card.offsetHeight > view.clientHeight
+  card.scrollIntoView({ behavior: 'smooth', block: tall ? 'start' : 'center', inline: 'nearest' })
+}
+
 export function useBoardSelection({ layout, expandColumn, revealCard }: UseBoardSelectionInput) {
   const { operations, updateOperation, assignVehicleToOperation, deleteOperation } = useOperations()
   const { registerNavigateHandler, closeSidebar: closeNotificationSidebar } = useNotifications()
@@ -169,13 +180,7 @@ export function useBoardSelection({ layout, expandColumn, revealCard }: UseBoard
       }
 
       // Vertical scroll after horizontal completes
-      setTimeout(() => {
-        card.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-          inline: 'nearest'
-        })
-      }, 300)
+      setTimeout(() => scrollCardInColumn(card), 300)
     }, 100)
   }, [expandColumn])
 

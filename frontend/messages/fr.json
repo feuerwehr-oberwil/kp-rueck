@@ -158,6 +158,7 @@
       "loadingBoard": "Chargement des interventions …"
     },
     "loading": "Chargement …",
+    "loadFailedRetrying": "Échec du chargement – nouvel essai en cours.",
     "loadingWhat": {
       "settings": "Chargement des paramètres …",
       "vehicles": "Chargement des véhicules …",
@@ -778,6 +779,12 @@
     }
   },
   "events": {
+    "archivedStrip": {
+      "title": "Événement archivé · état à {time}",
+      "byWho": "{name} a archivé – plus rien de nouveau n’y est ajouté. Les corrections restent possibles.",
+      "noWho": "Plus rien de nouveau n’y est ajouté. Les corrections restent possibles.",
+      "choose": "Choisir l’événement actuel"
+    },
     "page": {
       "title": "Événements",
       "newEvent": "Nouvel événement",
@@ -981,7 +988,6 @@
       "rekoBy": "Reconnaissance par {name}, {time}",
       "rekoByName": "Reconnaissance par {name}",
       "summaryFallback": "Annonce, effectif et matériel",
-      "driver": "Conducteur : {name}",
       "vehicleViaAuftrag": "Mission – vient avec"
     },
     "rapportState": {
@@ -2277,7 +2283,8 @@
       "collapsedHint": "{title} – {count} – cliquer pour déplier",
       "statusDistinctionHint": "Retour : travaux sur la place sinistrée achevés, les ressources sont encore sur le chemin du retour. Clôturé : intervention entièrement réglée, ressources libérées, retours ouverts vérifiés.",
       "overdueTitle": "{count} en retard : {titles}",
-      "overdueMore": "… et {count} de plus"
+      "overdueMore": "… et {count} de plus",
+      "hiddenHigh": "{count, plural, one {# haute} other {# hautes}} {where, select, below {plus bas} above {plus haut} other {hors de vue}}"
     },
     "search": {
       "noVehicleKeyword": "sans véhicule"
@@ -2477,7 +2484,7 @@
       "filterGroupDepot": "Emplacement",
       "filterGroupMaterialType": "Type",
       "filterGroupAssignment": "Attribution",
-      "changes": "Modifications",
+      "applyChanges": "{count, plural, one {Appliquer # modification} other {Appliquer # modifications}}",
       "vehicleDriver": "Conducteur : {name}",
       "vehicleNoDriver": "Pas de conducteur",
       "outOfService": "Pas prêt à l'engagement"
@@ -3341,7 +3348,16 @@
       "assignFailedTitle": "Non attribué",
       "assignConflictDescription": "{name} vient d’être modifié par quelqu’un d’autre – rien n’a été attribué.",
       "assignFailedDescription": "{name} n’a pas pu être attribué.",
+      "reopenKeptTitle": "{place} rouvert",
+      "reopenKeptAuftrag": "{count, plural, one {{names} reste sur la mission « {holder} » – pas repris.} other {{names} restent sur la mission « {holder} » – pas repris.}}",
+      "reopenKeptEinsatz": "{count, plural, one {{names} reste sur l’intervention « {holder} » – pas repris.} other {{names} restent sur l’intervention « {holder} » – pas repris.}}",
+      "reopenKeptElsewhere": "{count, plural, one {{names} est engagé ailleurs – pas repris.} other {{names} sont engagés ailleurs – pas repris.}}",
+      "reopenKeptToAuftrag": "Vers la mission",
+      "reopenKeptToEinsatz": "Vers l’intervention",
       "assignFailedFollowupTitle": "Non attribué",
+      "driverNotCheckedTitle": "Conducteur de {vehicle} non vérifié",
+      "driverNotCheckedDescription": "La liste des conducteurs n’est pas arrivée – choisis le conducteur maintenant.",
+      "driverNotCheckedAction": "Vérifier le conducteur",
       "assignRekoFailedTitle": "Reconnaissance non attribuée",
       "assignRekoFailedDescription": "{name} n’a pas pu être attribué à la reconnaissance.",
       "errorTitle": "Erreur",
@@ -4869,7 +4885,6 @@
       "fieldReportHint": "Le groupe annonce une nouvelle place sinistrée – arrive comme une vraie annonce."
     },
     "regie": {
-      "titleIdle": "Exercice",
       "titleRunning": "Exercice en cours · {time}",
       "titlePaused": "Exercice en pause · {time}",
       "pause": "Mettre l’exercice en pause",
@@ -5224,7 +5239,9 @@
         "message": "Message",
         "notes": "Notes",
         "name": "Nom",
-        "is_leader": "Chef d’intervention"
+        "is_leader": "Chef d’intervention",
+        "archived_at": "Archivé le",
+        "archived_by": "Archivé par"
       },
       "tables": {
         "reko_reports": "Reco",
