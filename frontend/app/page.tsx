@@ -27,7 +27,7 @@ import { ProtectedRoute } from "@/components/protected-route"
 import { useBootGate } from "@/lib/boot-cover"
 import { TrainingBand } from "@/components/training-mode-chrome"
 import { toast } from "sonner"
-import { useOperations } from "@/lib/contexts/operations-context"
+import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useReleaseUndo } from "@/lib/hooks/use-release-undo"
 import { selectFiledRapports, selectOpenRapports } from "@/components/kanban/rapport-backlog-sheet"
@@ -59,9 +59,9 @@ import { EventSelectionEmptyState } from "@/components/empty-states/event-select
 import { BoardLoadErrorPanel } from "@/components/board-load-error"
 import { SidePanel } from "@/components/kanban/side-panel"
 import { useVehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
-import { filterIncidents } from "@/lib/incident-search"
+import { filterIncidents, routeSearchIndex } from "@/lib/incident-search"
 import { MobileIncidentListView } from "@/components/mobile/mobile-incident-list-view"
-import { IncidentDialogs, useIncidentDialogs } from "@/components/kanban/incident-dialogs"
+import { useIncidentDialogs } from "@/components/kanban/use-incident-dialogs"
 import { cn } from "@/lib/utils"
 import { useBoardLayoutPrefs } from "@/lib/hooks/use-board-layout-prefs"
 import { usePersistedState } from "@/lib/hooks/use-persisted-state"
@@ -73,8 +73,13 @@ import { MaterialSidebar } from "@/components/board/material-sidebar"
 import { SlideRail } from "@/components/ui/slide-rail"
 import { useResizableWidth } from "@/lib/hooks/use-resizable-width"
 import { BoardFooter } from "@/components/board/board-footer"
+import { ArchivedEventStrip } from "@/components/archived-event-strip"
+import { useLockableOpen } from "@/lib/hooks/use-lockable-open"
 import { BoardHeader } from "@/components/board/board-header"
-import { BoardDialogs } from "@/components/board/board-dialogs"
+import { useAbschnittFilter } from "@/components/board/abschnitt-filter"
+import { abschnittCounts, matchesAbschnitt } from "@/lib/abschnitt"
+import { BoardDialogs, IncidentDialogs } from "@/components/lazy-surfaces"
+import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation"
 import { useBoardDialogActions } from "@/components/board/use-board-dialog-actions"
 import { useBoardDispatch } from "@/components/board/use-board-dispatch"
 import { useBoardDrops } from "@/components/board/use-board-drops"
@@ -93,6 +98,7 @@ export default function FireStationDashboard() {
     operations,
     formatLocation,
     refreshOperations,
+    refreshOperationsOnOpen,
     removeReko,
     updateOperation,
     setBoardDragging,
@@ -101,9 +107,9 @@ export default function FireStationDashboard() {
     assignVehicleToOperation,
     deleteOperation,
     materialOnSite,
-    isLoading,
     isLoaded,
     boardNeverLoaded,
+    paintedEventId,
   } = useOperations()
   // The board's roster is "everybody checked in", so the Appell writing an
   // attendance row changes it — see `onAttendanceChange` on the modal below.
@@ -195,7 +201,10 @@ export default function FireStationDashboard() {
   // the other list.
   const [personnelView, setPersonnelView] = usePersistedState(PERSONNEL_VIEW_KEY, DEFAULT_PERSONNEL_VIEW, isPersonnelViewPrefs)
   const [materialView, setMaterialView] = usePersistedState(MATERIAL_VIEW_KEY, DEFAULT_MATERIAL_VIEW, isMaterialViewPrefs)
-  const [newEmergencyModalOpen, setNewEmergencyModalOpen] = useState(false)
+  // An archived Ereignis takes no new Einsatz (the server refuses it, #489; the strip says so):
+  // nothing opens the form – the footer button, «N», the command palette all set this. A form
+  // already open stays, so its text is not thrown away; its save says why it fails.
+  const [newEmergencyModalOpen, setNewEmergencyModalOpen] = useLockableOpen(!!selectedEvent?.archived_at)
   // Both sidebars and the detail panel, remembered per device.
   const layout = useBoardLayoutPrefs(isMobile)
   const {
@@ -231,7 +240,18 @@ export default function FireStationDashboard() {
   // the next machine — same hook, same reasoning as both wall boards.
   const collapsedColumns = useCollapsedSections(BOARD_COLUMN_COLLAPSE_KEY, DEFAULT_COLLAPSED_COLUMN_IDS)
 
-  const selection = useBoardSelection({ layout, expandColumn: collapsedColumns.expand })
+  // The Abschnitt filter (block 34 A, beside the board search): shown while any Einsatz of the
+  // Ereignis carries an Abschnitt, counted over all of them. Its choice narrows the desktop
+  // columns and the edge chips that count them – after the search, like a second filter. A jump to a card
+  // it hides (a notification, ⌘K, the sidebar) shows all again (`revealCard`).
+  const abschnitte = useMemo(() => abschnittCounts(operations), [operations])
+  const abschnitt = useAbschnittFilter(selectedEvent?.id ?? null, abschnitte)
+  const { filter: abschnittFilter, setFilter: setAbschnittFilter } = abschnitt
+  const revealCard = useCallback((op: Operation) => {
+    if (!matchesAbschnitt(op, abschnittFilter)) setAbschnittFilter(null)
+  }, [abschnittFilter, setAbschnittFilter])
+
+  const selection = useBoardSelection({ layout, expandColumn: collapsedColumns.expand, revealCard })
   const {
     selectedOperationId,
     setSelectedOperationId,
@@ -310,9 +330,11 @@ export default function FireStationDashboard() {
     setChecklistOverridesVersion,
     handleChecklistOpenChange,
     checklistProgress,
+    checklistKnown,
   } = useBoardChecklist({
     selectedEvent,
     isMounted,
+    footerSheetOpen: activeFooterSheet !== null,
   })
   // One footer sheet at a time: another one opening (a pill, a shortcut, the Dienstzeiten
   // button) closes the Checkliste's. Opening the Checkliste closes the others (board-footer).
@@ -323,9 +345,9 @@ export default function FireStationDashboard() {
     if (activeFooterSheet) closeChecklistSheet()
   }, [activeFooterSheet])
 
-  // Refresh operations immediately when Kanban page loads – once, whatever identity
-  // `refreshOperations` has later.
-  const refreshOnMount = useEffectEvent(() => refreshOperations())
+  // Refresh operations when the Kanban page opens – once, whatever identity the function has
+  // later, and not on top of the provider's own first load (`refreshOperationsOnOpen`).
+  const refreshOnMount = useEffectEvent(() => refreshOperationsOnOpen())
   useEffect(() => {
     void refreshOnMount()
   }, [])
@@ -382,17 +404,24 @@ export default function FireStationDashboard() {
   // Memoize filtered operations to avoid unnecessary recalculations on every render.
   // The predicate itself lives in lib/incident-search so the /display board and
   // status page search exactly the same fields (§ display parity).
-  // groupId → Auftrag name, so searching a route's name also turns up the
-  // incidents that are stops on it. The operation itself only carries `groupId`,
-  // so the name has to come from the groups context.
-  const groupNames = useMemo(
-    () => new Map(groups.map((group) => [group.id, group.name])),
-    [groups],
-  )
+  // A route's name and resources also turn up the incidents that are stops on it. The
+  // operation itself only carries `groupId`, so they come from the groups context.
+  const routeIndex = useMemo(() => routeSearchIndex(groups, getGroupResources), [groups, getGroupResources])
 
   const filteredOperations = useMemo(
-    () => filterIncidents(operations, searchQuery, materials, groupNames),
-    [operations, searchQuery, materials, groupNames],
+    () => filterIncidents(operations, searchQuery, materials, routeIndex),
+    [operations, searchQuery, materials, routeIndex],
+  )
+
+  const showAllCards = useCallback(() => {
+    setSearchQuery('')
+    setAbschnittFilter(null)
+  }, [setSearchQuery, setAbschnittFilter])
+  const boardOperations = useMemo(
+    () => abschnitt.filter === null
+      ? filteredOperations
+      : filteredOperations.filter((op) => matchesAbschnitt(op, abschnitt.filter)),
+    [filteredOperations, abschnitt.filter],
   )
 
   /**
@@ -422,8 +451,8 @@ export default function FireStationDashboard() {
   const resourceBindings = useResourceBindings({
     selection,
     sheets,
-    filteredOperations,
-    setSearchQuery,
+    boardOperations,
+    showAllCards,
     setBindingsPopover,
   })
   const { collectPersonPlaces, followBinding, followPersonNow, handlePersonClick } = resourceBindings
@@ -437,6 +466,7 @@ export default function FireStationDashboard() {
   const dispatchRef = useBoardDispatch({
     drops,
     holdStatusMove: statusWorkflow.holdStatusMove,
+    isMoveQuestionOpen: statusWorkflow.isMoveQuestionOpen,
     resourceBindings,
     layout,
     sheets,
@@ -549,18 +579,31 @@ export default function FireStationDashboard() {
         {/* Übung: the same warning strip the wall display, the Karte and the
             Übungs-Steuerung carry, at the top edge of the WINDOW. Chrome, not
             content — it is fixed and out of flow, so it stays put while the board
-            scrolls, lies over the Benachrichtigungen sidebar instead of pushing
+            scrolls, lies over the bell's «Meldungen» rail instead of pushing
             the board 3px below it, and never competes with a card's priority
             colour. */}
         {selectedEvent?.training_flag && <TrainingBand />}
         <BoardHeader
           isMobile={isMobile}
           boardEdge={boardEdge}
-          filteredOperations={filteredOperations}
+          filteredOperations={boardOperations}
+          abschnitte={abschnitte}
+          abschnittTotal={operations.length}
+          abschnittFilter={abschnitt.filter}
+          onAbschnittFilter={abschnitt.setFilter}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           selectedOperationId={selectedOperationId}
         />
+        {/* Archived while open here (another desk, or a restore of it): says so, and who. */}
+        {/* The phone puts it in its own head (MobileIncidentListView). */}
+        {!isMobile && selectedEvent?.archived_at && (
+          <ArchivedEventStrip
+            archivedAt={selectedEvent.archived_at}
+            archivedBy={selectedEvent.archived_by}
+            chooseHref="/events"
+          />
+        )}
         {/* What a freshly claimed station still has to set up – admin only, gone once done. */}
         <StationSetupStrip className="mx-4 mt-3 hidden shrink-0 md:block md:mx-6" />
 
@@ -572,7 +615,8 @@ export default function FireStationDashboard() {
             formatLocation={formatLocation}
             isEditor={isEditor}
             isTraining={selectedEvent?.training_flag}
-            isLoading={isLoading}
+            isLoading={!isLoaded}
+            loadFailed={boardNeverLoaded}
             onNewIncident={canAdd ? () => setNewEmergencyModalOpen(true) : undefined}
             openRequest={mobileOpenRequest}
           />
@@ -669,7 +713,7 @@ export default function FireStationDashboard() {
             ) : (
               <div className="flex h-full gap-3 animate-in fade-in duration-300">
                 {columns.map((column) => {
-                  const columnOps = filteredOperations.filter((op) => column.id === op.status)
+                  const columnOps = boardOperations.filter((op) => column.id === op.status)
                   return (
                     <DroppableColumn
                       key={column.id}
@@ -710,7 +754,8 @@ export default function FireStationDashboard() {
                       onSort={isEditor ? handleColumnSort : undefined}
                       isCollapsed={collapsedColumns.isCollapsed(column.id)}
                       onToggleCollapsed={collapsedColumns.toggle}
-                      searchActive={searchQuery.trim() !== ""}
+                      searchActive={searchQuery.trim() !== "" || abschnitt.filter !== null}
+                      trainingEmptyHint={column.id === "incoming" && !!selectedEvent?.training_flag && operations.length === 0}
                     />
                   )
                 })}
@@ -796,7 +841,7 @@ export default function FireStationDashboard() {
             materials={materials}
             onUpdate={(updates) => {
               if (selectedOperation) {
-                updateOperation(selectedOperation.id, updates)
+                void updateOperation(selectedOperation.id, updates)
               }
             }}
             onDelete={isEditor ? (operationId) => {
@@ -874,6 +919,7 @@ export default function FireStationDashboard() {
           printSheetOpen={printSheetOpen}
           rapportBacklogSheetOpen={rapportBacklogSheetOpen}
           selectedEvent={selectedEvent}
+          answered={isEventLoaded && (!selectedEvent || (checklistKnown && paintedEventId === selectedEvent.id))}
           setActiveFooterSheet={setActiveFooterSheet}
           setAttendanceOpen={setAttendanceOpen}
           setAuftraegeFocusGroupId={setAuftraegeFocusGroupId}
@@ -956,6 +1002,8 @@ export default function FireStationDashboard() {
         stopPickerGroupId={stopPickerGroupId}
         vehicleStatusSheetOpen={vehicleStatusSheetOpen}
       />
+      {/* It owns its «Mehr» sheets (components/mobile/phone-quick-sheets.tsx). */}
+      <MobileBottomNavigation currentPage="kanban" hasSelectedEvent={!!selectedEvent} />
       <IncidentDialogs
         dialogs={dialogs}
         vehicles={vehicleTypes}

@@ -26,7 +26,7 @@ optional:
 
 **Step 0, since plan 26: the Feld-Code.** The poster QR and the Einsatzzettel
 carry a *link* token, which opens nothing at all. `POST /unlock` trades it plus
-the four digits for an *unlocked* token (good only for the picker), and
+the Feld-Code for an *unlocked* token (good only for the picker), and
 `POST /claim` trades that for a *bound* one when somebody names themselves. From
 there the token carries a ``personnel_id`` the server enforces, so a device
 cannot act as a colleague, and a ``claim_id`` so it can be logged out again —
@@ -62,9 +62,11 @@ from ..crud import planned_assignments as planned_crud
 from ..crud.feld.melden import never_left_the_window
 from ..crud.locking import lock_incident
 from ..database import after_commit, get_db
+from ..demo_activity import visitor_seen
+from ..demo_scope import release_scope
 from ..middleware.rate_limit import RateLimits, get_client_identifier, limiter
 from ..models import Event, Incident, IncidentGroup, Personnel, SchadenplatzReport
-from ..services import duplicates, incident_display
+from ..services import duplicates, incident_display, notification_service
 from ..services.audit import log_action
 from ..services.board_cards import board_response
 from ..services.duplicates import MergeRefusedError
@@ -116,6 +118,8 @@ async def require_feld_claims(
         )
     if claims.unlock_id is not None and not await crud.unlock_is_live(db, claims.unlock_id, claims.event_id):
         raise CodedHTTPException(401, ErrorCode.FELD_CODE_REENTER, "Bitte den Code neu eingeben.")
+    # The public demo: a phone on /feld is its visitor being here (app/demo_activity.py).
+    visitor_seen(claims.event_id)
     return claims
 
 
@@ -276,6 +280,7 @@ async def get_feld_context(
         event_name=event.name,
         training_flag=event.training_flag,
         station_name=await read(db, FIRESTATION_NAME),
+        code_length=len(event.feld_code),
     )
 
 
@@ -311,14 +316,21 @@ async def unlock_feld(
     per Ereignis, so the ceiling only ever bites on repeated guessing.
 
     **The refusals are told apart in the body**, because the phone screen has to
-    say something different for each: 403 carries how many tries are left, 429
+    say something different for each: 409 ``code_length`` carries how many digits the code
+    has (a code of another length is no try), 403 carries how many tries are left, 429
     carries the seconds to wait (`Retry-After` says the same, but a browser is
     only allowed to read that header cross-origin when CORS exposes it, and the
-    split-origin deployments do not). An expired link token never reaches here —
-    it is the 401 from ``require_feld_claims``.
+    split-origin deployments do not). A 429 with ``error: event_locked`` is the
+    Ereignis-wide budget: every phone and address together guessed too often, so
+    no new phone gets in with a code until the hour is over or the KP makes a new
+    code – bound phones and the editor-session door above are untouched. An expired
+    link token never reaches here — it is the 401 from ``require_feld_claims``.
     """
     if claims.unlocked or claims.personnel_id is not None or claims.claim_id is not None:
         raise CodedHTTPException(403, ErrorCode.FELD_REOPEN_QR, "Bitte den QR-Code erneut öffnen")
+    # The link and the code are the door here, not a demo visitor's login (app/demo_scope.py):
+    # the login only stands in for the code on an Ereignis of its own.
+    demo_login = release_scope(db)
     event = await _load_event(db, claims.event_id, lock=True)
 
     def locked(wait: int) -> HTTPException:
@@ -333,8 +345,20 @@ async def unlock_feld(
             headers={"Retry-After": str(wait)},
         )
 
+    def event_locked(wait: int) -> HTTPException:
+        return HTTPException(
+            status_code=429,
+            detail={
+                "error": "event_locked",
+                "retry_after": wait,
+                "message": "Zu viele Fehlversuche bei diesem Ereignis. Neue Telefone sind gesperrt – bitte beim KP melden.",
+            },
+            headers={"Retry-After": str(wait)},
+        )
+
     if payload.code is None:
-        if user is None or user.role not in ("editor", "admin"):
+        foreign = demo_login is not None and event.demo_session != demo_login
+        if user is None or user.role not in ("editor", "admin") or foreign:
             raise HTTPException(
                 status_code=403,
                 detail={"error": "code_required", "message": "Bitte den Feld-Code eingeben"},
@@ -345,15 +369,41 @@ async def unlock_feld(
     # Counted per phone AND per address (crud/feld/access.py has the rule). The address is
     # whatever the rate limiter takes for the caller, so both agree on who is asking.
     subjects = crud.code_subjects(get_client_identifier(request), payload.device)
+    # The Ereignis first: it is the lock the crew must hear about («bitte beim KP melden»), even
+    # on a phone that is also waiting out its own. Before the code is compared, so the right code
+    # is refused too – otherwise the guesser would still learn which one it was.
+    closed = await crud.event_budget_wait_seconds(db, event)
+    if closed:
+        raise event_locked(closed)
     wait = await crud.code_wait_seconds(db, event.id, subjects)
     if wait:
         raise locked(wait)
 
+    # A code of another length is no guess: it cannot match, and the length is no secret (GET
+    # /context says it). It is a phone that waited at the door while the KP made a new code
+    # («Neu» turns an older four into six). Answered with the length and not counted, so the
+    # door redraws its boxes and the crew loses no try.
+    if len(payload.code.strip()) != len(event.feld_code):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "code_length",
+                "code_length": len(event.feld_code),
+                "message": f"Der Feld-Code hat {len(event.feld_code)} Ziffern",
+            },
+        )
+
     if not crud.code_matches(event, payload.code):
         wait, left = await crud.record_code_failure(db, event.id, subjects)
-        # Committed here, not with the request: the count must survive the 403/429 below,
-        # which rolls the request back.
+        closed = await crud.record_event_failure(db, event)
+        if closed:
+            logger.warning("Feld door for event %s refuses new phones: Ereignis-wide code budget spent", event.id)
+            await notification_service.create_feld_code_budget_notification(db, event)
+        # Committed here, not with the request: the counts (and the KP's notice) must survive
+        # the 403/429 below, which rolls the request back.
         await db.commit()
+        if closed:
+            raise event_locked(closed)
         # The failure that fills the count answers "wait", not "wrong": the code the crew
         # types next is refused whatever it says, and telling them it was wrong would send
         # them looking for a better one.
@@ -776,7 +826,13 @@ async def report_pickup(
     return schemas.FieldReportState(**await crud.field_report_state(db, incident))
 
 
-@router.post("/attendance/{personnel_id}", response_model=schemas.PersonnelCheckInResponse)
+# Both attendance answers leave out `earlier_stints`: a device names itself from the roster with the
+# shared code, so the earlier «von – bis» stay with the signed-in Appell (Sol review, #502).
+@router.post(
+    "/attendance/{personnel_id}",
+    response_model=schemas.PersonnelCheckInResponse,
+    response_model_exclude={"earlier_stints"},
+)
 @limiter.limit(RateLimits.FELD)
 async def set_own_attendance(
     request: Request,
@@ -813,10 +869,22 @@ async def set_own_attendance(
     )
     if result is None:
         raise CodedHTTPException(404, ErrorCode.FELD_PERSON_NOT_FOUND, "Person nicht gefunden")
+    # The desk's card and Appell follow at once: a return clears «ausgecheckt · Noch zugewiesen»,
+    # a departure shows it – with the socket up, nothing else would tell them.
+    after_commit(
+        db,
+        broadcast_personnel_update,
+        {"id": str(result.id), "name": result.name, "checked_in": result.checked_in, "event_id": str(event.id)},
+        "update",
+    )
     return result
 
 
-@router.put("/attendance/{personnel_id}/plan", response_model=schemas.PersonnelCheckInResponse)
+@router.put(
+    "/attendance/{personnel_id}/plan",
+    response_model=schemas.PersonnelCheckInResponse,
+    response_model_exclude={"earlier_stints"},
+)
 @limiter.limit(RateLimits.FELD)
 async def set_own_attendance_plan(
     request: Request,

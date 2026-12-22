@@ -78,6 +78,14 @@ describe('amber is not a fact', () => {
       .flatMap((line, i) => (WARM.test(line) ? [`${file}:${i + 1}`] : []))
     expect(offenders).toEqual([])
   })
+
+  // The board footer is a row of tools, and a tool is not a warning – «Übungs-Steuerung» least
+  // of all: Übung is hatched ink, never amber (ENT-09). Nothing in the footer says «schau hin»,
+  // so the file paints no `warning` at all.
+  it('paints no amber in the board footer', () => {
+    const AMBER = /(?<![\w-])(?:[a-z-]+:)*(?:bg|text|border|ring|outline|fill|stroke)-warning(?![\w])/
+    expect(offenders(['components/board/board-footer.tsx'], AMBER)).toEqual([])
+  })
 })
 
 // --- the colour map (consistency sweep 17.11.2026, COL; docs/DESIGN.md «Colour roles») ---

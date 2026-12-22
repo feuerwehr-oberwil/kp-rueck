@@ -1,0 +1,186 @@
+{
+  "_comment": [
+    "Answers of swisstopo's SearchServer (api3.geo.admin.ch), recorded on 04.12.2026 for a station",
+    "at 47.5143, 7.5574 – Oberwil BL. Keyed by the typed text. `local` is the call inside the box",
+    "around the station (sr 2056, bbox 2605176,1257060,2612725,1268190), `broad` the one without a",
+    "box. A call that is not recorded here is one the search must not make.",
+    "Every hit is in the provider's order and keeps the attrs the search reads; the rest is cut."
+  ],
+  "Hauptstrasse 40": {
+    "local": [
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 40 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.513885498046875, "lon": 7.554958820343018},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4105 Biel-Benken BL</b>", "detail": "hauptstrasse 40 4105 biel-benken bl 2764 biel-benken ch bl", "lat": 47.50699234008789, "lon": 7.528346061706543},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4102 Binningen</b>", "detail": "hauptstrasse 40 4102 binningen 2765 binningen ch bl", "lat": 47.54132080078125, "lon": 7.573753356933594},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4107 Ettingen</b>", "detail": "hauptstrasse 40 4107 ettingen 2768 ettingen ch bl", "lat": 47.48054504394531, "lon": 7.544053077697754},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4153 Reinach BL</b>", "detail": "hauptstrasse 40 4153 reinach bl 2773 reinach _bl_ ch bl", "lat": 47.49247360229492, "lon": 7.588845252990723},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4147 Aesch BL</b>", "detail": "hauptstrasse 40 4147 aesch bl 2761 aesch _bl_ ch bl", "lat": 47.46622848510742, "lon": 7.599340438842773},
+      {"origin": "address", "label": "Hauptstrasse 40a <b>4153 Reinach BL</b>", "detail": "hauptstrasse 40a 4153 reinach bl 2773 reinach _bl_ ch bl", "lat": 47.49250411987305, "lon": 7.588559150695801},
+      {"origin": "address", "label": "Hauptstrasse 40a <b>4147 Aesch BL</b>", "detail": "hauptstrasse 40a 4147 aesch bl 2761 aesch _bl_ ch bl", "lat": 47.46630859375, "lon": 7.599147319793701}
+    ]
+  },
+  "Hauptstr 40": {
+    "local": [
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 40 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.513885498046875, "lon": 7.554958820343018},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4105 Biel-Benken BL</b>", "detail": "hauptstrasse 40 4105 biel-benken bl 2764 biel-benken ch bl", "lat": 47.50699234008789, "lon": 7.528346061706543},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4102 Binningen</b>", "detail": "hauptstrasse 40 4102 binningen 2765 binningen ch bl", "lat": 47.54132080078125, "lon": 7.573753356933594},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4107 Ettingen</b>", "detail": "hauptstrasse 40 4107 ettingen 2768 ettingen ch bl", "lat": 47.48054504394531, "lon": 7.544053077697754},
+      {"origin": "address", "label": "Hauptstrasse 40a <b>4153 Reinach BL</b>", "detail": "hauptstrasse 40a 4153 reinach bl 2773 reinach _bl_ ch bl", "lat": 47.49250411987305, "lon": 7.588559150695801},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4153 Reinach BL</b>", "detail": "hauptstrasse 40 4153 reinach bl 2773 reinach _bl_ ch bl", "lat": 47.49247360229492, "lon": 7.588845252990723},
+      {"origin": "address", "label": "Hauptstrasse 40a <b>4147 Aesch BL</b>", "detail": "hauptstrasse 40a 4147 aesch bl 2761 aesch _bl_ ch bl", "lat": 47.46630859375, "lon": 7.599147319793701},
+      {"origin": "address", "label": "Hauptstrasse 40 <b>4147 Aesch BL</b>", "detail": "hauptstrasse 40 4147 aesch bl 2761 aesch _bl_ ch bl", "lat": 47.46622848510742, "lon": 7.599340438842773}
+    ]
+  },
+  "Hauptstrase 4": {
+    "local": [
+      {"origin": "address", "label": "Bahnhofstrasse 2 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 2 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51432418823242, "lon": 7.557437419891357},
+      {"origin": "address", "label": "Hauptstrasse 21 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 21 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.5143928527832, "lon": 7.557281970977783},
+      {"origin": "address", "label": "Hauptstrasse 23 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 23 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51435089111328, "lon": 7.557201385498047},
+      {"origin": "address", "label": "Hauptstrasse 27 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 27 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.514198303222656, "lon": 7.557160377502441},
+      {"origin": "address", "label": "Stasigässli 29 <b>4104 Oberwil BL</b>", "detail": "stasigaessli 29 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51415252685547, "lon": 7.557168006896973},
+      {"origin": "address", "label": "Bahnhofstrasse 6 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 6 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51408767700195, "lon": 7.557692527770996},
+      {"origin": "address", "label": "Bahnhofstrasse 4 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 4 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51396942138672, "lon": 7.557482719421387},
+      {"origin": "address", "label": "Hauptstrasse 25 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 25 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51421356201172, "lon": 7.557075023651123},
+      {"origin": "address", "label": "Hauptstrasse 16 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 16 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51471710205078, "lon": 7.557284355163574},
+      {"origin": "address", "label": "Hauptstrasse 16a <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 16a 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.5147819519043, "lon": 7.557486534118652}
+    ],
+    "broad": [
+      {"origin": "gazetteer", "label": "<i>Ort</i> <b>Les 4 Vents</b> (NE) - Val-de-Ruz", "detail": "les 4 vents val-de-ruz", "lat": 47.04767990112305, "lon": 6.893570899963379},
+      {"origin": "gazetteer", "label": "<i>Ort</i> <b>Root D4</b> (LU) - Root", "detail": "root d4 root", "lat": 47.103755950927734, "lon": 8.373629570007324},
+      {"origin": "gazetteer", "label": "<i>Landesgrenzstein</i> <b>6.4/4</b> (GR) - Val Müstair", "detail": "6.4/4 val muestair", "lat": 46.63833236694336, "lon": 10.42650318145752},
+      {"origin": "gazetteer", "label": "<i>Landesgrenzstein</i> <b>124.4</b> () - ", "detail": "124.4", "lat": 47.443641662597656, "lon": 7.4165568351745605},
+      {"origin": "gazetteer", "label": "<i>Landesgrenzstein</i> <b>84.4</b> (GE) - Troinex", "detail": "84.4 troinex", "lat": 46.15336608886719, "lon": 6.158061981201172},
+      {"origin": "gazetteer", "label": "<i>Landesgrenzstein</i> <b>14.4/3(R)sv</b> (TI) - Lugano", "detail": "14.4/3_r_sv lugano", "lat": 45.97959899902344, "lon": 9.002124786376953},
+      {"origin": "gazetteer", "label": "<i>Landesgrenzstein</i> <b>584.4</b> (JU) - Soubey", "detail": "584.4 soubey", "lat": 47.32539749145508, "lon": 7.017137050628662},
+      {"origin": "gazetteer", "label": "<i>Landesgrenzstein</i> <b>594.4</b> (JU) - Soubey", "detail": "594.4 soubey", "lat": 47.31719207763672, "lon": 7.015137672424316},
+      {"origin": "gazetteer", "label": "<i>Landesgrenzstein</i> <b>131.4</b> (GE) - Satigny", "detail": "131.4 satigny", "lat": 46.2347412109375, "lon": 6.027607440948486},
+      {"origin": "gazetteer", "label": "<i>Landesgrenzstein</i> <b>7.1/4.B</b> () - ", "detail": "7.1/4.b", "lat": 46.03913497924805, "lon": 9.011698722839355}
+    ]
+  },
+  "Hinter dem Schulhaus": {
+    "local": [
+      {"origin": "address", "label": "Hinter dem Pfandgraben 1a <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 1a 4123 allschwil 2762 allschwil ch bl", "lat": 47.541568756103516, "lon": 7.537881374359131},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 1 <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 1 4123 allschwil 2762 allschwil ch bl", "lat": 47.5417366027832, "lon": 7.538063049316406},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 1d <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 1d 4123 allschwil 2762 allschwil ch bl", "lat": 47.5416259765625, "lon": 7.537362575531006},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 2 <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 2 4123 allschwil 2762 allschwil ch bl", "lat": 47.54207229614258, "lon": 7.5380048751831055},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 1b <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 1b 4123 allschwil 2762 allschwil ch bl", "lat": 47.54181671142578, "lon": 7.537524700164795},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 1c <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 1c 4123 allschwil 2762 allschwil ch bl", "lat": 47.541934967041016, "lon": 7.536986351013184},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 9 <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 9 4123 allschwil 2762 allschwil ch bl", "lat": 47.54179000854492, "lon": 7.536253929138184},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 15b <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 15b 4123 allschwil 2762 allschwil ch bl", "lat": 47.541709899902344, "lon": 7.535550117492676},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 15 <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 15 4123 allschwil 2762 allschwil ch bl", "lat": 47.54207992553711, "lon": 7.535921096801758},
+      {"origin": "address", "label": "Hinter dem Pfandgraben 15a <b>4123 Allschwil</b>", "detail": "hinter dem pfandgraben 15a 4123 allschwil 2762 allschwil ch bl", "lat": 47.542259216308594, "lon": 7.5360822677612305}
+    ],
+    "broad": [
+      {"origin": "gazetteer", "label": "<i>Ort</i> <b>Hinter dem Ack</b> (AR) - Speicher", "detail": "hinter dem ack speicher", "lat": 47.426387786865234, "lon": 9.447624206542969},
+      {"origin": "gazetteer", "label": "<i>Flurname swisstopo</i> <b>Hinter dem Schloss</b> (ZH) - Winterthur", "detail": "hinter dem schloss winterthur", "lat": 47.51021957397461, "lon": 8.772648811340332},
+      {"origin": "gazetteer", "label": "<i>Flurname swisstopo</i> <b>Ob dem Schulhaus</b> (BE) - Madiswil", "detail": "ob dem schulhaus madiswil", "lat": 47.15156936645508, "lon": 7.764283180236816},
+      {"origin": "gazetteer", "label": "<i>Flurname swisstopo</i> <b>Hinter dem Grossbach</b> (UR) - Realp", "detail": "hinter dem grossbach realp", "lat": 46.5586051940918, "lon": 8.453666687011719},
+      {"origin": "gazetteer", "label": "<i>Flurname swisstopo</i> <b>Hinter dem Geissberg</b> (AG) - Remigen", "detail": "hinter dem geissberg remigen", "lat": 47.53157043457031, "lon": 8.169032096862793},
+      {"origin": "gazetteer", "label": "<i>Lokalname swisstopo</i> <b>Hinter dem Grat</b> (BE) - Oberried am Brienzersee", "detail": "hinter dem grat oberried am brienzersee", "lat": 46.77345657348633, "lon": 7.954314231872559},
+      {"origin": "gazetteer", "label": "<i>Flurname swisstopo</i> <b>Hinter dem Turm</b> (SG) - Rheineck", "detail": "hinter dem turm rheineck", "lat": 47.46427536010742, "lon": 9.582684516906738},
+      {"origin": "gazetteer", "label": "<i>Flurname swisstopo</i> <b>Hinter dem Guspisbach</b> (UR) - Hospental", "detail": "hinter dem guspisbach hospental", "lat": 46.5943489074707, "lon": 8.5685453414917},
+      {"origin": "gazetteer", "label": "<i>Flurname swisstopo</i> <b>Hinter dem Dorf</b> (GR) - Sils im Domleschg", "detail": "hinter dem dorf sils im domleschg", "lat": 46.699302673339844, "lon": 9.454143524169922},
+      {"origin": "gazetteer", "label": "<b>Hinter dem Stock</b> (FR) - Murten", "detail": "hinter dem stock murten", "lat": 46.88783645629883, "lon": 7.111009120941162}
+    ]
+  },
+  "Langegasse 10": {
+    "local": [
+      {"origin": "address", "label": "Langegasse 10 <b>4102 Binningen</b>", "detail": "langegasse 10 4102 binningen 2765 binningen ch bl", "lat": 47.5391731262207, "lon": 7.569417953491211},
+      {"origin": "address", "label": "Langegasse 103 <b>4104 Oberwil BL</b>", "detail": "langegasse 103 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.50896072387695, "lon": 7.560568332672119},
+      {"origin": "address", "label": "Langegasse 105 <b>4104 Oberwil BL</b>", "detail": "langegasse 105 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.509063720703125, "lon": 7.561263084411621},
+      {"origin": "address", "label": "Langegasse 107 <b>4104 Oberwil BL</b>", "detail": "langegasse 107 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.508949279785156, "lon": 7.561232089996338},
+      {"origin": "address", "label": "Langegasse 109 <b>4104 Oberwil BL</b>", "detail": "langegasse 109 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.50879669189453, "lon": 7.561140060424805},
+      {"origin": "address", "label": "Langegasse 10a <b>4102 Binningen</b>", "detail": "langegasse 10a 4102 binningen 2765 binningen ch bl", "lat": 47.539127349853516, "lon": 7.569540977478027},
+      {"origin": "address", "label": "Langegasse 10b <b>4102 Binningen</b>", "detail": "langegasse 10b 4102 binningen 2765 binningen ch bl", "lat": 47.539276123046875, "lon": 7.569723129272461}
+    ]
+  },
+  "Bahnhofstrasse 22": {
+    "local": [
+      {"origin": "address", "label": "Bahnhofstrasse 22 <b>4106 Therwil</b>", "detail": "bahnhofstrasse 22 4106 therwil 2775 therwil ch bl", "lat": 47.49904251098633, "lon": 7.55515718460083},
+      {"origin": "address", "label": "Bahnhofstrasse 22 <b>4108 Witterswil</b>", "detail": "bahnhofstrasse 22 4108 witterswil 2481 witterswil ch so", "lat": 47.486812591552734, "lon": 7.523014545440674}
+    ]
+  },
+  "Mühlemattstrasse 30": {
+    "local": [],
+    "broad": [
+      {"origin": "address", "label": "Mühlemattstrasse 30 <b>4625 Oberbuchsiten</b>", "detail": "muehlemattstrasse 30 4625 oberbuchsiten 2406 oberbuchsiten ch so", "lat": 47.30616760253906, "lon": 7.7733235359191895},
+      {"origin": "address", "label": "Mühlemattstrasse 30a <b>4410 Liestal</b>", "detail": "muehlemattstrasse 30a 4410 liestal 2829 liestal ch bl", "lat": 47.4901237487793, "lon": 7.729599475860596},
+      {"origin": "address", "label": "Mühlemattstrasse 12 <b>3007 Bern</b>", "detail": "muehlemattstrasse 12 3007 bern 351 bern ch be", "lat": 46.94288635253906, "lon": 7.4347734451293945},
+      {"origin": "address", "label": "Mühlemattstrasse 14a <b>3007 Bern</b>", "detail": "muehlemattstrasse 14a 3007 bern 351 bern ch be", "lat": 46.94309616088867, "lon": 7.434323787689209},
+      {"origin": "address", "label": "Mühlemattstrasse 14 <b>3007 Bern</b>", "detail": "muehlemattstrasse 14 3007 bern 351 bern ch be", "lat": 46.94281768798828, "lon": 7.434590816497803},
+      {"origin": "address", "label": "Mühlemattstrasse 15a <b>3007 Bern</b>", "detail": "muehlemattstrasse 15a 3007 bern 351 bern ch be", "lat": 46.94260787963867, "lon": 7.434816837310791},
+      {"origin": "address", "label": "Mühlemattstrasse 16 <b>3007 Bern</b>", "detail": "muehlemattstrasse 16 3007 bern 351 bern ch be", "lat": 46.94273376464844, "lon": 7.4343414306640625},
+      {"origin": "address", "label": "Mühlemattstrasse 25b <b>3007 Bern</b>", "detail": "muehlemattstrasse 25b 3007 bern 351 bern ch be", "lat": 46.94208908081055, "lon": 7.434130668640137},
+      {"origin": "address", "label": "Mühlemattstrasse 25a <b>3007 Bern</b>", "detail": "muehlemattstrasse 25a 3007 bern 351 bern ch be", "lat": 46.94221115112305, "lon": 7.433849811553955},
+      {"origin": "address", "label": "Mühlemattstrasse 25c <b>3007 Bern</b>", "detail": "muehlemattstrasse 25c 3007 bern 351 bern ch be", "lat": 46.94220733642578, "lon": 7.43419885635376}
+    ]
+  },
+  "Bahnhofstrasse 1 Zürich": {
+    "local": [
+      {"origin": "address", "label": "Bahnhofstrasse 2 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 2 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51432418823242, "lon": 7.557437419891357},
+      {"origin": "address", "label": "Bahnhofstrasse 6 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 6 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51408767700195, "lon": 7.557692527770996},
+      {"origin": "address", "label": "Bahnhofstrasse 4 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 4 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51396942138672, "lon": 7.557482719421387},
+      {"origin": "address", "label": "Bahnhofstrasse 4b <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 4b 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51377868652344, "lon": 7.557305812835693},
+      {"origin": "address", "label": "Bahnhofstrasse 10 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 10 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51395034790039, "lon": 7.556941509246826},
+      {"origin": "address", "label": "Bahnhofstrasse 12 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 12 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.5136604309082, "lon": 7.557127952575684},
+      {"origin": "address", "label": "Bahnhofstrasse 17 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 17 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51374435424805, "lon": 7.557923793792725},
+      {"origin": "address", "label": "Bahnhofstrasse 15 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 15 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.5137825012207, "lon": 7.557980537414551},
+      {"origin": "address", "label": "Bahnhofstrasse 13 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 13 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51384353637695, "lon": 7.558079242706299},
+      {"origin": "address", "label": "Bahnhofstrasse 12a <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 12a 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.513710021972656, "lon": 7.556935787200928}
+    ],
+    "broad": [
+      {"origin": "address", "label": "Bahnhofstrasse 1 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 1 8001 zuerich 261 zuerich ch zh", "lat": 47.367347717285156, "lon": 8.539949417114258},
+      {"origin": "address", "label": "Bahnhofstrasse 10 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 10 8001 zuerich 261 zuerich ch zh", "lat": 47.36818313598633, "lon": 8.540020942687988},
+      {"origin": "address", "label": "Bahnhofstrasse 11 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 11 8001 zuerich 261 zuerich ch zh", "lat": 47.36870574951172, "lon": 8.539264678955078},
+      {"origin": "address", "label": "Bahnhofstrasse 12 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 12 8001 zuerich 261 zuerich ch zh", "lat": 47.368221282958984, "lon": 8.540009498596191},
+      {"origin": "address", "label": "Bahnhofstrasse 13 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 13 8001 zuerich 261 zuerich ch zh", "lat": 47.3688850402832, "lon": 8.539422988891602},
+      {"origin": "address", "label": "Bahnhofstrasse 14 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 14 8001 zuerich 261 zuerich ch zh", "lat": 47.36845779418945, "lon": 8.540050506591797},
+      {"origin": "address", "label": "Bahnhofstrasse 16 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 16 8001 zuerich 261 zuerich ch zh", "lat": 47.36861801147461, "lon": 8.539859771728516},
+      {"origin": "address", "label": "Bahnhofstrasse 17 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 17 8001 zuerich 261 zuerich ch zh", "lat": 47.369110107421875, "lon": 8.539041519165039},
+      {"origin": "address", "label": "Bahnhofstrasse 18 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 18 8001 zuerich 261 zuerich ch zh", "lat": 47.368839263916016, "lon": 8.540140151977539},
+      {"origin": "address", "label": "Bahnhofstrasse 100 <b>8001 Zürich</b>", "detail": "bahnhofstrasse 100 8001 zuerich 261 zuerich ch zh", "lat": 47.376224517822266, "lon": 8.539688110351562}
+    ]
+  },
+  "4410 Liestal": {
+    "local": [],
+    "broad": [
+      {"origin": "address", "label": "Wetterchrüzstrasse # <b>4410 Liestal</b>", "detail": "wetterchruezstrasse # 4410 liestal 2829 liestal ch bl", "lat": 47.477596282958984, "lon": 7.731935024261475},
+      {"origin": "address", "label": "Rosenberg # <b>4410 Liestal</b>", "detail": "rosenberg # 4410 liestal 2829 liestal ch bl", "lat": 47.497459411621094, "lon": 7.691135883331299},
+      {"origin": "address", "label": "Rosenstrasse 1a <b>4410 Liestal</b>", "detail": "rosenstrasse 1a 4410 liestal 2829 liestal ch bl", "lat": 47.48585891723633, "lon": 7.737558364868164},
+      {"origin": "address", "label": "Rufsteinweg 1 <b>4410 Liestal</b>", "detail": "rufsteinweg 1 4410 liestal 2829 liestal ch bl", "lat": 47.48221969604492, "lon": 7.733189105987549},
+      {"origin": "address", "label": "Fichtenstrasse 1 <b>4410 Liestal</b>", "detail": "fichtenstrasse 1 4410 liestal 2829 liestal ch bl", "lat": 47.492271423339844, "lon": 7.724422931671143},
+      {"origin": "address", "label": "Sigmundstrasse 1a <b>4410 Liestal</b>", "detail": "sigmundstrasse 1a 4410 liestal 2829 liestal ch bl", "lat": 47.4792594909668, "lon": 7.743680000305176},
+      {"origin": "address", "label": "Arisdörferstrasse 1a <b>4410 Liestal</b>", "detail": "arisdoerferstrasse 1a 4410 liestal 2829 liestal ch bl", "lat": 47.48684310913086, "lon": 7.739144325256348},
+      {"origin": "address", "label": "Fraumattstrasse 1 <b>4410 Liestal</b>", "detail": "fraumattstrasse 1 4410 liestal 2829 liestal ch bl", "lat": 47.49123764038086, "lon": 7.730215072631836},
+      {"origin": "address", "label": "Lindenstockweg 1a <b>4410 Liestal</b>", "detail": "lindenstockweg 1a 4410 liestal 2829 liestal ch bl", "lat": 47.49570083618164, "lon": 7.745451927185059},
+      {"origin": "address", "label": "Bergstrasse 1 <b>4410 Liestal</b>", "detail": "bergstrasse 1 4410 liestal 2829 liestal ch bl", "lat": 47.47447204589844, "lon": 7.732973575592041}
+    ]
+  },
+  "4104": {
+    "local": [
+      {"origin": "zipcode", "label": "<b>4104 - Oberwil BL</b>", "detail": "4104", "lat": 47.51918411254883, "lon": 7.5453200340271},
+      {"origin": "address", "label": "Bahnhofstrasse 2 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 2 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51432418823242, "lon": 7.557437419891357},
+      {"origin": "address", "label": "Hauptstrasse 21 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 21 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.5143928527832, "lon": 7.557281970977783},
+      {"origin": "address", "label": "Hauptstrasse 23 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 23 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51435089111328, "lon": 7.557201385498047},
+      {"origin": "address", "label": "Hauptstrasse 27 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 27 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.514198303222656, "lon": 7.557160377502441},
+      {"origin": "address", "label": "Stasigässli 29 <b>4104 Oberwil BL</b>", "detail": "stasigaessli 29 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51415252685547, "lon": 7.557168006896973},
+      {"origin": "address", "label": "Bahnhofstrasse 6 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 6 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51408767700195, "lon": 7.557692527770996},
+      {"origin": "address", "label": "Bahnhofstrasse 4 <b>4104 Oberwil BL</b>", "detail": "bahnhofstrasse 4 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51396942138672, "lon": 7.557482719421387},
+      {"origin": "address", "label": "Hauptstrasse 25 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 25 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51421356201172, "lon": 7.557075023651123},
+      {"origin": "address", "label": "Hauptstrasse 16 <b>4104 Oberwil BL</b>", "detail": "hauptstrasse 16 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51471710205078, "lon": 7.557284355163574}
+    ]
+  },
+  "Bruderholz": {
+    "local": [
+      {"origin": "gazetteer", "label": "<i>Flurname swisstopo</i> <b>Bruderholz</b> (BL) - Oberwil (BL)", "detail": "bruderholz oberwil _bl_", "lat": 47.50825881958008, "lon": 7.577613830566406},
+      {"origin": "gazetteer", "label": "<i>Ort</i> <b>Bruderholz</b> (BL) - Bottmingen", "detail": "bruderholz bottmingen", "lat": 47.5272102355957, "lon": 7.583661079406738},
+      {"origin": "gazetteer", "label": "<i>Quartierteil</i> <b>Bruderholz</b> (BL) - Binningen", "detail": "bruderholz binningen", "lat": 47.53419876098633, "lon": 7.581789016723633},
+      {"origin": "gazetteer", "label": "<i>Quartier</i> <b>Bruderholz</b> (BS) - Basel", "detail": "bruderholz basel", "lat": 47.532981872558594, "lon": 7.594476222991943},
+      {"origin": "address", "label": "Bruderholzstrasse 1a <b>4104 Oberwil BL</b>", "detail": "bruderholzstrasse 1a 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51590347290039, "lon": 7.5640482902526855},
+      {"origin": "address", "label": "Bruderholzstrasse 8a <b>4104 Oberwil BL</b>", "detail": "bruderholzstrasse 8a 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51535415649414, "lon": 7.564183235168457},
+      {"origin": "address", "label": "Bruderholzstrasse 6b <b>4104 Oberwil BL</b>", "detail": "bruderholzstrasse 6b 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.51538848876953, "lon": 7.564212322235107},
+      {"origin": "address", "label": "Bruderholzstrasse 1b <b>4104 Oberwil BL</b>", "detail": "bruderholzstrasse 1b 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.515872955322266, "lon": 7.564150810241699},
+      {"origin": "address", "label": "Bruderholzstrasse 10 <b>4104 Oberwil BL</b>", "detail": "bruderholzstrasse 10 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.5150260925293, "lon": 7.564385414123535},
+      {"origin": "address", "label": "Bruderholzstrasse 1c <b>4104 Oberwil BL</b>", "detail": "bruderholzstrasse 1c 4104 oberwil bl 2771 oberwil _bl_ ch bl", "lat": 47.515830993652344, "lon": 7.564332485198975}
+    ]
+  }
+}

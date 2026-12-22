@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { ApiJournalEntry } from "@/lib/api/types"
 import {
+  dueFrom,
   filterJournal,
   foldJournal,
   formatJournalTime,
@@ -9,8 +10,10 @@ import {
   journalCounts,
   mergeJournal,
   mergedInto,
+  openPendenzen,
   stripIncidentQuery,
   suggestIncidents,
+  ticksByPendenz,
 } from "./journal"
 
 let seq = 0
@@ -31,6 +34,8 @@ function row(over: Partial<ApiJournalEntry> = {}): ApiJournalEntry {
     created_at: new Date(Date.UTC(2026, 9, 8, 10, seq)).toISOString(),
     author_name: "Dispo",
     corrects_id: null,
+    due_at: null,
+    resolves_id: null,
     ...over,
   }
 }
@@ -146,5 +151,36 @@ describe("mergedInto", () => {
     expect(mergedInto([into]).get("dup")).toBe("Gartenweg 4")
     const undo = row({ kind: "incident", category: "status", incident_id: "dup", data: { action: "unmerge", other_title: "Gartenweg 4" } })
     expect(mergedInto([undo, into]).has("dup")).toBe(false)
+  })
+})
+
+describe("Pendenzen", () => {
+  it("are open until a tick row points at them, the one due first on top", () => {
+    const later = row({ due_at: "2026-10-08T23:15:00Z" })
+    const sooner = row({ due_at: "2026-10-08T22:30:00Z" })
+    const ticked = row({ due_at: "2026-10-08T22:00:00Z" })
+    const tick = row({ resolves_id: ticked.id, text: ticked.text })
+    const entries = [later, sooner, ticked, tick, row()]
+    const open = openPendenzen(foldJournal(entries), ticksByPendenz(entries))
+    expect(open.map((p) => p.line.entry.id)).toEqual([sooner.id, later.id])
+  })
+
+  it("take a clock time earlier than now as tomorrow", () => {
+    const now = new Date(2026, 11, 4, 23, 41).getTime()
+    expect(dueFrom({ clock: "01:00" }, now)).toEqual(new Date(2026, 11, 5, 1, 0))
+    expect(dueFrom({ clock: "23:50" }, now)).toEqual(new Date(2026, 11, 4, 23, 50))
+    expect(dueFrom({ clock: "23:41" }, now)).toEqual(new Date(2026, 11, 5, 23, 41))
+    expect(dueFrom({ minutes: 30 }, now)).toEqual(new Date(2026, 11, 5, 0, 11))
+    expect(dueFrom({ clock: "25:00" }, now)).toBeNull()
+  })
+
+  it("keep the clock time across a clock change", () => {
+    // noon on a spring-forward day (in zones with one): 02:59 tomorrow is 02:59, not 03:59
+    const now = new Date(2026, 2, 29, 12, 0).getTime()
+    const due = dueFrom({ clock: "02:59" }, now)
+    expect([due?.getDate(), due?.getHours(), due?.getMinutes()]).toEqual([30, 2, 59])
+    // after the change that night: today's 02:59 was skipped, so it is tomorrow's
+    const late = dueFrom({ clock: "02:59" }, new Date(2026, 2, 29, 3, 30).getTime())
+    expect([late?.getDate(), late?.getHours(), late?.getMinutes()]).toEqual([30, 2, 59])
   })
 })

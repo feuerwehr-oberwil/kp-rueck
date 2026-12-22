@@ -25,12 +25,26 @@ function row(id: string, seq: number, event: string): ApiJournalEntry {
     created_at: "2026-10-08T10:00:00Z",
     author_name: null,
     corrects_id: null,
+    due_at: null,
+    resolves_id: null,
   }
 }
 
 afterEach(() => api.getJournal.mockReset())
 
 describe("useJournal", () => {
+  it("is loading from its first render, until the first read is over", async () => {
+    api.getJournal.mockResolvedValue({ entries: [], latest_seq: 0 })
+    const seen: boolean[] = []
+    renderHook(() => {
+      const journal = useJournal("A", true)
+      seen.push(journal.isLoading)
+    })
+    await waitFor(() => expect(seen.at(-1)).toBe(false))
+    expect(seen[0]).toBe(true)
+    expect(seen.lastIndexOf(true)).toBeLessThan(seen.indexOf(false))
+  })
+
   it("drops a slow answer for the Ereignis it has already left", async () => {
     let releaseA!: (p: ApiJournalPage) => void
     api.getJournal.mockImplementation((eventId: string) =>
@@ -54,5 +68,17 @@ describe("useJournal", () => {
     // …and B's cursor was not moved to A's 900
     act(() => result.current.reload())
     await waitFor(() => expect(api.getJournal).toHaveBeenLastCalledWith("B", 5))
+  })
+
+  it("drops a confirmed row of the Ereignis it has already left", async () => {
+    api.getJournal.mockResolvedValue({ entries: [], latest_seq: 0 })
+    const { result, rerender } = renderHook(({ id }) => useJournal(id, true), { initialProps: { id: "A" } })
+    // the «Erledigt» POST started on A answers after the switch, through A's render
+    const acceptOnA = result.current.accept
+    rerender({ id: "B" })
+    await waitFor(() => expect(api.getJournal).toHaveBeenCalledWith("B", 0))
+    act(() => acceptOnA(row("a-done", 7, "A")))
+    act(() => acceptOnA(row("b-done", 8, "B")))
+    expect(result.current.entries.map((e) => e.id)).toEqual(["b-done"])
   })
 })

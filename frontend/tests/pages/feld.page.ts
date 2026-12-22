@@ -86,13 +86,13 @@ export class FeldPage extends BasePage {
    * Open the poster link and walk the door (plan 26).
    *
    * The link alone opens nothing since decision 13: it buys the right to be
-   * asked for the Feld-Code. Every field test therefore starts with four
+   * asked for the Feld-Code. Every field test therefore starts with the
    * digits, which is also the honest simulation of a crew scanning the poster.
    */
   async open(link: string, code: string) {
     await this.page.goto(link);
     await expect(this.codeInput).toBeVisible({ timeout: 15_000 });
-    // The fourth digit submits by itself — no button to click.
+    // The last digit submits by itself — no button to click.
     await this.codeInput.fill(code);
     // The picker is what the code buys.
     await expect(this.personSearch).toBeVisible({ timeout: 15_000 });

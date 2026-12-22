@@ -21,7 +21,7 @@ from httpx import AsyncClient
 
 from app.config import settings
 from app.logging_config import SecretQueryFilter, redact_secrets
-from app.services.divera_poller import DiveraPoller
+from app.services.divera_poller import DiveraPoller, DiveraRefusedError
 
 KEY = "divera-key-that-must-not-leak-4711"
 
@@ -81,13 +81,21 @@ async def test_the_poller_logs_neither_a_status_error_nor_a_network_error_with_t
     for handler in (
         lambda request: httpx.Response(401, json={}),
         lambda request: (_ for _ in ()).throw(httpx.ConnectError("boom", request=request)),
+        # Divera's refusal message may echo the key back.
+        lambda request: httpx.Response(200, json={"success": False, "message": f"invalid accesskey {KEY}"}),
     ):
         poller._http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-        with caplog.at_level(logging.DEBUG), pytest.raises(httpx.HTTPError):
+        with caplog.at_level(logging.DEBUG), pytest.raises((httpx.HTTPError, DiveraRefusedError)) as raised:
             await poller._fetch_and_process_alarms(sink)
+        # The loop logs the first failure of a streak; each case here starts one.
+        poller._consecutive_failures = 0
+        with caplog.at_level(logging.DEBUG):
+            poller._failed(raised.value)
         await poller._http_client.aclose()
 
-    assert caplog.text
+    assert "HTTP 401" in caplog.text
+    assert "ConnectError" in caplog.text
+    assert "DiveraRefusedError" in caplog.text
     assert KEY not in caplog.text
 
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { Operation } from '@/lib/contexts/operations-context'
 import type { Person } from '@/lib/contexts/personnel-context'
@@ -13,7 +13,9 @@ vi.mock('@/lib/contexts/operations-context', () => ({
 vi.mock('@/lib/contexts/personnel-context', () => ({
   usePersonnel: () => ({ personnel: [crew] }),
 }))
-vi.mock('@/lib/api-client', () => ({ apiClient: { setIncidentFieldReport: vi.fn() } }))
+// Loosely typed: the row does not read the answer, so a test can hold a save open with any promise.
+const setIncidentFieldReport = vi.hoisted(() => vi.fn<(incidentId: string, update: object) => Promise<unknown>>())
+vi.mock('@/lib/api-client', () => ({ apiClient: { setIncidentFieldReport } }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 import { FieldMessageThread, FieldReportsRow } from '@/components/kanban/field-reports-row'
@@ -159,5 +161,69 @@ describe('the whole labelled row toggles (§P2.9)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Abholung nötig/ }))
     expect(apiClient.setIncidentFieldReport).not.toHaveBeenCalled()
+  })
+})
+
+describe('the time of a Funkmeldung', () => {
+  it('keeps typed digits in a draft and saves once, on Enter or blur', async () => {
+    const { apiClient } = await import('@/lib/api-client')
+    vi.mocked(apiClient.setIncidentFieldReport).mockClear()
+    renderWithIntl(
+      <FieldReportsRow
+        operation={operation({ pickupNeeded: true, pickupRequestedAt: new Date(2026, 7, 9, 8, 13) })}
+        only={['pickup']}
+      />,
+    )
+    const time = screen.getByLabelText('Zeit für «Abholung nötig»')
+
+    // «0915» as the browser reports it: a change per digit, the first one a wrong time.
+    for (const value of ['00:13', '09:13', '09:01', '09:15']) fireEvent.change(time, { target: { value } })
+    expect(apiClient.setIncidentFieldReport).not.toHaveBeenCalled()
+    expect(time).toHaveValue('09:15')
+
+    fireEvent.keyDown(time, { key: 'Enter' })
+    fireEvent.blur(time)
+    // Still usable while the save runs: a disabled field would hand the keys to the detail.
+    expect(time).toBeEnabled()
+    await act(async () => {})
+    expect(apiClient.setIncidentFieldReport).toHaveBeenCalledTimes(1)
+    // The time alone – not the note, which is this mount's copy.
+    expect(apiClient.setIncidentFieldReport).toHaveBeenCalledWith('incident-1', {
+      pickup_requested_at: new Date(2026, 7, 9, 9, 15).toISOString(),
+    })
+  })
+
+  it('sends a correction typed during a save after it, read against the time that save wrote', async () => {
+    const first = Promise.withResolvers<void>()
+    setIncidentFieldReport.mockClear()
+    setIncidentFieldReport.mockReturnValueOnce(first.promise)
+    renderWithIntl(
+      <FieldReportsRow
+        operation={operation({ pickupNeeded: true, pickupRequestedAt: new Date(2026, 7, 9, 17, 0) })}
+        only={['pickup']}
+      />,
+    )
+    const time = screen.getByLabelText('Zeit für «Abholung nötig»')
+    const enter = (value: string) => {
+      fireEvent.change(time, { target: { value } })
+      fireEvent.keyDown(time, { key: 'Enter' })
+    }
+
+    // 17:00 → 04:00 is the next morning. The row still says 17:00 while that save runs.
+    enter('04:00')
+    enter('06:00')
+    await act(async () => {})
+    expect(setIncidentFieldReport.mock.calls).toEqual([
+      ['incident-1', { pickup_requested_at: new Date(2026, 7, 10, 4, 0).toISOString() }],
+    ])
+
+    first.resolve()
+    // 06:00 of that morning – read against the row's 17:00 it would be the morning before.
+    await waitFor(() =>
+      expect(setIncidentFieldReport).toHaveBeenLastCalledWith('incident-1', {
+        pickup_requested_at: new Date(2026, 7, 10, 6, 0).toISOString(),
+      }),
+    )
+    expect(setIncidentFieldReport).toHaveBeenCalledTimes(2)
   })
 })

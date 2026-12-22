@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 import { wsClient } from "@/lib/websocket-client"
+import { useTabReleased } from "@/lib/tab-release"
 
 const subscribeSocket = (onChange: () => void) => wsClient.onStatusChange(onChange)
 const socketConnected = () => wsClient.getStatus() === "connected"
@@ -16,14 +17,16 @@ const socketConnected = () => wsClient.getStatus() === "connected"
  *   (`socket-bridge.ts`, which also refetches once when the socket comes back).
  *
  * A tick never starts a second read while one is out; the next tick waits for the interval.
+ * No tick at all in a released tab (`lib/tab-release.ts`, the public demo) – a wall's too.
  */
 export function usePollOptions(
   intervalMs: number,
   { pauseWhenHidden = true, skipWhileWsConnected = false }: { pauseWhenHidden?: boolean; skipWhileWsConnected?: boolean } = {},
 ) {
   const connected = useSyncExternalStore(subscribeSocket, socketConnected, () => false)
+  const released = useTabReleased()
   return {
-    refetchInterval: skipWhileWsConnected && connected ? false : intervalMs,
+    refetchInterval: released || (skipWhileWsConnected && connected) ? false : intervalMs,
     refetchIntervalInBackground: !pauseWhenHidden,
     refetchOnWindowFocus: pauseWhenHidden,
   } as const

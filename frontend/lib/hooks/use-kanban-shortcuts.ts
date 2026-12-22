@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { directionFromKey, type BoardDirection } from "@/lib/board-keyboard-nav"
 
 import { translateOutsideReact } from "@/lib/i18n-messages"
-import { openCommandPalette } from "@/components/ui/command-palette"
+import { openCommandPalette } from "@/lib/app-events"
 import type { Operation } from "@/lib/contexts/operations-context"
 import type { UseGPrefixNavigation } from "./use-g-prefix-navigation"
 import { isTypingTarget } from "@/lib/typing-target"

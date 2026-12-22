@@ -46,7 +46,7 @@ import { IncidentNumber } from "@/components/ui/incident-number"
 import { useTranslations } from "next-intl"
 import {
   AlertTriangle, Axe, Binoculars, Building2, FileCheck, FileText, Footprints,
-  Clock, Layers, MapPin, Package, Phone, Search, Siren, Timer, Truck, Users, Waypoints,
+  Clock, Layers, LogOut, MapPin, Package, Phone, Siren, Timer, Truck, Users, Waypoints,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -254,16 +254,34 @@ export function DisplayIncidentCard({
         .join(" · ")
     : ""
 
+  // The card's title: the number the radio says, then the address, as one run of text.
+  // The space between them is real: a screen reader says «7 Talstrasse 11», and a narrow card
+  // may break there rather than inside the street name. It has no width – the number's margin
+  // is the gap.
+  const title = (
+    <>
+      <IncidentNumber number={operation.number} className="mr-1.5 text-[0.8rem]" />
+      <span className="text-[0px]">{" "}</span>
+      {getIncidentLocationLabel(operation)}
+    </>
+  )
+
   // Resolved up front for the same reason the kanban card does it: the resource
   // block owns a rule and a gap, so a block whose every row is switched off has
   // to take both with it.
   const showRekoPerson = cardView.reko && !!operation.assignedReko
   const showCrewRow = cardView.mannschaft && !auftrag && operation.crew.length > 0
+  // People who went home while still assigned: a count, never names (mock pick 15B) – the
+  // wall and the share link report that the desk has something to release, not who.
+  const away = cardView.mannschaft && !auftrag ? (operation.checkedOutCrew ?? []) : []
+  const checkedOutCount = away.filter((member) => member.wentHome).length
+  // Assigned but never checked in (the Appell's bin took their only stint): not «ausgecheckt».
+  const notCheckedInCount = away.length - checkedOutCount
   const showVehicleRow = cardView.fahrzeuge && !auftrag && (operation.zuFuss || operation.vehicles.length > 0)
   const showMaterialRow = cardView.material && !auftrag && operation.materials.length > 0
   const showNachbarhilfeRow = !!operation.nachbarhilfe
   const showResourceBlock =
-    showRekoPerson || showCrewRow || showVehicleRow || showMaterialRow || showNachbarhilfeRow
+    showRekoPerson || showCrewRow || away.length > 0 || showVehicleRow || showMaterialRow || showNachbarhilfeRow
   const showMeldungBlock = cardView.meldung && !!operation.notes
   const showMelderBlock = cardView.melder && !!(operation.contact || operation.contactPhone)
   const showAuftragBlock = cardView.auftrag && !!auftrag
@@ -278,7 +296,9 @@ export function DisplayIncidentCard({
       className={cn(
         // px-3 py-2, not the desk's p-4 (VISUAL-07 C): the denser card is what
         // lets a full storm column fit the wall at a readable root size.
-        "operation-card border border-border border-l-4 bg-card/80 backdrop-blur-sm px-3 py-2 transition-all",
+        // Named properties, never `transition-all`: the board fits the page's root size to the cards,
+        // and a card that animates its own text size and padding keeps moving after the fit.
+        "operation-card border border-border border-l-4 bg-card/80 backdrop-blur-sm px-3 py-2 transition-[background-color,border-color,box-shadow]",
         PRIORITY_CARD_CLASSES[priority],
         onClick && "cursor-pointer hover:bg-muted/20",
         // The other window said "this one", or the status just changed: the one
@@ -298,10 +318,13 @@ export function DisplayIncidentCard({
               {/* 1.25rem (VISUAL-07 C): the address is what the room reads
                   first. It hyphenates rather than truncating (WALL_TEXT_WRAP). */}
               <h3 className={cn("font-bold text-xl text-foreground leading-[1.15]", WALL_TEXT_WRAP)}>
-                <IncidentNumber number={operation.number} className="mr-1.5 text-[0.8rem]" />
-                {/* An open-able card's address is a real button: Tab reaches it and Enter or
-                    Space opens the detail (hunt 2026-11-24). The whole card stays the pointer
-                    target; the button only adds the keyboard's way in. */}
+                {/* An open-able card's title is a real button: Tab reaches it and Enter or
+                    Space opens the detail. The whole card stays the pointer target; the
+                    button only adds the keyboard's way in. The number is inside it: a button
+                    is one box on its line, so an address that wraps would start on the line
+                    below a number that stands before the button. `max-w-full`: that box
+                    otherwise grows to its longest unbreakable piece and runs past the card
+                    instead of breaking the piece. */}
                 {onClick ? (
                   <button
                     type="button"
@@ -309,12 +332,12 @@ export function DisplayIncidentCard({
                       event.stopPropagation()
                       onClick()
                     }}
-                    className="rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="max-w-full rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    {getIncidentLocationLabel(operation)}
+                    {title}
                   </button>
                 ) : (
-                  getIncidentLocationLabel(operation)
+                  title
                 )}
               </h3>
               {/* A crew standing at the kerb is the last thing a wall display
@@ -455,7 +478,7 @@ export function DisplayIncidentCard({
           <div className={cn(SECTION_RULE, "space-y-1", WALL_CAPTION)}>
             {showRekoPerson && operation.assignedReko && (
               <div className="flex items-start gap-1.5">
-                <Search className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                <Binoculars className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
                 <div className="flex flex-wrap items-center gap-1 min-w-0">
                   {/* `WALL_CHIP` + `CHIP_TEXT`: a lone over-long chip shrinks
                       to the card and wraps, it never shoves the row past the
@@ -509,6 +532,15 @@ export function DisplayIncidentCard({
                   })}
                 </div>
               </div>
+            )}
+            {([["card.checkedOutCount", checkedOutCount], ["card.notCheckedInCount", notCheckedInCount]] as const).map(
+              ([key, count]) =>
+                count > 0 && (
+                  <div key={key} data-checked-out className="flex items-center gap-1.5 rounded-sm bg-warning/15 px-1.5 py-1 text-warning-foreground">
+                    <LogOut className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+                    <span className="min-w-0 break-words">{t(key, { count })}</span>
+                  </div>
+                ),
             )}
             {showVehicleRow && (
               <div className="flex items-start gap-1.5">

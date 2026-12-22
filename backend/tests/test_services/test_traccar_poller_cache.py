@@ -1,9 +1,9 @@
 """Tests for the position cache on TraccarPoller.
 
-The cache exists for one reason: request handlers must never call Traccar themselves.
-`GET /api/notifications/` holds a pooled DB connection for its whole duration and is polled
-every 10 s by every connected board, so an unreachable GPS server used to park one connection
-per client per round and drain the pool (20 + 10 overflow) in well under a minute.
+The cache exists for one reason: code that holds a database connection must never call Traccar
+itself. The notification rules once ran inside `GET /api/notifications/`, polled every 10 s by
+every connected board, so an unreachable GPS server used to park one connection per client per
+round and drain the pool (20 + 10 overflow) in well under a minute.
 
 These tests pin the three properties a reader depends on: fresh positions come back, stale ones
 do not, and stopping the poller drops the cache rather than leaving it to age out.

@@ -117,11 +117,11 @@ export interface paths {
          * Create Demo Sandbox
          * @description Create a fresh per-visitor sandbox event with the demo scenario.
          *
-         *     Each demo visitor gets their own board so simultaneous visitors don't
-         *     fight over the same cards. Master resources (personnel/vehicles/materials)
-         *     stay shared. At the cap, returns the oldest sandbox instead (graceful
-         *     degradation back to shared-board behavior — never an error). Sandboxes
-         *     are garbage-collected by the periodic demo reset.
+         *     Each demo visitor gets their own board, owned by their login session: they see and touch
+         *     only that one (app/demo_scope.py). Master resources (personnel/vehicles/materials) stay
+         *     shared. At the cap a visitor who is away makes room (`_make_room`); when nobody is, the
+         *     answer is 503 and the login page says so. A login that owns its few Ereignisse already gets
+         *     409 (`demo_scope.EVENTS_PER_LOGIN`). The periodic demo reset removes every sandbox.
          *
          *     Any authenticated demo user may call this — viewers too — so viewers land
          *     on their own Demo-Lage instead of a shared base event. This is safe because
@@ -1151,7 +1151,10 @@ export interface paths {
         };
         /**
          * List Events
-         * @description List all events (excluding archived by default).
+         * @description List all events (excluding archived by default), the most recently active first.
+         *
+         *     ``total`` counts every event the filter matches, not only this page: the Ereignis list
+         *     asks for the 500 most recent in one request and says when there are more.
          *
          *     Args:
          *         include_archived: Include archived events in results
@@ -1163,6 +1166,10 @@ export interface paths {
         /**
          * Create Event
          * @description Create a new event (editor only), including the automatic Standard-Aufträge.
+         *
+         *     In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an
+         *     address makes only so many per hour: every login is a new visitor, so the count per login
+         *     alone would let one caller fill the demo.
          */
         post: operations["create_event_api_events__post"];
         delete?: never;
@@ -1302,6 +1309,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/{event_id}/journal/pendenzen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Open Pendenzen
+         * @description The Pendenzen nobody has ticked off yet, soonest due first, in their newest wording –
+         *     the count on the board's «Verlauf» button, without reading the whole log.
+         */
+        get: operations["read_open_pendenzen_api_events__event_id__journal_pendenzen_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/{event_id}/journal": {
         parameters: {
             query?: never;
@@ -1322,6 +1350,8 @@ export interface paths {
          * Append Journal Line
          * @description A manual line — something that happened and belongs to no card, or one that the
          *     operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+         *     A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
+         *     `event_archived_no_new`; a plain line stays allowed.
          */
         post: operations["append_journal_line_api_events__event_id__journal_post"];
         delete?: never;
@@ -1346,6 +1376,28 @@ export interface paths {
          *     which writes its own row.
          */
         post: operations["correct_journal_line_api_events__event_id__journal__entry_id__corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}/journal/{entry_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick Off Pendenz
+         * @description «Erledigt» on a Pendenz, from the Verlauf or the bell: a new manual row with the
+         *     Pendenz's newest wording. A Pendenz is done once – a second tick (another board, a retry)
+         *     answers with the row the first one wrote. Its bell warning is dismissed with it.
+         */
+        post: operations["tick_off_pendenz_api_events__event_id__journal__entry_id__done_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1465,7 +1517,7 @@ export interface paths {
         };
         /**
          * Export Event Report
-         * @description Generate a presentable PDF after-action report (Einsatzrapport) for an event.
+         * @description Generate a presentable PDF after-action report (Einsatztagebuch) for an event.
          *
          *     Unlike the Excel audit export (built for billing), this is a formatted debrief
          *     /handover document: cover block, summary counts, an incident overview table and
@@ -1562,12 +1614,11 @@ export interface paths {
         };
         /**
          * List Incidents
-         * @description List incidents for a specific event.
+         * @description List incidents for a specific event, one page of at most 500.
          *
          *     Sets `X-Total-Count` to the number of incidents matching the filters before
-         *     skip/limit, so the client can tell a complete board from a truncated one. Without it
-         *     a truncated board is indistinguishable from a small one — the client sees a plain
-         *     array either way and has nothing to warn the operator with.
+         *     skip/limit, so a caller can tell a full list from one page of it: the body is a
+         *     plain array either way.
          *
          *     Args:
          *         event_id: Event ID to filter incidents (required)
@@ -1585,6 +1636,31 @@ export interface paths {
          *     Triggers immediate sync (event-based) after creation.
          */
         post: operations["create_incident_api_incidents__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/incidents/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Board Incidents
+         * @description Every Einsatz of an Ereignis in one read, the closed ones too: what the board draws.
+         *
+         *     No page and no limit. A board has no «next page», so a card that is not in the answer
+         *     cannot be reached. One statement selects the rows: a card that another desk moves
+         *     meanwhile is neither left out nor returned twice, which pages over `position` could not
+         *     promise. The token wall reads the same way (`api/viewer.py`). `GET /` is the paged list.
+         */
+        get: operations["list_board_incidents_api_incidents_board_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2213,6 +2289,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/kp-front": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kp Front Preview
+         * @description What «An KP Front übergeben» would send now – the confirm shows it, the send carries its
+         *     fingerprint back. Answers also where the hand-over is off: the confirm still shows the list.
+         */
+        get: operations["kp_front_preview_api_incidents__incident_id__kp_front_get"];
+        put?: never;
+        /**
+         * Hand Over To Kp Front
+         * @description «An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).
+         *
+         *     Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
+         *     a marked card: no send, the same card – unless its address moved since the last send, then it
+         *     goes as a correction (`corrected`, mock pick 23 A). `created: false` confirms nothing of what
+         *     was sent: the card says «gesendet, nicht bestätigt» (`kp_front_status`). 403 `kp_front_off` in the demo, an Übung or on a
+         *     role that refuses it, 409 `kp_front_not_leading` where the other system leads the
+         *     Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
+         *     (`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP
+         *     Front said no; `kp_front_unreachable` when its answer did not come or could not be read –
+         *     KP Front may have the Einsatz then, and a retry settles it without a second one.
+         */
+        post: operations["hand_over_to_kp_front_api_incidents__incident_id__kp_front_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/incidents/{incident_id}/transfer": {
         parameters: {
             query?: never;
@@ -2821,6 +2932,54 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/closures/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Closures
+         * @description The Ereignis's Sperrungen, oldest first.
+         */
+        get: operations["list_closures_api_closures__get"];
+        put?: never;
+        /**
+         * Create Closure
+         * @description «+ Sperrung» (editor only). 404: no such Ereignis. 409 ``event_archived``.
+         */
+        post: operations["create_closure_api_closures__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/closures/{closure_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Closure
+         * @description «Entfernen» (editor only). 404 when it is gone already.
+         */
+        delete: operations["remove_closure_api_closures__closure_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Closure
+         * @description «Text ändern» (editor only). 404 when it is gone.
+         */
+        patch: operations["update_closure_api_closures__closure_id__patch"];
         trace?: never;
     };
     "/api/personnel/": {
@@ -3665,7 +3824,8 @@ export interface paths {
         };
         /**
          * List Material Groups
-         * @description List all material groups with their materials.
+         * @description List all material groups with their materials (one query for all of them: every board
+         *     load reads this list).
          */
         get: operations["list_material_groups_api_material_groups__get"];
         put?: never;
@@ -4261,11 +4421,15 @@ export interface paths {
          *     per Ereignis, so the ceiling only ever bites on repeated guessing.
          *
          *     **The refusals are told apart in the body**, because the phone screen has to
-         *     say something different for each: 403 carries how many tries are left, 429
+         *     say something different for each: 409 ``code_length`` carries how many digits the code
+         *     has (a code of another length is no try), 403 carries how many tries are left, 429
          *     carries the seconds to wait (`Retry-After` says the same, but a browser is
          *     only allowed to read that header cross-origin when CORS exposes it, and the
-         *     split-origin deployments do not). An expired link token never reaches here —
-         *     it is the 401 from ``require_feld_claims``.
+         *     split-origin deployments do not). A 429 with ``error: event_locked`` is the
+         *     Ereignis-wide budget: every phone and address together guessed too often, so
+         *     no new phone gets in with a code until the hour is over or the KP makes a new
+         *     code – bound phones and the editor-session door above are untouched. An expired
+         *     link token never reaches here — it is the 401 from ``require_feld_claims``.
          */
         post: operations["unlock_feld_api_feld_unlock_post"];
         delete?: never;
@@ -5320,10 +5484,10 @@ export interface paths {
         };
         /**
          * Get Current Notifications
-         * @description Get all active notifications for the specified event.
+         * @description The bell's rows of the Ereignis as stored: every active one, then the last dismissed ones.
          *
-         *     Evaluates all notification rules and returns active (non-dismissed) notifications. A standby
-         *     box evaluates only in an Ereignis it leads; elsewhere it returns the mirrored rows as they are.
+         *     Reads only. The rules are evaluated on a clock (background/notification_watch.py), which
+         *     sends `notification_update` when the list changed – a board reads again then.
          */
         get: operations["get_current_notifications_api_notifications__get"];
         put?: never;
@@ -5729,7 +5893,7 @@ export interface paths {
         put?: never;
         /**
          * Simulate Pickup
-         * @description Inject "Abholung nötig" / "Abholung erledigt" on its own (decision 24).
+         * @description Inject "Abholung nötig" / "Abholung disponiert" on its own (decision 24).
          *
          *     Until now a pickup could only be simulated bundled with "Einsatz beendet",
          *     which is the one moment a real crew often does *not* know yet: the vehicle
@@ -5738,7 +5902,7 @@ export interface paths {
          *     raise the warning but never clear it.
          *
          *     Goes through ``crud.feld.record_pickup``, so the Restliste, the map and the
-         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»
+         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»
          *     is the lift that came (``self_drive=False``), never «Wir fahren selbst».
          */
         post: operations["simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post"];
@@ -5759,11 +5923,16 @@ export interface paths {
         put?: never;
         /**
          * Simulate Vehicle Breakdown
-         * @description Inject "Fahrzeug fällt aus": a random assigned vehicle becomes unavailable.
+         * @description Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
          *
-         *     Stops the vehicle's simulated GPS drive (if any) and raises a critical
-         *     notification — the trainee has to unassign it and dispatch a replacement.
-         *     The assignment is deliberately left in place: cleaning up is the exercise.
+         *     Raises a critical exercise notification, writes the fact on the incident and parks the
+         *     vehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The
+         *     assignment is deliberately left in place: cleaning up is the exercise.
+         *
+         *     The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
+         *     is never touched: a drill that marked the real TLF defect kept it out of every real
+         *     alarm until someone cleared it by hand (Astra hunt 2026-12-12, kp-rueck-1). The fact,
+         *     keyed by the assignment, is what marks the vehicle as down in this Übung.
          */
         post: operations["simulate_vehicle_breakdown_api_training_events__event_id__simulate_vehicle_breakdown__incident_id__post"];
         delete?: never;
@@ -6026,7 +6195,7 @@ export interface paths {
         };
         /**
          * Get Weather
-         * @description Radar frames + warnings for the station, as last polled. `enabled: false` when the
+         * @description Radar frames, the river gauge and warnings for the station, as last polled. `enabled: false` when the
          *     deployment switched the layer off (WEATHER_ENABLED=false).
          */
         get: operations["get_weather_api_weather__get"];
@@ -6117,8 +6286,8 @@ export interface paths {
          * Create Intake Alarm
          * @description Create an alarm from the public intake form (no authentication, token only).
          *
-         *     Validates the token, enforces the demo cap, creates the incident flagged as
-         *     intake, then broadcasts and syncs exactly like the authenticated create path.
+         *     Validates the token, creates the incident flagged as intake, then broadcasts
+         *     and syncs exactly like the authenticated create path.
          */
         post: operations["create_intake_alarm_api_intake_alarm_post"];
         delete?: never;
@@ -6225,6 +6394,16 @@ export interface components {
             formattedAddress: string;
             /** Attribution */
             attribution: string;
+            /**
+             * Exact
+             * @description The one hit a client may pin without the operator picking it: the only address in the station's area whose street and house number are the typed text.
+             */
+            exact: boolean;
+            /**
+             * Outside Area
+             * @description Not in the station's area – its own town (home_city) around the Magazin. Always false while no home city is set.
+             */
+            outside_area: boolean;
         };
         /**
          * AlarmAck
@@ -6276,6 +6455,10 @@ export interface components {
             priority?: string | null;
             /** Started At */
             started_at?: string | null;
+            /** Upstream Source */
+            upstream_source?: string | null;
+            /** Upstream Id */
+            upstream_id?: string | null;
         };
         /**
          * AlarmWebhookSecret
@@ -6405,6 +6588,12 @@ export interface components {
              * @enum {string}
              */
             purpose?: "crew" | "reko";
+            not_present?: components["schemas"]["NotPresent"] | null;
+            /**
+             * Down In Exercise
+             * @default false
+             */
+            down_in_exercise?: boolean;
         };
         /**
          * AssignmentUpdate
@@ -6446,6 +6635,22 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
+        };
+        /**
+         * AttendanceStint
+         * @description One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`).
+         */
+        AttendanceStint: {
+            /**
+             * Checked In At
+             * Format: date-time
+             */
+            checked_in_at: string;
+            /**
+             * Checked Out At
+             * Format: date-time
+             */
+            checked_out_at: string;
         };
         /** AuditCleanupHealth */
         AuditCleanupHealth: {
@@ -6888,6 +7093,49 @@ export interface components {
             /** Build */
             build?: string | null;
         };
+        /** ClosureCreate */
+        ClosureCreate: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Text */
+            text: string;
+        };
+        /** ClosureResponse */
+        ClosureResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ClosureUpdate */
+        ClosureUpdate: {
+            /** Text */
+            text: string;
+        };
         /**
          * ComponentFailure
          * @description A component whose check raised: the exception's type name, never its message.
@@ -7012,7 +7260,7 @@ export interface components {
         };
         /**
          * DemoSandboxResponse
-         * @description The visitor's own sandbox Ereignis – or, at the cap, the oldest one (`reused`).
+         * @description The visitor's own sandbox Ereignis.
          */
         DemoSandboxResponse: {
             /**
@@ -7022,8 +7270,6 @@ export interface components {
             event_id: string;
             /** Name */
             name: string;
-            /** Reused */
-            reused: boolean;
         };
         /**
          * DeploymentRole
@@ -7348,6 +7594,12 @@ export interface components {
             poll_count: number;
             /** Error Count */
             error_count: number;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Started */
+            started: boolean;
+            /** Stale */
+            stale: boolean;
         };
         /**
          * DiveraResponseKindCounts
@@ -7760,6 +8012,8 @@ export interface components {
             updated_at: string;
             /** Archived At */
             archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /**
              * Last Activity At
              * Format: date-time
@@ -7815,6 +8069,16 @@ export interface components {
              * @default 0
              */
             attendees_present?: number;
+            /**
+             * Open Pendenzen
+             * @default []
+             */
+            open_pendenzen?: components["schemas"]["JournalEntryOut"][];
+            /**
+             * Revision
+             * @default
+             */
+            revision?: string;
         };
         /**
          * EventSpecialFunctionCreate
@@ -8255,6 +8519,9 @@ export interface components {
          *     the right brigade and the right Ereignis; the code gates the roster and the
          *     work, never the name of the drill. `station_name` is the Allgemein setting
          *     and may be empty on an unconfigured station.
+         *
+         *     `code_length` is how many digits the door asks for: six, or four for a code made before
+         *     the six-digit codes (`models.FELD_CODE_DIGITS`), so its posters and slips stay valid.
          */
         FeldContextResponse: {
             /** Event Name */
@@ -8263,6 +8530,8 @@ export interface components {
             training_flag: boolean;
             /** Station Name */
             station_name: string;
+            /** Code Length */
+            code_length: number;
         };
         /**
          * FeldDuplicateCandidate
@@ -8672,7 +8941,7 @@ export interface components {
         };
         /**
          * FeldUnlockRequest
-         * @description The four digits from under the QR poster — or none at all from a phone that is logged in.
+         * @description The digits from under the QR poster — or none at all from a phone that is logged in.
          *
          *     ``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person
          *     who has a login on this station is not who the code keeps out. Without a valid session that
@@ -8998,6 +9267,37 @@ export interface components {
             trigger: components["schemas"]["FireHubTrigger"];
         };
         /**
+         * GaugeOut
+         * @description The one configured BAFU river gauge (block 35 B). Fields are None until a reading came in.
+         */
+        GaugeOut: {
+            /** Station Id */
+            station_id: string;
+            /** Name */
+            name: string | null;
+            /** Water */
+            water: string | null;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Level M */
+            level_m: number | null;
+            /** Measured At */
+            measured_at: string | null;
+            /** Trend Cm Per H */
+            trend_cm_per_h: number | null;
+            /** Stale */
+            stale: boolean;
+            /** Stale After Seconds */
+            stale_after_seconds: number;
+            status: components["schemas"]["WeatherSourceStatus"];
+            /** Attribution */
+            attribution: string;
+            /** Source Url */
+            source_url: string;
+        };
+        /**
          * GenerateEmergencyRequest
          * @description Schema for manual emergency generation request.
          */
@@ -9264,6 +9564,8 @@ export interface components {
              * @default false
              */
             zu_fuss?: boolean;
+            /** Abschnitt */
+            abschnitt?: string | null;
             /** Group Id */
             group_id?: string | null;
             /**
@@ -9499,6 +9801,8 @@ export interface components {
              * @default false
              */
             zu_fuss?: boolean;
+            /** Abschnitt */
+            abschnitt?: string | null;
             /** Group Id */
             group_id?: string | null;
             /**
@@ -9602,6 +9906,10 @@ export interface components {
             pickup_requested_at?: string | null;
             /** Pickup Requested By */
             pickup_requested_by?: string | null;
+            /** Kp Front Handoff At */
+            kp_front_handoff_at?: string | null;
+            /** Kp Front Status */
+            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
             /**
              * Field Requests
              * @default []
@@ -9750,6 +10058,8 @@ export interface components {
             am_warten_note?: string | null;
             /** Zu Fuss */
             zu_fuss?: boolean | null;
+            /** Abschnitt */
+            abschnitt?: string | null;
             /** Group Id */
             group_id?: string | null;
             /**
@@ -9762,6 +10072,185 @@ export interface components {
             text_base?: {
                 [key: string]: string;
             } | null;
+        };
+        /**
+         * IncidentUpdateResponse
+         * @description The answer to a status change or an edit: the card, plus what a reopen out of
+         *     «Abgeschlossen» left elsewhere (empty otherwise). Only the caller gets the list –
+         *     the WebSocket broadcast carries the plain card.
+         */
+        IncidentUpdateResponse: {
+            /** Title */
+            title: string;
+            type: components["schemas"]["IncidentType"];
+            priority: components["schemas"]["IncidentPriority"];
+            /** Location Address */
+            location_address?: string | null;
+            /** Location Lat */
+            location_lat?: string | null;
+            /** Location Lng */
+            location_lng?: string | null;
+            /** @default incoming */
+            status?: components["schemas"]["IncidentStatus"];
+            /** Description */
+            description?: string | null;
+            /** Contact */
+            contact?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /**
+             * Nachbarhilfe
+             * @default false
+             */
+            nachbarhilfe?: boolean;
+            /** Nachbarhilfe Note */
+            nachbarhilfe_note?: string | null;
+            /**
+             * Am Warten
+             * @default false
+             */
+            am_warten?: boolean;
+            /** Am Warten Note */
+            am_warten_note?: string | null;
+            /**
+             * Zu Fuss
+             * @default false
+             */
+            zu_fuss?: boolean;
+            /** Abschnitt */
+            abschnitt?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Number */
+            number?: number | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position?: number;
+            /**
+             * Group Position
+             * @default 0
+             */
+            group_position?: number;
+            /**
+             * Source
+             * @default operator
+             */
+            source?: string;
+            /** Source Ref */
+            source_ref?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Created By */
+            created_by?: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Status Changed At */
+            status_changed_at?: string | null;
+            /**
+             * Assigned Vehicles
+             * @default []
+             */
+            assigned_vehicles?: components["schemas"]["AssignedVehicle"][];
+            /**
+             * Has Completed Reko
+             * @default false
+             */
+            has_completed_reko?: boolean;
+            /** Reko Arrived At */
+            reko_arrived_at?: string | null;
+            /**
+             * Reko Arrived By Kp
+             * @default false
+             */
+            reko_arrived_by_kp?: boolean;
+            /** Field Complete Reported At */
+            field_complete_reported_at?: string | null;
+            /** Field Complete Reported By */
+            field_complete_reported_by?: string | null;
+            /** Field Arrived At */
+            field_arrived_at?: string | null;
+            /** Field Arrived By */
+            field_arrived_by?: string | null;
+            /**
+             * Field Arrived By Automation
+             * @default false
+             */
+            field_arrived_by_automation?: boolean;
+            /**
+             * Has Schadenplatz Rapport
+             * @default false
+             */
+            has_schadenplatz_rapport?: boolean;
+            /**
+             * Has Schadenplatz Rapport Draft
+             * @default false
+             */
+            has_schadenplatz_rapport_draft?: boolean;
+            /**
+             * Has Been Dispatched
+             * @default false
+             */
+            has_been_dispatched?: boolean;
+            /**
+             * Pickup Needed
+             * @default false
+             */
+            pickup_needed?: boolean;
+            /** Pickup Note */
+            pickup_note?: string | null;
+            /** Pickup Requested At */
+            pickup_requested_at?: string | null;
+            /** Pickup Requested By */
+            pickup_requested_by?: string | null;
+            /** Kp Front Handoff At */
+            kp_front_handoff_at?: string | null;
+            /** Kp Front Status */
+            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
+            /**
+             * Field Requests
+             * @default []
+             */
+            field_requests?: components["schemas"]["FieldRequestResponse"][];
+            /** Leader Name */
+            leader_name?: string | null;
+            /** Effective Leader Id */
+            effective_leader_id?: string | null;
+            /** Location Display */
+            location_display?: string | null;
+            /** Possible Duplicate Of Id */
+            possible_duplicate_of_id?: string | null;
+            /**
+             * Kept Elsewhere
+             * @default []
+             */
+            kept_elsewhere?: components["schemas"]["KeptElsewhere"][];
+            /**
+             * From Real Alarm
+             * @description This incident came from a genuine dispatch alarm, not a simulated drill one.
+             */
+            readonly from_real_alarm: boolean;
         };
         /** InstallIdResult */
         InstallIdResult: {
@@ -9886,6 +10375,7 @@ export interface components {
             builtin_alarm_paths?: ("generic-webhook" | "manual-intake" | "operator")[];
             /** Known Providers */
             known_providers?: components["schemas"]["KnownProvider"][];
+            kp_front?: components["schemas"]["KpFrontHandoff"];
             deployment?: components["schemas"]["DeploymentRole"];
         };
         /**
@@ -9899,8 +10389,16 @@ export interface components {
             text: string;
         };
         /**
+         * JournalDoneCreate
+         * @description Tick a Pendenz off. The server writes the «Erledigt» row with the Pendenz's wording.
+         */
+        JournalDoneCreate: {
+            /** Client Id */
+            client_id: string;
+        };
+        /**
          * JournalEntryCreate
-         * @description A manual line. `client_id` makes a retried POST harmless.
+         * @description A manual line. `client_id` makes a retried POST harmless. `due_at` makes it a Pendenz.
          */
         JournalEntryCreate: {
             /** Client Id */
@@ -9909,6 +10407,8 @@ export interface components {
             text: string;
             /** Incident Id */
             incident_id?: string | null;
+            /** Due At */
+            due_at?: string | null;
         };
         /**
          * JournalEntryOut
@@ -9967,6 +10467,10 @@ export interface components {
             author_name: string | null;
             /** Corrects Id */
             corrects_id: string | null;
+            /** Due At */
+            due_at?: string | null;
+            /** Resolves Id */
+            resolves_id?: string | null;
         };
         /**
          * JournalPage
@@ -9977,6 +10481,32 @@ export interface components {
             entries: components["schemas"]["JournalEntryOut"][];
             /** Latest Seq */
             latest_seq: number;
+        };
+        /**
+         * KeptElsewhere
+         * @description A resource a reopen left where it is: released by the completion, Jetzt elsewhere since.
+         *     ``holder_*``: the Einsatz (``incident``) or Auftrag (``group``) of this Ereignis that has it;
+         *     None when what holds it is outside this Ereignis.
+         */
+        KeptElsewhere: {
+            /**
+             * Resource Type
+             * @enum {string}
+             */
+            resource_type: "personnel" | "vehicle" | "material";
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Name */
+            name: string;
+            /** Holder Kind */
+            holder_kind?: ("incident" | "group") | null;
+            /** Holder Id */
+            holder_id?: string | null;
+            /** Holder Label */
+            holder_label?: string | null;
         };
         /**
          * KnownProvider
@@ -10050,6 +10580,107 @@ export interface components {
         KpFieldMessageCreate: {
             /** Message */
             message: string;
+        };
+        /**
+         * KpFrontAlarm
+         * @description The alarm KP Front gets – the portable subset of both apps' `AlarmIn`.
+         */
+        KpFrontAlarm: {
+            /** Source */
+            source: string;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /** Address */
+            address: string | null;
+            /** Lat */
+            lat: number | null;
+            /** Lng */
+            lng: number | null;
+            /** Type */
+            type: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "HIGH" | "LOW";
+            /** Started At */
+            started_at: string | null;
+            /** Number */
+            number: string | null;
+            /** Upstream Source */
+            upstream_source?: string | null;
+            /** Upstream Id */
+            upstream_id?: string | null;
+        };
+        /**
+         * KpFrontHandoff
+         * @description «An KP Front übergeben» on this deployment (services/kp_front_handoff.handoff_state).
+         *
+         *     ``off``: not configured, the board shows no button. ``demo`` and ``blocked``: the button is
+         *     shown switched off, with ``blocked_reason`` for a role that refuses it. ``ready``: it sends –
+         *     except in an Übung and where the other system leads the Ereignis, both checked per send.
+         */
+        KpFrontHandoff: {
+            /**
+             * State
+             * @default off
+             * @enum {string}
+             */
+            state?: "off" | "demo" | "blocked" | "ready";
+            /** Blocked Reason */
+            blocked_reason?: string | null;
+        };
+        /**
+         * KpFrontHandoffResponse
+         * @description «An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.
+         *
+         *     `created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)
+         *     and keeps that version – the board says so. None: the card was marked before, nothing sent.
+         */
+        KpFrontHandoffResponse: {
+            incident: components["schemas"]["IncidentResponse"];
+            /** Created */
+            created: boolean | null;
+            /**
+             * Corrected
+             * @default false
+             */
+            corrected?: boolean;
+        };
+        /**
+         * KpFrontPreview
+         * @description What the confirm shows, and the fingerprint the send carries back (`hand_over`).
+         */
+        KpFrontPreview: {
+            alarm: components["schemas"]["KpFrontAlarm"];
+            /** Fingerprint */
+            fingerprint: string;
+            /** Source Priority */
+            source_priority: string;
+            /** Alarm Time Known */
+            alarm_time_known: boolean;
+            /** Sent */
+            sent?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
+            /** Handed At */
+            handed_at?: string | null;
+            previous?: components["schemas"]["KpFrontAlarm"] | null;
+            /**
+             * Correction
+             * @default false
+             */
+            correction?: boolean;
+        };
+        /**
+         * KpFrontSend
+         * @description The send's body: the fingerprint of the preview the operator confirmed.
+         */
+        KpFrontSend: {
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** LogoutResponse */
         LogoutResponse: {
@@ -10454,6 +11085,17 @@ export interface components {
             authorization_url: string;
         };
         /**
+         * NotPresent
+         * @description A person assigned here who is not checked in at the Ereignis: went home (``checked_out_at``)
+         *     or never checked in (``None``). The card names them and offers «Freigeben» (mock pick 15B).
+         */
+        NotPresent: {
+            /** Name */
+            name: string;
+            /** Checked Out At */
+            checked_out_at?: string | null;
+        };
+        /**
          * NotificationDismiss
          * @description `POST /notifications/{id}/dismiss`: the `version` the bell showed.
          *
@@ -10702,7 +11344,7 @@ export interface components {
          *     ``/feld`` types (plan 25) went missing.
          * @enum {string}
          */
-        NotificationType: "time_overdue" | "no_personnel" | "no_materials" | "personnel_fatigue" | "missing_location" | "event_size_limit" | "reko_submitted" | "reko_arrived" | "training_emergency" | "vehicle_arrived" | "gps_arrival" | "gps_release" | "rapport_submitted" | "field_arrived" | "field_complete" | "field_message" | "field_pickup" | "field_report" | "feld_code_rotated" | "personnel_leaving";
+        NotificationType: "time_overdue" | "no_personnel" | "no_materials" | "personnel_fatigue" | "missing_location" | "event_size_limit" | "reko_submitted" | "reko_arrived" | "training_emergency" | "vehicle_arrived" | "gps_arrival" | "gps_release" | "rapport_submitted" | "field_arrived" | "field_complete" | "field_message" | "field_pickup" | "field_report" | "feld_code_rotated" | "feld_code_budget_spent" | "personnel_leaving" | "journal_due";
         /** OldestWaitingFigure */
         OldestWaitingFigure: {
             /**
@@ -10845,6 +11487,11 @@ export interface components {
             /** Planned Until */
             planned_until?: string | null;
             /**
+             * Earlier Stints
+             * @default []
+             */
+            earlier_stints?: components["schemas"]["AttendanceStint"][];
+            /**
              * Is Assigned
              * @default false
              */
@@ -10918,6 +11565,11 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
+            /**
+             * Earlier Stints
+             * @default []
+             */
+            earlier_stints?: components["schemas"]["AttendanceStint"][];
             /**
              * Is Assigned
              * @default false
@@ -11161,7 +11813,7 @@ export interface components {
          * @description Request to print a QR-code slip (shareable link as QR + text).
          *
          *     ``code`` and ``valid_until`` are the Feld slip's two extra fields. The
-         *     scanned `/feld` page asks for four digits and says nothing about where they
+         *     scanned `/feld` page asks for the code and says nothing about where they
          *     are written, because the answer is "on this slip" — so a slip that carries
          *     the QR without the code strands whoever scans it at a prompt they cannot
          *     answer, and one without an expiry looks exactly like a working slip long
@@ -11844,6 +12496,10 @@ export interface components {
             mitspieler: boolean;
             /** Steps */
             steps: components["schemas"]["RegieStep"][];
+            /** Kp Move */
+            kp_move?: ("dispatch" | "close" | "replace") | null;
+            /** Kp Waiting Since */
+            kp_waiting_since?: string | null;
         };
         /**
          * RegieStateResponse
@@ -11882,7 +12538,7 @@ export interface components {
         };
         /**
          * RegieStep
-         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled.
+         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled.
          */
         RegieStep: {
             /**
@@ -11897,6 +12553,8 @@ export interface components {
             key: "reko_arrived" | "reko_report" | "drive_to_incident" | "vehicle_on_scene" | "field_complete" | "drive_to_magazin" | "rapport";
             /** Due At */
             due_at: string | null;
+            /** Withheld */
+            withheld: boolean;
             /** Rolling */
             rolling: boolean;
             /** Progress */
@@ -13104,6 +13762,11 @@ export interface components {
             target_incident_id: string;
             /** Assignment Ids */
             assignment_ids?: string[] | null;
+            /**
+             * Exclusive
+             * @default false
+             */
+            exclusive?: boolean;
         };
         /**
          * TransferAssignmentsResponse
@@ -13538,6 +14201,11 @@ export interface components {
              * @default false
              */
             is_leader?: boolean;
+            /**
+             * Went Home
+             * @default false
+             */
+            went_home?: boolean;
         };
         /**
          * ViewerData
@@ -13673,6 +14341,8 @@ export interface components {
              * Format: uuid
              */
             event_id: string;
+            /** Number */
+            number?: number | null;
             /** Title */
             title: string;
             type: components["schemas"]["IncidentType"];
@@ -13972,6 +14642,7 @@ export interface components {
             /** Generated At */
             generated_at?: string | null;
             radar?: components["schemas"]["RadarOut"] | null;
+            gauge?: components["schemas"]["GaugeOut"] | null;
             warnings?: components["schemas"]["WarningsOut"] | null;
         };
         /** WeatherSourceStatus */
@@ -15762,6 +16433,8 @@ export interface operations {
             query?: {
                 /** @description Also check out everyone still present; Abmeldezeit = archived_at (Ereignisende). */
                 checkout_attendees?: boolean;
+                /** @description The Restliste `revision` the archive dialog showed. Changed since: 409 `event_archive_check_changed`, nothing archived. */
+                revision?: string | null;
             };
             header?: never;
             path: {
@@ -15846,6 +16519,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_open_pendenzen_api_events__event_id__journal_pendenzen_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -15945,6 +16651,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["JournalCorrectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_off_pendenz_api_events__event_id__journal__entry_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalDoneCreate"];
             };
         };
         responses: {
@@ -16283,6 +17027,39 @@ export interface operations {
             };
         };
     };
+    list_board_incidents_api_incidents_board_get: {
+        parameters: {
+            query: {
+                event_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_sync_version_api_incidents_sync_version_get: {
         parameters: {
             query: {
@@ -16477,7 +17254,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IncidentResponse"];
+                    "application/json": components["schemas"]["IncidentUpdateResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16547,7 +17324,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IncidentResponse"];
+                    "application/json": components["schemas"]["IncidentUpdateResponse"];
                 };
             };
             /** @description Validation Error */
@@ -17249,6 +18026,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    kp_front_preview_api_incidents__incident_id__kp_front_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpFrontPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_to_kp_front_api_incidents__incident_id__kp_front_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KpFrontSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpFrontHandoffResponse"];
                 };
             };
             /** @description Validation Error */
@@ -18330,6 +19177,142 @@ export interface operations {
             };
         };
     };
+    list_closures_api_closures__get: {
+        parameters: {
+            query: {
+                event_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_closure_api_closures__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosureCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_closure_api_closures__closure_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closure_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_closure_api_closures__closure_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closure_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosureUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_personnel_api_personnel__get: {
         parameters: {
             query?: {
@@ -18772,6 +19755,8 @@ export interface operations {
             query: {
                 /** @description Event whose attendance row is removed */
                 event_id: string;
+                /** @description The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again). */
+                departure?: string | null;
             };
             header?: never;
             path: {

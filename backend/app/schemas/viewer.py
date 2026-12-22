@@ -94,6 +94,8 @@ class ViewerIncident(BaseModel):
     # Kept: the map view builds its domain object from this payload and the
     # token names this event anyway, so it reveals nothing the caller lacks.
     event_id: UUID
+    # The Einsatz number the board and the radio use: a share-link search for «#14» finds it.
+    number: int | None = None
     title: str
     type: IncidentType
     priority: IncidentPriority
@@ -195,6 +197,9 @@ class ViewerAssignment(BaseModel):
     resource_id: UUID
     driver_stay: bool = False
     is_leader: bool = False
+    # A person assigned here who checked out (`not_present` with a departure): the wall counts
+    # «1 ausgecheckt · noch zugewiesen» apart from «nicht eingecheckt» – no name, no time.
+    went_home: bool = False
 
 
 class ViewerGroupAssignment(BaseModel):

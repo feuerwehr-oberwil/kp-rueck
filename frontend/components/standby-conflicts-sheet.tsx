@@ -1,6 +1,6 @@
 'use client'
 
-import { formatTime } from '@/lib/format-time'
+import { formatDateTime, formatTime } from '@/lib/format-time'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
@@ -135,6 +135,7 @@ function shown(conflict: ApiStandbyConflict): string[] {
 function display(column: string, value: unknown, t: T): string {
   if (value === null || value === undefined || value === '') return t('empty')
   if (column === 'status' && typeof value === 'string') return getOperationStatusLabel(value)
+  if (column === 'archived_at' && typeof value === 'string') return formatDateTime(value)
   if (typeof value === 'boolean') return t(value ? 'yes' : 'no')
   return typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value)
 }

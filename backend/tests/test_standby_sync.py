@@ -103,6 +103,93 @@ def test_the_same_field_on_both_keeps_the_leaders_value_and_records_the_other():
     assert [op.table for op in plan.to_follower].count(CONFLICTS) == 1
 
 
+def test_an_attendance_row_that_clashes_keeps_the_leaders_stint_whole():
+    """The leader clears a returner's 06:00 stint while the other side records a return – column
+    by column, the cleared earlier hour came back with the member present and no arrival time."""
+    key = ("event_attendance", "22222222-2222-2222-2222-222222222222")
+    row = lambda **over: {
+        "id": key[1],
+        "event_id": EVENT,
+        "checked_in": False,
+        "checked_in_at": "2026-11-09T04:00:00+00:00",
+        "checked_out_at": "2026-11-09T05:00:00+00:00",
+        "earlier_stints": [],
+        **over,
+    }
+    base = row()
+    cleared = row(checked_in_at=None, checked_out_at=None)
+    returned = row(
+        checked_in=True,
+        checked_in_at="2026-11-09T06:00:00+00:00",
+        checked_out_at=None,
+        earlier_stints=[["2026-11-09T04:00:00+00:00", "2026-11-09T05:00:00+00:00"]],
+    )
+
+    plan = merge(
+        {key: base}, {key: cleared}, {key: returned}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW
+    )
+
+    assert plan.merged[key] == cleared
+    assert plan.conflicts == 1
+    # «Take the other side» restores the return whole – checked in too, though only the hours clashed.
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert {**cleared, **{c: v["lost"] for c, v in columns.items()}} == returned
+
+
+def test_an_attendance_conflict_holds_the_whole_stint_even_where_both_sides_agree():
+    """Both sides say «gegangen», at two times: the conflict still holds `checked_in`, so «take
+    the other side» later writes the whole stint – over a return made meanwhile too, never a
+    member present with an old departure."""
+    key = ("event_attendance", "33333333-3333-3333-3333-333333333333")
+    row = lambda **over: {
+        "id": key[1],
+        "event_id": EVENT,
+        "personnel_id": "44444444-4444-4444-4444-444444444444",
+        "checked_in": True,
+        "checked_in_at": "2026-11-09T04:00:00+00:00",
+        "checked_out_at": None,
+        "earlier_stints": [],
+        **over,
+    }
+    base = row()
+    lead = row(checked_in=False, checked_out_at="2026-11-09T05:30:00+00:00")
+    other = row(checked_in=False, checked_out_at="2026-11-09T05:45:00+00:00")
+
+    plan = merge({key: base}, {key: lead}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
+
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert columns["checked_in"]["lost"] is False
+    assert {"id", "event_id", "personnel_id"}.isdisjoint(columns)
+    assert {**row(), **{c: v["lost"] for c, v in columns.items()}} == other
+
+
+def test_an_attendance_conflict_skips_a_column_the_other_side_does_not_have_yet():
+    """Sol r3 on #502: the other system still runs the schema before `earlier_stints`. Its
+    absence is no value – «take the other side» must not write NULL into the column."""
+    key = ("event_attendance", "55555555-5555-5555-5555-555555555555")
+    row = lambda **over: {
+        "id": key[1],
+        "event_id": EVENT,
+        "personnel_id": "44444444-4444-4444-4444-444444444444",
+        "checked_in": True,
+        "checked_in_at": "2026-11-09T04:00:00+00:00",
+        "checked_out_at": None,
+        **over,
+    }
+    base = row()
+    lead = row(checked_in=False, checked_out_at="2026-11-09T05:30:00+00:00", earlier_stints=[])
+    other = row(checked_in=False, checked_out_at="2026-11-09T05:45:00+00:00")
+
+    plan = merge({key: base}, {key: lead}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
+
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert "earlier_stints" not in columns
+    assert columns["checked_out_at"]["lost"] == "2026-11-09T05:45:00+00:00"
+
+
 HOSTED_REVOKE, BOX_REVOKE = 1 << 16, 1
 
 
@@ -346,6 +433,43 @@ def test_bookkeeping_takes_the_later_value_and_never_clashes():
 
     assert plan.merged[_key(base)]["updated_at"] == "2026-11-09T19:51:00.5+00:00"
     assert plan.conflicts == 0
+
+
+def test_who_archived_comes_from_the_side_whose_archive_time_stands():
+    """Both sides restored and archived again: the leader's time stands, and so does its name –
+    even where the leader's name equals the base and the other side's alone changed."""
+    key = ("events", EVENT)
+    event = lambda at, by: {"id": EVENT, "archived_at": at, "archived_by": by}
+    base = event("2026-11-09T19:00:00+00:00", "Meier Hans")
+    lead = event("2026-11-09T20:10:00+00:00", "Meier Hans")
+    other = event("2026-11-09T20:05:00+00:00", "Frei Daniel")
+
+    plan = merge({key: base}, {key: lead}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
+
+    assert plan.merged[key] == lead
+    # one conflict holds both, so «take the other side» takes its time and its name together
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert {c: v["lost"] for c, v in columns.items()} == {
+        "archived_at": other["archived_at"],
+        "archived_by": "Frei Daniel",
+    }
+    # one side alone archived again: its time and its name
+    plan = merge({key: base}, {key: base}, {key: other}, event_id=EVENT, leader=STANDBY, takeover=TAKEOVER, now=NOW)
+    assert plan.merged[key] == other
+    # the same person archived on both sides at two times: the conflict still names them
+    plan = merge(
+        {key: base},
+        {key: lead},
+        {key: {**other, "archived_by": "Meier Hans"}},
+        event_id=EVENT,
+        leader=STANDBY,
+        takeover=TAKEOVER,
+        now=NOW,
+    )
+    [conflict] = _conflicts(plan)
+    columns = conflict["columns"] if isinstance(conflict["columns"], dict) else json.loads(conflict["columns"])
+    assert (columns["archived_by"]["kept"], columns["archived_by"]["lost"]) == ("Meier Hans", "Meier Hans")
 
 
 def test_a_column_only_one_schema_has_never_clashes():

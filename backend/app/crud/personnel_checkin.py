@@ -17,6 +17,7 @@ from ..models import (
 )
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
+from . import events as events_crud
 from .active_resources import active_resource_ids
 from .personnel import name_key
 
@@ -30,7 +31,7 @@ DOOR_GUESTS_PER_EVENT = 100
 
 
 class CheckOutChangedError(Exception):
-    """A resume found another departure than the one it takes back (→ 409)."""
+    """A resume, or the Appell's bin, found another departure than the one it acts on (→ 409)."""
 
 
 def still_assigned_error() -> DomainError:
@@ -62,6 +63,12 @@ def _response(
         checked_out_at=attendance.checked_out_at if attendance else None,
         planned_from=attendance.planned_from if attendance else None,
         planned_until=attendance.planned_until if attendance else None,
+        earlier_stints=[
+            schemas.AttendanceStint(
+                checked_in_at=datetime.fromisoformat(start), checked_out_at=datetime.fromisoformat(end)
+            )
+            for start, end in ((attendance.earlier_stints or []) if attendance else [])
+        ],
         is_assigned=is_assigned,
         changed=changed,
     )
@@ -163,10 +170,15 @@ async def check_in_personnel(
         guest of another Ereignis counts as not found)
 
     Raises:
-        DomainError: ``person_unavailable`` – the person is marked unavailable
+        DomainError: ``person_unavailable`` – the person is marked unavailable;
+            ``event_archived_no_new`` – the Ereignis is archived
         CheckOutChangedError: ``resume`` given, but the row is no longer that departure
             (somebody checked the person in, out again, or cleared them meanwhile).
     """
+    # Nobody arrives at an archived Ereignis, and one archived meanwhile is waited for: its
+    # check-out of everyone present must not miss this check-in. Before the person's row lock,
+    # like a field takeover that locks its reporter after its insert (`crud/locking.py`).
+    await events_crud.ensure_event_open(db, event_id)
     # The person's row lock (crud/locking.py step 3) orders this against a concurrent
     # check-out, so a resume compares against the departure that is really there.
     result = await db.execute(select(Personnel).where(Personnel.id == personnel_id).with_for_update())
@@ -232,6 +244,15 @@ async def check_in_personnel(
         if attendance.checked_out_at is not None:
             attendance.planned_from = None
             attendance.planned_until = None
+            # …and the stint that ended is kept for the hours, the departure cleared: the row
+            # holds one arrival and one departure (kp-rueck-7).
+            if attendance.checked_in_at is not None:
+                attendance.earlier_stints = [
+                    *attendance.earlier_stints,
+                    [attendance.checked_in_at.isoformat(), attendance.checked_out_at.isoformat()],
+                ]
+            attendance.checked_out_at = None
+            attendance.checked_out_by_user_id = None
         # Update existing record
         attendance.checked_in = True
         attendance.checked_in_at = now
@@ -394,11 +415,13 @@ async def check_out_personnel(
     if is_assigned and not allow_assigned:
         raise still_assigned_error()
 
-    # Get event attendance record
+    # Locked and read fresh: «Alle abmelden» locks attendance rows, not the person. A departure
+    # it just wrote is seen here, and this check-out reports no change instead of writing over it.
     attendance_result = await db.execute(
-        select(EventAttendance).where(
-            EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id
-        )
+        select(EventAttendance)
+        .where(EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     attendance = attendance_result.scalar_one_or_none()
 
@@ -450,6 +473,8 @@ async def clear_personnel_attendance(
     personnel_id: uuid.UUID,
     current_user: User | None = None,
     request: Request | None = None,
+    *,
+    departure: datetime | None = None,
 ) -> schemas.PersonnelCheckInResponse | None:
     """Take a person back to "nicht anwesend" — as if the row had never been written.
 
@@ -462,11 +487,19 @@ async def clear_personnel_attendance(
 
     Deletes the attendance row rather than blanking its timestamps: "nicht
     anwesend" is the absence of a record. A plan («kommt um», `set_attendance_plan`)
-    goes with it – the correction is "this person is not part of tonight".
+    goes with it – the correction is "this person is not part of tonight". Somebody
+    who left and came back keeps the row: the correction undoes the latest stint, and the
+    stint before it (``earlier_stints``) is the current one again – «gegangen» at its
+    departure. Each further clear takes one more stint.
 
     Unlike check-out this does not consult the assignment: an assignment is a
     reason to warn before sending somebody home, not a reason to refuse undoing a
     typo. The caller (the board) already warns on the way *out*.
+
+    ``departure``: the stint the Appell's bin names («Eintrag 05:27 – 05:28 löschen») by its
+    departure. Another current stint under the lock – a second desk's bin took it already, or
+    the person checked in again – raises `CheckOutChangedError`: a stale click never takes a
+    stint it did not show.
 
     Takes the person's row lock like check-in and check-out, so a check-out undo
     (``check_in_personnel(resume=…)``) that read the row cannot have it deleted under
@@ -481,15 +514,37 @@ async def clear_personnel_attendance(
     if not person or person.guest_event_id not in (None, event_id):
         return None
 
+    # Locked and read fresh: «Alle abmelden» locks attendance rows only, not the person – a
+    # departure it just wrote must be seen here, so the clear writes over it instead of leaving it.
     attendance_result = await db.execute(
-        select(EventAttendance).where(
-            EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id
-        )
+        select(EventAttendance)
+        .where(EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     attendance = attendance_result.scalar_one_or_none()
 
+    # A present person has no departure, so a check-in since is «another departure» too; a row
+    # gone already (a second desk's bin took the only stint) is not the stint the click showed.
+    if departure is not None and (attendance is None or attendance.checked_out_at != departure):
+        raise CheckOutChangedError
     if attendance is not None:
-        await db.delete(attendance)
+        if attendance.earlier_stints:
+            # Somebody who left and came back: the correction takes the latest stint only, and the
+            # one before it is the current one again – «gegangen» at its departure (Sol review,
+            # kp-rueck-7; the Appell's bin, mock pick 16B).
+            *rest, (start, end) = attendance.earlier_stints
+            attendance.earlier_stints = rest
+            attendance.checked_in = False
+            attendance.checked_in_at = datetime.fromisoformat(start)
+            attendance.checked_out_at = datetime.fromisoformat(end)
+            attendance.checked_out_by_user_id = None
+            attendance.planned_from = None
+            attendance.planned_until = None
+            kept: EventAttendance | None = attendance
+        else:
+            await db.delete(attendance)
+            kept = None
         if current_user and request:
             await log_action(
                 db=db,
@@ -501,8 +556,10 @@ async def clear_personnel_attendance(
                 request=request,
             )
         await db.flush()
+    else:
+        kept = None
 
-    return _response(person, None, is_assigned=await _is_personnel_assigned(db, event_id, personnel_id))
+    return _response(person, kept, is_assigned=await _is_personnel_assigned(db, event_id, personnel_id))
 
 
 async def set_attendance_plan(
@@ -600,18 +657,25 @@ async def check_out_all_personnel(
     """
     now = at or datetime.now(UTC)
 
+    # The attendance rows locked in id order – the same for two sweeps at once, whatever a
+    # rename did in between – and read fresh: a check-out and return in the same moment is
+    # committed before the sweep reads the row, not written over by it.
     result = await db.execute(
         select(EventAttendance, Personnel)
         .join(Personnel, EventAttendance.personnel_id == Personnel.id)
         .where(EventAttendance.event_id == event_id, EventAttendance.checked_in)
-        .order_by(Personnel.name.asc())
+        .order_by(EventAttendance.id)
+        .with_for_update(of=EventAttendance)
+        .execution_options(populate_existing=True)
     )
-    rows = list(result.all())
+    rows = sorted(result.all(), key=lambda row: row[1].name)
 
     checked_out: list[schemas.PersonnelCheckInResponse] = []
     for attendance, person in rows:
         attendance.checked_in = False
-        attendance.checked_out_at = now
+        # Somebody who arrived after the sweep's clock leaves at their arrival, never before it.
+        arrived = attendance.checked_in_at
+        attendance.checked_out_at = max(now, arrived) if arrived is not None else now
         attendance.checked_out_by_user_id = current_user.id
         attendance.updated_at = now
 

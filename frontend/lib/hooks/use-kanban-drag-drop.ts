@@ -11,7 +11,7 @@ interface UseKanbanDragDropProps {
   isMounted: boolean
   canEdit?: boolean
   operations: Operation[]
-  updateOperation: (id: string, updates: Partial<Operation>) => void
+  updateOperation: (id: string, updates: Partial<Operation>) => unknown
   reorderColumn: (orderedIds: string[]) => void
   assignPersonToOperation: (personId: string, personName: string, operationId: string) => void
   /** Never rejects: a failed assign rolls back and toasts. */

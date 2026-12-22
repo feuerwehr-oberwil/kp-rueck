@@ -73,10 +73,16 @@ const authState = vi.hoisted(() => ({ isAuthenticated: true, loading: false }))
 const eventState = vi.hoisted(() => ({
   selectedEvent: { id: "11111111-1111-1111-1111-111111111111" },
   isEventLoaded: true,
+  rereadSelectedEvent: vi.fn(async () => true),
 }))
 vi.mock("@/lib/contexts/auth-context", () => ({ useAuth: () => authState }))
 vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => eventState }))
 vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {}, done: () => {} } }))
+const unmutedToast = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/toast-lifetime", async (original) => ({
+  ...(await original<typeof import("@/lib/toast-lifetime")>()),
+  unmutedToast,
+}))
 
 // A socket that reports "connected" (so the polling fallback never arms) and lets the test emit.
 const ws = vi.hoisted(() => {
@@ -105,7 +111,7 @@ vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
 const api = vi.hoisted(() => ({
   // The board snapshot
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllPersonnel: vi.fn(),
   getAllMaterials: vi.fn(),
   getMaterialGroups: vi.fn(),
@@ -142,7 +148,7 @@ beforeEach(() => {
   eventState.selectedEvent = { id: EVENT_ID }
   ws.reset()
   api.getSyncVersion.mockReset().mockResolvedValue({ version: "v1" })
-  api.getIncidentsWithTotal.mockReset().mockResolvedValue({ incidents: [], total: 0 })
+  api.getBoardIncidents.mockReset().mockResolvedValue([])
   api.getAllPersonnel.mockReset().mockResolvedValue([])
   api.getAllMaterials.mockReset().mockResolvedValue([])
   api.getMaterialGroups.mockReset().mockResolvedValue([])
@@ -399,6 +405,33 @@ describe("route resources", () => {
     expect(result.current.board.vehicleNeedingDriver).toEqual({ vehicleId: "v1", vehicleName: "TLF", groupId: GROUP_ID })
   })
 
+  // Sol review M5 r1: the Auftrag path used to log the failure and say nothing.
+  it("says so when the driver list does not arrive, and «Fahrer prüfen» looks again", async () => {
+    api.getIncidentGroups.mockResolvedValue([apiGroup()])
+    const { result } = await renderLoaded()
+    api.assignGroupResource.mockResolvedValue(apiAssignment())
+    unmutedToast.mockReset()
+    let fail: () => void = () => {}
+    api.getEventSpecialFunctions.mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = () => reject(new Error("offline")))),
+    )
+
+    await act(async () => {
+      await result.current.assignResource(GROUP_ID, "vehicle", "v1")
+    })
+    await act(async () => fail())
+    await waitFor(() => expect(unmutedToast).toHaveBeenCalledOnce())
+    const [title, options] = unmutedToast.mock.calls[0]
+    expect(title).toBe("Fahrer von TLF nicht geprüft")
+    expect(result.current.board.vehicleNeedingDriver).toBeNull()
+
+    api.getEventSpecialFunctions.mockResolvedValueOnce([])
+    act(() => options.action.onClick())
+    await waitFor(() =>
+      expect(result.current.board.vehicleNeedingDriver).toEqual({ vehicleId: "v1", vehicleName: "TLF", groupId: GROUP_ID }),
+    )
+  })
+
   it("refuses an out-of-service vehicle before it reaches the route", async () => {
     api.getVehicles.mockResolvedValue([{ ...TLF, out_of_service: true }])
     api.getIncidentGroups.mockResolvedValue([apiGroup()])
@@ -476,10 +509,7 @@ describe("what the routes mean for the board", () => {
 
   it("puts each stop's route resources on its card, and follows an assign", async () => {
     // «b» is a stop by the route's stopIds only: its `group_id` arrives with a later reload.
-    api.getIncidentsWithTotal.mockResolvedValue({
-      incidents: [apiIncident("a", { group_id: GROUP_ID }), apiIncident("b"), apiIncident("c")],
-      total: 3,
-    })
+    api.getBoardIncidents.mockResolvedValue([apiIncident("a", { group_id: GROUP_ID }), apiIncident("b"), apiIncident("c")])
     api.getIncidentGroups.mockResolvedValue([apiGroup({ stop_ids: ["a", "b"], assignments: [apiAssignment()] })])
     const { result } = await renderLoaded()
     const card = (id: string) => result.current.board.operations.find((op) => op.id === id)
@@ -499,7 +529,7 @@ describe("what the routes mean for the board", () => {
   })
 
   it("keeps the card list when a route change leaves every card as it was", async () => {
-    api.getIncidentsWithTotal.mockResolvedValue({ incidents: [apiIncident("a")], total: 1 })
+    api.getBoardIncidents.mockResolvedValue([apiIncident("a")])
     api.getIncidentGroups.mockResolvedValue([apiGroup()])
     const { result } = await renderLoaded()
     const before = result.current.board.operations

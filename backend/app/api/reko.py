@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser, get_current_user
+from ..config import settings
 from ..crud import assignments as assignments_crud
 from ..crud import incidents as incidents_crud
 from ..crud import reko as crud
@@ -115,6 +116,10 @@ async def _require_user_or_form_token(
         await _require_form_token(db, reko_token, incident_id)
         return None
     user = await get_current_user(request, access_token, db)
+    # The login scoped the session only now (app/demo_scope.py): whatever the route read
+    # before must be on one of the demo visitor's own cards.
+    if settings.demo_mode and await db.scalar(select(Incident.id).where(Incident.id == incident_id)) is None:
+        raise CodedHTTPException(404, ErrorCode.REKO_REPORT_NOT_FOUND, ErrorMessages.REPORT_NOT_FOUND)
     if write and user.role not in ("editor", "admin"):
         raise HTTPException(status_code=403, detail="Bearbeiter-Berechtigung erforderlich")
     return user
@@ -529,6 +534,12 @@ async def mark_reko_arrived(
     return response_data
 
 
+#: How long the Direkt-Link the board copies for a Reko person signs them in. The board states
+#: it where the link is copied (messages `kanban.detail.rekoDirectLinkValidity` and
+#: `notifications.rekoLinks.directCopiedDescription`; `test_the_board_states_the_direct_links_lifetime`).
+REKO_DIRECT_LINK_HOURS = 72
+
+
 @router.post("/generate-link", response_model=schemas.ShareLinkResponse)
 async def generate_reko_link(
     request: Request,
@@ -579,7 +590,7 @@ async def generate_reko_link(
             personnel_id=personnel_id,
             unlocked=True,
             claim_id=claim.id,
-            expires_hours=72,
+            expires_hours=REKO_DIRECT_LINK_HOURS,
         )
         return schemas.ShareLinkResponse.for_link(token, f"/feld?token={token}&incident_id={incident_id}")
 

@@ -18,7 +18,7 @@ from alembic.script import ScriptDirectory
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import Event, Incident, Setting
+from app.models import Event, Incident, Personnel, Setting
 from app.standby import (
     LOCAL_IDENTITY_START,
     _lift_identities,
@@ -430,8 +430,16 @@ async def test_the_sync_endpoint_does_not_exist_without_the_token(client: AsyncC
 
 
 @pytest.mark.asyncio
-async def test_the_box_writes_its_ereignis_and_is_heard(client: AsyncClient, db_session, two_events, sync_token):
+async def test_the_box_writes_its_ereignis_and_is_heard(
+    client: AsyncClient, db_session, two_events, sync_token, monkeypatch
+):
     a, _, ia, _ = two_events
+    heard: list[object] = []
+
+    async def event_update(event_id=None):
+        heard.append(event_id)
+
+    monkeypatch.setattr("app.api.standby.broadcast_event_update", event_update)
     await _led_by_box(db_session, a)
     conn = await _driver(db_session)
     await conn.execute("SET TIME ZONE 'UTC'")
@@ -445,6 +453,7 @@ async def test_the_box_writes_its_ereignis_and_is_heard(client: AsyncClient, db_
 
     assert answer.json() == {"results": ["ok"]}
     assert (await _titles(conn))["Unwetter"] == "Keller A (Magazin)"
+    assert heard == [a.id]  # an archive made on the box reaches the archived strip here
     [lead] = (await client.get("/api/standby")).json()["leads"]
     assert lead["pending"] == 3 and lead["contact_at"] is not None
 
@@ -506,9 +515,17 @@ async def test_a_viewer_cannot_read_open_or_resolved_conflict_details(
 
 
 @pytest.mark.asyncio
-async def test_a_conflict_is_decided_where_the_ereignis_is_led(editor_client: AsyncClient, db_session, two_events):
+async def test_a_conflict_is_decided_where_the_ereignis_is_led(
+    editor_client: AsyncClient, db_session, two_events, monkeypatch
+):
     a, _, ia, _ = two_events
     conflict = await _conflict(db_session, a, ia)
+    heard: list[object] = []
+
+    async def event_update(event_id=None):
+        heard.append(event_id)
+
+    monkeypatch.setattr("app.api.standby.broadcast_event_update", event_update)
 
     listed = (await editor_client.get(f"/api/standby/events/{a.id}/conflicts")).json()
     assert listed["decidable"] is True and listed["conflicts"][0]["columns"]["title"]["lost"] == "Keller (Handy)"
@@ -520,6 +537,7 @@ async def test_a_conflict_is_decided_where_the_ereignis_is_led(editor_client: As
     assert both.status_code == 200
     conn = await _driver(db_session)
     assert (await _titles(conn))["Unwetter"] == "Keller A / Keller (Handy)"
+    assert heard == [a.id]  # a decided archive reaches the archived strip
     assert (
         await editor_client.post(f"/api/standby/conflicts/{conflict}/resolve", json={"choice": "kept"})
     ).status_code == 409
@@ -536,6 +554,54 @@ async def test_a_conflict_cannot_be_decided_on_the_system_that_follows(
     assert (await editor_client.get(f"/api/standby/events/{a.id}/conflicts")).json()["decidable"] is False
     answer = await editor_client.post(f"/api/standby/conflicts/{conflict}/resolve", json={"choice": "other"})
     assert answer.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_taking_the_other_stint_brings_it_back_when_the_bin_took_it_here_since(
+    editor_client: AsyncClient, db_session, two_events
+):
+    """Sol r3 on #502: both systems wrote a different departure; then the lead desk binned its
+    stint. «Take the other side» inserts the other stint again instead of failing with 409."""
+    a, *_ = two_events
+    person = Personnel(id=uuid4(), name="Frei Daniel", role="atemschutz", status="available")
+    db_session.add(person)
+    await db_session.commit()
+    conn = await _driver(db_session)
+    row_id = uuid4()
+    kept = {
+        "id": str(row_id),
+        "event_id": str(a.id),
+        "personnel_id": str(person.id),
+        "checked_in": False,
+        "checked_in_at": "2026-12-13T00:00:00+00:00",
+        "checked_out_at": "2026-12-13T01:30:00+00:00",
+        "earlier_stints": [],
+    }
+    columns = {
+        "checked_in": {"kept": False, "lost": False, "text": False},
+        "checked_in_at": {"kept": kept["checked_in_at"], "lost": kept["checked_in_at"], "text": False},
+        "checked_out_at": {"kept": kept["checked_out_at"], "lost": "2026-12-13T01:45:00+00:00", "text": False},
+        "earlier_stints": {"kept": [], "lost": [], "text": False},
+    }
+    conflict_id = uuid4()
+    await conn.execute(
+        """
+        INSERT INTO event_conflicts (id, event_id, table_name, row_id, kind, kept_on, columns, row)
+        VALUES ($1, $2, 'event_attendance', $3, 'field', 'hosted', $4::jsonb, $5::jsonb)
+        """,
+        conflict_id,
+        a.id,
+        row_id,
+        json.dumps(columns),
+        json.dumps(kept),
+    )
+
+    answer = await editor_client.post(f"/api/standby/conflicts/{conflict_id}/resolve", json={"choice": "other"})
+
+    assert answer.status_code == 200, answer.text
+    back = await conn.fetchrow("SELECT personnel_id, checked_out_at FROM event_attendance WHERE id = $1", row_id)
+    assert back["personnel_id"] == person.id
+    assert back["checked_out_at"] == datetime(2026, 12, 13, 1, 45, tzinfo=UTC)
 
 
 @pytest.mark.asyncio

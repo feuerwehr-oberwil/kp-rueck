@@ -1,5 +1,9 @@
 """Tests for the per-session demo sandbox endpoint (POST /api/demo/sandbox)."""
 
+import re
+import time
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
@@ -7,26 +11,46 @@ from uuid import UUID, uuid4
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException, UploadFile
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
+from sqlalchemy.event import listen, remove
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import ORMExecuteState, Session
 
+from app import demo_activity
+from app.api import health
 from app.api.health import DEMO_SANDBOX_MAX, DEMO_SANDBOX_PREFIX
+from app.auth.security import decode_token, session_family
+from app.auth.socket_sessions import SocketIdentity
 from app.config import settings as app_settings
 from app.crud.reko import get_or_create_reko_report
+from app.demo_scope import EVENTS_PER_LOGIN, INCIDENTS_PER_EVENT
+from app.main import app
+from app.middleware.rate_limit import RateLimits, limiter
 from app.models import (
+    DiveraEmergency,
+    EmergencyTemplate,
     Event,
     Incident,
     IncidentAssignment,
     IncidentGroup,
     IncidentGroupAssignment,
+    Material,
     Personnel,
+    PrintJob,
     RekoReport,
     StatusTransition,
+    TrainingLocation,
+    User,
+    Vehicle,
 )
+from app.seeds import demo as demo_seed
 from app.seeds.demo import seed_demo_database, seed_demo_shared_resources
-from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits
-from app.services.tokens import generate_form_token
+from app.services.photo_storage import DEMO_MAX_PHOTOS, enforce_demo_photo_limits, photo_storage
+from app.services.tokens import generate_feld_token, generate_form_token, generate_link_token
+from app.websocket_manager import WebSocketManager, ws_manager
+from tests.conftest import TEST_PASSWORD, feld_device_token
+from tests.route_table import served_routes
 
 # The storm scenario: 1 featured fire + 16 loose storm/water incidents +
 # 4 Auftrag stops ("Sturmholz Oberwil").
@@ -72,7 +96,6 @@ class TestDemoSandbox:
 
         assert response.status_code == 200
         body = response.json()
-        assert body["reused"] is False
         assert body["name"].startswith(DEMO_SANDBOX_PREFIX)
         event_id = UUID(body["event_id"])
 
@@ -170,36 +193,25 @@ class TestDemoSandbox:
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    async def test_cap_returns_oldest_sandbox(
+    async def test_cap_refuses_a_new_sandbox_and_deletes_nothing(
         self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources
     ):
-        from datetime import UTC, datetime, timedelta
-
-        base = datetime.now(UTC) - timedelta(hours=1)
-        oldest_id = None
-        for i in range(DEMO_SANDBOX_MAX):
-            event = Event(
-                id=uuid4(),
-                name=f"{DEMO_SANDBOX_PREFIX}{i:04x}",
-                training_flag=False,
-                created_at=base + timedelta(seconds=i),
-            )
-            if i == 0:
-                oldest_id = event.id
-            db_session.add(event)
+        # Renamed sandboxes count too: the owner, not the name, marks a visitor's Ereignis.
+        db_session.add_all(
+            Event(id=uuid4(), name=f"Umbenannt {i}", training_flag=False, demo_session=f"visitor-{i}")
+            for i in range(DEMO_SANDBOX_MAX)
+        )
         await db_session.commit()
 
         response = await editor_client.post("/api/demo/sandbox")
 
-        assert response.status_code == 200
-        body = response.json()
-        assert body["reused"] is True
-        assert body["event_id"] == str(oldest_id)
-
-        sandbox_count = (
-            await db_session.execute(select(func.count(Event.id)).where(Event.name.startswith(DEMO_SANDBOX_PREFIX)))
-        ).scalar()
-        assert sandbox_count == DEMO_SANDBOX_MAX
+        assert response.status_code == 503
+        assert response.json() == {
+            "detail": "Die Demo ist gerade voll. Bitte später nochmals versuchen.",
+            "code": "demo_full",
+        }
+        owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
+        assert owned == DEMO_SANDBOX_MAX
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -221,9 +233,716 @@ class TestDemoSandbox:
         # sandbox endpoint must accept read-only demo users.
         response = await viewer_client.post("/api/demo/sandbox")
         assert response.status_code == 200
-        body = response.json()
-        assert body["reused"] is False
-        assert body["name"].startswith(DEMO_SANDBOX_PREFIX)
+        assert response.json()["name"].startswith(DEMO_SANDBOX_PREFIX)
+
+
+@pytest_asyncio.fixture
+async def other_visitor(client: AsyncClient, test_editor: User) -> AsyncGenerator[AsyncClient, None]:
+    """A second browser on the public demo: the same shared account, its own login session."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as other:
+        response = await other.post(
+            "/api/auth/login", data={"username": test_editor.username, "password": TEST_PASSWORD}
+        )
+        assert response.status_code == 200
+        yield other
+
+
+class TestDemoIsolation:
+    """Two visitors share the demo account; neither may reach the other's Demo-Lage."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_visitor_cannot_reach_another_visitors_sandbox(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+    ):
+        own = (await editor_client.post("/api/demo/sandbox")).json()["event_id"]
+        foreign = (await other_visitor.post("/api/demo/sandbox")).json()["event_id"]
+        foreign_incident = (await other_visitor.get(f"/api/incidents/?event_id={foreign}")).json()[0]["id"]
+
+        listed = {event["id"] for event in (await editor_client.get("/api/events/")).json()["events"]}
+        assert listed == {own}
+        assert (await editor_client.get(f"/api/events/{foreign}")).status_code == 404
+        assert (await editor_client.get(f"/api/incidents/?event_id={foreign}")).json() == []
+        assert (await editor_client.get(f"/api/incidents/{foreign_incident}")).status_code == 404
+        edit = await editor_client.patch(f"/api/incidents/{foreign_incident}", json={"title": "fremd"})
+        assert edit.status_code == 404
+        create = await editor_client.post(
+            "/api/incidents/",
+            json={"event_id": foreign, "title": "fremd", "type": "brandbekaempfung", "priority": "high"},
+        )
+        assert create.status_code == 404
+        assert (await editor_client.delete(f"/api/training/events/{foreign}/simulate/checkin")).status_code == 404
+        reports = select(RekoReport.id).join(Incident).where(Incident.event_id == UUID(foreign))
+        foreign_report = (await db_session.scalars(reports)).first()
+        assert (await editor_client.get(f"/api/reko/{foreign_report}")).status_code == 404
+
+        # The owner still has the whole board
+        assert (await other_visitor.get(f"/api/incidents/{foreign_incident}")).status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_visitor_owns_a_few_ereignisse_at_most(
+        self, editor_client: AsyncClient, other_visitor: AsyncClient, demo_mode
+    ):
+        for i in range(EVENTS_PER_LOGIN):
+            assert (await editor_client.post("/api/events/", json={"name": f"Lage {i}"})).status_code == 201
+
+        refused = await editor_client.post("/api/events/", json={"name": "Eine zu viel"})
+        assert refused.status_code == 409
+        assert refused.json() == {
+            "detail": f"In der Demo sind höchstens {EVENTS_PER_LOGIN} Ereignisse pro Besuch möglich.",
+            "code": "demo_event_limit",
+            "params": {"max": EVENTS_PER_LOGIN},
+        }
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 409
+        # Another visitor's own count starts at nothing.
+        assert (await other_visitor.post("/api/events/", json={"name": "Meine"})).status_code == 201
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_foreign_feld_door_still_opens_with_its_code(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+    ):
+        await editor_client.post("/api/demo/sandbox")
+        foreign = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        code = await db_session.scalar(select(Event.feld_code).where(Event.id == foreign))
+        door = f"/api/feld/unlock?token={generate_feld_token(foreign)}"
+
+        # The link and its code are the door; the visitor's own login neither hides nor opens it.
+        assert (await editor_client.post(door, json={})).json()["detail"]["error"] == "code_required"
+        assert (await editor_client.post(door, json={"code": code})).status_code == 200
+        assert (await other_visitor.post(door, json={})).status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_sandbox_update_reaches_only_its_visitor(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+    ):
+        own = UUID((await editor_client.post("/api/demo/sandbox")).json()["event_id"])
+        foreign = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        logins = dict((await db_session.execute(select(Event.id, Event.demo_session))).tuples().all())
+        manager = WebSocketManager()
+        for sid, event_id in (("own-board", own), ("foreign-board", foreign)):
+            manager.user_sessions[sid] = {"rooms": {"operations"}, "role": "editor"}
+            manager.session_identities[sid] = SocketIdentity(uuid4(), sid, sid, time.time() + 60, logins[event_id])
+            manager.active_connections["operations"].add(sid)
+        monkeypatch.setattr(manager, "revalidate_sessions", AsyncMock())
+        emit = AsyncMock()
+        monkeypatch.setattr("app.websocket_manager.sio.emit", emit)
+
+        update = {"action": "update", "data": {"id": str(uuid4()), "event_id": str(foreign), "title": "fremd"}}
+        await manager.broadcast_update("incident_update", update, room="operations")
+        await manager.broadcast_update("vehicle_update", {"action": "update", "data": {"id": str(uuid4())}})
+        alarm = {"type": "divera_emergency_received", "emergency": {"attached_to_event_id": str(own)}}
+        await manager.broadcast_update("divera_emergency_received", alarm)
+
+        recipients = [set(call.kwargs["to"]) for call in emit.await_args_list]
+        assert recipients == [{"foreign-board"}, {"own-board", "foreign-board"}, {"own-board"}]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_guest_push_reaches_only_its_visitor(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+    ):
+        own = UUID((await editor_client.post("/api/demo/sandbox")).json()["event_id"])
+        foreign = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        logins = dict((await db_session.execute(select(Event.id, Event.demo_session))).tuples().all())
+        manager = WebSocketManager()
+        for sid, event_id in (("own-board", own), ("foreign-board", foreign)):
+            manager.user_sessions[sid] = {"rooms": {"operations"}, "role": "editor"}
+            manager.session_identities[sid] = SocketIdentity(uuid4(), sid, sid, time.time() + 60, logins[event_id])
+            manager.active_connections["operations"].add(sid)
+        monkeypatch.setattr(manager, "revalidate_sessions", AsyncMock())
+        monkeypatch.setattr("app.websocket_manager.ws_manager", manager)
+        emit = AsyncMock()
+        monkeypatch.setattr("app.websocket_manager.sio.emit", emit)
+
+        walk_in = {"name": "Gast Muster", "status": "available", "guest_event_id": str(own)}
+        guest = await editor_client.post("/api/personnel/", json=walk_in)
+        guest_id = guest.json()["id"]
+        renamed = await editor_client.put(f"/api/personnel/{guest_id}", json={"name": "Gast Neu"})
+        deleted = await editor_client.delete(f"/api/personnel/{guest_id}")
+
+        assert [guest.status_code, renamed.status_code, deleted.status_code] == [201, 200, 204]
+        # An update whose person is gone before its push goes out: it may have been a guest.
+        await manager.broadcast_update("personnel_update", {"action": "update", "data": {"id": guest_id}})
+        # A roster person is everybody's.
+        roster = await db_session.scalar(select(Personnel.id).where(Personnel.guest_event_id.is_(None)).limit(1))
+        await manager.broadcast_update("personnel_update", {"action": "update", "data": {"id": str(roster)}})
+        pushes = [(call.args[1]["action"], set(call.kwargs["to"])) for call in emit.await_args_list]
+        assert pushes == [
+            ("create", {"own-board"}),
+            ("update", {"own-board"}),
+            ("delete", {"own-board"}),
+            ("update", {"own-board", "foreign-board"}),
+        ]
+
+
+class TestDemoSlotReclaim:
+    """At the cap, the Ereignisse of a visitor who is away make room for a new one."""
+
+    @pytest.fixture(autouse=True)
+    def nobody_seen_yet(self, monkeypatch):
+        monkeypatch.setattr(demo_activity, "_last_seen", {})
+        monkeypatch.setattr(demo_activity, "_session_end", {})
+
+    @pytest.fixture
+    def after(self, monkeypatch) -> Callable[[int], None]:
+        """`after(31)`: the demo's clock stands 31 minutes after the start of the test."""
+        start = datetime.now(UTC)
+
+        def move(minutes: int) -> None:
+            monkeypatch.setattr(demo_activity, "_now", lambda: start + timedelta(minutes=minutes))
+
+        return move
+
+    @staticmethod
+    async def _full_of_old_visits(db_session: AsyncSession) -> list[Event]:
+        """The demo at its cap: one Ereignis per login, all left hours ago. The logins are in
+        the order of their age, the oldest first.
+
+        Nothing else says so. The first one changed last. The last one is a Demo-Lage, which
+        the seed dates 185 minutes back: by `created_at` it would be the oldest.
+        """
+        left = datetime.now(UTC) - timedelta(hours=3)
+        events = [
+            Event(
+                id=uuid4(),
+                name=f"Lage {i}",
+                training_flag=True,
+                demo_session=f"visitor-{i}",
+                created_at=left + timedelta(minutes=i),
+                last_activity_at=left + timedelta(minutes=DEMO_SANDBOX_MAX - i),
+            )
+            for i in range(DEMO_SANDBOX_MAX)
+        ]
+        events[-1].created_at -= timedelta(minutes=185)
+        in_a_week = time.time() + 7 * 24 * 3600
+        demo_activity._session_end.update({f"visitor-{i}": in_a_week + i for i in range(DEMO_SANDBOX_MAX)})
+        db_session.add_all(events)
+        await db_session.commit()
+        return events
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_oldest_visit_that_is_away_makes_room(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources
+    ):
+        oldest, *others = await self._full_of_old_visits(db_session)
+        # What a visit leaves under its Ereignis: an Einsatz with its photo and its alarm, a guest,
+        # a queued print.
+        incident = Incident(event_id=oldest.id, title="Keller", type="elementarereignis", priority="low")
+        guest = Personnel(name="Gast Anna", role="Gast", status="available", guest_event_id=oldest.id)
+        db_session.add_all([incident, guest])
+        await db_session.flush()
+        job = PrintJob(job_type="assignment", payload={}, incident_id=incident.id)
+        alarm = DiveraEmergency(title="Keller", attached_to_event_id=oldest.id, created_incident_id=incident.id)
+        db_session.add_all([job, alarm])
+        await db_session.commit()
+        photo = photo_storage.photos_dir / str(incident.id) / "foto.jpg"
+        photo.parent.mkdir(parents=True)
+        photo.write_bytes(b"jpg")
+
+        response = await editor_client.post("/api/demo/sandbox")
+
+        assert response.status_code == 200, response.text
+        left = set((await db_session.scalars(select(Event.id).where(Event.demo_session.like("visitor-%")))).all())
+        assert left == {event.id for event in others}
+        assert await db_session.scalar(select(func.count(Personnel.id)).where(Personnel.id == guest.id)) == 0
+        assert await db_session.scalar(select(func.count(PrintJob.id)).where(PrintJob.id == job.id)) == 0
+        # Not back in the Alarmeingang, which every visitor sees.
+        assert await _count(db_session, DiveraEmergency) == 0
+        assert not photo.parent.exists()
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("door", ["sandbox", "neues_ereignis"])
+    async def test_a_login_that_makes_an_ereignis_is_known_with_the_end_of_its_session(
+        self, door: str, editor_client: AsyncClient, demo_mode, shared_resources
+    ):
+        """Whichever door makes it: the age of the login orders the visits that make room."""
+        if door == "sandbox":
+            response = await editor_client.post("/api/demo/sandbox")
+        else:
+            response = await editor_client.post("/api/events/", json={"name": "Eigenes"})
+        assert response.is_success, response.text
+
+        family = session_family(decode_token(editor_client.cookies["access_token"]))
+        assert family is not None
+        assert demo_activity._session_end == {family.jti: family.expires_at}
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_new_lage_is_seeded_before_the_rows_of_a_visit_are_held(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """Resource rows come before Ereignis rows (crud/locking.py). The seed key-shares roster
+        rows, so it does not run under the row locks of the visit that makes room."""
+        await self._full_of_old_visits(db_session)
+        steps: list[str] = []
+
+        def noting(step: str, call: Callable[..., Awaitable[object]]) -> Callable[..., Awaitable[object]]:
+            async def noted(*args: object, **kwargs: object) -> object:
+                steps.append(step)
+                return await call(*args, **kwargs)
+
+            return noted
+
+        monkeypatch.setattr(demo_seed, "seed_demo_event_content", noting("seed", demo_seed.seed_demo_event_content))
+        monkeypatch.setattr(health, "lock_events_for_delete", noting("locks", health.lock_events_for_delete))
+
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 200
+        assert steps == ["seed", "locks"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_connected_visitor_is_never_reclaimed(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        events = await self._full_of_old_visits(db_session)
+        boards = {
+            f"board-{i}": SocketIdentity(uuid4(), f"jti-{i}", f"jti-{i}", time.time() + 60, str(event.demo_session))
+            for i, event in enumerate(events)
+        }
+        monkeypatch.setattr(ws_manager, "session_identities", boards)
+
+        response = await editor_client.post("/api/demo/sandbox")
+
+        assert response.status_code == 503
+        assert response.json()["code"] == "demo_full"
+        owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
+        assert owned == DEMO_SANDBOX_MAX
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_board_that_connects_while_another_visit_is_tried_keeps_its_lage(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """«Away» is asked again under the rows of each visit, not once for all of them."""
+        oldest, *others = await self._full_of_old_visits(db_session)
+        boards = {
+            f"board-{i}": SocketIdentity(uuid4(), f"jti-{i}", f"jti-{i}", time.time() + 60, str(event.demo_session))
+            for i, event in enumerate(others)
+        }
+        really_lock = health.lock_events_for_delete
+
+        async def in_use_while_the_others_connect(db: AsyncSession, event_ids: list[UUID]) -> bool:
+            if list(event_ids) != [oldest.id]:
+                return await really_lock(db, event_ids)
+            monkeypatch.setattr(ws_manager, "session_identities", boards)
+            return False
+
+        monkeypatch.setattr(health, "lock_events_for_delete", in_use_while_the_others_connect)
+
+        response = await editor_client.post("/api/demo/sandbox")
+
+        assert response.status_code == 503
+        owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
+        assert owned == DEMO_SANDBOX_MAX
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_board_that_connects_while_the_einsaetze_of_its_visit_are_read_keeps_its_lage(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """«Away» is asked as the last thing before the delete: after all that the delete reads."""
+        events = await self._full_of_old_visits(db_session)
+        boards = {
+            f"board-{i}": SocketIdentity(uuid4(), f"jti-{i}", f"jti-{i}", time.time() + 60, str(event.demo_session))
+            for i, event in enumerate(events)
+        }
+
+        really_lock = health.lock_events_for_delete
+        held: list[bool] = []
+
+        async def lock(db: AsyncSession, event_ids: list[UUID]) -> bool:
+            held.append(await really_lock(db, event_ids))
+            return held[-1]
+
+        def the_boards_connect_at_the_read(state: ORMExecuteState) -> None:
+            statement = str(state.statement)
+            if held and statement.startswith("SELECT incidents.id") and "FOR UPDATE" not in statement:
+                monkeypatch.setattr(ws_manager, "session_identities", boards)
+
+        monkeypatch.setattr(health, "lock_events_for_delete", lock)
+        listen(Session, "do_orm_execute", the_boards_connect_at_the_read)
+        try:
+            response = await editor_client.post("/api/demo/sandbox")
+        finally:
+            remove(Session, "do_orm_execute", the_boards_connect_at_the_read)
+
+        assert response.status_code == 503
+        owned = await db_session.scalar(select(func.count(Event.id)).where(Event.demo_session.is_not(None)))
+        assert owned == DEMO_SANDBOX_MAX
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_board_that_connects_during_the_delete_is_told_that_its_lage_is_gone(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """It loaded the old cards before the commit. Without a push it would show them for good."""
+        oldest, *_ = await self._full_of_old_visits(db_session)
+        really_purge = health.events_crud.purge_events
+
+        async def a_board_connects_first(db: AsyncSession, event_ids: list[UUID]) -> None:
+            late = SocketIdentity(uuid4(), "jti", "jti", time.time() + 60, str(oldest.demo_session))
+            ws_manager.user_sessions["late-board"] = {"rooms": set(), "role": "editor"}
+            ws_manager.session_identities["late-board"] = late
+            await really_purge(db, event_ids)
+
+        monkeypatch.setattr(ws_manager, "user_sessions", {})
+        monkeypatch.setattr(ws_manager, "session_identities", {})
+        monkeypatch.setattr(ws_manager, "revalidate_sessions", AsyncMock())
+        monkeypatch.setattr(health.events_crud, "purge_events", a_board_connects_first)
+        emit = AsyncMock()
+        monkeypatch.setattr("app.websocket_manager.sio.emit", emit)
+
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 200
+
+        told = [call.kwargs["to"] for call in emit.await_args_list if call.args[0] == "demo_reset"]
+        assert told == [["late-board"]]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_lage_that_gets_no_room_leaves_no_photo_files(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch
+    ):
+        """The seed writes its illustrations before the reclaim knows whether it makes room."""
+        await self._full_of_old_visits(db_session)
+        monkeypatch.setattr(health, "lock_events_for_delete", AsyncMock(return_value=False))
+
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+        # The request's own session rolls back on the refusal (`database.get_db`).
+        await db_session.rollback()
+
+        assert not list(photo_storage.photos_dir.iterdir())
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_visitor_who_comes_back_in_time_keeps_their_lage(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+        after: Callable[[int], None],
+    ):
+        monkeypatch.setattr(health, "DEMO_SANDBOX_MAX", 1)
+        lage = (await other_visitor.post("/api/demo/sandbox")).json()["event_id"]
+
+        after(29)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+        # They come back: every request counts as being here.
+        assert (await other_visitor.get(f"/api/events/{lage}")).status_code == 200
+        after(29 + 29)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+
+        after(29 + 31)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 200
+        assert (await other_visitor.get(f"/api/events/{lage}")).status_code == 404
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("door", ["feld", "viewer"])
+    async def test_a_phone_or_a_link_on_the_lage_keeps_its_visitor_here(
+        self,
+        door: str,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+        after: Callable[[int], None],
+    ):
+        """/feld and the share links have no login: a request through one is a sign of the visitor."""
+        monkeypatch.setattr(health, "DEMO_SANDBOX_MAX", 1)
+        lage = UUID((await other_visitor.post("/api/demo/sandbox")).json()["event_id"])
+        doors = {
+            "feld": f"/api/feld/context?token={generate_feld_token(lage)}",
+            "viewer": f"/api/viewer/data?token={generate_link_token('viewer', lage)}",
+        }
+
+        after(29)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as phone:
+            assert (await phone.get(doors[door])).status_code == 200
+        after(29 + 29)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+
+        after(29 + 31)
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_ereignisse_from_neues_ereignis_fill_the_demo_and_go_with_their_visit(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+        monkeypatch,
+        after: Callable[[int], None],
+    ):
+        monkeypatch.setattr(health, "DEMO_SANDBOX_MAX", 3)
+        for name in ("Eigenes 1", "Eigenes 2", "Eigenes 3"):
+            assert (await other_visitor.post("/api/events/", json={"name": name})).status_code == 201
+
+        assert (await editor_client.post("/api/demo/sandbox")).status_code == 503
+
+        after(31)
+        created = await editor_client.post("/api/demo/sandbox")
+        assert created.status_code == 200
+        names = set((await db_session.scalars(select(Event.name))).all())
+        assert names == {created.json()["name"]}
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_neues_ereignis_has_a_limit_per_address_in_the_demo_only(
+        self, editor_client: AsyncClient, other_visitor: AsyncClient, monkeypatch
+    ):
+        limit = int(RateLimits.DEMO_EVENT.split("/")[0])
+        limiter.reset()
+        monkeypatch.setattr(limiter, "enabled", True)
+        try:
+            # A station is not limited …
+            for i in range(limit + 1):
+                assert (await editor_client.post("/api/events/", json={"name": f"Station {i}"})).status_code == 201
+
+            # … the demo is, and a second login from the same address shares the count.
+            monkeypatch.setattr(app_settings, "demo_mode", True)
+            for i in range(limit):
+                visitor = editor_client if i % 2 else other_visitor
+                assert (await visitor.post("/api/events/", json={"name": f"Demo {i}"})).status_code != 429
+            refused = await other_visitor.post("/api/events/", json={"name": "Eine zu viel"})
+            assert refused.status_code == 429
+        finally:
+            limiter.reset()
+
+
+class TestDemoIncidentCap:
+    """An Ereignis of the demo holds `INCIDENTS_PER_EVENT` Einsätze at most, whichever door makes one."""
+
+    @pytest_asyncio.fixture
+    async def full_event(self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode) -> UUID:
+        """A visitor's Übung at the cap, with what the training generator needs to make an alarm."""
+        created = await editor_client.post("/api/events/", json={"name": "Voll", "training_flag": True})
+        event_id = UUID(created.json()["id"])
+        db_session.add_all(
+            Incident(event_id=event_id, title=f"Einsatz {i}", type="elementarereignis", priority="low")
+            for i in range(INCIDENTS_PER_EVENT)
+        )
+        db_session.add(
+            EmergencyTemplate(
+                title_pattern="Wasser im Keller",
+                message_pattern="Keller unter Wasser",
+                category="normal",
+                incident_type="elementarereignis",
+            )
+        )
+        db_session.add(
+            TrainingLocation(
+                street="Hauptstrasse",
+                house_number="1",
+                postal_code="4104",
+                city="Oberwil",
+                latitude=47.51,
+                longitude=7.55,
+            )
+        )
+        await db_session.commit()
+        return event_id
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("door", ["board", "training", "feld", "intake"])
+    async def test_no_door_makes_an_einsatz_past_the_cap(
+        self, door: str, editor_client: AsyncClient, client: AsyncClient, db_session: AsyncSession, full_event: UUID
+    ):
+        report = {"title": "Ast über Zufahrt", "type": "elementarereignis", "priority": "medium"}
+        match door:
+            case "board":
+                response = await editor_client.post("/api/incidents/", json={**report, "event_id": str(full_event)})
+            case "training":
+                # The category by name: left open, the generator draws one, and the pool has no critical alarm.
+                response = await editor_client.post(
+                    f"/api/training/events/{full_event}/generate/", json={"count": 1, "category": "normal"}
+                )
+            case "feld":
+                person = Personnel(name="Brunner Marco", role="Feuerwehrmann", status="available")
+                db_session.add(person)
+                await db_session.commit()
+                token = await feld_device_token(db_session, full_event, person.id)
+                response = await client.post(
+                    f"/api/feld/incidents?token={token}&personnel_id={person.id}",
+                    json={**report, "location_address": "Rebbergweg 14, Oberwil"},
+                )
+            case _:
+                token = generate_link_token("alarm", full_event)
+                response = await client.post(
+                    f"/api/intake/alarm?token={token}",
+                    json={**report, "location_address": "Rebbergweg 14, Oberwil", "contact": "Hans Muster"},
+                )
+
+        assert response.status_code == 403, response.text
+        assert response.json()["code"] == "demo_incident_limit"
+        assert response.json()["params"] == {"max": INCIDENTS_PER_EVENT}
+        held = await db_session.scalar(select(func.count(Incident.id)).where(Incident.event_id == full_event))
+        assert held == INCIDENTS_PER_EVENT
+
+
+#: The API modules of the station's own data: in the demo a visitor only reads there
+#: (`app/demo_station.py`).
+STATION_MODULES = {"auftrag_templates", "materials", "notifications", "personnel", "settings", "vehicles"}
+#: The API modules that write for an Ereignis, a login or the server itself. A new module with a
+#: write route goes here or above: decide whether every visitor of the demo shares what it writes.
+OTHER_MODULES = {
+    "admin",
+    "alarms",
+    "assignments",
+    "auth",
+    "closures",
+    "diag",
+    "divera",
+    "events",
+    "exports",
+    "feld",
+    "firehub",
+    "groups",
+    "health",
+    "incidents",
+    "intake",
+    "integrations",
+    "journal",
+    "personnel_checkin",
+    "planned_assignments",
+    "print",
+    "reko",
+    "setup",
+    "special_functions",
+    "standby",
+    "training",
+    "training_gps_sim",
+    "training_regie",
+    "training_simulate",
+    "users",
+    "viewer",
+}
+STATION_DATA_REFUSAL = {
+    "detail": "Im Demo-Modus nicht änderbar: Personal, Fahrzeuge, Material und Einstellungen teilen sich alle Besucher.",
+    "code": "demo_station_data",
+}
+
+
+class TestDemoStationData:
+    """The roster, the vehicles, the material and the settings are one copy for every visitor of
+    the demo: a visitor reads them and writes only what `demo_station` names."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_no_write_route_of_the_station_data_is_open_to_a_visitor(self, editor_client: AsyncClient, demo_mode):
+        walked = 0
+        for route in served_routes():
+            methods = (route.methods or set()) - {"GET", "HEAD", "OPTIONS"}
+            if not methods or route.endpoint is None or not (route.path or "").startswith("/api/"):
+                continue
+            module = route.endpoint.__module__.rsplit(".", 1)[-1]
+            assert module in STATION_MODULES | OTHER_MODULES, f"app.api.{module}: station data or not?"
+            if module not in STATION_MODULES:
+                continue
+            # No row behind the id and a body that is no exception: only the guard can answer.
+            url = re.sub(r"\{[^}]+\}", str(uuid4()), route.path)
+            for method in methods:
+                response = await editor_client.request(method, url, json={"name": "Für alle"})
+                if route.endpoint.__name__ == "dismiss_notification":
+                    # A notification is its Ereignis's, not the station's.
+                    assert response.status_code == 404, f"{method} {route.path}"
+                    continue
+                assert response.status_code == 403, f"{method} {route.path}: {response.text}"
+                assert response.json() == STATION_DATA_REFUSAL, f"{method} {route.path}"
+                walked += 1
+        assert walked > 25
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_visitor_changes_no_roster_person_and_no_foreign_guest(
+        self,
+        editor_client: AsyncClient,
+        other_visitor: AsyncClient,
+        db_session: AsyncSession,
+        demo_mode,
+        shared_resources,
+    ):
+        foreign = (await other_visitor.post("/api/events/", json={"name": "Drüben"})).json()["id"]
+        walk_in = {"name": "Gast drüben", "status": "available", "guest_event_id": foreign}
+        foreign_guest = UUID((await other_visitor.post("/api/personnel/", json=walk_in)).json()["id"])
+        person = (await db_session.scalars(select(Personnel).where(Personnel.guest_event_id.is_(None)))).first()
+        before = {person.id: person.name, foreign_guest: "Gast drüben"}
+
+        refused = [
+            await editor_client.post("/api/personnel/", json={"name": "Neu im Korps", "status": "available"}),
+            await editor_client.put(f"/api/personnel/{person.id}", json={"name": "Für alle"}),
+            await editor_client.delete(f"/api/personnel/{person.id}"),
+            await editor_client.put(f"/api/personnel/{foreign_guest}", json={"name": "Für alle"}),
+            await editor_client.delete(f"/api/personnel/{foreign_guest}"),
+        ]
+        into_foreign = await editor_client.post("/api/personnel/", json={**walk_in, "name": "Hinein"})
+
+        assert [response.status_code for response in refused] == [403] * 5
+        assert all(response.json() == STATION_DATA_REFUSAL for response in refused)
+        assert into_foreign.status_code == 404
+        rows = await db_session.execute(select(Personnel.id, Personnel.name).where(Personnel.id.in_(before)))
+        assert dict(rows.tuples().all()) == before
+        assert await db_session.scalar(select(func.count(Personnel.id)).where(Personnel.name == "Neu im Korps")) == 0
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize(("kind", "model"), [("vehicles", Vehicle), ("materials", Material)])
+    async def test_readiness_is_all_a_visitor_sets_on_a_vehicle_or_material(
+        self, kind: str, model, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources
+    ):
+        row = (await db_session.scalars(select(model))).first()
+        name = row.name
+
+        # The board's «Nicht einsatzbereit» – also the way back from the Übung's «Fahrzeug fällt aus».
+        flagged = await editor_client.put(f"/api/{kind}/{row.id}", json={"out_of_service": True})
+        renamed = await editor_client.put(f"/api/{kind}/{row.id}", json={"out_of_service": False, "name": "Für alle"})
+
+        assert (flagged.status_code, flagged.json()["out_of_service"]) == (200, True)
+        assert (renamed.status_code, renamed.json()) == (403, STATION_DATA_REFUSAL)
+        await db_session.refresh(row)
+        assert (row.name, row.out_of_service) == (name, True)
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_automatik_of_the_uebung_stays_a_visitors_to_set(self, editor_client: AsyncClient, demo_mode):
+        automatik = await editor_client.patch("/api/settings/training_autogen_interval_min", json={"value": "3"})
+        station = await editor_client.patch("/api/settings/firestation_name", json={"value": "Für alle"})
+
+        assert (automatik.status_code, automatik.json()["value"]) == (200, "3")
+        assert (station.status_code, station.json()) == (403, STATION_DATA_REFUSAL)
 
 
 class TestSeedDemoEventContent:

@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
 const mockLogin = vi.fn();
+const mockLogout = vi.fn();
 const mockSetSelectedEvent = vi.fn();
 const mockCreateDemoSandbox = vi.fn();
 const mockGetEvent = vi.fn();
@@ -20,7 +21,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/contexts/auth-context", () => ({
-  useAuth: () => ({ login: mockLogin }),
+  useAuth: () => ({ login: mockLogin, logout: mockLogout }),
 }));
 
 vi.mock("@/lib/contexts/event-context", () => ({
@@ -44,12 +45,14 @@ vi.mock("@/lib/api-client", () => ({
   },
 }));
 
+import { ApiError } from "@/lib/api/types/common";
 import LoginPage from "./page";
 
 const SANDBOX_EVENT_ID = "11111111-2222-3333-4444-555555555555";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   mockGetSetupStatus.mockResolvedValue({ claimed: true });
   mockGetDemoStatus.mockResolvedValue({
     demo: true,
@@ -59,10 +62,10 @@ beforeEach(() => {
   });
   mockGetMicrosoftAuthConfig.mockResolvedValue(null);
   mockLogin.mockResolvedValue(undefined);
+  mockLogout.mockResolvedValue(undefined);
   mockCreateDemoSandbox.mockResolvedValue({
     event_id: SANDBOX_EVENT_ID,
     name: "Demo-Lage #ab12",
-    reused: false,
   });
   mockGetEvent.mockResolvedValue({
     id: SANDBOX_EVENT_ID,
@@ -76,7 +79,43 @@ beforeEach(() => {
   });
 });
 
+describe("LoginPage while the sign-in options are out", () => {
+  it("keeps the room of the last visit's options, and offers none of them yet", async () => {
+    localStorage.setItem("kp-login-options", JSON.stringify({ demo: true, microsoft: false }));
+    mockGetDemoStatus.mockReturnValue(new Promise(() => {}));
+    renderWithIntl(<LoginPage />);
+
+    expect(await screen.findByText("Anmelden als Bearbeiter")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Anmelden/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps a refusal in place until the next answer", async () => {
+    mockGetDemoStatus.mockResolvedValue({ demo: false });
+    mockLogin.mockRejectedValueOnce(new ApiError("nope", 401)).mockReturnValueOnce(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderWithIntl(<LoginPage />);
+    await user.type(await screen.findByLabelText("Benutzername"), "kp");
+    await user.type(screen.getByLabelText("Passwort"), "falsch");
+    await user.click(screen.getByRole("button", { name: "Anmelden" }));
+    const refusal = await screen.findByText("nope");
+
+    await user.click(screen.getByRole("button", { name: "Anmelden" }));
+    expect(refusal).toBeInTheDocument();
+  });
+});
+
 describe("LoginPage demo sandbox flow", () => {
+  // Block 20 (04.12.2026): the login says what the two roles get, and links back to the site.
+  it("says what each role gets and links to the site", async () => {
+    renderWithIntl(<LoginPage />);
+
+    expect(await screen.findByText("Bearbeiter: Board · Betrachter: Wandanzeige")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /kp-rueck.ch – selbst betreiben/ })).toHaveAttribute(
+      "href",
+      "https://kp-rueck.ch/#betrieb",
+    );
+  });
+
   it("creates a sandbox and selects it on demo-editor login", async () => {
     const user = userEvent.setup();
     renderWithIntl(<LoginPage />);
@@ -104,6 +143,22 @@ describe("LoginPage demo sandbox flow", () => {
     expect(screen.queryByText(/fehlgeschlagen/i)).not.toBeInTheDocument();
   });
 
+  it("says that the demo is full and stays on the login page, signed out", async () => {
+    // The API client has put the coded sentence into the visitor's language already.
+    const full = "Die Demo ist gerade voll. Bitte später nochmals versuchen.";
+    mockCreateDemoSandbox.mockRejectedValue(new ApiError(full, 503, false, "demo_full"));
+    const user = userEvent.setup();
+    renderWithIntl(<LoginPage />);
+
+    await user.click(await screen.findByRole("button", { name: /Anmelden als Bearbeiter/i }));
+
+    expect(await screen.findByText(full)).toBeInTheDocument();
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    // It used to land on an empty board.
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeEnabled();
+  });
+
   it("creates its own sandbox on demo-viewer login", async () => {
     const user = userEvent.setup();
     renderWithIntl(<LoginPage />);
@@ -118,6 +173,19 @@ describe("LoginPage demo sandbox flow", () => {
     expect(mockSetSelectedEvent).toHaveBeenCalledWith(
       expect.objectContaining({ id: SANDBOX_EVENT_ID }),
     );
+  });
+});
+
+describe("LoginPage opened by a link with a language", () => {
+  it("takes `lang` off the URL, so the language switcher's reload is not overruled", async () => {
+    window.history.replaceState(null, "", "/login?lang=fr&from=site");
+    try {
+      renderWithIntl(<LoginPage />);
+
+      await waitFor(() => expect(window.location.search).toBe("?from=site"));
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 });
 

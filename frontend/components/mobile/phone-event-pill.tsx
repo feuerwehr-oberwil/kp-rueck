@@ -62,14 +62,17 @@ export function PhoneEventPill({ className }: { className?: string }) {
   const t = useTranslations('nav.eventPill')
   const tAccount = useTranslations('nav.account')
   const { isAuthenticated, isViewer, user } = useAuth()
-  const { selectedEvent, events, setSelectedEvent } = useEvent()
+  const { selectedEvent, isEventLoaded, restoringEvent, events, setSelectedEvent } = useEvent()
   const { requestLogout, logoutDialog } = useLogout()
   const pathname = usePathname()
 
   if (!isAuthenticated) return null
 
-  const name = selectedEvent?.name ?? t('noEvent')
-  const training = !!selectedEvent?.training_flag
+  // Until the selection is restored: what this device last had open, or an open answer – «Kein
+  // Ereignis» would be a wrong one, and the pill would change its width when the name arrives.
+  const title = selectedEvent ?? restoringEvent
+  const name = title?.name ?? (isEventLoaded ? t('noEvent') : '…')
+  const training = !!title?.training_flag
   const otherEvents = events
     .filter((e) => !e.archived_at && e.id !== selectedEvent?.id)
     .sort((a, b) => b.last_activity_at.getTime() - a.last_activity_at.getTime())
@@ -115,7 +118,8 @@ export function PhoneEventPill({ className }: { className?: string }) {
             <span className="min-w-0 truncate text-base font-bold tracking-tight" title={name}>
               {name}
             </span>
-            {training && <TrainingBadge label={t('training')} />}
+            {/* Its room only while the Ereignis is restored: «Übung» is said when it is known. */}
+            {training && <TrainingBadge label={t('training')} className={cn(!selectedEvent && 'invisible')} />}
             <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-data-[state=open]:rotate-180" />
           </button>
         </DropdownMenuTrigger>
@@ -202,7 +206,7 @@ export function PhoneEventHead({ className }: { className?: string }) {
   const { isAuthenticated } = useAuth()
   if (!isAuthenticated) return null
   return (
-    <div className={cn('flex items-center gap-2 px-4 pt-3 md:hidden', className)}>
+    <div className={cn('flex items-center gap-2 px-4 demo:pl-14 pt-3 md:hidden', className)}>
       <PhoneEventPill className="min-w-0" />
       <ViewOnlyTag className="ml-auto" />
     </div>

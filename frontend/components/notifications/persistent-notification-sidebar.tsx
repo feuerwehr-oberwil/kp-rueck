@@ -25,7 +25,7 @@ const WIDTH_VAR = '--notification-sidebar-width'
 const publishWidth = (width: number) => document.documentElement.style.setProperty(WIDTH_VAR, `${width}px`)
 
 /**
- * The Benachrichtigungen rail on the right of every desktop page (app-shell.tsx): a SlideRail
+ * The bell's rail («Meldungen») on the right of every desktop page (app-shell.tsx): a SlideRail
  * that pushes the page, its width the operator's. Phone: nothing (the bell opens a sheet).
  */
 export function PersistentNotificationSidebar() {

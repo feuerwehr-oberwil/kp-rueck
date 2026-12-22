@@ -113,7 +113,7 @@ export default function GlobalError({
   }
 
   return (
-    <html lang="de">
+    <html lang="de-CH">
       <body
         style={{
           margin: 0,

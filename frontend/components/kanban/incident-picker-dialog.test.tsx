@@ -6,7 +6,8 @@
  * incidents stay behind the "Abgeschlossene" filter, with an on-screen count.
  *
  * Most fixtures are unlocated and exercise list visibility. A mocked map instance
- * also verifies fitting after filters unmount and remount the map.
+ * also verifies fitting after filters unmount and remount the map. One test holds the
+ * list's order: nearest to the Auftrag's last stop first.
  */
 
 import { describe, expect, it, vi, beforeEach } from "vitest"
@@ -72,7 +73,7 @@ const operations = [
   makeOp("done", { status: "complete" }),
 ]
 
-function renderPicker(candidates = operations) {
+function renderPicker(candidates = operations, routes = groups) {
   const onConfirm = vi.fn()
   render(
     <NextIntlClientProvider locale="de" messages={de} timeZone="Europe/Zurich">
@@ -80,7 +81,7 @@ function renderPicker(candidates = operations) {
         open
         onOpenChange={() => {}}
         operations={candidates}
-        groups={groups}
+        groups={routes}
         targetGroupId="g-target"
         onConfirm={onConfirm}
       />
@@ -132,6 +133,35 @@ describe("IncidentPickerDialog — grouped incidents are labelled, not hidden", 
   })
 })
 
+
+it("lists the candidates nearest to the Auftrag's last stop first, with the straight-line distance", async () => {
+  // Metres north of the last stop: one degree of latitude is 111.195 km on the helper's sphere.
+  const north = (meters: number): [number, number] => [47.5 + meters / 111_195, 7.55]
+  renderPicker(
+    // The board's order – not the order of the way.
+    [
+      makeOp("far", { coordinates: north(2400) }),
+      makeOp("unlocated"),
+      makeOp("last", { groupId: "g-target", coordinates: north(0) }),
+      makeOp("near", { groupId: "g-other", coordinates: north(400) }),
+    ],
+    groups.map((group) => (group.id === "g-target" ? { ...group, stopIds: ["last"] } : group)),
+  )
+  await userEvent.setup().click(screen.getByRole("button", { name: "Liste" }))
+
+  expect(screen.getAllByText(/^Hauptstrasse /).map((label) => label.textContent)).toEqual([
+    "Hauptstrasse near",
+    "Hauptstrasse far",
+    "Hauptstrasse unlocated",
+    "Hauptstrasse last",
+  ])
+  const row = (id: string) => within(screen.getByText(`Hauptstrasse ${id}`).closest("label")!)
+  expect(row("near").getByText("≈ 400 m")).toBeInTheDocument()
+  expect(row("far").getByText("≈ 2,4 km")).toBeInTheDocument()
+  // No distance for a row without a place, nor for the stop the distances start at.
+  expect(screen.getAllByText(/^≈/)).toHaveLength(2)
+  expect(screen.getByText("Nächste zuerst · Luftlinie ab Hauptstrasse last")).toBeInTheDocument()
+})
 
 it("fits a replacement map after search removes and restores every located candidate", async () => {
   renderPicker([

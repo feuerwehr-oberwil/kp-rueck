@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useLayoutEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import RekoForm from '@/components/reko/reko-form'
@@ -16,12 +16,18 @@ export default function RekoPage() {
   // Who is filing. Read from the cookie rather than the URL: the name belongs
   // to the device, and a URL gets pasted, shared and logged.
   const [name, setName] = useState<string | null>(null)
-  useEffect(() => setName(readFeldName()), [])
   // «Zurück» only where there is somewhere to go back to. A Reko link opened
   // straight from an alarm or a QR code has no history, and the old fallback
   // `/` sent an unauthenticated phone to the login screen.
   const [canGoBack, setCanGoBack] = useState(false)
-  useEffect(() => setCanGoBack(window.history.length > 1), [])
+  // Both are facts of this device, so the served page has neither: its header stays an empty bar
+  // until they are read – a title drawn before that would step aside for «Zurück».
+  const [read, setRead] = useState(false)
+  useLayoutEffect(() => {
+    setName(readFeldName())
+    setCanGoBack(window.history.length > 1)
+    setRead(true)
+  }, [])
 
   const back = canGoBack ? (
     <Button variant="ghost" size="sm" onClick={() => router.back()} className="min-h-11 shrink-0 -ml-1">
@@ -45,7 +51,7 @@ export default function RekoPage() {
           {back}
         </FeldIdentityBar>
       ) : (
-        <LinkPageHeader leading={back} title={t('title')} />
+        <LinkPageHeader leading={back} title={read && t('title')} />
       )}
 
       <div className="max-w-md mx-auto px-4 pt-4">

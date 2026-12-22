@@ -53,6 +53,29 @@ tester.run("no-effect-read", kp.rules["no-effect-read"], {
   ],
 });
 
+tester.run("no-empty-before-loaded", kp.rules["no-empty-before-loaded"], {
+  valid: [
+    "const { data = [], isPending } = useQuery(q)",
+    "const { data: rows = [], ...rest } = useQuery(q)",
+    "const { data } = useQuery(q); const rows = data ?? []; if (!data) load()",
+    "const { data } = useQuery(q); show(data)",
+    "const q = useQuery(o); const rows = q.data ?? []; const busy = q.isPending",
+    "const q = useQuery(o); const rows = q.data ?? []; const known = q.data !== undefined",
+    "const q = useQuery(o); const rows = q.data ?? []; hand(q)",
+    "const q = useQuery(o); const n = q.data ?? 0",
+    "const { data = [] } = useThing(q)",
+    "const { data = [] } = useSuspenseQuery(q)",
+  ],
+  invalid: [
+    { code: "const { data = [] } = useQuery(q)", errors: 1 },
+    { code: "const { data: rows = [], refetch } = useQuery(q)", errors: 1 },
+    { code: "const { data = [] } = useQuery(q); if (!data) load()", errors: 1 },
+    { code: "const { data } = useQuery(q); const rows = data ?? []", errors: 1 },
+    { code: "const q = useQuery(o); const rows = q.data ?? []", errors: 1 },
+    { code: "const q = useStatsQuery(o); const rows = q.data || []; q.refetch()", errors: 1 },
+  ],
+});
+
 tester.run("no-literal-copy", kp.rules["no-literal-copy"], {
   valid: [
     "<b>{t('title')}</b>",
@@ -61,8 +84,18 @@ tester.run("no-literal-copy", kp.rules["no-literal-copy"], {
     "<b title={t('close')} aria-label={`${n}`} />",
     "<b>{busy ? t('saving') : t('save')}</b>",
     "<Row variant=\"primary\" sub={t('open')} />",
+    "<code>{'{location}'}</code>",
+    "<code className=\"font-mono\">STATION_INDEX_SOURCE</code>",
+    "<Kbd>Esc</Kbd>",
+    "<kbd>{mac ? '⌘ ↵' : 'Ctrl ↵'}</kbd>",
+    "<h1>KP Rück</h1>",
+    '<img alt="KP Rück" />',
   ],
   invalid: [
+    { code: "<p><code>{'{location}'}</code> einsetzen</p>", errors: 1 },
+    { code: '<code title="Kopieren">{name}</code>', errors: 1 },
+    { code: "<code><b>Platzhalter</b></code>", errors: 1 },
+    { code: "<p>KP Rück konnte nicht geladen werden</p>", errors: 1 },
     { code: "<b>Schliessen</b>", errors: 1 },
     { code: "<b>{'Zurück'}</b>", errors: 1 },
     { code: '<b title="Löschen" />', errors: 1 },

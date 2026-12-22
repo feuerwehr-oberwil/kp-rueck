@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach } from "vitest";
+import { afterEach, beforeEach } from "vitest";
 import { cleanup } from "@testing-library/react";
+import { setTestLanguage } from "./test-utils/page-language";
 
 // jsdom doesn't ship with ResizeObserver, but several Radix primitives
 // (Switch, Popover, Select) call it during layout effects. Stub it so
@@ -23,6 +24,11 @@ if (typeof Element !== "undefined" && !Element.prototype.hasPointerCapture) {
 if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
 }
+
+// The text outside React comes from the page's messages (lib/i18n-messages.ts): German before
+// every test, as `renderWithIntl` renders it. Per test and not at import, as in the browser: a
+// module that translates while it loads gets a key path here too, and its test says so.
+beforeEach(() => setTestLanguage("de"));
 
 afterEach(async () => {
   cleanup();

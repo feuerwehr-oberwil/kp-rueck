@@ -128,6 +128,23 @@ async def test_viewer_data_omits_the_melder_and_the_internal_notes(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_viewer_data_says_archived_but_not_who(client: AsyncClient, db_session, test_event: Event):
+    """The phone link shows «Ereignis archiviert · Stand …» (mock pick 14); who archived is a
+    user's name and stays off a forwarded link."""
+    test_event.archived_at = datetime.now(UTC)
+    test_event.archived_by = "Meier Hans"
+    await db_session.commit()
+
+    token = generate_link_token("viewer", test_event.id)
+    response = await client.get(f"/api/viewer/data?token={token}")
+    assert response.status_code == 200
+    assert response.json()["event"]["archived_at"] is not None
+    assert response.json()["event"]["archived_by"] is None
+    assert "Meier Hans" not in response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_viewer_data_keeps_the_situation(
     client: AsyncClient,
     test_event: Event,
@@ -145,6 +162,21 @@ async def test_viewer_data_keeps_the_situation(
     assert incident["priority"] == "high"
     assert incident["status"] == "incoming"
     assert incident["location_lat"] is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_viewer_data_carries_the_einsatz_number(
+    client: AsyncClient, db_session, test_event: Event, melder_incident: Incident
+):
+    """kp-rueck-15: the share-link search finds «#14» – the number is the radio's name for it."""
+    melder_incident.number = 14
+    await db_session.commit()
+    token = generate_link_token("viewer", test_event.id)
+    response = await client.get(f"/api/viewer/data?token={token}")
+
+    incident = next(i for i in response.json()["incidents"] if i["id"] == str(melder_incident.id))
+    assert incident["number"] == 14
 
 
 @pytest.mark.asyncio
@@ -251,7 +283,7 @@ async def test_viewer_data_roster_is_names_and_roles_only(
     person = Personnel(id=uuid4(), name="Muster Hans", role="Feuerwehrmann", status="available")
     db_session.add(person)
     await db_session.flush()
-    db_session.add(PersonnelExternalIdentity(personnel_id=person.id, provider="divera", external_id="4711"))
+    db_session.add(PersonnelExternalIdentity(personnel_id=person.id, provider="divera", external_id="DIVERA-QX4711"))
     db_session.add(EventAttendance(event_id=test_event.id, personnel_id=person.id, checked_in=True))
     await db_session.commit()
 
@@ -263,7 +295,8 @@ async def test_viewer_data_roster_is_names_and_roles_only(
     assert row["role"] == "Feuerwehrmann"
     # Neither the provider-side id nor the link flag belongs on a shared wall.
     assert "divera_linked" not in row
-    assert "4711" not in response.text
+    # Not hex and not a number: a random UUID or time in the response cannot contain it.
+    assert "DIVERA-QX4711" not in response.text
 
 
 @pytest.mark.asyncio
@@ -352,6 +385,47 @@ async def test_viewer_data_assignments_do_not_name_the_operator(
     assert "assigned_at" not in row
     assert "unassigned_at" not in row
     assert str(test_user.id) not in response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_viewer_data_says_who_went_home_but_not_when(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_event: Event,
+    test_incident: Incident,
+):
+    """The wall counts «1 ausgecheckt» apart from «1 nicht eingecheckt» (mock pick 15B): the
+    share link carries a flag on the row, never the departure or a second copy of the name."""
+    gone = Personnel(id=uuid4(), name="Frey Marc", role="Gruppenführer", status="available")
+    never = Personnel(id=uuid4(), name="Suter Nina", role="Feuerwehrfrau", status="available")
+    db_session.add_all([gone, never])
+    await db_session.flush()
+    departure = datetime(2026, 12, 13, 1, 31, tzinfo=UTC)
+    db_session.add_all(
+        [
+            EventAttendance(
+                event_id=test_event.id,
+                personnel_id=gone.id,
+                checked_in=False,
+                checked_in_at=datetime(2026, 12, 13, 0, 10, tzinfo=UTC),
+                checked_out_at=departure,
+            ),
+            *(
+                IncidentAssignment(incident_id=test_incident.id, resource_type="personnel", resource_id=p.id)
+                for p in (gone, never)
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    token = generate_link_token("viewer", test_event.id)
+    response = await client.get(f"/api/viewer/data?token={token}")
+
+    rows = {row["resource_id"]: row for row in response.json()["assignments"][str(test_incident.id)]}
+    assert (rows[str(gone.id)]["went_home"], rows[str(never.id)]["went_home"]) == (True, False)
+    assert all("not_present" not in row for row in rows.values())
+    assert "01:31" not in response.text
 
 
 @pytest.mark.asyncio

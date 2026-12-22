@@ -62,6 +62,19 @@ describe('FeldAccessCard', () => {
     expect(screen.getByText('9999')).toBeInTheDocument()
   })
 
+  // Block 43 (04.12.2026): six digits are read out as two groups of three, as the slip prints them.
+  it('shows a six-digit code as two groups of three, and four digits from before as they are', async () => {
+    getFeldAccess.mockResolvedValue({ code: '482913', device_count: 0 })
+    const six = renderWithIntl(<FeldAccessCard eventId="event-6" />)
+    expect(await screen.findByText('482')).toBeInTheDocument()
+    expect(screen.getByText('913')).toBeInTheDocument()
+    six.unmount()
+
+    getFeldAccess.mockResolvedValue({ code: '0471', device_count: 0 })
+    renderWithIntl(<FeldAccessCard eventId="event-7" />)
+    expect(await screen.findByText('0471')).toBeInTheDocument()
+  })
+
   it('does not show another Ereignis\'s code', () => {
     getFeldAccess.mockReturnValue(new Promise(() => {}))
     renderWithIntl(<FeldAccessCard eventId="event-2" />)

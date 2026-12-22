@@ -1,6 +1,6 @@
 """The report vocabulary and the Schadenplatz-Rapport rows – shared, and free of reportlab.
 
-Used by the three outputs (the Einsatzrapport PDF, the Lageblatt, the Einsätze workbook) and
+Used by the three outputs (the Einsatztagebuch PDF, the Lageblatt, the Einsätze workbook) and
 by the board's own texts (notifications), so the labels, the three-state material answer and
 the provenance wording can never drift between them. Pure functions over the model rows: no
 database access, no PDF library.
@@ -24,7 +24,7 @@ from .reaction_times import is_merge_transition
 LABELS: dict[str, str] = {
     # «Gesamtereignis» because per-incident sheets exist too — this eyebrow has
     # to say which scope the reader is holding (field test 07.09.).
-    "report_title": "Einsatzrapport Gesamtereignis",
+    "report_title": "Einsatztagebuch Gesamtereignis",
     "training_badge": "ÜBUNG",
     "event": "Ereignis",
     # Begin and end as two rows, not one folded «Zeitraum» (field test 07.09.):
@@ -106,6 +106,9 @@ LABELS: dict[str, str] = {
     "journal_divera_alarm_plain": "Divera-Alarm ausgelöst",
     "journal_incident_deleted": "Einsatz gelöscht",
     "journal_incident_restored": "Einsatz wiederhergestellt",
+    "journal_incident_kp_front_handoff": "An KP Front übergeben",
+    "journal_incident_kp_front_correction": "Korrektur an KP Front gesendet, nicht bestätigt: {old} → {new}",
+    "journal_incident_kp_front_handoff_kept_earlier": "An KP Front gesendet, nicht bestätigt – KP Front hatte den Einsatz schon",
     "journal_message_from_field": "Meldung vom Feld ({name}): {text}",
     "journal_message_to_field": "Meldung an den Trupp ({name}): {text}",
     "journal_unknown_author": "unbekannt",
@@ -117,6 +120,9 @@ LABELS: dict[str, str] = {
     "journal_ref_merged": "{ref} (zusammengeführt in «{target}»)",
     # A corrected manual line: newest wording, and the paper says it was corrected.
     "journal_corrected": "{text} (korrigiert {time}; ursprünglich: «{original}»)",
+    # A Pendenz (block 27): its due time after the line; ticked off by a row of its own.
+    "journal_due": "{text} (fällig {time})",
+    "journal_done": "Erledigt: {text}",
     # Resource overviews (field test 07.09.): who/what was where, first to
     # last, without opening every incident block. One row per assignment.
     "vehicle_overview_title": "Fahrzeug-Übersicht",
@@ -539,7 +545,7 @@ def rapport_work_windows(data: EventReportData) -> dict[uuid.UUID, WorkWindow]:
     every transition of the event, so an export of forty Schadenplätze walks
     those two lists **once** instead of issuing three queries per row. This is
     the single implementation for all three outputs (Einsätze-xlsx, Lageblatt,
-    Einsatzrapport) – they must not be able to disagree about when a crew worked.
+    Einsatztagebuch) – they must not be able to disagree about when a crew worked.
     """
     first_active: dict[uuid.UUID, datetime] = {}
     first_end: dict[uuid.UUID, datetime] = {}

@@ -58,7 +58,7 @@ import {
 import { ApiError } from '@/lib/api/types/common'
 
 /** `code` is the door (plan 26): the link alone opens nothing, so the page asks
- *  for the four digits before it can even show the picker. A device that has
+ *  for the Feld-Code before it can even show the picker. A device that has
  *  already been through it skips straight to `assignments`. */
 type ViewMode = 'code' | 'list' | 'assignments' | 'detail'
 
@@ -315,7 +315,7 @@ function FeldSurface() {
       setLoading(false)
       return
     }
-    // Logged in to Rück on this phone? Then the session counts instead of the four digits
+    // Logged in to Rück on this phone? Then the session counts instead of the Feld-Code
     // (server-side, /unlock without a code) and the door goes straight to the picker. Anything
     // else — no session, an expired one, no network — lands on the code screen as before,
     // without that attempt counting. `loading` stays up meanwhile, so the code screen does

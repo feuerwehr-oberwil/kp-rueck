@@ -1,0 +1,574 @@
+"""«An KP Front übergeben»: one Einsatz goes to KP Front, which opens an Einsatz of its own.
+
+KP Front takes alarms from any sender at `POST /api/alarms` (its docs/ALARM-INTEGRATIONS.md):
+the generic alarm payload both apps accept, authenticated with its alarm webhook secret in
+`X-Webhook-Secret`, answered `201 {"incident_id", "created": true}` – or `200` with
+`"created": false` when the same `(source, source_id)` came before. This module is the one
+sender: `KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (config.py) switch it on.
+
+What goes: place with coordinates, Meldung, Einsatzart, Priorität, the time the Einsatz came
+in here, and a reference back – `source` «kp-rueck» with this Einsatz's id as `source_id`, and
+«Übergeben von KP Rück · Einsatz 14» under the Meldung. An Einsatz that came as an alarm also
+names that alarm (`upstream_source` + `upstream_id`, e.g. `divera` + the Divera id): a Divera
+alarm reaches both apps, and KP Front then answers `created: false` with the Einsatz that holds
+it instead of opening a second one. What stays: the caller and the phone
+number (the payload has no field for them – they go by radio), the notes, the crew.
+
+What the operator confirms is what goes: the board shows this module's `preview` – the payload
+itself, with a fingerprint – and the send carries that fingerprint back. When the Einsatz
+changed in between (another operator typed into the Meldung), the send is refused with 409
+`kp_front_changed`, and the confirm shows the new payload for a second look.
+
+Idempotent by that reference: KP Front makes one Einsatz per `(source, source_id)`, so a
+second click, a retry after a timeout or a send from the standby box as well never makes a
+second one. Here the mark is set once (`incidents.kp_front_handoff_at`), with one audit row
+that the journal hook turns into the Verlauf line.
+
+`created: false` is no confirmation of what was sent (owner, 22.12.2026). KP Front keeps its own
+version, offers a new address to its crew while the Einsatz is open there, does nothing on a closed
+one – and answers the same each time. So only a `created: true` payload counts as KP Front's
+version (`kp_front_handoff_sent`); any other stays `kp_front_handoff_unconfirmed`, and the card says
+«gesendet, nicht bestätigt», amber: the KP settles it by radio.
+
+Off in the demo, in an Übung, on a deployment role that refuses `handoff` (staging), and on
+the system that does not lead the Ereignis (app/services/event_lead.py): while a standby box
+leads it, the box hands over, and the hosted board does not.
+"""
+
+import asyncio
+import contextlib
+import hashlib
+import re
+import uuid
+from datetime import UTC, datetime
+from typing import Literal, NamedTuple
+
+import httpx
+from fastapi import Request
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import or_, select, tuple_
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..config import settings
+from ..crud.locking import lock_incident
+from ..environment import blocked_reason
+from ..models import AuditLog, DiveraEmergency, Event, Incident, JournalEntry, User
+from ..schemas.incidents import KpFrontStatus
+from ..utils.error_codes import DomainError, ErrorCode
+from .audit import log_action
+from .event_lead import system_leads
+from .merge_links import merged_into_ids
+from .rapport_rows import LOCAL_TZ, TYPE_LABELS
+
+#: KP Front's `source` slug for us: ≤16 characters, `^[a-z0-9][a-z0-9_-]*$`, none of its reserved ones.
+SOURCE = "kp-rueck"
+#: The audit action whose row is the Verlauf line (services/journal.py, INCIDENT_AUDIT_ACTIONS).
+AUDIT_ACTION = "kp_front_handoff"
+#: One try per click, and the deadline for the WHOLE exchange (connect, send, answer) – httpx's
+#: own timeout counts per network step, so a slow trickle could outlast the board's request and
+#: mark the card later. A request that takes longer is answered «Keine Antwort von KP Front»; the
+#: operator clicks again, and the reference keeps that from making a second Einsatz.
+TIMEOUT_SECONDS = 10.0
+
+# The portable limits (KP Front's docs/ALARM-INTEGRATIONS.md, «Talking to both»): KP Front
+# refuses an address over 255 characters with 422, KP Rück a text over 5000.
+_ADDRESS_MAX = 255
+_TEXT_MAX = 5_000
+
+HandoffState = Literal["off", "demo", "blocked", "ready"]
+
+#: No answer, or a 5xx: KP Front may have the Einsatz or not – a retry settles it.
+UNANSWERED = "Keine Antwort von KP Front. Nochmals senden – KP Front legt keinen zweiten Einsatz an."
+
+
+def handoff_state() -> HandoffState:
+    """Whether this deployment can hand over at all – the board's button reads it.
+
+    ``demo``: the public demo shows the button switched off. ``off``: not configured, no button.
+    ``blocked``: configured, but the deployment role refuses it. An Übung and a standby lead are
+    per Ereignis and checked at the send.
+    """
+    if settings.demo_mode:
+        return "demo"
+    if not settings.kp_front_handoff_configured:
+        return "off"
+    if blocked_reason("handoff"):
+        return "blocked"
+    return "ready"
+
+
+class KpFrontAlarm(BaseModel):
+    """The alarm KP Front gets – the portable subset of both apps' `AlarmIn`."""
+
+    source: str
+    source_id: str
+    title: str
+    text: str
+    address: str | None
+    lat: float | None
+    lng: float | None
+    #: KP Front keeps the Einsatzart as its German label.
+    type: str
+    #: KP Front knows only these two.
+    priority: Literal["HIGH", "LOW"]
+    started_at: datetime | None
+    number: str | None
+    #: The alarm this Einsatz came from (`upstream`), both or neither.
+    upstream_source: str | None = None
+    upstream_id: str | None = None
+
+
+class KpFrontPreview(BaseModel):
+    """What the confirm shows, and the fingerprint the send carries back (`hand_over`)."""
+
+    alarm: KpFrontAlarm
+    fingerprint: str
+    #: The card's own priority now: KP Front's «LOW» is «Mittel» or «Niedrig» here.
+    source_priority: str
+    #: True: `alarm.started_at` is the alarm's time; False: the card's creation stands in.
+    alarm_time_known: bool
+    #: How the card stands to KP Front (`handoff_status`); None before a hand-over.
+    sent: KpFrontStatus | None = None
+    #: When it was handed over: the confirm's own word, not the board's card.
+    handed_at: datetime | None = None
+    #: The version sent last, confirmed or not: the correction's old address.
+    previous: KpFrontAlarm | None = None
+    #: The address moved since that version: the send goes as a correction (mock pick 23 A) –
+    #: KP Front offers the new address and pin to the crew (kp-front #995). Only the address:
+    #: KP Front compares nothing else on a repeat, the rest goes by radio.
+    correction: bool = False
+
+
+class KpFrontSend(BaseModel):
+    """The send's body: the fingerprint of the preview the operator confirmed."""
+
+    fingerprint: str
+
+
+async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
+    """The alarm this Einsatz would send now, with its fingerprint.
+
+    After the hand-over the alarm time and the upstream pair stay those of the version sent: KP
+    Front looks for the first hand-over, then for that pair, so an alarm merged in since must not route a
+    correction to another crew (Sol review #503). The fingerprint covers that version too: a
+    confirm read before the hand-over was marked is refused, not sent as a correction.
+    """
+    previous = _last_sent(incident)
+    if previous is None:
+        started_at = await alarm_started_at(db, incident)
+        alarm = alarm_payload(incident, await upstream(db, incident), started_at=started_at)
+        fingerprint = _digest(alarm)
+        time_known = started_at is not None
+    else:
+        alarm = _as_sent(incident, previous)
+        fingerprint = hashlib.sha256(f"{_digest(alarm)}|{_digest(previous)}".encode()).hexdigest()
+        time_known = previous.started_at != incident.created_at
+    status = handoff_status(incident)
+    if status == "unknown":
+        # Handed over before the versions were stored: the fingerprint tells.
+        status = "same" if incident.kp_front_handoff_fingerprint == _digest(alarm) else "changed"
+    return KpFrontPreview(
+        alarm=alarm,
+        fingerprint=fingerprint,
+        source_priority=incident.priority,
+        alarm_time_known=time_known,
+        sent=status,
+        handed_at=incident.kp_front_handoff_at,
+        previous=previous,
+        # KP Front offers a new address, never an empty one. A mark carried in by a merge is
+        # another card's Einsatz: under this card's reference KP Front would open a second one.
+        correction=previous is not None
+        and previous.source_id == str(incident.id)
+        and bool(alarm.address)
+        and previous.address != alarm.address,
+    )
+
+
+def _digest(alarm: KpFrontAlarm) -> str:
+    """The stored fingerprint of a version (`kp_front_handoff_fingerprint`)."""
+    return hashlib.sha256(alarm.model_dump_json().encode()).hexdigest()
+
+
+def _last_sent(incident: Incident) -> KpFrontAlarm | None:
+    """The version that went to KP Front last, confirmed or not, when this system knows it."""
+    stored = incident.kp_front_handoff_unconfirmed or incident.kp_front_handoff_sent
+    if incident.kp_front_handoff_at is None or stored is None:
+        return None
+    return KpFrontAlarm.model_validate(stored)
+
+
+def _as_sent(incident: Incident, previous: KpFrontAlarm) -> KpFrontAlarm:
+    """The card as an alarm now, with the alarm time and upstream pair of the version sent."""
+    pair = (
+        (previous.upstream_source, previous.upstream_id)
+        if previous.upstream_source and previous.upstream_id
+        else (None, None)
+    )
+    return alarm_payload(incident, pair, started_at=previous.started_at)
+
+
+def handoff_status(incident: Incident) -> KpFrontStatus | None:
+    """How the card stands to KP Front, for the board's chip (mock pick 18 A) and the confirm;
+    None before a hand-over. Read without a query: the alarm time and upstream pair come from the
+    version sent, so only what the card itself says counts (place, pin, Meldung, title,
+    Einsatzart, Priorität, number)."""
+    if incident.kp_front_handoff_at is None:
+        return None
+    previous = _last_sent(incident)
+    if previous is None:
+        # Marked before the versions were stored: a fingerprint says that KP Front opened it.
+        return "unconfirmed" if incident.kp_front_handoff_fingerprint is None else "unknown"
+    if _as_sent(incident, previous) != previous:
+        return "changed"
+    if incident.kp_front_handoff_unconfirmed is None:
+        return "same"
+    return "unconfirmed" if incident.kp_front_handoff_sent is None else "correction_unconfirmed"
+
+
+def alarm_sent_at(emergency: DiveraEmergency) -> datetime | None:
+    """When the alarm went out, as its sender said, in UTC: `started_at` (the generic intake;
+    without an offset it is station time) or Divera's `ts_create` (Unix seconds). None when the
+    sender gave neither, or a value no clock reads – the card's creation then stands in. A
+    station time the clock change skips or repeats (29.03. 02:30, 25.10. 02:30) is no time
+    either: it names no instant, or two."""
+    raw = emergency.raw_payload_json or {}
+    started = raw.get("started_at")
+    if isinstance(started, str):
+        with contextlib.suppress(ValueError, OverflowError):
+            parsed = datetime.fromisoformat(started)
+            if parsed.tzinfo is None:
+                first, second = parsed.replace(tzinfo=LOCAL_TZ), parsed.replace(tzinfo=LOCAL_TZ, fold=1)
+                if first.utcoffset() != second.utcoffset():
+                    return None
+                parsed = first
+            return parsed.astimezone(UTC)
+    created = raw.get("ts_create")
+    if isinstance(created, int | float) and created > 0:
+        # A millisecond stamp is past the year 9999 and raises: no time, not a 500.
+        with contextlib.suppress(ValueError, OverflowError, OSError):
+            return datetime.fromtimestamp(created, UTC)
+    return None
+
+
+async def alarm_started_at(db: AsyncSession, incident: Incident) -> datetime | None:
+    """The alarm time of the alarm(s) this Einsatz came from – its own, or one merged into it –
+    the earliest when several. None for a card typed in here (Astra hunt 2026-12-12,
+    kp-rueck-X3: the hand-over sent the card's creation as the alarm time)."""
+    cards = [incident.id, *await merged_into_ids(db, incident.id)]
+    # By the card's link, and by the alarm each card names (`source`, `source_ref`): attaching
+    # the alarm to another Ereignis moves the link, but this card still came from that alarm.
+    # The raw pair, not `_pair`: KP Front's limits decide what goes upstream, not which alarm
+    # this card came from. An alarm sent without an id names none – the link is all there is.
+    reports = await db.scalars(select(Incident).where(Incident.id.in_(cards)))
+    pairs = [(report.source, report.source_ref) for report in reports if report.source_ref]
+    named = tuple_(DiveraEmergency.source, DiveraEmergency.source_id).in_(pairs) if pairs else None
+    linked = DiveraEmergency.created_incident_id.in_(cards)
+    alarms = await db.scalars(select(DiveraEmergency).where(or_(linked, named) if named is not None else linked))
+    times = [time for alarm in alarms if (time := alarm_sent_at(alarm)) is not None]
+    return min(times) if times else None
+
+
+#: Typed in here, through the public form, or reported from /feld: no alarm upstream that
+#: KP Front could hold.
+_NOT_UPSTREAM = frozenset({"operator", "intake", "feld"})
+#: KP Front's limits on the pair (its AlarmIn): a slug of ≤16 characters, an id of ≤128.
+_UPSTREAM_SOURCE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,15}$")
+_UPSTREAM_ID_MAX = 128
+
+
+def _pair(incident: Incident) -> tuple[str, str] | tuple[None, None]:
+    """One card's alarm as KP Front's intake takes it, or (None, None).
+
+    A card made from a pool alarm carries its sender and the sender's id (`source`,
+    `source_ref`; services/alarm_attach.py). A pair the intake would refuse goes as neither: the
+    hand-over then opens an Einsatz as before instead of failing.
+    """
+    source, ref = incident.source, (incident.source_ref or "").strip()
+    if source in _NOT_UPSTREAM or not ref or len(ref) > _UPSTREAM_ID_MAX or not _UPSTREAM_SOURCE.fullmatch(source):
+        return None, None
+    return source, ref
+
+
+async def upstream(db: AsyncSession, incident: Incident) -> tuple[str, str] | tuple[None, None]:
+    """The alarm this Einsatz came from: its own, else the one alarm merged into it.
+
+    A card typed in from a phone call often gets its Divera alarm merged in afterwards
+    (services/duplicates.py): the report keeps the alarm's identity, the card does not. Every
+    card merged in counts, along a chain too (A into B, B into this one). Two different alarms
+    merged in name no single one – then neither goes, and KP Front opens an Einsatz as before.
+    """
+    own = _pair(incident)
+    if own != (None, None):
+        return own
+    merged = await merged_into_ids(db, incident.id)
+    reports = await db.scalars(select(Incident).where(Incident.id.in_(merged)))
+    pairs = {pair for report in reports if (pair := _pair(report)) != (None, None)}
+    return pairs.pop() if len(pairs) == 1 else (None, None)
+
+
+def alarm_payload(
+    incident: Incident,
+    alarm: tuple[str, str] | tuple[None, None] = (None, None),
+    *,
+    started_at: datetime | None = None,
+) -> KpFrontAlarm:
+    """The alarm KP Front gets for this Einsatz, read while the session is open; `alarm` is
+    the `upstream` pair, `started_at` the alarm time (`alarm_started_at`) – the card's creation
+    stands in for a card typed in here, where the call reached the KP."""
+    reference = f"Übergeben von KP Rück · Einsatz {incident.number}" if incident.number else "Übergeben von KP Rück"
+    meldung = (incident.description or "").strip()
+    text = f"{meldung}\n\n{reference}" if meldung else reference
+    if len(text) > _TEXT_MAX:
+        # The reference survives; the Meldung is cut.
+        text = f"{meldung[: _TEXT_MAX - len(reference) - 3]}…\n\n{reference}"
+    address = (incident.location_address or "").strip()
+    lat, lng = incident.location_lat, incident.location_lng
+    # Both or neither: KP Front places the Einsatz on its map only with a full pair.
+    coordinates = (float(lat), float(lng)) if lat is not None and lng is not None else (None, None)
+    upstream_source, upstream_id = alarm
+    return KpFrontAlarm(
+        source=SOURCE,
+        source_id=str(incident.id),
+        title=(incident.title or "").strip() or address or reference,
+        text=text,
+        address=address[:_ADDRESS_MAX] or None,
+        lat=coordinates[0],
+        lng=coordinates[1],
+        type=TYPE_LABELS.get(incident.type, incident.type),
+        priority="HIGH" if incident.priority == "high" else "LOW",
+        started_at=started_at or incident.created_at,
+        number=str(incident.number) if incident.number else None,
+        upstream_source=upstream_source,
+        upstream_id=upstream_id,
+    )
+
+
+class KpFrontAnswer(BaseModel):
+    """KP Front's confirmation (its schemas.py · AlarmOut)."""
+
+    incident_id: uuid.UUID
+    created: bool
+
+
+def _client() -> httpx.AsyncClient:
+    """The HTTP client for one send. Tests replace it with a MockTransport client.
+
+    No redirects: a redirected POST loses its body, and a 3xx is no confirmation. No proxy from
+    the environment (`trust_env`): the secret goes to the configured address and nowhere else.
+    """
+    return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, follow_redirects=False, trust_env=False)
+
+
+async def post_alarm(alarm: KpFrontAlarm) -> KpFrontAnswer:
+    """POST the alarm to KP Front and return its confirmation, or raise the coded 502."""
+    try:
+        async with asyncio.timeout(TIMEOUT_SECONDS), _client() as client:
+            response = await client.post(
+                settings.kp_front_alarm_url.strip(),
+                json=alarm.model_dump(mode="json"),
+                headers={"X-Webhook-Secret": settings.kp_front_alarm_secret.strip()},
+            )
+    except (httpx.HTTPError, TimeoutError) as exc:
+        raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502) from exc
+    if response.status_code in (401, 403):
+        raise DomainError(
+            ErrorCode.KP_FRONT_REFUSED,
+            "KP Front lehnt das Secret ab (KP_FRONT_ALARM_SECRET). Nichts übergeben.",
+            status_code=502,
+        )
+    if response.status_code >= 500:
+        raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502)
+    if response.status_code not in (200, 201):
+        raise DomainError(
+            ErrorCode.KP_FRONT_REJECTED,
+            f"KP Front hat den Einsatz nicht angenommen (HTTP {response.status_code}).",
+            status_code=502,
+        )
+    try:
+        return KpFrontAnswer.model_validate_json(response.content)
+    except ValidationError as exc:
+        # A success we cannot read: KP Front may well have the Einsatz – a retry settles it.
+        raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502) from exc
+
+
+class HandedOver(NamedTuple):
+    """What `hand_over` did: the Einsatz (marked) and KP Front's answer."""
+
+    incident: Incident
+    #: True: KP Front opened the Einsatz now. False: it had it already – an earlier send whose
+    #: answer was lost, the other system's, or the Einsatz holding the alarm this one came from
+    #: – and keeps THAT version, not this one. None: the
+    #: card was marked before; nothing was sent.
+    created: bool | None
+    #: The send went to a marked card as a correction of its address (`KpFrontPreview.correction`).
+    #: KP Front does not confirm it.
+    corrected: bool = False
+
+
+async def _marked_kp_front_incident(db: AsyncSession, incident_id: uuid.UUID) -> str | None:
+    """The KP Front Einsatz the hand-over mark names (its audit row, written with the mark)."""
+    changes = await db.scalar(
+        select(AuditLog.changes_json)
+        .where(AuditLog.resource_id == incident_id, AuditLog.action_type == AUDIT_ACTION)
+        .order_by(AuditLog.timestamp.desc())
+        .limit(1)
+    )
+    value = (changes or {}).get("kp_front_incident_id")
+    return str(value) if value is not None else None
+
+
+async def _record_correction(
+    db: AsyncSession, locked: Incident, now: KpFrontPreview, answer: KpFrontAnswer, user: User, request: Request
+) -> HandedOver:
+    """Store a correction KP Front answered with its existing Einsatz, under the card's lock.
+
+    Not confirmed: the version KP Front opened and the hand-over time stay as they are. Two desks at
+    once: the same correction writes one Verlauf line; of two different ones the last answer is
+    kept – when that is not the card's address, the card says «seither geändert» and offers it again.
+    """
+    if _last_sent(locked) != now.alarm:
+        locked.kp_front_handoff_unconfirmed = now.alarm.model_dump(mode="json")
+        await log_action(
+            db=db,
+            action_type=AUDIT_ACTION,
+            resource_type="incident",
+            resource_id=locked.id,
+            user=user,
+            changes={
+                "kp_front_incident_id": str(answer.incident_id),
+                "created": False,
+                "correction": {"from": now.previous.address if now.previous else None, "to": now.alarm.address},
+            },
+            request=request,
+        )
+    return HandedOver(locked, False, corrected=True)
+
+
+def carry_mark(source: Incident | None, target: Incident) -> None:
+    """Put the hand-over mark of `source` on `target`, or take the mark off (None)."""
+    target.kp_front_handoff_at = source.kp_front_handoff_at if source else None
+    target.kp_front_handoff_fingerprint = source.kp_front_handoff_fingerprint if source else None
+    target.kp_front_handoff_sent = source.kp_front_handoff_sent if source else None
+    target.kp_front_handoff_unconfirmed = source.kp_front_handoff_unconfirmed if source else None
+
+
+async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uuid.UUID) -> None:
+    """«Trennen» of `leaving_id` from `target`: the mark a merge carried in goes with it.
+
+    A card handed over itself keeps its mark – its Verlauf line says so (the journal is kept and
+    goes with a standby sync; the audit row may be swept or stay on the other system). Any other
+    card's mark came from the cards merged into it (``duplicates.merge_report``): it takes the
+    earliest one still merged in, or none.
+    """
+    own = await db.scalar(
+        select(JournalEntry.id)
+        .where(JournalEntry.incident_id == target.id, JournalEntry.data["action"].astext == AUDIT_ACTION)
+        .limit(1)
+    )
+    if own is not None:
+        return
+    source = await db.scalar(
+        select(Incident)
+        .where(
+            Incident.merged_into_id == target.id,
+            Incident.id != leaving_id,
+            Incident.kp_front_handoff_at.is_not(None),
+        )
+        .order_by(Incident.kp_front_handoff_at)
+        .limit(1)
+    )
+    carry_mark(source, target)
+
+
+async def hand_over(
+    db: AsyncSession, incident_id: uuid.UUID, fingerprint: str, user: User, request: Request
+) -> HandedOver | None:
+    """Hand the Einsatz to KP Front: refuse where it is off, send, then mark it once.
+
+    ``fingerprint``: the one of the `preview` the operator confirmed; another one means the
+    Einsatz changed since – 409 `kp_front_changed`, nothing sent. Returns the Einsatz (marked)
+    with KP Front's answer, or None when it does not exist. An Einsatz already marked goes again
+    only as a correction of its address; otherwise it is returned without a send. Commits the request's transaction before the send, so no pooled connection
+    waits for KP Front.
+    """
+    state = handoff_state()
+    if state == "demo":
+        raise DomainError(ErrorCode.KP_FRONT_OFF, "Im Demo wird nichts an KP Front übergeben.", status_code=403)
+    if state == "off":
+        raise DomainError(
+            ErrorCode.KP_FRONT_NOT_CONFIGURED,
+            "Keine KP-Front-Anbindung konfiguriert (KP_FRONT_ALARM_URL, KP_FRONT_ALARM_SECRET).",
+            status_code=400,
+        )
+    if state == "blocked":
+        raise DomainError(ErrorCode.KP_FRONT_OFF, blocked_reason("handoff") or "", status_code=403)
+
+    incident = await db.scalar(select(Incident).where(Incident.id == incident_id, Incident.deleted_at.is_(None)))
+    if incident is None:
+        return None
+    if incident.kp_front_handoff_at is not None and _last_sent(incident) is None:
+        return HandedOver(incident, None)
+    event = await db.get(Event, incident.event_id)
+    if event is not None and event.training_flag:
+        raise DomainError(ErrorCode.KP_FRONT_OFF, "In einer Übung wird nichts an KP Front übergeben.", status_code=403)
+    if not (await system_leads(db))(incident.event_id):
+        raise DomainError(
+            ErrorCode.KP_FRONT_NOT_LEADING,
+            "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben.",
+        )
+    now = await preview(db, incident)
+    # A marked card goes again only as a correction of its address; anything else is said by
+    # radio, and the second click – or the retry of a send whose answer was lost – stays a no-op.
+    if incident.kp_front_handoff_at is not None and not now.correction:
+        return HandedOver(incident, None)
+    if now.fingerprint != fingerprint:
+        raise DomainError(
+            ErrorCode.KP_FRONT_CHANGED,
+            "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden.",
+        )
+
+    # Hand the pooled connection back before talking to KP Front (up to TIMEOUT_SECONDS): a slow
+    # front post must not leave the board without connections. Nothing is pending – this request
+    # has only read – and `expire_on_commit=False` keeps the loaded rows usable.
+    await db.commit()
+
+    answer = await post_alarm(now.alarm)
+
+    locked = await lock_incident(db, incident_id)
+    if locked is None:
+        return None
+    if now.correction and not answer.created:
+        return await _record_correction(db, locked, now, answer, user, request)
+    version = now.alarm.model_dump(mode="json")
+    if locked.kp_front_handoff_at is not None and not now.correction:
+        # Another desk's send marked it while this one was out. KP Front opened the Einsatz from
+        # THIS payload (`created`) – its version, even if the other answer named none, but only
+        # when it is the Einsatz the mark names: a different payload (an alarm merged in between)
+        # can resolve to another Einsatz in KP Front (Sol review).
+        if (
+            answer.created
+            and locked.kp_front_handoff_sent is None
+            and await _marked_kp_front_incident(db, incident_id) == str(answer.incident_id)
+        ):
+            locked.kp_front_handoff_fingerprint = _digest(now.alarm)
+            locked.kp_front_handoff_sent = version
+            if locked.kp_front_handoff_unconfirmed == version:
+                locked.kp_front_handoff_unconfirmed = None
+        return HandedOver(locked, answer.created)
+    # The first hand-over – or a correction KP Front opened a new Einsatz from, because it had
+    # deleted its own: a hand-over like the first (Sol review #503 S2).
+    locked.kp_front_handoff_at = datetime.now(UTC)
+    locked.kp_front_handoff_fingerprint = _digest(now.alarm) if answer.created else None
+    locked.kp_front_handoff_sent = version if answer.created else None
+    locked.kp_front_handoff_unconfirmed = None if answer.created else version
+    # Flushes the mark with it; the journal hook writes the Verlauf line from this row.
+    await log_action(
+        db=db,
+        action_type=AUDIT_ACTION,
+        resource_type="incident",
+        resource_id=incident_id,
+        user=user,
+        changes={"kp_front_incident_id": str(answer.incident_id), "created": answer.created},
+        request=request,
+    )
+    return HandedOver(locked, answer.created)

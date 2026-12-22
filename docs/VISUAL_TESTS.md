@@ -16,6 +16,7 @@ extra package.
 
 | PNG (`frontend/tests/visual/__screenshots__/`) | Screen | Viewport | Scheme |
 | --- | --- | --- | --- |
+| `alarm-phone.png` | `/alarm` through its share link: a long address («…») and a Meldung on two lines | 390×844 | light |
 | `board-desktop-dark.png` | `/`, the board | 1920×1080 | dark |
 | `board-desktop-light.png` | `/`, the board | 1920×1080 | light |
 | `board-desktop-detail.png` | `/`, the detail panel open on «Langegasse 28» | 1920×1080 | dark |
@@ -61,7 +62,7 @@ source of change is pinned once, in one place:
   1×1 flat PNG, so the map is one even colour under our own markers, labels and routes; every
   other foreign request is aborted; the local tileserver probe gets a 404.
 - **Server clock** — the one thing that cannot be frozen without a new dependency. It only
-  matters for the Warnungen (`notification_service.py` evaluates them on every request against
+  matters for the Warnungen (the backend's watch loop evaluates them once a minute against
   the server's wall clock, «2141 h im Status …» on a three-hour-old story), so the browser gets
   an empty list for `GET /api/notifications/`: the bell and its toasts are not in these
   screenshots.

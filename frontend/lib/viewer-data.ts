@@ -73,10 +73,13 @@ function viewerRekoSummary(summary: ApiViewerRekoSummary): RekoSummary {
  *
  * * `hasSchadenplatzRapport` / `…Draft` — whether the KP has filed its
  *   paperwork is the office's state, not the situation's. Left off.
+ * * `abschnitt` — the label serves the KP's board filter; a shared view has none.
  */
 function viewerIncidentToOperation(a: ApiViewerIncident, reko?: ApiViewerRekoSummary): Operation {
   return {
     id: a.id,
+    // The search finds «#14» on a share link too.
+    number: a.number ?? null,
     location: a.location_address || a.title,
     locationDisplay: a.location_display ?? undefined,
     // From the assignments, as on the board (`reconcileEvent`).
@@ -99,6 +102,7 @@ function viewerIncidentToOperation(a: ApiViewerIncident, reko?: ApiViewerRekoSum
     amWarten: a.am_warten ?? false,
     amWartenNote: a.am_warten_note ?? "",
     zuFuss: a.zu_fuss ?? false,
+    abschnitt: null,
     pickupNeeded: a.pickup_needed ?? false,
     // The note stays out of the share payload; the badge reads the time only.
     pickupNote: "",

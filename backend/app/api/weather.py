@@ -58,6 +58,26 @@ class RadarOut(BaseModel):
     source_url: str
 
 
+class GaugeOut(BaseModel):
+    """The one configured BAFU river gauge (block 35 B). Fields are None until a reading came in."""
+
+    station_id: str
+    name: str | None
+    water: str | None
+    latitude: float | None
+    longitude: float | None
+    #: Water level in m ü. M.
+    level_m: float | None
+    measured_at: str | None
+    #: Change per hour against the reading about an hour older; None until there is one.
+    trend_cm_per_h: float | None
+    stale: bool
+    stale_after_seconds: int
+    status: WeatherSourceStatus
+    attribution: str
+    source_url: str
+
+
 class WarningText(BaseModel):
     """Verbatim from the source – the board must not reword an official warning."""
 
@@ -94,6 +114,8 @@ class WeatherOut(BaseModel):
     station_configured: bool = False
     generated_at: str | None = None
     radar: RadarOut | None = None
+    #: None while no gauge is configured (Einstellungen → «Pegel»).
+    gauge: GaugeOut | None = None
     warnings: WarningsOut | None = None
 
 
@@ -113,7 +135,7 @@ async def require_board_or_viewer_token(
 
 @router.get("/", response_model=WeatherOut, dependencies=[Depends(require_board_or_viewer_token)])
 async def get_weather() -> WeatherOut:
-    """Radar frames + warnings for the station, as last polled. `enabled: false` when the
+    """Radar frames, the river gauge and warnings for the station, as last polled. `enabled: false` when the
     deployment switched the layer off (WEATHER_ENABLED=false)."""
     if not weather_enabled():
         return WeatherOut(enabled=False)

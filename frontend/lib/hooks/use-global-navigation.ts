@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useGPrefixNavigation } from "@/lib/hooks/use-g-prefix-navigation"
 import { isMenuOpen, isOverlayOpen } from "@/lib/hooks/use-kanban-shortcuts"
 import { isTypingTarget } from "@/lib/typing-target"
-import { openCommandPalette } from "@/components/ui/command-palette"
+import { openCommandPalette } from "@/lib/app-events"
 import { undoNewest } from "@/lib/toast-undo"
 
 /**

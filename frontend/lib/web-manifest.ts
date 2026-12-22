@@ -1,12 +1,7 @@
 import type { MetadataRoute } from 'next'
 
-import {
-  AVAILABLE_LOCALES,
-  DEFAULT_LOCALE,
-  isSupportedLocale,
-  loadMessages,
-  type SupportedLocale,
-} from '@/lib/i18n-messages'
+import { AVAILABLE_LOCALES, loadMessages } from '@/lib/i18n-catalogues'
+import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from '@/lib/i18n-messages'
 
 // The web app manifest, served at /manifest.webmanifest (app/manifest.webmanifest/route.ts)
 // and linked from every page by the root layout. Without it Android offers no installable app

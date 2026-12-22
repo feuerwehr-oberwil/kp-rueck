@@ -128,6 +128,20 @@ def personnel_leaving(name: str, until: datetime) -> Built:
     return (f"Geht um {clock}: {name}", {"name": name, "until": until.isoformat()})
 
 
+def journal_due(text: str, due_at: datetime, place: str | None, entry_id: str) -> Built:
+    """``journal_due``: a Pendenz in the Verlauf is due and nobody ticked it off yet.
+
+    The line as the operator wrote it (its newest wording) is what is asked; ``due`` goes out as
+    ISO so the client says the clock in its own locale. ``entry_id`` is the Pendenz the bell's
+    «Erledigt» ticks. «Pendenz fällig 23:30: Melderin zurückrufen»
+    """
+    clock = due_at.astimezone(LOCAL_TZ).strftime("%H:%M")
+    params: Params = {"text": text, "due": due_at.isoformat(), "entry_id": entry_id}
+    if place:
+        params["place"] = place
+    return (f"Pendenz fällig {clock}: {text}", params)
+
+
 # --- Datenqualität / Speicher -----------------------------------------------------------
 
 
@@ -324,6 +338,15 @@ def field_report(place: str, by: str, *, direct: bool) -> Built:
     return (message, {"place": place, "by": by, "direct": direct})
 
 
+def feld_code_budget_spent(event_name: str) -> Built:
+    """``feld_code_budget_spent``: so many wrong Feld-Codes that the door takes no new phones."""
+    return (
+        f"Zu viele falsche Feld-Codes für {event_name}: neue Telefone sind bis zu einer Stunde gesperrt. "
+        "Ein neuer Feld-Code hebt die Sperre auf.",
+        {"event": event_name},
+    )
+
+
 def field_merged(place: str, by: str) -> Built:
     """``field_report`` for a /feld report folded into an open card (R2 «Zusammenführen»).
 
@@ -347,6 +370,6 @@ def training_escalation(title: str, text: str) -> Built:
 
 def training_vehicle_down(vehicle: str, title: str) -> Built:
     return (
-        f"Fahrzeug {vehicle} ausgefallen: {title} – Ersatz disponieren",
+        f"Übung · {vehicle} fällt aus: {title} – Ersatz disponieren",
         {"variant": "vehicle_down", "vehicle": vehicle, "title": title},
     )

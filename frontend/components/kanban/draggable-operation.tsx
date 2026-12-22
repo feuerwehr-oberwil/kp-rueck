@@ -21,13 +21,13 @@ import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { Siren, AlertTriangle, Binoculars, Map, Building2, Timer, Phone, Axe, Waypoints, FileText, FileCheck, XCircle } from 'lucide-react'
+import { Siren, AlertTriangle, Binoculars, Map, Building2, Timer, Phone, Axe, Waypoints, FileText, FileCheck, XCircle, Forward } from 'lucide-react'
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { attachClosestEdge, extractClosestEdge, type Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
 import { DropIndicator } from '@atlaskit/pragmatic-drag-and-drop-react-drop-indicator/box'
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
-import { sameCrew, sameVehicles } from "@/lib/operation-equality"
+import { sameCheckedOut, sameCrew, sameVehicles } from "@/lib/operation-equality"
 import { takesAssignments } from "@/lib/assignable"
 import { isResourceDrag, type BoardDragSource, type BoardDropTarget } from "@/lib/board-drag"
 import { rapportApplies } from "@/lib/rapport-visibility"
@@ -43,6 +43,8 @@ import type { OperationDetailSection, OperationDetailTab } from "@/lib/hooks/use
 import { telHref } from "@/lib/phone"
 import { isContextMenuKey, openContextMenuAt } from "@/lib/keyboard-context-menu"
 import { cn } from "@/lib/utils"
+import { useIntlLocale } from "@/lib/date-locale"
+import { formatTime } from "@/lib/format-time"
 import { WALL_TEXT_WRAP } from "@/lib/kanban-utils"
 import { formatDurationHours } from "@/lib/duration"
 import { metaFacts } from "@/lib/meta-line"
@@ -138,6 +140,15 @@ interface DraggableOperationProps {
 // the Auftrag, an incident without a Reko) then takes its rule with it and
 // cannot leave an orphan line above nothing.
 const SECTION_RULE = 'border-t pt-2'
+
+/** The KP Front chip while KP Front may not have this version: what it says, and on hover what to do. */
+const KP_FRONT_AMBER = {
+  same: null,
+  unknown: null,
+  changed: { label: 'kpFront.chipChanged', title: 'kpFront.chipChangedTitle' },
+  unconfirmed: { label: 'kpFront.chipUnconfirmed', title: 'kpFront.chipUnconfirmedTitle' },
+  correction_unconfirmed: { label: 'kpFront.chipCorrectionUnconfirmed', title: 'kpFront.chipCorrectionUnconfirmedTitle' },
+} as const satisfies Record<NonNullable<Operation['kpFrontStatus']>, { label: string; title: string } | null>
 
 // One of the card's 24px buttons in the age row (map, Reko, Rapport, and the
 // source tiles drawn the same size beside them). `relative hit-area` pads the
@@ -275,6 +286,7 @@ function DraggableOperationBase({
   // A hidden block has to take its separator and its gap with it.
   const showRekoPerson = cardView.reko && !!operation.assignedReko
   const showCrewRow = cardView.mannschaft && !auftrag && operation.crew.length > 0
+  const showCheckedOut = cardView.mannschaft && !auftrag && (operation.checkedOutCrew?.length ?? 0) > 0
   const showVehicleRow = cardView.fahrzeuge && !auftrag && (operation.zuFuss || operation.vehicles.length > 0)
   const showMaterialRow = cardView.material && !auftrag && operation.materials.length > 0
   // Nachbarhilfe is a status, not a detail — it stays on every preset, same as
@@ -284,7 +296,7 @@ function DraggableOperationBase({
   // resource block — and no longer a reason to render that block at all, which
   // it used to be for an incident carrying nothing else.
   const showResourceBlock =
-    showRekoPerson || showCrewRow || showVehicleRow || showMaterialRow
+    showRekoPerson || showCrewRow || showCheckedOut || showVehicleRow || showMaterialRow
   const showMeldungBlock = cardView.meldung && !!operation.notes
   const showMelderBlock = cardView.melder && !!(operation.contact || operation.contactPhone)
   const showAuftragBlock = cardView.auftrag && !!auftrag
@@ -300,6 +312,11 @@ function DraggableOperationBase({
   // to be a bare Building2 glyph whose only label was a hover `title` — which on
   // a board driven at speed is no label at all, and the note the operator had
   // typed was invisible on the card entirely.
+  const locale = useIntlLocale()
+  // «an KP Front 21:04»: KP Front confirmed it has this Einsatz (kp-front-handoff-dialog.tsx).
+  const kpFrontTime = operation.kpFrontHandoffAt ? formatTime(operation.kpFrontHandoffAt, locale) : null
+  const kpFrontAmber = operation.kpFrontStatus ? KP_FRONT_AMBER[operation.kpFrontStatus] : null
+  const kpFrontLabel = kpFrontTime ? t(kpFrontAmber?.label ?? 'kpFront.chip', { time: kpFrontTime }) : null
   const nachbarhilfeNote = operation.nachbarhilfeNote?.trim()
   const nachbarhilfeLabel = nachbarhilfeNote
     ? `${t('common.nachbarhilfe')} · ${nachbarhilfeNote}`
@@ -608,7 +625,9 @@ function DraggableOperationBase({
                   «10 Rebbergstrasse 5» has the row to itself, but the longest
                   street names still break. The house number stays with its
                   street (`AddressText`, r21). */}
-              <h3 className={cn("font-bold text-base text-foreground leading-tight", WALL_TEXT_WRAP)}>
+              {/* `data-card-title`: what the column's «▲ n» counts as seen – number and
+                  address, not the Abholung badge below (lib/column-hidden-high.ts). */}
+              <h3 data-card-title className={cn("font-bold text-base text-foreground leading-tight", WALL_TEXT_WRAP)}>
                 {/* The incident's number — what ⌘K takes («14 tlf meier»). Quiet
                     mono, so the address stays the heading. */}
                 <IncidentNumber number={operation.number} className="mr-1.5 text-xs" />
@@ -655,7 +674,7 @@ function DraggableOperationBase({
               typed on. The reason wraps to a second line (12/16, the glyph level
               with the first) and only then clamps, full text in `title`: one line
               ended «bis Kräft…» exactly where the reason starts to matter. */}
-          {(operation.amWarten || operation.nachbarhilfe) && (
+          {(operation.amWarten || operation.nachbarhilfe || kpFrontLabel) && (
             <Popover open={!!flagEdit && operation[flagEdit.flag]} onOpenChange={(open) => !open && setFlagEdit(null)}>
             <PopoverAnchor asChild>
             <div className="flex flex-wrap items-start gap-1 text-xs">
@@ -711,6 +730,26 @@ function DraggableOperationBase({
                   )}
                 </Badge>
               )}
+              {/* Neutral like Nachbarhilfe: a fact about where else the Einsatz lives, not a
+                  state that costs something. Not a button – nothing on the card changes it.
+                  Amber like «Am Warten» while KP Front may not have this version
+                  (KP_FRONT_AMBER): somebody must say it by radio. */}
+              {kpFrontLabel && (
+                <Badge
+                  variant="secondary"
+                  data-kp-front-status={operation.kpFrontStatus ?? undefined}
+                  title={kpFrontAmber ? t(kpFrontAmber.title) : undefined}
+                  className={cn(
+                    "min-w-0 max-w-full shrink border text-xs px-1.5 py-0.5 font-normal leading-4 whitespace-normal flex items-start gap-1 text-left",
+                    kpFrontAmber
+                      ? "border-warning/60 bg-warning/15 text-warning-foreground"
+                      : "border-border bg-muted/60 text-muted-foreground",
+                  )}
+                >
+                  <Forward className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden />
+                  <span className="min-w-0 line-clamp-2 break-words">{kpFrontLabel}</span>
+                </Badge>
+              )}
             </div>
             </PopoverAnchor>
             {flagEdit && <CardFlagPopoverContent operation={operation} edit={flagEdit} onDone={() => setFlagEdit(null)} />}
@@ -740,8 +779,24 @@ function DraggableOperationBase({
           {/* Always rendered: the map link is on every card, so the row has
               something in it even with «Zeiten» and the type row off. */}
           <div className="flex items-center gap-3">
+            {/* The Einsatzabschnitt (block 34 A): muted text like the Einsatzart beside it – no
+                chip, no line of its own – first in the row so a column reads «Nord, Nord, Dorf»
+                down one line. At most 8rem; when the row runs short the Einsatzart beside it
+                gives way first (its `shrink-[1000]`: a factor that leaves the label even a sub-pixel
+                share would put an ellipsis on «Süd»; it keeps the siren, `min-w-3.5`), then the label
+                truncates too – the clock and
+                the buttons never leave the card. The full label is its title. (Not a fractional
+                shrink here: factors summing below 1 take up only that share of the overflow.) */}
+            {operation.abschnitt && (
+              <span
+                className="min-w-0 max-w-32 truncate text-xs text-muted-foreground"
+                title={t('abschnitt.chipTitle', { label: operation.abschnitt })}
+              >
+                {operation.abschnitt}
+              </span>
+            )}
             {showEinsatzartRow && (
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-w-3.5 shrink-[1000] items-center gap-1.5">
                 <Siren className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
                 <span className="min-w-0 truncate text-xs text-muted-foreground" title={getIncidentTypeLabel(operation.incidentType)}>{getIncidentTypeLabel(operation.incidentType)}</span>
               </div>
@@ -924,6 +979,7 @@ function DraggableOperationBase({
                 materials={materials}
                 showRekoPerson={showRekoPerson}
                 showCrewRow={showCrewRow}
+                showCheckedOut={showCheckedOut}
                 showVehicleRow={showVehicleRow}
                 showMaterialRow={showMaterialRow}
                 vehicleDrivers={vehicleDrivers}
@@ -1147,6 +1203,10 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     // «wartet auf DL aus Reinach» has to reach the card.
     prevProps.operation.amWartenNote === nextProps.operation.amWartenNote &&
     prevProps.operation.zuFuss === nextProps.operation.zuFuss &&
+    // The «an KP Front hh:mm» chip.
+    prevProps.operation.kpFrontHandoffAt?.getTime() === nextProps.operation.kpFrontHandoffAt?.getTime() &&
+    prevProps.operation.kpFrontStatus === nextProps.operation.kpFrontStatus &&
+    prevProps.operation.abschnitt === nextProps.operation.abschnitt &&
     prevProps.operation.source === nextProps.operation.source &&
     // Server-derived and fixed at creation today, but it draws a badge — so it
     // is compared like every other thing the card draws rather than trusted to
@@ -1176,6 +1236,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.leaderId === nextProps.operation.leaderId &&
     prevProps.operation.leaderName === nextProps.operation.leaderName &&
     sameCrew(prevProps.operation.crew, nextProps.operation.crew) &&
+    sameCheckedOut(prevProps.operation.checkedOutCrew, nextProps.operation.checkedOutCrew) &&
     sameStrings(prevProps.operation.materials, nextProps.operation.materials) &&
     sameVehicles(prevProps.operation.vehicles, nextProps.operation.vehicles) &&
     // The driver in «Name · Funkrufname (Fahrer)» lives OUTSIDE the operation —

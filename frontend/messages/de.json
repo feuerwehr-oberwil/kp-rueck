@@ -13,20 +13,20 @@
       "ribbon": "DEMO",
       "ariaLabel": "Demo-Instanz mit synthetischen Daten",
       "welcome": {
-        "title": "Willkommen bei KP Rück",
-        "intro": "Dies ist eine öffentliche Demo mit erfundenen Daten. Du kannst das Einsatz-Dashboard frei ausprobieren.",
-        "sharedTitle": "Gemeinsam genutzte Demo",
-        "sharedDescription": "Beim Start wird für dich eine Übungslage angelegt. Sie ist jedoch nicht privat: Andere Besucher können sie finden, ansehen und bearbeiten. Bitte verändere oder lösche nur Einträge, die du selbst erstellt hast.",
-        "resetDescription": "Die Demo schläft, wenn niemand sie nutzt, und startet danach frisch – spätestens um 00:00 Uhr wird sie zurückgesetzt. Dabei werden alle Änderungen gelöscht.",
-        "canTitle": "Das kannst du ausprobieren",
-        "canIncidents": "Einsätze erfassen, priorisieren und durch die Einsatzphasen bewegen",
-        "canResources": "Personal, Fahrzeuge und Material disponieren",
-        "canMap": "Standorte und Aufträge auf der Karte planen",
-        "canWorkflows": "Reko-Berichte und weitere Einsatzabläufe testen",
-        "knowTitle": "Gut zu wissen",
-        "knowDescription": "Alle Daten sind synthetisch und haben keinen Bezug zu echten Einsätzen. Externe Alarmierung und angebundene Systeme sind in der Demo deaktiviert.",
+        "title": "Deine eigene Demo-Lage",
+        "own": "Du arbeitest in einer eigenen Lage mit erfundenen Daten. Andere Besucher sehen sie nicht.",
+        "reset": "Die Demo startet frisch, wenn sie eine Weile niemand nutzt, und um 00:00 Uhr (Schweizer Zeit), wenn dann jemand verbunden ist. Dann sind deine Änderungen weg.",
+        "tryTitle": "Das lohnt sich",
+        "feldTitle": "Feld-Ansicht aufs Handy holen",
+        "feldHint": "QR-Code in «Links & QR» scannen und den Feld-Code eingeben",
+        "trainingTitle": "Übung durchspielen",
+        "trainingHint": "Die Übungs-Steuerung spielt Meldungen und Rapporte auf Knopfdruck ein",
+        "wallTitle": "Wandanzeige öffnen",
+        "wallHint": "Board, Karte und Status für die Wand",
         "cta": "Los geht’s"
-      }
+      },
+      "site": "kp-rueck.ch – selbst betreiben",
+      "siteUrl": "https://kp-rueck.ch/#betrieb"
     },
     "staleDataBanner": {
       "connectionLost": "Verbindung verloren – Daten sind möglicherweise veraltet.",
@@ -49,6 +49,7 @@
       "loadingBoard": "Einsätze werden geladen …"
     },
     "loading": "Wird geladen …",
+    "loadFailedRetrying": "Laden fehlgeschlagen – wird erneut versucht.",
     "loadingWhat": {
       "settings": "Einstellungen werden geladen …",
       "vehicles": "Fahrzeuge werden geladen …",
@@ -58,9 +59,6 @@
       "auditLog": "Protokoll wird geladen …",
       "checklist": "Checkliste wird geladen …",
       "templates": "Vorlagen werden geladen …"
-    },
-    "incidentTruncation": {
-      "message": "Es werden {shown} von {total} Einsätzen angezeigt – die Liste ist unvollständig."
     },
     "emptyState": {
       "noHits": "Keine Treffer",
@@ -104,7 +102,7 @@
       "groupView": "Ansicht",
       "personnelSidebar": "Personal-Seitenleiste",
       "materialSidebar": "Material-Seitenleiste",
-      "notifications": "Benachrichtigungen",
+      "notifications": "Meldungen",
       "toggleSidePanel": "Seitenpanel umschalten",
       "sidePanelDetail": "Seitenpanel: Detail",
       "sidePanelMap": "Einsatz auf der Karte öffnen",
@@ -264,6 +262,9 @@
       "printerDisabled": "Deaktiviert",
       "printerReady": "Bereit",
       "diveraNotConfigured": "Nicht konfiguriert",
+      "diveraWaiting": "Noch kein Abruf",
+      "diveraBroken": "Abruf gestört",
+      "diveraBrokenSince": "Abruf gestört · letzter Erfolg {time}",
       "quickActions": "Schnellzugriff",
       "newIncident": "Neuer Einsatz",
       "checkIn": "Check-in",
@@ -283,13 +284,14 @@
       "diveraPool": "Alarmeingang",
       "export": "Export",
       "noEventSelected": "Kein Ereignis ausgewählt",
-      "reportPdf": "Einsatzrapport (PDF)",
+      "reportPdf": "Einsatztagebuch (PDF)",
       "auditXlsx": "Audit-Export (XLSX)",
       "lageblattPdf": "Lageblatt (PDF)",
       "commands": "Befehle & Kürzel",
       "help": "Hilfe",
       "openMenu": "Benutzermenü öffnen",
-      "figures": "Kennzahlen"
+      "figures": "Kennzahlen",
+      "videoGuides": "Videoanleitungen"
     },
     "mobileBottomNav": {
       "incidents": "Einsätze",
@@ -342,7 +344,9 @@
       "label": "{title}: {count, plural, one {# Einsatz} other {# Einsätze}}{high, plural, =0 {} other {, # Hoch}} – Spalte zeigen",
       "high": "{count} Hoch",
       "navLeft": "Spalten links ausserhalb der Ansicht",
-      "navRight": "Spalten rechts ausserhalb der Ansicht"
+      "navRight": "Spalten rechts ausserhalb der Ansicht",
+      "summary": "{count, plural, one {# Spalte} other {# Spalten}}",
+      "summaryLabel": "{columns}: {count, plural, one {# Einsatz} other {# Einsätze}}{high, plural, =0 {} other {, # Hoch}} – {side, select, left {eine Seite zurück} other {eine Seite weiter}}"
     },
     "columns": {
       "incoming": "Eingegangen",
@@ -476,6 +480,7 @@
       "driverReturns": "zurück",
       "driverStaysFull": "bleibt vor Ort",
       "driverReturnsFull": "kehrt zurück",
+      "downInExercise": "ausgefallen (Übung)",
       "meldung": "Meldung",
       "meldungPlaceholder": "Notizen, Besonderheiten, Gefahren …",
       "einsatzart": "Einsatzart",
@@ -676,7 +681,8 @@
       "distributeConfirmTransfer": "«{incident}» gehört bereits zu Auftrag «{from}» und wird in Auftrag «{to}» verschoben. Das lässt sich nicht rückgängig machen.",
       "distributeConfirmDispatched": "«{incident}» ist bereits disponiert. Die Aufnahme in den Auftrag lässt sich nicht rückgängig machen.",
       "distributeConfirmAction": "In Auftrag aufnehmen",
-      "journal": "Verlauf"
+      "journal": "Verlauf",
+      "journalOpenTitle": "Verlauf · {count, plural, one {# offene Pendenz} other {# offene Pendenzen}}"
     },
     "missingResources": {
       "title": "Ressourcen fehlen",
@@ -818,7 +824,13 @@
         "clear": "Aufheben",
         "save": "Speichern",
         "chipHint": "Klick: ändern oder aufheben"
-      }
+      },
+      "checkedOut": "{name} ausgecheckt {time} · Noch zugewiesen",
+      "notCheckedIn": "{name} nicht eingecheckt · Noch zugewiesen",
+      "releaseCheckedOut": "Freigeben",
+      "releaseCheckedOutTitle": "{name} von diesem Einsatz freigeben",
+      "checkedOutCount": "{count} ausgecheckt · noch zugewiesen",
+      "notCheckedInCount": "{count} nicht eingecheckt · noch zugewiesen"
     },
     "column": {
       "ariaLabelWithCount": "Spalte {title} ({count, plural, one {# Einsatz} other {# Einsätze}})",
@@ -827,10 +839,13 @@
       "dropHere": "Einsatz hier ablegen",
       "empty": "Noch keine Einsätze.",
       "noMatches": "Keine Treffer.",
+      "trainingEmpty": "In einer Übung spielt die Übungs-Steuerung die Einsätze ein. Sie erscheinen hier.",
+      "trainingEmptyOwn": "Einen Einsatz selbst erfassen: «Neuer Einsatz» unten links.",
       "collapsedHint": "{title} – {count} – zum Aufklappen klicken",
       "statusDistinctionHint": "Rückfahrt: Arbeiten am Schadenplatz beendet, Ressourcen noch auf der Rückfahrt. Abgeschlossen: Einsatz vollständig erledigt, Ressourcen freigegeben, offene Rückmeldungen geprüft.",
       "overdueTitle": "{count} überfällig: {titles}",
-      "overdueMore": "… und {count} weitere"
+      "overdueMore": "… und {count} weitere",
+      "hiddenHigh": "{count} Hoch {where, select, below {weiter unten} above {weiter oben} other {ausser Sicht}}"
     },
     "search": {
       "noVehicleKeyword": "ohne fahrzeug"
@@ -923,6 +938,7 @@
       "sourceIncident": "Nur dieser Einsatz",
       "sourceIncidentHint": "Wird beim Abschluss freigegeben",
       "rekoLinksLabel": "Links",
+      "rekoDirectLinkValidity": "Wer den Direkt-Link öffnet, ist als {name} angemeldet. Der Link öffnet bis 72 h nach dem Kopieren. Zurückziehen: «Abmelden» in «Links & QR» – das meldet alle Geräte ab.",
       "rekoEventWideLabel": "Ereignisweit"
     },
     "sidePanel": {
@@ -979,6 +995,7 @@
       "selectedCountCrew": "{selected} ausgewählt · {total, plural, one {# Person} other {# Personen}}",
       "selectedCountMaterials": "{selected} ausgewählt · {total} insgesamt",
       "vehiclesAssigned": "{count, plural, one {# Fahrzeug zugewiesen} other {# Fahrzeuge zugewiesen}}",
+      "vehiclesApplyAtOnce": " · Antippen gilt sofort",
       "zuFussSuffix": ", Zu Fuss",
       "quickSelectByType": "Nach Typ:",
       "vehicleOnSceneHint": "{name} ist bereits diesem Einsatz zugewiesen",
@@ -1028,7 +1045,7 @@
       "filterGroupDepot": "Standort",
       "filterGroupMaterialType": "Typ",
       "filterGroupAssignment": "Zuweisung",
-      "changes": "Änderungen",
+      "applyChanges": "{count, plural, one {# Änderung übernehmen} other {# Änderungen übernehmen}}",
       "vehicleDriver": "Fahrer: {name}",
       "vehicleNoDriver": "Kein Fahrer",
       "outOfService": "Nicht einsatzbereit"
@@ -1154,6 +1171,7 @@
       "legendOtherRoute": "farbig = schon in einem anderen Auftrag (wird verschoben)",
       "legendUnassigned": "grau = in keinem Auftrag",
       "hiddenCount": "{count} ausgeblendet",
+      "nearestFirst": "Nächste zuerst · Luftlinie ab {stop}",
       "moveConfirm": "{count, plural, one {Dieser Einsatz gehört schon zu einem anderen Auftrag und wird} other {Diese # Einsätze gehören schon zu anderen Aufträgen und werden}} in Auftrag «{to}» verschoben: {names}. Das lässt sich nicht rückgängig machen.",
       "showCompleted": "Abgeschlossene"
     },
@@ -1180,6 +1198,9 @@
       "since": "seit {time}",
       "unavailable": "nicht verfügbar",
       "leftAt": "gegangen {time}",
+      "againClick": "Klick: erneut einchecken",
+      "againTap": "Tippen: erneut einchecken",
+      "removeEntry": "Eintrag {from} – {to} löschen",
       "assignedChip": "zugewiesen",
       "assignedTo": "zugewiesen: {where}",
       "assignedTitle": "{name} ist noch zugewiesen",
@@ -1357,6 +1378,63 @@
       "emptyFilteredTitle": "Niemand passt zu diesem Filter",
       "resetFilter": "Filter zurücksetzen",
       "searchScope": "Gesucht wird in Name und Ort."
+    },
+    "kpFront": {
+      "action": "An KP Front übergeben",
+      "title": "An KP Front übergeben?",
+      "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",
+      "descriptionAlarm": "Kam als Alarm: Hat KP Front diesen Alarm schon, bleibt es bei seinem Einsatz – sonst legt es einen an. Der Einsatz bleibt hier auf dem Board.",
+      "place": "Einsatzort",
+      "titleRow": "Titel",
+      "meldung": "Meldung",
+      "type": "Einsatzart",
+      "priority": "Priorität",
+      "received": "Alarmierung",
+      "receivedHere": "Erfasst",
+      "alarm": "Alarm",
+      "priorityHigh": "Hoch",
+      "priorityLow": "Normal",
+      "priorityMediumToLow": "Mittel → Normal in KP Front",
+      "staysHere": "Bleibt hier: Kontakt und Telefonnummer, Notizen, Kräfte – was in der Meldung steht, geht mit. Die Telefonnummer per Funk weitergeben.",
+      "staysHereCorrection": "KP Front bietet der Mannschaft nur Adresse und Koordinaten an – Änderungen an der Meldung per Funk an KP Front. Hat KP Front den Einsatz nicht mehr, legt es ihn mit diesem Stand neu an.",
+      "confirm": "An KP Front senden",
+      "offDemo": "Im Demo aus – hier wird nichts an KP Front gesendet.",
+      "offTraining": "Nur Übung · In KP Front ‹Übung› wählen. Ort und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.",
+      "meldungUnsaved": "Die Meldung ist nicht synchronisiert – zuerst synchronisieren, dann übergeben.",
+      "offBlocked": "Auf diesem System gesperrt.",
+      "done": "Übergeben um {time}.",
+      "alreadyThere": "Gesendet, nicht bestätigt: KP Front hatte diesen Einsatz schon – von einem früheren Senden oder als Alarm – und behält jene Fassung. Adresse und Meldung per Funk abgleichen.",
+      "alreadySent": "Dieser Einsatz ging schon um {time} an KP Front – diese Fassung ging nicht mit. Adresse und Meldung per Funk abgleichen.",
+      "alreadySentUntimed": "Dieser Einsatz ging schon an KP Front – diese Fassung ging nicht mit. Adresse und Meldung per Funk abgleichen.",
+      "reloadList": "Nochmals laden",
+      "chip": "an KP Front {time}",
+      "chipChanged": "an KP Front {time} · seither geändert",
+      "chipChangedTitle": "Seit dem letzten Senden geändert. Änderungen per Funk abgleichen.",
+      "chipUnconfirmed": "an KP Front {time} · gesendet, nicht bestätigt",
+      "chipUnconfirmedTitle": "KP Front hatte den Einsatz schon. Adresse und Meldung per Funk abgleichen.",
+      "chipCorrectionUnconfirmed": "an KP Front {time} · Korrektur gesendet, nicht bestätigt",
+      "chipCorrectionUnconfirmedTitle": "KP Front bestätigt die neue Adresse nicht. Adresse und andere Änderungen per Funk abgleichen.",
+      "correctionTitle": "Korrektur an KP Front senden?",
+      "correctionDescription": "Ist der Einsatz in KP Front noch offen, kann die Mannschaft dort «Alarm aktualisiert» mit der neuen Adresse sehen. KP Front bestätigt das nicht – die Adresse auch per Funk durchgeben.",
+      "correctionConfirm": "Korrektur senden",
+      "corrected": "Korrektur gesendet, nicht bestätigt. Die neue Adresse per Funk an KP Front durchgeben.",
+      "pin": "Koordinaten",
+      "doneChanged": "Seit dem letzten Senden geändert. Adresse und Meldung per Funk abgleichen.",
+      "doneUnconfirmed": "Gesendet, nicht bestätigt – KP Front hatte den Einsatz schon. Adresse und Meldung per Funk abgleichen.",
+      "doneCorrectionUnconfirmed": "Übergeben um {time}. Korrektur gesendet, nicht bestätigt – Adresse und andere Änderungen per Funk an KP Front.",
+      "notSetUp": "KP Front ist auf diesem System nicht eingerichtet – die Liste zeigt, was ginge."
+    },
+    "abschnitt": {
+      "label": "Abschnitt",
+      "placeholder": "z. B. Nord",
+      "chipTitle": "Abschnitt {label}",
+      "filterLabel": "Abschnitt-Filter: {current}",
+      "all": "Alle",
+      "without": "ohne",
+      "withoutFull": "Ohne Abschnitt",
+      "withIncoming": "{label} · +{count} ohne Abschnitt",
+      "option": "{label}: {count, plural, one {# Einsatz} other {# Einsätze}}",
+      "clear": "Alle Abschnitte zeigen"
     }
   },
   "incidents": {
@@ -1538,6 +1616,7 @@
       "duplicateDescription": "Eine Person mit diesem Namen ist bereits vorhanden.",
       "addErrorTitle": "Hinzufügen fehlgeschlagen",
       "addErrorDescription": "Die Person wurde nicht hinzugefügt.",
+      "addedNotCheckedIn": "{name} hinzugefügt, aber nicht eingecheckt",
       "addNewPerson": "Neue Person hinzufügen",
       "namePlaceholder": "Name eingeben …",
       "adding": "Wird hinzugefügt …",
@@ -1639,6 +1718,7 @@
       "groupRoutesColorHint": "Färbt die Karte nach Auftrag",
       "colorByRoutesOverride": "Von «Aufträge» gesetzt – beim Ausschalten wird die vorherige Färbung wiederhergestellt.",
       "routePlanning": "Auftrags-Editor",
+      "routePlanningShort": "Aufträge",
       "view": "Ansicht",
       "viewMenuLabel": "Kartenansicht",
       "modes": "Modus",
@@ -1713,7 +1793,9 @@
       "pillOnline": "online",
       "pillStale": "offline · zuletzt (ab {minutes}')",
       "pillSpot": "am selben Ort · offline",
-      "onlineOnly": "(nur online)"
+      "onlineOnly": "(nur online)",
+      "closures": "Sperrungen",
+      "closure": "Sperrung / Gefahr"
     },
     "assignmentLines": {
       "incidentFallback": "Einsatz"
@@ -1728,6 +1810,9 @@
       "searchUnavailable": "Adresssuche nicht erreichbar.",
       "useFreetext": "«{query}» übernehmen",
       "freetextNote": "Als Freitext ohne Koordinaten",
+      "freetextKeepsPin": "Als Freitext, Position bleibt",
+      "freetextHint": "Freitext – keine Koordinaten, Pin auf der Karte setzen",
+      "outsideArea": "ausserhalb Einsatzgebiet",
       "minChars": "Mindestens 3 Zeichen eingeben",
       "pickOnMap": "Auf Karte wählen",
       "enterCoordinates": "Koordinaten eingeben",
@@ -1747,7 +1832,7 @@
       "locateUnavailable": "Kein GPS-Standort verfügbar – Adresse eintippen oder auf der Karte wählen.",
       "locateTimeout": "Kein GPS-Standort innert 10 Sekunden – erneut versuchen oder Adresse eintippen.",
       "locateNoAddress": "Standort übernommen, aber keine Adresse dazu gefunden – bitte Adresse eintippen.",
-      "outsideRegion": "Diese Koordinaten liegen ausserhalb der Region {region}",
+      "farFromStation": "Diese Koordinaten liegen {km} km vom Magazin entfernt",
       "outsideSwitzerland": "Diese Koordinaten liegen ausserhalb der Schweiz"
     },
     "mapPicker": {
@@ -1780,6 +1865,7 @@
     },
     "rekoMode": {
       "title": "Reko-Editor",
+      "short": "Reko",
       "exit": "Fertig",
       "exitLabel": "Reko-Editor beenden",
       "hintSelect": "Reko-Person wählen, dann Einsätze auf der Karte antippen.",
@@ -1867,7 +1953,13 @@
       "level2": "Gelb – potenziell gefährlich",
       "level3": "Orange – gefährlich",
       "level4": "Rot – sehr gefährlich",
-      "authorityNotice": "Behördliche Meldung"
+      "authorityNotice": "Behördliche Meldung",
+      "gaugeTitle": "Pegel {water}",
+      "gaugeLevel": "{level} m ü. M.",
+      "gaugeTrend": "{trend} cm/h",
+      "gaugeTrendAria": "Trend {trend} cm pro Stunde",
+      "gaugeNoData": "Station {station}: zurzeit keine Messwerte.",
+      "gaugeSource": "Pegel – Quelle: BAFU"
     },
     "vehicles": {
       "online": "online",
@@ -1881,6 +1973,26 @@
       "yesterday": "gestern {time}",
       "assignedTo": "→ {target}",
       "scrollMore": "↓ scrollen · {count} weitere"
+    },
+    "closures": {
+      "heading": "Sperrungen",
+      "exitLabel": "Sperrungen schliessen",
+      "onMap": "Auf der Karte",
+      "count": "{count, plural, one {# Sperrung} other {# Sperrungen}}",
+      "setAt": "gesetzt <mono>{time}</mono>",
+      "empty": "Noch keine Sperrung gesetzt.",
+      "addRow": "Sperrung hinzufügen",
+      "addHint": "Klick auf die Karte",
+      "placeHint": "Ort auf der Karte anklicken",
+      "placeholder": "z. B. Hauptstrasse gesperrt – Baum",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "rename": "Text ändern",
+      "remove": "Entfernen",
+      "removed": "Sperrung «{text}» entfernt",
+      "removeFailed": "Sperrung konnte nicht entfernt werden",
+      "saveFailed": "Sperrung konnte nicht gespeichert werden",
+      "textMissing": "Ein kurzer Text fehlt noch."
     }
   },
   "settings": {
@@ -2024,7 +2136,7 @@
         "groups": {
           "station": "Station",
           "map": "Karte und Anzeige",
-          "rapport": "Einsatzrapport"
+          "rapport": "Einsatztagebuch"
         },
         "configs": {
           "home_city": {
@@ -2037,7 +2149,7 @@
           },
           "kommandant_name": {
             "label": "Kommandant",
-            "description": "Name des Kommandanten – wird auf dem Einsatzrapport neben der Unterschriftszeile «Kommandant» vorgedruckt. Leer = nur die Beschriftung."
+            "description": "Name des Kommandanten – wird auf dem Einsatztagebuch neben der Unterschriftszeile «Kommandant» vorgedruckt. Leer = nur die Beschriftung."
           },
           "map_mode": {
             "label": "Karten-Modus",
@@ -2078,11 +2190,19 @@
           "firestation_longitude": {
             "label": "Magazin – Längengrad",
             "description": "Dezimalgrad, z. B. 7.561800. Bestimmt den Kartenmittelpunkt und gewichtet die Adresssuche – der voreingestellte Platzhalter reiht ortsfremde Treffer zuoberst ein."
+          },
+          "abschnitte": {
+            "label": "Abschnitte",
+            "description": "Vorschläge für das Feld «Abschnitt» im Einsatz, durch Komma getrennt – etwa die Orte einer Feuerwehr mit mehreren Standorten. Freier Text geht weiterhin."
+          },
+          "weather_gauge_station": {
+            "label": "Pegel (BAFU-Station)",
+            "description": "Nummer der BAFU-Messstation, deren Pegel das Wetter-Panel der Lagekarte zeigt, z. B. 2106 (Birs, Münchenstein). Die Nummern stehen auf hydrodaten.admin.ch. Leer = kein Pegel."
           }
         },
         "logo": {
           "label": "Stationslogo",
-          "description": "Erscheint als Briefkopf auf dem Einsatzrapport (PNG, JPEG oder WebP, max. 5 MB)",
+          "description": "Erscheint als Briefkopf auf dem Einsatztagebuch (PNG, JPEG oder WebP, max. 5 MB)",
           "upload": "Hochladen",
           "replace": "Ersetzen",
           "remove": "Löschen",
@@ -2707,6 +2827,8 @@
   "login": {
     "page": {
       "demoBadge": "Demo-Modus",
+      "demoRoles": "Bearbeiter: Board · Betrachter: Wandanzeige",
+      "demoRolesPhone": "Bearbeiter: Board · Betrachter: nur ansehen",
       "loginFailed": "Anmeldung fehlgeschlagen. Bitte überprüfe Benutzername und Passwort.",
       "demoLoginFailed": "Demo-Anmeldung fehlgeschlagen.",
       "loginAsEditor": "Anmelden als Bearbeiter",
@@ -2784,6 +2906,12 @@
     }
   },
   "events": {
+    "archivedStrip": {
+      "title": "Ereignis archiviert · Stand {time}",
+      "byWho": "{name} hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "noWho": "Hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "choose": "Aktuelles Ereignis wählen"
+    },
     "page": {
       "title": "Ereignisse",
       "newEvent": "Neues Ereignis",
@@ -2793,6 +2921,7 @@
       "lastActivityRelative": "zuletzt {rel}",
       "toBoard": "Zum Board",
       "archiveDisclosure": "Archiv ({count})",
+      "cappedHint": "Liste und Suche umfassen die {shown} zuletzt aktiven von {total} Ereignissen.",
       "rowActions": "Aktionen",
       "rowMissingRapport": "{count} ohne Rapport",
       "rowOpenPickups": "{count, plural, one {# Abholung} other {# Abholungen}}",
@@ -2800,10 +2929,10 @@
       "archive": "Archivieren",
       "restore": "Wiederherstellen",
       "delete": "Löschen",
-      "exportReport": "Einsatzrapport (PDF)",
+      "exportReport": "Einsatztagebuch (PDF)",
       "exportAudit": "Audit (XLSX)",
       "exportEinsaetze": "Einsätze (XLSX)",
-      "reportExportFailed": "Einsatzrapport-Export fehlgeschlagen",
+      "reportExportFailed": "Einsatztagebuch-Export fehlgeschlagen",
       "auditExportFailed": "Audit-Export fehlgeschlagen",
       "einsaetzeExportFailed": "Einsätze-Export fehlgeschlagen",
       "createFailed": "Ereignis erstellen fehlgeschlagen",
@@ -2834,9 +2963,16 @@
       "attendeesPresent": "{count, plural, one {# Person noch anwesend} other {# Personen noch anwesend}}",
       "attendeesDetail": "nie ausgecheckt – zählen sonst weiter als anwesend",
       "autoCheckout": "Alle Anwesenden beim Archivieren automatisch auschecken (gegangen = Ereignisende)",
+      "checkoutStays": "«Wiederherstellen» macht das Auschecken nicht rückgängig.",
       "showOnBoard": "Auf dem Board zeigen",
+      "openPendenzen": "{count, plural, one {# Pendenz offen} other {# Pendenzen offen}}",
+      "showInJournal": "Im Verlauf zeigen",
+      "openRapporte": "{count, plural, one {# Rapport offen} other {# Rapporte offen}}",
+      "rapportDrafts": "{count, plural, one {# Entwurf} other {# Entwürfe}}",
+      "checkRapporte": "Rapporte prüfen",
       "moreItems": "+{count} weitere",
       "confirmAnyway": "Trotzdem archivieren",
+      "changedSinceCheck": "Seit der Prüfung geändert – bitte erneut prüfen.",
       "checking": "Offene Einsätze, Abholungen und Anwesenheit werden geprüft …",
       "checkFailed": "Restliste konnte nicht geladen werden",
       "retryCheck": "Erneut laden",
@@ -2862,7 +2998,17 @@
       "createButton": "Neues Ereignis",
       "allEvents": "Alle Ereignisse",
       "viewButton": "Ereignisse anzeigen",
-      "loading": "Ereignisse werden geladen …"
+      "loading": "Ereignisse werden geladen …",
+      "offer": {
+        "title": "Ereignis vorbereiten?",
+        "validFromTo": "gültig {from} – {to}",
+        "validFrom": "gültig ab {from}",
+        "body": "Kein Ereignis offen. Ein Klick erstellt <b>«{name}»</b> und öffnet die Setup-Checkliste – zuerst die Standby-Nachricht. Gesendet wird nichts.",
+        "prepare": "Ereignis vorbereiten",
+        "notNow": "Nicht jetzt",
+        "failed": "Ereignis konnte nicht erstellt werden",
+        "alreadyOpen": "«{name}» ist schon offen – kein zweites Ereignis erstellt."
+      }
     },
     "restliste": {
       "missingRapport": "{count} von {total} Schadenplätzen ohne Rapport",
@@ -2878,14 +3024,14 @@
     "figures": {
       "title": "Kennzahlen",
       "titleTraining": "Übungsauswertung",
-      "total": "Meldungen",
+      "total": "Total",
       "waiting": "Offen",
       "waitingByPriority": "{high} hoch · {medium} mittel · {low} niedrig",
       "inProgress": "In Arbeit",
       "done": "Erledigt",
-      "oldestHigh": "Älteste wartende «Hoch»-Meldung",
+      "oldestHigh": "Ältester wartender «Hoch»-Einsatz",
       "waitingSince": "seit Eingang {age}",
-      "noWaitingHigh": "Keine «Hoch»-Meldung wartet.",
+      "noWaitingHigh": "Kein «Hoch»-Einsatz wartet.",
       "openIncident": "Einsatz öffnen",
       "reactionTitle": "Reaktionszeiten ab Eingang",
       "reactionHint": "Median, darunter P90",
@@ -2897,15 +3043,15 @@
       "priorityMedium": "Mittel",
       "priorityLow": "Niedrig",
       "priorityAll": "Alle",
-      "incidentCount": "{count, plural, one {# Meldung} other {# Meldungen}}",
+      "incidentCount": "{count, plural, one {# Einsatz} other {# Einsätze}}",
       "p90": "P90 {value}",
       "cellTitle": "{priority}, {stage}: Median {median}, P90 {p90} – aus {count, plural, one {# Einsatz} other {# Einsätzen}}",
       "chartTitle": "Eingang → Disponiert je Priorität",
       "legendMedian": "Median",
       "legendP90": "bis P90",
       "noneYet": "noch keine",
-      "definitions": "Zeit ab Eingang bis zum ersten Erreichen der Stufe; eine Karte, die eine Spalte übersprungen hat, zählt trotzdem. Eine Meldung, die schon disponiert angelegt wurde (Feld «Wir übernehmen»), zählt mit 0′; eine Verschiebung, die innert 2 Minuten zurückgenommen wurde, zählt nicht. Abschluss = letzter Abschluss: eine wieder geöffnete Meldung zählt erst, wenn sie erneut abgeschlossen ist. P90 = 9 von 10 Einsätzen waren gleich schnell oder schneller. Dieselben Werte wie im Einsatzbericht (PDF).",
-      "empty": "Noch keine Meldungen in diesem Ereignis",
+      "definitions": "Zeit ab Eingang bis zum ersten Erreichen der Stufe; eine Karte, die eine Spalte übersprungen hat, zählt trotzdem. Ein Einsatz, der schon disponiert angelegt wurde (Feld «Wir übernehmen»), zählt mit 0′; eine Verschiebung, die innert 2 Minuten zurückgenommen wurde, zählt nicht. Abschluss = letzter Abschluss: ein wieder geöffneter Einsatz zählt erst, wenn er erneut abgeschlossen ist. P90 = 9 von 10 Einsätzen waren gleich schnell oder schneller. Dieselben Werte wie im Einsatztagebuch (PDF).",
+      "empty": "Noch keine Einsätze in diesem Ereignis",
       "loading": "Kennzahlen werden geladen …",
       "loadFailed": "Kennzahlen konnten nicht geladen werden.",
       "stale": "Letzte Aktualisierung fehlgeschlagen – die Werte können veraltet sein.",
@@ -3143,7 +3289,7 @@
       "description": "Wähle, wie die Lage auf Papier kommt.",
       "exportHeading": "Export",
       "exportHint": "Datei auf dieses Gerät laden.",
-      "exportReport": "Einsatzrapport (PDF)",
+      "exportReport": "Einsatztagebuch (PDF)",
       "exportLageblatt": "Lageblatt (PDF)",
       "exportAutomatic": "Automatisch exportieren einrichten",
       "exportAudit": "Audit (XLSX)",
@@ -3422,7 +3568,16 @@
       "assignFailedTitle": "Nicht zugewiesen",
       "assignConflictDescription": "{name} wurde gerade von jemand anderem geändert – nichts zugewiesen.",
       "assignFailedDescription": "{name} konnte nicht zugewiesen werden.",
+      "reopenKeptTitle": "{place} wieder offen",
+      "reopenKeptAuftrag": "{count, plural, one {{names} bleibt bei Auftrag «{holder}» – nicht zurückgeholt.} other {{names} bleiben bei Auftrag «{holder}» – nicht zurückgeholt.}}",
+      "reopenKeptEinsatz": "{count, plural, one {{names} bleibt bei Einsatz «{holder}» – nicht zurückgeholt.} other {{names} bleiben bei Einsatz «{holder}» – nicht zurückgeholt.}}",
+      "reopenKeptElsewhere": "{count, plural, one {{names} ist anderswo eingeteilt – nicht zurückgeholt.} other {{names} sind anderswo eingeteilt – nicht zurückgeholt.}}",
+      "reopenKeptToAuftrag": "Zum Auftrag",
+      "reopenKeptToEinsatz": "Zum Einsatz",
       "assignFailedFollowupTitle": "Nicht zugewiesen",
+      "driverNotCheckedTitle": "Fahrer von {vehicle} nicht geprüft",
+      "driverNotCheckedDescription": "Die Fahrerliste kam nicht an – Fahrer jetzt wählen.",
+      "driverNotCheckedAction": "Fahrer prüfen",
       "assignRekoFailedTitle": "Reko nicht zugewiesen",
       "assignRekoFailedDescription": "{name} konnte nicht als Reko zugewiesen werden.",
       "errorTitle": "Fehler",
@@ -3445,12 +3600,16 @@
       "resourceNotMovedTitle": "{name} nicht verschoben",
       "resourceNotMovedDescription": "Nicht alle Einsätze konnten bereinigt werden – bitte prüfen.",
       "resourceMovedTitle": "{name} verschoben",
-      "resourceMovedDescription": "Von {labels} freigegeben."
+      "resourceMovedDescription": "Von {labels} freigegeben.",
+      "driverRoleKeptTitle": "Fahrer-Rolle von {name} nicht entfernt",
+      "driverRoleKeptDescription": "{name} ist verschoben, gilt aber noch als Fahrer von {vehicle} – dort den Fahrer neu wählen.",
+      "resourceReleasedNotAssignedTitle": "{name} freigegeben, aber nicht zugewiesen",
+      "resourceReleasedNotAssignedDescription": "{name} ist auf keinem Einsatz – bitte neu zuweisen."
     },
     "rekoLinks": {
       "noRekoAssigned": "Keine Reko-Person zugewiesen",
       "directCopiedTitle": "Direkt-Link kopiert",
-      "directCopiedDescription": "Formular-Link für {name}",
+      "directCopiedDescription": "Für {name} · gilt 72 h",
       "copyFailed": "Nicht kopiert",
       "noEventSelected": "Kein Ereignis ausgewählt",
       "dashboardCopiedTitle": "Dashboard-Link kopiert",
@@ -3507,7 +3666,7 @@
     "toasts": {
       "overflowTitle": "{count, plural, one {# weitere Meldung} other {# weitere Meldungen}}",
       "stormTitle": "{count, plural, one {# offene Meldung} other {# offene Meldungen}}",
-      "overflowDescription": "Im Benachrichtigungs-Panel ansehen.",
+      "overflowDescription": "Unter «Meldungen» ansehen.",
       "overflowAction": "Öffnen",
       "openIncident": "Einsatz öffnen",
       "critical": "Kritisch",
@@ -3522,17 +3681,17 @@
       "fieldReportDirect": "Neuer Schadenplatz – Trupp fährt direkt hin"
     },
     "sidebar": {
-      "title": "Benachrichtigungen",
-      "bellAria": "Benachrichtigungen {unread}",
+      "title": "Meldungen",
+      "bellAria": "Meldungen {unread}",
       "bellUnread": "{count} ungelesene",
       "activeHeading": "Aktiv",
       "dismissAll": "Alle schliessen",
       "historyHeading": "Geschlossen",
-      "emptyTitle": "Keine aktiven Benachrichtigungen",
+      "emptyTitle": "Keine aktiven Meldungen",
       "emptySubtitle": "Alles ist in Ordnung",
-      "dismissAria": "Benachrichtigung schliessen",
+      "dismissAria": "Meldung schliessen",
       "closePanel": "Panel schliessen",
-      "bellTitle": "Benachrichtigungen"
+      "bellTitle": "Meldungen"
     },
     "card": {
       "severityCritical": "Kritisch",
@@ -3543,6 +3702,7 @@
     },
     "messages": {
       "feldCodeRotated": "Feld-Code für {event} nach zu vielen Fehlversuchen neu erzeugt",
+      "feldCodeBudgetSpent": "Zu viele falsche Feld-Codes für {event}: neue Telefone sind bis zu einer Stunde gesperrt. Ein neuer Feld-Code hebt die Sperre auf.",
       "fatigueOne": "Seit über {hours}h im Einsatz",
       "fatigueMany": "{count} Personen seit über {hours}h im Einsatz",
       "fatiguePerson": "{name} ({hours}h)",
@@ -3579,9 +3739,10 @@
       "trainingNew": "Neuer Übungs-Einsatz",
       "trainingEscalation": "Lage verschärft – {text}",
       "trainingReinforcement": "Feld fordert Verstärkung – {text}",
-      "trainingVehicleDown": "Fahrzeug {vehicle} ausgefallen – Ersatz disponieren",
+      "trainingVehicleDown": "Übung · {vehicle} fällt aus – Ersatz disponieren",
       "gpsArrivalTodo": "{vehicle} vor Ort – auf «Im Einsatz»?",
-      "gpsReleaseTodo": "{vehicle} zurück im Magazin – freigeben?"
+      "gpsReleaseTodo": "{vehicle} zurück im Magazin – freigeben?",
+      "pendenzDue": "Pendenz · fällig {time}"
     },
     "release": {
       "released": "{resource} von {target} freigegeben",
@@ -3609,7 +3770,7 @@
     "todo": {
       "heading": "Zu erledigen",
       "bellLabel": "zu erledigen",
-      "bellAria": "{count} zu erledigen – Benachrichtigungen öffnen",
+      "bellAria": "{count} zu erledigen – Meldungen öffnen",
       "overdue": "seit {duration} offen",
       "dismiss": "Verwerfen",
       "dismissedHeading": "Verworfen",
@@ -3627,7 +3788,8 @@
       "toc": "Inhalt",
       "loading": "Wird geladen …",
       "loadError": "# Fehler\n\nDer Hilfeinhalt konnte nicht geladen werden.",
-      "searchPlaceholder": "Hilfe suchen …"
+      "searchPlaceholder": "Hilfe suchen …",
+      "clipLink": "Video: {title} · {length}"
     }
   },
   "errors": {
@@ -3725,6 +3887,8 @@
       "resource_archived": "«{name}» ist archiviert und kann nicht zugewiesen werden.",
       "resource_out_of_service": "«{name}» ist nicht einsatzbereit und kann nicht zugewiesen werden.",
       "event_archived": "Das Ereignis ist archiviert – es kann nichts mehr zugewiesen werden.",
+      "event_archived_no_new": "Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.",
+      "event_archive_check_changed": "Seit der Prüfung hat sich etwas geändert – bitte erneut prüfen.",
       "person_guest_elsewhere": "«{name}» ist Gast eines anderen Ereignisses.",
       "incident_closed": "Der Einsatz ist abgeschlossen – es kann nichts mehr zugewiesen werden.",
       "auftrag_closed": "Alle Stopps des Auftrags sind abgeschlossen – es kann nichts mehr zugewiesen werden.",
@@ -3750,6 +3914,9 @@
       "notification_changed": "Die Meldung hat sich inzwischen geändert. Bitte neu lesen.",
       "event_not_found": "Ereignis nicht gefunden",
       "demo_incident_limit": "Demo-Modus: Maximale Anzahl Einsätze ({max}) erreicht. Die Demo wird regelmässig zurückgesetzt.",
+      "demo_event_limit": "In der Demo sind höchstens {max} Ereignisse pro Besuch möglich.",
+      "demo_full": "Die Demo ist gerade voll. Bitte später nochmals versuchen.",
+      "demo_station_data": "Im Demo-Modus nicht änderbar: Personal, Fahrzeuge, Material und Einstellungen teilen sich alle Besucher.",
       "auftrag_not_found": "Auftrag nicht gefunden oder gelöscht",
       "auftrag_other_event": "Auftrag gehört zu einem anderen Ereignis",
       "coordinates_incomplete": "Koordinaten nur als Paar: Breiten- und Längengrad angeben oder beide leeren.",
@@ -3764,6 +3931,8 @@
       "alarm_not_found": "Divera-Alarm nicht gefunden",
       "alarm_already_attached": "Alarm ist diesem Ereignis bereits zugeordnet",
       "alarm_training_only": "Übungs-Alarm kann nur an eine Übung angehängt werden",
+      "training_no_vehicle_to_break": "Kein Fahrzeug dieses Einsatzes kann in der Übung noch ausfallen",
+      "training_vehicle_down": "«{name}» ist in dieser Übung ausgefallen und kann nicht mehr zugewiesen werden.",
       "alarm_detach_changed": "Der Einsatz wurde inzwischen bearbeitet – der Alarm bleibt angehängt.",
       "divera_not_configured": "Divera-Zugangsschlüssel nicht konfiguriert (DIVERA_ACCESS_KEY)",
       "personnel_sync_demo": "Personalabgleich ist im Demo-Modus deaktiviert",
@@ -3781,7 +3950,14 @@
       "printer_address_missing": "Keine Druckeradresse gesetzt (Einstellungen → Drucker → Adresse)",
       "print_job_not_found": "Druckauftrag nicht gefunden",
       "print_job_not_pending": "Druckauftrag wartet nicht (Status: {status})",
-      "print_job_not_completable": "Druckauftrag kann nicht abgeschlossen werden (Status: {status})"
+      "print_job_not_completable": "Druckauftrag kann nicht abgeschlossen werden (Status: {status})",
+      "kp_front_not_configured": "Keine KP-Front-Anbindung konfiguriert",
+      "kp_front_off": "Übergabe an KP Front ist hier aus",
+      "kp_front_not_leading": "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben",
+      "kp_front_changed": "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden",
+      "kp_front_unreachable": "Keine Antwort von KP Front. Nochmals senden – KP Front legt keinen zweiten Einsatz an",
+      "kp_front_refused": "KP Front lehnt das Secret ab. Nichts übergeben",
+      "kp_front_rejected": "KP Front hat den Einsatz nicht angenommen"
     }
   },
   "training": {
@@ -3790,8 +3966,21 @@
       "error": "Fehler"
     },
     "page": {
-      "loading": "Wird geladen …",
-      "notTraining": "Die Übungs-Steuerung ist nur für Übungsereignisse verfügbar. Das aktuelle Ereignis ist keine Übung."
+      "loading": "Wird geladen …"
+    },
+    "picker": {
+      "title": "Welche Übung?",
+      "intro": "«{name}» ist ein Einsatz – die Übungs-Steuerung läuft nur in einer Übung.",
+      "pickOrCreate": "Wähle eine offene Übung oder starte eine neue.",
+      "pickOnly": "Wähle eine offene Übung – eine neue wird am Desktop gestartet.",
+      "none": "Keine Übung offen.",
+      "opened": "eröffnet {at}",
+      "open": "Öffnen",
+      "create": "Neue Übung starten",
+      "back": "Zurück zum Board",
+      "openNamed": "Übung «{name}» öffnen, eröffnet {at}",
+      "loading": "Übungen werden geladen …",
+      "loadFailed": "Die Übungen konnten nicht geladen werden."
     },
     "controls": {
       "normal": "Normal",
@@ -3821,7 +4010,9 @@
       "elsewhere": "Läuft gerade für eine andere Übung. Einschalten holt sie in diese Übung.",
       "stoppedAtMax": "Automatik gestoppt",
       "stoppedAtMaxDescription": "Das Maximum an Einsätzen ist erreicht.",
-      "stoppedAtMaxHint": "Gestoppt: Maximum von {max} Einsätzen erreicht. Max. erhöhen und wieder einschalten."
+      "stoppedAtMaxHint": "Gestoppt: Maximum von {max} Einsätzen erreicht. Max. erhöhen und wieder einschalten.",
+      "noCrew": "Noch niemand eingecheckt – zuerst ‹Personal einchecken›.",
+      "checkinTrickling": "Das Einchecken läuft noch – die Alarme kommen vor der Mannschaft."
     },
     "checkin": {
       "title": "Personal einchecken",
@@ -3863,16 +4054,16 @@
       "escalatedDescription": "Priorität hoch – Lagemeldung ist auf der Karte und in den Meldungen.",
       "reinforcementRequested": "Verstärkung angefordert",
       "vehicleBrokenDown": "Fahrzeug {name} ausgefallen",
-      "vehicleBrokenDownDescription": "Der Operator muss Ersatz disponieren.",
+      "vehicleBrokenDownDescription": "Nur in der Übung – der Operator muss Ersatz disponieren.",
       "injectArrived": "Angekommen melden",
       "injectArrivedDesc": "Der Trupp meldet sich am Schadenplatz – setzt die Ankunftszeit.",
       "injectRapport": "Rapport eingetroffen",
       "injectRapportDesc": "Ein ausgefüllter Schadenplatz-Rapport trifft ein.",
       "injectFieldMessage": "Meldung vom Feld",
       "injectFieldMessageDesc": "Kurze Meldung des Trupps ans KP – Glocke und Verlauf.",
-      "injectPickupNeeded": "Abholung nötig melden",
+      "injectPickupNeeded": "Abholung nötig",
       "injectPickupNeededDesc": "Der Trupp steht ohne Fahrzeug da und braucht eine Abholung.",
-      "injectPickupDone": "Abholung disponiert melden",
+      "injectPickupDone": "Abholung disponiert",
       "injectPickupDoneDesc": "Die Abholung ist erfolgt – die Warnung wird aufgehoben.",
       "arrivedReported": "Angekommen gemeldet",
       "pickupCleared": "Abholung disponiert",
@@ -3903,7 +4094,6 @@
       "fieldReportHint": "Der Trupp meldet einen neuen Schadenplatz – trifft ein wie eine echte Meldung."
     },
     "regie": {
-      "titleIdle": "Übung",
       "titleRunning": "Übung läuft · {time}",
       "titlePaused": "Übung pausiert · {time}",
       "pause": "Übung pausieren",
@@ -3923,6 +4113,7 @@
       "in": "in {time}",
       "due": "fällig",
       "noDue": "wartet auf «Jetzt»",
+      "rapportWithheld": "Rapport bleibt aus",
       "nothingNext": "Nichts geplant",
       "nothingNextHint": "Reko aufbieten und disponieren macht das KP am Board – danach geht es hier weiter.",
       "now": "Jetzt",
@@ -3949,6 +4140,12 @@
       "sheetLine": "{status} · {crew, plural, one {# Person} other {# Personen}} · {vehicles, plural, one {# Fahrzeug} other {# Fahrzeuge}}",
       "fieldSteps": "Das Feld meldet",
       "noFieldStep": "Der nächste Schritt liegt beim KP.",
+      "kpMove": {
+        "dispatch": "KP: disponieren",
+        "close": "KP: abschliessen",
+        "replace": "KP: Ersatz disponieren"
+      },
+      "kpWaiting": "{move} · wartet {time}",
       "injects": "Ins Feld",
       "newSite": "Neuer Schadenplatz …",
       "newSiteShort": "Freitext vom Trupp",
@@ -3957,6 +4154,7 @@
       "vehicles": "Fahrzeuge",
       "noVehicles": "Kein Fahrzeug zugewiesen.",
       "vehicleIdle": "steht",
+      "vehicleDown": "ausgefallen (Übung)",
       "vehicleDrive": "→ {target} · {percent} % · {eta}",
       "magazin": "Magazin",
       "stoerung": "Störung einspielen",
@@ -3978,7 +4176,7 @@
       "injectEscalateShort": "Priorität hoch",
       "injectBreakdownShort": "ein Fahrzeug fällt aus",
       "injectReinforcementShort": "Trupp fordert an",
-      "injectStranded": "Gestrandet",
+      "injectStranded": "Abholung nötig",
       "injectStrandedShort": "Trupp ohne Fahrzeug",
       "injectFieldMessageShort": "kurze Meldung ans KP",
       "rapportBulkShort": "80 % der fehlenden Rapporte",
@@ -4361,7 +4559,6 @@
       "rekoBy": "Reko von {name}, {time}",
       "rekoByName": "Reko von {name}",
       "summaryFallback": "Meldung, Mannschaft und Material",
-      "driver": "Fahrer: {name}",
       "vehicleViaAuftrag": "Auftrag – fährt mit"
     },
     "rapportState": {
@@ -4623,6 +4820,8 @@
       "whereHint": "Der Code steht auf dem Zettel unter dem QR-Code.",
       "lockedTitle": "Kurz gesperrt – {time}",
       "lockedBody": "Zu viele Fehlversuche von diesem Telefon oder Netz.",
+      "lockedEventTitle": "Gesperrt – {time}",
+      "lockedEventBody": "Zu viele Fehlversuche bei diesem Ereignis. Neue Telefone sind gesperrt – bitte beim KP melden.",
       "expiredTitle": "Link abgelaufen",
       "expiredHeading": "Dieser QR-Code ist nicht mehr gültig",
       "expiredBody": "Feld-Links laufen nach 30 Tagen ab.",
@@ -4793,7 +4992,7 @@
       "loadFailed": "Anforderungen konnten nicht geladen werden.",
       "retry": "Erneut versuchen",
       "sidebarTitle": "Vom Feld – offen",
-      "sidebarHint": "Bleibt hier, bis es erledigt ist. Schliessen einer Benachrichtigung erledigt nichts.",
+      "sidebarHint": "Bleibt hier, bis es erledigt ist. Schliessen einer Meldung erledigt nichts.",
       "more": "+{count} weitere",
       "cardTitle": "{count, plural, one {# offene Anforderung vom Feld} other {# offene Anforderungen vom Feld}}",
       "markSeen": "Gesehen",
@@ -4946,13 +5145,51 @@
         "material_collected_cleared": "«Abgeholt» zurückgenommen"
       },
       "itemsMoved": "Übernommen von {other}",
-      "itemsReturned": "Zurück von {other}"
+      "itemsReturned": "Zurück von {other}",
+      "kpFrontHandoff": "An KP Front übergeben",
+      "kpFrontHandoffKept": "An KP Front gesendet, nicht bestätigt – KP Front hatte den Einsatz schon",
+      "kpFrontCorrection": "Korrektur an KP Front gesendet, nicht bestätigt: {old} → {new}",
+      "done": "Erledigt:"
     },
     "restoreIncident": "Einsatz wiederherstellen",
     "refDeleted": "{ref} (gelöscht)",
     "refMerged": "{ref} → {target}",
     "linkHint": "Einsatz verknüpfen – oder # im Text",
-    "linkSearchScope": "Gesucht wird in Nummer und Ort."
+    "linkSearchScope": "Gesucht wird in Nummer und Ort.",
+    "pendenzen": {
+      "title": "Offene Pendenzen",
+      "done": "Erledigt",
+      "doneAria": "Erledigt: {text}",
+      "doneFailed": "«Erledigt» nicht synchronisiert",
+      "due": "fällig {time}",
+      "overdue": "seit {duration} offen",
+      "in": "in {duration}",
+      "tomorrow": "morgen, {date}",
+      "doneAt": "erledigt {time}",
+      "dueKey": "Fällig-Zeit setzen",
+      "dueTitle": "Fällig",
+      "dueClock": "Uhrzeit",
+      "dueChip": "fällig {time}",
+      "dueChipTomorrow": "fällig {time} · morgen",
+      "dueClear": "Fällig-Zeit entfernen"
+    },
+    "view": {
+      "label": "Ansicht",
+      "list": "Liste",
+      "timeline": "Zeitachse"
+    },
+    "timeline": {
+      "label": "Zeitachse der Einsätze",
+      "waiting": "Wartet",
+      "transit": "Anfahrt / Rückfahrt",
+      "unknown": "Nicht erfasst",
+      "now": "jetzt",
+      "note": "Aus {count, plural, one {# Statuswechsel} other {# Statuswechseln}} im Verlauf. Schraffiert: Ein Wechsel fehlt, der Zeitpunkt ist nicht bekannt.",
+      "emptyTitle": "Noch keine Einsätze im Verlauf",
+      "emptyText": "Jeder Einsatz bekommt hier eine Zeile, sobald er erstellt ist.",
+      "segment": "{status} · {from} – {to} · {duration}",
+      "completed": "{status} {time}"
+    }
   },
   "standby": {
     "mirror": {
@@ -5041,7 +5278,9 @@
         "message": "Meldung",
         "notes": "Notizen",
         "name": "Name",
-        "is_leader": "Einsatzleiter"
+        "is_leader": "Einsatzleiter",
+        "archived_at": "Archiviert am",
+        "archived_by": "Archiviert von"
       },
       "tables": {
         "reko_reports": "Reko",
@@ -5088,7 +5327,7 @@
       "personnel": "Breite der Personal-Leiste",
       "material": "Breite der Material-Leiste",
       "detail": "Breite des Einsatz-Details",
-      "notifications": "Breite der Benachrichtigungen",
+      "notifications": "Breite der Meldungen",
       "alarmInbox": "Breite des Alarmeingangs",
       "mapRail": "Breite der Seitenleiste"
     }

@@ -16,6 +16,8 @@ from app.environment import is_production_environment
 
 from .auth.socket_sessions import SocketIdentity, cookie_identity, current_socket_roles, socket_identity
 from .config import settings
+from .demo_activity import visitor_seen
+from .demo_scope import demo_owners
 
 #: Every event the boards hear (`frontend/lib/websocket-client.ts` `WsEvents` holds the
 #: same names with their payloads). A name no client listens to does not go out.
@@ -27,6 +29,8 @@ WsEvent = Literal[
     "material_update",
     "assignment_update",
     "planned_assignment_update",
+    "closure_update",
+    "event_update",
     "special_function_update",
     "reko_update",
     "notification_update",
@@ -168,6 +172,9 @@ class WebSocketManager:
     async def disconnect(self, sid: str) -> None:
         """Handle WebSocket disconnection."""
         logger.info(f"Client {sid} disconnected")
+        # The public demo: a visitor is away from the moment their board closes.
+        if (login := self._login_of(sid)) is not None:
+            visitor_seen(login)
         # Remove from all rooms
         for _room, sids in self.active_connections.items():
             sids.discard(sid)
@@ -254,19 +261,43 @@ class WebSocketManager:
             return True
         return False
 
-    async def broadcast_update(self, event: WsEvent, data: Any, room: str | None = None) -> None:
-        """Broadcast an update to all connected clients or specific room."""
+    async def broadcast_update(
+        self, event: WsEvent, data: Any, room: str | None = None, *, login: str | None = None
+    ) -> None:
+        """Broadcast an update to all connected clients or specific room.
+
+        ``login`` sends it to that one login's sockets only (the public demo's per-visitor
+        pushes, `connected_logins`)."""
         try:
             await self.revalidate_sessions()
             # Transport rooms can retain a revoked SID when disconnect fails. Address
             # only recipients still present in the revalidated application membership.
             candidates = self.active_connections.get(room, set()) if room else self.user_sessions
             recipients = [sid for sid in candidates if sid in self.user_sessions]
+            if login is not None:
+                recipients = [sid for sid in recipients if self._login_of(sid) == login]
+            elif settings.demo_mode:
+                recipients = await self._demo_recipients(event, data, recipients)
             if recipients:
                 await sio.emit(event, data, to=recipients)
             logger.debug("Broadcasted %s to %s recipients", event, len(recipients))
         except Exception as e:
             logger.error(f"Error broadcasting {event}: {e}")
+
+    def _login_of(self, sid: str) -> str | None:
+        identity = self.session_identities.get(sid)
+        return identity.family_jti if identity is not None else None
+
+    def connected_logins(self) -> set[str]:
+        """The logins with an open socket – one per demo visitor (app/demo_scope.py)."""
+        return {identity.family_jti for identity in self.session_identities.values()}
+
+    async def _demo_recipients(self, event: WsEvent, data: Any, recipients: list[str]) -> list[str]:
+        """The public demo: an update about a visitor's Ereignis reaches only that visitor."""
+        owners = await demo_owners(event, data)
+        if owners is None:
+            return recipients
+        return [sid for sid in recipients if self._login_of(sid) in owners]
 
     def get_connection_count(self) -> int:
         """Get the total number of connected clients."""
@@ -397,14 +428,29 @@ async def broadcast_divera_responses_update(event_ids: set[Any], incident_ids: s
     )
 
 
+#: Fields of a vehicle or material counted on the sender's board. The public demo's boards
+#: refetch their own (app/demo_scope.py), so the shared push leaves them out there.
+PER_BOARD_RESOURCE_FIELDS = ("assignment_count", "can_delete")
+
+
+def _shared_resource(data: dict[str, Any]) -> dict[str, Any]:
+    if not settings.demo_mode:
+        return data
+    return {key: value for key, value in data.items() if key not in PER_BOARD_RESOURCE_FIELDS}
+
+
 async def broadcast_vehicle_update(vehicle_data: dict[str, Any], action: str = "update") -> None:
     """Broadcast vehicle updates to all clients in operations room."""
-    await ws_manager.broadcast_update("vehicle_update", {"action": action, "data": vehicle_data}, room="operations")
+    await ws_manager.broadcast_update(
+        "vehicle_update", {"action": action, "data": _shared_resource(vehicle_data)}, room="operations"
+    )
 
 
 async def broadcast_material_update(material_data: dict[str, Any], action: str = "update") -> None:
     """Broadcast material updates to all clients in operations room."""
-    await ws_manager.broadcast_update("material_update", {"action": action, "data": material_data}, room="operations")
+    await ws_manager.broadcast_update(
+        "material_update", {"action": action, "data": _shared_resource(material_data)}, room="operations"
+    )
 
 
 async def broadcast_assignment_update(assignment_data: dict[str, Any], action: str = "update") -> None:
@@ -418,6 +464,23 @@ async def broadcast_planned_assignment_update(event_id: str) -> None:
     """A Danach changed in this Ereignis (planned, removed, promoted, dismissed): boards refetch
     ``/planned-assignments/`` (Jetzt / Danach, 24.11.2026)."""
     await ws_manager.broadcast_update("planned_assignment_update", {"event_id": event_id}, room="operations")
+
+
+async def broadcast_event_update(event_id: Any | None = None, login: str | None = None) -> None:
+    """An Ereignis was archived, restored or deleted: the boards and phones on it re-read it (the
+    archived strip, «Neuer Einsatz» locked). ``event_id`` also scopes it on the demo; ``None``
+    (a standby box's mirror moved, which names no Ereignis) means every board re-reads its own.
+    ``login``: to that demo login only – a deleted Ereignis has no owner left to look up."""
+    event_id_text = str(event_id) if event_id is not None else None
+    data = {"type": "event_update", "event_id": event_id_text}
+    await ws_manager.broadcast_update("event_update", data, room="operations", login=login)
+
+
+async def broadcast_closure_update(event_id: str | None = None) -> None:
+    """A Sperrung changed in this Ereignis (set, re-worded, removed): maps refetch ``/closures/``.
+
+    ``None`` = every Ereignis: the standby sync wrote rows without going through the routes."""
+    await ws_manager.broadcast_update("closure_update", {"event_id": event_id}, room="operations")
 
 
 async def broadcast_print_job_update(job_data: dict[str, Any], action: str = "update") -> None:
@@ -464,9 +527,11 @@ async def broadcast_journal_update(data: dict[str, Any]) -> None:
     await ws_manager.broadcast_update("journal_update", {"action": "created", "data": data}, room="operations")
 
 
-async def broadcast_vehicle_positions(positions_data: list[dict[str, Any]]) -> None:
-    """Broadcast GPS position updates to all clients in operations room."""
-    await ws_manager.broadcast_update("vehicle_positions_update", {"data": positions_data}, room="operations")
+async def broadcast_vehicle_positions(positions_data: list[dict[str, Any]], *, login: str | None = None) -> None:
+    """Broadcast GPS position updates to all clients in operations room (or one demo login's)."""
+    await ws_manager.broadcast_update(
+        "vehicle_positions_update", {"data": positions_data}, room="operations", login=login
+    )
 
 
 async def broadcast_vehicle_trails(trails_data: list[dict[str, Any]]) -> None:

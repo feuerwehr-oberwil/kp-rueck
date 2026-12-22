@@ -15,7 +15,7 @@ import { useGPrefixNavigation } from "@/lib/hooks/use-g-prefix-navigation"
 import { useKanbanShortcuts } from "@/lib/hooks/use-kanban-shortcuts"
 import { usePrintAssignmentSlip } from "@/lib/hooks/use-print-assignment-slip"
 import { toggleFigures } from "@/components/figures-dialog"
-import type { IncidentDialogsController } from "@/components/kanban/incident-dialogs"
+import type { IncidentDialogsController } from "@/components/kanban/use-incident-dialogs"
 import type { BoardCardActions } from "./use-board-card-actions"
 import type { BoardDialogActions } from "./use-board-dialog-actions"
 import type { BoardDispatchRef } from "./use-board-dispatch"
@@ -276,7 +276,7 @@ export function useBoardCommandHandlers({
       // see `setOperationPriority`.
       onUpdateOperation: (opId, updates) => {
         if (updates.priority) setOperationPriority(opId, updates.priority)
-        else updateOperation(opId, updates)
+        else void updateOperation(opId, updates)
       },
       onMoveRight: moveOperationRight,
       onMoveLeft: moveOperationLeft,

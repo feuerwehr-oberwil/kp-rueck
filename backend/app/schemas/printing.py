@@ -85,7 +85,7 @@ class PrintQRCodeRequest(BaseModel):
     """Request to print a QR-code slip (shareable link as QR + text).
 
     ``code`` and ``valid_until`` are the Feld slip's two extra fields. The
-    scanned `/feld` page asks for four digits and says nothing about where they
+    scanned `/feld` page asks for the code and says nothing about where they
     are written, because the answer is "on this slip" — so a slip that carries
     the QR without the code strands whoever scans it at a prompt they cannot
     answer, and one without an expiry looks exactly like a working slip long
@@ -98,7 +98,7 @@ class PrintQRCodeRequest(BaseModel):
     subtitle: str | None = None  # one-line description of what the link is for
     event_id: UUID | None = None
     #: The Feld-Code, printed under the QR. A plain string, not an int — it is
-    #: four digits that may start with a zero.
+    #: six digits (four on an older Ereignis) that may start with a zero.
     code: str | None = None
     #: When the link stops working (ISO 8601). The agent prints the DATE only.
     valid_until: str | None = None

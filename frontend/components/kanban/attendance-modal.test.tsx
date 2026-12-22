@@ -10,6 +10,7 @@ const checkOutPersonnelForEvent = vi.fn().mockResolvedValue({})
 const notConfigured = { available: false, reason: 'not_configured', counts: { coming: 0, not_coming: 0 } }
 const getEventDiveraResponses = vi.fn().mockResolvedValue(notConfigured)
 const setAttendancePlan = vi.fn()
+const clearPersonnelAttendance = vi.fn()
 
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
@@ -20,6 +21,7 @@ vi.mock('@/lib/api-client', () => ({
     createPersonnel: vi.fn(),
     getEventDiveraResponses: (...args: unknown[]) => getEventDiveraResponses(...args),
     setAttendancePlan: (...args: unknown[]) => setAttendancePlan(...args),
+    clearPersonnelAttendance: (...args: unknown[]) => clearPersonnelAttendance(...args),
   },
 }))
 vi.mock('@/lib/websocket-client', () => ({
@@ -61,6 +63,7 @@ function person(overrides: Partial<ApiPersonnelListItem> & { name: string }): Ap
     tags: null,
     planned_from: null,
     planned_until: null,
+    earlier_stints: [],
     ...overrides,
   }
 }
@@ -73,6 +76,11 @@ const left = person({
   checked_out_at: '2026-08-10T19:12:00Z',
 })
 const absent = person({ name: 'Frey Marc' })
+/** «17:04» in the test's own time zone, as the rows print it. */
+const clockAt = (iso: string) => {
+  const at = new Date(iso)
+  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+}
 const unavailable = person({ name: 'Ammann Urs', status: 'unavailable' })
 
 describe('attendance state', () => {
@@ -142,6 +150,20 @@ describe('what a row says besides the name', () => {
     ])
   })
 
+  it('somebody who came back: the ended stints first, oldest first', () => {
+    const back = {
+      ...present,
+      earlier_stints: [
+        { checked_in_at: '2026-08-10T15:00:00Z', checked_out_at: '2026-08-10T16:10:00Z' },
+        { checked_in_at: '2026-08-10T16:30:00Z', checked_out_at: '2026-08-10T16:50:00Z' },
+      ],
+    }
+    expect(attendanceFacts(back, null)).toEqual([
+      { kind: 'earlier', spans: [expect.stringMatching(/^\d\d:\d\d–\d\d:\d\d$/), expect.stringMatching(/–/)] },
+      { kind: 'since', time: expect.stringMatching(/^\d\d:\d\d$/) },
+    ])
+  })
+
   it('nothing for somebody who never came, «nicht verfügbar» before anything else', () => {
     expect(attendanceFacts(absent, null)).toEqual([])
     expect(attendanceFacts({ ...unavailable, checked_in: true, checked_in_at: present.checked_in_at }, 'x')).toEqual([
@@ -201,6 +223,7 @@ describe('AttendanceModal', () => {
   beforeEach(() => {
     checkInPersonnelForEvent.mockClear()
     checkOutPersonnelForEvent.mockClear()
+    clearPersonnelAttendance.mockReset()
   })
 
   it('shows the three numbers and refuses to offer an action the backend would reject', async () => {
@@ -242,6 +265,78 @@ describe('AttendanceModal', () => {
     await waitFor(() =>
       expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1')
     )
+  })
+
+  it('a click on a «gegangen» row checks the person in again and keeps the stint that ended', async () => {
+    getEventCheckInList.mockResolvedValue({
+      personnel: [{ ...left, planned_until: '2026-08-10T19:00:00Z' }],
+      event_id: 'ev-1',
+      event_name: 'Unwetter 08.08.',
+    })
+    // The server's row: its arrival time, the ended stint, and the old plan cleared.
+    const arrival = '2026-08-10T18:40:00Z'
+    checkInPersonnelForEvent.mockResolvedValueOnce({
+      ...left,
+      checked_in: true,
+      checked_in_at: arrival,
+      checked_out_at: null,
+      planned_until: null,
+      earlier_stints: [{ checked_in_at: left.checked_in_at, checked_out_at: left.checked_out_at }],
+    })
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." canCheckIn />)
+
+    const row = await screen.findByRole('button', { name: /Hofer Silvia/ })
+    expect(row).toHaveTextContent('Klick: erneut einchecken')
+    await userEvent.click(row)
+
+    await waitFor(() => expect(checkInPersonnelForEvent).toHaveBeenCalledWith('Hofer Silvia', 'ev-1'))
+    expect(clearPersonnelAttendance).not.toHaveBeenCalled()
+    const span = `${clockAt(left.checked_in_at!)}–${clockAt(left.checked_out_at!)}`
+    await waitFor(() => expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(span))
+    expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(`seit ${clockAt(arrival)}`)
+    // Several returns clip the line on a desk row: the hover reads every one.
+    expect(screen.getByTitle(span)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Hofer Silvia/ })).not.toHaveTextContent(clockAt('2026-08-10T19:00:00Z'))
+  })
+
+  it('the bin takes the latest stint: back to «gegangen» at the stint before', async () => {
+    const earlier = { checked_in_at: '2026-08-10T15:00:00Z', checked_out_at: '2026-08-10T16:10:00Z' }
+    getEventCheckInList.mockResolvedValue({
+      personnel: [{ ...left, earlier_stints: [earlier] }],
+      event_id: 'ev-1',
+      event_name: 'Unwetter 08.08.',
+    })
+    clearPersonnelAttendance.mockResolvedValueOnce({ ...left, ...earlier, earlier_stints: [] })
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." canCheckIn />)
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: `Eintrag ${clockAt(left.checked_in_at!)} – ${clockAt(left.checked_out_at!)} löschen`,
+      }),
+    )
+
+    expect(clearPersonnelAttendance).toHaveBeenCalledWith('Hofer Silvia', 'ev-1', left.checked_out_at)
+    expect(checkInPersonnelForEvent).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Hofer Silvia/ })).toHaveTextContent(`gegangen ${clockAt(earlier.checked_out_at)}`),
+    )
+    expect(screen.getByRole('button', { name: /Hofer Silvia/ })).not.toHaveTextContent(clockAt(left.checked_out_at!))
+  })
+
+  it('the bin of the only stint leaves the person «nicht anwesend»; a viewer gets no bin', async () => {
+    getEventCheckInList.mockResolvedValue({ personnel: [left], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    clearPersonnelAttendance.mockResolvedValueOnce({ ...left, checked_in_at: null, checked_out_at: null })
+    const { unmount } = renderWithIntl(
+      <AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." canCheckIn />,
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Eintrag .* löschen$/ }))
+
+    await waitFor(() => expect(screen.getByText('0 anwesend · 0 gegangen · 1 Personal')).toBeInTheDocument())
+    unmount()
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
+    await screen.findByRole('button', { name: /Hofer Silvia/ })
+    expect(screen.queryByRole('button', { name: /^Eintrag .* löschen$/ })).toBeNull()
   })
 
   it('searches like every person picker: tags and where the person is now', async () => {

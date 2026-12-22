@@ -16,7 +16,7 @@ interface LinkSlip {
 /**
  * Queues the thermal QR slip for one of the board's links. Every «QR drucken» goes through
  * here (the setup checklist and the «Links & QR» sheet), so the Feld slip always carries the
- * Feld-Code and the expiry: the scanned page asks for the four digits next, and the code
+ * Feld-Code and the expiry: the scanned page asks for the code next, and the code
  * screen deliberately gives no hint where they live – the answer is «on this slip». The code
  * is read fresh at print time, so a slip printed after a rotation shows the current one; if
  * it cannot be read, nothing is printed rather than a slip that strands whoever scans it.

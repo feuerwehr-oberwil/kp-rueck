@@ -1764,7 +1764,7 @@ async def muster_warning(test_engine) -> AsyncGenerator[MusterWarning]:
 
 
 class TestFatigueNotificationConcurrency:
-    """Every board evaluates on its own poll; two at once must still leave ONE row."""
+    """Two evaluations at once must still leave ONE row."""
 
     @pytest.mark.asyncio
     async def test_concurrent_evaluations_insert_one_row(self, test_engine):

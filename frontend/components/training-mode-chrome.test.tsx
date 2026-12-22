@@ -6,7 +6,7 @@ import { TrainingBadge, TrainingBand } from '@/components/training-mode-chrome'
 /**
  * The Übungs-Band is rendered by four surfaces (board, wall display, Karte,
  * Übungs-Steuerung), each with different siblings. In flow it pushed some of
- * them down and not others — with the Benachrichtigungen sidebar open,
+ * them down and not others — with the bell's «Meldungen» rail open,
  * the board header and the sidebar header no longer lined up, because that panel
  * is a flex sibling of <main> and never saw the strip.
  *

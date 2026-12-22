@@ -14,10 +14,10 @@ import { cn } from '@/lib/utils'
 
 /** The height and padding every link-page header shares — `FeldIdentityBar` included. */
 export const LINK_PAGE_HEADER_CLASS = 'sticky top-0 z-sticky border-b border-border bg-background'
-export const LINK_PAGE_HEADER_ROW_CLASS = 'mx-auto flex min-h-14 max-w-md items-center gap-2 px-3 py-2'
+export const LINK_PAGE_HEADER_ROW_CLASS = 'mx-auto flex min-h-15 max-w-md items-center gap-2 px-3 py-2'
 /** A block that sticks right under `LinkPageHeader` while the page scrolls under it – the /feld
- *  picker's intro and search (owner, 24.11.2026). The row is 60px (44px controls + `py-2`; the
- *  `min-h-14` never binds) plus the 1px border; keep this offset in step with the row class. */
+ *  picker's intro and search (owner, 24.11.2026). The row is 60px (44px controls + `py-2`;
+ *  `min-h-15` holds it before one of them is there) plus the 1px border; keep this offset in step with the row class. */
 export const BELOW_LINK_PAGE_HEADER_CLASS = 'sticky top-[calc(3.75rem+1px)] z-sticky bg-background'
 
 export function LinkPageHeader({
@@ -28,7 +28,8 @@ export function LinkPageHeader({
   className,
 }: {
   title: ReactNode
-  /** The context line: the Ereignis, «Übung», who is filing. */
+  /** The context line: the Ereignis, «Übung», who is filing. Still on its way: pass a
+   *  non-breaking space, so the title already stands where it will. */
   subtitle?: ReactNode
   /** A back button — give it `min-h-11`. */
   leading?: ReactNode

@@ -26,10 +26,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FormMessage, formMessageId, fieldMessageProps, focusFirstBlockingField } from "@/components/ui/form-message"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { LocationInput } from "@/components/location/location-input"
+import { LocationInput } from "@/components/lazy-surfaces"
 import { ShellLoader } from "@/components/ui/shell-loader"
 import { UnsavedChangesDialog } from "@/components/ui/unsaved-changes-dialog"
 import { useUnsavedChangesWarning } from "@/lib/hooks/use-unsaved-changes-warning"
+import { prefetchOn } from "@/lib/lazy-surface"
 import { cn } from "@/lib/utils"
 
 /** Per device: an admin who knows and wants the room back. */
@@ -112,7 +113,7 @@ export function StationSetupStrip({ className }: { className?: string }) {
       <ul className="mt-1.5 divide-y divide-border/60 border-t border-border/60">
         {!state.locationSet && (
           <Open label={t("location")} hint={t("locationHint")}>
-            <Button size="sm" variant="outline" onClick={() => setLocationOpen(true)}>
+            <Button size="sm" variant="outline" {...prefetchOn(LocationInput.prefetch)} onClick={() => setLocationOpen(true)}>
               {t("locationAction")}
             </Button>
           </Open>
@@ -228,6 +229,7 @@ function StationLocationDialog({
           <div className="space-y-4 py-2">
             <div>
               <LocationInput
+                forStation
                 label={t("addressLabel")}
                 address={address}
                 latitude={coords?.lat ?? null}

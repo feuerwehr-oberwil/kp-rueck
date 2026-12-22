@@ -5,6 +5,7 @@ import os
 from typing import Literal
 from urllib.parse import urlsplit
 
+import httpx
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -212,6 +213,11 @@ class Settings(BaseSettings):
     login_max_failed_attempts: int = 5
     login_failed_lockout_seconds: int = 300  # Lockout duration after the cap
     login_failed_window_seconds: int = 900  # Failures older than this are forgotten
+    # Wrong Feld-Codes against ONE Ereignis from every phone and address together
+    # (crud/feld/access.py). At this many within an hour the door takes no new code unlocks
+    # until that hour is over or the KP makes a new code; bound phones and an editor's session
+    # keep working, and the bell tells the KP. 0 = no Ereignis-wide budget.
+    feld_code_event_failures_per_hour: int = 50
 
     # First-run setup: the Einrichtungscode an UNCLAIMED board asks for (auth/setup_token.py).
     # SETUP_TOKEN = use this value instead of a generated one (never printed to the log).
@@ -261,9 +267,10 @@ class Settings(BaseSettings):
     print_agent_token: str = ""
 
     # Dead-man's switch: if set to a healthchecks.io / cron-monitor ping URL, a 60 s scheduler
-    # job GETs it – the monitor alerts if the pings ever stop (app or event loop silently
-    # dead). Unset → the heartbeat job isn't scheduled. Same name and cadence as kp-front, so
-    # both deployments configure identically. See background/heartbeat.py.
+    # job GETs it while the database answers – the monitor alerts if the pings ever stop (app
+    # or event loop silently dead, Postgres down). Unset → the heartbeat job isn't scheduled.
+    # Same name, cadence and rule as kp-front, so both deployments configure identically. See
+    # background/heartbeat.py.
     healthcheck_ping_url: str = ""
 
     # Weather layer on the map (app/services/weather/): MeteoSwiss precipitation radar every
@@ -344,6 +351,53 @@ class Settings(BaseSettings):
     # through a public edge (Railway); empty = the header is never trusted.
     client_address_secret: str = ""
 
+    # «An KP Front übergeben» (services/kp_front_handoff.py): an Einsatz is POSTed to KP Front's
+    # generic alarm intake. The URL is that endpoint in full (https://<kp-front>/api/alarms), the
+    # secret is KP Front's alarm webhook secret (sent as X-Webhook-Secret). Both empty = the action
+    # does not exist; one without the other stops the boot.
+    kp_front_alarm_url: str = ""
+    kp_front_alarm_secret: str = ""
+
+    @property
+    def kp_front_handoff_configured(self) -> bool:
+        """Both halves of the KP Front hand-over are set (the validator refuses one alone)."""
+        return bool(self.kp_front_alarm_url.strip() and self.kp_front_alarm_secret.strip())
+
+    @model_validator(mode="after")
+    def validate_kp_front_handoff(self) -> "Settings":
+        """Refuse one half of the KP Front pair, or a URL the secret must not travel to.
+
+        https, or plain http to this machine (a test stub). The two stacks share no compose
+        network (docs/RUNNING-BOTH.md), so KP Front is reached at its https address; plain http
+        anywhere else would send the secret and the Einsatz readable across the network. The URL
+        is parsed as the sender will (httpx), so a bad port stops the boot, not the first send.
+        """
+        url = self.kp_front_alarm_url.strip()
+        secret = self.kp_front_alarm_secret.strip()
+        if bool(url) != bool(secret):
+            missing = "KP_FRONT_ALARM_SECRET" if url else "KP_FRONT_ALARM_URL"
+            raise ValueError(
+                f"KP_FRONT_ALARM_URL and KP_FRONT_ALARM_SECRET belong together – {missing} is empty. "
+                "Set both to switch «An KP Front übergeben» on, or clear both to switch it off."
+            )
+        if not url:
+            return self
+        try:
+            parsed = httpx.URL(url)
+        except httpx.InvalidURL as exc:
+            raise ValueError(f"KP_FRONT_ALARM_URL is no valid address ({exc}): {url!r}") from exc
+        if parsed.port is not None and not 0 < parsed.port < 65536:
+            raise ValueError(f"KP_FRONT_ALARM_URL has no valid port ({parsed.port}): {url!r}")
+        if parsed.scheme not in ("http", "https") or not parsed.host:
+            raise ValueError(
+                f"KP_FRONT_ALARM_URL must be an http(s) address, e.g. https://front.example.org/api/alarms (got {url!r})"
+            )
+        if parsed.scheme == "http" and parsed.host not in ("localhost", "127.0.0.1", "::1"):
+            raise ValueError(
+                f"KP_FRONT_ALARM_URL must be https for {parsed.host} – plain http is for this machine only"
+            )
+        return self
+
     # Traccar GPS Integration
     traccar_url: str = ""  # Traccar server URL (e.g., https://gps.example.com)
     traccar_email: str = ""  # Traccar account email for authentication
@@ -406,6 +460,8 @@ class Settings(BaseSettings):
             ("STANDBY_SYNC_TOKEN", self.standby_sync_token),
             ("PRINT_AGENT_TOKEN", self.print_agent_token),
             ("ALARM_WEBHOOK_SECRET", self.alarm_webhook_secret),
+            # KP Front's value, not ours to lengthen – a warning only.
+            ("KP_FRONT_ALARM_SECRET", self.kp_front_alarm_secret),
         ):
             # The value counts as it is stored, like SECRET_KEY. Set it without spaces around it.
             if value and len(value) < 32 and name in REFUSED_WHEN_SHORT and is_production_environment():
@@ -441,7 +497,9 @@ class Settings(BaseSettings):
     divera_access_key: str = ""  # Divera247 API access key (empty = polling disabled)
     divera_api_url: str = "https://app.divera247.com/api/v2"  # Divera API base URL
     divera_poll_interval_seconds: int = 30  # How often to poll when users are connected
-    divera_poll_max_alarms: int = 50  # Maximum number of recent alarms to fetch per poll
+    # Most unknown alarms one poll tries to take in (newest first); known ones don't count.
+    # At least 1: 0 or less would silently stop the intake while the poll reports success.
+    divera_poll_max_alarms: int = Field(default=50, ge=1)
 
     # Station index (optional — docs/ROSTER-SNAPSHOT.md «Station index», app/station_index.py):
     # ONE address for all the station's published data, an index.json listing the files by kind

@@ -8,7 +8,7 @@ import { useAuth } from "./auth-context"
 import { useEvent } from "./event-context"
 import type { RecentRemovals } from "@/lib/recent-removals"
 import { KeyedSerialQueue, UpdateBatcher } from "@/lib/update-batcher"
-import { fieldSaveScope, setFieldSaveScope, unsavedFieldDrafts } from "@/lib/field-save"
+import { fieldSaveScope, fieldTextsAtRiskOnUnload, setFieldSaveScope } from "@/lib/field-save"
 import { OperationsContext, BoardSyncStatusContext } from "./operations/contexts"
 import { useAlertAudio } from "./operations/use-alert-audio"
 import { useBoardSync } from "./operations/use-board-sync"
@@ -52,7 +52,7 @@ export { useIncidents } from "./operations/use-incidents"
 
 export function OperationsProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading: authLoading, user } = useAuth()
-  const { selectedEvent, isEventLoaded } = useEvent()
+  const { selectedEvent, isEventLoaded, rereadSelectedEvent } = useEvent()
 
   // Text drafts belong to one operator in one Ereignis (lib/field-save). A
   // different user — or a signed-out session — drops the previous one's.
@@ -62,11 +62,12 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   }, [authUserId, selectedEvent?.id])
 
   // A text that did not reach the server is only in this window: closing or
-  // reloading it loses the text, so the browser asks first.
+  // reloading it loses the text, so the browser asks first – a failed one, and one
+  // still queued behind a PATCH in flight (`fieldTextsAtRiskOnUnload`).
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (unsavedFieldDrafts().length === 0) return
+      if (!fieldTextsAtRiskOnUnload((incidentId) => patchQueueRef.current.isBusy(incidentId))) return
       event.preventDefault()
       event.returnValue = ''
     }
@@ -79,10 +80,8 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const selectedEventIdRef = useRef(eventId)
   selectedEventIdRef.current = eventId
   const { personnel, setPersonnel, refreshPersonnel } = usePersonnelList(eventId)
-  const { materials, setMaterials, materialGroups, refreshMaterials, setMaterialOutOfService } = useMaterialList(
-    eventId,
-    !authLoading && isAuthenticated,
-  )
+  const { materials, setMaterials, materialGroups, setMaterialGroups, refreshMaterials, loadMaterialGroups, setMaterialOutOfService } =
+    useMaterialList(eventId)
 
   // Operations state (only operations-specific state here)
   const [operations, setOperations] = useState<Operation[]>([])
@@ -119,7 +118,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   // Refs for debouncing and cooldowns. One debounce timer + pending-merge
   // buffer PER incident (a single shared timer made rapid edits to two
   // different incidents silently drop the first one's PATCH).
-  const updateBatcherRef = useRef<UpdateBatcher<Operation>>(new UpdateBatcher())
+  const updateBatcherRef = useRef<UpdateBatcher<Operation, Partial<Operation> | null>>(new UpdateBatcher())
   // …and one PATCH in flight per incident, in order — see KeyedSerialQueue.
   const patchQueueRef = useRef<KeyedSerialQueue>(new KeyedSerialQueue())
   const rekoOrderQueueRef = useRef<KeyedSerialQueue>(new KeyedSerialQueue())
@@ -183,7 +182,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     if (!dragging) replayPendingUpdatesRef.current?.()
   }, [])
 
-  const { alertAudioRef, alertAudioUnlockedRef } = useAlertAudio()
+  const { alertAudioRef, alertAudioPreload, ringAlert } = useAlertAudio()
 
   // Flush debounced board edits when the page is hidden or closed — the
   // debounce window must not silently swallow the last edit (classic case:
@@ -210,38 +209,42 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const {
     homeCity,
     boardNeverLoaded,
+    paintedEventId,
     lastSyncAt,
     loadError,
     liveSince,
-    incidentTotal,
     materialOnSite,
     outOfServiceVehicleIds,
     specialFunctions,
     vehicles,
     settings,
     refreshOperations,
+    refreshOperationsOnOpen,
     reloadWhenSettled,
   } = useBoardSync({
     authLoading,
     isAuthenticated,
     selectedEvent,
     isEventLoaded,
+    rereadSelectedEvent,
     refreshPersonnel,
     refreshMaterials,
+    loadMaterialGroups,
     setPersonnel,
+    setMaterialGroups,
     setMaterials,
     setOperations,
     setGroups,
     setIsLoaded,
     setIsLoading,
     isLoadingRef,
+    operationsRef,
     replayPendingUpdatesRef,
     criticalUpdateInProgress,
     boardDraggingRef,
     assignmentHoldsRef,
     mutationEpochRef,
-    alertAudioRef,
-    alertAudioUnlockedRef,
+    ringAlert,
   })
 
   const cancelResourceConflict = useCallback(() => setResourceConflict(null), [])
@@ -465,9 +468,10 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       isLoading,
       isLoaded,
       boardNeverLoaded,
-      incidentTotal,
+      paintedEventId,
       formatLocation,
       refreshOperations,
+      refreshOperationsOnOpen,
       setBoardDragging,
       vehicleNeedingDriver,
       clearVehicleNeedingDriver,
@@ -501,9 +505,10 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       isLoading,
       isLoaded,
       boardNeverLoaded,
-      incidentTotal,
+      paintedEventId,
       formatLocation,
       refreshOperations,
+      refreshOperationsOnOpen,
       setBoardDragging,
       vehicleNeedingDriver,
       clearVehicleNeedingDriver,
@@ -536,7 +541,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
         {/* Namesakes on the roster show their Kennung (components/person-name.tsx). */}
         <PersonNamingProvider roster={personnel}>{children}</PersonNamingProvider>
       </BoardSyncStatusContext.Provider>
-      <audio ref={alertAudioRef} src="/alerts/mixkit-digital-quick-tone-2866.wav" preload="auto" />
+      <audio ref={alertAudioRef} src="/alerts/mixkit-digital-quick-tone-2866.wav" preload={alertAudioPreload} />
     </OperationsContext.Provider>
   )
 }

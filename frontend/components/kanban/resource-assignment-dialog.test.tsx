@@ -108,8 +108,28 @@ describe("material double-booking guard", () => {
     await user.click(tape)
 
     // Ticked immediately – the confirm never opens.
-    await waitFor(() => expect(screen.getByText("Änderungen")).toBeDefined())
+    expect(await screen.findByRole("button", { name: "1 Änderung übernehmen" })).toBeEnabled()
     expect(screen.queryByText(/ist schon zugewiesen/)).toBeNull()
+  })
+
+  it("says how many changes «übernehmen» commits, and «Schliessen» with none", async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    // The footer's one button («Schliessen»; the ✕ shares the name).
+    const footerClose = () => screen.getAllByRole("button", { name: "Schliessen" }).find((b) => b.textContent === "Schliessen")
+    expect(footerClose()).toBeDefined()
+    expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull()
+    // …and only that one: «Abbrechen» beside it would close just the same.
+    expect(screen.queryByRole("button", { name: "Abbrechen" })).toBeNull()
+
+    const tape = screen.getByRole("button", { name: /Triopan \/ Absperrband/ })
+    await user.click(tape)
+    expect(await screen.findByRole("button", { name: "1 Änderung übernehmen" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Abbrechen" })).toBeEnabled()
+    // Unticked again: nothing waits any more.
+    await user.click(tape)
+    await waitFor(() => expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull())
+    expect(footerClose()).toBeDefined()
   })
 
   it("clears the «just assigned» flash timer when the dialog unmounts", () => {
@@ -170,13 +190,13 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
     return { user, view, onOpenChange }
   }
 
-  it("frees the holder only together with the assign, at «Fertig»", async () => {
+  it("frees the holder only together with the assign, at «1 Änderung übernehmen»", async () => {
     const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
     const { user } = await moveThePump(onAssignMaterial)
     // Staged like the tick: nothing has left Einsatz 11 yet.
     expect(operationsState.removeMaterial).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole("button", { name: "Fertig" }))
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
     expect(operationsState.removeMaterial).toHaveBeenCalledExactlyOnceWith("incident-2", PUMP.id)
     expect(operationsState.removeMaterial.mock.invocationCallOrder[0]).toBeLessThan(onAssignMaterial.mock.invocationCallOrder[0])
@@ -189,16 +209,66 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
     const { user, onOpenChange } = await moveThePump(onAssignMaterial)
     operationsState.removeMaterial.mockResolvedValueOnce(false)
 
-    await user.click(screen.getByRole("button", { name: "Fertig" }))
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(operationsState.removeMaterial).toHaveBeenCalledOnce())
     expect(onAssignMaterial).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalled()
 
-    // The move stays staged: the next «Fertig» (now marking the open change) tries again.
-    await user.click(screen.getByRole("button", { name: /^Fertig/ }))
+    // The move stays staged: the next «übernehmen» tries again.
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
     expect(operationsState.removeMaterial).toHaveBeenCalledTimes(2)
     expect(onOpenChange).toHaveBeenCalledWith(false)
+    operationsState.operations = []
+  })
+
+  /** Another desk assigned the pump to this card: the board now shows it here. */
+  const pumpArrivesHere = (view: ReturnType<typeof renderWithIntl>, onAssignMaterial: Mock<(materialId: string, operationId: string) => void>, onOpenChange: Mock) =>
+    view.rerender(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={onOpenChange}
+        resourceType="materials"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[]}
+        materials={[PUMP]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[PUMP.id]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={vi.fn()}
+        onAssignMaterial={onAssignMaterial}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+      />,
+    )
+
+  // Sol review M5 r1: another desk put the pump here after «Jetzt verschieben». The ticks now
+  // match the board, but the move still has to free Einsatz 11 – one change, not «Schliessen».
+  it("still frees the holder when a live update already brought the staged resource here", async () => {
+    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
+    const { user, view, onOpenChange } = await moveThePump(onAssignMaterial)
+    pumpArrivesHere(view, onAssignMaterial, onOpenChange)
+
+    await user.click(await screen.findByRole("button", { name: "1 Änderung übernehmen" }))
+    await waitFor(() => expect(operationsState.removeMaterial).toHaveBeenCalledExactlyOnceWith("incident-2", PUMP.id))
+    expect(onAssignMaterial).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    operationsState.operations = []
+  })
+
+  // Sol review #498 r2: another desk did the whole move – the pump left Einsatz 11 and is here.
+  // Nothing waits any more: «Schliessen», not «1 Änderung übernehmen».
+  it("counts no change once another desk completed the staged move", async () => {
+    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
+    const { view, onOpenChange } = await moveThePump(onAssignMaterial)
+    operationsState.operations = [{ ...holder, materials: [], materialAssignments: new Map() }]
+    pumpArrivesHere(view, onAssignMaterial, onOpenChange)
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull())
+    expect(screen.getAllByRole("button", { name: "Schliessen" }).some((b) => b.textContent === "Schliessen")).toBe(true)
     operationsState.operations = []
   })
 
@@ -209,37 +279,85 @@ describe("«Jetzt verschieben» from the assignment dialog", () => {
       operationsState.operations = [{ ...holder, materials: [], materialAssignments: new Map() }]
     })
 
-    await user.click(screen.getByRole("button", { name: /^Fertig/ }))
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
     await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
     expect(operationsState.removeMaterial).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenCalledWith(false)
     operationsState.operations = []
   })
 
-  // Sol review E round 3, S3: while «Fertig» waits for the release the picker is frozen – no
+  // Astra review (#487 round 3): a confirmed «Jetzt verschieben» is the operator's decision –
+  // not an undo of their own earlier untick, whatever the other desk does meanwhile.
+  it("keeps a confirmed move when the other desk moves the pump back and releases it", async () => {
+    operationsState.operations = []
+    operationsState.requestResourceConflict.mockClear()
+    const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
+    const user = userEvent.setup()
+    const dialog = (assigned: string[]) => (
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="materials"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[]}
+        materials={[PUMP]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={assigned}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={vi.fn()}
+        onAssignMaterial={onAssignMaterial}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+      />
+    )
+    const { rerender } = renderWithIntl(dialog([PUMP.id]))
+    const pump = () => screen.getByRole("button", { name: /Tauchpumpe Gr\./ })
+    await user.click(pump()) // untick
+    // The other desk moves the pump to Einsatz 11; ticking it again asks «Jetzt verschieben».
+    operationsState.operations = [holder]
+    rerender(dialog([]))
+    await user.click(pump())
+    const [[conflict]] = operationsState.requestResourceConflict.mock.calls
+    // Before the confirm, the other desk moves it back here …
+    operationsState.operations = []
+    rerender(dialog([PUMP.id]))
+    await conflict.customResolve("move")
+    // … and after it releases it again.
+    rerender(dialog([]))
+
+    expect(pump()).toHaveAttribute("aria-pressed", "true")
+    await user.click(screen.getByRole("button", { name: /Änderung(en)? übernehmen/ }))
+    await waitFor(() => expect(onAssignMaterial).toHaveBeenCalledWith(PUMP.id, "incident-1"))
+  })
+
+  // Sol review E round 3, S3: while «übernehmen» waits for the release the picker is frozen – no
   // tick, no close – and the save closes it once done.
-  it("takes no edit and no close while «Fertig» waits for the release", async () => {
+  it("takes no edit and no close while «übernehmen» waits for the release", async () => {
     const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
     const { user, onOpenChange } = await moveThePump(onAssignMaterial)
     let release!: (freed: boolean) => void
     operationsState.removeMaterial.mockReturnValueOnce(new Promise<boolean>((resolve) => { release = resolve }))
 
-    await user.click(screen.getByRole("button", { name: /^Fertig/ }))
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Fertig/ })).toBeDisabled())
+    await user.click(await screen.findByRole("button", { name: /Änderung(en)? übernehmen/ }))
+    await waitFor(() => expect(screen.getByRole("button", { name: /Änderung(en)? übernehmen/ })).toBeDisabled())
     expect(screen.getByRole("button", { name: "Abbrechen" })).toBeDisabled()
     fireEvent.click(screen.getByRole("button", { name: /Tauchpumpe Gr\./ }))
     await user.keyboard("{Escape}")
-    expect(screen.getByText("Änderungen")).toBeDefined()
+    // Frozen: the click on the pump did not untick it – still one change.
+    expect(screen.getByRole("button", { name: "1 Änderung übernehmen" })).toBeDefined()
     expect(onOpenChange).not.toHaveBeenCalled()
 
     release(true)
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(onAssignMaterial).toHaveBeenCalledExactlyOnceWith(PUMP.id, "incident-1")
-    expect(screen.getByRole("button", { name: /^Fertig/ })).toBeEnabled()
+    expect(screen.getByRole("button", { name: /Änderung(en)? übernehmen/ })).toBeEnabled()
     operationsState.operations = []
   })
 
-  it("changes neither side when the picker closes without «Fertig»", async () => {
+  it("changes neither side when the picker closes without «übernehmen»", async () => {
     const onAssignMaterial = vi.fn<(materialId: string, operationId: string) => void>()
     const { view } = await moveThePump(onAssignMaterial)
     view.unmount()
@@ -275,6 +393,39 @@ describe("special functions in the crew list", () => {
       />,
     )
   }
+
+  // Sol review #498 r3: ticked, then checked out on another desk – the tile goes, and the commit
+  // would skip the person, so the footer does not count them.
+  it("does not count a ticked person who left the roster", async () => {
+    const user = userEvent.setup()
+    const anna = person({ name: "Frei Anna" })
+    const view = renderCrew([anna, person({ name: "Kunz Martina" })])
+    await user.click(screen.getByRole("button", { name: /Frei Anna/ }))
+    expect(await screen.findByRole("button", { name: "1 Änderung übernehmen" })).toBeEnabled()
+
+    view.rerender(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="crew"
+        operationId="incident-1"
+        personnel={[person({ name: "Kunz Martina" })]}
+        vehicles={[]}
+        materials={[]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={vi.fn()}
+        onAssignMaterial={vi.fn()}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+      />,
+    )
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /übernehmen/ })).toBeNull())
+  })
 
   it("shows the function, never a generic «Im Einsatz», for a special-function person", () => {
     // The context marks special-function people `status: "assigned"` although
@@ -440,7 +591,8 @@ describe("special functions in the crew list", () => {
     // Swap them: untick the one on this incident, tick the namesake.
     await user.click(screen.getByRole("button", { name: /Meier Alex\s*Sdt/ }))
     await user.click(screen.getByRole("button", { name: /Meier Alex\s*Kpl/ }))
-    await user.click(screen.getByRole("button", { name: /Fertig/ }))
+    // One taken off, one added: two changes.
+    await user.click(await screen.findByRole("button", { name: "2 Änderungen übernehmen" }))
 
     expect(onAssignPerson).toHaveBeenCalledExactlyOnceWith("p-2", "Meier Alex", "incident-1")
     expect(onRemovePerson).toHaveBeenCalledExactlyOnceWith("incident-1", "p-1")
@@ -564,5 +716,194 @@ describe("vor Ort / zurück in the vehicle assignment", () => {
   it("stays out of the way when the target cannot carry the flag (an Auftrag)", () => {
     renderVehicles(undefined)
     expect(screen.queryByRole("button", { name: /zurück|bleibt/ })).toBeNull()
+  })
+
+  // Astra kp-rueck-18: a vehicle tap is the assignment, unlike the staged crew and material
+  // ticks – the dialog says so instead of offering a button that commits nothing.
+  it("says a tap applies at once and closes with «Schliessen», not «übernehmen»", () => {
+    renderVehicles(undefined)
+    expect(screen.getByText(/1 Fahrzeug zugewiesen · Antippen gilt sofort/)).toBeInTheDocument()
+    // The footer button, beside the ✕ that is called «Schliessen» too.
+    expect(screen.getAllByRole("button", { name: "Schliessen" }).some((b) => b.textContent === "Schliessen")).toBe(true)
+    expect(screen.queryByRole("button", { name: /übernehmen|Abbrechen/ })).toBeNull()
+  })
+})
+
+describe("1–9 press the Nth tile of the list", () => {
+  it("counts «Zu Fuss» as the first tile, so «2» is the first vehicle drawn", async () => {
+    const user = userEvent.setup()
+    const onToggleZuFuss = vi.fn()
+    const onAssignVehicle = vi.fn()
+    renderWithIntl(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="vehicles"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[{ id: "v1", name: "TLF", type: "Tanklöschfahrzeug" }]}
+        materials={[]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={onAssignVehicle}
+        onAssignMaterial={vi.fn()}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+        onToggleZuFuss={onToggleZuFuss}
+      />,
+    )
+
+    // Number keys are not taken from the search field, where the dialog puts the focus.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await user.keyboard("2")
+    expect(onAssignVehicle).toHaveBeenCalledWith("v1", "TLF", "incident-1")
+    expect(onToggleZuFuss).not.toHaveBeenCalled()
+    await user.keyboard("1")
+    expect(onToggleZuFuss).toHaveBeenCalledTimes(1)
+
+    // A question over the picker (the driver prompt) owns its keys: «1» there changes nothing.
+    const question = document.createElement("div")
+    question.setAttribute("role", "alertdialog")
+    const answer = document.createElement("button")
+    question.append(answer)
+    document.body.append(question)
+    fireEvent.keyDown(answer, { key: "1" })
+    // Sol review r3: its focused button went disabled while it works, and the key lands on the
+    // page body – the question still owns it.
+    fireEvent.keyDown(document.body, { key: "1" })
+    question.remove()
+    expect(onToggleZuFuss).toHaveBeenCalledTimes(1)
+  })
+
+  // Sol review r3: the help counts every tile on screen. Skipping a disabled one shifted the
+  // number of each tile after it.
+  it("counts a disabled tile, and its key does nothing", async () => {
+    const user = userEvent.setup()
+    const onAssignVehicle = vi.fn()
+    renderWithIntl(
+      <ResourceAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        resourceType="vehicles"
+        operationId="incident-1"
+        personnel={[]}
+        vehicles={[
+          { id: "v1", name: "TLF", type: "Tanklöschfahrzeug" },
+          { id: "v2", name: "MTW", type: "Mannschaftstransporter" },
+        ]}
+        materials={[]}
+        assignedPersonnelIds={[]}
+        assignedVehicleIds={[]}
+        assignedMaterials={[]}
+        onAssignPerson={vi.fn()}
+        onAssignVehicle={onAssignVehicle}
+        onAssignMaterial={vi.fn()}
+        onRemovePerson={vi.fn()}
+        onRemoveVehicle={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+        onToggleZuFuss={vi.fn()}
+      />,
+    )
+    const drawn = [...document.querySelectorAll<HTMLButtonElement>("[data-pick-tile]")]
+    const keyOf = (tile: HTMLButtonElement) => String(drawn.indexOf(tile) + 1)
+    // The first vehicle drawn cannot be pressed (like a defective item in a module).
+    const [blocked, free] = drawn.filter((tile) => /TLF|MTW/.test(tile.textContent ?? ""))
+    blocked.disabled = true
+    ;(document.activeElement as HTMLElement | null)?.blur()
+
+    await user.keyboard(keyOf(blocked))
+    expect(onAssignVehicle).not.toHaveBeenCalled()
+    await user.keyboard(keyOf(free))
+    expect(onAssignVehicle).toHaveBeenCalledTimes(1)
+    expect(free.textContent).toContain(onAssignVehicle.mock.calls[0][1])
+  })
+})
+
+// Two desks on one Einsatz: what the other desk does while this picker is open stays, and
+// «übernehmen» commits only this desk's own ticks (Astra hunt 2026-12-12, kp-rueck-2).
+describe("another desk while the picker is open", () => {
+  const person = (id: string, name: string, assigned: boolean): Person => ({
+    id, name, role: "Soldat", roleSortOrder: 1, status: assigned ? "assigned" : "available",
+  })
+  // The footer's one button: «N Änderung(en) übernehmen» with a change, else «Schliessen» (the ✕
+  // shares that name).
+  const footer = () =>
+    screen.getAllByRole("button", { name: /Änderung(en)? übernehmen|^Schliessen$/ }).find((b) => b.textContent !== "")!
+  const handlers = () => ({ add: vi.fn(), remove: vi.fn(), addMaterial: vi.fn(), removeMaterial: vi.fn() })
+  const picker = (
+    h: ReturnType<typeof handlers>,
+    { crew = [], materials = [], type = "crew" }: { crew?: string[]; materials?: string[]; type?: "crew" | "materials" } = {},
+  ) => (
+    <ResourceAssignmentDialog
+      open
+      onOpenChange={vi.fn()}
+      resourceType={type}
+      operationId="incident-1"
+      personnel={[person("p1", "Anna Muster", crew.includes("p1")), person("p2", "Beat Beispiel", crew.includes("p2"))]}
+      vehicles={[]}
+      materials={[material({ id: "mat-1", status: materials.includes("mat-1") ? "assigned" : "available" })]}
+      assignedPersonnelIds={crew}
+      assignedVehicleIds={[]}
+      assignedMaterials={materials}
+      onAssignPerson={h.add}
+      onAssignVehicle={vi.fn()}
+      onAssignMaterial={h.addMaterial}
+      onRemovePerson={h.remove}
+      onRemoveVehicle={vi.fn()}
+      onRemoveMaterial={h.removeMaterial}
+    />
+  )
+
+  it.each([true, false])("leaves the other desk's crew edit alone (it adds = %s)", async (adding) => {
+    const user = userEvent.setup()
+    const h = handlers()
+    const { rerender } = renderWithIntl(picker(h, { crew: adding ? [] : ["p1"] }))
+    rerender(picker(h, { crew: adding ? ["p1"] : [] }))
+    // The tiles show the board as it is now, and nothing is pending.
+    expect(screen.getByRole("button", { name: /Anna Muster/ })).toHaveAttribute("aria-pressed", String(adding))
+    expect(screen.getByText(new RegExp(`^${adding ? 1 : 0} ausgewählt`))).toBeDefined()
+    expect(footer()).toHaveTextContent(/^Schliessen$/)
+    await user.click(footer())
+    expect(h.add).not.toHaveBeenCalled()
+    expect(h.remove).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])("leaves the other desk's material edit alone (it adds = %s)", async (adding) => {
+    const user = userEvent.setup()
+    const h = handlers()
+    const { rerender } = renderWithIntl(picker(h, { type: "materials", materials: adding ? [] : ["mat-1"] }))
+    rerender(picker(h, { type: "materials", materials: adding ? ["mat-1"] : [] }))
+    // The tile and the count show the board as it is now, and nothing is pending.
+    expect(screen.getByRole("button", { name: /Tauchpumpe Gr\./ })).toHaveAttribute("aria-pressed", String(adding))
+    expect(screen.getByText(new RegExp(`^${adding ? 1 : 0} ausgewählt`))).toBeDefined()
+    expect(footer()).toHaveTextContent(/^Schliessen$/)
+    await user.click(footer())
+    expect(h.addMaterial).not.toHaveBeenCalled()
+    expect(h.removeMaterial).not.toHaveBeenCalled()
+  })
+
+  it("commits this desk's tick, and nothing of what the other desk did meanwhile", async () => {
+    const user = userEvent.setup()
+    const h = handlers()
+    const { rerender } = renderWithIntl(picker(h, { crew: ["p1"] }))
+    await user.click(screen.getByRole("button", { name: /Beat Beispiel/ }))
+    rerender(picker(h, { crew: [] }))
+    await user.click(footer())
+    expect(h.add).toHaveBeenCalledExactlyOnceWith("p2", "Beat Beispiel", "incident-1")
+    expect(h.remove).not.toHaveBeenCalled()
+  })
+
+  it("skips a tick the other desk already made", async () => {
+    const user = userEvent.setup()
+    const h = handlers()
+    const { rerender } = renderWithIntl(picker(h, { crew: [] }))
+    await user.click(screen.getByRole("button", { name: /Beat Beispiel/ }))
+    rerender(picker(h, { crew: ["p2"] }))
+    expect(footer()).toHaveTextContent(/^Schliessen$/)
+    await user.click(footer())
+    expect(h.add).not.toHaveBeenCalled()
   })
 })

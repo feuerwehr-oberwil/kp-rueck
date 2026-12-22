@@ -31,7 +31,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Request
 from sqlalchemy import func, select, update
@@ -41,9 +40,11 @@ from .. import models
 from ..crud import events as events_crud
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from .audit import log_action
+from .kp_front_handoff import carry_mark, mark_from_merged
 from .merge_requests import move_requests_back, move_requests_in
 from .merge_work import MergeWorkError, move_work_back, move_work_in
 from .notification_service import _haversine_distance_meters
+from .rapport_rows import LOCAL_TZ
 
 #: Two reports this close are one Schadenplatz until a human says otherwise. A
 #: geocoded street address lands on the building; 50 m covers a pin dropped on
@@ -53,8 +54,6 @@ DUPLICATE_RADIUS_M = 50
 #: At most this many candidates are offered. More than three "maybe the same"
 #: is a street full of incidents, and the operator decides faster on the nearest.
 MAX_CANDIDATES = 3
-
-LOCAL_TZ = ZoneInfo("Europe/Zurich")
 
 #: Audit action types. `merge` sits on the TARGET (it is the target's history);
 #: `merged_into` on the report row; `unmerge` on both.
@@ -385,8 +384,8 @@ async def merge_report(
 
     Any OPEN card can be merged (owner decision 10.10.2026): its crew, vehicles,
     material, Reko reports, Rapport, messages, requests and flags move to the
-    surviving card (``merge_requests``, ``merge_work``), and «Trennen» moves them
-    back. Refused (MergeRefusedError): another Ereignis, the card itself, a
+    surviving card (``merge_requests``, ``merge_work``), and so does a KP Front
+    hand-over mark; «Trennen» moves them back. Refused (MergeRefusedError): another Ereignis, the card itself, a
     deleted/merged target, and a CLOSED card on either side.
     """
     if report.id == target.id:
@@ -429,6 +428,12 @@ async def merge_report(
     if _PRIORITY_RANK.get(report.priority, 0) > _PRIORITY_RANK.get(target.priority, 0):
         priority_from = target.priority
         target.priority = report.priority
+
+    # KP Front already holds this Schadenplatz when the report was handed over: the surviving
+    # card keeps that mark, so its hand-over sends nothing a second time
+    # (services/kp_front_handoff.py). A mark it has already stays. «Trennen»: `mark_from_merged`.
+    if report.kp_front_handoff_at is not None and target.kp_front_handoff_at is None:
+        carry_mark(report, target)
 
     # Same `now` for both, the way delete_incident stamps them — that is what
     # lets the restore tell a side-effect completion from a real one.
@@ -556,6 +561,11 @@ async def unmerge_report(
             "Der Einsatz, in den diese Meldung zusammengeführt wurde, ist abgeschlossen und wird nicht getrennt."
         )
 
+    # The report is a card on the board again – not on an archived Ereignis
+    # (``events.ensure_event_open``). After the two cards' locks, before anything goes back
+    # (photo copies are files a rollback does not undo) and before the Ereignis row is stamped.
+    await events_crud.ensure_event_open(db, report.event_id)
+
     note_removed = False
     if target is not None:
         entry = await _last_merge_entry(db, target.id, report.id)
@@ -573,6 +583,8 @@ async def unmerge_report(
         # The priority the merge raised goes back — unless somebody set it since.
         if changes.get("priority_from") and target.priority == changes.get("priority_to"):
             target.priority = changes["priority_from"]
+        # A KP Front mark the merge carried over goes with the report.
+        await mark_from_merged(db, target, leaving_id=report.id)
         # …and the field's requests go back to the card they were asked on.
         await move_requests_back(db, report=report, target=target, merge_changes=changes, user=user, request=request)
         try:

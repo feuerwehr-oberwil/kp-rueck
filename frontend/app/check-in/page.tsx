@@ -140,7 +140,7 @@ function CheckInKiosk({ token }: { token: string | null }) {
     } catch (error) {
       console.error('Check-in toggle failed:', error)
       toast.error(t('statusError'), {
-        description: t('statusErrorDescription')
+        description: ApiError.archivedReason(error) ?? t('statusErrorDescription')
       })
       // Reload to get correct state (background refresh)
       void loadPersonnel()
@@ -201,6 +201,9 @@ function CheckInKiosk({ token }: { token: string | null }) {
     checkedIn: personnel.filter(p => p.checked_in).length,
   }
 
+  /** A count with the digits of the total: figure spaces behind it, as wide as a digit. */
+  const padded = (count: number) => String(count).padEnd(String(stats.total).length, '\u2007')
+
   if (!token || invalid || (retrying && loading)) {
     return (
       <div className="min-h-dvh bg-background flex items-center justify-center p-4">
@@ -218,16 +221,18 @@ function CheckInKiosk({ token }: { token: string | null }) {
     <div className="min-h-dvh bg-background pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
       {/* The shared link-page header (the same bar as /feld and /reko), the Ereignis as its
           context line; the counts stay with the list they count. */}
-      <LinkPageHeader title={t('title')} subtitle={eventName || undefined} />
+      <LinkPageHeader title={t('title')} subtitle={eventName || '\u00a0'} />
       {retrying && <p role="status" className="bg-warning/15 px-4 py-2 text-center text-warning-foreground">{t('lastKnown')}</p>}
       <div className="max-w-md mx-auto px-4 pt-4 mb-4">
         {/* Each count stays on its line: «Gesamt: / 69» broke apart at 375px. */}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 whitespace-nowrap text-sm text-muted-foreground">
+        {/* No «0» before the roster is in; and every count has the width of the largest, so a
+            check-in does not move the ones beside it. */}
+        <div className={cn("flex flex-wrap gap-x-4 gap-y-1 whitespace-nowrap text-sm tabular-nums text-muted-foreground", loading && "invisible")}>
           <span>{t('statsTotal', { count: stats.total })}</span>
           <span className="text-sel-foreground font-semibold">
-            {t('statsPresent', { count: stats.checkedIn })}
+            {t('statsPresent', { count: padded(stats.checkedIn) })}
           </span>
-          <span>{t('statsAbsent', { count: stats.total - stats.checkedIn })}</span>
+          <span>{t('statsAbsent', { count: padded(stats.total - stats.checkedIn) })}</span>
         </div>
       </div>
 
@@ -267,6 +272,7 @@ function CheckInKiosk({ token }: { token: string | null }) {
                 checked_out_at: null,
                 planned_from: null,
                 planned_until: null,
+                earlier_stints: [],
               }])
             }
             // Clear the search so the freshly added person is visible in the

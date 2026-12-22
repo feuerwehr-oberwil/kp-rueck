@@ -25,6 +25,9 @@ const ws = vi.hoisted(() => {
   }
 })
 vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
+// A demo tab that was hidden for ten minutes lets go of the server (lib/tab-release.ts).
+const tab = vi.hoisted(() => ({ released: false }))
+vi.mock("@/lib/tab-release", () => ({ isTabReleased: () => tab.released }))
 
 import { usePolling } from "./use-polling"
 
@@ -37,6 +40,7 @@ function setVisibility(next: DocumentVisibilityState) {
 beforeEach(() => {
   vi.useFakeTimers()
   ws.reset()
+  tab.released = false
   visibility = "visible"
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
 })
@@ -106,6 +110,19 @@ describe("usePolling", () => {
     await flush()
     await act(() => vi.advanceTimersByTimeAsync(15_000))
     expect(cb).toHaveBeenCalledTimes(4)
+  })
+
+  it("asks nothing more in a released tab – also a wall's poll, which never pauses", async () => {
+    visibility = "hidden"
+    const cb = vi.fn().mockResolvedValue(undefined)
+    renderHook(() => usePolling(cb, { intervalMs: 5000, pauseWhenHidden: false }))
+    await flush()
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(cb).toHaveBeenCalledTimes(2)
+
+    tab.released = true // with the next tick already armed
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(cb).toHaveBeenCalledTimes(2)
   })
 
   it("stays quiet while the socket carries the data, catches up on reconnect, resumes when it drops", async () => {

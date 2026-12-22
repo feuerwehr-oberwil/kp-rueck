@@ -25,9 +25,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { reverseGeocode } from "@/lib/geocoding"
 import { apiClient, type ApiVehiclePosition } from "@/lib/api-client"
 import { useGroups } from "@/lib/contexts/groups-context"
+import { useAfterFirstScreen } from "@/lib/first-screen"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { haversineKm, isLocated, type LocatedOperation } from "@/lib/utils/route-geo"
 import { findVehiclePosition } from "@/lib/vehicle-positions"
@@ -51,6 +51,9 @@ export type { RouteStartMode } from "@/lib/route-start"
 // (`MagazinSource` "unset" / "failed") wherever it shows, never passed off as
 // the real Magazin.
 const DEFAULT_STATION: [number, number] = [...DEFAULT_CENTER_LATLNG]
+
+/** The address lookup brings zod: a chunk of its own, not in front of the Lagekarte's first paint. */
+const loadGeocoding = () => import("@/lib/geocoding")
 
 export interface OrderedStop {
   id: string
@@ -125,13 +128,19 @@ export function useRoutePlanning(groupId: string | null | undefined) {
     return null
   }, [group, getGroupResources, vehiclePositions])
 
+  // Here before the first tap on the map, and still there after a deploy replaced the chunk.
+  useAfterFirstScreen(() => {
+    loadGeocoding().catch(() => { /* the tap asks again, and falls back to the coordinates */ })
+  })
+
   const addStopAtLatLng = useCallback(
     async (lat: number, lng: number): Promise<void> => {
       if (!group) return
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
       setIsAddingStop(true)
       try {
-        const address = (await reverseGeocode(lat, lng)) ?? `${lat.toFixed(6)}, ${lng.toFixed(6)}`
+        const found = await loadGeocoding().then((m) => m.reverseGeocode(lat, lng), () => null)
+        const address = found ?? `${lat.toFixed(6)}, ${lng.toFixed(6)}`
         // createOperation with a preset groupId attaches the new incident to the
         // Auftrag at creation (backend stamps group_position) — the streamlined
         // "+ Stop" path. Awaited, so the refresh below sees the new stop.
@@ -153,6 +162,7 @@ export function useRoutePlanning(groupId: string | null | undefined) {
           amWarten: false,
           amWartenNote: "",
           zuFuss: false,
+          abschnitt: null,
           groupId: group.id,
           groupPosition: 0,
           statusChangedAt: null,

@@ -20,6 +20,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.config import settings
+from app.crud.feld import access as feld_access
 from app.models import (
     Event,
     EventSpecialFunction,
@@ -28,6 +30,7 @@ from app.models import (
     FeldUnlockClaim,
     Incident,
     IncidentAssignment,
+    Notification,
     Personnel,
     User,
 )
@@ -103,7 +106,7 @@ async def test_security_upgrade_revokes_devices_and_pickers_but_keeps_poster(cli
 
 
 class TestUnlock:
-    """Step 2: the four digits."""
+    """Step 2: the Feld-Code."""
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -131,7 +134,7 @@ class TestUnlock:
     @pytest.mark.asyncio
     @pytest.mark.api
     async def test_the_wrong_code_is_refused(self, client: AsyncClient, test_event: Event):
-        wrong = "0000" if test_event.feld_code != "0000" else "1111"
+        wrong = "000000" if test_event.feld_code != "000000" else "111111"
         response = await client.post(
             f"/api/feld/unlock?token={generate_feld_token(test_event.id)}",
             json={"code": wrong},
@@ -155,6 +158,57 @@ class TestUnlock:
             json={"code": other.feld_code},
         )
         assert response.status_code == 403
+
+
+class TestSixDigits:
+    """A new Feld-Code has six digits; one from before keeps its four until «Neu» (04.12.2026).
+
+    A running Ereignis has its four digits on posters and slips. The door asks for as many
+    digits as the code has, so those stay valid; «Neu» is what moves an Ereignis to six.
+    """
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_new_ereignis_gets_six_digits_and_the_door_asks_for_six(
+        self, client: AsyncClient, test_event: Event
+    ):
+        assert len(test_event.feld_code) == 6 and test_event.feld_code.isdigit()
+        context = await client.get(f"/api/feld/context?token={generate_feld_token(test_event.id)}")
+        assert context.json()["code_length"] == 6
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_four_digit_code_from_before_still_opens_the_door_until_neu(
+        self, client: AsyncClient, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        test_event.feld_code = "0471"
+        await db_session.commit()
+        poster = generate_feld_token(test_event.id)
+
+        assert (await client.get(f"/api/feld/context?token={poster}")).json()["code_length"] == 4
+        assert (await client.post(f"/api/feld/unlock?token={poster}", json={"code": "0471"})).status_code == 200
+
+        regenerated = await editor_client.post(f"/api/feld/access/regenerate?event_id={test_event.id}")
+        assert len(regenerated.json()["code"]) == 6
+        assert (await client.get(f"/api/feld/context?token={poster}")).json()["code_length"] == 6
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_code_of_another_length_says_the_length_and_costs_no_try(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        # A phone still at a four-box door after «Neu» sends the new code's first four digits.
+        poster = generate_feld_token(test_event.id)
+        for _ in range(3):
+            response = await client.post(f"/api/feld/unlock?token={poster}", json={"code": "4829"})
+            assert response.status_code == 409
+            assert response.json()["detail"]["code_length"] == 6
+        assert (await db_session.execute(select(FeldCodeAttempt))).scalars().all() == []
+
+        wrong = "000000" if test_event.feld_code != "000000" else "111111"
+        response = await client.post(f"/api/feld/unlock?token={poster}", json={"code": wrong})
+        assert response.status_code == 403
+        assert response.json()["detail"]["error"] == "wrong_code"
 
 
 class TestClaim:
@@ -478,6 +532,41 @@ class TestOwnAttendance:
         feed = await client.get(f"/api/feld/assignments/{person.id}?token={token}")
         assert feed.json()["checked_in"] is False
 
+        # Back again: the first stint is now an earlier one – the Appell's, not the device's.
+        back = await client.post(f"/api/feld/attendance/{person.id}?token={token}&present=true")
+        assert back.status_code == 200 and back.json()["checked_in"] is True
+        assert "earlier_stints" not in back.json()
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_desk_hears_a_departure_and_a_return(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        """With the socket up the desk does not poll: «Ich rücke ab» and «Ich bin da» must push,
+        so the card's «ausgecheckt · Noch zugewiesen» comes and goes at once (mock pick 15B)."""
+        from app.api import feld
+
+        heard: list[bool] = []
+
+        async def spy(data: dict, action: str) -> None:
+            heard.append(data["checked_in"])
+
+        monkeypatch.setattr(feld, "broadcast_personnel_update", spy)
+        person = await _person_on_an_incident(db_session, test_event, test_user)
+        token = await feld_device_token(db_session, test_event.id, person.id)
+
+        for present in ("true", "false", "true"):
+            assert (
+                await client.post(f"/api/feld/attendance/{person.id}?token={token}&present={present}")
+            ).status_code == 200
+
+        assert heard == [True, False, True]
+
     @pytest.mark.asyncio
     @pytest.mark.api
     async def test_somebody_with_no_assignment_can_still_check_in(
@@ -528,7 +617,7 @@ class TestWrongCodes:
 
     @staticmethod
     def _wrong(event: Event) -> str:
-        return "0000" if event.feld_code != "0000" else "1111"
+        return "000000" if event.feld_code != "000000" else "111111"
 
     @staticmethod
     async def _try(client: AsyncClient, event: Event, code: str, *, ip: str, device: uuid.UUID | None):
@@ -615,6 +704,134 @@ class TestWrongCodes:
 
         answer = await self._try(client, test_event, self._wrong(test_event), ip="203.0.113.1", device=phone)
         assert answer.json()["detail"]["attempts_left"] == 4
+
+
+class TestEreignisCodeBudget:
+    """Wrong Feld-Codes from every phone and address add up per Ereignis.
+
+    Per phone and per address alone, fresh addresses bought fresh tries against four digits.
+    Spent, the budget refuses new code unlocks – even the right code – until its hour is over or
+    the KP makes a new code. Bound phones and an editor's session keep working; the bell tells
+    the KP once.
+    """
+
+    BUDGET = 3
+
+    @pytest.fixture(autouse=True)
+    def _small_budget(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(settings, "feld_code_event_failures_per_hour", self.BUDGET)
+
+    async def _spend(self, client: AsyncClient, event: Event, first_phone: uuid.UUID | None = None) -> None:
+        # A fresh phone on a fresh address each time: no per-phone or per-address wait applies.
+        phones = [first_phone or uuid.uuid4()] + [uuid.uuid4() for _ in range(self.BUDGET - 1)]
+        for i, phone in enumerate(phones):
+            answer = await TestWrongCodes._try(
+                client, event, TestWrongCodes._wrong(event), ip=f"203.0.113.{i}", device=phone
+            )
+        # The failure that spends the budget already says so – not «Falscher Code».
+        assert answer.json()["detail"]["error"] == "event_locked"
+
+    async def _right_code_from_a_new_phone(self, client: AsyncClient, event: Event):
+        return await TestWrongCodes._try(client, event, event.feld_code, ip="192.0.2.77", device=uuid.uuid4())
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_spent_budget_refuses_new_phones_and_tells_the_kp_once(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        await self._spend(client, test_event)
+
+        refused = await self._right_code_from_a_new_phone(client, test_event)
+        assert refused.status_code == 429
+        assert refused.json()["detail"]["error"] == "event_locked"
+        assert 3500 < refused.json()["detail"]["retry_after"] <= 3600
+        assert "bitte beim KP melden" in refused.json()["detail"]["message"]
+        # A refused try is not a guess: it neither counts nor rings the bell again.
+        await self._right_code_from_a_new_phone(client, test_event)
+        notices = (
+            (await db_session.execute(select(Notification).where(Notification.event_id == test_event.id)))
+            .scalars()
+            .all()
+        )
+        assert [(n.type, n.severity) for n in notices] == [("feld_code_budget_spent", "warning")]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_bound_phone_keeps_working_while_the_budget_is_spent(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User
+    ):
+        person = await _person_on_an_incident(db_session, test_event, test_user)
+        token = await feld_device_token(db_session, test_event.id, person.id)
+        await self._spend(client, test_event)
+
+        assert (await self._right_code_from_a_new_phone(client, test_event)).status_code == 429
+        assert (await client.get(f"/api/feld/assignments/{person.id}?token={token}")).status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_ereignis_lock_is_what_a_phone_hears_even_while_it_waits_out_its_own(
+        self, client: AsyncClient, test_event: Event, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setattr(feld_access, "FREE_CODE_TRIES", 1)
+        phone = uuid.uuid4()
+        await self._spend(client, test_event, first_phone=phone)
+
+        answer = await TestWrongCodes._try(client, test_event, test_event.feld_code, ip="203.0.113.0", device=phone)
+        assert answer.json()["detail"]["error"] == "event_locked"
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_an_editor_session_still_opens_the_door_while_the_budget_is_spent(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        await self._spend(client, test_event)
+        await TestSessionInsteadOfCode._login(client, db_session, "editor")
+
+        response = await client.post(f"/api/feld/unlock?token={generate_feld_token(test_event.id)}", json={})
+        assert response.status_code == 200, response.text
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("refill", ["hour_over", "new_code", "code_synced"])
+    async def test_the_budget_refills_after_its_hour_or_with_a_new_code(
+        self,
+        client: AsyncClient,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        refill: str,
+    ):
+        await self._spend(client, test_event)
+        assert (await self._right_code_from_a_new_phone(client, test_event)).status_code == 429
+
+        if refill == "hour_over":
+            await db_session.execute(
+                update(FeldCodeAttempt)
+                .where(FeldCodeAttempt.event_id == test_event.id, FeldCodeAttempt.subject.startswith("event:"))
+                .values(locked_until=datetime.now(UTC) - timedelta(seconds=1))
+            )
+            await db_session.commit()
+        elif refill == "code_synced":
+            # A standby box: the new code arrives by sync, its own feld_code_attempts stay.
+            test_event.feld_code = "111111" if test_event.feld_code != "111111" else "222222"
+            await db_session.commit()
+        else:
+            assert (
+                await editor_client.post(f"/api/feld/access/regenerate?event_id={test_event.id}")
+            ).status_code == 200
+            await db_session.refresh(test_event)
+
+        assert (await self._right_code_from_a_new_phone(client, test_event)).status_code == 200
+        # A fresh hour: the next wrong code is the first of a new budget, not the fourth.
+        await TestWrongCodes._try(
+            client, test_event, TestWrongCodes._wrong(test_event), ip="198.51.100.1", device=uuid.uuid4()
+        )
+        budget = await db_session.scalar(
+            select(FeldCodeAttempt.failures).where(
+                FeldCodeAttempt.event_id == test_event.id, FeldCodeAttempt.subject == f"event:{test_event.feld_code}"
+            )
+        )
+        assert budget == 1
 
 
 @pytest.mark.asyncio
@@ -871,7 +1088,7 @@ class TestSessionInsteadOfCode:
     ):
         # The session replaces a MISSING code; it never turns a wrong one into a right one.
         await self._login(client, db_session, "editor")
-        wrong = "0000" if test_event.feld_code != "0000" else "1111"
+        wrong = "000000" if test_event.feld_code != "000000" else "111111"
         response = await client.post(
             f"/api/feld/unlock?token={generate_feld_token(test_event.id)}", json={"code": wrong}
         )

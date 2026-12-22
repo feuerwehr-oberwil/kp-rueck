@@ -1,5 +1,5 @@
 /**
- * Deployment role, demo mode and the first-run setup.
+ * Deployment role, demo mode, the first-run setup and the telemetry consent.
  *
  * One slice of `apiClient` (`lib/api-client.ts` mixes every resource class into
  * the one client object). Methods go through the shared transport in `../http`.
@@ -14,9 +14,15 @@ import type {
   ApiSetupClaim,
   ApiSetupResult,
   ApiDemoOn,
+  ApiTelemetryConsentUpdate,
+  ApiTelemetryStatus,
   DemoSandbox,
   DemoStatus,
 } from '../types'
+
+/** The consent card's calls (Einstellungen › Fehlerberichte): no toast and no board-wide outage.
+ *  The card says a failure in its own line (`components/settings/telemetry-settings.tsx`). */
+const IN_CARD = { skipToast: true, reportsOutage: false } as const
 
 export class SystemApi {
   /**
@@ -87,6 +93,24 @@ export class SystemApi {
       method: 'POST',
       skipToast: true,
     })
+  }
+
+  // Telemetry consent (admins – Einstellungen › Fehlerberichte): `IN_CARD`.
+
+  /** What this instance sends and whether it may, with the last payloads verbatim. */
+  async getTelemetry(): Promise<ApiTelemetryStatus> {
+    return httpRequest<ApiTelemetryStatus>('/api/diag/telemetry', IN_CARD)
+  }
+
+  /** Answer the consent question, or change the answer. «off» also discards what is still queued. */
+  async setTelemetryConsent(consent: ApiTelemetryConsentUpdate['consent']): Promise<void> {
+    const body: ApiTelemetryConsentUpdate = { consent }
+    await requestVoid('/api/diag/telemetry/consent', { method: 'PUT', body: JSON.stringify(body), ...IN_CARD })
+  }
+
+  /** A fresh install id: cuts the link to everything sent so far. */
+  async resetInstallId(): Promise<void> {
+    await requestVoid('/api/diag/telemetry/install-id', { method: 'POST', ...IN_CARD })
   }
 
   // First-run setup (unauthenticated — the wizard at /setup)

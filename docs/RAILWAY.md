@@ -239,15 +239,20 @@ almost always one of these refusing a weak or missing value, and the message nam
 | `CLIENT_ADDRESS_SECRET` | 32-byte hex | The **same value on the frontend**. Lets the backend tell callers apart: the frontend's `/backend-api` proxy reaches it through the backend's public domain, whose edge rewrites X-Forwarded-For to «frontend, edge node»; with the secret the proxy names the caller from the `X-Real-IP` its own edge set – without this every browser shares one rate-limit, login-throttle and Feld-Code bucket. Check with `GET /backend-api/api/diag/client-address` as admin: `source` `frontend-proxy` and your own address |
 | `STANDBY_SYNC_TOKEN` | 32-byte hex | Only with a standby box ([`STANDBY.md`](STANDBY.md)): its key to `POST /api/standby/sync`, the same value on the box. Unset = the board accepts no standby writes |
 
-Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`. See
-[`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md) and [`PRINT_AGENT.md`](PRINT_AGENT.md).
+Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`,
+`KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (a secret; «An KP Front übergeben», never on
+staging). See [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md), [`PRINT_AGENT.md`](PRINT_AGENT.md)
+and [`DEPLOYMENT.md`](DEPLOYMENT.md#kp-front-hand-over).
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs
 it, so an external monitor (healthchecks.io or any cron monitor) alerts when the pings *stop*.
-That covers the failure an uptime probe of `/health` misses – a container stopped with nothing
-replacing it, or a wedged event loop. Point it at a check with a 1 min period and a few minutes
+A ping means «the board works», not only «the process runs»: before each one the backend asks
+its database the `SELECT 1` of `/health`, with 3 s to answer, and sends nothing when that fails
+(one line in the log, another when the database is back). So the pings stop for a container
+that was stopped with nothing replacing it, for a wedged event loop, and for a backend whose
+Postgres is down or does not answer. Point it at a check with a 1 min period and a few minutes
 of grace. Empty = no job; a failed ping is logged and swallowed, so a monitoring outage can
-never take the board down with it. Same variable and cadence in KP Front.
+never take the board down with it. Same variable, cadence and rule in KP Front.
 
 ### Frontend
 
@@ -256,6 +261,7 @@ never take the board down with it. Same variable and cadence in KP Front.
 | `API_URL` | `https://<backend>` | Read at **runtime** – by the `/backend-api` proxy *and* as the WebSocket origin handed to the browser (§1.1). **Required** |
 | `CLIENT_ADDRESS_SECRET` | 32-byte hex | The same value as on the backend (§5 Backend). The proxy sends the caller's address with it |
 | `CARTO_API_KEY` | CARTO browser API key | Read at **runtime** and added only to CARTO raster tile requests. Required when the station selects Voyager or Dark Matter |
+| `CLIPS_URL` | *(unset)* | Read at **runtime**. The clip site the help and the user menu link to. Unset = `https://lernen.kp-front.ch`, `off` = no clip links |
 | `NEXT_PUBLIC_WS_URL` | `wss://<backend>` | Optional override, needed by almost nobody since `API_URL` supersedes it (§1.2). Inlined at build time – changing it needs a redeploy |
 | `PORT` | `3000` | Railway sets this automatically |
 
@@ -295,10 +301,14 @@ What it changes – and this is the complete list:
 3. **`GET /api/integrations`** reports `deployment.role`, `deployment.blocked_domains` and a
    per-domain `blocked` / `blocked_reason`, so the lock is visible to an API caller too. The
    small public version is `GET /api/deployment`.
+4. **«An KP Front übergeben» is refused** (domain `handoff`): a staging board never opens an
+   Einsatz on a real KP Front. The API answers 403; the confirm shows the send disabled, with
+   «Auf diesem System gesperrt.»
 
 Deliberately **not** blocked, because they are the point of having the instance: printing,
-Traccar/GPS reads, inbound alarms, and everything else. Nothing else in the application behaves
-differently – the whole idea is that the second instance rehearses the real one.
+Traccar/GPS reads, inbound alarms, and everything else. Apart from the four points above, nothing
+in the application behaves differently – the whole idea is that the second instance rehearses
+the real one.
 
 Notes:
 
@@ -477,10 +487,18 @@ version does not have. That includes "just to see if it builds".
   sends nothing while no board is connected: no heartbeat, no Divera or roster polls, no hourly
   sweeps, and the weather, notification, telemetry and demo-position jobs skip their ticks
   (`backend/app/demo_activity.py`, the `demo` column of `backend/app/background/jobs.py`). A
-  hidden demo tab drops its socket after 10 minutes. Every boot resets the demo, so each wake is
-  a fresh demo. Visitors come in through `kp-rueck.ch/demo/`, which polls the frontend's
-  `/ready` and opens `/login` once frontend, backend and database answer. Do not point an
-  uptime monitor or `HEALTHCHECK_PING_URL` at the demo: either keeps it awake around the clock.
+  hidden demo tab lets go of the server after 10 minutes: it drops its socket, asks nothing
+  more, and loads no page when the demo is reset. Every boot resets the demo, so each wake is
+  a fresh demo. That reset is the demo's only seed: in `DEMO_MODE`, `backend/start.sh` runs
+  neither the boot seed nor the account script. A boot whose reset fails or refuses does not
+  start (the backend exits, and `ON_FAILURE` starts it again). A release with a broken seed
+  never passes its healthcheck and does not go live – but each attempt removes the data of the
+  shared database before its seed fails (and leaves a part of the new data at most), so the
+  running demo has no accounts until its next wake or the midnight reset seeds it again.
+  Visitors come in through `kp-rueck.ch/demo/`,
+  which polls the frontend's `/ready` and opens `/login` once frontend, backend and database
+  answer. Do not point an uptime monitor or `HEALTHCHECK_PING_URL` at the demo: either keeps it
+  awake around the clock.
 
 - **The deploy branch is per environment – but only the dashboard can set it.** Two
   environments of the same project can genuinely watch different branches (verified: staging on

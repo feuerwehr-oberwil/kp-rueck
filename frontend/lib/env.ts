@@ -67,6 +67,20 @@ function asWebsocketOrigin(origin: string): string {
   return origin.replace(/^http/, 'ws')
 }
 
+const RAILWAY_HOST = /^([a-z0-9-]+)\.up\.railway\.app$/
+
+/**
+ * The backend host a Railway frontend guesses from its own: `X.up.railway.app` →
+ * `X-api.up.railway.app` (docs/RAILWAY.md §1.2). Null for every other host.
+ *
+ * `getWsUrl()` dials it when the deployment names no backend, and the CSP allows it in the
+ * same case. Both read this one rule, so the socket's guess and the policy cannot drift apart.
+ */
+function railwaySiblingHost(hostname: string): string | null {
+  const service = RAILWAY_HOST.exec(hostname)?.[1]
+  return service ? `${service}-api.up.railway.app` : null
+}
+
 /** What the CSP builder needs to know about the environment it is running in. */
 export interface CspEnvironment {
   /** Runtime `API_URL`. The only source that knows where THIS deployment's backend is. */
@@ -75,7 +89,10 @@ export interface CspEnvironment {
   publicApiUrl?: string | null
   /** Build-time `NEXT_PUBLIC_WS_URL` – same, for a socket endpoint elsewhere. */
   publicWsUrl?: string | null
-  /** `NODE_ENV === 'production'`; dev hot reload needs `'unsafe-eval'`. */
+  /** The host the page was asked for. Only a deployment that names no backend needs it: the
+   *  browser then guesses the socket host from this one (`railwaySiblingHost`). */
+  pageHost?: string | null
+  /** `NODE_ENV === 'production'`: no `'unsafe-eval'` (dev hot reload) and no `localhost`. */
   isProduction?: boolean
 }
 
@@ -99,6 +116,10 @@ export interface CspEnvironment {
  * `connect-src` would put a hostname in the policy that no browser can resolve. Compose is
  * served from one origin anyway, where `'self'` already covers the API, the tiles and (per
  * CSP3) the same-origin WebSocket.
+ *
+ * The policy names what this deployment talks to and nothing wider. With `'unsafe-inline'`
+ * scripts it is the last line after an XSS, so there is no wildcard for a hosting platform
+ * (any app on it could receive board data), and `localhost` is for development only.
  */
 export function buildContentSecurityPolicy(env: CspEnvironment = {}): string {
   // Runtime first, then the build-time overrides. Each contributes both its https origin (the
@@ -116,23 +137,37 @@ export function buildContentSecurityPolicy(env: CspEnvironment = {}): string {
     backendOrigins.push(origin, asWebsocketOrigin(origin))
     backendImageOrigins.push(origin)
   }
+  // The socket override gets its http half too: Socket.IO falls back to long-polling there.
   const wsOverride = publicWebsocketOrigin(env.publicWsUrl)
-  if (wsOverride) backendOrigins.push(wsOverride)
+  if (wsOverride) backendOrigins.push(wsOverride.replace(/^ws/, 'http'), wsOverride)
+
+  // Told no backend, the browser guesses the socket host on Railway (`getWsUrl()`): allow that
+  // one host – wss for the socket, https for Socket.IO's long-polling fallback. Every other
+  // host is served from one origin, which `'self'` covers.
+  if (backendOrigins.length === 0) {
+    const sibling = railwaySiblingHost(env.pageHost ?? '')
+    if (sibling) backendOrigins.push(`https://${sibling}`, `wss://${sibling}`)
+  }
+
+  // The local development stack: the backend on :8000, the tile server on :8080, a socket on
+  // any local port. A production build reaches a local backend only when it is configured
+  // (CI's bundle sets NEXT_PUBLIC_API_URL), and then it is named above like any other.
+  const devBackend = env.isProduction ? [] : ['http://localhost:8000']
+  const devTiles = env.isProduction ? [] : ['http://localhost:8080']
+  const devSockets = env.isProduction ? [] : ['ws://localhost:*']
 
   // A Set keeps insertion order and stops a station that sets NEXT_PUBLIC_API_URL to the same
   // value as API_URL from getting every host twice.
   const connectSrc = [
     ...new Set([
       "'self'",
-      'http://localhost:8000',
-      'https://*.railway.app',
+      ...devBackend,
       ...backendOrigins,
       'https://*.tile.openstreetmap.org',
       'https://*.basemaps.cartocdn.com',
       'https://server.arcgisonline.com',
-      'http://localhost:8080',
-      'ws://localhost:*',
-      'wss://*.railway.app',
+      ...devTiles,
+      ...devSockets,
     ]),
   ]
 
@@ -150,18 +185,18 @@ export function buildContentSecurityPolicy(env: CspEnvironment = {}): string {
         "'self'",
         'data:',
         'blob:',
-        'http://localhost:8000',
+        ...devBackend,
         ...backendImageOrigins,
         'https://*.tile.openstreetmap.org',
         'https://tile.openstreetmap.org',
         'https://*.basemaps.cartocdn.com',
         'https://server.arcgisonline.com',
-        'http://localhost:8080',
+        ...devTiles,
       ]),
     ].join(' ')}`,
     // Fonts: self + data URIs + the tile server (MapLibre glyph ranges live under /fonts)
-    "font-src 'self' data: http://localhost:8080",
-    // Connect: self + API + WebSocket + map tiles + local tile server
+    ["font-src 'self' data:", ...devTiles].join(' '),
+    // Connect: self + API + WebSocket + map tiles + (development) the local stack
     `connect-src ${connectSrc.join(' ')}`,
     // Workers: MapLibre compiles its tile worker into a blob: URL and spawns it from there.
     // Without this the map never initialises – `default-src 'self'` refuses the blob, and the
@@ -295,10 +330,8 @@ export function getWsUrl(): string {
       // Railway runs the frontend and backend as two services on two hostnames with no
       // shared proxy in front, so the socket has to be addressed directly by convention:
       // X.up.railway.app → X-api.up.railway.app.
-      if (hostname.endsWith('.up.railway.app')) {
-        const parts = hostname.split('.')
-        return `wss://${parts[0]}-api.${parts.slice(1).join('.')}`
-      }
+      const sibling = railwaySiblingHost(hostname)
+      if (sibling) return `wss://${sibling}`
       // Everywhere else the deployment sits behind ONE origin that routes /socket.io to
       // the backend (deploy/Caddyfile), so same-origin is correct. Applying the Railway
       // guess here would point at a hostname that doesn't exist – and hardcoding wss://

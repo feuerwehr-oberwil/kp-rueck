@@ -22,9 +22,11 @@ STOP_DONE = (47.5120, 7.5550)
 STOP_NEXT = (47.5130, 7.5560)
 
 
-async def _board(db: AsyncSession) -> None:
-    """One open Einsatz with TLF on it, an Auftrag with Pio on it; Trawa and Mawa at home."""
-    event = Event(id=uuid4(), name="Demo", training_flag=False)
+async def _board(db: AsyncSession, demo_session: str | None = None) -> None:
+    """One open Einsatz with TLF on it, an Auftrag with Pio on it; Trawa and Mawa at home.
+
+    ``demo_session``: the demo visitor's login that owns the board (app/demo_scope.py)."""
+    event = Event(id=uuid4(), name="Demo", training_flag=False, demo_session=demo_session)
     incident = Incident(
         id=uuid4(),
         event_id=event.id,
@@ -117,20 +119,22 @@ async def test_only_demo_mode_serves_them(editor_client: AsyncClient, db_session
 @pytest.mark.asyncio
 async def test_the_poller_pushes_them_to_the_map_but_never_to_the_automation(session_factory, monkeypatch):
     """With the socket up the map does not poll: an assignment moves its vehicle only through
-    the poller's broadcast. The automation (geofence, status changes) must not see the demo."""
+    the poller's push – to each demo visitor as their own board places it, never as another
+    visitor's does. The automation (geofence, status changes) must not see the demo."""
     async with session_factory() as db:
-        await _board(db)
+        await _board(db, demo_session="owner")
     monkeypatch.setattr("app.config.settings.demo_mode", True)
     monkeypatch.setattr("app.database.async_session_maker", session_factory)
     monkeypatch.setattr(poller_module, "POSITIONS_INTERVAL_SECONDS", 0)
     monkeypatch.setattr("app.websocket_manager.ws_manager.user_sessions", {"sid": {}})  # a board is open
+    monkeypatch.setattr("app.websocket_manager.ws_manager.connected_logins", lambda: {"owner", "visitor"})
     poller = TraccarPoller()
-    broadcast: list[list[dict]] = []
+    pushed: dict[str | None, list[dict]] = {}
     automated: list[list] = []
 
-    async def record_broadcast(data: list[dict]) -> None:
-        broadcast.append(data)
-        poller._should_poll = False  # one round
+    async def record_broadcast(data: list[dict], *, login: str | None = None) -> None:
+        pushed[login] = data
+        poller._should_poll = False  # one round (it still pushes to every login)
 
     async def record_automation(positions: list) -> None:
         automated.append(positions)
@@ -140,7 +144,10 @@ async def test_the_poller_pushes_them_to_the_map_but_never_to_the_automation(ses
     poller._should_poll = True
     await poller._poll_positions()
 
-    assert sorted(p["device_name"] for p in broadcast[0]) == ["Mawa", "Pio", "TLF", "Trawa"]
+    assert sorted(p["device_name"] for p in pushed["owner"]) == ["Mawa", "Pio", "TLF", "Trawa"]
+    tlf = {login: next(p for p in data if p["device_name"] == "TLF") for login, data in pushed.items()}
+    assert tlf["owner"]["latitude"] == pytest.approx(EINSATZ[0] + AT_INCIDENT[0])
+    assert tlf["visitor"]["latitude"] != pytest.approx(EINSATZ[0] + AT_INCIDENT[0])
     assert automated == [[]]
     assert poller.cached_positions() == []
 
@@ -154,4 +161,4 @@ async def test_with_no_board_connected_the_poller_reads_nothing_so_the_demo_can_
         raise AssertionError("the demo's positions were read with nobody watching")
 
     monkeypatch.setattr("app.database.async_session_maker", no_database)
-    assert await TraccarPoller()._demo_positions() == []
+    assert await TraccarPoller()._demo_positions("visitor") == []

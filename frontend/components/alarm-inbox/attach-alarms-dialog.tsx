@@ -164,7 +164,7 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
       done()
     } catch (error) {
       console.error('Failed to attach emergencies:', error)
-      toast.error(t('errorTitle'), { description: t('attachError') })
+      toast.error(t('errorTitle'), { description: ApiError.archivedReason(error) ?? t('attachError') })
     } finally {
       setAttaching(false)
     }

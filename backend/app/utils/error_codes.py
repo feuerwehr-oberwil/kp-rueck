@@ -104,6 +104,11 @@ class ErrorCode(StrEnum):
     RESOURCE_ARCHIVED = "resource_archived"
     RESOURCE_OUT_OF_SERVICE = "resource_out_of_service"
     EVENT_ARCHIVED = "event_archived"
+    # New open work on an archived Ereignis (409; a desk that missed the archive): a card, a
+    # reopen, restore or unmerge, a check-in, a Pendenz, an Abholung (`events.ensure_event_open`).
+    EVENT_ARCHIVED_NO_NEW = "event_archived_no_new"
+    # The archive check the dialog showed is out of date (409): the dialog checks again.
+    EVENT_ARCHIVE_CHECK_CHANGED = "event_archive_check_changed"
     PERSON_GUEST_ELSEWHERE = "person_guest_elsewhere"
     INCIDENT_CLOSED = "incident_closed"
     AUFTRAG_CLOSED = "auftrag_closed"
@@ -142,6 +147,12 @@ class ErrorCode(StrEnum):
     EVENT_NOT_FOUND = "event_not_found"
     # Demo mode: an Ereignis holds at most `max` Einsätze (403).
     DEMO_INCIDENT_LIMIT = "demo_incident_limit"
+    # Demo mode: one visit owns at most `max` Ereignisse (409).
+    DEMO_EVENT_LIMIT = "demo_event_limit"
+    # Demo mode: every visitor sandbox is taken (503, `api/health.py` DEMO_SANDBOX_MAX).
+    DEMO_FULL = "demo_full"
+    # Demo mode: a write to the station's data, which every visitor shares (403, `demo_station.py`).
+    DEMO_STATION_DATA = "demo_station_data"
     # An Einsatz put into an Auftrag that is gone or belongs to another Ereignis (400).
     AUFTRAG_NOT_FOUND = "auftrag_not_found"
     AUFTRAG_OTHER_EVENT = "auftrag_other_event"
@@ -162,6 +173,10 @@ class ErrorCode(StrEnum):
     ALARM_NOT_FOUND = "alarm_not_found"
     ALARM_ALREADY_ATTACHED = "alarm_already_attached"
     ALARM_TRAINING_ONLY = "alarm_training_only"
+    # «Fahrzeug fällt aus» in the Übung: every assigned, ready vehicle already broke down (409).
+    TRAINING_NO_VEHICLE_TO_BREAK = "training_no_vehicle_to_break"
+    # A vehicle that broke down in this Übung is assigned again in the same Übung (409).
+    TRAINING_VEHICLE_DOWN = "training_vehicle_down"
     # The undo of an attach after somebody worked on the card (409).
     ALARM_DETACH_CHANGED = "alarm_detach_changed"
     # Personalabgleich and the Divera lists (502 when Divera does not answer).
@@ -177,6 +192,20 @@ class ErrorCode(StrEnum):
     ALERTING_DEMO = "alerting_demo"
     # The provider refused or failed (502); params: reason, the provider's own text.
     ALERTING_SEND_FAILED = "alerting_send_failed"
+    # «An KP Front übergeben» (services/kp_front_handoff.py).
+    KP_FRONT_NOT_CONFIGURED = "kp_front_not_configured"
+    # Off here: the demo, an Übung, or a deployment role that refuses it (403).
+    KP_FRONT_OFF = "kp_front_off"
+    # The other system (hosted board / standby box) leads this Ereignis and hands over (409).
+    KP_FRONT_NOT_LEADING = "kp_front_not_leading"
+    # The Einsatz changed since the operator's confirm showed it: nothing sent (409).
+    KP_FRONT_CHANGED = "kp_front_changed"
+    # KP Front gave no answer (timeout, no connection, 5xx) – 502.
+    KP_FRONT_UNREACHABLE = "kp_front_unreachable"
+    # KP Front refused the secret (401/403) – 502.
+    KP_FRONT_REFUSED = "kp_front_refused"
+    # KP Front refused the Einsatz itself (another 4xx, or an answer that is no confirmation) – 502.
+    KP_FRONT_REJECTED = "kp_front_rejected"
     # Printing (the print agent's token, the printer settings, the job queue).
     PRINT_AGENT_DISABLED = "print_agent_disabled"
     PRINT_AGENT_TOKEN_INVALID = "print_agent_token_invalid"  # noqa: S105 — an error code, not a secret

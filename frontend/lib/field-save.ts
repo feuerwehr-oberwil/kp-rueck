@@ -126,6 +126,7 @@ export interface FieldSaveEntry {
  * the server confirm.
  */
 export type FieldSaveTicket = {
+  session: number
   scope: string | null
   incidentId: string
   versions: Partial<Record<SavedTextField, number>>
@@ -136,6 +137,9 @@ export type FieldSaveTicket = {
 type Listener = () => void
 
 let scope: string | null = null
+/** Bumped when a user change drops the drafts: a request of the earlier session that answers
+ *  late must not touch the entries (versions start at 1 again) of the next one. */
+let session = 0
 const entries = new Map<string, FieldSaveEntry>()
 const listeners = new Set<Listener>()
 const watchers = new Map<string, number>()
@@ -185,6 +189,7 @@ export function fieldSaveUser(s: string | null): string | null {
 export function setFieldSaveScope(next: string | null): void {
   if (next === scope) return
   const nextUser = userOf(next)
+  if (nextUser === null || nextUser !== userOf(scope)) session++
   for (const key of [...entries.keys()]) {
     if (nextUser === null || userOfKey(key) !== nextUser) entries.delete(key)
   }
@@ -234,7 +239,7 @@ export function noteFieldQueued(
     const entry = entries.get(keyOf(atScope, incidentId, field))
     if (entry) versions[field] = entry.version
   }
-  return { scope: atScope, incidentId, versions, texts, textBase: {} }
+  return { session, scope: atScope, incidentId, versions, texts, textBase: {} }
 }
 
 /**
@@ -244,7 +249,7 @@ export function noteFieldQueued(
  */
 export function noteFieldSend(ticket: FieldSaveTicket): FieldSaveTicket {
   const textBase: FieldSaveTicket["textBase"] = {}
-  const fields = Object.keys(ticket.versions).filter(isSavedTextField)
+  const fields = ticket.session === session ? Object.keys(ticket.versions).filter(isSavedTextField) : []
   for (const field of fields) {
     const key = keyOf(ticket.scope, ticket.incidentId, field)
     const entry = entries.get(key)
@@ -272,6 +277,7 @@ export function noteFieldSettled(
   ticket: FieldSaveTicket,
   outcome: { ok: true } | { ok: false; reason: FieldSaveFailure; conflict?: { field: SavedTextField; conflict: FieldConflict } | null },
 ): void {
+  if (ticket.session !== session) return
   let changed = false
   for (const [field, version] of Object.entries(ticket.versions) as [SavedTextField, number][]) {
     const key = keyOf(ticket.scope, ticket.incidentId, field)
@@ -324,6 +330,52 @@ export function unsavedFieldDrafts(incidentId?: string): Array<{ incidentId: str
     out.push({ incidentId: id, field: field as SavedTextField })
   }
   return out
+}
+
+/** What the `pagehide` flush may carry, with room for the rest of each body: browsers refuse
+ *  more than 64 KiB in flight across all of the page's keepalive requests together. */
+const KEEPALIVE_TEXT_BYTES = 60_000
+const utf8 = new TextEncoder()
+/** A text's size in the request body: JSON-escaped, UTF-8. */
+const bodyBytes = (text: string) => utf8.encode(JSON.stringify(text)).length
+
+/**
+ * Whether closing or reloading the window loses a text of the current user:
+ * - a failed one;
+ * - one in a request that has not answered yet (`saving`): a 409 after the page is gone has
+ *   nobody to show its conflict to;
+ * - one waiting behind a request in flight for its incident (`isBusy`, the per-incident queue
+ *   dies with the page);
+ * - all texts in the debounce together, when they are too long for the `pagehide` flush: each
+ *   goes with its `text_base`, and the browser refuses keepalive bodies over its limit.
+ * Any other text in the debounce is flushed on `pagehide` and does not ask
+ * (Astra hunt 2026-12-12, kp-rueck-11).
+ */
+export function fieldTextsAtRiskOnUnload(isBusy: (incidentId: string) => boolean): boolean {
+  if (unsavedFieldDrafts().length > 0) return true
+  const user = userOf(scope)
+  let flushBytes = 0
+  for (const [key, entry] of entries) {
+    if (entry.draft === null || userOfKey(key) !== user) continue
+    if (entry.status === "saving") return true
+    if (entry.status !== "pending") continue
+    if (isBusy(key.split("|")[1])) return true
+    flushBytes += bodyBytes(entry.draft) + bodyBytes(entry.acked)
+    if (flushBytes > KEEPALIVE_TEXT_BYTES) return true
+  }
+  return false
+}
+
+/** Whether `ticket` was cut in this sign-in: a batch queued before a sign-out and back in must
+ *  not go out – its `text_base` belongs to the earlier session. */
+export function isFieldTicketOfThisSession(ticket: FieldSaveTicket): boolean {
+  return ticket.session === session
+}
+
+/** Whether `ticket` carried the newest edit of `field` – an older request's answer must not
+ *  replace a text typed after it on the board. */
+export function carriesNewestText(ticket: FieldSaveTicket, field: SavedTextField): boolean {
+  return ticket.session === session && entries.get(keyOf(ticket.scope, ticket.incidentId, field))?.version === ticket.versions[field]
 }
 
 /**

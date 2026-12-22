@@ -480,6 +480,28 @@ async def _seed_history(db: AsyncSession, event: Event, user: User) -> Incident:
                 changes_json={"text": "Wasser steigt", "source": "training"},
                 timestamp=at(8),
             ),
+            # «An KP Front übergeben» where KP Front kept an earlier version: the line says so
+            AuditLog(
+                action_type="kp_front_handoff",
+                resource_type="incident",
+                resource_id=inc.id,
+                user_id=user.id,
+                changes_json={"kp_front_incident_id": str(uuid.uuid4()), "created": False},
+                timestamp=at(60),
+            ),
+            # its address correction (mock pick 23 A): the line names old and new
+            AuditLog(
+                action_type="kp_front_handoff",
+                resource_type="incident",
+                resource_id=inc.id,
+                user_id=user.id,
+                changes_json={
+                    "kp_front_incident_id": str(uuid.uuid4()),
+                    "created": False,
+                    "correction": {"from": "Hauptstrasse 10", "to": "Hauptstrasse 12"},
+                },
+                timestamp=at(62),
+            ),
             # the bell is not a source — neither for the hook nor for the backfill
             Notification(
                 type="vehicle_arrived",
@@ -498,8 +520,8 @@ async def _seed_history(db: AsyncSession, event: Event, user: User) -> Incident:
 
 # 2 created, status, 3 assignment lines, Reko + its arrival, 2 Meldungen, alarm,
 # arrival, pickup, «fährt selbst», a vehicle on site, «Lage verschärft», a field request done,
-# merge + merged_into
-ROWS_PER_HISTORY = 19
+# merge + merged_into, the hand-over to KP Front and its correction
+ROWS_PER_HISTORY = 21
 
 
 def _shape(rows: list[JournalEntry]) -> list[tuple]:
@@ -571,6 +593,7 @@ async def test_pdf_marks_merged_and_deleted_lines(db_session: AsyncSession, test
     assert "Vor Ort gemeldet" in texts
     assert "Abholung nötig: beim Bach (im KP erfasst)" in texts
     assert "Reko vor Ort (im KP erfasst)" in texts
+    assert "Korrektur an KP Front gesendet, nicht bestätigt: Hauptstrasse 10 → Hauptstrasse 12" in texts
     assert dup.id in {r.incident_id for r in data.journal}
 
 

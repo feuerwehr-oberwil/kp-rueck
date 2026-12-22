@@ -46,21 +46,22 @@ test.describe('Viewer role — map', () => {
     authenticatedPage,
     viewerPage,
   }) => {
-    // app/map/incident-rail.tsx: the two editor modes (Auftrags-Editor / Reko-Editor) are
-    // direct buttons now, not a "Modus" dropdown — still the one control block
-    // on this page rendered behind a bare `{isEditor && …}`.
-    await expect(
-      authenticatedPage.getByRole('button', { name: 'Auftrags-Editor' }),
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(
-      authenticatedPage.getByRole('button', { name: 'Reko-Editor' }),
-    ).toBeVisible();
+    // app/map/incident-rail.tsx: the three editor modes (Aufträge / Reko / Sperrungen) are
+    // direct buttons, not a "Modus" dropdown — still the one control block on this page
+    // rendered behind a bare `{isEditor && …}`.
+    const tools = ['Aufträge', 'Reko', 'Sperrungen'];
+    for (const name of tools) {
+      await expect(authenticatedPage.getByRole('button', { name, exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+    }
 
     await expect(viewerPage.locator('[data-testid="base-map"]')).toBeVisible({
       timeout: 20_000,
     });
-    await expect(viewerPage.getByRole('button', { name: 'Auftrags-Editor' })).toHaveCount(0);
-    await expect(viewerPage.getByRole('button', { name: 'Reko-Editor' })).toHaveCount(0);
+    for (const name of tools) {
+      await expect(viewerPage.getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
   });
 
   test('the incident is on both maps', async ({ authenticatedPage, viewerPage }) => {

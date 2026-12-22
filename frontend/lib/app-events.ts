@@ -14,6 +14,8 @@ export interface AppEvents {
   'kp:session-expired': void
   /** Open the Aufträge sheet on this route (board chips → `components/board/use-board-sheets.ts`). */
   'kp:open-auftraege': { groupId: string }
+  /** Open «Links & QR» on the board (the demo's welcome → `components/board/use-board-sheets.ts`). */
+  'kp:open-links': void
   /** Open the Auftrags-Editor on this route, optionally with one stop focused. */
   'kp:open-routen-editor': { groupId: string; focusIncidentId?: string }
   /** Scroll to this card, ring it and open its detail (`lib/notification-highlight.ts`). */
@@ -41,3 +43,7 @@ export function onAppEvent<K extends keyof AppEvents>(name: K, listener: (detail
   window.addEventListener(name, handler)
   return () => window.removeEventListener(name, handler)
 }
+
+/** Open ⌘K from a mouse entry point or a key (the user menu, the welcome card, «/»). The palette
+ *  itself is a lazy chunk (`components/lazy-surfaces.ts`). */
+export const openCommandPalette = () => emitAppEvent('kp:open-command-palette')

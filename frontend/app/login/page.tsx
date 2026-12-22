@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { useEvent, apiEventToEvent } from '@/lib/contexts/event-context';
 import { apiClient } from '@/lib/api-client';
+import { ApiError } from '@/lib/api/types/common';
 import { getMicrosoftAuthConfig, startMicrosoftLogin, MicrosoftAuthConfig } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,9 +22,10 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { LogIn, Shield, Eye } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
+import { DemoSiteLink } from '@/components/demo-banner';
 import {
-  AVAILABLE_LOCALES,
   LOCALE_NAMES,
+  availableLocales,
   getActiveLocale,
   setActiveLocale,
   type SupportedLocale,
@@ -31,8 +33,20 @@ import {
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader';
 import { launchCover, useBootGate } from '@/lib/boot-cover';
 import { useStationName } from '@/lib/station-name';
+import { useLastKnown } from '@/lib/hooks/use-last-known';
+import { useSpentSearchParam } from '@/lib/hooks/use-spent-search-param';
+import { isRecord } from '@/lib/utils/safe-storage';
 import { homeFor } from '@/lib/role-home';
 import { isMobileViewport } from '@/components/ui/use-mobile';
+
+/** The ways in this device was last offered: they decide the height of the card. */
+interface LoginOptions {
+  demo: boolean;
+  microsoft: boolean;
+}
+
+const isLoginOptions = (value: unknown): value is LoginOptions =>
+  isRecord(value) && typeof value.demo === 'boolean' && typeof value.microsoft === 'boolean';
 
 export default function LoginPage() {
   const t = useTranslations('login.page');
@@ -49,6 +63,13 @@ export default function LoginPage() {
   const [isDemo, setIsDemo] = useState<boolean | null>(null);
   const [msConfig, setMsConfig] = useState<MicrosoftAuthConfig | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
+  // Until the options are known the card already has the size of the ones it will show, with the
+  // loader in their place: the last visit's, or the plain password form on a first one.
+  const options = useLastKnown(
+    'kp-login-options',
+    configLoading ? undefined : { demo: isDemo ?? false, microsoft: msConfig !== null },
+    isLoginOptions,
+  ) ?? { demo: false, microsoft: false };
   // On a launch onto /login the boot cover stays up until the sign-in options are known, so
   // the form appears complete instead of behind a loader of its own.
   useBootGate('login', !configLoading);
@@ -56,11 +77,16 @@ export default function LoginPage() {
   // switcher can only be rendered after mount – otherwise the server marks DE
   // active and the client disagrees.
   const [mounted, setMounted] = useState(false);
-  const { login, user, loading: authLoading } = useAuth();
+  const { login, logout, user, loading: authLoading } = useAuth();
   const { setSelectedEvent } = useEvent();
   const router = useRouter();
 
   useEffect(() => setMounted(true), []);
+
+  // A link from the site names the language (`/login?lang=fr`, middleware.ts). It has done its
+  // work once this page runs; left on the URL, the language switcher's reload would be
+  // answered in the link's language again.
+  useSpentSearchParam('lang');
 
   // Decided once, the first time the session probe settles – after that this page belongs to
   // whoever is typing in it.
@@ -102,7 +128,8 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    // A refusal stays until the next answer: taken away on the press, the form jumped up and
+    // back down with the second one.
     setPending('form');
 
     try {
@@ -119,26 +146,32 @@ export default function LoginPage() {
   };
 
   const handleDemoLogin = async (role: 'editor' | 'viewer') => {
-    setError('');
     setPending(role);
     const demoUsername = role === 'editor' ? 'demo-editor' : 'demo-viewer';
 
     try {
       await login(demoUsername, 'demo123');
-      launchCover.arm(window.location.pathname);
 
       // Every demo visitor — editor and viewer — gets their own sandbox event
       // so simultaneous visitors don't share a board and nobody lands on a
-      // generic base event. Best-effort: any failure falls back to the normal
-      // post-login flow.
+      // generic base event. Best-effort: any other failure falls back to the
+      // normal post-login flow.
       try {
         const sandbox = await apiClient.createDemoSandbox();
         const apiEvent = await apiClient.getEvent(sandbox.event_id, { skipToast: true });
         setSelectedEvent(apiEventToEvent(apiEvent));
       } catch (sandboxErr) {
+        // The demo is full: no Demo-Lage, so the board would be empty. The visitor stays
+        // here and reads why – signed out again, so a reload does not land there either.
+        if (sandboxErr instanceof ApiError && sandboxErr.code === 'demo_full') {
+          await logout().catch(() => undefined);
+          throw sandboxErr;
+        }
         console.warn('Demo-Sandbox konnte nicht erstellt werden:', sandboxErr);
       }
 
+      // Only now: the cover waits for the workspace the app moves on to.
+      launchCover.arm(window.location.pathname);
       router.push(homeFor(role, isMobileViewport()));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('demoLoginFailed'));
@@ -149,7 +182,6 @@ export default function LoginPage() {
 
   const handleMicrosoftLogin = async () => {
     if (!msConfig) return;
-    setError('');
     setPending('microsoft');
     try {
       window.location.href = await startMicrosoftLogin();
@@ -178,8 +210,8 @@ export default function LoginPage() {
               {stationName && (
                 <p className="mt-1.5 text-sm text-muted-foreground">{stationName}</p>
               )}
-              {isDemo && (
-                <span className="mt-2 inline-block rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning-foreground border border-warning/30">
+              {options.demo && (
+                <span className={cn('mt-2 inline-block rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning-foreground border border-warning/30', configLoading && 'invisible')}>
                   {t('demoBadge')}
                 </span>
               )}
@@ -192,137 +224,146 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Sign-in options still loading */}
-            {configLoading && (
-              <div className="flex items-center justify-center py-8">
-                <LoadingStatus className="text-sm">{tLoading('loading')}</LoadingStatus>
-              </div>
-            )}
-
-            {/* Demo mode */}
-            {!configLoading && isDemo === true && (
-              <div className="space-y-3">
-                <Button
-                  className="w-full"
-                  onClick={() => void handleDemoLogin('editor')}
-                  disabled={loading}
-                >
-                  {pending === 'editor' ? (
-                    <ShellLoader className="size-4" />
-                  ) : (
-                    <Shield className="size-4" />
-                  )}
-                  {pending === 'editor' ? t('loggingIn') : t('loginAsEditor')}
-                </Button>
-                <Button
-                  className="w-full"
-                  variant="outline"
-                  onClick={() => void handleDemoLogin('viewer')}
-                  disabled={loading}
-                >
-                  {pending === 'viewer' ? (
-                    <ShellLoader className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                  {pending === 'viewer' ? t('loggingIn') : t('loginAsViewer')}
-                </Button>
-              </div>
-            )}
-
-            {/* Normal mode */}
-            {!configLoading && isDemo === false && (
-              <div className="space-y-6">
-                {/* Microsoft Login */}
-                {msConfig && (
-                  <Button
-                    className="w-full"
-                    onClick={() => void handleMicrosoftLogin()}
-                    disabled={loading}
-                  >
-                    {pending === 'microsoft' ? (
-                      <ShellLoader className="size-4" />
-                    ) : (
-                      <svg className="size-4" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="1" y="1" width="9" height="9" fill="#F25022"/>
-                        <rect x="11" y="1" width="9" height="9" fill="#7FBA00"/>
-                        <rect x="1" y="11" width="9" height="9" fill="#00A4EF"/>
-                        <rect x="11" y="11" width="9" height="9" fill="#FFB900"/>
-                      </svg>
-                    )}
-                    {pending === 'microsoft' ? t('loggingIn') : t('loginWithMicrosoft')}
-                  </Button>
-                )}
-
-                {/* Both ways in, always both visible. The password form used to hide
-                    behind a «Mit Passwort anmelden» link, which cost a click on every
-                    single login for the accounts that have no Entra ID — the Magazin
-                    display, the shared editor account, anyone during an outage of the
-                    identity provider. A login screen is not the place to save two rows
-                    of height at the cost of a step. */}
-                <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
-                    {msConfig && (
-                      <div className="relative">
-                        <div className="absolute inset-0 flex items-center">
-                          <span className="w-full border-t" />
-                        </div>
-                        <div className="relative flex justify-center text-xs uppercase">
-                          <span className="bg-card px-2 text-muted-foreground">{t('or')}</span>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="username" className="text-sm font-semibold text-muted-foreground">
-                          {t('usernameLabel')}
-                        </Label>
-                        <Input
-                          id="username"
-                          type="text"
-                          placeholder={t('usernamePlaceholder')}
-                          value={username}
-                          onChange={(e) => setUsername(e.target.value)}
-                          required
-                          autoComplete="username"
-                          autoFocus={!msConfig}
-                          disabled={loading}
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="password" className="text-sm font-semibold text-muted-foreground">
-                          {t('passwordLabel')}
-                        </Label>
-                        <Input
-                          id="password"
-                          type="password"
-                          placeholder={t('passwordPlaceholder')}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          required
-                          autoComplete="current-password"
-                          disabled={loading}
-                        />
-                      </div>
-                    </div>
-
+            {/* Keyed by the answer, so the field takes the focus when it becomes one to type in. */}
+            <div className="relative" key={configLoading ? 'loading' : 'ready'}>
+              {configLoading && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <LoadingStatus className="text-sm">{tLoading('loading')}</LoadingStatus>
+                </div>
+              )}
+              <div className={cn(configLoading && 'invisible')} aria-hidden={configLoading || undefined}>
+                {/* Demo mode */}
+                {options.demo && (
+                  <div className="space-y-3">
                     <Button
-                      type="submit"
                       className="w-full"
-                      variant={msConfig ? 'outline' : 'default'}
+                      onClick={() => void handleDemoLogin('editor')}
                       disabled={loading}
                     >
-                      {pending === 'form' ? (
+                      {pending === 'editor' ? (
                         <ShellLoader className="size-4" />
                       ) : (
-                        <LogIn className="size-4" />
+                        <Shield className="size-4" />
                       )}
-                      {pending === 'form' ? t('loggingIn') : t('submit')}
+                      {pending === 'editor' ? t('loggingIn') : t('loginAsEditor')}
                     </Button>
-                  </form>
+                    <Button
+                      className="w-full"
+                      variant="outline"
+                      onClick={() => void handleDemoLogin('viewer')}
+                      disabled={loading}
+                    >
+                      {pending === 'viewer' ? (
+                        <ShellLoader className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                      {pending === 'viewer' ? t('loggingIn') : t('loginAsViewer')}
+                    </Button>
+                    {/* What the two roles get (`homeFor`): a Betrachter lands on the wall, on a
+                        phone on the phone board, read-only. */}
+                    <p className="pt-1 text-center text-xs text-muted-foreground">
+                      <span className="hidden md:inline">{t('demoRoles')}</span>
+                      <span className="md:hidden">{t('demoRolesPhone')}</span>
+                    </p>
+                  </div>
+                )}
+
+                {/* Normal mode */}
+                {!options.demo && (
+                  <div className="space-y-6">
+                    {/* Microsoft Login */}
+                    {options.microsoft && (
+                      <Button
+                        className="w-full"
+                        onClick={() => void handleMicrosoftLogin()}
+                        disabled={loading}
+                      >
+                        {pending === 'microsoft' ? (
+                          <ShellLoader className="size-4" />
+                        ) : (
+                          <svg className="size-4" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="1" y="1" width="9" height="9" fill="#F25022"/>
+                            <rect x="11" y="1" width="9" height="9" fill="#7FBA00"/>
+                            <rect x="1" y="11" width="9" height="9" fill="#00A4EF"/>
+                            <rect x="11" y="11" width="9" height="9" fill="#FFB900"/>
+                          </svg>
+                        )}
+                        {pending === 'microsoft' ? t('loggingIn') : t('loginWithMicrosoft')}
+                      </Button>
+                    )}
+
+                    {/* Both ways in, always both visible. The password form used to hide
+                        behind a «Mit Passwort anmelden» link, which cost a click on every
+                        single login for the accounts that have no Entra ID — the Magazin
+                        display, the shared editor account, anyone during an outage of the
+                        identity provider. A login screen is not the place to save two rows
+                        of height at the cost of a step. */}
+                    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+                        {options.microsoft && (
+                          <div className="relative">
+                            <div className="absolute inset-0 flex items-center">
+                              <span className="w-full border-t" />
+                            </div>
+                            <div className="relative flex justify-center text-xs uppercase">
+                              <span className="bg-card px-2 text-muted-foreground">{t('or')}</span>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="username" className="text-sm font-semibold text-muted-foreground">
+                              {t('usernameLabel')}
+                            </Label>
+                            <Input
+                              id="username"
+                              type="text"
+                              placeholder={t('usernamePlaceholder')}
+                              value={username}
+                              onChange={(e) => setUsername(e.target.value)}
+                              required
+                              autoComplete="username"
+                              autoFocus={!options.microsoft}
+                              disabled={loading}
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="password" className="text-sm font-semibold text-muted-foreground">
+                              {t('passwordLabel')}
+                            </Label>
+                            <Input
+                              id="password"
+                              type="password"
+                              placeholder={t('passwordPlaceholder')}
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                              required
+                              autoComplete="current-password"
+                              disabled={loading}
+                            />
+                          </div>
+                        </div>
+
+                        <Button
+                          type="submit"
+                          className="w-full"
+                          variant={options.microsoft ? 'outline' : 'default'}
+                          disabled={loading}
+                        >
+                          {pending === 'form' ? (
+                            <ShellLoader className="size-4" />
+                          ) : (
+                            <LogIn className="size-4" />
+                          )}
+                          {pending === 'form' ? t('loggingIn') : t('submit')}
+                        </Button>
+                      </form>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </Card>
 
@@ -330,9 +371,9 @@ export default function LoginPage() {
             a reader from the Romandie meets this page first, and a picker that
             sits behind a login they cannot read is no picker at all. Same rule
             as Settings – it appears only once a second locale is complete. */}
-        {mounted && AVAILABLE_LOCALES.length > 1 && (
+        {mounted && availableLocales().length > 1 && (
           <div className="mt-6 flex items-center justify-center gap-1">
-            {AVAILABLE_LOCALES.map((locale) => {
+            {availableLocales().map((locale) => {
               const active = locale === getActiveLocale();
               return (
                 <button
@@ -343,8 +384,8 @@ export default function LoginPage() {
                   onClick={() => {
                     if (active) return;
                     setActiveLocale(locale as SupportedLocale);
-                    // Full reload, like Settings: server components and the
-                    // out-of-React translators read the cookie at load time.
+                    // Full reload, like Settings: the page comes back with the new
+                    // language's messages, for React and for the text outside React.
                     window.location.reload();
                   }}
                   className={cn(
@@ -358,6 +399,12 @@ export default function LoginPage() {
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {options.demo && (
+          <div className={cn('mt-2 flex justify-center', configLoading && 'invisible')}>
+            <DemoSiteLink />
           </div>
         )}
 

@@ -6,7 +6,7 @@ This document describes the components that make up KP Rück, how they communica
 
 ## At a glance
 
-- **Frontend**: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS 4, pnpm.
+- **Frontend**: Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS 4, pnpm.
 - **Backend**: FastAPI (async) + SQLAlchemy 2.0 async ORM + PostgreSQL 16, uv. `schemas/`,
   `crud/` and `api/` are packages, one module per area.
 - **Map**: MapLibre GL; vector tiles from a self-hosted TileServer GL offline, raster OSM online.
@@ -31,7 +31,7 @@ graph TB
         public["Public Pages<br/><small>Check-In / Viewer / Feld / Alarm / Reko</small>"]
     end
 
-    subgraph frontend["Frontend – Next.js 15"]
+    subgraph frontend["Frontend – Next.js 16"]
         app["App Router<br/><small>React 19 + TypeScript</small>"]
         contexts["Context Providers<br/><small>Operations, Personnel, Materials,<br/>Groups, Notifications, Auth, Events</small>"]
         ws_client["Socket.IO Client<br/><small>Real-time sync</small>"]
@@ -99,7 +99,7 @@ graph TB
 
 ## Component Details
 
-### Frontend (Next.js 15)
+### Frontend (Next.js 16)
 
 | Component | Responsibility |
 |-----------|---------------|
@@ -255,7 +255,7 @@ graph LR
 
 | Service | Container | Port | Notes |
 |---------|-----------|------|-------|
-| PostgreSQL | `kprueck-db-dev` | 5433 | Persistent volume, auto-healthcheck |
+| PostgreSQL | `kprueck-db-dev` | 5433, this machine only | Persistent volume, auto-healthcheck |
 | Backend | `kprueck-backend-dev` | 8000 | Hot reload via `start-dev.sh`, auth bypass available |
 | Frontend | `kprueck-frontend-dev` | 3000 | `pnpm dev` with volume mounts |
 | TileServer | `kprueck-tileserver-dev` | 8080 | Auto-creates bootstrap tiles on first run |
@@ -613,12 +613,12 @@ count apart, and the other system follows at the next sync (`standby_sync.LINK_G
 | Reko Form Token | Generated per incident (link/QR) | **24 hours** | The incident's one Reko report |
 | Alarm Token | Generated in UI (QR code) | **30 days** (720 h) | Public alarm intake – **write**: creates incidents in one Ereignis, rate-limited and flagged `source='intake'` |
 | Feld Token (link) | Generated in UI (QR/poster) and printed on every Einsatzzettel | **30 days** (720 h) | Nothing on its own – the right to be asked for the Feld-Code |
-| Feld Token (unlocked) | `POST /feld/unlock` with the four-digit code | **5 minutes** (`FELD_UNLOCK_MINUTES`, `crud/feld/access.py`) – the picker window | The crew picker for one Ereignis, and nothing else; good for **one** claim (the unlock row is consumed). Picking a name trades it for the 30-day bound token below, so a crew is not asked again |
+| Feld Token (unlocked) | `POST /feld/unlock` with the six-digit code | **5 minutes** (`FELD_UNLOCK_MINUTES`, `crud/feld/access.py`) – the picker window | The crew picker for one Ereignis, and nothing else; good for **one** claim (the unlock row is consumed). Picking a name trades it for the 30-day bound token below, so a crew is not asked again |
 | Feld Token (bound) | `POST /feld/claim` with your own name | **30 days** (720 h) | The `/feld` field surface, **as exactly one person** |
 | Feld Token (bound, from the board) | `POST /api/reko/generate-link` with a `personnel_id` – the link the KP sends a Reko person | **72 hours** | The same as a claimed device, for that one person; backed by a device claim, so **Alle Geräte abmelden** recalls it |
 
 > **The Feld door is three steps, and each hands out a strictly stronger token than the last**
-> (`backend/app/crud/feld/access.py`). The link alone opens nothing; the **Feld-Code** – four
+> (`backend/app/crud/feld/access.py`). The link alone opens nothing; the **Feld-Code** – six
 > digits shown on the board, next to the enlarged QR and on the printed Einsatzzettel – buys the
 > picker; naming yourself binds the device to one `personnel_id`, which every person-scoped
 > `/feld` endpoint enforces from then on. So a forwarded link is not a credential, and a device
@@ -627,8 +627,15 @@ count apart, and the other system follows at the next sync (`standby_sync.LINK_G
 > What the code proves is **presence at this Ereignis, not identity**: somebody may still pick
 > the wrong name deliberately. That is the stated trust assumption of a brigade. Wrong codes are
 > counted **per phone and per address** in `feld_code_attempts`: five tries, then 1, 5, then 15
-> minutes of waiting. They never rotate the code – that would let anybody with the poster lock
-> every crew out; rotating is the KP's «Neuer Code». A redeemed device is a row in
+> minutes of waiting. They also add up **per Ereignis**, from every phone and address together:
+> at `FELD_CODE_EVENT_FAILURES_PER_HOUR` (50) within an hour, the door refuses new code unlocks
+> – the right code too – until that hour is over or the KP makes a new code, and the bell says
+> so (`feld_code_budget_spent`). At 50 tries an hour a guesser needs about a year for six
+> digits; an Ereignis whose code is from before the six-digit codes (12.2026) keeps its four
+> digits – and its posters – until the KP makes a new code. Bound phones and an editor's
+> session keep working. Wrong codes
+> never rotate the code – that would let anybody with the poster lock every crew out for good;
+> rotating is the KP's «Neuer Code». A redeemed device is a row in
 > `feld_device_claims`, which is what makes **Alle Geräte abmelden** possible for a lost phone –
 > deliberately separate from **Neuer Code**, which only changes what *new* devices unlock with.
 >
@@ -647,7 +654,7 @@ count apart, and the other system follows at the next sync (`standby_sync.LINK_G
 | **Real-time sync** | Socket.IO + polling fallback | WebSocket for speed, polling for reliability in unstable field networks |
 | **Database** | PostgreSQL | Robust, widely supported, async driver available (asyncpg) |
 | **ORM** | SQLAlchemy 2.0 async | Type-safe, eager loading, migration support via Alembic |
-| **Frontend framework** | Next.js 15 App Router | React 19, great DX – used as an all-client app: every page is `'use client'`, because the board is a live surface |
+| **Frontend framework** | Next.js 16 App Router | React 19, great DX – used as an all-client app: every page is `'use client'`, because the board is a live surface |
 | **State management** | React Context | Sufficient for this scale, no external state library needed |
 | **UI components** | shadcn/ui + Tailwind CSS 4 | Composable, accessible, easy to customize |
 | **Map tiles** | MapLibre GL + self-hosted TileServer GL | Offline-capable (vector tiles), free OSM data, no vendor lock-in |

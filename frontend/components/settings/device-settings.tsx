@@ -31,8 +31,8 @@ import {
 } from '@/components/ui/select'
 import { SettingCard, SettingRow } from '@/components/settings/setting-row'
 import {
-  AVAILABLE_LOCALES,
   LOCALE_NAMES,
+  availableLocales,
   getActiveLocale,
   setActiveLocale,
   type SupportedLocale,
@@ -114,14 +114,14 @@ export function DeviceSettings() {
 
       {/* The language row only exists once a second locale has real translations;
           while fr/it are empty stubs, German-only stations never see it. */}
-      {mounted && AVAILABLE_LOCALES.length > 1 && (
+      {mounted && availableLocales().length > 1 && (
         <SettingRow label={t('page.general.language')} hint={t('page.general.languageHint')}>
           <Select
             value={getActiveLocale()}
             onValueChange={(value) => {
               setActiveLocale(value as SupportedLocale)
-              // Full reload: server components and out-of-React translators
-              // (toasts, api-client errors) read the cookie at load time.
+              // Full reload: the page comes back with the new language's messages, for
+              // React and for the text outside React (toasts, api-client errors).
               window.location.reload()
             }}
           >
@@ -129,7 +129,7 @@ export function DeviceSettings() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {AVAILABLE_LOCALES.map((locale) => (
+              {availableLocales().map((locale) => (
                 <SelectItem key={locale} value={locale}>{LOCALE_NAMES[locale]}</SelectItem>
               ))}
             </SelectContent>

@@ -13,6 +13,7 @@ import { type ColorByDimension, type ColorGroup } from "@/lib/kanban-utils"
 import { ClusterBubble } from "@/components/map/cluster-bubble"
 import { PinCountBadge } from "@/components/map/pin-count-badge"
 import { VehiclePill } from "@/components/map/vehicle-marker"
+import { ClosureGlyph } from "@/components/map/closure-marker"
 import { DEFAULT_STALE_MINUTES } from "@/lib/map-vehicles"
 
 // SVG marker for the legend – the map's IncidentPin at rest, same geometry and frame
@@ -112,6 +113,7 @@ export function MapLegend({
   colorGroups = [],
   showVehicles = true,
   showAssignments = true,
+  showClosures = false,
   staleMinutes = DEFAULT_STALE_MINUTES,
   folded = false,
   onUnfold,
@@ -126,6 +128,8 @@ export function MapLegend({
    *  them from. A legend entry for something that cannot be on screen is not documentation,
    *  it is a promise the map does not keep. */
   showAssignments?: boolean
+  /** true while a Sperrung is on the map (block 31 C) – the key explains only what is there. */
+  showClosures?: boolean
   /** The station's threshold from which a pill shows its last-report time (`gps.stale_after_minutes`). */
   staleMinutes?: number
   /** Shown as its «Legende» pill whatever its own state – while another panel on the map's right
@@ -347,6 +351,19 @@ export function MapLegend({
               {t('legend.vehicleToIncident')} <span className="text-muted-foreground">{t('legend.onlineOnly')}</span>
             </span>
           </div>
+        </div>
+      </div>
+      )}
+      {showClosures && (
+      <div className="space-y-2 mt-4 pt-3 border-t border-border">
+        <p className="text-xs font-semibold text-muted-foreground tracking-wide">
+          {t('legend.closures')}
+        </p>
+        <div className="flex items-center gap-2">
+          <span className="flex w-8 shrink-0 justify-center">
+            <ClosureGlyph />
+          </span>
+          <span className="text-xs">{t('legend.closure')}</span>
         </div>
       </div>
       )}

@@ -98,6 +98,7 @@ wollen.
 | `type`      | string (≤50)   | nein    | Einsatzart, einer der 13 Werte `brandbekaempfung`, `elementarereignis`, `strassenrettung`, `technische_hilfeleistung`, `oelwehr`, `chemiewehr`, `strahlenwehr`, `einsatz_bahnanlagen`, `bma_unechte_alarme`, `dienstleistungen`, `diverse_einsaetze`, `gerettete_menschen`, `gerettete_tiere`. **Schlägt die Stichwort-Erkennung**; ein unbekannter Wert fällt auf die Erkennung zurück, statt den Alarm abzulehnen. |
 | `priority`  | string (≤20)   | nein    | `low` / `medium` / `high` (Gross/Klein egal). Schlägt die Erkennung ebenso; unbekannt → Erkennung. |
 | `started_at`| ISO-8601-Zeit  | nein    | Wann der Alarm beim Sender losging. Wird mit der Nutzlast gespeichert. |
+| `upstream_source` + `upstream_id` | string (≤16, Slug) + string (≤128) | nein | Der Alarm, aus dem eine Übergabe stammt (z.B. `divera` + Divera-ID). **Beide oder keiner** – einer allein ergibt 422. KP Rück nimmt das Paar an und ignoriert es; KP Front antwortet damit mit dem Einsatz, der diesen Alarm schon hat. |
 
 `address` ist in der Webhook-API bewusst optional (ein Dispatchsystem liefert nicht immer eine);
 das In-App-Telefonformular unter `/alarm` verlangt dagegen vor dem Senden einen Einsatzort –
@@ -120,7 +121,9 @@ produzieren darf.
   nichts wurde doppelt angelegt.
 - `auto_attached_incident_id` ist gesetzt, wenn der Alarm automatisch als
   Einsatz an das aktive Ereignis angehängt wurde (Auto-Anhängen im Ereignis
-  aktiviert; Übungs-Ereignisse erhalten nie automatische Alarme).
+  aktiviert; Übungs-Ereignisse erhalten nie automatische Alarme). Ein Alarm,
+  dessen `started_at` (Divera: `ts_create`) mehr als 24 Stunden zurückliegt,
+  wird nie automatisch angehängt; er bleibt im Pool für das Anhängen von Hand.
 
 ## Stabilität der Schnittstelle
 
@@ -154,8 +157,9 @@ bricht):
 | `text`, `address` | ✅ | – |
 | `lat` + `lng` | ✅ | WGS84, nur beide zusammen |
 | `number` | ✅ angenommen | KP Rück zeigt ihn im Pool («E-123»); KP Front hat kein Feld dafür und **ignoriert ihn bewusst** |
-| `type`, `priority` | ✅ angenommen | KP Rück nimmt sie seit 2026-08-11 und **lässt sie die Stichwort-Erkennung schlagen**. Unbekannte Werte fallen auf die Erkennung zurück, statt den Alarm abzulehnen – ein Tippfehler in einem optionalen Feld darf keinen Alarm kosten. Werte: `type` = die 13 Einsatzarten (siehe [Payload](#payload)), `priority` = `low`/`medium`/`high`; KP Front nimmt `HIGH`/`LOW` |
+| `type`, `priority` | ⚠️ nur `priority` `HIGH`/`LOW` | KP Rück nimmt beide seit 2026-08-11 und **lässt sie die Stichwort-Erkennung schlagen** (gross/klein egal). Unbekannte Werte fallen auf die Erkennung zurück, statt den Alarm abzulehnen – ein Tippfehler in einem optionalen Feld darf keinen Alarm kosten. Werte hier: `type` = die 13 Einsatzarten (siehe [Payload](#payload)), `priority` = `low`/`medium`/`high`. KP Front nimmt nur `HIGH`/`LOW` (`medium` ist dort eine 422) und speichert `type` wörtlich. **Ein Relais an beide** sendet `priority` als `HIGH` oder `LOW` und lässt `type` weg (oder übersetzt ihn je Ziel). Die Übergabe an KP Front macht aus «Niedrig» und «Mittel» «Normal» und sagt es in der Vorschau |
 | `started_at` | ✅ angenommen | Wann der Alarm beim Sender losging. KP Front setzt damit `started_at`, KP Rück legt ihn zur Nutzlast |
+| `upstream_source` + `upstream_id` | ✅ angenommen | Beide oder keiner (sonst 422 bei beiden); ein reservierter Slug ist hier erlaubt. KP Front sucht damit den Einsatz, der den Alarm schon hat; KP Rück ignoriert das Paar |
 
 Reservierte `source`-Slugs beider Seiten meiden: `divera`, `feld`, `intake`, `manual`,
 `migrated`, `operator`, `training` (KP Rück reserviert bewusst die Vereinigung beider Listen).
@@ -167,6 +171,64 @@ landet in einem Pool und wird vielleicht angehängt), KP Front mit
 `{"incident_id": …, "created": …}` (der Alarm *ist* der Einsatz). Nur `created` bedeutet auf
 beiden Seiten dasselbe. Auch die Statuscodes: KP Front antwortet 201 bei neu und 200 bei
 bekannt, KP Rück immer 200.
+
+## An KP Front übergeben
+
+Der umgekehrte Weg, ein Einsatz nach dem anderen: «An KP Front übergeben» in der Fusszeile des
+Einsatz-Details schickt diesen Einsatz an KP Fronts `POST /api/alarms`, und KP Front legt daraus
+einen eigenen Einsatz an. Der Einsatz bleibt hier auf dem Board. Danach wird nichts
+synchronisiert – ausser einer Korrektur der Adresse (unten).
+
+- **Einschalten:** `KP_FRONT_ALARM_URL` (KP Fronts Endpunkt vollständig,
+  `https://front.example.org/api/alarms`) und `KP_FRONT_ALARM_SECRET` (KP Fronts
+  Alarm-Webhook-Secret, als `X-Webhook-Secret`). Beide oder keiner – eines allein stoppt den Start.
+  Unverschlüsseltes `http` nur zu diesem Rechner (ein Test-Stub); kein Proxy aus der Umgebung.
+- **Was gesendet wird:** die portable Nutzlast oben – `title`, `text` (die Meldung, darunter
+  «Übergeben von KP Rück · Einsatz 14»), `address`, `lat`/`lng`, `type` (die Einsatzart als
+  deutsches Label, wie KP Front sie führt), `priority` (`HIGH` bei «Hoch», sonst `LOW`),
+  `started_at` (wann der Einsatz hier einging), `number`, `source` = `kp-rueck` und `source_id` =
+  die ID des Einsatzes. Kam der Einsatz als Alarm (eine Karte aus dem Pool), dazu
+  `upstream_source` + `upstream_id` = Sender und Alarm-ID von damals, z.B. `divera` + die
+  Divera-ID. Ein hier erfasster Einsatz, in den genau ein Alarm zusammengeführt wurde, nennt
+  diesen; bei zwei verschiedenen Alarmen geht keiner mit. Die Bestätigung zeigt den Alarm.
+- **Was hier bleibt:** Kontakt und Telefonnummer (die Nutzlast hat kein Feld dafür – per Funk
+  weitergeben), Notizen, Kräfte. Was in der Meldung steht, geht mit – die Bestätigung sagt es.
+- **Was bestätigt wird, geht:** die Bestätigung zeigt die Nutzlast selbst
+  (`GET /api/incidents/{id}/kp-front`, mit einem Fingerabdruck), das Senden
+  (`POST …/kp-front`, `{"fingerprint": …}`) trägt den Fingerabdruck zurück. Hat sich der Einsatz
+  dazwischen geändert, sendet die App nichts (409 `kp_front_changed`) und zeigt die neue Fassung.
+- **Einmal:** KP Front legt pro `(source, source_id)` einen Einsatz an. Ein zweiter Klick, eine
+  Wiederholung nach einem Timeout oder dieselbe Übergabe von der Standby-Box ergibt keinen
+  zweiten. Hier wartet die App auf KP Fronts Antwort, dann schreibt sie die Verlauf-Zeile
+  «An KP Front übergeben» – bei `created: false` «An KP Front gesendet, nicht bestätigt» – und
+  markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort bleibt hier alles, wie es war:
+  nochmals senden.
+- **Bestätigt ist nur `created: true`:** dann hat KP Front seinen Einsatz aus dieser Fassung
+  angelegt (`incidents.kp_front_handoff_sent`). `created: false` heisst nur, dass KP Front einen
+  Einsatz dazu hat: es behält seine Fassung, bietet eine neue Adresse der Mannschaft an, solange
+  der Einsatz dort offen ist (kp-front #995), tut auf einem geschlossenen nichts – und antwortet
+  jedes Mal gleich. Diese Nutzlast steht in `incidents.kp_front_handoff_unconfirmed`, und die Karte
+  bleibt amber: per Funk abgleichen.
+- **Chip der Karte** (`kp_front_status` im Board): grau «an KP Front 21:04» (`same`; `unknown` für
+  bestätigte Übergaben von vor der Speicherung), amber «· seither geändert» (`changed`),
+  «· gesendet, nicht bestätigt» (`unconfirmed`: KP Front hatte den Einsatz schon, etwa den Divera-Alarm in beiden
+  Apps) und «· Korrektur gesendet, nicht bestätigt» (`correction_unconfirmed`).
+- **Korrektur der Adresse:** hat sich die Adresse seit dem letzten Senden geändert, öffnet derselbe
+  Knopf «Korrektur an KP Front senden?» mit alter und neuer Adresse und Koordinate. Das Senden
+  wiederholt Referenz, Alarmzeit und Alarm-Paar der letzten Fassung mit dem jetzigen Stand: KP Front
+  sucht zuerst die erste Übergabe unter dieser Referenz, dann den Alarm. Auf einem Einsatz, den KP
+  Front noch hat, zählen nur Adresse und Koordinate. Die Antwort sagt `corrected: true`, der Verlauf
+  «Korrektur an KP Front gesendet, nicht bestätigt: alt → neu»; Fassung und Zeit der Übergabe
+  bleiben. Hat KP Front seinen Einsatz gelöscht, legt es einen neuen an (`created: true`): eine neue
+  Übergabe. Keine Korrektur auf eine leere Adresse und keine von einer Karte, die die Übergabe nur
+  aus einer Zusammenführung hat.
+- **Kein zweiter Einsatz für denselben Alarm:** ein Divera-Alarm erreicht beide Apps. Hat KP
+  Front den Alarm (`upstream_source` + `upstream_id`) schon in einem Einsatz, antwortet es
+  `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.
+- **Aus:** im Demo, in einer Übung (dort zeigt jede Übung den Knopf, auch ohne KP Front: die
+  Liste und wie man die Übergabe per Funk übt; Senden bleibt aus), auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
+  Ereignis gerade nicht führt (Standby, [`STANDBY.md`](STANDBY.md)) – dort übergibt das andere.
+  `GET /api/integrations` meldet den Zustand unter `kp_front` (`off`, `demo`, `blocked`, `ready`).
 
 ## Beispiel
 

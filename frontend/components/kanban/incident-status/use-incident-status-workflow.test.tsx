@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { useIncidentStatusWorkflow } from "@/components/kanban/incident-status/use-incident-status-workflow"
-import type { Material, Operation } from "@/lib/contexts/operations-context"
+import type { Material, Operation, OperationStatus } from "@/lib/contexts/operations-context"
 import type { GroupResources } from "@/lib/types/groups"
 import { crewMember, assignedVehicle, makeOperation } from "@/test-utils/operation-fixtures"
 import { withAuftragResources } from "@/lib/contexts/operations/reconcile"
@@ -15,6 +15,12 @@ const applyRapportMaterialDecisions = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/api-client", () => ({ apiClient: { getRapportMaterialReturn, applyRapportMaterialDecisions } }))
 
 const emptyGroupResources: GroupResources = { personnel: [], vehicles: [], materials: [] }
+// A route with its squad and Geräte: its next stop goes out without the dispatch gate.
+const squadOnRoute: GroupResources = {
+  personnel: [{ assignmentId: "sq-p", resourceId: "p-squad", name: "Roth Til" }],
+  vehicles: [{ assignmentId: "sq-v", resourceId: "v-squad", name: "TLF" }],
+  materials: [{ assignmentId: "sq-m", resourceId: "m-squad", name: "Schlauch" }],
+}
 
 function rapport(overrides: Partial<{
   returned: unknown[]
@@ -60,7 +66,10 @@ function renderWorkflow(
   /** The other stops of the route, when the test is about one. */
   siblings: Operation[] = [],
 ) {
-  const changeStatusToTop = vi.fn()
+  // Like the store: resolves true once the server took the status.
+  const changeStatusToTop = vi.fn<(operationId: string, status: OperationStatus, extra?: Partial<Operation>) => Promise<boolean>>(
+    () => Promise.resolve(true),
+  )
   // The board store's pass: every stop of a route carries that route's resources.
   const operations = withAuftragResources(
     [currentOperation, ...siblings],
@@ -81,16 +90,19 @@ function renderWorkflow(
   }))
   const removeMaterial = vi.fn()
   const unassignGroupResource = vi.fn()
-  const result = renderHook(() => useIncidentStatusWorkflow({
+  const result = renderHook(({ operations }) => useIncidentStatusWorkflow({
     operations,
     materials,
     groups: groups as never,
     changeStatusToTop,
     removeMaterial,
     unassignGroupResource,
-  }))
+  }), { initialProps: { operations } })
+  /** The board after a move: this operator's own, or one that came in from another device. */
+  const boardShows = (operationId: string, status: OperationStatus) =>
+    result.rerender({ operations: operations.map((op) => (op.id === operationId ? { ...op, status } : op)) })
   // `card`: the stop as the board hands it out, its route's resources on it.
-  return { ...result, card: operations[0], changeStatusToTop, removeMaterial, unassignGroupResource }
+  return { ...result, card: operations[0], boardShows, changeStatusToTop, removeMaterial, unassignGroupResource }
 }
 
 describe("shared incident detail status workflow", () => {
@@ -153,6 +165,41 @@ describe("shared incident detail status workflow", () => {
     act(() => result.current.openDisponiert("incident-1"))
     expect(changeStatusToTop).toHaveBeenCalledWith("incident-1", "enroute")
     expect(result.current.disponiertOperation?.id).toBe("incident-1")
+  })
+
+  it("holds a first dispatch straight into «Im Einsatz» the same way (hunt follow-up 25.11.)", () => {
+    // Anfahrt is skippable, and the server prints the first Einsatzzettel on entering
+    // «Im Einsatz» too – so this move needs the same gate as «Disponiert / Anfahrt».
+    const { result, changeStatusToTop } = renderWorkflow(operation({ status: "reko_done" }))
+
+    act(() => result.current.requestStatusChange("incident-1", "active"))
+    expect(changeStatusToTop).not.toHaveBeenCalled()
+    expect(result.current.missingResourcesOperation?.id).toBe("incident-1")
+
+    act(() => result.current.openDisponiert("incident-1"))
+    expect(changeStatusToTop).toHaveBeenCalledWith("incident-1", "active")
+
+    // «Nächsten Stopp starten» is the same move, and waits the same way.
+    const nextStop = renderWorkflow(operation())
+    act(() => nextStop.result.current.startNextStop("incident-1"))
+    expect(nextStop.changeStatusToTop).not.toHaveBeenCalled()
+    expect(nextStop.result.current.missingResourcesOperation?.id).toBe("incident-1")
+
+    // Already out: «Anfahrt» → «Im Einsatz» is no dispatch, and asks nothing.
+    const out = renderWorkflow(operation({ status: "enroute" }))
+    expect(out.result.current.holdStatusMove("incident-1", "active")).toBe(false)
+  })
+
+  it("lets a crewed first dispatch into «Im Einsatz» through when only material is missing, as before", () => {
+    const crewed = { status: "reko_done" as const, crew: [crewMember("AdF Eins")], vehicles: [assignedVehicle("TLF")] }
+    const { result, changeStatusToTop } = renderWorkflow(operation(crewed))
+
+    act(() => result.current.requestStatusChange("incident-1", "active"))
+    expect(changeStatusToTop).toHaveBeenCalledWith("incident-1", "active")
+    expect(result.current.missingResourcesOperation).toBeNull()
+
+    // «Anfahrt» keeps its material reminder
+    expect(renderWorkflow(operation(crewed)).result.current.holdStatusMove("incident-1", "enroute")).toBe(true)
   })
 
   it("opens Disponiert directly when all effective resources are present", () => {
@@ -234,6 +281,30 @@ describe("shared incident detail status workflow", () => {
     expect(result.current.returningVehicleOperation).toBeNull()
   })
 
+  it("says a move's question is open while its gate is shown or parked, not once a vehicle answers it", () => {
+    const stores = { materials: [], groups: [], changeStatusToTop: vi.fn(), removeMaterial: vi.fn(), unassignGroupResource: vi.fn() }
+    const { result, rerender } = renderHook(
+      ({ operations }: { operations: Operation[] }) => useIncidentStatusWorkflow({ ...stores, operations }),
+      { initialProps: { operations: [operation({ status: "returning" })] } },
+    )
+    expect(result.current.isMoveQuestionOpen("incident-1")).toBe(false)
+
+    act(() => result.current.triggerReturningVehicleCheck("incident-1", "active"))
+    expect(result.current.isMoveQuestionOpen("incident-1")).toBe(true)
+    expect(result.current.isMoveQuestionOpen("incident-2")).toBe(false)
+
+    // Parked behind «Fahrzeug zuweisen»: not answered yet.
+    act(() => result.current.suspendGateForAssignment())
+    expect(result.current.isMoveQuestionOpen("incident-1")).toBe(true)
+    act(() => result.current.resumeGateAfterAssignment())
+    expect(result.current.returningVehicleOperation?.id).toBe("incident-1")
+
+    // A vehicle on site answers it: the dialog closes itself, and the question with it.
+    rerender({ operations: [operation({ status: "returning", vehicles: [assignedVehicle("TLF", { driverStay: true })] })] })
+    expect(result.current.returningVehicleOperation).toBeNull()
+    expect(result.current.isMoveQuestionOpen("incident-1")).toBe(false)
+  })
+
   it("keeps the returning-vehicle return status across the assignment suspend/resume round-trip", () => {
     const { result, changeStatusToTop } = renderWorkflow(operation({ status: "reko_done" }))
 
@@ -287,7 +358,7 @@ describe("shared incident detail status workflow", () => {
     expect(filed.result.current.holdStatusMove("incident-1", "reko_done")).toBe(false)
   })
 
-  it("holds the completion: nobody is freed before «Abschliessen», Abbrechen changes nothing", () => {
+  it("holds the completion: nobody is freed before «Abschliessen», Abbrechen changes nothing", async () => {
     const staffed = operation({ status: "active", crew: [crewMember("AdF Eins")], vehicles: [assignedVehicle("TLF")] })
     const cancelled = renderWorkflow(staffed)
     act(() => cancelled.result.current.requestCompletion("incident-1"))
@@ -300,8 +371,8 @@ describe("shared incident detail status workflow", () => {
 
     const confirmed = renderWorkflow(staffed)
     act(() => confirmed.result.current.requestCompletion("incident-1"))
-    act(() => {
-      confirmed.result.current.resolveMaterialDecision()
+    await act(async () => {
+      await confirmed.result.current.resolveMaterialDecision()
     })
     expect(confirmed.changeStatusToTop).toHaveBeenCalledWith("incident-1", "complete")
   })
@@ -357,8 +428,8 @@ describe("shared incident detail status workflow", () => {
 
     act(() => result.current.setMaterialDecision("pumpe", "vorort"))
     expect(result.current.materialUnanswered).toBe(0)
-    act(() => {
-      result.current.resolveMaterialDecision()
+    await act(async () => {
+      await result.current.resolveMaterialDecision()
     })
     expect(removeMaterial).not.toHaveBeenCalled()
     expect(applyRapportMaterialDecisions).toHaveBeenCalledWith("incident-1", [{ material_id: "pumpe", left_on_site: true }])
@@ -497,9 +568,9 @@ describe("the material gate takes the crew's word for it", () => {
     await waitFor(() => expect(result.current.materialRapportBy).toBe("Muster Hans"))
     act(() => result.current.setMaterialDecision("pumpe", "magazin"))
 
-    let resolved: { returned: string[]; kept: string[] } | undefined
-    act(() => {
-      resolved = result.current.resolveMaterialDecision()
+    let resolved: { returned: string[]; kept: string[] } | null | undefined
+    await act(async () => {
+      resolved = await result.current.resolveMaterialDecision()
     })
     expect(resolved).toEqual({ returned: ["pumpe"], kept: [] })
     expect(removeMaterial).toHaveBeenCalledWith("incident-1", "pumpe")
@@ -518,9 +589,9 @@ describe("the material gate takes the crew's word for it", () => {
     act(() => result.current.requestCompletion("incident-1"))
     await waitFor(() => expect(result.current.materialRapportBy).toBe("Muster Hans"))
 
-    let resolved: { returned: string[]; kept: string[] } | undefined
-    act(() => {
-      resolved = result.current.resolveMaterialDecision()
+    let resolved: { returned: string[]; kept: string[] } | null | undefined
+    await act(async () => {
+      resolved = await result.current.resolveMaterialDecision()
     })
     expect(resolved).toEqual({ returned: ["pumpe"], kept: ["nasssauger"] })
     expect(removeMaterial).toHaveBeenCalledExactlyOnceWith("incident-1", "pumpe")
@@ -569,7 +640,7 @@ describe("the material gate takes the crew's word for it", () => {
     expect(result.current.materialDecisionItems[0].source).toBeNull()
   })
 
-  it("asks nothing about material while the Auftrag still has stops ahead", async () => {
+  it("asks nothing about the route's material while the Auftrag still has stops ahead", async () => {
     // The squad is not driving back to the Magazin, it is driving to the next
     // stop — «vor Ort oder ins Magazin?» offers two answers that are both
     // wrong. The route's Geräte must also survive the gate untouched.
@@ -594,9 +665,9 @@ describe("the material gate takes the crew's word for it", () => {
     expect(result.current.completionContinuation?.next.id).toBe("stop-2")
     expect(result.current.materialDecisionItems).toEqual([])
 
-    let resolved: { returned: string[]; kept: string[] } | undefined
-    act(() => {
-      resolved = result.current.resolveMaterialDecision()
+    let resolved: { returned: string[]; kept: string[] } | null | undefined
+    await act(async () => {
+      resolved = await result.current.resolveMaterialDecision()
     })
     expect(resolved).toEqual({ returned: [], kept: [] })
     expect(unassignGroupResource).not.toHaveBeenCalled()
@@ -689,10 +760,96 @@ describe("the material gate takes the crew's word for it", () => {
     expect(result.current.completionContinuation).toBeNull()
 
     act(() => result.current.setMaterialDecision("motorsaege", "magazin"))
-    act(() => {
-      result.current.resolveMaterialDecision()
+    await act(async () => {
+      await result.current.resolveMaterialDecision()
     })
     expect(unassignGroupResource).toHaveBeenCalledWith("g1", "a1")
+  })
+
+  // The route's Motorsäge for the next three tests.
+  const motorsaegeOnRoute: GroupResources = {
+    personnel: [],
+    vehicles: [],
+    materials: [{ assignmentId: "a1", resourceId: "motorsaege", name: "Motorsäge" }],
+  }
+
+  it("asks about a grouped stop's own equipment, on the way and at the end (hunt follow-up 25.11.)", async () => {
+    // A stop can hold Material of its own («Nur dieser Einsatz»); the server keeps it
+    // assigned on completion, so the gate must ask about it like on a lone incident.
+    const midRoute = renderWorkflow(
+      operation({ id: "stop-1", groupId: "g1", status: "returning", materials: ["pumpe"] }),
+      motorsaegeOnRoute,
+      [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
+      [],
+      [operation({ id: "stop-2", groupId: "g1", status: "incoming" })],
+    )
+    act(() => midRoute.result.current.requestCompletion("stop-1"))
+    await waitFor(() => expect(midRoute.result.current.materialAnswersLoading).toBe(false))
+    // The route's Motorsäge drives on with the squad; the stop's own pump is asked about.
+    expect(midRoute.result.current.materialDecisionItems.map((item) => item.id)).toEqual(["pumpe"])
+
+    const lastStop = renderWorkflow(
+      operation({ id: "stop-2", groupId: "g1", status: "returning", materials: ["pumpe"] }),
+      motorsaegeOnRoute,
+      [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
+      [],
+      [operation({ id: "stop-1", groupId: "g1", status: "complete" })],
+    )
+    act(() => lastStop.result.current.requestCompletion("stop-2"))
+    await waitFor(() => expect(lastStop.result.current.materialAnswersLoading).toBe(false))
+    expect(lastStop.result.current.materialDecisionItems.map((item) => item.id)).toEqual(["motorsaege", "pumpe"])
+
+    act(() => lastStop.result.current.setMaterialDecision("motorsaege", "magazin"))
+    act(() => lastStop.result.current.setMaterialDecision("pumpe", "magazin"))
+    await act(async () => {
+      await lastStop.result.current.resolveMaterialDecision()
+    })
+    expect(lastStop.unassignGroupResource).toHaveBeenCalledWith("g1", "a1")
+    expect(lastStop.removeMaterial).toHaveBeenCalledWith("stop-2", "pumpe")
+  })
+
+  it("keeps the route's Geräte while another stop is still in Rückfahrt (the server's closure rule)", async () => {
+    // Two stops in «Beendet / Rückfahrt»: the server closes the route only once every other
+    // stop is `complete`, so closing either asks only about its own unit.
+    const rendered = renderWorkflow(
+      operation({ id: "stop-1", groupId: "g1", status: "returning", materials: ["pumpe"] }),
+      motorsaegeOnRoute,
+      [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
+      [],
+      [operation({ id: "stop-2", groupId: "g1", status: "returning" })],
+    )
+    act(() => rendered.result.current.requestCompletion("stop-1"))
+    await waitFor(() => expect(rendered.result.current.materialAnswersLoading).toBe(false))
+    expect(rendered.result.current.materialDecisionItems.map((item) => item.id)).toEqual(["pumpe"])
+
+    act(() => rendered.result.current.setMaterialDecision("pumpe", "magazin"))
+    await act(async () => {
+      await rendered.result.current.resolveMaterialDecision()
+    })
+    expect(rendered.unassignGroupResource).not.toHaveBeenCalled()
+    expect(rendered.removeMaterial).toHaveBeenCalledWith("stop-1", "pumpe")
+  })
+
+  it("asks once about a unit on both the stop and the route, and releases both rows", async () => {
+    // «Wir übernehmen» copies the stop's rows to the route and leaves them on the stop
+    // (`mirror_to_auftrag`): one Motorsäge, two assignment rows, one answer.
+    const rendered = renderWorkflow(
+      operation({ id: "stop-2", groupId: "g1", status: "returning", materials: ["motorsaege"] }),
+      motorsaegeOnRoute,
+      [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
+      [],
+      [operation({ id: "stop-1", groupId: "g1", status: "complete" })],
+    )
+    act(() => rendered.result.current.requestCompletion("stop-2"))
+    await waitFor(() => expect(rendered.result.current.materialAnswersLoading).toBe(false))
+    expect(rendered.result.current.materialDecisionItems.map((item) => item.id)).toEqual(["motorsaege"])
+
+    act(() => rendered.result.current.setMaterialDecision("motorsaege", "magazin"))
+    await act(async () => {
+      await rendered.result.current.resolveMaterialDecision()
+    })
+    expect(rendered.unassignGroupResource).toHaveBeenCalledExactlyOnceWith("g1", "a1")
+    expect(rendered.removeMaterial).toHaveBeenCalledExactlyOnceWith("stop-2", "motorsaege")
   })
 
   it("offers the next stop from the completion gate, and starts the one it named", () => {
@@ -701,7 +858,7 @@ describe("the material gate takes the crew's word for it", () => {
     // already NAMES the next stop, so it carries the same offer.
     const { result, changeStatusToTop } = renderWorkflow(
       operation({ id: "stop-1", groupId: "g1", status: "returning", crew: [crewMember("AdF Eins")] }),
-      emptyGroupResources,
+      squadOnRoute,
       [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
       [],
       [operation({ id: "stop-2", groupId: "g1", status: "incoming" })],
@@ -752,19 +909,36 @@ describe("the material gate takes the crew's word for it", () => {
   it("keeps offering the same stop from the «Beendet» prompt", () => {
     // The other half of the pair: both offers read one rule, so a stop finished
     // either way sends the squad to the same place.
-    const { result, changeStatusToTop } = renderWorkflow(
+    const { result, boardShows, changeStatusToTop } = renderWorkflow(
       operation({ id: "stop-1", groupId: "g1", status: "active", zuFuss: true }),
-      emptyGroupResources,
+      squadOnRoute,
       [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
       [],
       [operation({ id: "stop-2", groupId: "g1", status: "incoming" })],
     )
 
     act(() => result.current.requestStatusChange("stop-1", "returning"))
+    boardShows("stop-1", "returning")
     expect(result.current.nextStopPrompt?.next.id).toBe("stop-2")
 
     act(() => result.current.startNextStop("stop-2"))
     expect(changeStatusToTop).toHaveBeenLastCalledWith("stop-2", "active")
+    expect(result.current.nextStopPrompt).toBeNull()
+  })
+
+  it("takes the «Beendet» prompt back when another device reopens the finished stop", () => {
+    const { result, boardShows } = renderWorkflow(
+      operation({ id: "stop-1", groupId: "g1", status: "active", zuFuss: true }),
+      squadOnRoute,
+      [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
+      [],
+      [operation({ id: "stop-2", groupId: "g1", status: "incoming" })],
+    )
+    act(() => result.current.requestStatusChange("stop-1", "returning"))
+    boardShows("stop-1", "returning")
+    expect(result.current.nextStopPrompt?.next.id).toBe("stop-2")
+
+    boardShows("stop-1", "active")
     expect(result.current.nextStopPrompt).toBeNull()
   })
 

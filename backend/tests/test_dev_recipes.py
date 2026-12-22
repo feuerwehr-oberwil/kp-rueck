@@ -58,3 +58,9 @@ def test_dev_stack_has_its_own_compose_project() -> None:
     assert calls
     for call in calls:
         assert f"docker compose -p {dev['name']} -f docker-compose.dev.yml" in call, call.strip()
+
+
+def test_dev_database_is_published_on_loopback_only() -> None:
+    # Its password is in this repository; the app ports stay open for a phone, this one must not.
+    dev = yaml.safe_load((ROOT / "docker-compose.dev.yml").read_text())
+    assert dev["services"]["postgres"]["ports"] == ["127.0.0.1:5433:5432"]
