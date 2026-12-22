@@ -137,7 +137,7 @@ function DisplayChrome({
   const { query, setQuery } = useDisplaySearch()
   const isSearchable = SEARCHABLE_PAGES.includes(pathname)
   const searchRef = useRef<HTMLInputElement>(null)
-  // The search's own row below `lg` (the bar has no room for it there): a phone or tablet
+  // The search's own row below `xl` (the bar has no room for it there): a phone or tablet
   // viewer searches the board too (phone sweep 24.11.2026, crosscheck A1).
   const rowSearchRef = useRef<HTMLInputElement>(null)
 
@@ -314,9 +314,9 @@ function DisplayChrome({
               value={query}
               onValueChange={setQuery}
               placeholder={t('layout.searchPlaceholder')}
-              // From lg up only: at 768 the bar had ~30px left for it, «Suchen …» cut to «Su»
-              // and the Ereignis name squeezed to an ellipsis (overflow sweep, 03.10.).
-              containerClassName={cn("ml-2 hidden w-64 shrink-0 lg:block", idleChromeClass, !title && !eventKnown && "invisible")}
+              // From xl up only – the same step as the row below and the tabs' words. In the bar of a
+              // 1024px tablet it left the Ereignis name one letter per line (sweep 22.12.2026).
+              containerClassName={cn("ml-2 hidden w-64 shrink-0 xl:block", idleChromeClass, !title && !eventKnown && "invisible")}
               className="h-7 text-sm"
               // The «S» shortcut is a keyboard's; a touch screen has none to press.
               hint={pointerFine ? <Kbd>S</Kbd> : undefined}
@@ -349,10 +349,10 @@ function DisplayChrome({
                     aria-current={isActive ? "page" : undefined}
                   >
                     <p.icon className="h-3.5 w-3.5 pointer-coarse:size-4" />
-                    {/* A tablet in portrait has no room for four 44px tabs with
-                        their words and the Ereignis name: there only the page
-                        one is on keeps its word, the others are their icon. */}
-                    <span className={cn("hidden sm:inline", !isActive && "pointer-coarse:max-lg:hidden")}>{t(`layout.${p.labelKey}`)}</span>
+                    {/* Under `xl` there is no room for four tabs with their words and the
+                        Ereignis name: only the page one is on keeps its word, the others
+                        are their icon. */}
+                    <span className={cn("hidden", isActive ? "sm:inline" : "xl:inline")}>{t(`layout.${p.labelKey}`)}</span>
                   </Link>
                 )
               })}
@@ -397,7 +397,7 @@ function DisplayChrome({
       )}
 
       {(isSearchable || onTheWay) && (
-        <div className={cn("shrink-0 border-b border-border bg-header px-3 py-2", onTheWay ? "md:hidden" : "lg:hidden", idleChromeClass)}>
+        <div className={cn("shrink-0 border-b border-border bg-header px-3 py-2", onTheWay ? "md:hidden" : "xl:hidden", idleChromeClass)}>
           <SearchInput
             ref={rowSearchRef}
             value={query}
