@@ -61,7 +61,7 @@ describe("FieldStatusNudge", () => {
       <FieldStatusNudge operation={operation({ status: "active", fieldCompleteReportedAt: new Date() })} />,
     )
 
-    expect(screen.getByText("Feld meldet beendet – nach Rückfahrt verschieben?")).toBeDefined()
+    expect(screen.getByText("Feld meldet beendet – nach «Rückfahrt» verschieben?")).toBeDefined()
   })
 
   it("does not re-ask about a card already in or past Rückfahrt", () => {

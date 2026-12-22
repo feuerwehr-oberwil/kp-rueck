@@ -238,7 +238,7 @@ describe('notificationParts — system notifications stay one line', () => {
       'Plus que 2 pièces de matériel disponibles à « TLF »',
     )
     expect(parts({ type: 'missing_location', params: { title: 'Kellerbrand' } }, fr).what).toBe(
-      'L’intervention « Kellerbrand » n’a pas de position géocodée',
+      'L’intervention « Kellerbrand » n’a pas de point sur la carte',
     )
     // Numbers in the locale's own notation.
     expect(parts({ type: 'event_size_limit', params: { store: 'database', used_gb: 4.7, limit_gb: 4 } }).what).toBe(

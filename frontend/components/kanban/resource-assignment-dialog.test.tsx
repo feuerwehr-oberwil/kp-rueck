@@ -535,7 +535,7 @@ describe("special functions in the crew list", () => {
     expect(lines[1].getAttribute("title")).toBe("Korporal · Gebunden · TLF")
     const amber = tile.querySelectorAll('[class*="text-warning-foreground"]')
     expect(amber).toHaveLength(1)
-    expect(amber[0].textContent).toBe("Im Einsatz")
+    expect(amber[0].textContent).toBe("Gebunden")
   })
 
   it("makes a place-like role the where-note of a person on no Einsatz", () => {

@@ -65,7 +65,7 @@ describe('reopenKeptToast', () => {
     expect(description).toBe(
       'Meier Hans bleibt bei Einsatz «7 · Bahnhofstrasse 3» – nicht zurückgeholt. ' +
         'TLF, MTW bleiben bei Auftrag «Keller Süd» – nicht zurückgeholt. ' +
-        'Pio ist anderswo eingeteilt – nicht zurückgeholt.',
+        'Pio ist anderswo zugewiesen – nicht zurückgeholt.',
     )
     expect(action.label).toBe('Zum Einsatz')
     action.onClick()

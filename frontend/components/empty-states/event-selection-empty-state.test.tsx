@@ -172,7 +172,7 @@ describe('EventSelectionEmptyState with an orange MeteoSchweiz warning and no Er
     wx.weather = stormy
     ctx.error = 'Failed to load events'
     renderWithIntl(<EventSelectionEmptyState />)
-    expect(screen.getByRole('alert')).toHaveTextContent('Erneut versuchen')
+    expect(screen.getByRole('alert')).toHaveTextContent('Erneut laden')
     expect(screen.queryByRole('heading', { name: 'Ereignis wählen' })).toBeNull()
     expect(screen.queryByText('Ereignis vorbereiten?')).toBeNull()
   })
