@@ -6,6 +6,7 @@ import logging
 import os
 import shutil
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from ..config import get_settings
+from ..demo_scope import UNSCOPED
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 
@@ -473,6 +475,12 @@ class PhotoStorageService:
 
         return False
 
+    def delete_incident_photos(self, incident_ids: Iterable[uuid.UUID]) -> None:
+        """Remove the photo directories of Einsätze that are gone (the demo frees the Ereignisse
+        of a visitor who is away, api/health.py). Best effort: a missing directory is fine."""
+        for incident_id in incident_ids:
+            shutil.rmtree(self._inside_photos_dir(str(incident_id)), ignore_errors=True)
+
 
 # Singleton instance
 photo_storage = PhotoStorageService()
@@ -514,7 +522,13 @@ async def enforce_demo_photo_limits(
     filename = func.jsonb_array_elements_text(photos_column).label("filename")
     files = select(model.incident_id, filename).distinct().subquery()
     # Character 15 of a UUID is its version digit.
-    uploads = select(func.count()).select_from(files).where(func.substr(files.c.filename, 15, 1) != "5")
+    # The cap guards the whole demo's disk, so it counts every visitor's photos.
+    uploads = (
+        select(func.count())
+        .select_from(files)
+        .where(func.substr(files.c.filename, 15, 1) != "5")
+        .execution_options(**UNSCOPED)
+    )
     total = await db.scalar(uploads) or 0
     if total >= DEMO_MAX_PHOTOS:
         raise CodedHTTPException(

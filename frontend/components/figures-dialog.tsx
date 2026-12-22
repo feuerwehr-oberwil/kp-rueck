@@ -19,6 +19,8 @@ import { ResponsiveDialog, ResponsiveDialogBody } from "@/components/ui/responsi
 import { useIsMobile } from "@/components/ui/use-mobile"
 import { EventFiguresPanel } from "@/components/event-figures"
 import { useEvent } from "@/lib/contexts/event-context"
+import { useOperations } from "@/lib/contexts/operations-context"
+import { getIncidentRefParts } from "@/lib/incident-types"
 import { requestIncidentHighlight } from "@/lib/notification-highlight"
 import { boardDetailHref } from "@/lib/incident-detail"
 import { OVERVIEW_TARGET } from "@/lib/detail-target"
@@ -32,6 +34,7 @@ export function toggleFigures() {
 export function FiguresDialog() {
   const t = useTranslations("events.figures")
   const { selectedEvent } = useEvent()
+  const { operations } = useOperations()
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   const router = useRouter()
@@ -51,8 +54,22 @@ export function FiguresDialog() {
     else router.push(boardDetailHref(incidentId, OVERVIEW_TARGET))
   }
 
+  // The oldest waiting «Hoch» is named as on its card and on the wall («7 · Bahnhofstrasse 22»):
+  // the title the figures carry is on no card. An Einsatz the board does not have keeps the title.
+  const incidentLabel = (incidentId: string) => {
+    const operation = operations.find((op) => op.id === incidentId)
+    return operation ? getIncidentRefParts(operation).head : undefined
+  }
+
   const title = t(selectedEvent?.training_flag ? "titleTraining" : "title")
-  const panel = <EventFiguresPanel eventId={selectedEvent?.id ?? null} enabled={open} onOpenIncident={openIncident} />
+  const panel = (
+    <EventFiguresPanel
+      eventId={selectedEvent?.id ?? null}
+      enabled={open}
+      onOpenIncident={openIncident}
+      incidentLabel={incidentLabel}
+    />
+  )
 
   // The phone: the one bottom sheet (FRONTEND.md, phone geometry) – it opens without focusing
   // anything, and the Ereignis is its own line under the title. A desk names it in the title.

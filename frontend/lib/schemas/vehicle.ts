@@ -5,25 +5,27 @@ import type { ApiVehicle, ApiVehicleUpdate } from "@/lib/api-client";
 const vehicleStatusSchema = z.enum(["available", "unavailable"]);
 
 // The limits are the API's (backend/app/schemas/vehicles.py), which refuses longer with a 422.
+// Each message is a function: zod asks for the text when a value fails, so it is in the page's
+// language then, and nothing translates while this module loads (lib/i18n-messages.ts).
 export const vehicleFormSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, translateOutsideReact("settings.validation.nameRequired"))
-    .max(100, translateOutsideReact("settings.validation.max100")),
+    .min(1, { error: () => translateOutsideReact("settings.validation.nameRequired") })
+    .max(100, { error: () => translateOutsideReact("settings.validation.max100") }),
   /** Required by the API; the form has no field for it and sends the name
    *  (cut to the column) when it is blank — see `vehicleTypeFor`. */
-  type: z.string().trim().max(50, translateOutsideReact("settings.validation.max50")).optional().default(""),
+  type: z.string().trim().max(50, { error: () => translateOutsideReact("settings.validation.max50") }).optional().default(""),
   display_order: z
-    .number({ message: translateOutsideReact("settings.validation.orderNumber") })
-    .int(translateOutsideReact("settings.validation.orderInt"))
-    .min(1, translateOutsideReact("settings.validation.orderMin1")),
+    .number({ error: () => translateOutsideReact("settings.validation.orderNumber") })
+    .int({ error: () => translateOutsideReact("settings.validation.orderInt") })
+    .min(1, { error: () => translateOutsideReact("settings.validation.orderMin1") }),
   status: vehicleStatusSchema,
   radio_call_sign: z
     .string()
     .trim()
-    .min(1, translateOutsideReact("settings.validation.callsignRequired"))
-    .max(40, translateOutsideReact("settings.validation.max40")),
+    .min(1, { error: () => translateOutsideReact("settings.validation.callsignRequired") })
+    .max(40, { error: () => translateOutsideReact("settings.validation.max40") }),
 });
 
 export type VehicleFormValues = z.input<typeof vehicleFormSchema>;

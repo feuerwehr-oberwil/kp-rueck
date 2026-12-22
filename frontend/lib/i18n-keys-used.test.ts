@@ -6,7 +6,7 @@ import de from '@/messages/de.json'
 
 // --- every literal key the code asks for exists ------------------------------------
 //
-// The catalogue tests (i18n-messages.test.ts, i18n.test.ts) compare the catalogues with
+// The catalogue tests (i18n-catalogues.test.ts, i18n.test.ts) compare the catalogues with
 // EACH OTHER: fr covers de, placeholders match, nothing is blank. None of them looks at
 // the code, so a key renamed in de.json AND fr.json together passes all of them while
 // every call site still asking for the old name renders the raw key. That is exactly

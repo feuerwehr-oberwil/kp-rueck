@@ -57,6 +57,7 @@ const SOURCE_BY_TYPE: Partial<Record<NotificationType, NotificationSource>> = {
   vehicle_arrived: 'vehicle',
   time_overdue: 'time',
   personnel_leaving: 'time',
+  journal_due: 'time',
   training_emergency: 'alarm',
   gps_arrival: 'vehicle',
   gps_release: 'vehicle',
@@ -270,6 +271,13 @@ function build(type: string, p: Params, t: NotificationTranslator): Built | unde
       return { what: t(`${M}.leavingAt`, { time }), who: str(p, 'name') }
     }
 
+    // A Pendenz from the Verlauf is due: the line itself is what is asked (block 27).
+    case 'journal_due': {
+      const time = formatTime(str(p, 'due'))
+      if (!time) throw new MissingParam('due')
+      return { what: str(p, 'text'), where: optStr(p, 'place'), who: t(`${M}.pendenzDue`, { time }) }
+    }
+
     // The rest is one sentence about no Schadenplatz — it stays one line.
     case 'no_personnel':
       return { what: t(`${M}.noPersonnel`) }
@@ -294,6 +302,9 @@ function build(type: string, p: Params, t: NotificationTranslator): Built | unde
 
     case 'feld_code_rotated':
       return { what: t(`${M}.feldCodeRotated`, { event: str(p, 'event') }) }
+
+    case 'feld_code_budget_spent':
+      return { what: t(`${M}.feldCodeBudgetSpent`, { event: str(p, 'event') }) }
 
     default:
       return undefined

@@ -23,7 +23,7 @@ import {
 import { defaultFilter } from "cmdk"
 import { DispatchChoice, DispatchPersonHit, DispatchPreview } from "@/components/ui/command-dispatch-preview"
 import { personMatchesQuery } from "@/lib/resource-status"
-import { Kbd } from "@/components/ui/kbd"
+import { EnterGlyph, Kbd } from "@/components/ui/kbd"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import {
   completeDispatch,
@@ -83,12 +83,6 @@ import { PriorityGlyph } from "@/components/ui/priority-glyph"
 // Hints come from the one chord table — they said «G K» for weeks after the
 // chord had moved to G B.
 import { gPrefixHint } from "@/lib/hooks/use-g-prefix-navigation"
-import { emitAppEvent, onAppEvent } from "@/lib/app-events"
-
-/** Open the palette from a mouse entry point (the welcome card, the user menu). */
-export function openCommandPalette() {
-  emitAppEvent("kp:open-command-palette")
-}
 
 /**
  * Rows of the type-to-dispatch block carry their rank in their value
@@ -141,7 +135,8 @@ function previewValue(parsed: ParsedDispatch): string {
   return score === 2 ? PREVIEW_VALUE : `${DISPATCH_VALUE}${score}:preview`
 }
 
-export function CommandPalette() {
+/** Controlled: the shell owns `open` and the keys behind it (`useCommandPaletteOpen`). */
+export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations('common.commandPalette')
   // Below 768px the field is 16px (no iOS focus zoom) and has ~226px at 360: the long
   // dispatch placeholder was clipped there, so the phone gets the short one – never a
@@ -168,7 +163,6 @@ export function CommandPalette() {
     { command: 'complete', Icon: CheckCircle2, label: tKanban('card.completeIncident'), dialog: true },
     { command: 'print', Icon: Printer, label: tKanban('common.printSlip') },
   ]
-  const [open, setOpen] = useState(false)
   const router = useRouter()
 
   // Get handlers from context
@@ -311,27 +305,10 @@ export function CommandPalette() {
   // otherwise the CommandItem stays visible but `disabled` greys it out.
   const incidentOnly = (fn?: () => void) => (hasSelectedIncident ? fn : undefined)
 
-  // Listen for Cmd/Ctrl+K and the programmatic open event
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      // toLowerCase so Caps Lock / Shift (e.key === "K") still opens it.
-      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        setOpen((open) => !open)
-      }
-    }
-    document.addEventListener("keydown", down)
-    const offOpen = onAppEvent("kp:open-command-palette", () => setOpen(true))
-    return () => {
-      document.removeEventListener("keydown", down)
-      offOpen()
-    }
-  }, [])
-
   const runCommand = useCallback((command: () => void) => {
-    setOpen(false)
+    onOpenChange(false)
     command()
-  }, [])
+  }, [onOpenChange])
 
   // ↵ on the preview. Nothing happens before it — and nothing on a plan that is
   // still asking (a «which one?», an unknown number), which keeps the palette open.
@@ -413,7 +390,7 @@ export function CommandPalette() {
   ) : null
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="overflow-hidden p-0 shadow-lg" showCloseButton={false}>
         <DialogHeader className="sr-only">
           <DialogTitle>{t('title')}</DialogTitle>
@@ -781,7 +758,7 @@ export function CommandPalette() {
               >
                 <Pencil className="mr-2 h-4 w-4" />
                 <span>{t('openDetails')}</span>
-                <span className="ml-auto text-xs text-muted-foreground">↵</span>
+                <span className="ml-auto text-xs text-muted-foreground"><EnterGlyph /></span>
               </CommandItem>
               <CommandItem
                 disabled={!hasSelectedIncident}

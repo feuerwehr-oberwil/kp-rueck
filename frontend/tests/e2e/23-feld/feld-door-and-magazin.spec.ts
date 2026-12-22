@@ -147,13 +147,13 @@ async function fieldPhone(browser: Browser): Promise<{ page: Page; feld: FeldPag
 }
 
 /**
- * Four digits that are not the Ereignis' own — one past it, wrapping at 9999.
+ * As many digits as the Ereignis' own code, but not it — one past it, wrapping at 999999.
  *
- * Derived rather than hard-coded: a literal would be the right code roughly once
- * every ten thousand runs, and that failure would look like a broken door.
+ * Derived rather than hard-coded: a literal would be the right code once in a
+ * million runs, and that failure would look like a broken door.
  */
 function wrongCode(code: string): string {
-  return String((Number(code) + 1) % 10000).padStart(4, '0');
+  return String((Number(code) + 1) % 10 ** code.length).padStart(code.length, '0');
 }
 
 /** The street part of the address — what both `/feld` list and detail render. */

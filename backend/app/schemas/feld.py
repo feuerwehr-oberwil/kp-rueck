@@ -22,6 +22,7 @@ from ..json_columns import CostSnapshotEntry
 from .field_requests import FieldRequestResponse
 from .fields import OptionalText50
 from .incidents import IncidentFields, IncidentPriority, IncidentType, LocationFields
+from .journal import JournalEntryOut
 
 # 'none'      – no schadenplatz_reports row for this incident yet
 # 'draft'     – a row exists but is_draft is still True
@@ -72,15 +73,19 @@ class FeldContextResponse(BaseModel):
     the right brigade and the right Ereignis; the code gates the roster and the
     work, never the name of the drill. `station_name` is the Allgemein setting
     and may be empty on an unconfigured station.
+
+    `code_length` is how many digits the door asks for: six, or four for a code made before
+    the six-digit codes (`models.FELD_CODE_DIGITS`), so its posters and slips stay valid.
     """
 
     event_name: str
     training_flag: bool
     station_name: str
+    code_length: int
 
 
 class FeldUnlockRequest(BaseModel):
-    """The four digits from under the QR poster — or none at all from a phone that is logged in.
+    """The digits from under the QR poster — or none at all from a phone that is logged in.
 
     ``code`` omitted (or null) asks to be let in on the caller's Rück session instead: a person
     who has a login on this station is not who the code keeps out. Without a valid session that
@@ -965,6 +970,12 @@ class EventRestliste(BaseModel):
     # open items the three lists above do not carry.
     open_incidents: list[RestlisteIncident] = []
     attendees_present: int = 0
+    # Also for the archive dialog: Pendenzen nobody has ticked off – an archived Ereignis
+    # never rings for them (Fable hunt 11.12.2026, kp-rueck-2).
+    open_pendenzen: list[JournalEntryOut] = []
+    # A fingerprint of the facts above (not of titles or texts). The archive sends back the one
+    # it was shown; a different one now means «Seit der Prüfung geändert» (kp-rueck-13).
+    revision: str = ""
 
 
 class RapportPhotosResponse(BaseModel):

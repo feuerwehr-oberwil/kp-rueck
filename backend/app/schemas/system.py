@@ -32,6 +32,9 @@ class HealthResponse(BaseModel):
     """`GET /health`, for load balancers and uptime monitors."""
 
     status: Literal["healthy"]
+    #: The git commit this build came from, "dev" when unknown. The live check after a deploy
+    #: compares it with the expected deployment commit.
+    commit: str
     disk: DiskReport | DiskUnknown
 
 
@@ -107,11 +110,10 @@ DemoStatus = DemoOff | DemoOn
 
 
 class DemoSandboxResponse(BaseModel):
-    """The visitor's own sandbox Ereignis – or, at the cap, the oldest one (`reused`)."""
+    """The visitor's own sandbox Ereignis."""
 
     event_id: UUID
     name: str
-    reused: bool
 
 
 class DemoResetResponse(BaseModel):

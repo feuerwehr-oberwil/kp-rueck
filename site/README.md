@@ -6,6 +6,9 @@ Statische Seite, kein Framework – aber **generiert**, in fünf Sprachen (DE, F
 site/
   index.template.html   ← Struktur und Markup (Text steht hier NICHT)
   404.template.html     ← die eine Fehlerseite für alle Sprachen
+  demo.template.html    ← die Warteseite vor der Demo (weckt sie und öffnet ihr Login)
+  demo.test.mjs         ← prüft, wohin jede gebaute Warteseite führt
+  images.test.mjs       ← prüft, dass jedes Bild existiert, das eine gebaute Seite nennt (srcset)
   content/config.json   ← welche Sprachen es gibt, unter welcher URL, und die Adresse von kp-front.ch
   content/de.json       ← der deutsche Text – die Grundlage
   content/fr.json       ← die Übersetzungen, je über de.json gelegt
@@ -13,20 +16,23 @@ site/
   content/rm.json
   content/en.json
   content/release.json  ← der zuletzt gesehene GitHub-Release (gebaut, eingecheckt)
-  landing.css           ← das gemeinsame Design von KP Rück und KP Front
+  landing.css           ← das gemeinsame Design von KP Rück und KP Front (die Seiten tragen es minifiziert und inline)
   theme.js              ← hell/dunkel, wird in jede Seite eingebettet
   fonts/                ← Sora + Spline Sans Mono (variable, gehostet, kein CDN)
   favicon.svg           ← das Tab-Icon, als Datei, die ein Crawler abrufen kann
   apple-touch-icon.png  ← dieselbe Marke randlos in 180 px (iOS-Home-Bildschirm, Lesezeichen)
   shots/                ← Screenshots aus einer echten Instanz: shots/desktop/, shots/phone/
-                          (generiert, WebP; shots/dark/<gerät>/ nachts)
-  capture.mjs           ← nimmt shots/ neu auf
+                          (generiert, WebP; shots/dark/<gerät>/ nachts; kleinere Kopien in <gerät>/<breite>/)
+  shots/clips/          ← Standbilder der drei Lern-Clips im Streifen «Die App in Clips»
+  loops/                ← kurze stumme MP4 über einigen Bildern: loops/<gerät>/, nachts loops/dark/<gerät>/
+  capture.mjs           ← nimmt shots/ und loops/ neu auf
   build.mjs             ← baut aus Vorlage + Texten die Seiten
   llms.txt              ← Kurzbeschreibung für Sprachmodelle (von Hand gepflegt)
   CNAME                 ← kp-rueck.ch für GitHub Pages
 
   index.html            ← gebaut, eingecheckt, wird ausgeliefert
   fr/ it/ rm/ en/index.html  ← dito, je Sprache
+  demo/index.html       ← die gebaute Warteseite; fr/demo/, it/demo/, rm/demo/, en/demo/ dito
   404.html              ← gebaut, eingecheckt
   sitemap.xml           ← gebaut, eingecheckt
   robots.txt            ← gebaut, eingecheckt
@@ -39,6 +45,8 @@ site/
 node site/build.mjs            # fragt GitHub nach dem neusten Release, schreibt index.html, die Sprachseiten, 404.html, sitemap.xml, robots.txt und dist/
 node site/build.mjs --offline  # dasselbe aus content/release.json, ohne GitHub zu fragen
 node site/build.mjs --check    # schreibt nichts, meldet nur Abweichungen (das macht die CI – offline)
+node --test site/demo.test.mjs # führt jede gebaute Warteseite aus: wohin öffnet sie die Demo? (CI)
+node --test site/images.test.mjs # nennt eine gebaute Seite ein Bild, das fehlt? (CI)
 ```
 
 **Nach einem Release neu bauen und committen.** Die Footer-Zeile («Aktuelle Version v… · Datum ·
@@ -87,6 +95,12 @@ Bewusst entschieden und nicht aus Versehen so:
   der FAQ «In welchen Sprachen ist KP Rück verfügbar?» und in `product.inLanguage`
   (`config.json`, → `SoftwareApplication.inLanguage`). Wer der App eine Sprache gibt, zieht
   beide nach, in allen fünf Texten. Die Website-Sprachen stehen auf `WebSite`/`WebPage`.
+- **Die Warteseite gibt der Demo ihre Sprache mit, wenn die App sie vollständig hat**
+  (`product.inLanguage`): `/fr/demo/` öffnet `login?lang=fr`. Das Skript der Seite hängt die
+  Sprache an; die Links für Browser ohne Skript führen auf `login` ohne Sprache. Die deutsche Seite und die Seiten
+  einer Sprache, die die App nicht hat, nennen keine: dort zeigt die App, was zuletzt in ihr
+  gewählt wurde, beim ersten Besuch Deutsch. Bekommt die App eine Sprache, ändert sich auch die
+  Tabelle in `demo.test.mjs`.
 - **Eine Übersetzung, die keine Feuerwehr-Person dieser Sprache gelesen hat, sagt das oben auf
   der Seite** (`notice` in `fr.json`, `it.json` und `rm.json`). Diese Zeile verschwindet, wenn
   jemand gegengelesen hat – sie ist kein Dekor. Es ist dieselbe Freigabe-Person, die Plan 06 braucht.
@@ -122,8 +136,8 @@ chapter's `h2`). The texts are `lightbox.*` in `content/*.json`.
 
 Capture both real app palettes: `shots/<device>/<name>.webp` is light, and
 `shots/dark/<device>/<name>.webp` is its night counterpart, with matching names and dimensions.
-The hero's desktop picture also has a 992px version. The link-preview JPEG and README PNGs
-remain light. Do not simulate night mode by filtering a day screenshot.
+Every device picture also has smaller copies (see «Screenshots aktualisieren»). The link-preview
+JPEG and README PNGs remain light. Do not simulate night mode by filtering a day screenshot.
 
 ```bash
 node site/capture.mjs --site-only             # both themes, leave README PNGs alone
@@ -150,11 +164,23 @@ single-file hand-out in `dist/` carries no tab icon.
 
 ## Screenshots aktualisieren
 
+**Alles neu, in einem Befehl** – Bilder und Loops, beide Themes, ohne die README-PNGs, dann bauen:
+
+```bash
+FFMPEG=~/.local/share/x-ffmpeg/ffmpeg node site/capture.mjs --site-only && node site/build.mjs
+```
+
+Der Lauf dauert einige Minuten. Aus einer Agent-Shell, die lange Jobs anhält, über
+`systemd-run --user --unit=kp-capture --working-directory=$PWD …` starten. Einzeln:
+
 ```bash
 node site/capture.mjs                            # gegen https://demo.kp-rueck.ch
+node site/capture.mjs --stills                   # nur die Bilder, keine Loops
+node site/capture.mjs --loops                    # nur die Loops
 node site/capture.mjs --base http://localhost:3000
 node site/capture.mjs --only board,karte         # nur einzelne Bilder
 node site/capture.mjs --device phone             # nur ein Gerät
+node site/capture.mjs --variants                 # nur die kleineren Kopien, aus den Bildern in shots/
 node site/build.mjs                              # danach neu bauen
 ```
 
@@ -176,25 +202,65 @@ pairs «what it replaces» with its picture. A chapter with `img.desktop` shows 
 picture on wide screens and `img.phone` on narrow ones; a chapter with only `img.phone` shows
 the phone everywhere. A new picture is an entry in the script's `shots` list **and** an `img`
 in `content/de.json` – the file names are the contract between the two. The file name stays
-in `de.json`; the translations inherit it and only describe it (`alt`). The hero's small
-version (`board-992.webp`) is named in `index.template.html` itself: rename the hero shot, edit
-the template too.
+in `de.json`; the translations inherit it and only describe it (`alt`).
+
+**Every device picture comes in several widths.** The page offers them in `srcset` with a
+`sizes` that matches the picture's CSS width, so a phone loads a copy near its own size instead of
+the full file. The widths are `DEVICES.*.widths` in `capture.mjs` and are written out in
+`index.template.html`: change both, then run `--variants`. `site/images.test.mjs` fails when a
+page names a file that does not exist.
 
 **Das Format ist WebP** – dieselbe Aufnahme wiegt deutlich weniger als das JPEG von früher, und
 encodiert wird im Chromium, den Playwright ohnehin mitbringt (keine zweite Abhängigkeit, kein
-`cwebp` auf dem Rechner). Day captures produce three outputs; night captures produce both WebP sizes:
+`cwebp` auf dem Rechner). Day and night captures write the full picture and its smaller copies; the board by day also writes the JPEG:
 
 | Datei | wofür |
 | --- | --- |
 | `<gerät>/<name>.webp` | die Bilder im Hero und in den Kapiteln, und die Lightbox (Desktop 1500 px, Telefon 780 px breit) |
-| `desktop/board-992.webp` | das Hero-Bild auf Telefonen und 1x-Bildschirmen – breiter als 992 px wird es nie gezeigt (`.wrap` = 1040 px minus 2×24 px) |
+| `<gerät>/<breite>/<name>.webp` | die kleineren Kopien für `srcset` (Desktop 501–1271 px, Telefon 241–623 px) |
 | `board.jpg` | **nur** die Linkvorschau (`og:image`): WhatsApp, Facebook und Co. zeigen kein WebP |
 
 Die kleine Fassung und das JPEG entstehen an dem einen Shot, der im Skript `hero: true` trägt.
 
-Zwei Dinge zur Demo: jeder Besuch legt eine eigene Übungslage an, und die Demo wird täglich um
-00:00 zurückgesetzt. Ein Capture-Lauf hinterlässt also eine zusätzliche Lage, die beim nächsten
-Reset wieder verschwindet.
+### Loops
+
+A few device pictures move: three stills have a short muted loop that plays over them while
+they are on screen (script «Loops» in `index.template.html`; its `LOOPS` list names them). Every
+picture of such a still moves, so five places on the page: the board in the hero and in its
+chapter, the Feld view in the hero and in its chapter, and the Meldung chapter. The still stays underneath – for crawlers, the lightbox, reduced
+motion, Data Saver, a refused autoplay and the single-file hand-out. A pause button stops all
+of them (WCAG 2.2.2).
+
+Every site capture records them too (`--loops` alone, `--stills` without). Each loop is recorded
+from Chromium's screencast on the still's device and named after it: `loops/desktop/board.mp4`
+moves `shots/desktop/board.webp`, night twin under `loops/dark/`. The scenes (`loopScenes` in
+`capture.mjs`) drag, tap and type on the demo; every sign-in there opens its own Demo-Lage, so a
+take needs no reset and leaves only one more Lage until the next reset. The screencast shows no
+pointer, so the scene draws one: an arrow on the desk, a touch ring on the phone. The phone loop
+is the app alone, in CSS pixels scaled up to 780 wide (a little softer than the still); the page
+lays it between the still's status-bar and home-indicator gaps. The encoding needs **ffmpeg** –
+on `PATH`, or `FFMPEG=/path/to/ffmpeg`; the run checks for it before the first page. A new loop
+is a scene in `loopScenes` plus its name in `LOOPS`.
+
+### Clip-Standbilder
+
+Der Streifen «Die App in Clips» (`#lernen`) verlinkt drei Clips der Lern-Clips-Seite
+(`https://lernen.kp-front.ch/?app=rueck&clip=<id>`). Nummer und Länge stehen in der Vorlage und
+kommen aus `https://lernen.kp-front.ch/rueck/catalogue.json`, Anzahl und Minuten in `clips.p`
+ebenso. Die Standbilder sind Einzelbilder der Clips, 800 × 450:
+
+```bash
+curl -sO https://lernen.kp-front.ch/rueck/das-board-ueberblick.mp4
+ffmpeg -ss 12 -i das-board-ueberblick.mp4 -frames:v 1 -vf scale=800:-1:flags=lanczos \
+  -c:v libwebp -quality 80 site/shots/clips/das-board-ueberblick.webp
+```
+
+(`zuweisen-ziehen` bei 37 s, `reko-und-status-rekolink` bei 42 s – ein Moment ohne Abdunklung.)
+
+Zwei Dinge zur Demo: jeder Besuch legt eine eigene Übungslage an, und die Demo wird bei jedem
+Start zurückgesetzt (sie schläft, wenn niemand sie nutzt) und, ist sie wach, um 00:00. Ein
+Capture-Lauf hinterlässt also eine zusätzliche Lage, die beim nächsten Reset wieder verschwindet.
+Schläft die Demo, dauert der erste Aufruf 10–30 Sekunden; `capture.mjs` wartet so lange.
 
 ## Kontakt
 
@@ -206,11 +272,13 @@ Wer die Templates umbenennt, muss die `?template=…`-Links in `index.template.h
 
 ## Design
 
-Das Aussehen («Schweizer Plakat × Tageslicht») steckt komplett in `landing.css`, und **diese
+Das Aussehen («Schweizer Plakat × Tageslicht») steckt in `landing.css`, und **diese
 Datei ist in kp-rueck und kp-front identisch** (`landing-runtime` in
 [`shared/MANIFEST.json`](../shared/MANIFEST.json)). Wer das Design ändert, ändert es zuerst in
 kp-front und folgt dann den Schritten in [`shared/README.md`](../shared/README.md) (Kopie,
-Manifest, gleichnamiger Branch) – sonst schlägt der Shared-Files-Check fehl. Nur Vorlage, Texte und
+Manifest, gleichnamiger Branch) – sonst schlägt der Shared-Files-Check fehl. Was nur eine der
+beiden Seiten hat, steht in deren Vorlage als `<style>` gleich nach dem Stylesheet: hier das
+dunkle Hero-Band, die Loops und der Clip-Streifen. Nur Vorlage, Texte und
 `config.json` unterscheiden sich: Inhalt, Bilder und die gegenseitige Verlinkung
 (`kp-rueck.ch` ⇄ `kp-front.ch`). Die Schwesterseite steht als `sister` in `config.json`;
 `build.mjs` hängt den Sprachordner an, so führt `/fr/` auf `https://kp-front.ch/fr/`. Nur die

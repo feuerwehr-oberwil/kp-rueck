@@ -31,6 +31,9 @@ interface UseBoardDispatchInput {
   drops: BoardDrops
   /** Asked before ⌘K moves a card – see `holdStatusMove` in use-incident-status-workflow. */
   holdStatusMove: (operationId: string, targetStatus: OperationStatus) => boolean
+  /** Asked after ⌘K moved a card: the receipt waits while the move's question is open
+   *  (`isMoveQuestionOpen` in use-incident-status-workflow). */
+  isMoveQuestionOpen: (operationId: string) => boolean
   resourceBindings: Pick<ReturnType<typeof useResourceBindings>, "collectPersonBindings" | "collectMaterialBindings" | "followBinding">
   layout: Pick<BoardLayout, "setShowLeftSidebar" | "setShowRightSidebar">
   sheets: Pick<BoardSheets, "setActiveFooterSheet" | "setAuftraegeFocusGroupId">
@@ -47,6 +50,7 @@ interface UseBoardDispatchInput {
 export function useBoardDispatch({
   drops,
   holdStatusMove,
+  isMoveQuestionOpen,
   resourceBindings,
   layout,
   sheets,
@@ -172,15 +176,16 @@ export function useBoardDispatch({
     labelOf: (operation) => getIncidentLocationLabel(operation),
     restore: release.restore,
     assign: assignFromPalette,
-    setPriority: (operationId, priority) => updateOperation(operationId, { priority }),
+    setPriority: (operationId, priority) => { void updateOperation(operationId, { priority }) },
     moveStatus: (operationId, status, previous) => {
       if (holdStatusMove(operationId, status)) return false
-      updateOperation(operationId, { status })
+      void updateOperation(operationId, { status })
       afterStatusMove(operationId, status, previous)
       return true
     },
-    revertPriority: (operationId, priority) => updateOperation(operationId, { priority }),
-    revertStatus: (operationId, status) => updateOperation(operationId, { status }),
+    isMoveQuestionOpen,
+    revertPriority: (operationId, priority) => { void updateOperation(operationId, { priority }) },
+    revertStatus: (operationId, status) => { void updateOperation(operationId, { status }) },
     removeCrew,
     removeReko,
     removeVehicle,

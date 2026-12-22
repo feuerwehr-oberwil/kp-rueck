@@ -141,6 +141,9 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           cache-from: type=gha,scope=backend
+          # The commit /health reports (backend/Dockerfile).
+          build-args: |
+            GIT_SHA=${{ github.sha }}
           tags: ${{ steps.tags.outputs.backend }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

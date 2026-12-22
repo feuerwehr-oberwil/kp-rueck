@@ -52,6 +52,22 @@ describe('ChoiceDialog', () => {
     expect(cancel).toHaveClass('bg-action', 'text-action-foreground')
     expect(cancel.className).not.toMatch(/dark:bg-input/)
   })
+
+  // Manuel, round 19 (27.11.2026): «Abbrechen Enter» read as two words – the cap is the key symbol.
+  it('marks Abbrechen with the ↵ cap, not the word Enter', () => {
+    renderWithIntl(
+      <ChoiceDialog
+        title="Doppelbelegung"
+        description="TLF ist schon im Einsatz."
+        choices={[choice('v', 'Jetzt verschieben'), choice('d', 'Danach vormerken')]}
+        onCancel={vi.fn()}
+      />,
+    )
+
+    const cancel = screen.getByRole('button', { name: 'Abbrechen' })
+    expect(cancel).toHaveAttribute('aria-keyshortcuts', 'Enter')
+    expect(cancel.querySelector('kbd [aria-hidden]')?.textContent).toBe('↵')
+  })
 })
 
 describe('ChoiceDiagram', () => {

@@ -15,6 +15,13 @@ export function isLocated(op: Operation | undefined): op is LocatedOperation {
   return Number.isFinite(lat) && Number.isFinite(lng)
 }
 
+/** «400 m» below ~1 km, «1,2 km» above – rounded so it reads as an estimate, not a
+ *  measurement (it is straight-line, not driving distance). The caller sets «≈» before it. */
+export function formatDistance(meters: number): string {
+  if (meters < 950) return `${Math.max(50, Math.round(meters / 50) * 50)} m`
+  return `${(meters / 1000).toFixed(1).replace(".", ",")} km`
+}
+
 /** Great-circle distance in kilometres between two `[lat, lng]` – the app's one haversine. */
 export function haversineKm(a: [number, number], b: [number, number]): number {
   const R = 6371

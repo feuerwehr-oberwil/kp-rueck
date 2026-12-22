@@ -2,9 +2,9 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ getEvent: vi.fn() }))
-vi.mock('@/lib/api-client', () => ({ apiClient: { getEvent: mocks.getEvent, getEvents: vi.fn() } }))
-vi.mock('./auth-context', () => ({ useAuth: () => ({ isAuthenticated: true, loading: false }) }))
+const mocks = vi.hoisted(() => ({ getEvent: vi.fn(), getEvents: vi.fn(), auth: { isAuthenticated: true, loading: false } }))
+vi.mock('@/lib/api-client', () => ({ apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents } }))
+vi.mock('./auth-context', () => ({ useAuth: () => mocks.auth }))
 
 import { EventProvider, useEvent } from './event-context'
 
@@ -23,6 +23,8 @@ beforeEach(() => {
     },
   })
   mocks.getEvent.mockReset()
+  mocks.getEvents.mockReset()
+  mocks.auth = { isAuthenticated: true, loading: false }
 })
 
 describe('EventProvider restoring the last Ereignis on launch', () => {
@@ -44,6 +46,23 @@ describe('EventProvider restoring the last Ereignis on launch', () => {
     expect(seen.some(([loaded, id]) => loaded && id === null)).toBe(false)
   })
 
+  it('knows the name of the Ereignis it is restoring, and lets go of it once it is in', async () => {
+    storage.set('kp-rueck-selected-event', ID)
+    storage.set('kp-rueck-selected-event-title', JSON.stringify({ id: ID, name: 'Unwetter Oberwil', training_flag: true }))
+    let answer: (event: unknown) => void = () => {}
+    mocks.getEvent.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const { result } = renderHook(() => useEvent(), { wrapper })
+    await waitFor(() => expect(result.current.restoringEvent).toMatchObject({ name: 'Unwetter Oberwil', training_flag: true }))
+    expect(result.current.selectedEvent).toBeNull()
+
+    answer({
+      id: ID, name: 'Unwetter Oberwil', training_flag: true, created_at: '2026-10-02T00:00:00Z',
+      updated_at: '2026-10-02T00:00:00Z', archived_at: null, last_activity_at: '2026-10-02T00:00:00Z', incident_count: 21,
+    })
+    await waitFor(() => expect(result.current.isEventLoaded).toBe(true))
+    expect(result.current.restoringEvent).toBeNull()
+  })
+
   it('reports «loaded, no Ereignis» once when the stored one no longer exists', async () => {
     storage.set('kp-rueck-selected-event', ID)
     mocks.getEvent.mockRejectedValue(new Error('404'))
@@ -51,5 +70,33 @@ describe('EventProvider restoring the last Ereignis on launch', () => {
     await waitFor(() => expect(result.current.isEventLoaded).toBe(true))
     expect(result.current.selectedEvent).toBeNull()
     expect(storage.has('kp-rueck-selected-event')).toBe(false)
+  })
+})
+
+describe('EventProvider listing the Ereignisse', () => {
+  it('keeps the server\'s total, which the capped list is shorter than', async () => {
+    mocks.getEvents.mockResolvedValue({
+      events: [
+        {
+          id: ID, name: 'Unwetter Oberwil', training_flag: false, created_at: '2026-10-02T00:00:00Z',
+          updated_at: '2026-10-02T00:00:00Z', archived_at: null, last_activity_at: '2026-10-02T00:00:00Z', incident_count: 21,
+        },
+      ],
+      total: 640,
+    })
+    const { result } = renderHook(() => useEvent(), { wrapper })
+    await waitFor(() => expect(result.current.events).toHaveLength(1))
+    expect(result.current.eventsTotal).toBe(640)
+  })
+
+  it('never reports «read, and empty» while the session is still being read', async () => {
+    mocks.auth = { isAuthenticated: false, loading: true }
+    mocks.getEvents.mockReturnValue(new Promise(() => {}))
+    const { result, rerender } = renderHook(() => useEvent(), { wrapper })
+    expect(result.current.isLoading).toBe(true)
+
+    mocks.auth = { isAuthenticated: true, loading: false }
+    rerender()
+    expect(result.current.isLoading).toBe(true)
   })
 })

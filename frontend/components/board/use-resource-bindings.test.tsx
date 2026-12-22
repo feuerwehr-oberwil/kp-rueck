@@ -27,8 +27,8 @@ describe("useResourceBindings handlePersonClick", () => {
     const input = {
       selection: { scrollToCard: vi.fn(), openIncidentDetail: vi.fn() },
       sheets: { setActiveFooterSheet: vi.fn(), setAuftraegeFocusGroupId: vi.fn() },
-      filteredOperations: [operation],
-      setSearchQuery: vi.fn(),
+      boardOperations: [operation],
+      showAllCards: vi.fn(),
       setBindingsPopover: vi.fn(),
     } satisfies UseResourceBindingsInput
     const { result } = renderHook(() => useResourceBindings(input), { wrapper })

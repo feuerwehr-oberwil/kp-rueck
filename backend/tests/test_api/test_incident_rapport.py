@@ -27,9 +27,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import (
     AuditLog,
     Event,
+    FieldRequest,
     Incident,
     IncidentAssignment,
     Material,
+    Notification,
     Personnel,
     SchadenplatzReport,
     User,
@@ -243,6 +245,45 @@ class TestFieldReportParity:
         await db_session.refresh(incident)
         assert incident.pickup_needed is False
         assert incident.pickup_requested_at is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_pickup_time_alone_is_corrected_and_the_request_stays_the_crews(
+        self,
+        client: AsyncClient,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+    ):
+        # The crew asks on /feld; the KP's time field then sends the corrected time and nothing else.
+        incident = await _make_incident(db_session, test_event, test_user)
+        person = await _make_person(db_session, "Muster Hans")
+        await _assign(db_session, incident, person)
+        params = {
+            "token": await feld_device_token(db_session, test_event.id, person.id),
+            "personnel_id": str(person.id),
+        }
+        await client.post(
+            f"/api/feld/incidents/{incident.id}/pickup", params=params, json={"needed": True, "note": "zu Fuss"}
+        )
+
+        at = datetime(2026, 8, 13, 21, 14, tzinfo=UTC)
+        corrected = await editor_client.post(
+            f"/api/incidents/{incident.id}/field-report", json={"pickup_requested_at": at.isoformat()}
+        )
+        assert corrected.status_code == 200
+
+        await db_session.refresh(incident)
+        assert incident.pickup_requested_at == at
+        # Still the crew's request with its note, and announced once – not again.
+        assert (incident.pickup_requested_by, incident.pickup_note) == (person.id, "zu Fuss")
+        bells = (await db_session.scalars(select(Notification).where(Notification.type == "field_pickup"))).all()
+        assert len(bells) == 1
+        # The work item in «Anforderungen vom Feld» says the same clock.
+        work_item = await db_session.scalar(select(FieldRequest).where(FieldRequest.incident_id == incident.id))
+        assert work_item is not None
+        assert work_item.created_at == at
 
     @pytest.mark.asyncio
     @pytest.mark.api

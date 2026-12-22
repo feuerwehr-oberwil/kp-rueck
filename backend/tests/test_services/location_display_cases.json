@@ -2,7 +2,7 @@
   "_comment": [
     "THE case table for the location display formatter, which exists twice:",
     "frontend/lib/utils.ts (formatLocationForDisplay) and",
-    "backend/app/services/pdf_report_service.py (format_location_for_display).",
+    "backend/app/services/address_display.py (format_location_for_display).",
     "Both test suites read THIS file, so the two copies cannot drift silently.",
     "",
     "It lives under backend/tests/ because the backend test run only ever sees",
@@ -13,7 +13,9 @@
     "values from https://nominatim.openstreetmap.org/search?format=json&",
     "addressdetails=1&countrycodes=ch (no accept-language, which is why the",
     "country arrives as 'Schweiz/Suisse/Svizzera/Svizra'), the 'natural_*' /",
-    "'home_*' ones are what frontend/lib/geocoding.ts actually stores, and the",
+    "'home_*' / 'swisstopo_*' ones are what the address search stores for a",
+    "picked hit (backend/app/services/geocoding.py; 'unseparated' is the label",
+    "it stored for a swisstopo hit before it wrote the comma), and the",
     "'prod_*' ones are verbatim incidents.location_address values from the",
     "production database, against its real home_city setting 'Oberwil, BL'.",
     "Divera writes the TOWN FIRST and carries the canton as '(BL)' or a bare",
@@ -314,6 +316,62 @@
       "address": "Oberwil (BL), Hauptstrasse 15, Talstrasse 61",
       "home_city": "Oberwil, BL",
       "expected": "Hauptstrasse 15, Talstrasse 61"
+    },
+    {
+      "name": "swisstopo_home",
+      "why": "What the address search stores for a swisstopo hit: the street line and the locality of the provider's label, a comma between them. The canton on the locality is looked past.",
+      "address": "Langegasse 105, 4104 Oberwil BL",
+      "home_city": "Oberwil, BL",
+      "expected": "Langegasse 105"
+    },
+    {
+      "name": "swisstopo_unseparated_home",
+      "why": "A swisstopo hit picked before the search wrote that comma – older rows hold the label as one run of text, and the card showed all of it. Read as street and locality; the stored text stays.",
+      "address": "Langegasse 105 4104 Oberwil BL",
+      "home_city": "Oberwil, BL",
+      "expected": "Langegasse 105"
+    },
+    {
+      "name": "swisstopo_other_town",
+      "why": "A swisstopo hit in another town keeps the town, as every other source does.",
+      "address": "Mühlemattstrasse 30a, 4410 Liestal",
+      "home_city": "Oberwil, BL",
+      "expected": "Mühlemattstrasse 30a, 4410 Liestal"
+    },
+    {
+      "name": "swisstopo_unseparated_other_town",
+      "why": "The older label in another town: nothing to leave out, the comma only says where the street ends.",
+      "address": "Mühlemattstrasse 30a 4410 Liestal",
+      "home_city": "Oberwil, BL",
+      "expected": "Mühlemattstrasse 30a, 4410 Liestal"
+    },
+    {
+      "name": "swisstopo_unseparated_street_only_home",
+      "why": "The older label of a street without a house number: swisstopo marks it with «#». The mark is the provider's, not part of the address.",
+      "address": "Hauptstrasse # 4104 Oberwil BL",
+      "home_city": "Oberwil, BL",
+      "expected": "Hauptstrasse"
+    },
+    {
+      "name": "swisstopo_unseparated_street_only_other_town",
+      "why": "The same in another town: the mark goes, the town stays.",
+      "address": "Wetterchrüzstrasse # 4410 Liestal",
+      "home_city": "Oberwil, BL",
+      "expected": "Wetterchrüzstrasse, 4410 Liestal"
+    },
+    {
+      "name": "free_text_with_a_four_digit_number",
+      "why": "Only a street WITH its house number in front of the postcode is read as an unseparated label. Free text that merely holds a four-digit number is one component and stays as typed.",
+      "address": "Lagerhalle 4104 Oberwil",
+      "home_city": "Oberwil, BL",
+      "expected": "Lagerhalle 4104 Oberwil"
+    },
+    {
+      "name": "swisstopo_place_home",
+      "why": "A place name from swisstopo's gazetteer is stored as name and municipality («Flurname swisstopo Bruderholz (BL) - Oberwil (BL)» was the label).",
+      "address": "Bruderholz, Oberwil (BL)",
+      "home_city": "Oberwil, BL",
+      "expected": "Bruderholz"
     }
   ]
 }

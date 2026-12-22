@@ -31,6 +31,25 @@ TRAILS_HISTORY_MINUTES = 30
 POSITION_CACHE_MAX_AGE_SECONDS = 60
 
 
+def _positions_data(positions: list[VehiclePosition]) -> list[dict[str, object]]:
+    """The `vehicle_positions_update` payload."""
+    return [
+        {
+            "device_id": p.device_id,
+            "device_name": p.device_name,
+            "unique_id": p.unique_id,
+            "status": p.status,
+            "latitude": p.latitude,
+            "longitude": p.longitude,
+            "speed": p.speed,
+            "course": p.course,
+            "last_update": p.last_update.isoformat(),
+            "address": p.address,
+        }
+        for p in positions
+    ]
+
+
 class TraccarPoller:
     """Polls Traccar for positions/trails and broadcasts via WebSocket."""
 
@@ -91,12 +110,12 @@ class TraccarPoller:
     def cached_positions(self, max_age_seconds: int = POSITION_CACHE_MAX_AGE_SECONDS) -> list[VehiclePosition]:
         """Positions from the last successful poll, or `[]` if none are recent enough.
 
-        This is how a REQUEST HANDLER reads positions — never `traccar_client` directly. Calling
-        Traccar from inside a request means an unreachable GPS server parks a pooled DB
-        connection for the length of its timeout, and `GET /api/notifications/` is polled every
-        10 s by every connected board: the pool (20 + 10 overflow) empties in well under a
-        minute. The poller already fetches on that same cadence for the WebSocket broadcast, so
-        reading its result costs nothing and cannot block.
+        This is how code that holds a database connection reads positions — never
+        `traccar_client` directly. Calling Traccar there means an unreachable GPS server parks a
+        pooled connection for the length of its timeout; when the notification rules still ran
+        inside every board's `GET /api/notifications/`, that emptied the pool (20 + 10 overflow)
+        in well under a minute. The poller already fetches every 10 s for the WebSocket
+        broadcast, so reading its result costs nothing and cannot block.
         """
         if self._last_positions_at is None:
             return []
@@ -106,7 +125,8 @@ class TraccarPoller:
 
     async def _poll_positions(self) -> None:
         """Poll vehicle positions and broadcast."""
-        from ..websocket_manager import broadcast_vehicle_positions
+        from ..websocket_manager import broadcast_vehicle_positions, ws_manager
+        from .demo_positions import demo_positions_active
 
         while self._should_poll:
             try:
@@ -114,24 +134,14 @@ class TraccarPoller:
                 self._last_positions = positions
                 self._last_positions_at = datetime.now(UTC)
                 # The demo's boards see its fixed positions (a training drive overlaid); the cache
-                # above and the automation below keep only real and simulated ones.
-                shown = await self._demo_positions() or positions
-                positions_data = [
-                    {
-                        "device_id": p.device_id,
-                        "device_name": p.device_name,
-                        "unique_id": p.unique_id,
-                        "status": p.status,
-                        "latitude": p.latitude,
-                        "longitude": p.longitude,
-                        "speed": p.speed,
-                        "course": p.course,
-                        "last_update": p.last_update.isoformat(),
-                        "address": p.address,
-                    }
-                    for p in shown
-                ]
-                await broadcast_vehicle_positions(positions_data)
+                # above and the automation below keep only real and simulated ones. Each demo
+                # visitor's map follows their own board, so the demo pushes once per login.
+                if demo_positions_active():
+                    for login in ws_manager.connected_logins():
+                        shown = await self._demo_positions(login)
+                        await broadcast_vehicle_positions(_positions_data(shown), login=login)
+                else:
+                    await broadcast_vehicle_positions(_positions_data(positions))
                 # GPS-driven status automation (plan 10) — opt-in, off by default. Runs
                 # on the same positions we just fetched (no extra Traccar calls) and can
                 # never break the broadcast above (it swallows its own errors).
@@ -148,15 +158,24 @@ class TraccarPoller:
             except asyncio.CancelledError:
                 break
 
-    async def _demo_positions(self) -> list[VehiclePosition]:
-        """On the public demo: its fixed positions with any training drive overlaid; else none."""
+    async def _demo_positions(self, login: str) -> list[VehiclePosition]:
+        """On the public demo: its fixed positions as `login`'s board places them (app/demo_scope.py),
+        with any training drive overlaid; else none.
+
+        None while no board is connected either: they are read from the database, and a read
+        every 10 s would keep an unused demo awake (app/demo_activity.py). Without Traccar the
+        rest of the tick touches memory only.
+        """
         from ..database import async_session_maker
+        from ..demo_activity import demo_unwatched
+        from ..demo_scope import scope_to_login
         from .demo_positions import demo_positions_active, demo_vehicle_positions
         from .gps_simulation import gps_simulation
 
-        if not demo_positions_active():
+        if not demo_positions_active() or demo_unwatched():
             return []
         async with async_session_maker() as db:
+            scope_to_login(db, login)
             return gps_simulation.overlay(await demo_vehicle_positions(db))
 
     async def _run_automation(self, positions: list[VehiclePosition]) -> None:

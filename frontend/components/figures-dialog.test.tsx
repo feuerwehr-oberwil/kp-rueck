@@ -15,9 +15,24 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ 
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({ selectedEvent: { id: 'e1', name: 'Sturm Ost', training_flag: false } }),
 }))
+vi.mock('@/lib/contexts/operations-context', () => ({
+  useOperations: () => ({
+    operations: [{ id: 'incident-7', number: 7, location: 'Bahnhofstrasse 22, 4104 Oberwil', locationDisplay: 'Bahnhofstrasse 22' }],
+  }),
+}))
 vi.mock('@/components/event-figures', () => ({
-  EventFiguresPanel: ({ onOpenIncident }: { onOpenIncident: (id: string) => void }) => (
-    <button type="button" onClick={() => onOpenIncident('incident-7')}>Älteste Hoch</button>
+  EventFiguresPanel: ({
+    onOpenIncident,
+    incidentLabel,
+  }: {
+    onOpenIncident: (id: string) => void
+    incidentLabel: (id: string) => string | undefined
+  }) => (
+    <>
+      <button type="button" onClick={() => onOpenIncident('incident-7')}>Älteste Hoch</button>
+      <p>{incidentLabel('incident-7') ?? 'title'}</p>
+      <p>{incidentLabel('not-on-the-board') ?? 'title'}</p>
+    </>
   ),
 }))
 
@@ -64,5 +79,12 @@ describe('Kennzahlen › the oldest «Hoch» opens its Einsatz', () => {
 
   it('on a narrow desk: the detail opens too (the modal), not only a ring', async () => {
     expect(await openOldestHoch(1280)).toEqual([['incident-7', { tab: 'overview', allowModal: true }]])
+  })
+
+  it('names it by number and address, as its card does – the title only for an Einsatz the board lacks', async () => {
+    renderWithIntl(<FiguresDialog />)
+    act(() => toggleFigures())
+    expect(await screen.findByText('7 · Bahnhofstrasse 22')).toBeInTheDocument()
+    expect(screen.getByText('title')).toBeInTheDocument()
   })
 })

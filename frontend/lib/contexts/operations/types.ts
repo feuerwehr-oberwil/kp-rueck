@@ -7,6 +7,7 @@ import type {
   ApiEventSpecialFunctionResponse,
   AssignmentPurpose,
   ApiFieldRequest,
+  ApiIncident,
   ApiIncidentGroupCreate,
   ApiIncidentGroupUpdate,
   ApiVehicle,
@@ -72,6 +73,20 @@ export interface OperationVehicle {
   /** «Fahrer bleibt beim Fahrzeug» on this assignment. Absent until the assign
    *  POST answered — then nothing is said about it. */
   driverStay?: boolean
+  /** It broke down on this assignment in the Übung («Fahrzeug fällt aus»): the chip says
+   *  «ausgefallen (Übung)», and the server refuses it anywhere else in the Übung. */
+  downInExercise?: boolean
+}
+
+/** One person on a card who is no longer checked in (`Operation.checkedOutCrew`). */
+export interface CheckedOutMember {
+  personnelId: string
+  assignmentId: string
+  isLeader: boolean
+  name: string | null
+  checkedOutAt: Date | null
+  /** Checked out (a departure), not «never checked in»: the share link knows this, not the time. */
+  wentHome: boolean
 }
 
 export interface Operation {
@@ -89,6 +104,13 @@ export interface Operation {
   incidentType: string
   dispatchTime: Date
   crew: CrewMember[]
+  /** Rows of people who are assigned here but no longer checked in (Astra hunt 2026-12-12,
+   *  kp-rueck-8): a check-out keeps the assignment on purpose and the desk must release it, but
+   *  `crew` holds only people present. The card draws an amber line per person with
+   *  «Freigeben» (mock pick 15B); a share link only counts them. `name` and `checkedOutAt`
+   *  come with the assignment row (`not_present`) – `checkedOutAt` null: never checked in.
+   *  Absent when there are none. */
+  checkedOutCrew?: CheckedOutMember[]
   priority: Priority
   status: OperationStatus
   coordinates: IncidentCoordinates
@@ -102,6 +124,9 @@ export interface Operation {
   amWarten: boolean
   amWartenNote: string
   zuFuss: boolean
+  /** The Einsatzabschnitt («Nord») the Einsatzleiter put this Einsatz in, or null for none –
+   *  shown on the card and filtered by in the board's Abschnitt row (`lib/abschnitt.ts`). */
+  abschnitt: string | null
   /** Auftrag (incident group) this stop belongs to, or null when ungrouped. */
   groupId: string | null
   /** Order of this stop within its Auftrag (lower = earlier). 0 when ungrouped. */
@@ -149,6 +174,10 @@ export interface Operation {
   pickupNote?: string
   pickupRequestedAt?: Date | null
   pickupRequestedBy?: string | null
+  /** When KP Front confirmed it has this Einsatz («an KP Front hh:mm»). */
+  kpFrontHandoffAt?: Date | null
+  /** How the card stands to KP Front: the chip is amber for all but `same` and `unknown`. */
+  kpFrontStatus?: ApiIncident["kp_front_status"]
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]
@@ -255,15 +284,16 @@ export interface OperationsContextType {
    * the board page must not re-render on every tick to learn a boolean.
    */
   boardNeverLoaded: boolean
-  /**
-   * Total incidents for the selected event, before the server's limit. Null when unknown
-   * (older backend, or header stripped by a proxy) — never treat null as zero. Compare
-   * against `operations.length` to tell whether the board is showing everything.
-   */
-  incidentTotal: number | null
+  /** The Ereignis whose board is on screen: set by the first load that got through (a partial
+   *  one counts), null before it and after a switch. Right after a switch the previous
+   *  Ereignis's board is still in state – compare with the selected one before deciding on it. */
+  paintedEventId: string | null
   formatLocation: (fullAddress: string) => string
   /** Resolves true once the board is the server's, false when the load failed. */
   refreshOperations: () => Promise<boolean>
+  /** The board page's open: joins the provider's first load while it is out, otherwise
+   *  `refreshOperations`. */
+  refreshOperationsOnOpen: () => Promise<void>
   /** Resolves true when the removal was persisted (or ran local-only), false
    * when it failed and was rolled back — callers that chain a follow-up
    * action (e.g. "remove from incident, then make driver") must check it. */
@@ -276,8 +306,10 @@ export interface OperationsContextType {
   /** The one funnel for incident edits. A status edit is sent with the status this board
    *  showed (`from_status`); `confirm` is only for «Trotzdem …» in «Gerade geändert»
    *  (lib/status-conflict.ts): the stale view it was made from and the server's status
-   *  the operator chose to override. */
-  updateOperation: (operationId: string, updates: Partial<Operation>, confirm?: Required<StatusWriteGuard>) => void
+   *  the operator chose to override. Resolves true once the server took the batch this
+   *  edit went out in, false when it was refused or failed (after the toast said so), and
+   *  false before the first load, when the edit stays local. */
+  updateOperation: (operationId: string, updates: Partial<Operation>, confirm?: Required<StatusWriteGuard>) => Promise<boolean>
   /** Put the cards in `orderedIds` in that order (each keeps one of their slots, so other
    *  columns stay as they are) and persist it as the column's manual order. */
   reorderColumn: (orderedIds: string[]) => void
@@ -290,8 +322,9 @@ export interface OperationsContextType {
    * aborts the native drag. Call with false when the drag ends (any outcome). */
   setBoardDragging: (dragging: boolean) => void
   /** Change an incident's status and move it to the TOP of the target column —
-   *  the one-click equivalent of dragging it across (mirrors the reko auto-move). */
-  changeStatusToTop: (operationId: string, newStatus: OperationStatus, extraUpdates?: Partial<Operation>) => void
+   *  the one-click equivalent of dragging it across (mirrors the reko auto-move).
+   *  Resolves like `updateOperation`: true once the server took the status. */
+  changeStatusToTop: (operationId: string, newStatus: OperationStatus, extraUpdates?: Partial<Operation>) => Promise<boolean>
   /** Resolves once the server answered: true when the board holds the new card, false when
    *  it was refused or the call failed (a toast already said so – the caller keeps its input). */
   createOperation: (operation: NewOperation) => Promise<boolean>

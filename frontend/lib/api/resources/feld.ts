@@ -46,13 +46,16 @@ export type FeldUnlockFailure =
   | { kind: 'wrong'; attemptsLeft: number | null }
   /** Too many failures from this IP — and a station NATs every phone, so this
    *  can be somebody else's typing. */
-  | { kind: 'locked'; retryAfterSeconds: number }
+  | { kind: 'locked'; retryAfterSeconds: number; wholeEvent: boolean }
   /** The link token expired (30 days). The code cannot fix this. */
   | { kind: 'expired' }
   /** The address is not the poster's link any more (backend `feld_reopen_qr`): scan the QR again. */
   | { kind: 'reopen' }
   /** The request never reached the server, so nothing was checked. */
   | { kind: 'offline' }
+  /** Not a refusal: the code has another number of digits (backend 409 `code_length`, no try
+   *  spent) – the door redraws its boxes. */
+  | { kind: 'length'; codeLength: number }
 
 /** What `unlockFeld` rejects with — always this, never a bare `Error`. */
 export class FeldUnlockError extends Error {
@@ -90,7 +93,7 @@ export class FeldApi {
     )
   }
 
-  /** The door's proof of place: station + Ereignis, with the LINK token alone.
+  /** The door's proof of place and code length: station + Ereignis, with the LINK token alone.
    *  Plain fetch, silent failure — the code screen renders without the proof
    *  rather than blocking the door on a cosmetic fetch. */
   async getFeldContext(token: string): Promise<ApiFeldContextResponse | null> {
@@ -206,7 +209,10 @@ export class FeldApi {
       // deployment — so the body is the source and the header the fallback.
       const header = Number(response.headers.get('Retry-After'))
       const seconds = field('retry_after') ?? (Number.isFinite(header) && header > 0 ? header : 300)
-      throw new FeldUnlockError({ kind: 'locked', retryAfterSeconds: seconds })
+      // `event_locked`: every phone together guessed too often at this Ereignis – nobody
+      // new gets in until the hour is over or the KP makes a new code.
+      const wholeEvent = isRecord(detail) && detail.error === 'event_locked'
+      throw new FeldUnlockError({ kind: 'locked', retryAfterSeconds: seconds, wholeEvent })
     }
     // The link token itself is gone: a poster that has hung there for 31 days.
     // No code helps, so the page must stop asking for one.
@@ -217,6 +223,8 @@ export class FeldApi {
     // shared address after unlocking). No code opens that door — it used to read
     // «Falscher Code», which sent people typing the right digits again and again.
     if (errorCodeOf(body) === 'feld_reopen_qr') throw new FeldUnlockError({ kind: 'reopen' })
+    const codeLength = field('code_length')
+    if (response.status === 409 && codeLength !== null) throw new FeldUnlockError({ kind: 'length', codeLength })
     throw new FeldUnlockError({ kind: 'wrong', attemptsLeft: field('attempts_left') })
   }
 

@@ -34,7 +34,7 @@
  */
 
 import { formatTime } from '@/lib/format-time'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Binoculars, CarTaxiFront, Flag, MapPin, MessageSquare, Send } from 'lucide-react'
 import { toast } from 'sonner'
@@ -132,7 +132,9 @@ export function FieldReportsRow({ operation, canEdit = true, only }: FieldReport
      *  carries the answer as a flag rather than an id it would have to resolve. */
     line?: string | null
     onToggle: (checked: boolean) => void
-    onTimeChange: (time: string) => void
+    /** Saves a corrected time. Not through `saving`: that swaps the switch out, and a
+     *  switch that just took the focus (Tab out of the time field) would lose it. */
+    onTimeCommit: (next: Date) => Promise<boolean>
   }
 
   const rows: ReportRow[] = ([
@@ -149,10 +151,7 @@ export function FieldReportsRow({ operation, canEdit = true, only }: FieldReport
       // exists to prevent.
       line: operation.rekoArrivedAt ? t(operation.rekoArrivedByKp ? 'fromKpPlain' : 'fromRekoPlain') : null,
       onToggle: checked => void saveRekoArrived(checked ? undefined : null),
-      onTimeChange: time => {
-        const next = applyTimeEdit(operation.rekoArrivedAt, time)
-        if (next) void saveRekoArrived(next.toISOString())
-      },
+      onTimeCommit: next => writes.saveRekoArrived(operation.id, next.toISOString()),
     },
     {
       key: 'pickup',
@@ -174,10 +173,9 @@ export function FieldReportsRow({ operation, canEdit = true, only }: FieldReport
           }
         : {}),
       onToggle: checked => void save('pickup', { pickup_needed: checked, pickup_note: checked ? note || null : null }),
-      onTimeChange: time => {
-        const next = applyTimeEdit(operation.pickupRequestedAt, time)
-        if (next) void save('pickup', { pickup_needed: true, pickup_note: note || null, pickup_requested_at: next.toISOString() })
-      },
+      // The time alone: the note here is this mount's copy, and the request may have been
+      // answered meanwhile – the server corrects the clock of an open Abholung and nothing else.
+      onTimeCommit: next => writes.saveFieldReport(operation.id, { pickup_requested_at: next.toISOString() }),
     },
   ] as ReportRow[]).filter(row => !only || only.includes(row.key))
 
@@ -261,13 +259,11 @@ export function FieldReportsRow({ operation, canEdit = true, only }: FieldReport
                 </button>
                 <div className="flex items-center gap-2 shrink-0">
                   {row.on && (
-                    <Input
-                      type="time"
-                      aria-label={t('timeLabel', { what: row.label })}
-                      value={toTimeInput(row.at)}
-                      disabled={!canEdit || saving === row.key}
-                      onChange={e => row.onTimeChange(e.target.value)}
-                      className="h-8 w-[7.5rem] text-xs"
+                    <ReportTimeInput
+                      label={t('timeLabel', { what: row.label })}
+                      at={row.at}
+                      disabled={!canEdit}
+                      onCommit={row.onTimeCommit}
                     />
                   )}
                   {saving === row.key ? (
@@ -315,6 +311,66 @@ export function FieldReportsRow({ operation, canEdit = true, only }: FieldReport
         })}
       </div>
     </div>
+  )
+}
+
+/**
+ * The clock of one Funkmeldung. Typing changes a local draft only; blur or Enter saves it,
+ * once. The field is never disabled for a save: a disabled field drops the focus, and the
+ * next digits would reach the detail's shortcuts.
+ */
+function ReportTimeInput({
+  label,
+  at,
+  disabled,
+  onCommit,
+}: {
+  label: string
+  at: Date | null | undefined
+  disabled: boolean
+  /** Saves the corrected instant: true when the server took it (the board is reloaded by then). */
+  onCommit: (next: Date) => Promise<boolean>
+}) {
+  const saved = toTimeInput(at)
+  // What the operator typed and the board does not say yet; null = show the saved time.
+  const [draft, setDraft] = useState<string | null>(null)
+  // The commit on its way: its clock, and the timestamp the server has once it is through.
+  // The next commit goes after it and reads its clock against that timestamp – the row is
+  // one save behind while a save runs, and the day of a correction depends on it.
+  const last = useRef<{ clock: string; settled: Promise<Date | null | undefined> } | null>(null)
+
+  const commit = async () => {
+    // Enter and the blur after it are one commit.
+    if (draft === null || draft === last.current?.clock) return
+    const settled = (last.current?.settled ?? Promise.resolve(at)).then(async has => {
+      // Sent only when it says something else than the server has by then.
+      const next = draft === toTimeInput(has) ? null : applyTimeEdit(has, draft)
+      return next && (await onCommit(next)) ? next : has
+    })
+    const mine = { clock: draft, settled }
+    last.current = mine
+    await settled
+    // A later commit is on its way: the draft is its to clear.
+    if (last.current !== mine) return
+    last.current = null
+    // The board says it now, or the save failed and said so: back to the saved time, unless
+    // the operator typed on in the meantime.
+    setDraft(current => (current === draft ? null : current))
+  }
+
+  return (
+    <Input
+      type="time"
+      aria-label={label}
+      value={draft ?? saved}
+      disabled={disabled}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={() => void commit()}
+      onKeyDown={e => {
+        if (e.key === 'Enter') void commit()
+      }}
+      className="h-8 w-[7.5rem] text-xs"
+    />
   )
 }
 

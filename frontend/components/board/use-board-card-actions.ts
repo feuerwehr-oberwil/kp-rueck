@@ -141,7 +141,7 @@ export function useBoardCardActions(statusWorkflow: IncidentStatusWorkflowContro
       const newStatus = nextColumn.id
       const previousStatus = operation.status
       if (holdStatusMove(operationId, newStatus)) return
-      updateOperation(operationId, { status: newStatus })
+      void updateOperation(operationId, { status: newStatus })
       notifyStatusMove(operation, newStatus)
       if (newStatus === "enroute") triggerDisponiertDialog(operationId, previousStatus)
       if (newStatus === "reko") triggerRekoCheck(operationId, previousStatus)
@@ -159,7 +159,7 @@ export function useBoardCardActions(statusWorkflow: IncidentStatusWorkflowContro
       const prevColumn = columns[currentColumnIndex - 1]
       const newStatus = prevColumn.id
       const previousStatus = operation.status
-      updateOperation(operationId, { status: newStatus })
+      void updateOperation(operationId, { status: newStatus })
       notifyStatusMove(operation, newStatus)
       // Backwards into «Disponiert / Anfahrt» is a correction, not a new
       // dispatch — the workflow decides which dialog that means.
@@ -241,7 +241,7 @@ export function useBoardCardActions(statusWorkflow: IncidentStatusWorkflowContro
     const operation = operations.find((op) => op.id === operationId)
     if (!operation) return
     const previous = operation.priority
-    updateOperation(operationId, { priority })
+    void updateOperation(operationId, { priority })
     const message = tCommon('priorityChangedToast', {
       name: getIncidentLocationLabel(operation),
       priority: tCommon(PRIORITY_LABEL_KEYS[priority]),
@@ -255,7 +255,7 @@ export function useBoardCardActions(statusWorkflow: IncidentStatusWorkflowContro
     const operation = operations.find((op) => op.id === operationId)
     if (!operation) return
     const next = !operation.zuFuss
-    updateOperation(operationId, { zuFuss: next })
+    void updateOperation(operationId, { zuFuss: next })
     undoToast(tCommon(next ? 'zuFussOnToast' : 'zuFussOffToast', { name: getIncidentLocationLabel(operation) }), {
       // One toast per Einsatz: pressing 0 again replaces it rather than stacking.
       key: `zu-fuss:${operationId}`,

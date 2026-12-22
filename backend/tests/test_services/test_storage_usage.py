@@ -1,7 +1,7 @@
 """Tests for storage_usage — the measurement behind the disk-space alarm.
 
 Covers what can be measured for real (a temporary photo tree, the live test database) and
-the caching that keeps the ~10 s notification poll from re-walking either.
+the caching that keeps the notification watch from re-walking either on every tick.
 """
 
 from pathlib import Path

@@ -39,6 +39,7 @@ export type ApiViewerIncident = Pick<
   ApiIncident,
   | 'id'
   | 'event_id'
+  | 'number'
   | 'title'
   | 'type'
   | 'priority'

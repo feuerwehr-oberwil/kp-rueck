@@ -124,7 +124,7 @@
       "files": [
         {
           "path": "docs/alarm-intake-conformance.json",
-          "sha256": "606a97f28a17b62ed3c3c4cec1898e5073fa2412a6d4becb50d93bf412fd1af0"
+          "sha256": "b198db7eed7d9cbf082479a57d3f9529ab6922256537f6dacc66f63b28edb4dc"
         }
       ]
     },
@@ -149,11 +149,11 @@
       "files": [
         {
           "path": "site/landing.css",
-          "sha256": "86e4079b1e82f3586ec5530724d49f7a73fb93e61749b2474a13c49653f28401"
+          "sha256": "0dbdafd83ae9d652088bd6502694af0c00f74e0c1b398a10274a3e02a7fe25a9"
         },
         {
           "path": "site/build.mjs",
-          "sha256": "517989ed794cc106b21ab8c824157b930b7a5a727ece8bc317ae11acca8a7913"
+          "sha256": "22105812e5da9ed3bb3f7b794801c822e798efe718ab561471c40f04139aed49"
         },
         {
           "path": "site/theme.js",

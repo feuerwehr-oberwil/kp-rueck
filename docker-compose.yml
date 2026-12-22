@@ -189,6 +189,8 @@ services:
       # Runtime CARTO raster-basemap key. It is added to tile requests in the browser, but is
       # neither committed nor baked into the shared frontend image.
       CARTO_API_KEY: ${CARTO_API_KEY:-}
+      # Runtime clip site for the help and menu links: empty = the central site, `off` = none.
+      CLIPS_URL: ${CLIPS_URL:-}
       NODE_ENV: production
     healthcheck:
       # 127.0.0.1, not localhost: Next binds IPv4 only (HOSTNAME=0.0.0.0) while `localhost`

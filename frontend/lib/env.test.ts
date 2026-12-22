@@ -198,7 +198,7 @@ describe('local development', () => {
  * The Content-Security-Policy, which `middleware.ts` composes on every document request.
  *
  * A test cannot read a live response header here – that would need a running server – so the
- * check happens at the seam instead: the header is a pure function of four environment values,
+ * check happens at the seam instead: the header is a pure function of five environment values,
  * and the cases below are the deployment shapes it has to get right. The `connect-src` ones are
  * the point of the exercise; the last is a tripwire, so a later edit cannot quietly drop
  * `frame-ancestors` while nobody is looking.
@@ -216,21 +216,75 @@ describe('the Content-Security-Policy header', () => {
     return directive(buildContentSecurityPolicy(env), 'connect-src').split(' ').slice(1)
   }
 
-  it('names no backend of its own when nothing is configured', () => {
+  // In production the policy is the last line after an XSS: a script on the page must not be
+  // able to send board data to an app that anybody hosts on Railway, or to whatever listens on
+  // the operator's own machine. So no `localhost` and no `*.railway.app` – only what this
+  // deployment was told, or its own origin.
+  it('self-hosted, in production: its own origin and the map tiles, nothing else', () => {
     // The published image on the compose stack, served from ONE origin: 'self' already covers
     // the API, the tiles and – per CSP3 – the same-origin WebSocket.
+    const csp = buildContentSecurityPolicy({
+      apiUrl: 'http://backend:8000',
+      pageHost: 'einsatz.feuerwehr-musterdorf.ch',
+      isProduction: true,
+    })
+    expect(directive(csp, 'connect-src')).toBe(
+      "connect-src 'self' https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com " +
+        'https://server.arcgisonline.com',
+    )
+    expect(csp).not.toContain('localhost')
+    expect(csp).not.toContain('railway.app')
+  })
+
+  it('hosted, in production: the backend it was given, and nobody else\'s app', () => {
+    const csp = buildContentSecurityPolicy({
+      apiUrl: 'https://kp-rueck-api.up.railway.app',
+      pageHost: 'kp.feuerwehr-musterhausen.ch',
+      isProduction: true,
+    })
+    expect(directive(csp, 'connect-src')).toBe(
+      "connect-src 'self' https://kp-rueck-api.up.railway.app wss://kp-rueck-api.up.railway.app " +
+        'https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com ' +
+        'https://server.arcgisonline.com',
+    )
+    expect(csp).not.toContain('localhost')
+    expect(csp).not.toContain('*.railway.app')
+  })
+
+  it('allows the socket the browser guesses on a Railway host that was told no backend', () => {
+    // docs/RAILWAY.md §1.2: with no public API_URL the socket dials `X-api` from `X`. The policy
+    // allows exactly that host – wss for the socket, https for Socket.IO's long-polling fallback.
+    noBuildTimeEnv()
+    servedFrom('https://kp-rueck.up.railway.app/')
+    const guessed = connectSrc({
+      apiUrl: 'http://backend.railway.internal:8000',
+      pageHost: window.location.host,
+      isProduction: true,
+    })
+    expect(guessed).toContain(getWsUrl())
+    expect(guessed).toContain(getWsUrl().replace(/^ws/, 'http'))
+    expect(guessed.filter((s) => s.includes('railway.app'))).toHaveLength(2)
+
+    // Told where the backend is, the browser does not guess – and no other host has a sibling.
+    const told = connectSrc({ apiUrl: 'https://kp-api.fwo.li', pageHost: window.location.host, isProduction: true })
+    expect(told.filter((s) => s.includes('railway.app'))).toEqual([])
+    const elsewhere = connectSrc({ pageHost: 'einsatz.feuerwehr-musterdorf.ch', isProduction: true })
+    expect(elsewhere).toEqual(connectSrc({ isProduction: true }))
+  })
+
+  it('keeps a localhost backend that a production build was given', () => {
+    // CI's E2E and visual bundle: `NEXT_PUBLIC_API_URL=http://localhost:8000`. Named because it
+    // is configured – that one origin, not every local port.
+    const sources = connectSrc({ publicApiUrl: 'http://localhost:8000', isProduction: true })
+    expect(sources.filter((s) => s.includes('localhost'))).toEqual(['http://localhost:8000', 'ws://localhost:8000'])
+  })
+
+  it('reaches the local backend, tile server and socket in development only', () => {
     const sources = connectSrc({})
-    expect(sources).toContain("'self'")
-    expect(sources).toContain('http://localhost:8000')
-    expect(sources).toContain('https://*.railway.app')
-    expect(sources).toContain('wss://*.railway.app')
-    expect(sources).toContain('ws://localhost:*')
-    expect(sources).toContain('http://localhost:8080')
-    expect(sources).not.toContain('https://nominatim.openstreetmap.org')
-    expect(sources).toContain('https://*.tile.openstreetmap.org')
-    expect(sources).toContain('https://*.basemaps.cartocdn.com')
-    expect(sources).toContain('https://server.arcgisonline.com')
-    expect(sources.filter((s) => s.startsWith('wss://'))).toEqual(['wss://*.railway.app'])
+    expect(sources).toEqual(
+      expect.arrayContaining(["'self'", 'http://localhost:8000', 'http://localhost:8080', 'ws://localhost:*']),
+    )
+    expect(sources.join(' ')).not.toContain('railway.app')
   })
 
   it('withholds an API_URL the browser cannot resolve', () => {
@@ -275,6 +329,11 @@ describe('the Content-Security-Policy header', () => {
     // NEXT_PUBLIC_API_URL ever reached connect-src – so setting just this one aimed the socket
     // correctly and had the browser refuse it anyway.
     expect(connectSrc({ publicWsUrl: 'wss://ws.example.org' })).toContain('wss://ws.example.org')
+    // Socket.IO falls back to long-polling on the socket's host, which is an https request.
+    // No platform wildcard covers it, so the host is named for both.
+    expect(connectSrc({ publicWsUrl: 'wss://kp-ws.up.railway.app', isProduction: true })).toEqual(
+      expect.arrayContaining(['https://kp-ws.up.railway.app', 'wss://kp-ws.up.railway.app']),
+    )
     // The hostname rule reaches this value too, through the same filter.
     expect(connectSrc({ publicWsUrl: 'ws://backend:8000' })).toEqual(connectSrc({}))
   })
@@ -284,7 +343,7 @@ describe('the Content-Security-Policy header', () => {
     expect(directive(csp, 'default-src')).toBe("default-src 'self'")
     expect(directive(csp, 'script-src')).toBe("script-src 'self' 'unsafe-inline'")
     expect(directive(csp, 'style-src')).toBe("style-src 'self' 'unsafe-inline'")
-    expect(directive(csp, 'font-src')).toBe("font-src 'self' data: http://localhost:8080")
+    expect(directive(csp, 'font-src')).toBe("font-src 'self' data:")
     expect(directive(csp, 'frame-ancestors')).toBe("frame-ancestors 'none'")
     expect(directive(csp, 'form-action')).toBe("form-action 'self'")
     expect(directive(csp, 'base-uri')).toBe("base-uri 'self'")
@@ -296,9 +355,9 @@ describe('the Content-Security-Policy header', () => {
     // photo's <img> was refused by the policy while every fetch to the same host succeeded.
     const csp = buildContentSecurityPolicy({ apiUrl: 'https://kp-api.fwo.li', isProduction: true })
     expect(directive(csp, 'img-src')).toBe(
-      "img-src 'self' data: blob: http://localhost:8000 https://kp-api.fwo.li " +
+      "img-src 'self' data: blob: https://kp-api.fwo.li " +
         'https://*.tile.openstreetmap.org https://tile.openstreetmap.org ' +
-        'https://*.basemaps.cartocdn.com https://server.arcgisonline.com http://localhost:8080',
+        'https://*.basemaps.cartocdn.com https://server.arcgisonline.com',
     )
     // And only the http half – a wss origin in img-src would be noise.
     expect(directive(csp, 'img-src')).not.toContain('wss://')

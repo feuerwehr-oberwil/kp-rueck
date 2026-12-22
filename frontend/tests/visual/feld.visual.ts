@@ -18,6 +18,10 @@ test('feld, Schadenplatz', async ({ page, adminRequest, seededEventId }) => {
   const { code } = await accessRes.json();
 
   await page.goto(link);
+  // The door first asks the server whether a Rück session opens it, behind the launch cover.
+  // A code typed under the cover opens the name list, and the «no session» answer that lands
+  // after it puts the door back up: wait until the door is in view.
+  await expect(page.locator('[data-boot-cover]')).toHaveCount(0, { timeout: 20_000 });
   await page.getByRole('textbox').first().fill(code);
   await page.getByPlaceholder('Name suchen …').fill('Müller Hans');
   await page.locator('button').filter({ hasText: 'Müller Hans' }).first().click();

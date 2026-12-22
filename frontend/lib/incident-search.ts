@@ -1,10 +1,48 @@
 import type { Material, Operation } from "@/lib/contexts/operations-context"
-import { getActiveLocale, loadMessages, type SupportedLocale } from "@/lib/i18n-messages"
+import { pageMessages, type Messages } from "@/lib/i18n-messages"
 import { getIncidentTypeLabel } from "@/lib/incident-types"
+import type { GroupResources } from "@/lib/types/groups"
+
+/** What finds the stops of one Auftrag: its name and the names of the resources it owns. */
+export interface RouteSearch {
+  name: string
+  resources: readonly string[]
+}
+
+/**
+ * Auftrag id → `RouteSearch`, for `filterIncidents`. `resourcesOf` names a route's resources
+ * (`useGroups().getGroupResources`); without it (a share link's routes) a stop is found by the
+ * route's name only.
+ */
+export function routeSearchIndex(
+  groups: readonly { id: string; name: string; stopIds?: readonly string[] }[],
+  resourcesOf?: (groupId: string) => GroupResources,
+): ReadonlyMap<string, RouteSearch> {
+  const index = new Map<string, RouteSearch>()
+  for (const group of groups) {
+    const owned = resourcesOf?.(group.id)
+    const resources = owned ? [...owned.vehicles, ...owned.personnel, ...owned.materials].map((r) => r.name) : []
+    const route: RouteSearch = { name: group.name, resources }
+    index.set(group.id, route)
+    // Under each stop's id too: a stop just added is in `stopIds` before its card has the
+    // `groupId` – the card shows the route's vehicles already. The first route that lists it
+    // wins, as on the card (`findAuftragForStop`).
+    for (const stopId of group.stopIds ?? []) if (!index.has(stopId)) index.set(stopId, route)
+  }
+  return index
+}
+
+/** The Auftrag a card is searched with: its `groupId`'s, else a route that lists it as a stop. */
+export function routeOf(
+  operation: Pick<Operation, 'id' | 'groupId'>,
+  routes: ReadonlyMap<string, RouteSearch> | undefined,
+): RouteSearch | undefined {
+  return (operation.groupId ? routes?.get(operation.groupId) : undefined) ?? routes?.get(operation.id)
+}
 
 /**
  * The words a card shows for its priority and status, lower-cased, in the
- * device's language — «hoch», «im einsatz», «haute», «en intervention». The
+ * page's language — «hoch», «im einsatz», «haute», «en intervention». The
  * operator searches for what they read; the API codes (`high`, `active`) never
  * appear on a card, so a substring match on them only made «hoch» find nothing
  * and «in» find every incoming card.
@@ -30,12 +68,21 @@ interface SearchLabels {
 /** Where a vehicle is expected: dispatched (Anfahrt) or on site. */
 const NEEDS_VEHICLE: ReadonlySet<string> = new Set(["enroute", "active"])
 
-const labelCache = new Map<SupportedLocale, SearchLabels>()
+/** Before the page has its messages: the codes and the two German keywords still find their cards. */
+const NO_LABELS: SearchLabels = {
+  priority: {},
+  status: {},
+  rekoKeywords: new Set(["reko"]),
+  noVehicleKeywords: new Set(["ohne fahrzeug"]),
+}
 
-function searchLabels(locale: SupportedLocale = getActiveLocale()): SearchLabels {
-  const cached = labelCache.get(locale)
+const labelCache = new WeakMap<Messages, SearchLabels>()
+
+function searchLabels(): SearchLabels {
+  const messages = pageMessages()
+  if (!messages) return NO_LABELS
+  const cached = labelCache.get(messages)
   if (cached) return cached
-  const messages = loadMessages(locale)
   const lower = (table: Record<string, string>) =>
     Object.fromEntries(Object.entries(table).map(([code, label]) => [code, label.toLowerCase()]))
   const labels: SearchLabels = {
@@ -44,7 +91,7 @@ function searchLabels(locale: SupportedLocale = getActiveLocale()): SearchLabels
     rekoKeywords: new Set(["reko", messages.kanban.columns.reko.toLowerCase()]),
     noVehicleKeywords: new Set(["ohne fahrzeug", messages.kanban.search.noVehicleKeyword.toLowerCase()]),
   }
-  labelCache.set(locale, labels)
+  labelCache.set(messages, labels)
   return labels
 }
 
@@ -57,18 +104,20 @@ function matchesCodedField(code: string, labels: Readonly<Record<string, string>
 /**
  * The board's one incident search.
  *
- * Address, type, priority, vehicles, crew, material NAMES (not ids), Meldung,
- * contact, status, Reko person, Auftrag name — one query field across all of
- * them, because an operator searching "Müller" does not know or care whether
+ * The Einsatz number («14», «#14» – the whole number, so «1» does not find 14),
+ * address, type, priority, vehicles, crew, material NAMES (not ids), Meldung,
+ * contact, status, Reko person, Auftrag name and the Auftrag's own resources — one
+ * query field across all of them, because an operator searching "Müller" does not know or care whether
  * Müller is crew on one incident and the Reko on another.
  *
  * It lives here rather than inside the board page because the /display board and
  * the /display status page ask the identical question, and a second copy is how
  * the wall screen quietly stops finding what the board finds.
  *
- * `groupName` is the name of the Auftrag this stop belongs to. The operation
+ * `route` is the Auftrag this stop belongs to (`routeSearchIndex`). The operation
  * itself only carries a `groupId`, so the caller resolves it — pass nothing and
- * the incident is simply not searchable by its route, exactly as before.
+ * the incident is simply not searchable by its route. A stop rides on the route's
+ * vehicles and crew, so «TLF» finds it too.
  *
  * Priority and status match their displayed label (see `SearchLabels`); the
  * English code still matches, but only as the whole word.
@@ -77,12 +126,11 @@ export function matchesIncidentQuery(
   operation: Operation,
   query: string,
   materials: Material[],
-  groupName?: string,
-  locale?: SupportedLocale,
+  route?: RouteSearch,
 ): boolean {
   const needle = query.trim().toLowerCase()
   if (!needle) return true
-  const labels = searchLabels(locale)
+  const labels = searchLabels()
 
   // A keyword is the whole query, and it answers only its own question.
   if (labels.noVehicleKeywords.has(needle.replace(/\s+/g, " "))) {
@@ -96,6 +144,7 @@ export function matchesIncidentQuery(
   }
 
   return (
+    (operation.number != null && needle.replace(/^#/, "") === String(operation.number)) ||
     operation.location.toLowerCase().includes(needle) ||
     operation.incidentType.toLowerCase().includes(needle) ||
     getIncidentTypeLabel(operation.incidentType).toLowerCase().includes(needle) ||
@@ -113,23 +162,24 @@ export function matchesIncidentQuery(
     // A finished Reko is found by the keyword as a whole word — «reko» — not by
     // every query that happens to be a piece of it («r», «e», «ko»).
     (operation.hasCompletedReko && labels.rekoKeywords.has(needle)) ||
-    (!!groupName && groupName.toLowerCase().includes(needle))
+    (!!route &&
+      (route.name.toLowerCase().includes(needle) ||
+        route.resources.some((name) => name.toLowerCase().includes(needle))))
   )
 }
 
 /**
  * `matchesIncidentQuery` over a list; returns the input untouched for an empty query.
  *
- * `groupNames` maps Auftrag id → Auftrag name (the routes context, or the
- * viewer payload's routes on a share link). Omit it and the stops of an Auftrag
- * stay findable by everything else, just not by the route's name.
+ * `routes` comes from `routeSearchIndex` (the routes context, or the viewer
+ * payload's routes on a share link). Omit it and the stops of an Auftrag stay
+ * findable by everything else, just not by their route.
  */
 export function filterIncidents(
   operations: Operation[],
   query: string,
   materials: Material[],
-  groupNames?: ReadonlyMap<string, string>,
-  locale?: SupportedLocale,
+  routes?: ReadonlyMap<string, RouteSearch>,
 ): Operation[] {
   if (!query.trim()) return operations
   return operations.filter((operation) =>
@@ -137,8 +187,7 @@ export function filterIncidents(
       operation,
       query,
       materials,
-      operation.groupId ? groupNames?.get(operation.groupId) : undefined,
-      locale,
+      routeOf(operation, routes),
     ),
   )
 }

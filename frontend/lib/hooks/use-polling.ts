@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { wsClient, type WebSocketStatus } from "@/lib/websocket-client"
+import { isTabReleased } from "@/lib/tab-release"
 
 export interface UsePollingOptions {
   /** Pause between the end of one run and the start of the next. */
@@ -17,6 +18,8 @@ export interface UsePollingOptions {
    * screensaver, or reports itself hidden for good, may never fire the
    * `visibilitychange` that would resume it — and a wall that silently stops
    * updating is read as fact by whoever glances at it.
+   *
+   * A released tab (`lib/tab-release.ts`, the public demo) stops either way.
    */
   pauseWhenHidden?: boolean
   /**
@@ -77,7 +80,8 @@ export function usePolling(
     }
 
     const run = async () => {
-      if (disposed || running) return
+      // A released tab asks nothing more: this also ends the loop, as only a run re-arms it.
+      if (disposed || running || isTabReleased()) return
       running = true
       try {
         await callback()

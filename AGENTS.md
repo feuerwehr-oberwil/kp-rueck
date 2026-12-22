@@ -12,7 +12,7 @@ deployment, tiles or architecture question from memory, read it first.
 | Save state, sync, a free-text incident field, «Synchronisiert» | [`frontend/lib/field-save.ts`](frontend/lib/field-save.ts) (header) and [`docs/FRONTEND.md`](docs/FRONTEND.md) «Synchronisiert» |
 | A file listed in `shared/MANIFEST.json` | [`shared/README.md`](shared/README.md) – see «Shared with KP Front» below |
 | UI: layout, colour, type, copy on screen | [`docs/DESIGN.md`](docs/DESIGN.md) «UI rules», then the section of [`docs/FRONTEND.md`](docs/FRONTEND.md) you touch |
-| Anything under `frontend/` | [`docs/FRONTEND.md`](docs/FRONTEND.md): Next.js facts, phone layout, overflow, i18n, the shared patterns |
+| Anything under `frontend/` | [`docs/FRONTEND.md`](docs/FRONTEND.md): Next.js facts, first paint, phone layout, overflow, i18n, the shared patterns |
 | Anything under `backend/`, an API route | [`docs/BACKEND.md`](docs/BACKEND.md): commit rule, row-lock order, trailing slash, integration seams |
 | Deployment, env vars, images, a release | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) «Environment and deployment» / «Releases», then [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (Compose) or [`docs/RAILWAY.md`](docs/RAILWAY.md) |
 | One of the visual screens | [`docs/VISUAL_TESTS.md`](docs/VISUAL_TESTS.md) |
@@ -77,6 +77,10 @@ The `dev-` prefix is deliberate. `just up` / `just down` / `just doctor` / `just
   Run them only when the owner asks for it.
 - `docker-compose.yml` sets `ENVIRONMENT=production`: mandatory secrets, no auth bypass, no
   sample data (`backend/app/environment.py`).
+- `GET /health` answers `commit`: the git commit of the running backend build, `dev` when the
+  build has none. After a deploy, the live check reads `curl -s <url>/health` and compares
+  `commit` with the commit it expects: the merged commit for a Railway deploy, the release
+  tag's commit (`git rev-list -n 1 v<version>`) for a station release.
 
 ## Shared with KP Front
 

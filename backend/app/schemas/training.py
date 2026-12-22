@@ -286,6 +286,10 @@ RegieStepKey = Literal[
     "drive_to_magazin",
     "rapport",
 ]
+# What the KP must do while the field has no step: disponieren, abschliessen (a Reko found
+# nothing to do, or «Einsatz beendet» with no drive home to simulate), Ersatz disponieren (every
+# vehicle on the card broke down).
+RegieKpMove = Literal["dispatch", "close", "replace"]
 RegieTempo = Literal["ruhig", "normal", "sturm"]
 RegieBy = Literal["autopilot", "trainer"]
 
@@ -303,6 +307,7 @@ class RegieRun(BaseModel):
     """The Regie of one Übung, stored as JSON in the ``training_regie.state`` settings row.
 
     One per installation, like the Automatik run: a write for another Übung starts a fresh one.
+    The public demo keeps one per Ereignis (`services/settings.event_state_key`).
     ``autopilot_by`` is the trainer who switched the Autopilot on – it acts in their name.
     ``started_at`` is the first switch-on of the Autopilot or the Automatik.
     """
@@ -319,11 +324,12 @@ class RegieRun(BaseModel):
 
 
 class RegieStep(BaseModel):
-    """A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled."""
+    """A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled."""
 
     incident_id: UUID
     key: RegieStepKey
     due_at: datetime | None
+    withheld: bool  # the Autopilot leaves this step out (a Rapport that stays missing); «Jetzt» still runs it
     rolling: bool  # a GPS drive for this step is under way
     progress: float | None  # 0..1 of the slowest drive, when rolling
     eta_seconds: float | None
@@ -334,6 +340,10 @@ class RegieIncident(BaseModel):
     held: bool
     mitspieler: bool
     steps: list[RegieStep]  # primary first
+    # Without a field step: the KP's pending move, and since when it waits (the last status
+    # change, or the breakdown for «replace»). None when the field has a step.
+    kp_move: RegieKpMove | None = None
+    kp_waiting_since: datetime | None = None
 
 
 class RegieStateResponse(BaseModel):

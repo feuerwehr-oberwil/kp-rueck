@@ -11,11 +11,11 @@ places on a station box:
   stack that is a bind/volume mount which may well be a different filesystem than PGDATA, so
   the two numbers must not be added together and are reported separately.
 
-Both are read on the notification poll path (``GET /api/notifications/``, hit every ~10 s by
-every connected board), so both are cached process-wide for ``CACHE_TTL_SECONDS``: a photo
-tree walk is one ``stat`` per file and ``pg_database_size`` stats every relation file of the
-database. Disk usage moves in minutes, not seconds — measuring it per poll per client would
-be pure waste. A single lock keeps concurrent polls from stampeding into the same measurement.
+Both are read by the notification evaluation (the watch loop, once a minute for every open
+Ereignis), so both are cached process-wide for ``CACHE_TTL_SECONDS``: a photo tree walk is one
+``stat`` per file and ``pg_database_size`` stats every relation file of the database. Disk
+usage moves in minutes, not seconds — measuring it per Ereignis per tick would be pure waste.
+A single lock keeps concurrent readers from stampeding into the same measurement.
 """
 
 from __future__ import annotations
@@ -35,8 +35,8 @@ logger = logging.getLogger(__name__)
 #: Binary GB — the unit the settings inputs are labelled in.
 BYTES_PER_GB = 1024**3
 
-#: How long a measurement stays fresh. Long enough that a room full of boards polling every
-#: 10 s costs one measurement per five minutes, short enough that an operator who just deleted
+#: How long a measurement stays fresh. Long enough that the evaluation of every open Ereignis
+#: costs one measurement per five minutes, short enough that an operator who just deleted
 #: an event sees the alarm clear within a coffee break.
 CACHE_TTL_SECONDS = 300.0
 

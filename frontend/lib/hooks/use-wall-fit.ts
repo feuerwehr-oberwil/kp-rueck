@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, type RefObject } from 'react'
+import { useLayoutEffect, type RefObject } from 'react'
 
 /**
  * The wall's root font size, worked out live (VISUAL-07 C).
@@ -20,7 +20,7 @@ export const WALL_FIT_MAX_PX = 20
 const STEP_PX = 0.25
 
 // At about 210px wide this gives a column 20px addresses: «Talstrasse 11» and
-// the «Im Einsatz» heading beside its overdue badge each fit on one line.
+// the «Im Einsatz» heading each fit on one line.
 // A 260px column has room for the full 25px addresses.
 const MIN_COLUMN_WIDTH_REM = 13
 
@@ -57,7 +57,7 @@ export function largestFitting(min: number, max: number, step: number, fits: (px
  * below `sm` and on a short touch screen.
  */
 export function useWallFit(boardRef: RefObject<HTMLElement | null>, enabled = true): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const board = boardRef.current
     if (!enabled || !board) return
     const root = document.documentElement
@@ -101,7 +101,8 @@ export function useWallFit(boardRef: RefObject<HTMLElement | null>, enabled = tr
     shortTouch.addEventListener('change', schedule)
     // Sora arrives after first paint and sets wider than the fallback.
     void document.fonts?.ready.then(schedule)
-    schedule()
+    // Before the first paint: the board opens at its size.
+    fit()
 
     return () => {
       disposed = true

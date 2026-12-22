@@ -59,12 +59,17 @@ export interface WsEvents {
     | WsUpdate<'driver_stay' | 'leader', ApiAssignment>
     | WsUpdate<'create' | 'delete' | 'refresh' | 'merge' | 'unmerge'>
   planned_assignment_update: { event_id: string }
+  closure_update: { event_id: string | null }
+  /** An Ereignis was archived, restored or deleted – who is on it re-reads it (event-context.tsx).
+   *  `event_id` null: a standby mirror moved and names no Ereignis – every board re-reads its own. */
+  event_update: WsMessage<'event_update', { event_id: string | null }>
   special_function_update: WsUpdate<'assign' | 'unassign'>
   reko_update: WsUpdate<'arrived' | 'submit' | 'update', { incident_id: string }>
   notification_update: WsUpdate<'create' | 'dismiss' | 'refresh'>
   print_job_update: WsUpdate<'update', PrintJobEvent>
   kp_message_update: WsUpdate<'created' | 'merged' | 'unmerged'>
-  journal_update: WsUpdate<'created'>
+  /** A manual line (a Pendenz, its correction or «Erledigt»): api/journal.py. */
+  journal_update: WsUpdate<'created', { event_id: string; seq: number }>
   divera_responses_update: { event_ids: string[]; incident_ids: string[] }
   vehicle_positions_update: { data: ApiVehiclePosition[] }
   vehicle_trails_update: { data: ApiVehicleTrail[] }
@@ -94,6 +99,9 @@ export interface WsEvents {
   training_autogen: WsMessage<'training_autogen', ApiAutogenState>
   /** The demo sandbox was wiped and re-seeded (nightly or by hand). */
   demo_reset: WsMessage<'demo_reset', object>
+  /** Not a broadcast: the server's answer to this socket's `join` – from here on, the room's
+   *  events reach it. */
+  joined: { room: string }
 }
 
 export type WsEventName = keyof WsEvents
@@ -130,6 +138,16 @@ class WebSocketClient {
     this.dial()
   }
 
+  /**
+   * Dial again if the socket died while somebody still holds it. For a tab that wakes up: its
+   * socket may have been reaped while its timers were throttled. Registers no consumer – a
+   * `connect()` per wake is a claim nobody releases – and opens nothing that nobody holds
+   * (a released demo tab, a signed-out page).
+   */
+  ensureConnected() {
+    if (this.consumers > 0) this.dial()
+  }
+
   /** Open a socket if one isn't already alive. Does not touch the refcount. */
   private dial() {
     if (this.socket) {
@@ -138,16 +156,17 @@ class WebSocketClient {
         return
       }
       // A socket exists and its io manager is still actively connecting or
-      // auto-reconnecting — let it finish. Anything else (gave up after max
-      // attempts, or a server-initiated disconnect that socket.io does NOT
-      // retry) is dead weight: replace it. The old guard (`status !== 'error'`)
-      // kept permanently-dead sockets around forever, so no later connect()
-      // call could ever restore realtime updates.
-      if (this.socket.active) {
+      // auto-reconnecting – let it finish. Anything else is dead weight: replace it.
+      // That is a socket the server disconnected, which socket.io does NOT retry, and
+      // one socket.io gave up on after its max attempts. ⚠️ The second still reads
+      // `active` (socket.io: «subscribed to its manager», not «dialling»): only the
+      // 'error' status tells that nothing dials any more.
+      if (this.socket.active && this.status !== 'error') {
         return
       }
       this.socket.disconnect()
       this.socket = null
+      this.reconnectAttempts = 0
     }
 
     const wsUrl = getWsUrl()
@@ -224,8 +243,9 @@ class WebSocketClient {
    * Drop a dead socket and dial again, keeping the current consumer count.
    *
    * socket.io stops retrying after `maxReconnectAttempts`, which latches the
-   * status at 'error' with no way back. Used by the stale-data banner's
-   * "Neu verbinden" action so operators aren't left reloading the page.
+   * status at 'error' until something dials again: this, a tab wake or a new
+   * consumer. Used by the stale-data banner's "Neu verbinden" action so
+   * operators aren't left reloading the page.
    */
   reconnect() {
     if (this.socket) {

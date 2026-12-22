@@ -88,14 +88,20 @@ export function IncidentStatusWorkflowDialogs({
    * differently. Starting the next stop goes through the controller's
    * `startNextStop`, the same call the «Nächsten Stopp starten?» prompt makes,
    * so both offers land the card in exactly the same state.
+   *
+   * The receipt and the next stop wait for the completion write: a refused one has
+   * already said «Status nicht geändert», booked nothing and starts nothing
+   * (`resolveMaterialDecision`).
    */
-  const confirmCompletion = (startNext: Operation | null) => {
+  const confirmCompletion = async (startNext: Operation | null) => {
     // Captured before resolving: `resolveMaterialDecision` clears the
     // gate, and the toast's «Rückgängig» has to outlive it.
     const completed = controller.materialDecisionOperation
     const location = completed ? operationLabel(completed) : ""
     const undoStatus = controller.completionReturnStatus
-    const { returned, kept } = controller.resolveMaterialDecision()
+    const resolved = await controller.resolveMaterialDecision()
+    if (!resolved) return
+    const { returned, kept } = resolved
     // The completion is written first, then the squad is sent on — so an
     // operator watching the board sees the stop leave before the next one runs.
     if (startNext) controller.startNextStop(startNext.id)
@@ -113,9 +119,9 @@ export function IncidentStatusWorkflowDialogs({
       })
       return
     }
-    // Mid-route the gate never carries a material question (see
-    // `materialDecisionItems`), so `materialParts` is empty here and the toast
-    // says what actually happened: one stop off the route. On a standard
+    // Mid-route the gate asks only about the stop's own units (see
+    // `materialDecisionItems`), so `materialParts` is usually empty here and the
+    // toast says what actually happened: one stop off the route. On a standard
     // Auftrag there is no release either — crew and vehicles stayed with the
     // route — and the toast is then the stop line alone.
     const title = continuation ? tCompletion("stopToastTitle", { location }) : tCompletion("toastTitle", { location })
@@ -199,11 +205,12 @@ export function IncidentStatusWorkflowDialogs({
 
           On a stop with route still ahead of it, neither half is an Abschluss:
           the Auftrag runs on, so the window says «Stopp abschliessen» and names
-          where the squad goes next, and the material question is gone (the
-          Geräte drive on with them — `materialDecisionItems`). There it opens
-          for the route alone, with no release list and none promised: on a
-          standard Auftrag the Mittel belong to the route, so a stop hands
-          nothing back and the offer would otherwise never be seen. */}
+          where the squad goes next, and the route's Geräte are not asked about
+          (they drive on with them — `materialDecisionItems`); only the stop's
+          own units are. There it opens for the route alone, with no release list
+          and none promised: on a standard Auftrag the Mittel belong to the
+          route, so a stop hands nothing back and the offer would otherwise
+          never be seen. */}
       <ConfirmDialog
         open={!!controller.materialDecisionOperation}
         onCancel={() => controller.cancelGate("materialDecision")}
@@ -216,12 +223,12 @@ export function IncidentStatusWorkflowDialogs({
         )}
         title={continuation ? tCompletion("stopTitle") : release ? tCompletion("title") : tMat("title")}
         description={controller.materialDecisionOperation && (continuation
-          // Mid-route the release list is the only thing that can sit
-          // under this sentence (the material question is gone — see
-          // `materialDecisionItems`), so when there is no release the
-          // text must not promise one: on a standard Auftrag the Mittel
-          // belong to the route and the stop hands nothing back.
-          ? tCompletion.rich(release ? "stopDescription" : "stopDescriptionNoRelease", {
+          // Mid-route only the release list and the stop's own units can sit
+          // under this sentence (the route's Geräte are not asked about — see
+          // `materialDecisionItems`), so with neither the text must not promise
+          // anything: on a standard Auftrag the Mittel belong to the route and
+          // the stop hands nothing back.
+          ? tCompletion.rich(release || materialCount > 0 ? "stopDescription" : "stopDescriptionNoRelease", {
               location: operationLabel(controller.materialDecisionOperation),
               auftrag: continuation.auftrag.name,
               hl: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
@@ -252,10 +259,10 @@ export function IncidentStatusWorkflowDialogs({
         // answer and only appears mid-route: closing the stop stays the single
         // obvious click it was, because the squad may just as well be standing
         // down and the next stop may be one the KP dispatches deliberately.
-        // Same readiness as the main answer (mid-route the list is empty, so it is ready).
+        // Same readiness as the main answer.
         extraAction={nextStopOffer && !waitsForAnswers && controller.materialUnanswered === 0 ? {
           label: tCompletion("stopConfirmAndNext"),
-          onSelect: () => confirmCompletion(nextStopOffer),
+          onSelect: () => void confirmCompletion(nextStopOffer),
         } : undefined}
         cancelText={tMat("cancel")}
         confirmText={continuation
@@ -266,7 +273,7 @@ export function IncidentStatusWorkflowDialogs({
             : controller.materialRapportBy && controller.materialDecisionOpenCount === 0
               ? tMat("confirmRapport")
               : tMat("confirm")}
-        onConfirm={() => confirmCompletion(null)}
+        onConfirm={() => void confirmCompletion(null)}
         // Waits for the rapport's answers, then for every unit nobody answered: «Magazin»
         // is never assumed (hunt 2026-11-24).
         confirmDisabled={waitsForAnswers ? "waiting" : controller.materialUnanswered > 0}
@@ -308,7 +315,7 @@ export function IncidentStatusWorkflowDialogs({
                 <dd className="min-w-0">{release.vehicles.join(", ")}</dd>
               </div>
             )}
-            {release && materialCount > 0 && (
+            {(release || continuation) && materialCount > 0 && (
               <div className="flex gap-3 py-2">
                 <dt className="w-28 flex-shrink-0 text-muted-foreground">{tCompletion("materialLabel")}</dt>
                 <dd className="min-w-0">
@@ -320,8 +327,8 @@ export function IncidentStatusWorkflowDialogs({
           </dl>
         )}
         {/* The material question keeps its own heading once it sits under a
-            release list — two subjects in one window, each labelled. */}
-        {release && materialCount > 0 && (
+            release list or a stop's «Weiter zu» — two subjects in one window, each labelled. */}
+        {(release || continuation) && materialCount > 0 && (
           <p className="border-t pt-3 text-sm font-medium">{tMat("title")}</p>
         )}
         {/* …and only while there is material to say it about: a completion
@@ -340,7 +347,7 @@ export function IncidentStatusWorkflowDialogs({
         {controller.materialAnswersLoading && materialCount > 0 && (
           <p className="text-xs text-muted-foreground">{tMat("rapportLoading")}</p>
         )}
-        {/* Mid-route the list is empty (`materialDecisionItems`), and an empty
+        {/* Mid-route the list is often empty (`materialDecisionItems`), and an empty
             scroll area is padding pretending to be a section. */}
         {materialCount > 0 && (
           <div className="max-h-64 space-y-1.5 overflow-y-auto py-1">

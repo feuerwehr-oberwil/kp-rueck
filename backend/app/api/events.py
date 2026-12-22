@@ -10,17 +10,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentAdmin, CurrentEditor, CurrentUser
+from ..config import settings
 from ..crud import events as crud
 from ..crud import feld as feld_crud
 from ..crud import personnel_checkin as checkin_crud
-from ..database import get_db
+from ..database import after_commit, get_db
+from ..demo_scope import refuse_past_login_cap
 from ..environment import ROLE_STANDBY, deployment_role
-from ..models import EventLead
+from ..middleware.rate_limit import RateLimits, limiter
+from ..models import Event, EventLead, User
 from ..services import share_links
 from ..services.audit import log_action
 from ..services.tokens import LinkKind
 from ..utils.errors import ErrorMessages
-from ..websocket_manager import broadcast_personnel_update
+from ..websocket_manager import broadcast_event_update, broadcast_personnel_update
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +39,10 @@ async def list_events(
     limit: int = Query(default=100, ge=1, le=500),
 ) -> schemas.EventListResponse:
     """
-    List all events (excluding archived by default).
+    List all events (excluding archived by default), the most recently active first.
+
+    ``total`` counts every event the filter matches, not only this page: the Ereignis list
+    asks for the 500 most recent in one request and says when there are more.
 
     Args:
         include_archived: Include archived events in results
@@ -44,6 +50,7 @@ async def list_events(
         limit: Max number of results (max 500)
     """
     events = await crud.get_events(db, include_archived=include_archived, skip=skip, limit=limit)
+    total = await crud.count_events(db, include_archived=include_archived)
 
     # Batch load incident counts for all events in one query
     event_ids = [event.id for event in events]
@@ -60,12 +67,19 @@ async def list_events(
             "created_at": event.created_at,
             "updated_at": event.updated_at,
             "archived_at": event.archived_at,
+            "archived_by": _archived_by_for(event, current_user),
             "last_activity_at": event.last_activity_at,
             "incident_count": incident_counts.get(event.id, 0),
         }
         event_responses.append(schemas.EventResponse.model_validate(event_dict))
 
-    return schemas.EventListResponse(events=event_responses, total=len(events))
+    return schemas.EventListResponse(events=event_responses, total=total)
+
+
+def _archived_by_for(event: Event, user: User) -> str | None:
+    """Who archived the Ereignis, for an editor or admin; a viewer (the signed-in wall) reads only
+    that it is archived – the share links get the same (`api/viewer.py`)."""
+    return event.archived_by if user.role in ("editor", "admin") else None
 
 
 @router.get("/{event_id}", response_model=schemas.EventResponse)
@@ -88,6 +102,7 @@ async def get_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": _archived_by_for(event, current_user),
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -116,12 +131,19 @@ async def get_event_restliste(
 
 
 @router.post("/", response_model=schemas.EventResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit(RateLimits.DEMO_EVENT, exempt_when=lambda: not settings.demo_mode)
 async def create_event(
+    request: Request,
     event_data: schemas.EventCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,  # Only editors can create
 ) -> schemas.EventResponse:
-    """Create a new event (editor only), including the automatic Standard-Aufträge."""
+    """Create a new event (editor only), including the automatic Standard-Aufträge.
+
+    In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an
+    address makes only so many per hour: every login is a new visitor, so the count per login
+    alone would let one caller fill the demo."""
+    await refuse_past_login_cap(db)
     event = await crud.create_event(db, event_data, created_by=current_user.id)
 
     event_dict = {
@@ -132,6 +154,7 @@ async def create_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": 0,
     }
@@ -160,6 +183,7 @@ async def update_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -178,6 +202,11 @@ async def archive_event(
         False,
         description="Also check out everyone still present; Abmeldezeit = archived_at (Ereignisende).",
     ),
+    revision: str | None = Query(
+        None,
+        description="The Restliste `revision` the archive dialog showed. Changed since: 409 "
+        "`event_archive_check_changed`, nothing archived.",
+    ),
 ) -> schemas.EventResponse:
     """Archive an event (soft delete, editor only).
 
@@ -186,9 +215,12 @@ async def archive_event(
     «angemeldet» counts them as present forever. Idempotent like the archive
     itself — a re-archive finds nobody left to check out.
     """
-    event = await crud.archive_event(db, event_id)
+    by = current_user.display_name.strip() or current_user.username
+    event = await crud.archive_event(db, event_id, revision=revision, by=by)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # Every desk and phone still on it shows the archived strip at once (mock pick 14).
+    after_commit(db, broadcast_event_update, event.id)
 
     if checkout_attendees:
         checked_out = await checkin_crud.check_out_all_personnel(
@@ -211,6 +243,7 @@ async def archive_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -228,6 +261,8 @@ async def unarchive_event(
     event = await crud.unarchive_event(db, event_id)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # The strip goes again wherever it stood.
+    after_commit(db, broadcast_event_update, event.id)
 
     incident_count = await crud.get_event_incident_count(db, event.id)
     event_dict = {
@@ -238,6 +273,7 @@ async def unarchive_event(
         "created_at": event.created_at,
         "updated_at": event.updated_at,
         "archived_at": event.archived_at,
+        "archived_by": event.archived_by,
         "last_activity_at": event.last_activity_at,
         "incident_count": incident_count,
     }
@@ -303,7 +339,11 @@ async def delete_event(
         holder = await db.scalar(select(EventLead.holder).where(EventLead.event_id == event_id))
         if holder == "standby":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ErrorMessages.EVENT_LED_OFFLINE)
+    # On the demo the push goes to the Ereignis's visitor, read now: after the delete nobody owns it.
+    owner = await db.scalar(select(Event.demo_session).where(Event.id == event_id)) if settings.demo_mode else None
     if not await crud.delete_event(db, event_id, current_user, request):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # A desk that still shows it reads it again, gets the 404 and lets the selection go.
+    after_commit(db, broadcast_event_update, event_id, owner)
 
     return None

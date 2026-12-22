@@ -57,7 +57,16 @@ BOOKKEEPING = frozenset({"updated_at", "last_activity_at"})
 # (`merge_link_generations`): a revoke made on either side while they were apart survives, and
 # a link issued on either side before the other's revoke no longer matches. No clock involved.
 LINK_GENERATIONS = frozenset({"checkin_link_generation", "viewer_link_generation", "alarm_link_generation"})
+# Rows whose columns only mean something together: on a clash, the leader's row stands whole. An
+# attendance row is one stint (arrival, departure, the earlier stints) – mixed column by column,
+# a cleared stint came back in the hours with a member present and no arrival time. The conflict
+# holds every column but the row's keys (named here), so «take the other side» writes it whole.
+WHOLE_ROWS: dict[str, frozenset[str]] = {"event_attendance": frozenset({"id", "event_id", "personnel_id"})}
 LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
+# A column that belongs to another: it comes from the side whose value of that column the merge
+# took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
+# archive time and the other side's name would name somebody who did not archive at that time.
+PAIRED = {"archived_by": "archived_at"}
 
 
 def merge_link_generations(a: int, b: int) -> int:
@@ -85,6 +94,7 @@ SAME_THING = frozenset(
         "field_requests_client_request_id_key",
         "uq_field_requests_open_pickup",
         "uq_journal_event_client_id",
+        "journal_entries_resolves_id_key",  # a Pendenz ticked off on both sides
         "uq_schadenplatz_report_incident",
         "uq_divera_emergencies_source_source_id",
         "divera_emergencies_divera_id_key",
@@ -305,6 +315,16 @@ def _merge_row(base: Row, lead: Row, other: Row) -> tuple[Row, dict[str, dict[st
         else:
             merged[col] = m
             clashes[col] = {"kept": m, "lost": t}
+    for col, owner in PAIRED.items():
+        if col in merged and lead.get(owner, _MISSING) != other.get(owner, _MISSING):
+            side = lead if merged.get(owner) == lead.get(owner, _MISSING) else other
+            merged[col] = side.get(col)
+            clashes.pop(col, None)
+            # The owner clashed: the column joins its conflict – even with the same value on both
+            # sides, so the conflict names who goes with each time and «take the other side»
+            # takes both.
+            if owner in clashes:
+                clashes[col] = {"kept": lead.get(col), "lost": other.get(col)}
     return merged, clashes
 
 
@@ -424,6 +444,17 @@ def merge(
                 conflict(table, row_id, "deleted", deleted_on=follower, row=m)
             continue
         merged, clashes = _merge_row(b, *(_as_dismissed(b, m, t) if table == "notifications" else (m, t)))
+        if clashes and table in WHOLE_ROWS:
+            merged = m
+            # The conflict holds the whole other version, so «take the other side» restores the
+            # row as it was there – not only the clashing columns over whatever stands by then.
+            # Only columns both sides have: a side still on an older schema lacks a new column,
+            # and its absence is no value to restore (Sol r3: `earlier_stints` NOT NULL).
+            clashes = {
+                col: {"kept": m[col], "lost": t[col]}
+                for col in m
+                if col in t and col not in BOOKKEEPING and col not in WHOLE_ROWS[table]
+            }
         plan.merged[key] = merged
         if merged != m:
             plan.to_leader.append(Op(table, row_id, merged, m))

@@ -54,8 +54,8 @@ interface EventRestlisteProps {
 }
 
 /** A row's Schadenplatz the way the board names it, «12 · Hauptstrasse 8»; the
- *  title stands in for a card without an address. */
-function restlisteRef(
+ *  title stands in for a card without an address. Also names the rows of the archive dialog. */
+export function restlisteRef(
   row: Pick<ApiRestlisteIncident, 'number' | 'location_address' | 'location_display'>,
   title: string,
 ): string {

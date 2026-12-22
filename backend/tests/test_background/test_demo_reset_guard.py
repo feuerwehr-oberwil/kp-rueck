@@ -92,6 +92,8 @@ async def test_scheduled_reset_refuses_before_touching_anything(db_session: Asyn
 
     with (
         patch("app.background.demo_reset.settings.demo_mode", True),
+        # The midnight job skips an unused demo before it reaches the guard (app/demo_activity.py).
+        patch("app.demo_activity.demo_idle", return_value=False),
         patch("app.background.demo_reset.engine", _EngineBoundToTestTransaction(await db_session.connection())),
         patch("app.background.demo_reset._truncate_all_tables", new_callable=AsyncMock) as truncate,
         patch("app.background.demo_reset._clear_photos") as clear_photos,
@@ -115,6 +117,8 @@ async def test_refusal_is_not_swallowed_as_a_generic_failure(db_session: AsyncSe
 
     with (
         patch("app.background.demo_reset.settings.demo_mode", True),
+        # Used, not idle: an idle demo's midnight job returns before the guard.
+        patch("app.demo_activity.demo_idle", return_value=False),
         patch("app.background.demo_reset.engine", _EngineBoundToTestTransaction(await db_session.connection())),
         patch("app.background.demo_reset._truncate_all_tables", new_callable=AsyncMock),
         pytest.raises(NotADisposableDatabaseError),

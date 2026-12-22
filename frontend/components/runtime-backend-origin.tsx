@@ -1,6 +1,7 @@
 'use client'
 
 import { setRuntimeBackendOrigin, setRuntimeCartoApiKey } from '@/lib/env'
+import { setRuntimeClipsUrl } from '@/lib/help-clips'
 
 /**
  * Carries server-side runtime configuration into the browser bundle.
@@ -15,7 +16,8 @@ import { setRuntimeBackendOrigin, setRuntimeCartoApiKey } from '@/lib/env'
  * Props rather than `NEXT_PUBLIC_*` variables on purpose: the values must stay per deployment,
  * and the root layout renders dynamically on every request (next-intl reads the `NEXT_LOCALE`
  * cookie), so `process.env` here is genuinely read at request time. The CARTO key is public to
- * the tile client by design, but must not be committed or baked into the shared image.
+ * the tile client by design, but must not be committed or baked into the shared image. The clip
+ * site URL (`CLIPS_URL`, lib/help-clips.ts) arrives already resolved: a URL, or null when off.
  *
  * Set during render, not in an effect: effects run after the whole tree has rendered, and
  * `OperationsProvider` opens the socket in one of them.
@@ -23,11 +25,14 @@ import { setRuntimeBackendOrigin, setRuntimeCartoApiKey } from '@/lib/env'
 export function RuntimeBackendOrigin({
   origin,
   cartoApiKey,
+  clipsUrl,
 }: {
   origin: string | null
   cartoApiKey: string | null
+  clipsUrl: string | null
 }) {
   setRuntimeBackendOrigin(origin)
   setRuntimeCartoApiKey(cartoApiKey)
+  setRuntimeClipsUrl(clipsUrl)
   return null
 }

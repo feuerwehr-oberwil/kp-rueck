@@ -36,10 +36,30 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   rule lives above `get_db` in `backend/app/database.py`.
 - **Row locks in one order**: Aufträge (by id) → Einsätze (by id) → the resource row → the
   Ereignis row (`update_event_activity`, last). Alarm rows (by id) come before all of them: a
-  bulk attach locks every alarm before its first card. The helpers and the reasoning are in
+  bulk attach locks every alarm before its first card. A merge holds its target FOR NO KEY UPDATE
+  (`lock_incident`), so a duplicate flag that points at it does not wait. The helpers and the reasoning are in
   `backend/app/crud/locking.py`. A new writer that locks must use the
   helpers, or it deadlocks against completion/reorder. New assignments go through
   `ensure_assignable`.
+- **The public demo isolates its visitors** (`backend/app/demo_scope.py`): in demo mode a logged-in
+  request sees only the Ereignisse of its own login and the rows under them, and a broadcast about
+  one reaches only that login. A new model with a foreign key to an Ereignis, Einsatz, Auftrag or
+  Reko is covered by itself. A query that must see the whole demo adds
+  `.execution_options(**UNSCOPED)`: a demo-wide cap, and every guard or cleanup about a shared
+  resource (a person, vehicle or material stands on every visitor's board – `crud/materials.py`).
+- **The demo's station data is read-only for a visitor** (`backend/app/demo_station.py`): the
+  roster, the vehicles, the material, the Standard-Aufträge and the settings are under no
+  Ereignis, so every visitor shares them. Their routers take `STATION_DATA` in
+  `backend/app/main.py`: in demo mode a write there answers 403 `demo_station_data`, apart from
+  the few in `_VISITOR_WRITES` (a guest of the own Ereignis, «Nicht einsatzbereit», the settings
+  of the Übung's Automatik). A new router of station data takes the dependency too, and its
+  module goes into `STATION_MODULES` of `tests/test_api/test_demo_sandbox.py`: that test calls
+  every write route.
+- **The demo's limits**: 5 Ereignisse per login and 50 Einsätze per Ereignis
+  (`demo_scope.py` – the flush hook holds the second for every door), 30 Ereignisse in all
+  (`api/health.py`). At that cap the Ereignisse of a visitor who has been away for 30 minutes
+  make room for a new one, the oldest login first. A request of their login is a sign of
+  them, and so is one through /feld or a share link of their Ereignis (`demo_activity.py`).
 
 
 ## API endpoints
@@ -48,7 +68,8 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
 answers **307** to `/api/personnel/`. A redirected POST does not carry its body, so a scripted
 write silently does nothing and looks like a success. Write the slash:
 
-Incidents: `/api/incidents/` (GET, POST, PUT, DELETE)
+Incidents: `/api/incidents/` (GET, POST, PUT, DELETE) – the GET is a paged list of at most 500;
+the board reads the whole Ereignis in one answer from `/api/incidents/board`
 Personnel: `/api/personnel/` (GET, POST, PUT)
 Vehicles: `/api/vehicles/` (GET, POST, PUT)
 Materials: `/api/materials/` (GET, POST, PUT)

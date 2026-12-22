@@ -362,7 +362,7 @@ export function findAuftragForStop<G extends { id: string; stopIds: string[] }>(
 
 /** A stop with no work left in it. `returning` counts: the squad has left the
  *  scene, so nothing about that stop is still ahead of them. */
-const FINISHED_STOP_STATUSES: readonly OperationStatus[] = ["returning", "complete"]
+export const FINISHED_STOP_STATUSES: readonly OperationStatus[] = ["returning", "complete"]
 
 /**
  * The stops of an Auftrag that still have work ahead of them, in route order,
@@ -386,6 +386,23 @@ export function remainingRouteStops<T extends { id: string; status: OperationSta
     if (stop && !FINISHED_STOP_STATUSES.includes(stop.status)) stops.push(stop)
   }
   return stops
+}
+
+/**
+ * Closing `stopId` closes its Auftrag: every other stop is `complete` – the server's rule for
+ * handing the route's resources back (`auto_release_group_resources_if_last_stop`). Stricter
+ * than `remainingRouteStops`, which counts `returning` as done for the «nächsten Stopp» offer: a
+ * stop in Rückfahrt is still open, and the route's Geräte stay with the route until it closes.
+ * A stop the board does not hold counts as closed, as it did not stop the server either.
+ */
+export function routeClosesWith(
+  auftrag: { stopIds: string[] },
+  operations: readonly { id: string; status: OperationStatus }[],
+  stopId: string,
+): boolean {
+  return auftrag.stopIds.every(
+    (id) => id === stopId || (operations.find((operation) => operation.id === id)?.status ?? "complete") === "complete",
+  )
 }
 
 /** A stop the squad has already driven to. `active` joins the finished two: a

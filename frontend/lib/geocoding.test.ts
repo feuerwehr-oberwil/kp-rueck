@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { reverseGeocode, searchAddress } from './geocoding'
+import { geocodeAddress, reverseGeocode, searchAddress } from './geocoding'
 
 /**
  * Address search used to bias towards whichever of sixteen hardcoded Basel-Landschaft
@@ -12,10 +12,10 @@ import { reverseGeocode, searchAddress } from './geocoding'
 
 const originalFetch = globalThis.fetch
 
-/** Normalized rows, deliberately returned far-then-near to prove the sort runs. */
+/** Rows as the backend answers them: ranked by the server, far before near. */
 const NOMINATIM_ROWS = [
-  { id: 'far', display_name: 'Far', lat: 47.9, lon: 8, formattedAddress: 'Fernweg 1' },
-  { id: 'near', display_name: 'Near', lat: 47.51, lon: 7.555, formattedAddress: 'Nahweg 2' },
+  { id: 'far', display_name: 'Far', lat: 47.9, lon: 8, formattedAddress: 'Fernweg 1', exact: false, outside_area: true },
+  { id: 'near', display_name: 'Near', lat: 47.51, lon: 7.555, formattedAddress: 'Nahweg 2', exact: false, outside_area: false },
 ]
 
 function paramsOfLastCall(): URLSearchParams {
@@ -44,10 +44,10 @@ describe('searchAddress', () => {
     expect(viewbox).toBe('9.327,47.373,9.427,47.473')
   })
 
-  it('sorts results by distance from the station, nearest first', async () => {
+  it('keeps the server\'s order – it ranks by what was typed, not by distance', async () => {
     const results = await searchAddress('weg', { stationCenter: [7.555, 47.515] })
 
-    expect(results?.map((r) => r.display_name)).toEqual(['Near', 'Far'])
+    expect(results?.map((r) => r.display_name)).toEqual(['Far', 'Near'])
   })
 
   it('sends no viewbox when the station has no coordinates configured', async () => {
@@ -60,10 +60,10 @@ describe('searchAddress', () => {
     expect(params.get('bounded')).toBeNull()
   })
 
-  it('leaves result order alone when there is nothing to sort by', async () => {
-    const results = await searchAddress('weg')
+  it('reads a hit without the server\'s marks as neither exact nor outside (an older backend)', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify([{ id: 'old', display_name: 'Old', lat: 47, lon: 8, formattedAddress: 'Altweg 1' }])))
 
-    expect(results?.map((r) => r.display_name)).toEqual(['Far', 'Near'])
+    expect(await searchAddress('Altweg')).toMatchObject([{ exact: false, outside_area: false }])
   })
 
   it('restricts to Switzerland by default', async () => {
@@ -76,6 +76,20 @@ describe('searchAddress', () => {
     await searchAddress('Hauptstrasse', { countryCodes: 'de,at' })
 
     expect(paramsOfLastCall().get('countrycodes')).toBe('de,at')
+  })
+})
+
+
+describe('geocodeAddress', () => {
+  it('pins typed text only on the hit the server calls exact – never on the first or nearest one', async () => {
+    // «Hauptstrase 4»: loose hits, the nearest of them 40 m from the station. None is the typed address.
+    expect(await geocodeAddress('Hauptstrase 4', { stationCenter: [7.555, 47.51] })).toBeNull()
+
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify([
+      NOMINATIM_ROWS[0],
+      { ...NOMINATIM_ROWS[1], exact: true },
+    ])))
+    expect(await geocodeAddress('Nahweg 2')).toEqual({ lat: 47.51, lon: 7.555 })
   })
 })
 

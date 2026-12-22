@@ -8,7 +8,8 @@
 import { createTranslator } from 'next-intl'
 import { describe, expect, it } from 'vitest'
 
-import { loadMessages, type SupportedLocale } from './i18n-messages'
+import { loadMessages } from './i18n-catalogues'
+import type { SupportedLocale } from './i18n-messages'
 import { notificationDetail, notificationParts, type NotificationTranslator } from './notification-format'
 
 /** A strict translator: a missing key or a bad placeholder fails the test instead of rendering the key path. */
@@ -185,7 +186,7 @@ describe('notificationParts — Übung', () => {
       'Feld fordert Verstärkung – 2 Pumpen',
     )
     expect(parts({ type: 'training_emergency', params: { variant: 'vehicle_down', title: 'Wasser im Keller', vehicle: 'TLF' } }, fr).what).toBe(
-      'Véhicule TLF en panne – engager un remplacement',
+      'Exercice · TLF en panne – engager un remplacement',
     )
   })
 })
@@ -215,6 +216,18 @@ describe('notificationParts — system notifications stay one line', () => {
     expect(parts({ type: 'personnel_leaving', params: { name: 'X', until: 'nonsense' }, message: 'Geht um 22:00: X' }).what).toBe('Geht um 22:00: X')
   })
 
+  it('journal_due (block 27): the Pendenz is what is asked, then where · «Pendenz · fällig»', () => {
+    const due = new Date(2026, 11, 4, 23, 30).toISOString()
+    const row = { type: 'journal_due', params: { text: 'Melderin zurückrufen', due, place: 'Mühlemattstrasse 12', entry_id: 'e1' } }
+    expect(parts(row)).toEqual({
+      what: 'Melderin zurückrufen',
+      where: 'Mühlemattstrasse 12',
+      who: 'Pendenz · fällig 23:30',
+      source: 'time',
+    })
+    expect(parts(row, fr)).toMatchObject({ who: 'Tâche · échéance 23:30' })
+  })
+
   it('resources, data quality, storage, the door', () => {
     expect(parts({ type: 'no_personnel', params: {} }, fr).what).toBe(
       'Plus de personnel disponible – toutes les personnes présentes sont attribuées',
@@ -237,6 +250,9 @@ describe('notificationParts — system notifications stay one line', () => {
     expect(parts({ type: 'feld_code_rotated', params: { event: 'Sturm' } }, fr)).toEqual({
       what: 'Nouveau code terrain pour Sturm après trop de tentatives erronées', source: 'system',
     })
+    expect(parts({ type: 'feld_code_budget_spent', params: { event: 'Sturm' } }).what).toBe(
+      'Zu viele falsche Feld-Codes für Sturm: neue Telefone sind bis zu einer Stunde gesperrt. Ein neuer Feld-Code hebt die Sperre auf.',
+    )
     for (const row of [
       { type: 'no_personnel', params: {} },
       { type: 'feld_code_rotated', params: { event: 'Sturm' } },

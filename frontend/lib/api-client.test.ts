@@ -9,7 +9,7 @@ vi.mock('sonner', () => ({
 }))
 
 import { apiClient, NetworkError, onRestReachableChange } from './api-client'
-import { markRestUnreachable } from './api/http'
+import { getRestReachable, markRestReachable, markRestUnreachable } from './api/http'
 
 describe('apiClient network failures', () => {
   beforeEach(() => {
@@ -50,11 +50,24 @@ describe('apiClient network failures', () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('Load failed'))
     vi.stubGlobal('fetch', fetchMock)
 
-    const promise = apiClient.getIncidents('event-id')
+    const promise = apiClient.getBoardIncidents('event-id')
     const assertion = expect(promise).rejects.toBeInstanceOf(NetworkError)
     await vi.runAllTimersAsync()
     await assertion
     expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it("retries the board's Modul read, and its lost answer raises no board-wide outage", async () => {
+    markRestReachable()
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Load failed'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const promise = apiClient.getMaterialGroups({ reportsOutage: false })
+    const assertion = expect(promise).rejects.toBeInstanceOf(NetworkError)
+    await vi.runAllTimersAsync()
+    await assertion
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(getRestReachable()).toBe(true)
   })
 
   it('treats a body that breaks off after the headers as no answer, and retries the read', async () => {
@@ -70,7 +83,7 @@ describe('apiClient network failures', () => {
     const seen: boolean[] = []
     const unsubscribe = onRestReachableChange((reachable) => seen.push(reachable))
 
-    const promise = apiClient.getIncidents('event-id')
+    const promise = apiClient.getBoardIncidents('event-id')
     const assertion = expect(promise).rejects.toBeInstanceOf(NetworkError)
     await vi.runAllTimersAsync()
     await assertion

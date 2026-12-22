@@ -458,7 +458,9 @@ doctor:
 
 # Start all services in development mode with hot reload
 dev: _behind-main
-    docker compose -p kp-rueck-dev -f docker-compose.dev.yml up --build
+    # --renew-anon-volumes: the frontend's node_modules and .next come fresh from the image, not
+    # from the last run – an old node_modules volume ran the previous Next after a bump.
+    docker compose -p kp-rueck-dev -f docker-compose.dev.yml up --build --renew-anon-volumes
 
 # Run backend locally (requires uv). Database starts in Docker.
 be: _behind-main
@@ -969,7 +971,7 @@ visual-accept run_id:
 # shared files. Run it before a push; the test suites are `just test`.
 check:
     cd backend && uv run ruff format --check . && uv run ruff check .
-    cd backend && uv run mypy app/auth app/middleware app/schemas app/services app/crud app/background app/api app/seeds app/websocket_manager.py app/models.py app/json_columns.py app/traccar.py app/standby.py app/standby_sync.py --ignore-missing-imports
+    cd backend && uv run mypy app/auth app/middleware app/schemas app/services app/crud app/background app/api app/seeds app/websocket_manager.py app/models.py app/json_columns.py app/traccar.py app/standby.py app/standby_sync.py app/demo_scope.py app/demo_station.py app/demo_activity.py --ignore-missing-imports
     cd frontend && pnpm lint && pnpm typecheck
     python3 scripts/check_shared.py
 

@@ -54,7 +54,7 @@ export function StatusConflictDialog() {
 
   const force = () => {
     dismissStatusConflict()
-    updateOperation(conflict.operationId, { status: conflict.wanted }, { seen: conflict.seen, override: conflict.current })
+    void updateOperation(conflict.operationId, { status: conflict.wanted }, { seen: conflict.seen, override: conflict.current })
   }
 
   return (

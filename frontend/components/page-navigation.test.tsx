@@ -22,7 +22,7 @@ vi.mock("@/components/alarm-inbox/alarm-inbox-button", () => ({
   AlarmInboxButton: () => <button type="button">Alarmeingang</button>,
 }))
 vi.mock("@/components/notifications/notification-bell-trigger", () => ({
-  NotificationBellTrigger: () => <button type="button">Benachrichtigungen</button>,
+  NotificationBellTrigger: () => <button type="button">Meldungen</button>,
 }))
 
 import { PageNavigation } from "./page-navigation"

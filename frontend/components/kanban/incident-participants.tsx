@@ -20,7 +20,7 @@
 
 import { useQuery } from "@tanstack/react-query"
 import { useTranslations } from "next-intl"
-import { History, Package, Search, Truck, User } from "lucide-react"
+import { Binoculars, History, Package, Truck, User } from "lucide-react"
 
 import { apiClient, type ApiIncidentParticipant } from "@/lib/api-client"
 import { queryKeys } from "@/lib/query/keys"
@@ -33,10 +33,10 @@ import { LoadingStatus } from "@/components/ui/shell-loader"
 
 const RESOURCE_ICON = { personnel: User, vehicle: Truck, material: Package } as const
 
-/** Someone who went to look rather than to work gets the same magnifying glass
- *  the board already uses for the Reko row, so the two read as the same role. */
+/** Someone who went to look rather than to work gets the binoculars, the Reko's
+ *  glyph on every surface, so the two read as the same role. */
 function participantIcon(p: ApiIncidentParticipant) {
-  if (p.resource_type === "personnel" && p.is_reko) return Search
+  if (p.resource_type === "personnel" && p.is_reko) return Binoculars
   return RESOURCE_ICON[p.resource_type] ?? User
 }
 

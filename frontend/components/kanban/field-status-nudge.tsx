@@ -233,7 +233,7 @@ export function FieldStatusNudge({
   const confirm = useCallback((kind: FieldNudgeKind) => {
     if (isAnswered(operation.id, kind)) return
     storeConfirmation(operation.id, kind)
-    changeStatusToTop(operation.id, kind === "complete" ? "returning" : "active")
+    void changeStatusToTop(operation.id, kind === "complete" ? "returning" : "active")
   }, [changeStatusToTop, operation.id])
 
   const rows: Array<{ kind: FieldNudgeKind; text: string }> = []

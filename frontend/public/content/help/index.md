@@ -9,7 +9,7 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 
 **Die Ansicht bleibt, wie man sie eingestellt hat.** Zugeklappte Seitenleisten, das Seitenpanel und eine weggeklickte Einrichtungs-Checkliste überstehen einen Reload – pro Gerät gemerkt, wie die übrigen Anzeige-Einstellungen.
 
-**Spalten ausserhalb des Bildes stehen als Chips in der Kopfleiste.** Mit beiden Seitenleisten passen auf 1920 px fünf Spalten ganz ins Bild. Was rechts davon verschwunden ist, nennt ein Chip vor dem Suchfeld – etwa «Rückfahrt 2 ›», «Abgeschlossen 0 ›», «Im Einsatz 2 · ^ 1 ›» (das Hoch-Zeichen vor der Zahl heisst: Hoch drin); nach rechts gescrollt stehen die Spalten links davon als «‹ …» gleich nach dem Ereignisnamen. Ein Klick (oder `Tab` + `Enter`) scrollt die Spalte ins Bild. Eine Spalte, von der nur ein schmaler Streifen (unter rund 96 px) zu sehen ist, zählt als verdeckt: Der Streifen bleibt stehen, und die Spalte hat trotzdem ihren Chip. Sobald mehr davon zu sehen ist, verschwindet der Chip. Eine Karte lässt sich auch direkt auf einen Chip ziehen. Ist die Kopfleiste knapp, wird zuerst der Spaltenname gekürzt (der volle Name steht im Tooltip). Keine Spalte wird dafür schmaler; passt alles (Seitenleisten zu, breiterer Bildschirm), gibt es keine Chips.
+**Spalten ausserhalb des Bildes stehen als Chips in der Kopfleiste.** Mit beiden Seitenleisten passen auf 1920 px fünf Spalten ganz ins Bild. Was rechts davon verschwunden ist, nennt ein Chip vor dem Suchfeld – etwa «Rückfahrt 2 ›», «Abgeschlossen 0 ›», «Im Einsatz 2 · ^ 1 ›» (das Hoch-Zeichen vor der Zahl heisst: Hoch drin); nach rechts gescrollt stehen die Spalten links davon als «‹ …» gleich nach dem Ereignisnamen. Ein Klick (oder `Tab` + `Enter`) scrollt die Spalte ins Bild. Ein Chip erscheint nur für eine Spalte, die ganz verdeckt ist oder von der nur noch ein schmaler Streifen (unter rund 96 px) zu sehen ist. Sobald mehr davon zu sehen ist, verschwindet der Chip. Eine Karte lässt sich auch direkt auf einen Chip ziehen. Ist die Kopfleiste knapp, wird zuerst der Spaltenname gekürzt (der volle Name steht im Tooltip). Reicht auch das nicht (etwa auf einem Laptop mit beiden Seitenleisten), fasst ein Chip pro Seite alles zusammen – «4 Spalten · 11 · 2 Hoch ›»; ein Klick schiebt das Board um eine Bildschirmbreite weiter. Für diesen Chip macht das Suchfeld Platz, nötigenfalls auch der Ereignisname. Auf ihn lässt sich keine Karte ziehen, er steht ja für mehrere Spalten. Keine Spalte wird dafür schmaler; passt alles (Seitenleisten zu, breiterer Bildschirm), gibt es keine Chips.
 
 **«3 Geräte vor Ort» am Kopf der Material-Leiste.** Material, das ein Trupp irgendwo stehen liess, ist auf dem Board sonst unsichtbar – es ist weder frei noch erkennbar im Gebrauch. Die Aufklappliste nennt Gerät, Adresse und seit wann, das Älteste zuoberst; ein Klick öffnet den zugehörigen Einsatz. Sie erscheint nur, wenn wirklich etwas draussen steht.
 
@@ -21,9 +21,9 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 
 **«Rapporte» in der Fusszeile (`O`).** Zählt die abgeschlossenen Schadenplätze, zu denen noch kein Schadenplatz-Rapport erfasst ist, und öffnet die Liste – **Offen** (das Älteste zuoberst, denn daran erinnert sich am Ende niemand mehr) und **Erfasst**. Ein Klick auf eine Zeile springt zum Einsatz.
 
-**«Verlauf» in der Fusszeile (`J`).** Das Journal des Ereignisses, wie in KP Front «Verlauf» genannt, das Neueste zuoberst. Statuswechsel, Zuweisungen und Abzüge, Meldungen vom Feld und an den Trupp, Reko-Berichte, Divera-Alarme, «vor Ort», «beendet» und Abholungen stehen von selbst darin; ein gelöschter oder zusammengeführter Einsatz bleibt mit seinen Zeilen stehen und ist so markiert. Unten eine Zeile für alles, was zu keiner Karte gehört («Gemeindepräsident informiert», «Strom Quartier Nord aus») – mit `#` und den ersten Buchstaben der Adresse oder mit dem Kettensymbol vor der Zeile wird ein Einsatz verknüpft; er steht dann vorne in der Zeile, `⌫` in der leeren Zeile nimmt ihn wieder weg. **`E`** («Eintrag», wie in KP Front) öffnet den Verlauf gleich mit dem Cursor in der Zeile, und ist eine Karte ausgewählt, ist sie schon verknüpft (in der Befehlspalette: «Eintrag in den Verlauf schreiben»). Jede Zeile trägt Datum und Uhrzeit. Gelöscht wird nichts: ein falscher Eintrag wird mit dem Stift korrigiert, die Zeile zeigt dann «korrigiert hh:mm» und auf Klick den alten Wortlaut. Filter: Info (von Hand geschrieben), Feld, Status, Ressourcen. Das PDF-Einsatztagebuch druckt genau diese Einträge. Was mit einem einzelnen Einsatz geschah, zeigt sein Detail im Reiter **Chronik**. Auf dem Handy unter «Mehr».
+**«Verlauf» in der Fusszeile (`J`).** Das Journal des Ereignisses, wie in KP Front «Verlauf» genannt, das Neueste zuoberst. Statuswechsel, Zuweisungen und Abzüge, Meldungen vom Feld und an den Trupp, Reko-Berichte, Divera-Alarme, «vor Ort», «beendet» und Abholungen stehen von selbst darin; ein gelöschter oder zusammengeführter Einsatz bleibt mit seinen Zeilen stehen und ist so markiert; ein gelöschter lässt sich dort [wiederherstellen](#gelöschten-einsatz-wiederherstellen). Unten eine Zeile für alles, was zu keiner Karte gehört («Gemeindepräsident informiert», «Strom Quartier Nord aus») – mit `#` und den ersten Buchstaben der Adresse oder mit dem Kettensymbol vor der Zeile wird ein Einsatz verknüpft; er steht dann vorne in der Zeile, `⌫` in der leeren Zeile nimmt ihn wieder weg. **`E`** («Eintrag», wie in KP Front) öffnet den Verlauf gleich mit dem Cursor in der Zeile, und ist eine Karte ausgewählt, ist sie schon verknüpft (in der Befehlspalette: «Eintrag in den Verlauf schreiben»). Jede Zeile trägt Datum und Uhrzeit. Gelöscht wird nichts: ein falscher Eintrag wird mit dem Stift korrigiert, die Zeile zeigt dann «korrigiert hh:mm» und auf Klick den alten Wortlaut. Filter: Info (von Hand geschrieben), Feld, Status, Ressourcen. Das PDF-Einsatztagebuch druckt genau diese Einträge. Was mit einem einzelnen Einsatz geschah, zeigt sein Detail im Reiter **Chronik**. Auf dem Handy unter «Mehr».
 
-**«Kennzahlen» im Benutzermenü (`Z`).** Oben rechts im Personen-Menü, auch über `Cmd/Ctrl+K` und auf dem Handy unter «Mehr» – nicht mehr in der Fusszeile. Ein Fenster über der Seite mit der Lage in Zahlen – Meldungen, offen (je Priorität), in Arbeit, erledigt – und die Reaktionszeiten ab Eingang bis **Disponiert**, **Vor Ort** und **Abschluss**, als Median und P90 je Priorität, dazu die älteste noch wartende «Hoch»-Meldung (ein Klick öffnet sie). Dieselben Werte wie die Tabelle «Reaktionszeiten» im Einsatzbericht (PDF); wie gerechnet wird, steht hinter dem ⓘ. Bei einer Übung heisst die Ansicht **Übungsauswertung**; für ein vergangenes Ereignis steht sie unter **Ereignisse → ⋯ → Kennzahlen**, und an der Wand im Status-Display (`/display/status`) über den Einsätzen.
+**«Kennzahlen» im Benutzermenü (`Z`).** Oben rechts im Personen-Menü, auch über `Cmd/Ctrl+K` und auf dem Handy unter «Mehr» – nicht mehr in der Fusszeile. Ein Fenster über der Seite mit der Lage in Zahlen – Total, offen (je Priorität), in Arbeit, erledigt – und die Reaktionszeiten ab Eingang bis **Disponiert**, **Vor Ort** und **Abschluss**, als Median und P90 je Priorität, dazu der älteste noch wartende «Hoch»-Einsatz (ein Klick öffnet ihn). Dieselben Werte wie die Tabelle «Reaktionszeiten» im Einsatztagebuch (PDF); wie gerechnet wird, steht hinter dem ⓘ. Bei einer Übung heisst die Ansicht **Übungsauswertung**; für ein vergangenes Ereignis steht sie unter **Ereignisse → ⋯ → Kennzahlen**, und an der Wand im Status-Display (`/display/status`) über den Einsätzen.
 
 ### Kartenansicht (`G M`)
 Geografische Übersicht aller Einsatzorte. Die Marker zeigen die Priorität (Grau/Gelb/Rot).
@@ -43,7 +43,7 @@ Geografische Übersicht aller Einsatzorte. Die Marker zeigen die Priorität (Gra
 
 **Liste:** In jeder Gruppe (Offen, Aktiv, …) stehen die Einsätze nach Priorität – Hoch, Mittel, Niedrig – und darin der älteste zuerst, gemessen wie die Zeit in der Zeile.
 
-**Tastatur:** `L` Labels, `I` Linien, `1-5` Fahrzeug anzeigen – siehe [Tastaturkürzel](#tastaturkürzel).
+**Tastatur:** `L` Labels, `I` Linien, `1-9` Fahrzeug anzeigen – siehe [Tastaturkürzel](#tastaturkürzel).
 
 **Wetter.** Der Schalter «Wetter» im Menü «Ansicht» (auf `/map` und auf der Wandkarte `/display/map`) legt das Niederschlagsradar von MeteoSchweiz unter alle Marker und Auftragslinien. Das Feld unten links spielt mit ▶ die letzte Stunde in 5-Minuten-Schritten ab; der Regler wählt ein Bild und sagt, wie alt es ist («vor 40'»), dazu Deckkraft und Farbskala. Amtliche Warnungen für den Standort der Feuerwehr – von MeteoSchweiz und von Alertswiss, z. B. ein kantonales Feuerverbot – stehen als Chip oben rechts auf der Karte, auch wenn das Radar aus ist; ein Tipp darauf zeigt den Originaltext mit Gebiet, Gültigkeit und Quelle. Daten, die nicht mehr nachkommen, erscheinen grau mit ihrer Zeit («Veraltet – Stand 17:05»), statt als aktuell durchzugehen. Grundlage sind die Koordinaten unter Einstellungen → Allgemein; der Server braucht dafür Internet.
 
@@ -52,16 +52,16 @@ Auf breiten Bildschirmen (>1280px) erscheint rechts ein Seitenpanel mit den **De
 
 **Klick-Verhalten:**
 - **Einfach-Klick**: Zeigt Einsatz-Details im Seitenpanel
-- **Doppelklick**: Öffnet den vollständigen Detail-Dialog (Modal)
+- **Doppelklick**: Öffnet das Fenster zur Bearbeitung des ausgewählten Einsatzes (Modal)
 
-**Status im Detail:** Unter den **Merkmalen** steht die Zeile **Status** – eine Auswahl mit den Spalten des Boards in ihrer Reihenfolge. Ein Wechsel dort stellt dieselben Rückfragen wie das Verschieben der Karte (fehlende Ressourcen beim Disponieren, Reko, «Gerade geändert»). Darunter folgen gleich die **Kräfte**.
+**Status im Detail:** Unter den **Merkmalen** steht die Zeile **Status** – eine Auswahl mit den Spalten des Boards in ihrer Reihenfolge. Ein Wechsel dort stellt dieselben Rückfragen wie das Verschieben der Karte (fehlende Ressourcen beim Disponieren, Reko, «Status wurde gerade geändert»). Darunter folgen gleich die **Kräfte**.
 
 ### Ereignisse (`G E`)
 Ereignisse verwalten, wechseln, archivieren, exportieren.
 
-**Ohne gewähltes Ereignis** (neuer Browser, nach dem Abmelden) zeigt das Board die offenen Ereignisse der letzten 24 Stunden – das zuletzt aktive zuoberst, «Öffnen» oder `Enter` führt hinein. Ein neues Ereignis gibt es dort auch, aber nicht als Hauptknopf: um 3 Uhr nachts soll niemand den laufenden Unwetterabend in zwei Ereignisse teilen. Wurde in 24 Stunden keines eröffnet, bleibt die Karte «Ereignis wählen» mit «Neues Ereignis» und «Ereignisse anzeigen».
+**Ohne gewähltes Ereignis** (neuer Browser, nach dem Abmelden) zeigt das Board die offenen Ereignisse der letzten 24 Stunden – das zuletzt aktive zuoberst, «Öffnen» oder `Enter` führt hinein. Ein neues Ereignis gibt es dort auch, aber nicht als Hauptknopf: um 3 Uhr nachts soll niemand den laufenden Unwetterabend in zwei Ereignisse teilen. Wurde in den letzten 24 Stunden keines eröffnet, zeigt «Ereignis wählen» nur zwei Knöpfe: «Neues Ereignis» legt eines an, «Ereignisse anzeigen» öffnet die Liste aller Ereignisse. Auf dem Handy gibt es nur «Ereignisse anzeigen».
 
-**Archivieren sagt, was noch offen ist.** Der Dialog listet, was das Archivieren abschneiden würde: nicht abgeschlossene Einsätze (mit «Auf dem Board zeigen»), offene Abholungen, Material noch am Schadenplatz und Personen, die noch anwesend sind. Das vorab angekreuzte «automatisch auschecken» checkt beim Archivieren alle aus – gegangen = Ereignisende. Solange etwas offen ist, heisst der Knopf «Trotzdem archivieren».
+**Archivieren sagt, was noch offen ist.** Der Dialog listet, was das Archivieren abschneiden würde: nicht abgeschlossene Einsätze (mit «Auf dem Board zeigen»), offene Abholungen, Material noch am Schadenplatz und Personen, die noch anwesend sind. Das vorab angekreuzte «automatisch auschecken» checkt beim Archivieren alle aus – gegangen = Ereignisende. Solange etwas offen ist, heisst der Knopf «Trotzdem archivieren». Sind noch Einsätze offen, startet der Dialog auf «Abbrechen»: Enter archiviert dann nicht.
 
 ### Einstellungen (`G S`)
 System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das Audit-Protokoll sehen nur Admins. Die Koordinaten der Feuerwehr (Allgemein) stehen und speichern mit 6 Nachkommastellen (≈ 10 cm); mehr wird beim Verlassen des Felds gerundet.
@@ -69,14 +69,14 @@ System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das A
 ### Hilfe (`G H`)
 Diese Dokumentationsseite.
 
-**Echt vs. Übung:** Ereignisse können als «Übung» markiert werden. Das Badge «Übung» erscheint, Daten werden separat geführt. Echte Einsätze kommen über den Alarmeingang (Divera, FireHub, Webhook, Meldeformular) oder werden von Hand erfasst.
+**Echt vs. Übung:** Ereignisse können als «Übung» markiert werden. Das Badge «Übung» erscheint; Einsätze, Meldungen und Rapporte der Übung bleiben in der Übung – nur simulierte Fahrzeugpositionen gelten überall (siehe Übungsmodus). Echte Einsätze kommen über den Alarmeingang (Divera, FireHub, Webhook, Meldeformular) oder werden von Hand erfasst.
 
 **Audit-Export:** Einstellungen → Import/Export → Ereignis auswählen → Excel-Export. Enthält alle Einsätze, Zuweisungen (inkl. Historie), Statusänderungen und Reko-Berichte. Für Abrechnung und Nachbesprechung. Das Audit-Protokoll bleibt vollständig erhalten. Aufgeräumt wird es nur, wenn die Person, die den Server betreut, eine Aufbewahrungsfrist gesetzt hat (`AUDIT_RETENTION_DAYS`).
 
 **Drucken & Export:** Footer → «Drucken» oder Taste `D` öffnet **ein** Slide-up mit drei Spalten – alles, was auf Papier oder in eine Datei geht, an einer Stelle:
 - **Thermodruck** – Board-Snapshot auf den [Thermodrucker](#thermodrucker)
 - **Status drucken (A4)** – Druckvorschau mit Optionen: Einsätze nach Status filtern, Karten-Übersicht (zeigt alle Einsatzorte auf einer Karte), Fahrzeugstatus einblenden
-- **Export** – Bericht (PDF), Lageblatt (A4) und Audit (XLSX) als Datei auf dieses Gerät
+- **Export** – Einsatztagebuch (PDF), Lageblatt (PDF) und Audit (XLSX) als Datei auf dieses Gerät
 
 ---
 
@@ -84,7 +84,7 @@ Diese Dokumentationsseite.
 
 Für Kommandoposten mit mehreren Bildschirmen gibt es spezielle Anzeige-Seiten unter `/display`. Diese sind rein lesend – keine Bearbeitungsfunktionen.
 
-**Zugriff:** Benutzermenü → «Anzeige» → **Display-Übersicht** (öffnet in neuem Tab), oder direkt `/display` aufrufen. Dort stehen die drei Wände – Lagekarte, Board, Status –, die Seite «Bereitschaft» und die Wahl des Ereignisses; zwischen den Seiten wechselt man oben rechts. Im selben Abschnitt des Benutzermenüs stehen die [Kennzahlen](#board-g-b) (`Z`).
+**Zugriff:** Benutzermenü → «Anzeige» → **Wandanzeigen** (öffnet in neuem Tab), oder direkt `/display` aufrufen. Dort stehen die drei Wände – Lagekarte, Board, Status –, die Seite «Bereitschaft» und die Wahl des Ereignisses; zwischen den Seiten wechselt man oben rechts. Im selben Abschnitt des Benutzermenüs stehen die [Kennzahlen](#board-g-b) (`Z`).
 
 ### Lagekarte (`/display/map`)
 Vollbild-Karte ohne Seitenleiste. Zeigt alle Einsatzorte, GPS-Fahrzeugpositionen und animierte Zuweisungslinien (Fahrzeug → Einsatz). Ideal für einen zentralen Lagebildschirm.
@@ -101,7 +101,7 @@ Die Wand folgt dabei **nicht** der «Ansicht» des Bedieners: *Kompakt* gibt es,
 **Auf dem Handy** (Viewer-Konten landen hier) stehen die Spalten untereinander statt nebeneinander: dieselben Karten, man scrollt nach unten, nicht zur Seite. Ebenso die vier Spalten von «Status».
 
 ### Status (`/display/status`)
-Vier-Spalten-Übersicht: Fahrzeuge, Einsätze (gruppiert nach Status), Personal (gruppiert nach Grad) und Material (gruppiert nach Standort). Zeigt bei zugewiesenen Ressourcen den Einsatzort an. Skaliert auf grösseren Bildschirmen automatisch hoch. Über den Einsätzen stehen, zuklappbar, die [Kennzahlen](#board-g-b) – die vier Zahlen und die älteste wartende «Hoch»-Meldung; die Reaktionszeiten (Tabelle und Diagramm) sind ein eigener Abschnitt und standardmässig zugeklappt, damit mehr Einsätze Platz haben.
+Vier-Spalten-Übersicht: Fahrzeuge, Einsätze (gruppiert nach Status), Personal (gruppiert nach Grad) und Material (gruppiert nach Standort). Zeigt bei zugewiesenen Ressourcen den Einsatzort an. Skaliert auf grösseren Bildschirmen automatisch hoch. Über den Einsätzen stehen, zuklappbar, die [Kennzahlen](#board-g-b) – die vier Zahlen und der älteste wartende «Hoch»-Einsatz; die Reaktionszeiten (Tabelle und Diagramm) sind ein eigener Abschnitt und standardmässig zugeklappt, damit mehr Einsätze Platz haben.
 
 ### Bereitschaft (`/display/bereitschaft`)
 Für die Mannschaft, die im Magazin auf einen Einsatz wartet – gedacht für ein gemeinsames Tablet in der Hand, nicht für eine Wand. Von oben nach unten: wo die Fahrzeuge sind, was **bereit zum Ausrücken** ist (Reko abgeschlossen, mit Personalbedarf, Dauer und Gefahren aus dem Reko-Bericht), was noch **wartet** und wer **draussen** ist. Jede Liste ist nach Priorität und dann nach der längsten Wartezeit geordnet. Antippen öffnet das Einsatz-Detail; ändern lässt sich nichts.
@@ -169,7 +169,9 @@ Auf den Anzeige-Seiten [Board](#board-displayboard) und [Status](#status-display
 
 ## Einsatzkarten
 
-Jede Karte zeigt: Nummer (klein vor der Adresse), Adresse, Typ, zugewiesene Ressourcen, Priorität und Alter. Die Nummer zählt pro Ereignis, wird nie neu vergeben und steht überall, wo ein Einsatz genannt wird – auf der Wand, der Lagekarte und im A4-Statusdruck.
+Jede Einsatzkarte zeigt die Nummer (klein vor der Adresse), die Adresse, die Einsatzart, die zugewiesenen Ressourcen, die Priorität und eine Zeit. Die Einsatzart steht nur, wenn sie von der des Ereignisses abweicht. Welche Zeit, wählst du mit einem Klick auf die Zeit, für alle Karten auf diesem Gerät: «In diesem Status» (Standard), «Seit Alarmierung» oder «Startzeit». Die Nummer zählt pro Ereignis, wird nie neu vergeben und steht überall, wo ein Einsatz genannt wird – auf der Wand, der Lagekarte und im A4-Statusdruck.
+
+**Abschnitte bei einer grossen Lage.** Im Einsatz-Detail steht unter der Priorität das Feld **Abschnitt** – ein kurzer Name wie «Nord» oder «Dorf», frei getippt oder aus den Abschnitten gewählt, die das Ereignis schon hat. Gespeichert wird mit `Enter` oder beim Verlassen des Felds; `Esc` nimmt die Änderung zurück, ein leeres Feld nimmt den Abschnitt weg. Die Karte zeigt ihn grau vorne in der Zeile mit der Zeit. Sobald ein Einsatz einen Abschnitt hat, steht neben dem Suchfeld **Abschnitt Alle**: Die Liste darunter zeigt «Alle», jeden Abschnitt mit seiner Zahl und «ohne Abschnitt». Eine Wahl zeigt nur diesen Abschnitt; die Reihenfolge in den Spalten bleibt. Solange gefiltert ist, bleibt das Feld blau, und «×» zeigt wieder alle. Die Auswahl gilt nur in diesem Fenster; ein anderes Ereignis oder ein Neuladen zeigt wieder alle. Auf dem Lageblatt steht der Abschnitt als eigene Zeile. Arbeitet eine Feuerwehr mit mehreren Standorten, trägt sie die Abschnitte unter Einstellungen → Allgemein → **Abschnitte** ein (etwa «Oberwil, Biel-Benken, Therwil»); das Feld im Einsatz bietet sie zuerst an.
 
 ### Prioritäten
 
@@ -181,7 +183,7 @@ Jede Karte zeigt: Nummer (klein vor der Adresse), Adresse, Typ, zugewiesene Ress
 
 ### Alters-Indikatoren
 
-Zeigen, wie lange ein Einsatz bereits offen ist:
+Die Farbe der Zeit zeigt, wie lange ein Einsatz schon in seinem aktuellen Status steht – egal, welche Zeit die Karte anzeigt:
 
 - **Grau** = unter 60 Minuten
 - **Gelb** = ab 60 Minuten – länger offen
@@ -189,27 +191,27 @@ Zeigen, wie lange ein Einsatz bereits offen ist:
 
 ### Nachbarhilfe
 
-Bei Einsätzen mit Unterstützung einer Nachbarfeuerwehr kann «Nachbarhilfe» aktiviert werden. Rechtsklick auf Karte → «Nachbarhilfe» oder im Detail-Dialog. Markierte Einsätze zeigen ein Gebäude-Icon.
+Unterstützt eine Nachbarfeuerwehr einen Einsatz, markierst du ihn als «Nachbarhilfe»: Rechtsklick auf die Karte → «Als Nachbarhilfe markieren», oder im Einsatz-Detail der Schalter «Nachbarhilfe». Die Karte zeigt dann den Hinweis «Nachbarhilfe» mit Gebäude-Symbol, mit Notiz, wenn du eine erfasst.
 
 ### Telefon / Laufkundschaft-Abzeichen
 
-Alarme, die über den [Alarm-Link](#alarm-link-telefon-laufkundschaft) erfasst wurden, zeigen oben rechts ein **Telefon-Symbol** (in einer Reihe mit den übrigen Status-Symbolen). Es markiert Meldungen aus ungeprüfter Quelle, die von der Einsatzleitung verifiziert werden sollten.
+Meldungen über den [Alarm-Link](#alarm-link-telefon-laufkundschaft) zeigen auf der Karte ein **Telefon-Symbol**, rechts in der Zeile mit der Zeit. Es heisst: Die Meldung kommt aus einer ungeprüften Quelle – die Einsatzleitung prüft sie. Dasselbe Symbol bekommt ein Einsatz, den du als [«Telefonisch»](#alles-vom-kp-aus-erfassen-wenn-die-telefone-ausfallen) erfasst.
 
 ### Ansicht – was auf den Karten steht
 
 Im Footer sitzt das Menü **Ansicht**. Es bestimmt, welche Blöcke eine Einsatzkarte zeigt: Einsatzart, Zeiten, Meldung, Melder, Mannschaft, Fahrzeuge, Material, Auftrag und Reko – neun Schalter, dazu drei Vorlagen als Startpunkt:
 
-- **Kompakt** – nur der Kopf der Karte (möglichst viele Einsätze auf den Schirm)
-- **Standard** – alles ausser dem Melder
-- **Alles** – zusätzlich Melder und Telefonnummer
+- **Kompakt** – nur der Kopf der Karte. So passen mehr Einsätze auf den Schirm.
+- **Standard** – alles ausser dem Melder.
+- **Alles** – auch Melder und Telefonnummer.
 
-Eine Vorlage setzt alle neun Schalter; danach ändert ein einzelner Schalter nur sich selbst, nichts springt zurück. **Adresse, Priorität und alle Warnhinweise** (Abholung, Rapport, Meldung vom Feld) lassen sich nicht abschalten.
+Eine Vorlage setzt alle neun Schalter. Danach schaltest du einzelne Blöcke ein oder aus; die anderen bleiben, wie sie sind. **Adresse, Priorität und alle Warnhinweise** (Abholung, Rapport, Meldung vom Feld) lassen sich nicht abschalten.
 
-Die Einstellung gilt **pro Gerät** und überlebt einen Reload – zwei Arbeitsplätze am selben Ereignis dürfen sich unterscheiden, und ein Klick hier malt niemand anderem das Board um. Die Anzeige-Seiten unter `/display` folgen ihr nicht: eine Wand soll aus fünf Metern lesbar sein und zeigt immer die volle Karte.
+Die Einstellung gilt **pro Gerät** und bleibt nach dem Neuladen erhalten. Zwei Arbeitsplätze am selben Ereignis dürfen sich unterscheiden: was du hier umstellst, ändert das Board der anderen nicht. Sie gilt nur für das Board, an dem du arbeitest. Die Wandanzeige (`/display/board`) zeigt immer die volle Karte – sie soll aus fünf Metern lesbar sein.
 
 ### Karten-Icon
 
-Einsätze mit Koordinaten zeigen ein kleines Karten-Icon oben rechts. Klick darauf öffnet die Kartenansicht mit dem Einsatz hervorgehoben.
+Jede Einsatzkarte hat ein Karten-Symbol, rechts in der Zeile mit der Zeit. Ein Klick darauf öffnet die Lagekarte und hebt den Einsatz hervor.
 
 ### Rechtsklick-Menü (Kontextmenü)
 
@@ -217,8 +219,8 @@ Rechtsklick auf eine Einsatzkarte öffnet ein Menü mit folgenden Optionen:
 
 | Aktion | Beschreibung |
 |--------|-------------|
-| Bearbeiten | Öffnet den Detail-Dialog |
-| Reko zuweisen | Offizier für Vorerkundung auswählen |
+| Bearbeiten | Öffnet das Fenster zur Bearbeitung des ausgewählten Einsatzes |
+| Reko zuweisen | Einen AdF für die Rekognoszierung auswählen («Reko ändern», wenn schon einer zugewiesen ist) |
 | Fahrzeug zuweisen | Fahrzeug direkt zuweisen |
 | Nachbarhilfe | Markiert Einsatz mit Nachbarfeuerwehr-Beteiligung |
 | Auf Karte zeigen | Springt zur Kartenansicht |
@@ -228,24 +230,35 @@ Rechtsklick auf eine Einsatzkarte öffnet ein Menü mit folgenden Optionen:
 
 ## So funktioniert's: Typische Abläufe
 
-### Setup-Checkliste (beim Aufstarten des KP)
+### Setup-Checkliste (beim Aufbau des KP)
 
 Öffnet sich von selbst, sobald ein Ereignis ausgewählt wird, und ist danach über
 **«Checkliste n/m»** in der Fussleiste erreichbar. Sie führt durch das, was in den
-ersten Minuten passieren muss: Mannschaft informieren, Check-in-, Reko-, Alarm-
-und Feld-Link verteilen, Fahrer zuweisen, Drucker prüfen, Papier-Fallback
-scharfstellen.
+ersten Minuten passieren muss, in dieser Reihenfolge:
 
-- **Zeilen mit Zahlen haken sich selbst ab** (anwesende Personen, Fahrer pro
-  Fahrzeug, Drucker erreichbar). Jede Zeile lässt sich zusätzlich **von Hand**
-  abhaken und wieder aufmachen – pro Gerät gemerkt.
+1. **Standby-Nachricht senden** – erste Info an die Mannschaft (WhatsApp oder Divera-Mitteilung)
+2. **Einrück-Nachricht senden** – Aufruf, ins Magazin einzurücken
+3. **Personal einchecken** – Check-in-Link verteilen; hakt sich ab 3 Anwesenden selbst ab
+4. **Alarm-Link teilen**
+5. **Feld-Link teilen**
+6. **Reko-Personen bestimmen** – hakt sich ab der ersten Reko selbst ab
+7. **Fahrzeug-Fahrer zuweisen** – hakt sich selbst ab, wenn jedes Fahrzeug einen Fahrer hat
+8. **Magazin-Personal zuweisen** – gegebenenfalls; hakt sich ab der ersten Person selbst ab
+9. **Drucker bereit** – hakt sich selbst ab, wenn der Thermodrucker erreichbar ist oder in den Einstellungen ausgeschaltet
+10. **Papier-Fallback aktivieren** – hakt sich selbst ab, sobald er eingerichtet ist
+
+- **Einige Zeilen haken sich selbst ab**, sobald die Lage es zeigt (siehe oben).
+  Jede andere Zeile hakst du **von Hand** ab und machst sie wieder
+  auf – das merkt sich jedes Gerät für sich. Eine Zeile, die sich selbst
+  abgehakt hat, bleibt abgehakt, solange die Lage es zeigt; von Hand lässt sie
+  sich dann nicht aufmachen.
 - **Unter den Link-Zeilen steht, für wen der Link ist und wie viele Ausdrucke es
   braucht** («Für jeden Trupp, der ausrückt · 1 Ausdruck pro Fahrzeug»). Ist ein
   Thermodrucker erreichbar, druckt die Zeile den QR-Code, sonst kopiert sie den
   Link.
-- **Anpassbar:** Einstellungen → Checkliste. Dort lässt sich jeder Schritt
-  **ausblenden** (ausgeblendete Schritte zählen auch nicht mehr im Fortschritt)
-  und die Notiz mit den eigenen Zahlen überschreiben.
+- **Anpassbar:** Unter Einstellungen → Checkliste blendest du einzelne Schritte
+  **aus** und passt ihre Notiz an. Ausgeblendete Schritte zählen im Fortschritt
+  nicht mit.
 
 ### Neuer Einsatz kommt rein
 
@@ -274,7 +287,7 @@ Vorher fragt die Karte nach und nennt, was mitkommt.
 - **Auf beiden Karten dieselbe Person oder dasselbe Fahrzeug:** es bleibt bei einer Zuweisung (der
   der verbleibenden Karte).
 - **Zwei Einsatzleiter:** der der verbleibenden Karte bleibt es.
-- **Zwei Rapporte:** beide bleiben erhalten; der Einsatzbericht (PDF) druckt den zweiten unter
+- **Zwei Rapporte:** beide bleiben erhalten; das Einsatztagebuch (PDF) druckt den zweiten unter
   «Schadenplatz-Rapport von #7 (zusammengeführt)».
 - **Status:** die verbleibende Karte behält ihren Status – ausser die andere war schon weiter
   (z. B. «Im Einsatz»), dann übernimmt sie diesen.
@@ -282,9 +295,9 @@ Vorher fragt die Karte nach und nennt, was mitkommt.
 - **Nummer:** die zusammengeführte Karte behält ihre Nummer (sie wird nicht neu vergeben) und kommt
   mit **Trennen** mit ihr zurück.
 
-Abgeschlossene Einsätze werden nie zusammengeführt, weder als Ziel noch als zweite Karte. Das
-Einsatztagebuch hält fest, was übernommen wurde («Übernommen von …»). Rückgängig machen:
-«Rückgängig» im Hinweis unten rechts oder **Trennen** im Verlauf des Einsatzes – alles geht dabei
+Abgeschlossene Einsätze werden nie zusammengeführt, weder als Ziel noch als zweite Karte. Der
+Verlauf hält fest, was übernommen wurde («Übernommen von …»). Rückgängig machen:
+«Rückgängig» im Hinweis unten rechts oder **Trennen** in der Chronik des Einsatzes – alles geht dabei
 zurück, ausser was seither von Hand geändert wurde. Trennen geht nicht mehr, wenn der verbleibende
 Einsatz abgeschlossen oder selbst zusammengeführt ist. Ein Reko-Link der zusammengeführten Karte
 funktioniert weiter und landet auf der verbleibenden Karte, ein Trupp auf `/feld` findet die
@@ -296,7 +309,9 @@ ersten Meldung.
 Alarme aus der Alarmierung – Divera oder ein anderes System über die offene
 Webhook-Schnittstelle (`docs/ALARM-INTEGRATIONS.md`) – landen zuerst im **Alarmeingang**.
 Ist bei einem Ereignis das automatische Anhängen eingeschaltet, stehen sie zusätzlich gleich
-als Karte in «Eingegangen».
+als Karte in «Eingegangen». Ein Alarm, der vor mehr als 24 Stunden ausgelöst wurde, wird nicht
+automatisch angehängt (Divera lässt Alarme oft tagelang offen): Er bleibt im Alarmeingang und
+lässt sich dort von Hand anhängen.
 
 - **Öffnen:** das Eingangs-Symbol oben neben der Glocke. Die Zahl darauf zählt die **neuen**
   Alarme der letzten 24 Stunden. Ein zweiter Klick darauf, `Esc` oder ✕ schliesst ihn. Auch im
@@ -336,84 +351,122 @@ keine Alarmierung angebunden, und der Alarmeingang sagt das.
 ### Reko durchführen
 
 1. Einsatz in «Reko» verschieben (ziehen oder `>`)
-2. Offizier per Rechtsklick als «Reko» markieren
-3. Link kopieren und via WhatsApp senden → Offizier öffnet vor Ort
-4. Offizier klickt «Ich bin vor Ort» → Kommandoposten sieht Ankunft mit Zeitstempel
+2. Rechtsklick auf die Einsatzkarte → «Reko zuweisen»: einen AdF für die Reko wählen
+3. Bei Bedarf den Reko-Link kopieren (Einsatz-Detail, Reiter *Reko* → «Direkt-Link») und
+   z. B. über WhatsApp an den AdF senden
+4. Ist der AdF am Einsatzort, tippt er «Ich bin vor Ort» → der KP sieht die Ankunft mit Uhrzeit
 5. Reko-Formular ausfüllen, Fotos hochladen
 6. Basierend auf Bericht: Disponieren oder Abschliessen
 
 **Wo das Reko-Ergebnis landet:** Im Einsatz-Detail – auch in den Anzeige-Ansichten unter `/display` – steht unter **Reko-Ergebnis** die Beurteilung, die Gefahren, der Personal- und Zeitbedarf, der Lagetext **und die hochgeladenen Fotos**. Ein Klick auf ein Bild öffnet es in voller Grösse. Die Bilder sind auch über einen Freigabelink sichtbar – ohne Login, für alle, die den Link haben. Sichtbar werden dabei nur Fotos aus **abgeschickten** Reko-Berichten des verlinkten Ereignisses; Fotos eines Entwurfs und Fotos aus dem Schadenplatz-Rapport bleiben hinter der Anmeldung. Wer den Link weitergibt, gibt die Reko-Fotos mit.
 
-**Ohne Handy draussen:** Meldet der Offizier über Funk statt über den Link, wird
-derselbe Bericht im KP erfasst – siehe
+**Ohne Handy draussen:** Kann der Reko-AdF das Formular vor Ort nicht ausfüllen,
+meldet er seine Feststellungen über Funk, und du erfasst den Bericht im KP – siehe
 [Alles vom KP aus erfassen](#alles-vom-kp-aus-erfassen-wenn-die-telefone-ausfallen).
 
-**Reko-Status auf Karten:**
-- Kein Icon: Keine Reko-Aktivität
-- Fernglas (grau): Offizier vor Ort, prüft Lage («vor Ort HH:MM» neben Name)
-- Fernglas (grün mit Hintergrund): Reko-Bericht eingereicht
+**Reko-Status auf Karten** (Block «Reko» in der Ansicht):
+- Keine Reko-Zeile: Es ist noch keine Reko zugewiesen.
+- Reko-Zeile mit Fernglas und Name: Die Reko ist zugewiesen. Ist sie vor Ort, steht
+  «vor Ort HH:MM» hinter dem Namen.
+- Fernglas-Knopf in der Zeile mit der Zeit: Der Reko-Bericht ist eingereicht. Ein Klick
+  öffnet ihn.
 
 ### Ressourcen zuweisen und losschicken
 
-1. Fahrzeuge zuweisen: `1-5` Tasten
-2. Personal und Material auf Einsatzkarte ziehen (Drag & Drop)
+1. Fahrzeuge zuweisen: Zahlentasten `1-9`
+2. AdF und Material aus den Seitenleisten auf die Einsatzkarte ziehen (Drag & Drop)
 3. Einsatz in «Disponiert» verschieben
-4. «WhatsApp kopieren» klicken → Einsatzdetails in Gruppenchat senden
-5. Optional: «Divera-Alarm» klicken → zugewiesene Personen direkt via Divera-Push alarmieren
-6. Bei Rückmeldung, dass vor Ort → in «Einsatz» verschieben
+4. «WhatsApp kopieren» kopiert die Einsatzdetails → im WhatsApp-Gruppenchat einfügen und senden
+5. Optional: «Aufgebot» klicken → zugewiesene AdF direkt via Divera-Push alarmieren
+6. Melden die AdF, dass sie am Einsatzort sind → Karte nach «Im Einsatz» verschieben
 
 ### Divera-Alarmierung
 
-Zusätzlich zu WhatsApp und Drucker können zugewiesene Personen direkt über **Divera 24/7** (Push) alarmiert werden. Der Alarm enthält als **Stichwort** den Einsatztyp (z. B. «KP: Elementarereignis») und als Text die Einsatzdetails (Meldung, Fahrzeuge, Mannschaft, Material); die Adresse wird als Divera-Feld mitgegeben.
+Zusätzlich zum Versand über WhatsApp oder zum Ausdruck alarmierst du zugewiesene AdF direkt über **Divera 24/7** (Push). Der Alarm enthält als **Stichwort** den Einsatztyp (z. B. «KP: Elementarereignis») und als Text die Einsatzdetails (Meldung, Fahrzeuge, Mannschaft, Material); die Adresse wird als Divera-Feld mitgegeben.
 
-- **Wo:** Button **«Divera-Alarm»** im Einsatz-Detail-Dialog und im Disponiert-Dialog.
-- **Empfänger:** die dem Einsatz zugewiesene Mannschaft (vorausgewählt) sowie die **Fahrer** der zugewiesenen Fahrzeuge (gelistet, aber nicht vorausgewählt). Vor dem Senden bestätigen.
-- **Verknüpfung:** Nur mit Divera **verknüpfte** Personen können alarmiert werden – nicht verknüpfte sind ausgegraut. Verknüpft wird über den Divera-Personen-Sync (Einstellungen → Personal).
-- **Aktivieren:** Einstellungen → Alarmierung → «Ausalarmierung» einschalten. Dort gibt es auch einen **Testalarm** an eine einzelne Person. Ist auf dem Server kein Alarmierungs-Anbieter hinterlegt, ist der Schalter **ausgegraut** und die Zeile sagt es – so entsteht gar nicht erst ein Alarm-Knopf auf dem Board, der beim Drücken nichts tut. Welche Bereiche eingerichtet sind, steht unter **Einstellungen → Integrationen**.
-- Wird im **Übungs- und Demo-Modus nicht** ausgelöst; der Pager wird bewusst nicht angesteuert (Push/keine Doppel-Alarmierung).
+- **Wo:** Knopf **«Aufgebot»** im Einsatz-Detail und **«Aufgebot senden»** im Disponiert-Dialog.
+- **Empfänger:** Die AdF des Einsatzes sind vorausgewählt. Die **Fahrer** der zugewiesenen Fahrzeuge stehen auch in der Liste, sind aber nicht vorausgewählt. Du prüfst die Auswahl und sendest mit «Aufgebot senden».
+- **Verknüpfung:** Nur mit Divera **verknüpfte** Personen können alarmiert werden – nicht verknüpfte sind ausgegraut. Verknüpft wird über den Divera-Personen-Sync: Einstellungen → Personal → «Mit Divera abgleichen».
+- **Aktivieren:** Unter Einstellungen → Ausalarmierung schaltest du «Ausalarmierung» ein. Danach sendest du dort auch einen **Testalarm** an einen einzelnen AdF. Ist auf dem Server kein Alarmierungs-Anbieter hinterlegt, ist der Schalter **ausgegraut** und die Zeile sagt es. Ohne Anbieter oder mit ausgeschalteter Ausalarmierung erscheint auf dem Board kein «Aufgebot»-Knopf. Welche Bereiche eingerichtet sind, steht unter **Einstellungen → Integrationen**.
+- **Divera FREE oder ALARM/PRO:** KP Rück behandelt alle Divera-Pläne gleich – Aufgebot, Mitteilung und Rückmeldungen laufen über dieselben Aufrufe. Was ein Plan zulässt, legt Divera fest.
+- Im **Übungs- und Demo-Modus** geht kein Divera-Alarm hinaus. Auch im Normalbetrieb alarmiert KP Rück nur per Push und löst nie einen Pager aus – so gibt es keine Doppel-Alarmierung.
 
 ### Divera-Mitteilung (Info, kein Alarm)
 
 Die Standby-Info aus der Checkliste – «KP-Rück ist aktiv, bitte Telefon
-mitnehmen» – kann statt über WhatsApp direkt als **Divera-Mitteilung** rausgehen.
+mitnehmen» – schickst du über WhatsApp oder direkt als **Divera-Mitteilung**.
 Eine Mitteilung ist bewusst **kein Alarm**: sie erscheint als Push in der
-Divera-App, weckt niemanden wie ein Aufgebot und steuert keinen Pager an.
+Divera-App, löst keine Alarmierung aus und steuert keinen Pager an.
 
-- **Wo:** Button **«Divera-Mitteilung»** neben «WhatsApp senden» in der
-  Setup-Checkliste (beide Nachrichten-Zeilen). Er erscheint nur, wenn ein
+- **Wo:** In der Setup-Checkliste steht **«Divera-Mitteilung»** neben «WhatsApp
+  senden», in beiden Nachrichten-Zeilen. Der Knopf erscheint nur, wenn ein
   Alarmierungs-Anbieter eingerichtet **und** die Ausalarmierung eingeschaltet ist.
-- **Empfänger:** Es wird **nichts** vorausgewählt. Im Bestätigungsfenster die
-  **Divera-Gruppen** ankreuzen, an die es gehen soll. «Alle im Standort» gibt es,
-  ist aber eine bewusste Entscheidung mit Warnhinweis – eine Mitteilung für
-  «Pikett» soll nicht versehentlich die ganze Feuerwehr erreichen.
-- **Text:** kommt aus der Vorlage (Einstellungen → Alarmierung) und ist im
-  Fenster vor dem Senden noch editierbar.
-- Wird im **Übungs- und Demo-Modus nicht** wirklich gesendet.
+- **Empfänger:** **Nichts** ist vorausgewählt. Im Bestätigungsfenster kreuzt du die
+  **Divera-Gruppen** an. «Alle im Standort» kannst du auch wählen; dann erscheint
+  eine Warnung («Geht an die ganze Feuerwehr …») – eine Mitteilung für «Pikett»
+  soll nicht versehentlich die ganze Feuerwehr erreichen.
+- **Text:** kommt aus der Vorlage unter Einstellungen → Ausalarmierung →
+  «WhatsApp-Nachrichten». Im Fenster passt du ihn vor dem Senden noch an.
+- Im **Übungs- und Demo-Modus** geht keine Mitteilung hinaus.
 - **Hinweis Divera-FREE:** dort ist nur **eine Mitteilung alle fünf Minuten**
   möglich.
 
 ### Personal-Check-in
 
-QR-Code scannen → Person als anwesend markieren. Wer kein Handy dabei hat oder
-nicht scannen kann, wird im **Appell** vom KP aus eingecheckt – siehe unten.
+AdF checken sich über den QR-Code selbst ein. Wer kein Handy dabei hat oder
+nicht scannen kann, checkst du im **Appell** vom KP aus ein – siehe unten.
 
-**Anrückend (Divera).** Ist Divera angebunden, zeigen der Appell und der Kopf der
-Personen-Leiste, wer auf den Divera-Alarm geantwortet hat: eine Zeile mit Zahlen
-(«4 kommen · 2 kommen nicht»), dann alle, die kommen und noch nicht anwesend sind,
-mit Grad und einem Klick («da») zum Einchecken. «Kommt nicht» steht gedämpft in einer
-eigenen Gruppe mit ✕ – einchecken geht trotzdem, falls sich jemand verklickt hat. Nur Ja
-oder Nein: keine Antwortzeiten, keine Ankunftsschätzung. **Eine Divera-Antwort checkt
-niemanden von selbst ein.** Es zählen Alarme der letzten 6 Stunden; wer schon
-anwesend (oder schon wieder gegangen) ist, fehlt in der Liste, und Antworten von
-Divera-Mitgliedern ohne verknüpfte Person werden nur gezählt. Sichtbar für Editoren
-und Admins, nicht für Viewer. Ohne Divera oder ohne frischen Divera-Alarm ändert sich
-nichts.
+**Anrückend (Divera).** Ist Divera angebunden, siehst du im Appell und zuoberst in
+der Personen-Leiste, welche AdF auf den Divera-Alarm geantwortet haben: eine Zeile
+mit Zahlen («4 kommen · 2 kommen nicht»), dann alle, die kommen und noch nicht
+anwesend sind, mit Grad. Mit «da» checkst du sie direkt ein. Wer mit «Kommt nicht»
+geantwortet hat, steht gedämpft in einer eigenen Gruppe mit ✕. Auch ihn kannst du
+einchecken – falls er sich verklickt hat. Die Liste zeigt nur Ja oder Nein: keine
+Antwortzeit und keine geschätzte Ankunftszeit. **Eine Divera-Antwort checkt
+niemanden von selbst ein.** Es zählen Alarme der letzten 6 Stunden. Wer schon
+anwesend oder schon wieder gegangen ist, fehlt in der Liste. Antworten von
+Divera-Mitgliedern ohne verknüpfte Person zählt die Zeile mit, nennt sie aber nicht
+einzeln. Das sehen Editoren und Admins, nicht Viewer. Ohne Divera oder ohne
+aktuellen Divera-Alarm erscheint nichts davon.
+
+### Geplante Zeiten: «kommt um» und «geht um»
+
+Wer später kommt oder früher gehen muss, sagt es meist im Voraus. Im Appell hältst du es
+fest, mit der kleinen **Uhr** am Ende der Zeile: bei jemandem, der da ist, setzt sie
+**«Geht um»**, bei jemandem, der noch nicht da ist, **«Kommt um»**. Uhrzeit eintippen oder
+«+1 h» / «+2 h» wählen (ab jetzt, auf die halbe Stunde aufgerundet), dann «Übernehmen»;
+«Zeit löschen» nimmt sie wieder weg.
+
+Was **«Geht um»** bewirkt, sagt das Fenster selbst: «Die Auswahllisten zeigen «bis …».
+15 Minuten vorher kommt eine Meldung in die Glocke.» **«Kommt um»** steht als «ab 20:00» bei
+der Person und löst keine Meldung aus.
+
+- **Im Appell** steht die Zeit in der Zeile: «18:47 – 22:00» heisst da seit 18:47, geht um
+  22:00; «ab 20:00» steht bei jemandem, der noch kommt. In der letzten Stunde vor «Geht um»
+  wird die Zeit gelb und zählt herunter («18:47 – 22:00 · in 29'»), danach steht
+  «22:00 · fällig».
+- **Beim Zuweisen** steht in den Auswahllisten für Mannschaft, Fahrer und Reko «bis 22:00»
+  bei der Person. Wählst du jemanden, der innert einer Stunde geht, steht darunter «Geht um
+  22:00 – in 29'. Zuweisen geht trotzdem.» Das ist ein Hinweis, keine Sperre.
+- **Die Glocke** meldet ab 15 Minuten vor der Zeit «Geht um 22:00» mit dem Namen – nur für
+  eingecheckte Personen. Die Meldung schliesst sich von selbst, wenn die Person ausgecheckt
+  ist oder die Zeit geändert wurde. Sie gehört zu den «Ressourcen-Warnungen» (Einstellungen →
+  Betrieb → Benachrichtigungen): sind diese ausgeschaltet, kommt sie nicht.
+
+Die Zeit ist ein Plan, kein Eintrag in der Anwesenheit: sie checkt niemanden ein oder aus.
+Dieselben Zeiten setzt du auch im Fenster einer Person in der Personen-Leiste, unten bei
+«ab» und «bis». Die AdF geben sie auch selbst an: wer auf dem Check-in-Link anwesend ist,
+über «bis» neben seinem Namen; wer auf `/feld` noch nicht eingecheckt ist, über «Ich komme
+um …». Ist eine Zeit gesetzt, steht sie auf dem Knopf – im Fenster der Person «kommt 20:00»
+und «geht 22:00», auf dem Check-in-Link «geht 22:00», auf `/feld` «Komme um 20:00» –, und ein
+Tipp darauf ändert sie.
 
 ### Alles vom KP aus erfassen (wenn die Telefone ausfallen)
 
 Jeder Link ohne Anmeldung – Check-in, Reko, Feld, Alarm – ist ein **Eingangskanal,
-nicht der Ort, an dem die Daten wohnen**. Alles, was ein Trupp draussen eintippen
-kann, kann der KP am Board genauso erfassen. Das ist kein Komfort, sondern der
+nicht der Ort, an dem die Daten wohnen**. Über ihn erfasst der Trupp draussen die
+Daten direkt. Geht das unterwegs nicht, erfasst der KP dieselben Angaben am Board –
+nach einer Meldung über Funk, Telefon oder WhatsApp. Das ist kein Komfort, sondern der
 Normalfall: kein Empfang im Keller, leerer Akku, Handschuhe, oder eine Mannschaft,
 die um 02:00 keine App öffnet – dann diktiert der Trupp über Funk, und der KP ist
 das einzige Eingabegerät, das das System noch hat.
@@ -421,97 +474,113 @@ das einzige Eingabegerät, das das System noch hat.
 **Appell (Anwesenheit).** Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** →
 «Appell öffnen» (auch über die Ereignis-Checkliste erreichbar).
 
-- Eine Zeile pro Person, alphabetisch und **stabil** – die Liste sortiert sich
-  beim Abhaken nicht um. Klick auf die Zeile schaltet weiter:
-  *nicht anwesend → anwesend → gegangen*.
-- «Gegangen» ist eine Aussage, keine Abwesenheit: wer um 20:40 heimgegangen ist,
-  ist nicht dasselbe wie jemand, der nie da war. Der Ereignisbericht liest den
-  Unterschied.
+- Eine Zeile pro Person, alphabetisch und **stabil** – die Reihenfolge bleibt, auch
+  wenn du den Status änderst. Jeder Klick auf die Zeile schaltet weiter:
+  *nicht anwesend → anwesend → gegangen* → wieder *nicht anwesend*.
+- «Gegangen» heisst: war da und hat sich abgemeldet. Wer um 20:40 heimgegangen
+  ist, ist nicht dasselbe wie jemand, der nie da war. Der Ereignisbericht führt
+  nur, wer da war – mit Von und Bis.
 - Kopfzeile: `{anwesend} anwesend · {gegangen} gegangen · {total} Personal`.
 - **«Alle auschecken»** setzt am Ende des Ereignisses alle Anwesenden auf
   «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt.
-- Wer noch einem Einsatz zugewiesen ist, bekommt beim Auschecken eine Rückfrage –
-  danach wird ausgecheckt, die Zuweisung bleibt. Das Board ist die Stelle, die sie
-  auflösen kann; ein hartes Verbot würde zwingen, zum Auschecken die Ansicht zu wechseln.
-- Wer als *nicht verfügbar* geführt ist, erscheint ausgegraut mit Grund.
-- **«Person hinzufügen»** im Appell legt die Person an **und checkt sie direkt ein** – sie ist sofort anwesend.
-  Sie gehört **nur zu diesem Ereignis** (Gast): in *Einstellungen → Personal* und in
-  anderen Ereignissen erscheint sie nicht. Dasselbe gilt für «Person hinzufügen» im
-  Fahrer-Dialog und auf dem Check-in-Link. In den Bestand gehört, wer in den
+- Ist eine Person noch einem Einsatz zugewiesen, fragt der Appell beim Auschecken
+  nach. Du kannst trotzdem auschecken; die Zuweisung bleibt, und du entfernst sie
+  danach auf dem Board. Ein hartes Verbot würde zwingen, zum Auschecken die Ansicht
+  zu wechseln.
+- Wer als *nicht verfügbar* geführt ist, erscheint ausgegraut mit «nicht verfügbar»
+  und lässt sich nicht anklicken.
+- **«Neue Person hinzufügen»** im Appell erfasst eine zusätzliche Person **und checkt
+  sie direkt ein** – sie ist sofort anwesend. Sie gilt als Gast **nur für dieses
+  Ereignis**: in *Einstellungen → Personal* und in anderen Ereignissen erscheint sie
+  nicht. Dasselbe gilt für «Neue Person hinzufügen» auf dem Check-in-Link und
+  «Person hinzufügen» im Fahrer-Dialog. In den Bestand gehört, wer in den
   Einstellungen erfasst wird.
 
 > **Nachbarhilfe und Zivilschutz können sich nicht selbst einchecken.** Der Check-in
 > zeigt nur den eigenen Bestand, und Sichtbarkeit kommt aus den Zuweisungen. Der
-> vorgesehene Weg ist: im Appell (oder in der Seitenleiste) über **«Person
+> vorgesehene Weg ist: im Appell (oder in der Seitenleiste) über **«Neue Person
 > hinzufügen»** erfassen und anschliessend dem Einsatz zuweisen. Das ist kein
 > Fehler und kein fehlendes Feature – es ist der Arbeitsweg.
 
-**Reko-Bericht über Funk.** Im Einsatz-Detail, Block *Reko*:
-**«Reko-Bericht erfassen»** – auch bei einem Einsatz, bei dem noch nie jemand
-draussen war. Es ist dasselbe Formular wie auf dem Reko-Link, nur mit anderem
-Absender. Ein bereits vom Trupp eingereichter Bericht wird mit
-**«Reko-Bericht ergänzen»** im selben Datensatz nachgeführt, nicht als zweiter
-Bericht daneben. Fotos gibt es hier bewusst nicht: ein Funkspruch bringt keine mit.
-Einen Speichern-Knopf gibt es nicht: jede Angabe wird sofort synchronisiert
-(«Synchronisiert – hh:mm» unter dem Formular). Ein neuer Bericht bleibt ein Entwurf,
+**Reko-Bericht über Funk.** Im Einsatz-Detail, Reiter *Reko*, steht der Reko-Bericht
+des Einsatzes als offenes Formular – auch bei einem Einsatz, bei dem noch nie jemand
+draussen war. Es ist dasselbe Formular wie auf dem Reko-Link: Trupp und KP
+bearbeiten denselben Bericht. Hat der Trupp schon eingereicht, ergänzt du seinen
+Bericht direkt; ein zweiter Bericht entsteht nicht. Erfassungsweg und Absender bleiben
+nachvollziehbar: in der Chronik des Einsatzes und in den Ausdrucken mit «(Feld)» oder
+«(Funkmeldung)». Fotos, die per WhatsApp oder
+Telefon hereinkommen, hängst du unter «Fotos» an, auch nachträglich.
+Einen Speichern-Knopf gibt es nicht: jede Angabe wird sofort gespeichert, und
+oben rechts im Block steht kurz «Synchronisiert – hh:mm». Ein neuer Bericht bleibt ein Entwurf,
 bis **«Einsatz relevant?»** beantwortet ist (Ja oder Nein) – dann ist er eingereicht wie
-ein Bericht des Trupps: Glocke, Reko erledigt, der Einsatz kommt auf «Reko abgeschlossen».
+ein Bericht des Trupps: die Reko gilt als erledigt, die Glocke meldet den Bericht, und
+steht der Einsatz in «Reko», kommt er auf «Reko abgeschlossen».
 Ein Statuswechsel reicht nichts ein.
 
-**«Reko vor Ort» über Funk.** Im Einsatz-Detail, Block *Funkmeldungen* – dieselbe
-Zeile, in der auch «Angekommen», «Einsatz beendet» und «Abholung nötig» stehen.
-Die Uhrzeit ist frei setzbar (eine fünf Minuten später notierte Meldung gehört
-fünf Minuten zurück) und wieder löschbar (ein missverstandener Funkspruch wird
-korrigiert, nicht ergänzt).
+**«Reko vor Ort» über Funk.** Meldet die Reko über Funk, dass sie am Einsatzort ist,
+setzt du «Reko vor Ort» im Einsatz-Detail: zuoberst im Reiter *Reko* oder in der
+Übersicht unter *Funkmeldungen*, wo auch «Abholung nötig» steht. «Angekommen» und
+«Einsatz beendet» sind keine Schalter: sie kommen als Meldungen vom Feld herein, den
+Status setzt du über die Spalten. Im Reiter *Reko* passt du die Uhrzeit an – eine fünf
+Minuten später notierte Meldung gehört fünf Minuten zurück. Schaltest du «Reko vor Ort»
+wieder aus, ist die Uhrzeit entfernt: ein missverstandener Funkspruch wird korrigiert,
+nicht ergänzt.
 
-**«Telefonisch gemeldet».** Im Dialog *Neuer Einsatz* in der Zeile **Merkmale** ganz unten (nach
-Kontakt/Melder und Telefonnummer) – und nachträglich im Einsatz-Detail, in derselben Zeile, korrigierbar, weil die realistische Reihenfolge
-«erst eintippen, dann merken, dass es ein Anruf war» ist. Der Einsatz bekommt
+**«Telefonisch».** Du findest den Schalter im Dialog *Neuer Einsatz* in der Zeile
+**Merkmale** ganz unten (nach Kontakt/Melder und Telefonnummer). Im Einsatz-Detail
+setzt oder änderst du ihn nachträglich in derselben Zeile – die realistische
+Reihenfolge ist «erst eintippen, dann merken, dass es ein Anruf war». Der Einsatz bekommt
 dasselbe [Telefon-Abzeichen](#telefon-laufkundschaft-abzeichen) wie eine Meldung
-über den Alarm-Link.
+über den Alarm-Link. «Telefonisch» ist eine Behauptung, kein Nachweis: es heisst nur,
+dass eine Bedienperson es so erfasst hat. Für die Statistik ist das kein Herkunftsbeleg.
 
 **Woran man sieht, welcher Weg es war.** Gedruckte und exportierte Unterlagen
 (Lageblatt, Ereignisbericht-PDF, Einsätze-Export, Thermo-Board-Snapshot) schreiben
-**«(Feld)»** neben eine Erfassung vom Feld und **«(Funkmeldung)»** neben eine im KP
-erfasste. Ein Bericht, den der Trupp eingereicht und der KP ergänzt hat, zeigt
-beide Zeilen. Beim Normalfall – jemand checkt sich selbst ein – steht bewusst nichts.
+**«(Feld)»** neben eine Erfassung vom Feld. **«(Funkmeldung)»** kennzeichnet eine
+Erfassung im KP. Ein Bericht, den der Trupp eingereicht und der KP ergänzt hat, zeigt
+beide Einträge, jeden mit seiner Herkunft. Beim Normalfall – ein AdF checkt sich
+selbst ein – steht bewusst nichts.
 
 **Grenzen, die man kennen sollte:**
 
-- Der Check-in-Link ist **anonym**: wer den QR-Code hat, kann jede Person einchecken,
-  und diese Erfassung trägt keinen Namen. Nur eine Erfassung am Board ist einer
-  Person zugeordnet.
+- Der Check-in-Link braucht keine Anmeldung und ist **anonym**: wer den QR-Code hat,
+  kann jede Person aus der Liste einchecken, und KP Rück hält nicht fest, wer das
+  war. Eine Erfassung am Board trägt dagegen den Namen der Bedienperson.
 - Ist ein Link an die falschen Leute gelangt: Fusszeile → *Links & QR* → der
-  **Kreispfeil** in der Zeile (Check-in, Alarm erfassen, Wandanzeige) → «Neu erzeugen».
-  Der neue Link und sein QR-Code stehen sofort in der Zeile; der bisherige gilt nicht mehr.
-- **«Telefonisch gemeldet» ist eine Behauptung, kein Nachweis** – es heisst, dass
-  eine Bedienperson es so gesagt hat. Für die Statistik ist das kein Herkunftsbeleg.
-- Das Board kennt **drei** Zustände, der Check-in auf dem Handy **zwei**: Wer dort
-  «gegangen» ist, erscheint einfach als nicht anwesend und ist mit einem Tipp
-  wieder da. «Ich bin gegangen» tippt niemand – deshalb wird das im KP festgehalten.
-- Der Reko-Block sagt nicht mehr, ob die Reko vor Ort ist; diese Information steht
-  jetzt genau an einer Stelle, in den *Funkmeldungen*.
+  **Kreispfeil** in der Zeile → «Neu erzeugen». Das geht für den **Check-in-Link**, den
+  **Alarm-Link** («Alarm erfassen») und den **Wandanzeige-Link**. Der neue Link und sein
+  QR-Code stehen sofort in der Zeile; der bisherige gilt nicht mehr. Den Feld-Zugang
+  ersetzt du über «Neu» beim Feld-Code.
+- Das Board kennt **drei** Zustände, der Check-in auf dem Handy **zwei**: «Anwesend»
+  und «Nicht anwesend». Ein Tipp auf eine anwesende Person checkt sie dort aus; sie
+  erscheint danach als «Nicht anwesend», nicht als «Gegangen», und ist mit einem Tipp
+  wieder da. Den Unterschied zu «nie da gewesen» hält nur das Board fest.
+- Ob die Reko vor Ort ist, ist eine Funkmeldung: zuoberst im Reiter *Reko*, in der
+  Übersicht unter *Funkmeldungen* und im Rechtsklick-Menü der Karte setzt du immer
+  dieselbe Angabe.
 
 ### Anforderungen vom Feld
 
 Was ein Trupp auf `/feld` schickt – ein Chip, ein getippter Satz, eine Abholung – ist
-eine Aufgabe, nicht bloss eine Benachrichtigung: **offen → in Arbeit** (optional) **→
+eine Aufgabe, nicht bloss eine Benachrichtigung: **offen → in Arbeit** (gegebenenfalls) **→
 erledigt**, mit wer und wann. «Material nötig» und «Verstärkung nötig» kommen
 strukturiert an (Gerät aus dem Inventar, Anzahl, Notiz), also «Material: Tauchpumpe
 Gr. ×2» statt Prosa.
 
 - **Wo:** als kurze Zeile auf der Einsatzkarte, im Einsatz-Detail im Reiter **Feld**
-  und zuoberst in den Benachrichtigungen (`B`) unter **«Vom Feld – offen»**.
+  und zuoberst unter «Meldungen» (`B`, die Glocke) bei **«Vom Feld – offen»**.
 - **In Arbeit · Erledigt · Wieder öffnen.** Der Trupp sieht den Stand auf dem Handy
-  («KP: in Arbeit», «erledigt · 14:32 · Name»). Erst **Erledigt** nimmt die
-  Anforderung von Karte und Seitenleiste und schliesst auch ihre Benachrichtigung.
-- **Eine Benachrichtigung schliessen erledigt nichts:** die Anforderung gilt dann als
+  («KP: in Arbeit», «erledigt · 14:32 · Name»). **Erledigt** hält die Uhrzeit und den
+  Namen der bearbeitenden Person fest, nimmt die Anforderung von Karte und Seitenleiste
+  und schliesst ihre Meldung in der Glocke. Im Reiter **Feld** bleibt sie gedämpft stehen,
+  mit «Wieder öffnen».
+- **Eine Meldung in der Glocke schliessen erledigt nichts:** die Anforderung gilt dann als
   «gesehen» (der Trupp liest «Vom KP gesehen») und bleibt offen. Dasselbe macht
   **Gesehen** direkt an der Anforderung. «Alle schliessen» lässt Anforderungen
-  stehen; die Glocke zählt die offenen.
+  stehen. Die Glocke zählt weiterhin alle offenen Anforderungen.
 - **Material zuweisen / Mannschaft zuweisen** öffnet den gewohnten Zuweisungsdialog für
-  diesen Einsatz, schon nach dem Gerät gesucht, und setzt die Anforderung auf «in
-  Arbeit».
+  diesen Einsatz und setzt die Anforderung auf «in Arbeit». Bei Material ist die Suche
+  schon auf das benötigte Gerät eingegrenzt; ausgewählt ist noch nichts.
 - **Abholung:** *Erledigt* hier und «Abholung disponiert» am Abholungs-Band sind
   dieselbe Aktion.
 - Fassen zwei Bedienende gleichzeitig dieselbe Anforderung an, bekommt der zweite
@@ -521,11 +590,42 @@ Gr. ×2» statt Prosa.
 
 ### Mehrere Einsätze gleichzeitig
 
-- Mit `S` oder `/` die richtige Karte suchen statt sie zu suchen
+- Mit `S` oder `/` die richtige Karte gezielt suchen, statt das Board von Auge abzusuchen
 - Prioritäten helfen beim Überblick (Rot = dringend)
 - Alters-Badges zeigen, welche Einsätze lange offen sind
 - Seitenpanel für die Details nutzen (auf breiten Bildschirmen), Karte auf `G M`
 - Im offenen Detail-Dialog wechseln `←`/`→` zwischen den Reitern
+
+### Gelöschten Einsatz wiederherstellen
+
+Löschen fragt nicht nach: `Delete` auf der ausgewählten Karte oder der Papierkorb im
+Einsatz-Detail nimmt den Einsatz sofort vom Board und gibt frei, was ihm zugewiesen war. Der
+Hinweis unten rechts («Einsatz gelöscht») nennt, wie viele Personen und welche Fahrzeuge
+dabei frei wurden, und holt den Einsatz mit **«Rückgängig»** zurück.
+
+Ist der Hinweis weg, führt der Weg über den **Verlauf** (`J`): unter der Zeile «Einsatz
+gelöscht» steht der Knopf **«Einsatz wiederherstellen»** – auch nach einem Neuladen und an
+einem anderen Gerät. Der Filter «Status» kürzt die Suche ab. Den Knopf sehen Editoren und
+Admins.
+
+- Der Einsatz kommt mit seinen Zuweisungen zurück, in die Spalte, in der er stand. War er
+  ein Stopp eines Auftrags, steht er danach am Ende des Auftrags. Der Verlauf hält beides
+  fest: «Einsatz gelöscht» und «Einsatz wiederhergestellt».
+- Steht eine seiner Ressourcen im Weg, kommt nichts zurück. Der Hinweis «Nicht
+  wiederhergestellt» nennt sie: «… ist nicht verfügbar. Die aktuelle Zuweisung bleibt
+  bestehen.» Beheben, was im Weg steht, dann den Knopf noch einmal drücken:
+  - Die Ressource wurde seither anderswo neu zugewiesen (Verbrauchsmaterial zählt nicht):
+    diese neue Zuweisung dort abziehen.
+  - Die Person ist ausgecheckt: im Appell wieder einchecken.
+  - Die Person ist als «Nicht verfügbar» geführt: Einstellungen → Personal → Bearbeiten,
+    «Verfügbarkeit» auf «Verfügbar» stellen.
+  - Das Fahrzeug oder Gerät ist «Nicht einsatzbereit»: Einstellungen → Fahrzeuge bzw.
+    Material, das Häkchen bei «Nicht einsatzbereit» wegnehmen.
+  - Das Fahrzeug oder Gerät ist archiviert: ebendort «Archivierte anzeigen», dann
+    «Zurückholen».
+- Eine **zusammengeführte** Meldung hat diesen Knopf nicht. Sie kommt mit **Trennen** in der
+  Chronik des verbleibenden Einsatzes zurück – wann das geht, steht unter
+  [Neuer Einsatz kommt rein](#neuer-einsatz-kommt-rein).
 
 ---
 
@@ -556,7 +656,7 @@ Ein «Archiv» für einzelne Einsätze gibt es nicht – archiviert wird das **E
 
 **Spalten überspringen:** Erlaubt. Nicht jeder Einsatz braucht Reko.
 
-**«Gerade geändert» – zwei Boards gleichzeitig:** Hat jemand anderes die Karte verschoben, kurz bevor dein Verschieben ankommt, ändert sich nichts. Die Karte steht wieder dort, wo der Server sie hat, und ein kleiner Dialog sagt, wer sie wann wohin gesetzt hat («Jetzt» gegenüber «Du wolltest»). Der hervorgehobene Knopf (oder `Esc`) lässt sie so. «Trotzdem …» führt dein Verschieben doch aus und sagt vorher, was es bewirkt – etwa dass ein abgeschlossener Einsatz wieder geöffnet und die freigegebene Mannschaft erneut zugewiesen wird. In der Chronik des Einsatzes stehen beide Schritte; deiner ist markiert mit «war schon abgeschlossen (gerade eben)».
+**«Status wurde gerade geändert» – zwei Boards gleichzeitig:** Hat jemand anderes die Karte verschoben, kurz bevor dein Verschieben ankommt, ändert sich nichts. Die Karte steht wieder dort, wo der Server sie hat, und ein kleiner Dialog sagt, wer sie wann wohin gesetzt hat («Jetzt» gegenüber «Du wolltest»). Der hervorgehobene Knopf (oder `Esc`) lässt sie so. «Trotzdem …» führt dein Verschieben doch aus und sagt vorher, was es bewirkt – etwa dass ein abgeschlossener Einsatz wieder geöffnet und die freigegebene Mannschaft erneut zugewiesen wird. In der Chronik des Einsatzes stehen beide Schritte; deiner ist markiert mit «war schon abgeschlossen (gerade eben)».
 
 **Meldung vom Feld «Einsatz beendet»:** Der Hinweis auf der Karte bzw. im Detail schiebt den Einsatz mit einem Klick nach **Rückfahrt** – und hört dort auf. Er startet **nicht** den Abschluss (Materialabfrage, Rückfragen): der Trupp fährt gerade heim, das ist genau diese Spalte. Abgeschlossen wird nachher, wie sonst auch. Braucht der Trupp eine Mitfahrgelegenheit, meldet er eine **Abholung** – die erscheint als eigenes Band im Einsatz-Detail, gleich neben der Feld-Meldung.
 
@@ -572,7 +672,7 @@ Bei einer **Flächenlage** (z. B. Sturm- oder Hochwasserschäden mit vielen klei
 
 1. **Neuer Auftrag** in der Aufträge-Leiste (Name + Farbe wählen – die Farbe kennzeichnet den Auftrag auf Board und Karte).
 2. **Stopps (Einsätze) hinzufügen** – drei Wege:
-   - **Einsatz-Auswahl** («+ Stopp»): bestehende Einsätze aus einer Liste auswählen. Umschalten auf **Karte** zeigt die Einsätze geografisch – Marker anklicken wählt sie aus.
+   - **Einsatz-Auswahl** («Stopp hinzufügen»): bestehende Einsätze auswählen. Das Fenster öffnet auf der **Karte** – ein Klick auf einen Marker wählt den Einsatz aus; **Liste** zeigt sie zum Ankreuzen, dazu die Einsätze ohne Koordinaten, die auf der Karte fehlen. Hat der Auftrag schon einen Stopp mit Koordinaten, steht über der Liste «Nächste zuerst · Luftlinie ab …»: zuerst die Einsätze, die dem letzten solchen Stopp am nächsten liegen, jeder mit seiner Distanz («≈ 400 m»); dann die Einsätze ohne Koordinaten; zuletzt, angekreuzt, die Stopps, die der Auftrag schon hat – die beiden letzten Gruppen ohne Distanz.
    - **Karte** (`/map` → Auftrags-Editor): auf einen Einsatz-Marker oder eine freie Stelle klicken.
    - **Drag & Drop**: eine Einsatzkarte direkt auf den Auftrag ziehen.
 
@@ -580,7 +680,7 @@ Ein Einsatz, der bereits in einem anderen Auftrag liegt, wird beim Hinzufügen *
 
 ### Standard-Aufträge
 
-Aufträge, die bei jeder Lage vorkommen, muss niemand jedes Mal neu tippen. Unter **Einstellungen → Standard-Aufträge** legst du Vorlagen an – Name, Farbe, eine feste Notiz und die Fahrzeuge/Materialien, die der Auftrag üblicherweise mitbringt. Typische Beispiele: «Sturmholz», «Absperren», «TLF-Backup».
+Aufträge, die bei jeder Lage vorkommen, muss niemand jedes Mal neu tippen. Unter **Einstellungen → Standard-Aufträge** legst du Vorlagen an – Name, Farbe, eine feste Notiz und die Fahrzeuge und das Material, die der Auftrag üblicherweise mitbringt. Typische Beispiele: «Sturmholz», «Absperren», «TLF-Backup».
 
 Der Schalter pro Vorlage entscheidet, was damit passiert:
 
@@ -593,13 +693,13 @@ Ein aus einer Vorlage entstandener Auftrag ist danach ein ganz normaler Auftrag 
 
 ### Ressourcen des Auftrags
 
-Das Grundmodell: **Ein Auftrag ist eine einzige Einheit, die alle Stopps selbstständig abarbeitet** – wir leiten diesen einen Trupp nur von Stopp zu Stopp.
+Das Grundmodell: **Ein Auftrag umfasst mehrere Stopps, die derselbe Trupp nacheinander abarbeitet** – wir leiten diesen einen Trupp nur von Stopp zu Stopp.
 
 Daraus folgt:
 
-- Ein Auftrag **besitzt seine Ressourcen selbst**: Fahrzeug, Personal und Material werden **dem Auftrag** zugewiesen und gelten **für alle Stopps gemeinsam** – der Trupp fährt sie ja der Reihe nach ab. Die einzelnen Stopps tragen **keine eigenen Ressourcen**. Material auf einem Auftrag gilt überall als **gebunden** – in der Material-Leiste, ihrem Zähler und auf der Status-Wand –, wie das Personal.
-- Ein Einsatz ist **ganz im Auftrag oder gar nicht** – es gibt kein «halb drin». Zusätzliche Ressourcen nur für einen einzelnen Stopp (halb-im-Auftrag) werden **nicht** unterstützt. Braucht ein Schadenplatz einen eigenen Trupp mit eigenem Material, gehört er nicht in diesen Auftrag, sondern bleibt ein eigenständiger Einsatz (oder kommt in einen zweiten Auftrag).
-- Die Ressourcen werden **automatisch freigegeben, wenn der letzte Stopp abgeschlossen** ist.
+- Ein Auftrag **besitzt seine Ressourcen selbst**: Fahrzeuge, AdF und Material weist du **dem Auftrag** zu, und sie gelten **für alle Stopps gemeinsam** – der Trupp fährt sie ja der Reihe nach ab. Die einzelnen Stopps erhalten **keine eigenen Ressourcen**; nur die Reko gehört zum einzelnen Stopp. Material auf einem Auftrag gilt überall als **gebunden** – in der Materialleiste, ihrem Zähler und auf der Status-Wand –, wie die AdF.
+- Ein Einsatz ist **ganz im Auftrag oder gar nicht** – es gibt kein «halb drin». Zusätzliche Ressourcen nur für einen einzelnen Stopp (halb-im-Auftrag) werden **nicht** unterstützt. Braucht ein Schadenplatz einen eigenen Trupp mit eigenen Ressourcen, bleibt er ein eigenständiger Einsatz oder kommt in einen eigenen Auftrag.
+- Ist der **letzte offene Stopp abgeschlossen**, gibt KP Rück die **Fahrzeuge und AdF** des Auftrags automatisch frei. Das **Material bleibt zugewiesen**, bis du es zurücknimmst. Öffnest du den Stopp wieder, sind die Fahrzeuge und AdF wieder zugewiesen.
 
 ### Auftrag planen & optimieren
 
@@ -624,7 +724,7 @@ Ein Auftrag wird **einmal vergeben, nicht bei jedem Stopp neu**. Die App erkennt
 
 ### Auf der Karte anzeigen
 
-**Aufträge anzeigen** auf `/map` zeichnet alle Aufträge als farbige Linien mit nummerierten Stopps. Dabei wird die Marker-Einfärbung automatisch auf **Färben nach: Auftrag** umgestellt, sodass jeder Einsatz die Farbe seines Auftrags trägt (Einsätze ohne Auftrag = «Kein Auftrag»).
+Der Schalter **«Aufträge»** im Menü «Ansicht» auf `/map` zeichnet alle Aufträge als farbige Linien mit nummerierten Stopps. Dabei wird die Marker-Einfärbung automatisch auf **Färben nach: Auftrag** umgestellt, sodass jeder Einsatz die Farbe seines Auftrags trägt (Einsätze ohne Auftrag = «Kein Auftrag»).
 
 ---
 
@@ -632,43 +732,49 @@ Ein Auftrag wird **einmal vergeben, nicht bei jedem Stopp neu**. Die App erkennt
 
 **Drag & Drop:** Person/Material aus Seitenleiste auf Einsatzkarte ziehen.
 
-**Fahrzeuge:** Einsatz auswählen, dann `1-5` Tasten.
+**Fahrzeuge:** Einsatz auswählen, dann die Zahlentaste des Fahrzeugs (`1-9`). Die Zahl ist seine «Reihenfolge (Tastaturkürzel)» unter Einstellungen → Fahrzeuge; ein Fahrzeug ab Reihenfolge 10 hat keine Taste.
 
 **Per Dialog:** Auf [+] Button bei Ressourcen-Kategorie klicken, Ressource auswählen.
 
-Nur verfügbare Ressourcen (grüner Punkt) können zugewiesen werden. Ein **leerer Ring** heisst gebunden (auf einem Einsatz, Auftrag, Reko oder in einer Funktion), ein **blassgrauer Punkt** nicht verfügbar. Gelb ist kein Zustand, sondern heisst «schau hin» – Mittel, Am Warten, zu lange offen, doppelt zugewiesen.
+Die Punkte zeigen, ob eine Ressource frei ist:
 
-**Rückgängig nach dem Freigeben.** Wird eine Person, ein Fahrzeug, Material, ein Auftrags-Stopp oder eine Ressource eines Auftrags freigegeben, erscheint «… freigegeben · Rückgängig». Rückgängig weist sie auf dem normalen Weg wieder zu (mit denselben Rückfragen); hat sie inzwischen jemand anderswo zugewiesen, bleibt sie dort, und die Meldung sagt wo.
+- **Grüner Punkt:** verfügbar und zuweisbar
+- **Leerer Ring:** gebunden – auf einem Einsatz, einem Auftrag, als Reko oder in einer Funktion
+- **Hellgrauer Punkt:** nicht verfügbar
 
-**Auf dem Touchscreen** öffnet ein Tipp auf einen Personen- oder Fahrzeug-Chip ein kleines Menü: «Details öffnen», wo es passt «Als Einsatzleiter markieren», und abgesetzt das rote «Vom Einsatz freigeben». Mit der Maus ändert sich nichts.
+**Orange** heisst Priorität Mittel. **Gelb** ist kein Zustand, sondern ein Hinweis – «schau hin»: Am Warten, zu lange offen, doppelt zugewiesen.
+
+**Rückgängig nach dem Freigeben.** Gibst du eine Person, ein Fahrzeug, Material, einen Auftrags-Stopp oder eine Ressource eines Auftrags frei, erscheint «… freigegeben · Rückgängig». Rückgängig weist sie auf dem normalen Weg wieder zu, mit denselben Rückfragen. Hat sie inzwischen jemand anderswo zugewiesen, bleibt diese Zuweisung, und die Meldung sagt, wo.
+
+**Auf dem Touchscreen** öffnet ein Tipp auf einen Personen-Chip ein kleines Menü: «Details öffnen», wo es passt «Als Einsatzleiter markieren», und abgesetzt das rote «Vom Einsatz freigeben». Mit der Maus ändert sich bei Personen nichts. Ein Tipp auf einen Fahrzeug-Chip öffnet ein Menü mit «Details öffnen», «Fahrer ändern …», «Fahrzeug bleibt vor Ort» und «Fahrzeug freigeben»; mit der Maus öffnest du es per Rechtsklick auf den Chip.
 
 ### Spezialrollen (Klick oder Rechtsklick auf Person)
 
 | Rolle | Bedeutung |
 |-------|-----------|
-| **Fahrer** | Fährt ein bestimmtes Fahrzeug (1-5). Ermöglicht Shuttle-Betrieb ohne ständigen Fahrerwechsel. |
-| **Reko** | Offizier für Vorerkundung. Prüft vor Ort, ob Einsatz relevant ist, bevor das ganze Team ausrückt. |
-| **Magazin** | Feldweibel im Magazin. Koordiniert Retablierung und Reinigung der Ausrüstung. |
+| **Fahrer** | AdF, der ein bestimmtes Fahrzeug fährt. Ermöglicht Shuttle-Betrieb ohne ständigen Fahrerwechsel. |
+| **Reko** | AdF, der den Einsatzort rekognosziert und beurteilt, ob weitere Kräfte nötig sind – bevor das ganze Team ausrückt. |
+| **Magazin** | Feldweibel im Magazin. Koordiniert Rücknahme, Reinigung und Retablierung des Materials. |
 
 Erneuter Rechtsklick entfernt die Zuweisung.
 
-**Klick auf eine Person in der Personen-Leiste** öffnet eine Checkliste: oben angehakt, was die Person hält (Einsätze, Aufträge, Funktionen), darunter der Rest. Häkchen setzen = zuweisen, Häkchen weg = beenden (fragt nach) bzw. vom Einsatz freigeben (mit «Rückgängig»). Ein Klick auf einen Einsatz öffnet ihn, «Fahrer ›» wählt das Fahrzeug. Unten stehen «Anwesend seit …», **«Auschecken»** (wer noch zugewiesen ist, bekommt die Rückfrage aus dem Appell) und die geplanten Zeiten «ab» / «bis». Wer nur auf einem Einsatz ist, springt wie bisher direkt zur Karte; dann bleibt der Rechtsklick.
+**Klick auf eine Person in der Personen-Leiste** öffnet eine Checkliste: oben angehakt, was die Person hält (Einsätze, Aufträge, Funktionen), darunter der Rest. Häkchen setzen = zuweisen, Häkchen weg = beenden (fragt nach) bzw. vom Einsatz freigeben. Das Entfernen einer Einsatzzuweisung kannst du über «Rückgängig» zurücknehmen. Ein Klick auf einen Einsatz öffnet ihn, «Fahrer ›» wählt das Fahrzeug. Das gilt auch, wenn die Person nur auf einem Einsatz ist. Unten siehst du, seit wann die Person anwesend ist, daneben **«Auschecken»** und darunter die geplanten Zeiten «ab» und «bis». Hat sie noch Zuweisungen (auch Funktionen), fragt «Auschecken» nach; die Zuweisung bleibt. Der Rechtsklick auf eine Person öffnet die Funktionen (Fahrer, Reko, Magazin …).
 
-**Fahrer: kommt zurück oder bleibt vor Ort?** Bei jedem zugewiesenen Fahrzeug lässt sich per Klick auf das Fahrer-Badge umschalten, ob der Fahrer nach der Anlieferung **zurückkommt** oder **vor Ort bleibt**. Standard ist **«kommt zurück»** – bei diesen Einsätzen sollen unsere Fahrzeuge nur pendeln (Personal und Material anliefern und danach wieder verfügbar sein), statt am Einsatzort gebunden zu bleiben.
+**Fahrer: kehrt zurück oder bleibt vor Ort?** Bei jedem zugewiesenen Fahrzeug schaltest du mit einem Klick auf das Fahrer-Badge um, ob der Fahrer nach dem Transport von AdF oder Material **zurückkehrt** oder **vor Ort bleibt**. Standard ist **«kehrt zurück»** – bei diesen Einsätzen sollen unsere Fahrzeuge nur pendeln, statt am Einsatzort gebunden zu bleiben. Das Badge ist eine Angabe, kein Automatismus: es steht so in der Funkdurchsage, auf dem Einsatzzettel und in der WhatsApp- und Divera-Nachricht, und beim Beenden fragt KP Rück nach, wenn kein Fahrzeug vor Ort bleibt («Kein Fahrzeug vor Ort»). Freigeben musst du das Fahrzeug selbst.
 
 ### Sicherheitsabfragen – das Auffangnetz
 
-Damit in hektischen Momenten kein Schritt vergessen geht, blendet das System bei den folgenden Situationen automatisch eine Rückfrage ein. Sie sind als **Fallback** gedacht: der normale Ablauf funktioniert auch ohne sie – aber falls man etwas vergisst, fängt die Abfrage es auf. Der empfohlene (sichere) Knopf ist jeweils hervorgehoben.
+In den folgenden Situationen blendet das System automatisch eine Rückfrage ein. Hinweise und Warnungen helfen, in hektischen Momenten Fehler zu vermeiden. Sie sind als **Fallback** gedacht: der normale Ablauf funktioniert auch ohne sie – vergisst du etwas, weist dich die Abfrage oft noch darauf hin. Der empfohlene (sichere) Knopf ist jeweils hervorgehoben.
 
 | Situation | Abfrage |
 |-----------|---------|
 | **Fahrzeug ohne Fahrer zuweisen** | Direkt beim Zuweisen erscheint die Fahrer-Auswahl – auch bei einem Auftrag. Eine Person antippen setzt das Häkchen, «Übernehmen» macht sie zum Fahrer; der bisherige Fahrer steht mit «aktuell» da, und wer ihn abwählt, bekommt «Ohne Fahrer». «Abbrechen» lässt das Fahrzeug bewusst ohne Fahrer; der Auftrag zeigt dann «Kein Fahrer · Fahrer wählen», und Disponiert-Text, WhatsApp-Text und A4-Druck sagen «ohne Fahrer». |
-| **Bereits im Einsatz** (Doppelbelegung) | Eine Person, ein Fahrzeug oder ein Gerät ist nur einmal vorhanden und «Jetzt» nur auf einer Karte – beim erneuten Zuweisen eine Karte von Hand wählen: **Jetzt verschieben** (`V`, von der anderen Karte entfernen) oder **Danach vormerken** (`D`, bleibt, wo es ist; die neue Karte zeigt es gestrichelt unter «Danach», und sobald es frei ist, erscheint dort «Zuteilen»). Enter und Esc ändern nichts. |
-| **In die Reko-Spalte ohne Reko-Person** | Wird ein Einsatz nach «Reko» verschoben, ohne dass eine Reko-Person zugewiesen ist, öffnet sich gleich die Reko-Auswahl «Reko-Person für …»: eine Person wählen und **Zuweisen** – die Karte bleibt in «Reko», die Person erhält das Reko-Formular. Die gestrichelte Zeile «Ohne Reko-Person verschieben» lässt die Karte ohne Zuweisung dort; «Abbrechen» oder `Esc` stellt sie zurück. |
+| **Bereits im Einsatz** (Doppelbelegung) | Eine Person, ein Fahrzeug oder ein Gerät ist nur einmal vorhanden und «Jetzt» nur auf einer Karte – beim erneuten Zuweisen eine Karte von Hand wählen: **Jetzt verschieben** (`V`, von der anderen Karte entfernen; ein Fahrzeug von einem einzigen Einsatz nimmt seinen Fahrer mit, die übrige Mannschaft bleibt) oder **Danach vormerken** (`D`, bleibt, wo es ist; die neue Karte zeigt es gestrichelt unter «Danach», und sobald es frei ist, erscheint dort «Zuteilen»). Enter und Esc ändern nichts. |
+| **In die Reko-Spalte ohne Reko-Person** | Wird ein Einsatz nach «Reko» verschoben, ohne dass eine Reko-Person zugewiesen ist, öffnet sich gleich die Reko-Auswahl «Reko zuweisen»: eine Person wählen und **Zuweisen** – die Karte bleibt in «Reko», die Person erhält das Reko-Formular. Die gestrichelte Zeile «Ohne Reko-Person verschieben» lässt die Karte ohne Zuweisung dort; «Abbrechen» oder `Esc` stellt sie zurück. |
 | **Nach «Reko abgeschlossen» ohne Reko-Bericht** | Die Karte wartet, und das Reko-Formular «Reko-Bericht · …» öffnet sich; jedes Feld wird sofort gespeichert. Eingereicht wird der Bericht mit der Antwort auf «Einsatz relevant?» – erst dann geht **Reko abschliessen**, das die Karte nach «Reko abgeschlossen» schiebt. Solange die Frage offen ist, schiebt «Ohne Bericht abschliessen» sie ohne Bericht; Erfasstes bleibt Entwurf. «Abbrechen» oder `Esc` lässt die Karte, wo sie war. |
-| **Disponieren ohne Ressourcen** | Fehlen beim Verschieben nach «Disponiert» **Personal, Fahrzeuge oder Material** (Fahrzeuge entfallen bei «zu Fuss»), erscheint «Ressourcen fehlen». Jede Zeile nennt, was schon da ist: die Mannschaft mit dem EL zuerst, jedes Fahrzeug mit seinem Fahrer und «bleibt vor Ort | kehrt zurück» zum Umstellen, das Material mit Namen; «Hinzufügen» öffnet die Zuweisung. Wo etwas fehlt, ist **Zuweisen** empfohlen – das öffnet die Zuweisung und führt danach direkt zum Funk-/Alarm-Dialog weiter. Ohne Fahrzeug bietet die Zeile auch **Zu Fuss** an: das markiert den Einsatz «zu Fuss» und gilt als Antwort. Fehlt Mannschaft oder Fahrzeug weiterhin, fragt der erste Klick auf **Disponieren** nach («Kein Fahrzeug – wirklich so ausrücken?», die Zeile wird gelb) und der Knopf heisst «Ohne Fahrzeug disponieren»; erst der zweite Klick (oder `Enter`) disponiert unterbestückt. **Zurück** oder `Esc` nimmt die Rückfrage zurück. |
+| **Disponieren ohne Ressourcen** | Fehlen beim Verschieben nach «Disponiert» **Personal, Fahrzeuge oder Material** (Fahrzeuge entfallen bei «zu Fuss»), erscheint die Abfrage «Ressourcen fehlen» – fehlt nur eines davon, heisst sie «Mannschaft fehlt», «Fahrzeug fehlt» oder «Material fehlt». Jede Zeile nennt, was schon da ist: die Mannschaft mit dem EL zuerst, jedes Fahrzeug mit seinem Fahrer und «bleibt vor Ort» oder «kehrt zurück» zum Umstellen, das Material mit Namen; «Hinzufügen» öffnet die Zuweisung. Nach dem Zuweisen steht die Abfrage wieder da; fehlt nichts mehr, heisst sie «Alles bereit», und **Disponieren** führt zum Funk-/Alarm-Dialog. Ohne Fahrzeug bietet die Zeile **Zuweisen** und **Zu Fuss** an: «Zu Fuss» markiert den Einsatz «zu Fuss» und gilt als Antwort. Fehlt nur noch Material, führt **Disponieren** ohne Rückfrage weiter. Fehlt Mannschaft oder Fahrzeug, fragt der erste Klick auf **Disponieren** nach: die Zeile wird gelb («Keine Mannschaft – wirklich so ausrücken?» oder «Kein Fahrzeug – wirklich so ausrücken?»), und der Knopf sagt, was er tun wird – «Ohne Mannschaft disponieren», «Ohne Fahrzeug disponieren» oder «Ohne Mannschaft und Fahrzeug disponieren». Erst der zweite Klick (oder `Enter`) disponiert unterbestückt. **Zurück** oder `Esc` nimmt die Rückfrage zurück. |
 | **Abgeschlossenen Einsatz als Stopp hinzufügen** | Wird ein bereits abgeschlossener Einsatz an einen Auftrag gehängt – per Stopp-Auswahl, «An Auftrag verteilen» oder Drag & Drop –, fragt das System nach. Es ist **erlaubt** (Wiederaufnahme, zweiter Besuch derselben Adresse), soll aber nicht unbemerkt passieren. |
-| **Abschliessen mit zugewiesenem Material** | Wird ein Einsatz abgeschlossen, während noch Material zugewiesen ist, fragt das System: **Material zurück** (freigeben) oder «Vor Ort gelassen» (zugewiesen lassen, z. B. wenn es vor Ort bleibt). |
+| **Abschliessen mit zugewiesenem Material** | Wird ein Einsatz abgeschlossen, während noch Material zugewiesen ist, fragt das System «Material vor Ort oder ins Magazin?»: für jedes Gerät **Magazin** (freigeben) oder **Vor Ort** (zugewiesen lassen, weil es dort bleibt). «Bestätigen» geht erst, wenn jedes Gerät eine Antwort hat. |
 
 Personal und Fahrzeuge werden beim Abschliessen automatisch freigegeben; nur Material wird abgefragt, weil es bewusst vor Ort bleiben kann.
 
@@ -741,8 +847,8 @@ Handy-Formularen (Feld, Reko, Check-in) gibt es sie bewusst nicht.
 | `O` | Rapporte öffnen/schliessen |
 | `R` / `F5` | Aktualisieren |
 | `F` | Fahrzeugstatus |
-| `J` | Einsatztagebuch öffnen/schliessen |
-| `E` | Neuer Tagebuch-Eintrag (mit der ausgewählten Karte verknüpft) |
+| `J` | Verlauf öffnen/schliessen |
+| `E` | Neuer Eintrag im Verlauf (mit der ausgewählten Karte verknüpft) |
 | `⌘Z` / `Ctrl Z` | «Rückgängig» der neuesten Meldung, die noch steht (überall, ausser beim Tippen in einem Feld) |
 | `Z` | Kennzahlen (Lage, Reaktionszeiten) öffnen/schliessen |
 
@@ -754,14 +860,14 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 |----------|--------|
 | `←` `↑` `↓` `→` | Auswahl zur Nachbarkarte bewegen (eingeklappte und leere Spalten werden übersprungen) |
 | `Enter` / `Leertaste` | Details öffnen (die Karte unter der Maus, sonst die ausgewählte) |
-| `1-5` | Fahrzeug zuweisen/entfernen |
+| `1-9` | Fahrzeug zuweisen/entfernen (Taste = Reihenfolge des Fahrzeugs) |
 | `Shift+1-3` | Priorität: Niedrig / Mittel / Hoch |
 | `0` | Zu Fuss umschalten |
 | `>` / `.` | Status vorwärts |
 | `<` / `,` | Status zurück |
-| `Delete` / `Backspace` | Löschen – sofort, «Rückgängig» im Toast holt den Einsatz zurück |
+| `Delete` / `Backspace` | Löschen – sofort, «Rückgängig» im Toast holt den Einsatz zurück, später «Einsatz wiederherstellen» im Verlauf |
 
-`Shift+1-3`, `0` und `1-5` funktionieren auch im geöffneten Detail-Dialog.
+`Shift+1-3`, `0` und `1-9` funktionieren auch im geöffneten Detail-Dialog.
 
 ### Kanban-Board – Ansicht
 | Shortcut | Aktion |
@@ -770,7 +876,7 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 | `W` / `]` | Material-Seitenleiste ein/aus |
 | `I` / `\` | Seitenpanel ein/aus |
 | `K` | Ausgewählten Einsatz auf der Kartenseite öffnen |
-| `B` | Benachrichtigungen |
+| `B` | Meldungen |
 | `P` | Personal suchen |
 | `M` | Material suchen |
 
@@ -780,15 +886,15 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 | `↓` | Aus der Suche in die Liste |
 | `↑` `↓` `←` `→` | Zur nächsten Kachel (`↑` auf der ersten: zurück in die Suche) |
 | `Leertaste` | Kachel an- oder abwählen (in der Suche: ein Leerzeichen) |
-| `Enter` | Auswahl abschliessen – «Übernehmen» bzw. «Fertig», auch aus der Suche |
-| `1-9` | Im Zuweisen-Dialog: die n-te Kachel an- oder abwählen |
+| `Enter` | Auswahl abschliessen – die Hauptschaltfläche unten rechts («Übernehmen», «… Änderungen übernehmen», «Fertig», «Schliessen», «Ohne Fahrer» …), auch aus der Suche |
+| `1-9` | Im Zuweisen-Dialog: die n-te Kachel der Liste an- oder abwählen, wie ein Klick («Zu Fuss», Modulköpfe und gesperrte Kacheln zählen mit) – ein Fahrzeug gilt sofort (ist es anderswo eingeteilt, fragt der Dialog zuerst), Mannschaft und Material erst mit «… Änderungen übernehmen» |
 
 ### Kartenansicht (Lagekarte)
 | Shortcut | Aktion |
 |----------|--------|
 | `L` | Labels (Marker-Beschriftungen) ein/aus |
 | `I` | Zuweisungslinien ein/aus |
-| `1-5` | Auf das entsprechende Fahrzeug zoomen |
+| `1-9` | Auf das entsprechende Fahrzeug zoomen |
 | `Enter` / `Leertaste` | Details des ausgewählten Einsatzes öffnen |
 | `Z` | Zoom zurücksetzen / Auswahl aufheben |
 | `R` / `F5` | Aktualisieren |
@@ -799,31 +905,71 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 
 ## Übungsmodus & Demo
 
-Ereignisse können als **Übung** markiert werden (Badge «Übung»). Übungsdaten werden separat geführt und vermischen sich nicht mit echten Einsätzen.
+Ereignisse können als **Übung** markiert werden (Badge «Übung»). Einsätze, Meldungen und Rapporte einer Übung bleiben in der Übung, und «Fahrzeug fällt aus» ändert die Einsatzbereitschaft des echten Fahrzeugs nicht. **Geteilt ist die Fahrzeugposition:** solange eine simulierte Fahrt läuft (höchstens 30 Minuten), zeigen Karte und GPS-Automatik für dieses Fahrzeug die simulierte Position statt seines echten Trackers – auch in einem echten Ereignis. Ein echter Alarm, der aufs Board kommt, stoppt alle simulierten Fahrten.
 
 ### Übungs-Steuerung
 
-Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boards** (neben «Drucken») der Knopf **«Übungs-Steuerung»**. Er öffnet die Seite `/training` zum Generieren von Übungs-Einsätzen – nicht in den Einstellungen:
+Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boards** (neben «Drucken») der Knopf **«Übungs-Steuerung»**; auf dem Handy steht sie unter «Mehr». Er öffnet die Seite `/training`. Wer die Übung leitet, spielt von dort aus **das Feld** – mit dem Handy in der Hand oder am Pult –, und das KP arbeitet am Board wie im Ernstfall.
+
+**Feld-Autopilot.** Der oberste Schalter. Eingeschaltet, meldet er von selbst, was sonst die Trupps melden: «Reko vor Ort», den Reko-Bericht, die Fahrt zum Einsatz, «Einsatz beendet», die Rückfahrt ins Magazin und nach dem Abschluss den Rapport. Zum Einsatz fährt jedes Fahrzeug für sich, auch Ersatz und Verstärkung, die später dazukommen. Wo keine Fahrt simuliert wird (Einsatz ohne Koordinaten, Demo), meldet das Feld nur «Angekommen»; auf «Im Einsatz» schiebt das KP den Einsatz selbst, wie nach der Ankunft per GPS. Bei etwa jedem fünften abgeschlossenen Einsatz bleibt der Rapport aus – die Zeile trägt «Rapport bleibt aus»: ihn nachzufordern gehört zur Übung. Die Rückfahrt gibt es nur mit hinterlegten Magazin-Koordinaten; fehlen sie, steht unter «Vorbereiten»: «Magazin-Koordinaten fehlen – in Einstellungen → GPS hinterlegen.» Reko aufbieten, disponieren und abschliessen bleibt Sache des KP: liegt der nächste Schritt dort, wartet der Autopilot. Er läuft auf dem Server und damit weiter, wenn das Handy der Übungsleitung gesperrt ist.
+
+**Automatik.** Der zweite Schalter: «Generiert laufend neue Einsätze.» Intervall und Höchstzahl stehen unter «Vorbereiten»; ist die Höchstzahl erreicht, stoppt die Automatik und sagt es. Die ersten 30 Minuten nach dem Einschalten sind die **heisse Phase** mit doppeltem Takt (Standardwerte); zusammen mit «Sturm» ist das der vierfache Takt – bei 5 Minuten Intervall ein Alarm alle 75 Sekunden. Ist noch niemand eingecheckt oder läuft das gestaffelte Einchecken noch, steht beim Schalter ein Hinweis: zuerst «Personal einchecken». Auf einem Rechner, der als Spiegel von KP Rück Online eingerichtet ist, und in der Demo laufen Feld-Autopilot und Automatik nicht von selbst.
+
+**Übungstempo.** Die drei Knöpfe darunter: **Ruhig** halbiert das Tempo, **Sturm** verdoppelt es, **Normal** liegt dazwischen. Es gilt für die Wartezeit vor jedem Schritt des Feldes, den Takt der Automatik und die Geschwindigkeit der simulierten Fahrten.
+
+**Pause.** Ab dem ersten Einschalten von Autopilot oder Automatik zählt zuoberst die Übungszeit («Übung läuft · 12:40»), daneben steht **«Pause»**. Pausiert warten Autopilot, Automatik, Fahrten und das gestaffelte Einchecken, und keine Wartezeit läuft ab; **«Weiter»** setzt fort.
+
+**«Als Nächstes».** Die Karte nennt den nächsten Schritt: wo, was und wann («Als Nächstes · in 0:40», danach «fällig»). «Danach» listet die folgenden Schritte, «Vorhin» das, was schon geschah – mit «Du:» vor allem, was von Hand ausgelöst wurde.
 
 | Knopf | Wirkung |
 |-------|---------|
-| **Normal** | Ein zufälliger Alltags-Einsatz (Wasser, Sturm, Baum) |
-| **Kritisch** | Ein zufälliger kritischer Einsatz (Brand, BMA, Personenrettung) |
-| **Telefon-Alarm** | Simuliert eine Bürgermeldung über den Alarm-Link – der Einsatz erhält das **Telefon-Abzeichen**, einen erfundenen Melder (Name + Nummer) und eine kurze Kontext-Notiz. Bewusst nur **unkritische** Lagen (Wasser, Baum, Lift o.ä.) – für einen echten Brand ruft man die offizielle Alarmzentrale, nicht den KP |
-| **Burst (5×)** | Fünf zufällige Einsätze auf einmal |
-| **Gezielter Einsatz** | Bestimmtes Szenario an einer gewählten Adresse oder einem Karten-Pin |
+| **Jetzt** | Löst den Schritt sofort aus, ohne die Wartezeit – auch bei ausgeschaltetem Autopiloten. So spielst du eine Übung Schritt für Schritt von Hand. Steht auf der Karte «Automatik: neuer Alarm», löst «Jetzt» sofort einen Alarm aus, wie «Normal» unter «Störung einspielen» |
+| **Halten** | «Der Autopilot lässt diesen Einsatz in Ruhe, bis du ihn wieder loslässt.» Der Einsatz trägt «gehalten» und steht nicht mehr unter «Als Nächstes» und «Danach». Seine Schritte löst du weiter mit «Jetzt» aus, und dort lässt du ihn auch wieder los: unter «Alle Einsätze» auf seine Zeile tippen. Ist das Nächste ein Alarm der Automatik, heisst der Knopf «Automatik aus» und schaltet sie aus |
+| **⋯** | Öffnet alle Aktionen für diesen Einsatz – dieselben wie unter «Alle Einsätze» |
 
-Jede Generierung bestätigt mit einer kurzen Meldung (Toast), welcher Einsatz erzeugt wurde – so ist sofort sichtbar, dass etwas passiert ist, und man klickt nicht versehentlich mehrfach (z. B. auf «Burst») und erzeugt zu viele Einsätze.
+**Mitspieler.** Ist jemand aus der Mannschaft eines Einsatzes mit dem Handy auf `/feld` in dieser Übung angemeldet, trägt der Einsatz «Mitspieler»: dieser Trupp meldet selbst, und der Autopilot lässt den Einsatz in Ruhe. Er steht darum nicht unter «Als Nächstes»; «Jetzt» in seinen Aktionen geht trotzdem.
+
+**«Alle Einsätze».** Jeder offene Einsatz und jeder abgeschlossene, dem der Rapport noch fehlt, mit seinem Status und – wenn einer ansteht – dem nächsten Schritt des Feldes. Ein Tipp auf die Zeile öffnet seine Aktionen: den Schalter «Halten», unter «Das Feld meldet» die Schritte mit «Jetzt» (ist das KP am Zug, steht dort – und in der Zeile – was es tun muss und seit wann, etwa «KP: disponieren · wartet 6:20», «KP: abschliessen» nach einer Reko ohne Handlungsbedarf oder «KP: Ersatz disponieren»), unter «Ins Feld» die Störungen für genau diesen Einsatz, und die Fahrzeuge mit ihrer Fahrt. «Einsatz beendet» fragt zuerst «Kommt der Trupp selbst zurück?» – «Fährt selbst», «Abholung nötig» oder «Lage entscheidet».
+
+**«Störung einspielen».** Der grosse Knopf unten (am Pult in der linken Spalte) öffnet, was die Übungsleitung dem KP vorsetzt – zuerst die Alarme, dann die Störungen ins Feld:
+
+| Alarme | Wirkung |
+|--------|---------|
+| **Normal** | Ein zufälliger Alarm |
+| **Kritisch** | Ein zufälliger Alarm mit hoher Priorität |
+| **Telefon** | Eine Meldung wie über den Alarm-Link: der Einsatz erhält das **Telefon-Abzeichen**, einen erfundenen Melder (Name + Nummer) und eine kurze Kontext-Notiz. Bewusst nur **unkritische** Lagen (Wasser, Baum, Lift o. ä.) – für einen echten Brand ruft man die offizielle Alarmzentrale, nicht den KP |
+| **Welle** | 5 Alarme auf einmal, fast immer normale |
+| **Gezielt …** | Ein bestimmtes Szenario an einem bestimmten Ort: Szenario wählen, Adresse suchen oder Pin auf der Karte setzen, dann «Auslösen» |
+
+| Ins Feld | Wirkung |
+|----------|---------|
+| **Lage verschärft sich** | Lagemeldung vom Feld; die Priorität geht auf Hoch |
+| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt in der Übung aus und bleibt auf der Karte stehen, wo es war – das KP muss Ersatz disponieren. Auf der Einsatzkarte und in den Aktionen des Einsatzes steht es als «ausgefallen (Übung)», und in dieser Übung lässt es sich nicht neu zuweisen. Die Einsatzbereitschaft des echten Fahrzeugs bleibt, wie sie ist |
+| **Verstärkung anfordern** | Der Trupp fordert Leute oder Material an; was kommt, entscheidet das KP |
+| **Abholung nötig** | Der Trupp steht ohne Fahrzeug da und braucht eine Abholung. Wartet eine, heisst die Kachel in den Aktionen des Einsatzes «Abholung disponiert» und hebt die Warnung auf |
+| **Meldung vom Feld** | Eine kurze Meldung des Trupps ans KP |
+| **Neuer Schadenplatz …** | Ein Trupp meldet in freiem Text einen neuen Schadenplatz – er trifft ein wie eine echte Meldung vom Feld |
+| **Rapporte eintreffen lassen** | Für die ganze Übung, ohne Ziel: von den abgeschlossenen Einsätzen ohne Rapport erhalten 80 % ihren Rapport, abgerundet – fehlt nur einer, kommt keiner. Der Rest fehlt weiter; nachfassen ist Teil der Übung |
+
+Eine Störung trifft den Einsatz, den du über der Liste als Ziel wählst – oder mit «Ziel: zufällig» einen offenen Einsatz, zu dem sie passt. Passt sie nicht zum gewählten Ziel oder zu keinem offenen Einsatz, ist ihre Zeile ausgegraut. «Rapporte eintreffen lassen» hat kein Ziel. Jeder Alarm und jede Störung bestätigt mit einer kurzen Meldung (Toast), was ausgelöst wurde.
+
+**«Vorbereiten».** Für den Start: «Personal einchecken» (eine Anzahl zufälliger Personen, sofort oder über 5, 10 oder 15 Minuten gestaffelt) und für die Automatik Intervall und Höchstzahl. Sobald Autopilot oder Automatik laufen, klappt der Block zu – ausser du hast ihn von Hand auf- oder zugeklappt: dann bleibt er so.
+
+**Eine Übung aufs Mal.** Pro Installation gibt es eine Übungs-Steuerung. Wer in einer zweiten Übung den Feld-Autopiloten oder das Tempo stellt, die Automatik einschaltet, einen Schritt des Feldes mit «Jetzt» auslöst oder einen Einsatz hält, holt sie dorthin – in der ersten läuft der Autopilot dann nicht mehr. Alarme und Störungen holen sie nicht. Die Automatik speist die Übung, in der sie zuletzt eingeschaltet wurde; solange sie läuft, steht in jeder anderen bei ihrem Schalter «Läuft gerade für eine andere Übung. Einschalten holt sie in diese Übung.»
+
+**Auf dem Handy** hat der Knopf «Neuer Einsatz» unter der Einsatzliste in einer Übung einen Pfeil ▴ neben sich (für Editoren und Admins): «Normal», «Kritisch» und «Telefon» lösen dort sofort einen Alarm aus, und «Übungs-Steuerung öffnen» führt auf diese Seite.
 
 ### Demo-Sandbox
 
 Im öffentlichen Demo-Modus erhält jeder Editor-Login (`demo-editor`) eine **persönliche Übungslage** (eigene «Demo-Lage»), damit sich gleichzeitige Demo-Besucher nicht dasselbe Board teilen. Das Demo-Banner kennzeichnet eine solche Sandbox und zeigt die verbleibende Zeit bis zum Reset.
 
+Die Übungs-Steuerung hat dort jeder Besucher für sich, und gespielt wird von Hand: die Schritte löst du mit «Jetzt» aus, die Alarme über «Störung einspielen». Feld-Autopilot und Automatik laufen in der Demo nicht von selbst, und simulierte Fahrten sind gesperrt.
+
 ---
 
 ## Online vs. Offline
 
-### Online (Railway)
+### KP Rück Online (übers Internet)
 - QR-Code Check-in und Reko funktionieren
 - Automatische Synchronisation aller Geräte
 - Mobile Zugriffe von überall
@@ -848,10 +994,10 @@ Für Personen, die einen Alarm **erfassen** sollen, ohne Login und ohne Kenntnis
 
 > Der Link erlaubt nur das **Anlegen** von Alarmen (kein Lesen/Bearbeiten) und ist durch ein striktes Anfragelimit geschützt. Da er 30 Tage gültig ist: nur an vertrauenswürdige Stellen weitergeben.
 
-### Offline (Localhost/Docker)
+### KP Rück Offline (im Magazin, ohne Internet)
 - Vollständiges Kanban-Board verfügbar
 - QR-Codes funktionieren nur im lokalen Netzwerk
-- Backup bei Internetausfall
+- Rückfall bei Internetausfall. Ist der Rechner als Spiegel von KP Rück Online eingerichtet, hält er jedes Ereignis bereit; ihr übernehmt es dort mit einem Knopf – siehe [KP Rück Offline: das Band über der Seite](#kp-rück-offline-das-band-über-der-seite)
 - Wenn möglich via mobilem Hotspot
 - Ansonsten Kommunikation nur via Funk und alles manuell in einem anderen Tab eintragen (Check-in, Reko)
 
@@ -869,12 +1015,23 @@ Im Benutzermenü (oben rechts) zeigt der Bereich «Verbindung» den Status aller
 
 ---
 
-## Ausfallsicherheit (Papier-Fallback)
+## Ausfallsicherheit (KP Rück Offline und Papier)
 
-Zwei Schalter, die den aktuellen Board-Stand ausserhalb des Systems bereithalten, bevor
-man ihn braucht – an zwei Orten, weil der eine für die ganze Station gilt und der andere
-nur für den Rechner, an dem du sitzt: der Thermodruck unter Einstellungen → Betrieb →
-**Ausfallsicherheit**, der Lageblatt-Download unter Einstellungen → **Dieses Gerät**.
+Zwei Rückfälle halten den Board-Stand bereit, bevor man ihn braucht:
+
+- **KP Rück Offline** – ein Rechner im Magazin, der KP Rück Online laufend spiegelt (die
+  Standby-Box). Fällt das Internet aus, übernehmt ihr dort das laufende Ereignis und arbeitet
+  am Bildschirm weiter. Es gibt ihn nur, wo er eingerichtet wurde (`docs/STANDBY.md`). Was
+  sein Band sagt und wann ihr was drückt, steht unter
+  [KP Rück Offline: das Band über der Seite](#kp-rück-offline-das-band-über-der-seite).
+- **Papier** – die zwei Schalter unten. Der Thermodruck braucht einen eingerichteten
+  [Thermodrucker](#thermodrucker), der Lageblatt-Download keinen Drucker. Ihr Papier bleibt,
+  wenn kein Bildschirm mehr läuft.
+
+Die zwei Schalter halten den aktuellen Board-Stand ausserhalb des Systems bereit – an zwei
+Orten, weil der eine für die ganze Station gilt und der andere nur für den Rechner, an dem
+du sitzt: der Thermodruck unter Einstellungen → Betrieb → **Ausfallsicherheit**, der
+Lageblatt-Download unter Einstellungen → **Dieses Gerät**.
 
 | Schalter | Was er tut | Reichweite |
 |----------|------------|------------|
@@ -886,7 +1043,64 @@ keiner – darum druckt der automatische Schnappschuss bei Übungs-Ereignissen g
 Ein Übungs-Zettel trägt den Kopf **ÜBUNG** und ist damit nicht mit einem echten zu
 verwechseln.
 
+### KP Rück Offline: das Band über der Seite
+
+Wo KP Rück Offline eingerichtet ist, steht über jeder Seite ein Band, das sich nicht
+wegklicken lässt – auf der Box immer, auf KP Rück Online, solange die Box das offene Ereignis
+führt oder daraus noch Konflikte offen sind. Es sagt, **welches der beiden Systeme dieses
+Ereignis führt**: dort wird gearbeitet. Auf dem anderen lässt es sich ansehen, auf KP Rück
+Online zudem Neues erfassen (siehe unten). Die Führung wird nie übergeben, sondern **übernommen**: wer weiterarbeitet, drückt den Knopf im Band (Editoren und
+Admins, auf dem Desktop).
+
+| Band | Wo | Was es heisst |
+|------|----|---------------|
+| **Spiegel von KP Rück Online** – «Stand 19:30:12 · nur ansehen» (grau) | Box | Die Box zeigt den Stand von KP Rück Online, wenige Sekunden alt. Ändern lässt sich nichts. Steht «keine Verbindung zu KP Rück Online» dabei, ist es der letzte Stand vor dem Ausfall |
+| **Offline geführt** – «seit 19:42 · alles an KP Rück Online übertragen · Stand 19:58:10» (gelb) | Box | Die Box führt dieses Ereignis, du arbeitest wie gewohnt. Ohne Verbindung steht dort, wie viele Änderungen warten – sie gehen von selbst raus, sobald KP Rück Online wieder erreichbar ist |
+| **Geführt auf KP Rück Offline** – «Neues erfassen geht, Bestehendes ändern nicht» (grau) | KP Rück Online | Die Box führt dieses Ereignis. Neue Einsätze, Einträge im Verlauf und alles vom Feld kommen hier weiter herein; Bestehendes ändert nur die Box |
+| **Konflikte** – «bitte entscheiden» (grau) | KP Rück Online | KP Rück Online führt wieder, und aus der Zeit auf der Box sind Konflikte offen |
+
+**Wann du was drückst:**
+
+- **Das Internet im Magazin fällt aus.** Die Geräte öffnen die Adresse der Box im lokalen Netz.
+  Das laufende Ereignis öffnen, **«Dieses Ereignis offline übernehmen …»**, bestätigen. Ab jetzt
+  führt die Box dieses Ereignis; alle anderen bleiben gespiegelt. Gab es das Ereignis vor dem
+  Ausfall noch nicht: Ereignisse → **«Neues Ereignis offline anlegen …»**.
+- **Vor dem Übernehmen die Rückfrage lesen.** Sie startet auf «Abbrechen» und sagt, wenn KP Rück
+  Online noch erreichbar ist: «Wer dort weiterarbeitet, kann danach nur noch ansehen.»
+- **Nach dem Übernehmen wechseln alle im KP sofort auf das System, das führt.** Das andere
+  erfährt von der Übernahme erst mit der nächsten Übertragung – bei einem Ausfall also erst,
+  wenn das Internet zurück ist –, und sein Band zeigt bis dahin noch die alte Führung. Was dort
+  in dieser Zeit noch geändert wird, läuft durch die Zusammenführung unter «Konflikte» weiter
+  unten.
+- **Die Trupps arbeiten weiter wie bisher.** Ihre Handys bleiben bei KP Rück Online. Was sie
+  melden, und Alarme aus der Alarmierung, kommen auf der Box an, sobald das Internet zurück
+  ist – bis dahin gilt der Funk.
+- **Das Internet ist zurück.** Nichts von Hand nachtragen: die Box überträgt ihre Arbeit von
+  selbst, bis das Band «alles an KP Rück Online übertragen» sagt. Wer weiterarbeitet, übernimmt –
+  auf der Box bleiben, oder auf KP Rück Online **«Hier übernehmen …»**; die Box wird für dieses
+  Ereignis wieder zum Spiegel. Die Rückfrage nennt, wann die Box zuletzt gehört wurde und wie
+  viel sie damals noch nicht übertragen hatte.
+
+**Konflikte.** Was nur eines der beiden Systeme geändert hat, kommt ohne Rückfrage zusammen,
+Neues von beiden fast immer auch. Haben beide dasselbe Feld geändert, gilt die Fassung des
+führenden Systems, und die andere wartet in der Konfliktliste: **«n Konflikte ›»** im Band.
+Entschieden wird auf dem führenden System, pro Konflikt mit einer Wahl – diese Fassung oder
+die andere, und wenn nur Text betroffen ist, auch **«Beide zusammen – frei bearbeitbar»** –
+und «Übernehmen». Ist etwas auf der einen Seite gelöscht und auf der anderen geändert worden,
+heisst die Wahl «Gelöscht lassen» oder «Wiederherstellen» bzw. «Behalten (seither geändert)»
+oder «Löschen». Haben beide dasselbe erfasst – dieselbe Person eingecheckt, dieselbe Ressource
+demselben Einsatz zugewiesen, denselben Rapport geschrieben –, bleibt die Fassung des führenden
+Systems, und die andere wird nicht übernommen: der Konflikt heisst «doppelt erfasst» und hat
+nur diese eine Wahl, «Übernehmen» bestätigt sie. Was sich nicht zusammenführen lässt – zum
+Beispiel haben beide demselben Fahrzeug einen anderen Fahrer gegeben –, bleibt auf jeder
+Seite stehen, wie es ist: kein Konflikt in der Liste, sondern, solange die Box führt,
+wartende Änderungen in ihrem Band («… Änderungen warten auf KP Rück Online»), bis jemand
+eines der beiden ändert. Viewer sehen nur die Zahl der offenen Konflikte.
+
 ### Wenn das System ausfällt
+
+Mit KP Rück Offline arbeitet ihr am Bildschirm weiter: das laufende Ereignis auf der Box
+übernehmen, wie oben beschrieben. Ohne die Box – oder wenn auch sie ausfällt – führt das Papier:
 
 1. **Nicht neu anfangen.** Der zuletzt gedruckte Board-Schnappschuss ist der Stand –
    ab hier wird auf Papier weitergeführt: neue Einsätze, Zuweisungen und Statuswechsel

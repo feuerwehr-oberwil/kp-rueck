@@ -36,9 +36,15 @@ export const AGED_FROM_MINUTES = 60
 /** The age the wall counts from: time in the current status (the card's age chip). */
 const ageSince = (op: Pick<Operation, "statusChangedAt" | "dispatchTime">) => op.statusChangedAt || op.dispatchTime
 
+/** The incidents the chip counts: those that have sat 60' or longer. The open head asks
+ *  it too, because a head with a chip lays out differently (`WallColumnHead`). */
+export function agedOperations(operations: readonly Operation[]) {
+  return operations.filter((op) => ageLevel(ageSince(op)) !== "normal")
+}
+
 export function WallColumnAgeChip({ operations }: { operations: readonly Operation[] }) {
   const t = useTranslations("display.board")
-  const aged = operations.filter((op) => ageLevel(ageSince(op)) !== "normal")
+  const aged = agedOperations(operations)
   if (aged.length === 0) return null
 
   // The oldest one decides the colour: one incident past 120' is reason enough.

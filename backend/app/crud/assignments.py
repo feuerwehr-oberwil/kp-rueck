@@ -1,6 +1,7 @@
 """Resource assignment CRUD operations."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,9 +15,11 @@ from .. import schemas
 from ..models import (
     AuditLog,
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
+    IncidentGroup,
     IncidentGroupAssignment,
     Material,
     Personnel,
@@ -27,6 +30,7 @@ from ..models import (
 from ..services.audit import log_action
 from ..services.ranks import rank_tier
 from ..services.rapport_rows import left_on_site_assignment_ids
+from ..services.vehicle_facts import assignments_with_fact, broke_down_in_event
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
 from .locking import (
@@ -37,7 +41,7 @@ from .locking import (
     lock_resource,
     lock_resources,
 )
-from .planned_assignments import ensure_not_busy, fulfil
+from .planned_assignments import JetztHolder, ensure_not_busy, fulfil, jetzt_holders, never_binds
 
 
 def not_on_board_error() -> DomainError:
@@ -131,6 +135,23 @@ def ensure_assignable(
         raise ResourceNotAssignableError(
             ErrorCode.AUFTRAG_CLOSED,
             "Alle Stopps des Auftrags sind abgeschlossen – es kann nichts mehr zugewiesen werden.",
+        )
+
+
+async def ensure_not_down_in_exercise(db: AsyncSession, resource: AssignableResource, event: Event) -> None:
+    """Refuse a vehicle that broke down in this Übung (409) – next to ``ensure_assignable``.
+
+    Called where a NEW row would make it drive again: the assign, the transfer and the Auftrag
+    assign. The breakdown is an Übung fact (`vehicle_facts`), never the shared readiness, so it
+    holds for this Übung only.
+    """
+    if not event.training_flag or not isinstance(resource, Vehicle):
+        return
+    if await broke_down_in_event(db, resource.id, event.id):
+        raise ResourceNotAssignableError(
+            ErrorCode.TRAINING_VEHICLE_DOWN,
+            f"«{resource.name}» ist in dieser Übung ausgefallen und kann nicht mehr zugewiesen werden.",
+            params={"name": resource.name},
         )
 
 
@@ -236,6 +257,7 @@ async def assign_resource(
     if event is None:
         raise LookupError(f"event {incident.event_id} does not exist")
     ensure_assignable(resource, event=event, incident=incident)
+    await ensure_not_down_in_exercise(db, resource, event)
     if exclusive:
         await ensure_not_busy(db, resource, resource_type, event_id=incident.event_id, incident_id=incident_id)
 
@@ -737,16 +759,45 @@ async def get_assignments_by_event(
 
     result = await db.execute(assignments_query)
     assignments = result.scalars().all()
+    not_present = await _not_present(
+        db, event_id, {a.resource_id for a in assignments if a.resource_type == "personnel"}
+    )
+    # The vehicles that broke down in the Übung: the card says «ausgefallen (Übung)».
+    broken_down = await assignments_with_fact(db, incident_ids, "vehicle_down")
 
     # Group by incident_id
     assignments_by_incident: dict[uuid.UUID, list[schemas.AssignmentResponse]] = {}
     for assignment in assignments:
-        if assignment.incident_id not in assignments_by_incident:
-            assignments_by_incident[assignment.incident_id] = []
-
-        assignments_by_incident[assignment.incident_id].append(schemas.AssignmentResponse.model_validate(assignment))
+        row = schemas.AssignmentResponse.model_validate(assignment)
+        if assignment.resource_type == "personnel":
+            row.not_present = not_present.get(assignment.resource_id)
+        row.down_in_exercise = assignment.id in broken_down
+        assignments_by_incident.setdefault(assignment.incident_id, []).append(row)
 
     return assignments_by_incident
+
+
+async def _not_present(
+    db: AsyncSession, event_id: uuid.UUID, personnel_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, schemas.NotPresent]:
+    """Of these assigned people, who is not checked in at the Ereignis – with the departure of
+    somebody who went home. A check-out keeps the assignment on purpose (kp-rueck-8); the card
+    shows it so the desk releases it."""
+    if not personnel_ids:
+        return {}
+    rows = await db.execute(
+        select(Personnel.id, Personnel.name, EventAttendance.checked_in, EventAttendance.checked_out_at)
+        .outerjoin(
+            EventAttendance,
+            and_(EventAttendance.personnel_id == Personnel.id, EventAttendance.event_id == event_id),
+        )
+        .where(Personnel.id.in_(personnel_ids))
+    )
+    return {
+        person_id: schemas.NotPresent(name=name, checked_out_at=checked_out_at)
+        for person_id, name, checked_in, checked_out_at in rows.all()
+        if not checked_in
+    }
 
 
 async def auto_release_incident_resources(
@@ -823,11 +874,24 @@ async def auto_release_incident_resources(
     return released
 
 
+@dataclass(frozen=True)
+class LeftElsewhere:
+    """A released resource a reopen left where it is now. ``holder``: the Einsatz or Auftrag of
+    this Ereignis that has it; None when it is Jetzt only outside this Ereignis."""
+
+    resource_type: str
+    resource_id: uuid.UUID
+    holder: JetztHolder | None
+
+
 async def restore_released_assignments(
     db: AsyncSession,
     entries: list[Any] | None,
+    event_id: uuid.UUID,
     current_user: User | None,
     request: Request | None,
+    own_group_id: uuid.UUID | None = None,
+    kept: list[LeftElsewhere] | None = None,
 ) -> int:
     """Undo the release a completion performed — the other half of the record above.
 
@@ -836,12 +900,16 @@ async def restore_released_assignments(
     the commit, so the reopen and the restore land in one transaction and a crash
     between them is impossible.
 
-    A row is skipped when the resource has since been assigned somewhere else.
+    A row is skipped when the resource has since been assigned somewhere else: on
+    another incident, or on an Auftrag of this Ereignis (Astra hunt 2026-12-12,
+    kp-rueck-3 – the TLF released by A's last stop and sent to B came back to A too).
     An undo seconds after the completion finds nothing reassigned and restores
     everything; a reopen an hour later must not silently put a person back on two
-    incidents at once behind the operator's back. The skip is deliberate and
-    quiet — the board shows what came back, and what did not is visibly on the
-    other incident.
+    incidents at once behind the operator's back. The skip is deliberate; the reopen
+    names what stayed where (``kept``, the board's toast). The caller holds the resource locks (`_undo_completion_release`).
+    ``own_group_id``: the reopened card's Auftrag. Its row is the mirror of the card's own row
+    (the Auftrag keeps it while another stop is open), not somewhere else. ``kept`` collects
+    each skipped resource with where it is, so the reopen can say so (the board's toast).
 
     Only ``kind == "incident"`` entries are this module's business; the Auftrag's
     shared rows live in another table and are restored by the group twin.
@@ -860,14 +928,24 @@ async def restore_released_assignments(
     for assignment in rows:
         if assignment.unassigned_at is None:
             continue  # already active — nothing to undo
-        conflict = await db.scalar(
-            select(IncidentAssignment.id).where(
-                IncidentAssignment.resource_type == assignment.resource_type,
-                IncidentAssignment.resource_id == assignment.resource_id,
-                IncidentAssignment.unassigned_at.is_(None),
-            )
+        if not await resource_exists(db, assignment.resource_type, assignment.resource_id):
+            continue  # deleted since: nobody to put back, nobody to name
+        holders = await holders_elsewhere(
+            db, event_id, assignment.resource_type, assignment.resource_id, except_group_id=own_group_id
         )
-        if conflict is not None:
+        if holders or await held_elsewhere(
+            db,
+            event_id,
+            assignment.resource_type,
+            assignment.resource_id,
+            except_incident_id=assignment.incident_id,
+            except_group_id=own_group_id,
+            reko_holds=True,
+        ):
+            if kept is not None:
+                kept.append(
+                    LeftElsewhere(assignment.resource_type, assignment.resource_id, holders[0] if holders else None)
+                )
             continue
         assignment.unassigned_at = None
         assignment.is_leader = False  # claimed below, once the incident is known to be free
@@ -926,6 +1004,108 @@ async def restore_released_assignments(
     return restored
 
 
+_RESOURCE_MODELS: dict[str, type[Personnel] | type[Vehicle] | type[Material]] = {
+    "personnel": Personnel,
+    "vehicle": Vehicle,
+    "material": Material,
+}
+
+
+async def resource_exists(db: AsyncSession, resource_type: str, resource_id: uuid.UUID) -> bool:
+    """Whether the person, vehicle or material still exists (deletion is permanent)."""
+    model = _RESOURCE_MODELS.get(resource_type)
+    return model is not None and await db.scalar(select(model.id).where(model.id == resource_id)) is not None
+
+
+async def held_elsewhere(
+    db: AsyncSession,
+    event_id: uuid.UUID,
+    resource_type: str,
+    resource_id: uuid.UUID,
+    *,
+    except_incident_id: uuid.UUID | None,
+    except_group_id: uuid.UUID | None,
+    reko_holds: bool,
+) -> bool:
+    """Whether a reopen must leave this resource off: active on any Einsatz or Auftrag, in any
+    Ereignis, other than the reopened card and its Auftrag. `holders_elsewhere` names the holder in
+    this Ereignis; this also sees the others – an archived one included, since unarchiving it would
+    put the resource on two cards. A deleted card or Auftrag holds nothing. ``reko_holds``: whether
+    a Reko row counts (#491's rules: it does for the card's own crew, not for the Auftrag's squad,
+    which serves alongside a Reko)."""
+    on_incident = (
+        select(IncidentAssignment.id)
+        .join(Incident, Incident.id == IncidentAssignment.incident_id)
+        .where(
+            IncidentAssignment.resource_type == resource_type,
+            IncidentAssignment.resource_id == resource_id,
+            IncidentAssignment.unassigned_at.is_(None),
+            Incident.deleted_at.is_(None),
+        )
+    )
+    if not reko_holds:
+        on_incident = on_incident.where(IncidentAssignment.purpose != "reko")
+    if except_incident_id is not None:
+        on_incident = on_incident.where(IncidentAssignment.incident_id != except_incident_id)
+    on_group = (
+        select(IncidentGroupAssignment.id)
+        .join(IncidentGroup, IncidentGroup.id == IncidentGroupAssignment.incident_group_id)
+        .where(
+            IncidentGroupAssignment.resource_type == resource_type,
+            IncidentGroupAssignment.resource_id == resource_id,
+            IncidentGroupAssignment.unassigned_at.is_(None),
+            IncidentGroup.deleted_at.is_(None),
+        )
+    )
+    if except_group_id is not None:
+        on_group = on_group.where(IncidentGroupAssignment.incident_group_id != except_group_id)
+    return (await db.scalar(on_incident.limit(1))) is not None or (await db.scalar(on_group.limit(1))) is not None
+
+
+async def holders_elsewhere(
+    db: AsyncSession,
+    event_id: uuid.UUID,
+    resource_type: str,
+    resource_id: uuid.UUID,
+    except_incident_id: uuid.UUID | None = None,
+    except_group_id: uuid.UUID | None = None,
+) -> list[JetztHolder]:
+    """Where a reopen must leave this resource: every Einsatz or Auftrag of the Ereignis it is
+    Jetzt on (`jetzt_holders`, Reko rows excluded as everywhere) other than
+    ``except_incident_id`` – the reopened card, whose own rows were just put back – and
+    ``except_group_id`` – the reopened card's own Auftrag. Empty: it may come back."""
+    holders = (await jetzt_holders(db, event_id, resource_type, [resource_id]))[resource_id]
+    return [
+        h
+        for h in holders
+        if not (h.kind == "incident" and h.holder_id == except_incident_id)
+        and not (h.kind == "group" and h.holder_id == except_group_id)
+    ]
+
+
+async def _ensure_held_only_by(
+    db: AsyncSession,
+    resources: dict[tuple[str, uuid.UUID], AssignableResource],
+    event_id: uuid.UUID,
+    holder_ids: set[uuid.UUID],
+) -> None:
+    """A single-row move («Jetzt verschieben») leaves nothing behind on a third holder: a
+    resource Jetzt on another Einsatz or an Auftrag as well (a `/feld` takeover mirrored it while
+    the prompt was open) is refused like an assign (``resource_busy``), not moved onto two.
+    The caller holds the resource locks."""
+    for (resource_type, resource_id), resource in resources.items():
+        if never_binds(resource):
+            continue
+        holders = (await jetzt_holders(db, event_id, resource_type, [resource_id]))[resource_id]
+        others = [h.label for h in holders if not (h.kind == "incident" and h.holder_id in holder_ids)]
+        if others:
+            raise DomainError(
+                ErrorCode.RESOURCE_BUSY,
+                f"Ressource ist schon im Einsatz: {', '.join(others)}",
+                params={"holders": ", ".join(others)},
+            )
+
+
 def parse_released_entries(entries: list[Any] | None, kind: str) -> dict[uuid.UUID, bool]:
     """``released_assignments_json`` → ``{assignment_id: was_leader}`` for one kind.
 
@@ -974,6 +1154,36 @@ def closed_source_error() -> DomainError:
     )
 
 
+async def _fahrer_rows(
+    db: AsyncSession,
+    event_id: uuid.UUID,
+    moving: list[IncidentAssignment],
+    held: list[IncidentAssignment],
+    target: list[IncidentAssignment],
+) -> list[IncidentAssignment]:
+    """«Jetzt verschieben» of a vehicle: the crew row of its Fahrer moves along (sign-off q33,
+    13.12.2026) – driving it on the target while still on the old crew was two places at once.
+    The rest of the crew stays. A Fahrer who is not on the source crew, or is on the target crew
+    already, is left as is. The caller holds the locks of every resource on the source, the
+    Fahrer's among them."""
+    vehicle_ids = [a.resource_id for a in moving if a.resource_type == "vehicle"]
+    if not vehicle_ids:
+        return []
+    drivers = set(
+        (
+            await db.scalars(
+                select(EventSpecialFunction.personnel_id).where(
+                    EventSpecialFunction.event_id == event_id,
+                    EventSpecialFunction.function_type == "driver",
+                    EventSpecialFunction.vehicle_id.in_(vehicle_ids),
+                )
+            )
+        ).all()
+    )
+    drivers -= {a.resource_id for a in target if a.resource_type == "personnel"}
+    return [a for a in held if a.resource_type == "personnel" and a.resource_id in drivers and a not in moving]
+
+
 def _incident_not_found() -> DomainError:
     return DomainError(ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND, status_code=404)
 
@@ -985,6 +1195,7 @@ async def transfer_assignments(
     current_user: User,
     request: Request,
     only_assignment_ids: list[uuid.UUID] | None = None,
+    exclusive: bool = False,
 ) -> dict[str, Any]:
     """
     Transfer all active assignments from source incident to target incident.
@@ -1012,11 +1223,21 @@ async def transfer_assignments(
     each resource (a closed or archived target, a vehicle now «nicht einsatzbereit»)
     and refuses the whole transfer. A closed source is refused too (``closed_source_error``).
     Lock order (``crud/locking.py``): both Einsätze
-    with their Aufträge, then all resource rows (``lock_resources``).
+    with their Aufträge, then all resource rows (``lock_resources``) – every resource on the
+    source and every person on the target's crew, whom the leader re-derivation may stamp – and
+    only then the rows and the Reko roster are read. A moved resource's Danach on the target is
+    fulfilled (``fulfil``).
 
-    ``only_assignment_ids`` is the undo of a transfer: exactly those rows move, and only
-    if every one of them is still active on the source – an undo is a new write that must
-    still be valid now, so a crew somebody has since released or re-sorted stays put.
+    ``only_assignment_ids`` is the undo of a transfer, or the board's «Jetzt verschieben» of
+    one row: exactly those rows move, and only if every one of them is still active on the
+    source – an undo is a new write that must still be valid now, so a crew somebody has since
+    released or re-sorted stays put.
+
+    ``exclusive`` (the board's «Jetzt verschieben»): also refused when a third Einsatz or
+    Auftrag holds a moved resource Jetzt (``resource_busy``) – the move must not leave it on
+    two. A transfer and its undo leave such a holder as they found it. A moved vehicle takes
+    its Fahrer's crew row along (``_fahrer_rows``); a Fahrer who leads the source drops the role
+    there as any moved person does (``sync_auto_leader`` below).
 
     Raises ``DomainError``: an Einsatz is gone (404), the source is closed or has nothing to
     move, a resource is on the target already, the undo's rows are no longer all there, or
@@ -1033,8 +1254,23 @@ async def transfer_assignments(
     if target_incident is None or target_incident.deleted_at is not None or target_incident.merged_into_id is not None:
         raise _incident_not_found()
 
-    # Get all active assignments from source
-    source_assignments = await get_incident_assignments(db, source_incident_id)
+    source_rows = await get_incident_assignments(db, source_incident_id)
+    target_assignments = await get_incident_assignments(db, target_incident_id)
+    target_event = await db.get(Event, target_incident.event_id)
+    if target_event is None:
+        raise _incident_not_found()
+
+    # Every resource on the source and the target's crew, locked in the global order before any
+    # of them is checked: `sync_auto_leader` below stamps a staying person as leader (a foreign
+    # key on their row), and a role granted meanwhile (Reko) is written under the person lock –
+    # so the roster below is read after it (Sol review).
+    resources = await lock_resources(
+        db,
+        [
+            *((a.resource_type, a.resource_id) for a in source_rows),
+            *(("personnel", a.resource_id) for a in target_assignments if a.resource_type == "personnel"),
+        ],
+    )
 
     # Exclude reko personnel: a reko person is stored as a normal personnel
     # IncidentAssignment, but their reko role belongs to the event (not the incident).
@@ -1048,24 +1284,28 @@ async def transfer_assignments(
         )
     )
     reko_personnel_ids = set(reko_result.scalars().all())
-    if reko_personnel_ids:
-        source_assignments = [
-            a
-            for a in source_assignments
-            if not (a.resource_type == "personnel" and a.resource_id in reko_personnel_ids)
-        ]
+    source_assignments = [
+        a for a in source_rows if not (a.resource_type == "personnel" and a.resource_id in reko_personnel_ids)
+    ]
 
     if only_assignment_ids is not None:
+        # Named rows (the board's «Jetzt verschieben», an undo) move only if every one is still
+        # there; `exclusive` (the board) also refuses a resource a third holder has Jetzt.
         wanted = set(only_assignment_ids)
-        source_assignments = [a for a in source_assignments if a.id in wanted]
+        held = source_assignments
+        source_assignments = [a for a in held if a.id in wanted]
         if len(source_assignments) != len(wanted):
             raise transfer_changed_error()
+        if exclusive:
+            # After the named rows: the board reads the vehicle's new row as the first id.
+            source_assignments += await _fahrer_rows(
+                db, source_incident.event_id, source_assignments, held, target_assignments
+            )
 
     if not source_assignments:
         raise DomainError(ErrorCode.TRANSFER_NOTHING, "Der Einsatz hat keine aktiven Ressourcen zum Übertragen.")
 
     # Check for conflicts - resources already assigned to target
-    target_assignments = await get_incident_assignments(db, target_incident_id)
     target_resources = {(a.resource_type, a.resource_id) for a in target_assignments}
 
     conflicts = []
@@ -1082,13 +1322,14 @@ async def transfer_assignments(
             params={"names": names},
         )
 
-    target_event = await db.get(Event, target_incident.event_id)
-    if target_event is None:
-        raise _incident_not_found()
-    resources = await lock_resources(db, [(a.resource_type, a.resource_id) for a in source_assignments])
+    moved_keys = [(a.resource_type, a.resource_id) for a in source_assignments]
     # A row pointing at a deleted resource is absent here and moves as it is.
-    for resource in resources.values():
+    moved = {key: resources[key] for key in moved_keys if key in resources}
+    for resource in moved.values():
         ensure_assignable(resource, event=target_event, incident=target_incident)
+        await ensure_not_down_in_exercise(db, resource, target_event)
+    if exclusive:
+        await _ensure_held_only_by(db, moved, target_event.id, {source_incident_id, target_incident_id})
 
     # Transfer assignments
     new_assignment_ids = []
@@ -1104,6 +1345,8 @@ async def transfer_assignments(
         db.add(new_assignment)
         await db.flush()
         new_assignment_ids.append(new_assignment.id)
+        # Jetzt on the target now: its Danach there is done, as after an assign (Sol review).
+        await fulfil(db, assignment.resource_type, assignment.resource_id, incident_id=target_incident_id)
 
         # Mark old assignment as unassigned (same reasoning as unassign_resource:
         # the role does not travel on a released row).

@@ -24,8 +24,9 @@ from sqlalchemy import delete, select, update
 from sqlalchemy import func as sa_func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...config import settings
 from ...database import execute_dml
-from ...models import Event, EventAttendance, FeldCodeAttempt, FeldDeviceClaim, FeldUnlockClaim
+from ...models import Event, EventAttendance, FeldCodeAttempt, FeldDeviceClaim, FeldUnlockClaim, new_feld_code
 
 FELD_UNLOCK_MINUTES = 5
 
@@ -87,34 +88,34 @@ async def _revoke_unlocks(db: AsyncSession, event_id: uuid.UUID) -> None:
     )
 
 
-def generate_code() -> str:
-    """Four digits, uniformly random, leading zeros kept.
-
-    ``secrets`` rather than ``random`` — this is a credential, however short.
-    Four is enough because the code never stands alone: it gates a link the
-    holder had to obtain in the first place, and wrong tries are throttled per
-    phone and per address (``record_code_failure``).
-    """
-    return f"{secrets.randbelow(10000):04d}"
-
-
 def code_matches(event: Event, code: str) -> bool:
     """Constant-time comparison of a submitted code against the event's.
 
-    Constant time is close to theatre at four digits over a network, but it
+    Constant time is close to theatre at six digits over a network, but it
     costs one function call and removes the need for the next reader to work
-    out whether it matters here.
+    out whether it matters here. Six digits are enough because the code never
+    stands alone: it gates a link the holder had to obtain in the first place,
+    and wrong tries are throttled per phone and per address
+    (``record_code_failure``) and capped per Ereignis (``record_event_failure``).
     """
     # As bytes: compare_digest raises on a str with non-ASCII characters, and this one is typed.
     return secrets.compare_digest((event.feld_code or "").strip().encode(), (code or "").strip().encode())
 
 
 async def _rotate_code(db: AsyncSession, event: Event) -> None:
-    """New digits and outstanding picker grants revoked. No commit."""
+    """New digits (six – also where the old code had four), outstanding picker grants revoked,
+    the Ereignis-wide budget full again (the wrong guesses were against the old digits).
+    No commit."""
     old_code = event.feld_code
     while event.feld_code == old_code:
-        event.feld_code = generate_code()
+        event.feld_code = new_feld_code()
     await _revoke_unlocks(db, event.id)
+    # The new digits start a budget of their own anyway (``_event_subject``); this only tidies up.
+    await db.execute(
+        delete(FeldCodeAttempt).where(
+            FeldCodeAttempt.event_id == event.id, FeldCodeAttempt.subject.startswith(EVENT_SUBJECT_PREFIX)
+        )
+    )
 
 
 async def regenerate_code(db: AsyncSession, event: Event) -> str:
@@ -180,6 +181,61 @@ async def record_code_failure(db: AsyncSession, event_id: uuid.UUID, subjects: l
         left = min(left, max(0, FREE_CODE_TRIES - attempt.failures))
     await db.flush()
     return wait, left
+
+
+# Every wrong code against one Ereignis also counts here, from every phone and address
+# together – so a guesser cannot buy fresh tries with fresh addresses. One `feld_code_attempts`
+# row per Ereignis AND code; its `locked_until` is the END OF ITS HOUR, a fixed window that
+# starts at the first wrong code after the last one ran out. A correct code does not refill it
+# (every honest unlock would hand the guesser a fresh budget); a new code does.
+EVENT_SUBJECT_PREFIX = "event:"
+EVENT_BUDGET_WINDOW = timedelta(hours=1)
+
+
+def _event_subject(event: Event) -> str:
+    """Keyed by the current digits, so a new code always starts a fresh budget – also on a
+    standby box, which gets the code by sync but keeps its own ``feld_code_attempts``."""
+    return f"{EVENT_SUBJECT_PREFIX}{event.feld_code}"
+
+
+async def _event_budget(db: AsyncSession, event: Event) -> FeldCodeAttempt | None:
+    return next(iter(await _attempts(db, event.id, [_event_subject(event)])), None)
+
+
+async def event_budget_wait_seconds(db: AsyncSession, event: Event) -> int:
+    """How long this Ereignis still refuses new code unlocks (0 = the door takes codes).
+
+    Spent when ``settings.feld_code_event_failures_per_hour`` wrong codes fell into one hour.
+    Read before the code is compared, so a guesser learns nothing from the answer.
+    """
+    limit = settings.feld_code_event_failures_per_hour
+    budget = await _event_budget(db, event)
+    if limit <= 0 or budget is None or budget.failures < limit:
+        return 0
+    return _seconds_until(budget.locked_until, datetime.now(UTC))
+
+
+async def record_event_failure(db: AsyncSession, event: Event) -> int:
+    """Count one wrong code against the whole Ereignis. Returns how long the door is now shut,
+    and that only from the failure that spends the budget (0 otherwise) – so the caller tells
+    the KP once per hour, not on every refused try after it.
+
+    Same contract as ``record_code_failure``: the caller holds the event row lock, the caller
+    commits. Flushes.
+    """
+    limit = settings.feld_code_event_failures_per_hour
+    if limit <= 0:
+        return 0
+    now = datetime.now(UTC)
+    budget = await _event_budget(db, event)
+    if budget is None:
+        budget = FeldCodeAttempt(event_id=event.id, subject=_event_subject(event), failures=0)
+        db.add(budget)
+    if budget.locked_until is None or budget.locked_until <= now:
+        budget.failures, budget.locked_until = 0, now + EVENT_BUDGET_WINDOW
+    budget.failures += 1
+    await db.flush()
+    return _seconds_until(budget.locked_until, now) if budget.failures == limit else 0
 
 
 async def clear_code_failures(db: AsyncSession, event_id: uuid.UUID, subjects: list[str]) -> None:

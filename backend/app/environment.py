@@ -86,8 +86,10 @@ KNOWN_DEPLOYMENT_ROLES = (ROLE_PRODUCTION, ROLE_STAGING, ROLE_STANDBY)
 #: Effect domains a role refuses. Only domains whose effect LEAVES this system belong here —
 #: printing, Traccar reads and inbound alarms are wanted on staging and are deliberately absent.
 _ROLE_BLOCKED_DOMAINS: dict[str, tuple[str, ...]] = {
-    ROLE_STAGING: ("alerting",),
+    # `handoff` = «An KP Front übergeben»: a copy must not open Einsätze at the real KP Front.
+    ROLE_STAGING: ("alerting", "handoff"),
     # The hosted board alarms; a mirror of it must never alarm the same people a second time.
+    # It may hand over: only where it leads the Ereignis (services/kp_front_handoff.py).
     ROLE_STANDBY: ("alerting",),
 }
 
@@ -96,6 +98,7 @@ _ROLE_LABELS = {ROLE_STAGING: "Staging – Übungssystem", ROLE_STANDBY: "Standb
 
 _DOMAIN_REASONS = {
     "alerting": "Ausalarmierung ist auf diesem System gesperrt",
+    "handoff": "Übergabe an KP Front ist auf diesem System gesperrt",
 }
 
 

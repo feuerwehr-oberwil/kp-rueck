@@ -179,6 +179,12 @@ export function RekoTab({
                   {t('common.dashboard')}
                 </button>
               </div>
+              {/* What the Direkt-Link is, so nobody has to guess what they just sent: the
+                  person's own login for 72 h (backend `REKO_DIRECT_LINK_HOURS`), and the one
+                  brake there is. */}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t('detail.rekoDirectLinkValidity', { name: assignedRekoPersonnel.name })}
+              </p>
             </DetailField>
           )}
 

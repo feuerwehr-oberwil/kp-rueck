@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 const mockUseAuth = vi.fn();
 let pathname = "/";
@@ -18,23 +18,27 @@ vi.mock("@/lib/contexts/auth-context", () => ({
 // Everything the shell mounts besides the palette is irrelevant here and pulls in
 // half the app's contexts — stub it down to the one thing under test.
 vi.mock("@/components/ui/command-palette", () => ({
-  CommandPalette: () => <div data-testid="command-palette" />,
+  CommandPalette: ({ open }: { open: boolean }) => <div data-testid="command-palette">{open ? "open" : "closed"}</div>,
 }));
 vi.mock("@/lib/hooks/use-global-navigation", () => ({
   GlobalShortcuts: () => <div data-testid="global-shortcuts" />,
 }));
 vi.mock("@/components/demo-banner", () => ({ DemoBanner: () => null }));
-vi.mock("@/components/deployment-banner", () => ({ DeploymentBanner: () => null }));
+vi.mock("@/components/deployment-banner", () => ({ DeploymentBanner: () => <div data-testid="deployment-band" /> }));
 vi.mock("@/components/standby-band", () => ({ StandbyBand: () => null }));
 vi.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
-vi.mock("@/components/incident-truncation-banner", () => ({
-  IncidentTruncationBanner: () => null,
-}));
 vi.mock("@/components/notifications/persistent-notification-sidebar", () => ({
   PersistentNotificationSidebar: () => <div data-testid="notification-sidebar" />,
 }));
 
 import { AppShell } from "@/components/app-shell";
+import { CommandPalette } from "@/components/lazy-surfaces";
+
+// Its chunk is in, so «not in the document» below means «not mounted», never «not loaded yet».
+beforeAll(async () => {
+  CommandPalette.prefetch();
+  await vi.dynamicImportSettled();
+});
 
 beforeEach(() => {
   pathname = "/";
@@ -60,10 +64,12 @@ describe("AppShell – Kommandopalette", () => {
     expect(screen.queryByTestId("command-palette")).not.toBeInTheDocument();
   });
 
-  it("mounts it once an editor is signed in", () => {
+  // The palette is a lazy chunk; its keys are the shell's, so an early ⌘K opens it when it lands.
+  it("opens it on ⌘K once an editor is signed in", async () => {
     mockUseAuth.mockReturnValue({ isAuthenticated: true, isViewer: false });
     render(<AppShell>content</AppShell>);
-    expect(screen.getByTestId("command-palette")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    expect(await screen.findByTestId("command-palette")).toHaveTextContent("open");
   });
 
   // A viewer (on a phone only) has no command to give: they write or open writing sheets.
@@ -89,6 +95,15 @@ describe("AppShell – Kommandopalette", () => {
     mockUseAuth.mockReturnValue({ isAuthenticated: false });
     render(<AppShell>content</AppShell>);
     expect(screen.queryByTestId("global-shortcuts")).not.toBeInTheDocument();
+  });
+});
+
+// The wrong tab at 02:00: staging must say so where the work is done, not only on the link pages.
+describe("AppShell – staging band", () => {
+  it.each(["/", "/settings", "/login", "/display/board", "/feld"])("stands on %s", (route) => {
+    pathname = route;
+    render(<AppShell>content</AppShell>);
+    expect(screen.getByTestId("deployment-band")).toBeInTheDocument();
   });
 });
 

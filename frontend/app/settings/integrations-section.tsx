@@ -126,11 +126,11 @@ export function IntegrationsSection() {
                         <TableCell className="text-xs text-muted-foreground">
                           {t('serverConfig')}
                           <br />
-                          <span className="font-mono">
+                          <code className="font-mono">
                             {domain === 'personnel' && capability.provider === 'roster-snapshot'
                               ? 'STATION_INDEX_SOURCE'
                               : DOMAIN_ENV[domain]}
-                          </span>
+                          </code>
                         </TableCell>
                       </TableRow>
                     )

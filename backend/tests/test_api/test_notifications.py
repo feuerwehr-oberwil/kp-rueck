@@ -13,10 +13,15 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
+from app.main import app
 from app.models import Event, Incident, Notification, User
+from app.services import notification_service
+from tests.conftest import TEST_PASSWORD
 
 # ============================================
 # Fixtures
@@ -122,6 +127,45 @@ async def test_get_notifications_invalid_event_id(editor_client: AsyncClient):
     response = await editor_client.get(f"/api/notifications/?event_id={uuid4()}")
     assert response.status_code == 200
     assert response.json() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_reading_the_bell_evaluates_no_rule_and_writes_no_row(
+    viewer_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_incident: Incident
+):
+    """The watch loop evaluates (background/notification_watch.py). A wall display that asks
+    for the list gets the stored rows, and its GET leaves the table as it was."""
+    test_incident.created_at = datetime.now(UTC) - timedelta(hours=2)  # overdue, and no row says so yet
+    await db_session.commit()
+
+    response = await viewer_client.get(f"/api/notifications/?event_id={test_event.id}")
+
+    assert response.status_code == 200
+    assert response.json() == []
+    assert (await db_session.scalars(select(Notification.id))).all() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_on_the_demo_the_bell_reads_only_the_visitors_own_ereignis(
+    editor_client: AsyncClient, client: AsyncClient, db_session: AsyncSession, test_editor: User, monkeypatch
+):
+    """Two visitors share the demo account; the stored rows of one's Ereignis are not the other's to read."""
+    monkeypatch.setattr(settings, "demo_mode", True)
+    own = (await editor_client.post("/api/events/", json={"name": "Meine Lage"})).json()["id"]
+    db_session.add(Notification(type="no_personnel", severity="critical", message="Keine Mannschaft", event_id=own))
+    await db_session.commit()
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as other_visitor:
+        login = await other_visitor.post(
+            "/api/auth/login", data={"username": test_editor.username, "password": TEST_PASSWORD}
+        )
+        assert login.status_code == 200
+        foreign = await other_visitor.get(f"/api/notifications/?event_id={own}")
+
+    assert foreign.json() == []
+    assert len((await editor_client.get(f"/api/notifications/?event_id={own}")).json()) == 1
 
 
 # ============================================
@@ -624,6 +668,7 @@ async def test_new_row_serialises_type_params_and_the_german_fallback(
     """An evaluated rule (no geocoded position) comes back with both: params for the client, message for the rest."""
     test_incident.status = "enroute"
     test_incident.location_lat = None
+    await notification_service.evaluate_notifications(db_session, test_event.id)
     await db_session.commit()
 
     response = await editor_client.get(f"/api/notifications/?event_id={test_event.id}")

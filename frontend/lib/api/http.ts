@@ -120,7 +120,6 @@ export type RequestOptions = RequestInit & {
   auth?: 'session' | 'link'
   skipToast?: boolean
   maxRetries?: number
-  onHeaders?: (headers: Headers) => void
   /** `false`: a lost answer stays this caller's news and does not mark REST unreachable
    *  for the tab (the stale banner). For a side surface with its own «unavailable» state
    *  (the bell), whose one-shot miss must not raise the board-wide band. */
@@ -190,9 +189,6 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
         },
       })
       if (response.ok) {
-        // Response metadata the parsed body can't carry (e.g. X-Total-Count, which tells
-        // the board whether it is showing everything).
-        options?.onHeaders?.(response.headers)
         const result = await read(response)
         // A full answer: the connection works. Clears the outage toast/state the moment
         // the first request gets through again – not on headers whose body then breaks.

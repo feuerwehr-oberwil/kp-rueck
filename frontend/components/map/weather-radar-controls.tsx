@@ -3,7 +3,7 @@
 /**
  * The radar's own small panel, bottom-left on the map while the «Wetter» layer is on:
  * ▶/❚❚ over the last hour, a scrubber with the frame's time, opacity, the colour key and the
- * source. Bottom-left because every other corner is taken (zoom + fit-all top-left, the chip
+ * source – and under it the configured river gauge (`GaugeBlock`, block 35 B), if any. Bottom-left because every other corner is taken (zoom + fit-all top-left, the chip
  * row top-right, legend and ⓘ bottom-right).
  *
  * Calm by default: it opens PAUSED on the newest frame. The loop runs only when somebody asks
@@ -17,7 +17,8 @@ import { useTranslations } from "next-intl"
 import { formatAgo } from "@/lib/duration"
 import { Slider } from "@/components/ui/slider"
 import { useIntlLocale } from "@/lib/date-locale"
-import { formatWeatherTime, frameAgeMinutes, latestFrameIndex, type WeatherRadar } from "@/lib/weather"
+import { formatWeatherTime, frameAgeMinutes, latestFrameIndex, type WeatherGauge, type WeatherRadar } from "@/lib/weather"
+import { GaugeBlock } from "./weather-gauge"
 import { cn } from "@/lib/utils"
 
 const STEP_MS = 650
@@ -98,6 +99,7 @@ export function WeatherRadarControls({
   onOpacityChange,
   stale,
   now,
+  gauge,
 }: {
   radar: WeatherRadar | null
   frameIndex: number
@@ -108,6 +110,8 @@ export function WeatherRadarControls({
   onOpacityChange: (opacity: number) => void
   stale: boolean
   now: number
+  /** The configured river gauge; null = none configured, no block. */
+  gauge: WeatherGauge | null
 }) {
   const t = useTranslations("map.weather")
   const tDuration = useTranslations("common.duration")
@@ -205,6 +209,7 @@ export function WeatherRadarControls({
           {t("radarSource")}
         </a>
       </p>
+      {gauge && <GaugeBlock gauge={gauge} now={now} />}
     </div>
   )
 }

@@ -4,14 +4,15 @@
  * Moved verbatim out of `OperationsProvider` (see `BoardMutationContext`).
  */
 
-import { apiClient, ApiError, type ApiIncident, type ApiIncidentCreate, type ApiIncidentUpdate } from "@/lib/api-client"
-import { getIncidentRefLabel } from "@/lib/incident-types"
+import { apiClient, ApiError, type ApiIncident, type ApiIncidentCreate, type ApiIncidentUpdate, type ApiKeptElsewhere } from "@/lib/api-client"
+import { getIncidentRefLabel, getIncidentRefParts } from "@/lib/incident-types"
+import { reopenKeptToast } from "@/lib/reopen-kept-toast"
 import { isValidUUID } from "@/lib/utils/validation"
 import { toast } from "sonner"
 import { undoToast } from "@/lib/toast-undo"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { restoreDeletedIncident } from "@/lib/restore-incident"
-import { classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
+import { carriesNewestText, classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isFieldTicketOfThisSession, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
 import { coordinatesToApiFields } from "@/lib/coordinate-parser"
 import { reportStatusConflict } from "@/lib/status-conflict"
 import type { NewOperation, Operation, OperationStatus, StatusWriteGuard } from "./types"
@@ -95,7 +96,7 @@ export function createIncidentActions(board: BoardMutationContext) {
     refreshOperations,
   } = board
 
-  const updateOperation = (operationId: string, updates: Partial<Operation>, confirm?: Required<StatusWriteGuard>) => {
+  const updateOperation = (operationId: string, updates: Partial<Operation>, confirm?: Required<StatusWriteGuard>): Promise<boolean> => {
     // LocationInput clears the address and coordinates together. Normalize both
     // legacy `coordinates: undefined` and address-only clear callbacks without
     // changing updates that simply omit coordinates.
@@ -134,6 +135,7 @@ export function createIncidentActions(board: BoardMutationContext) {
     // Whose edit this is. A write still queued when the session changes hands
     // is dropped, never sent under the next operator's login.
     const scopeAtEdit = getFieldSaveScope()
+    const eventAtEdit = selectedEventIdRef.current
     const userAtEdit = fieldSaveUser(scopeAtEdit)
 
     // A status move says which status this board showed, so the server can refuse
@@ -219,7 +221,9 @@ export function createIncidentActions(board: BoardMutationContext) {
     }
 
     if (isLoaded) {
-      const performUpdate = async (batchedUpdates: Partial<Operation>) => {
+      // Resolves with the batch the server took, null when it did not (refused, failed,
+      // or dropped because the session changed hands) – after the toasts.
+      const performUpdate = async (batchedUpdates: Partial<Operation>): Promise<Partial<Operation> | null> => {
         const statusGuard = batchedUpdates.status !== undefined ? statusGuardRef.current.get(operationId) : undefined
         statusGuardRef.current.delete(operationId)
         const apiUpdates: Partial<ApiIncidentUpdate> = {}
@@ -243,6 +247,7 @@ export function createIncidentActions(board: BoardMutationContext) {
         if (batchedUpdates.amWarten !== undefined) apiUpdates.am_warten = batchedUpdates.amWarten
         if (batchedUpdates.amWartenNote !== undefined) apiUpdates.am_warten_note = batchedUpdates.amWartenNote
         if (batchedUpdates.zuFuss !== undefined) apiUpdates.zu_fuss = batchedUpdates.zuFuss
+        if (batchedUpdates.abschnitt !== undefined) apiUpdates.abschnitt = batchedUpdates.abschnitt
         // Provenance correction (plan 26 decision 8). Only the values an editor
         // may claim travel — operator, intake ("Telefonisch gemeldet") and feld
         // ("Vom Feld gemeldet"): a card that arrived from Divera keeps its own
@@ -269,31 +274,63 @@ export function createIncidentActions(board: BoardMutationContext) {
         const queued = noteFieldQueued(operationId, sentTexts, scopeAtEdit)
         // Filled by the queued task — a holder, because TypeScript does not
         // follow an assignment made inside the callback.
-        const sent: { ticket?: FieldSaveTicket } = {}
+        const sent: { ticket?: FieldSaveTicket; keptElsewhere?: ApiKeptElsewhere[] } = {}
 
         try {
-          await patchQueueRef.current.run(
+          const wrote = await patchQueueRef.current.run(
             operationId,
             async () => {
               // Signed out (or somebody else signed in) while this sat in the
               // debounce or behind an earlier PATCH: not this session's write.
               // The scope change has already dropped the drafts it carried.
-              if (fieldSaveUser(getFieldSaveScope()) !== userAtEdit) return
+              if (fieldSaveUser(getFieldSaveScope()) !== userAtEdit) return false
+              // Signed out and back in meanwhile: the text would go without its base.
+              if (textFields.length > 0 && !isFieldTicketOfThisSession(queued)) return false
               sent.ticket = noteFieldSend(queued)
               const { textBase } = sent.ticket
-              await apiClient.updateIncident(
+              const answer = await apiClient.updateIncident(
                 operationId,
                 Object.keys(textBase).length > 0 ? { ...apiUpdates, text_base: textBase } : apiUpdates,
               )
+              sent.keptElsewhere = answer.kept_elsewhere
+              return true
             },
           )
           if (sent.ticket) noteFieldSettled(sent.ticket, { ok: true })
-          if (isReopeningOperation) await refreshOperations()
+          // Decided on the batch that went out, not on this call: a later edit merged into the same
+          // PATCH (a contact typed right after the drag) brings its own `performUpdate`. With
+          // «Trotzdem» the server's status was the override, not what this board showed.
+          const kept = sent.keptElsewhere ?? []
+          const leftComplete =
+            batchedUpdates.status !== undefined &&
+            batchedUpdates.status !== "complete" &&
+            (statusGuard?.override ?? statusGuard?.seen) === "complete"
+          if (isReopeningOperation || leftComplete || kept.length > 0) {
+            await refreshOperations()
+            // What went to another Einsatz or Auftrag meanwhile stayed there: say so (block 17) –
+            // on this Ereignis's board only: after a switch its «Zum Auftrag» would find nothing.
+            const onSameEreignis = () => selectedEventIdRef.current === eventAtEdit
+            if (currentOp && onSameEreignis()) reopenKeptToast(getIncidentRefParts(currentOp).place, kept, onSameEreignis)
+          }
+          return wrote ? batchedUpdates : null
         } catch (err) {
           // A 409 is somebody else's newer write – an answer the UI states, not a fault to log.
           if (!ApiError.isConflictError(err)) console.error("Failed to update operation:", err)
+          const textConflict = textConflictOf(err)
+          // Read before the settle below: an older request's 409 must not overwrite a newer draft.
+          const conflictIsNewest = textConflict !== null && sent.ticket !== undefined && carriesNewestText(sent.ticket, textConflict.field)
           if (sent.ticket) {
-            noteFieldSettled(sent.ticket, { ok: false, reason: classifySaveFailure(err), conflict: textConflictOf(err) })
+            noteFieldSettled(sent.ticket, { ok: false, reason: classifySaveFailure(err), conflict: textConflict })
+          }
+          if (textConflict && conflictIsNewest && sent.ticket?.scope === getFieldSaveScope()) {
+            // The 409 names the server's text: the board holds it now, not the refused optimistic
+            // one – «Diese Fassung übernehmen» shows it even when the reload below fails
+            // (Astra hunt 2026-12-12, kp-rueck-10). The draft stays in the field until answered.
+            // A reload already in flight read the board before the 409: it is discarded. A 409
+            // for a card of another Ereignis leaves this board and its loads alone.
+            const { field, conflict } = textConflict
+            mutationEpochRef.current++
+            setOperations((ops) => ops.map((op) => (op.id === operationId ? { ...op, [field]: conflict.text } : op)))
           }
           if (
             statusGuard &&
@@ -303,13 +340,23 @@ export function createIncidentActions(board: BoardMutationContext) {
             // Somebody else moved the card first; nothing changed on the server.
             // «Gerade geändert» asks – the card goes back to where the server has it.
             await refreshOperations()
+          } else if (ApiError.archivedReason(err)) {
+            // A reopen on an Ereignis archived meanwhile: not «somebody changed it» – say why.
+            toast.error(translateOutsideReact('notifications.operations.statusNotChangedTitle'), {
+              description: ApiError.archivedReason(err),
+            })
+            await refreshOperations()
           } else if (ApiError.isConflictError(err)) {
             if (!failureShownAtField()) {
               toast.info(translateOutsideReact('notifications.operations.conflictTitle'), {
                 description: translateOutsideReact('notifications.operations.conflictDescription')
               })
             }
-            await refreshOperations()
+            // Behind the writes still queued for this card: a reload now would read the board
+            // before another field's PATCH commits and paint that field's old text back. Not
+            // held by the board's cooldowns (a drag flag left on would hold it for good). A card
+            // of the Ereignis left meanwhile: the board on screen loads on its own.
+            if (scopeAtEdit === getFieldSaveScope()) void patchQueueRef.current.run(operationId, refreshOperations)
           } else if (batchedUpdates.status !== undefined) {
             // Status changes are usually drag-drops between columns. If the
             // backend rejects the change, the card visually sits in the wrong
@@ -330,6 +377,7 @@ export function createIncidentActions(board: BoardMutationContext) {
           } else if (!failureShownAtField()) {
             toast.error(translateOutsideReact('notifications.operations.updateFailedTitle'), { description: translateOutsideReact('notifications.operations.updateFailedDescription') })
           }
+          return null
         } finally {
           if (criticalUpdateInProgress.current) criticalUpdateInProgress.current = false
           releaseAssignmentCooldown()
@@ -346,10 +394,16 @@ export function createIncidentActions(board: BoardMutationContext) {
       const isCriticalUpdate =
         merged.location !== undefined || merged.coordinates !== undefined || merged.status !== undefined
       if (isCriticalUpdate) criticalUpdateInProgress.current = true
-      updateBatcherRef.current.schedule(operationId, normalizedUpdates, isCriticalUpdate ? EDIT_DEBOUNCE_MS.critical : EDIT_DEBOUNCE_MS.text, (batch) => void performUpdate(batch))
-    } else {
-      releaseAssignmentCooldown(3000)
+      // True only when the batch that carried this edit landed AND still says what this
+      // edit said about the status: a later move merged into the same batch replaced it.
+      return updateBatcherRef.current
+        .schedule(operationId, normalizedUpdates, isCriticalUpdate ? EDIT_DEBOUNCE_MS.critical : EDIT_DEBOUNCE_MS.text, performUpdate)
+        .then((sent) => sent !== null && (normalizedUpdates.status === undefined || sent.status === normalizedUpdates.status))
     }
+    // Before the first load the edit is local only: the server took nothing, so a caller
+    // waiting for the write (a completion gate, a field report) books nothing on it.
+    releaseAssignmentCooldown(3000)
+    return Promise.resolve(false)
   }
 
   // Persist the manual order of a status column. The optimistic reorder already
@@ -411,7 +465,7 @@ export function createIncidentActions(board: BoardMutationContext) {
     extraUpdates?: Partial<Operation>,
   ) => {
     // Persist the status (debounced backend update + completion side effects).
-    updateOperation(operationId, { status: newStatus, ...extraUpdates })
+    const written = updateOperation(operationId, { status: newStatus, ...extraUpdates })
     // To the front of the list at once: several moves before the next render (a whole
     // Auftrag disponiert) each land on top of the one before.
     setOperations((ops) => {
@@ -426,6 +480,7 @@ export function createIncidentActions(board: BoardMutationContext) {
         .map((o) => o.id),
     ]
     reorderColumn(ids)
+    return written
   }
 
   const getNextOperationId = () => {
@@ -463,7 +518,8 @@ export function createIncidentActions(board: BoardMutationContext) {
     } catch (error) {
       console.error("Failed to create operation:", error)
       toast.error(translateOutsideReact('notifications.operations.createFailedTitle'), {
-        description: translateOutsideReact('notifications.operations.createFailedDescription'),
+        description:
+          ApiError.archivedReason(error) ?? translateOutsideReact('notifications.operations.createFailedDescription'),
       })
       return false
     }

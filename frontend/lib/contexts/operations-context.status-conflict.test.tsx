@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { useState, type ReactNode } from "react"
 
-import type { ApiIncident } from "@/lib/api-client"
+import type { ApiIncident, ApiKeptElsewhere } from "@/lib/api-client"
 
 // Two operators, seconds apart: a status move says which status this board
 // showed, a refusal opens «Gerade geändert» and puts the card back, and
@@ -35,6 +35,7 @@ const authState = vi.hoisted((): { isAuthenticated: boolean; loading: boolean; u
 const eventState = vi.hoisted(() => ({
   selectedEvent: { id: "11111111-1111-1111-1111-111111111111" },
   isEventLoaded: true,
+  rereadSelectedEvent: vi.fn(async () => true),
 }))
 vi.mock("./auth-context", () => ({ useAuth: () => authState }))
 vi.mock("./event-context", () => ({ useEvent: () => eventState }))
@@ -45,6 +46,9 @@ const refreshMaterials = vi.hoisted(() => vi.fn())
 // refreshers (with skipStateUpdate) and writes the reconciled lists.
 const NO_GROUPS = vi.hoisted(() => [] as unknown[])
 const setMaterialOutOfService = vi.hoisted(() => vi.fn())
+// Stable, like the real useCallback: the board-sync effect lists it as a dependency.
+const loadMaterialGroups = vi.hoisted(() => async () => [])
+const setMaterialGroups = vi.hoisted(() => () => {})
 vi.mock("./operations/use-resource-lists", () => ({
   // One map for every render: a fresh one would change the board value on each.
   useRosterNames: ((names: ReadonlyMap<string, string>) => () => names)(new Map()),
@@ -54,7 +58,7 @@ vi.mock("./operations/use-resource-lists", () => ({
   },
   useMaterialList: () => {
     const [materials, setMaterials] = useState<unknown[]>([])
-    return { materials, setMaterials, materialGroups: NO_GROUPS, refreshMaterials, setMaterialOutOfService }
+    return { materials, setMaterials, materialGroups: NO_GROUPS, refreshMaterials, loadMaterialGroups, setMaterialGroups, setMaterialOutOfService }
   },
 }))
 
@@ -82,12 +86,15 @@ const ws = vi.hoisted(() => {
 vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
 vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {}, done: () => {} } }))
 
+const reopenKeptToast = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/reopen-kept-toast", () => ({ reopenKeptToast }))
+
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), success: vi.fn() }))
 vi.mock("sonner", () => ({ toast: toastMock }))
 
 const api = vi.hoisted(() => ({
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllSettings: vi.fn(),
   getVehicles: vi.fn(),
   getEventRestliste: vi.fn(),
@@ -96,6 +103,7 @@ const api = vi.hoisted(() => ({
   getEventRekoSummaries: vi.fn(),
   getIncidentGroups: vi.fn(),
   updateIncident: vi.fn(),
+  reorderIncidents: vi.fn(),
 }))
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
@@ -113,7 +121,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <OperationsProvider>{
 let serverIncidents: ApiIncident[]
 
 /** PATCHes that hang until the test settles them, oldest first. */
-let patches: Array<{ id: string; body: Record<string, unknown>; resolve: () => void; reject: (e: Error) => void }>
+let patches: Array<{ id: string; body: Record<string, unknown>; resolve: (kept?: ApiKeptElsewhere[]) => void; reject: (e: Error) => void }>
 
 beforeEach(() => {
   resetFieldSaveForTests()
@@ -123,9 +131,7 @@ beforeEach(() => {
   ws.reset()
   serverIncidents = [incident("1", { status: "reko_done" })]
   patches = []
-  api.getIncidentsWithTotal
-    .mockReset()
-    .mockImplementation(async () => ({ incidents: serverIncidents, total: serverIncidents.length }))
+  api.getBoardIncidents.mockReset().mockImplementation(async () => serverIncidents)
   api.getSyncVersion.mockReset().mockResolvedValue({ version: "v1" })
   api.getAllSettings.mockReset().mockResolvedValue({ home_city: "" })
   api.getVehicles.mockReset().mockResolvedValue([])
@@ -136,10 +142,12 @@ beforeEach(() => {
   api.getIncidentGroups.mockReset().mockResolvedValue([])
   api.updateIncident.mockReset().mockImplementation(
     (id: string, body: Record<string, unknown>) =>
-      new Promise<void>((resolve, reject) => {
-        patches.push({ id, body, resolve, reject })
+      // The edit's answer: the card, and nothing a reopen left elsewhere.
+      new Promise((resolve, reject) => {
+        patches.push({ id, body, resolve: (kept = []) => resolve({ ...incident(id), kept_elsewhere: kept }), reject })
       }),
   )
+  api.reorderIncidents.mockReset().mockResolvedValue(undefined)
   refreshPersonnel.mockReset().mockResolvedValue([])
   refreshMaterials.mockReset().mockResolvedValue([])
   toastMock.error.mockReset()
@@ -170,8 +178,8 @@ describe("status moves from a stale board", () => {
   it("a move says which status the board showed – the first one, when two quick moves merge", async () => {
     const { result } = await renderLoaded()
 
-    act(() => result.current.updateOperation("1", { status: "enroute" }))
-    act(() => result.current.updateOperation("1", { status: "active" }))
+    act(() => { void result.current.updateOperation("1", { status: "enroute" }) })
+    act(() => { void result.current.updateOperation("1", { status: "active" }) })
 
     await waitFor(() => expect(patches).toHaveLength(1))
     expect(patches[0].body).toMatchObject({ status: "active", from_status: "reko_done" })
@@ -181,7 +189,7 @@ describe("status moves from a stale board", () => {
   it("a refusal opens «Gerade geändert» and the card goes back to where the server has it", async () => {
     const { result } = await renderLoaded()
 
-    act(() => result.current.updateOperation("1", { status: "enroute" }))
+    act(() => { void result.current.updateOperation("1", { status: "enroute" }) })
     await waitFor(() => expect(patches).toHaveLength(1))
     expect(result.current.operations[0].status).toBe("enroute")
 
@@ -203,11 +211,53 @@ describe("status moves from a stale board", () => {
     expect(toastMock.info).not.toHaveBeenCalled()
   })
 
+  it("a move answers whether the server took it", async () => {
+    // The completion gate books material and starts the next stop only on `true`
+    // (incident-status-workflow `resolveMaterialDecision`).
+    const { result } = await renderLoaded()
+
+    let refused: Promise<boolean> = Promise.resolve(true)
+    act(() => { refused = result.current.changeStatusToTop("1", "complete") })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    await act(async () => patches[0].reject(refusal()))
+    await expect(refused).resolves.toBe(false)
+
+    let accepted: Promise<boolean> = Promise.resolve(false)
+    act(() => { accepted = result.current.changeStatusToTop("1", "active") })
+    await waitFor(() => expect(patches).toHaveLength(2))
+    await act(async () => patches[1].resolve())
+    await expect(accepted).resolves.toBe(true)
+  })
+
+  it("a move before the first load stays local and is not reported as made", async () => {
+    api.getBoardIncidents.mockImplementation(() => new Promise(() => {}))
+    const { result } = renderHook(() => useOperations(), { wrapper })
+    expect(result.current.isLoaded).toBe(false)
+
+    let local: Promise<boolean> = Promise.resolve(true)
+    act(() => { local = result.current.changeStatusToTop("1", "complete") })
+    await expect(local).resolves.toBe(false)
+    expect(api.updateIncident).not.toHaveBeenCalled()
+  })
+
+  it("a move replaced by a later one in the same PATCH is not reported as made", async () => {
+    const { result } = await renderLoaded()
+
+    let replaced: Promise<boolean> = Promise.resolve(true)
+    let latest: Promise<boolean> = Promise.resolve(false)
+    act(() => { replaced = result.current.updateOperation("1", { status: "complete" }) })
+    act(() => { latest = result.current.updateOperation("1", { status: "active" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    await act(async () => patches[0].resolve())
+    await expect(replaced).resolves.toBe(false)
+    await expect(latest).resolves.toBe(true)
+  })
+
   it("«Trotzdem» sends the stale view it was made from and the state it overrides", async () => {
     serverIncidents = [incident("1", { status: "complete" })]
     const { result } = await renderLoaded()
 
-    act(() => result.current.updateOperation("1", { status: "enroute" }, { seen: "reko_done", override: "complete" }))
+    act(() => { void result.current.updateOperation("1", { status: "enroute" }, { seen: "reko_done", override: "complete" }) })
 
     await waitFor(() => expect(patches).toHaveLength(1))
     expect(patches[0].body).toMatchObject({ status: "enroute", from_status: "reko_done", override_status: "complete" })
@@ -215,8 +265,78 @@ describe("status moves from a stale board", () => {
 
   it("an edit without a status says nothing about one", async () => {
     const { result } = await renderLoaded()
-    act(() => result.current.updateOperation("1", { contact: "Frau Meier" }))
+    act(() => { void result.current.updateOperation("1", { contact: "Frau Meier" }) })
     await waitFor(() => expect(patches).toHaveLength(1))
     expect(patches[0].body).toEqual({ contact: "Frau Meier", text_base: { contact: "" } })
+  })
+})
+
+// Block 17 (mock picks 13.12.): a reopen says what stayed on another Einsatz or Auftrag.
+describe("a reopen out of «Abgeschlossen»", () => {
+  const tlf: ApiKeptElsewhere = {
+    resource_type: "vehicle",
+    resource_id: "v-tlf",
+    name: "TLF",
+    holder_kind: "group",
+    holder_id: "g-keller",
+    holder_label: "Keller Süd",
+  }
+
+  it("names what the answer kept elsewhere, under the card's place", async () => {
+    serverIncidents = [incident("1", { status: "complete", location_address: "Konsumstrasse 22" })]
+    reopenKeptToast.mockReset()
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", { status: "active" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    serverIncidents = [incident("1", { status: "active", location_address: "Konsumstrasse 22" })]
+    await act(async () => patches[0].resolve([tlf]))
+
+    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf], expect.any(Function)))
+  })
+
+  // Sol review r1: a contact typed right after the drag merges into the same PATCH and brings its
+  // own callback – the reopen is decided on the batch, so the toast still comes.
+  it("still names it when a later edit merged into the reopen's PATCH", async () => {
+    serverIncidents = [incident("1", { status: "complete", location_address: "Konsumstrasse 22" })]
+    reopenKeptToast.mockReset()
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", { status: "active" }) })
+    act(() => { void result.current.updateOperation("1", { contact: "Frau Meier" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(patches[0].body).toMatchObject({ status: "active", contact: "Frau Meier" })
+    await act(async () => patches[0].resolve([tlf]))
+
+    await waitFor(() => expect(reopenKeptToast).toHaveBeenCalledExactlyOnceWith("Konsumstrasse 22", [tlf], expect.any(Function)))
+  })
+
+  // Sol review r2: the answer lands after a switch to another Ereignis – its board has neither the
+  // card nor the Auftrag the toast would open.
+  it("says nothing on the board of an Ereignis switched to meanwhile", async () => {
+    serverIncidents = [incident("1", { status: "complete", location_address: "Konsumstrasse 22" })]
+    reopenKeptToast.mockReset()
+    const rendered = await renderLoaded()
+
+    act(() => { void rendered.result.current.updateOperation("1", { status: "active" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    eventState.selectedEvent = { id: "22222222-2222-2222-2222-222222222222" }
+    rendered.rerender()
+    await act(async () => patches[0].resolve([tlf]))
+
+    await act(async () => {})
+    expect(reopenKeptToast).not.toHaveBeenCalled()
+  })
+
+  it("an ordinary move asks nothing of it", async () => {
+    reopenKeptToast.mockReset()
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", { status: "enroute" }) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    await act(async () => patches[0].resolve())
+
+    await waitFor(() => expect(result.current.operations[0].status).toBe("enroute"))
+    expect(reopenKeptToast).not.toHaveBeenCalled()
   })
 })

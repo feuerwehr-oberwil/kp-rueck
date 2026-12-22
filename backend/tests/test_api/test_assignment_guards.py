@@ -330,6 +330,38 @@ async def test_transfer_from_or_onto_a_closed_einsatz_is_409(
     assert response.status_code == 409
 
 
+@pytest.mark.parametrize("exclusive", [True, False])
+async def test_jetzt_verschieben_refuses_a_resource_a_third_einsatz_holds(
+    exclusive: bool,
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_event: Event,
+    test_editor: User,
+    test_vehicle: Vehicle,
+):
+    """The API passes `exclusive` on: «Jetzt verschieben» is refused while another Einsatz holds
+    the vehicle too; a plain transfer moves it."""
+    source, target, third = [await _incident(db_session, test_event, test_editor) for _ in range(3)]
+    rows = [
+        IncidentAssignment(
+            incident_id=incident.id, resource_type="vehicle", resource_id=test_vehicle.id, assigned_by=test_editor.id
+        )
+        for incident in (source, third)
+    ]
+    db_session.add_all(rows)
+    await db_session.commit()
+    source_id, target_id, row_id = source.id, target.id, rows[0].id
+
+    response = await editor_client.post(
+        f"/api/incidents/{source_id}/transfer",
+        json={"target_incident_id": str(target_id), "assignment_ids": [str(row_id)], "exclusive": exclusive},
+    )
+
+    assert response.status_code == (409 if exclusive else 200)
+    if exclusive:
+        assert response.json()["code"] == "resource_busy"
+
+
 class TestTransferUndo:
     """«Rückgängig» of a transfer moves back exactly what the transfer moved (sweep 11.2026, UX-10)."""
 

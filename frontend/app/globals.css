@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* While the public demo's corner ribbon shows (`<RootFlag>` in components/demo-banner.tsx). A head
+   in the top-left corner moves its start 40px right with `demo:pl-…`, so the ribbon covers no
+   Ereignis name. */
+@custom-variant demo (html[data-demo] &);
 
 /* Light mode - Professional emergency services theme */
 /* Refactoring UI: Use slightly warm grays, not pure gray. Desaturate primary slightly. */
@@ -926,6 +930,18 @@
     background-image: repeating-linear-gradient(-45deg, var(--training-edge) 0 4px, transparent 4px 8px);
   }
 
+  /* «Nicht erfasst» on the Verlauf's Zeitachse (components/journal/journal-timeline.tsx): a
+     stretch where the Verlauf holds no row for a change – hatched in muted ink, no hue, so it
+     never reads as a status. */
+  .timeline-gap {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklch, var(--muted-foreground) 60%, transparent) 0 1.5px,
+      transparent 1.5px 5px
+    );
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+  }
+
   /* Fade in with slight slide up for cards */
   @keyframes fade-in-up {
     from {
@@ -1440,10 +1456,10 @@ body:has([data-slot='sheet-content'][data-edge-clip][data-state='open'])
    swallowing every click on it — and it painted over the bottom edge of every
    88dvh (`modal-h-tall`) dialog on an 800px-high screen.
 
-   The overlay element is the signal, rather than the hand-maintained allowlist
-   of three modals this replaces in app/page.tsx (which is why the other ~20
-   dialogs kept the bright toolbar). It exists exactly while a modal is open,
-   and NOT for a non-modal footer sheet — that one renders a plain div backdrop
+   The overlay element is the signal (it holds a `<RootFlag>`), rather than the
+   hand-maintained allowlist of three modals this replaces in app/page.tsx (which is
+   why the other ~20 dialogs kept the bright toolbar). It exists exactly while a modal is
+   open, and NOT for a non-modal footer sheet — that one renders a plain div backdrop
    which already stops at the toolbar. `[data-scroll-locked]` on <body> would
    have looked like the simpler signal and is wrong: menus and selects lock the
    body too, so the toolbar would have dimmed on every right-click.
@@ -1451,7 +1467,7 @@ body:has([data-slot='sheet-content'][data-edge-clip][data-state='open'])
    Deliberately outside @layer, so it beats the `z-*` utility on the element.
    The rung it drops to is `page-chrome` — the same one every other piece of
    fixed page furniture sits on, i.e. «as if the toolbar were ordinary page». */
-body:has([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']) footer {
+html[data-modal] footer {
   z-index: var(--z-index-page-chrome);
 }
 

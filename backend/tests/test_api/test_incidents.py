@@ -17,7 +17,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AuditLog, Event, Incident, IncidentAssignment, StatusTransition, User
+from app.crud.external_identities import set_identity
+from app.models import AuditLog, Event, FieldRequest, Incident, IncidentAssignment, StatusTransition, User
 
 # ============================================
 # Fixtures
@@ -94,6 +95,37 @@ async def test_list_incidents_viewer_can_read(viewer_client: AsyncClient, test_e
     assert len(response.json()) == 1
 
 
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_board_read_has_every_incident_past_the_list_page(
+    viewer_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """504 Einsätze, the `large` storm preset (docs/FAT_EVENT_PERF.md): the board's read returns
+    each one once, the closed ones too. The list route beside it keeps its page of 500."""
+    db_session.add_all(
+        Incident(
+            event_id=test_event.id,
+            title=f"Einsatz {number}",
+            type="elementarereignis",
+            priority="medium",
+            status="complete" if number % 2 else "incoming",
+            position=number,
+        )
+        for number in range(504)
+    )
+    await db_session.commit()
+
+    board = await viewer_client.get(f"/api/incidents/board?event_id={test_event.id}")
+    assert board.status_code == 200
+    cards = board.json()
+    assert len(cards) == len({card["id"] for card in cards}) == 504
+    assert sum(card["status"] == "complete" for card in cards) == 252
+
+    page = await viewer_client.get(f"/api/incidents/?event_id={test_event.id}")
+    assert len(page.json()) == 500
+    assert page.headers["X-Total-Count"] == "504"
+
+
 # ============================================
 # Get Single Incident Tests
 # ============================================
@@ -147,12 +179,13 @@ async def test_sync_version_not_shadowed_by_incident_id_route(
 
 @pytest.mark.asyncio
 @pytest.mark.api
-@pytest.mark.parametrize("change", ["readiness", "checkout", "driver_stay"])
+@pytest.mark.parametrize("change", ["readiness", "checkout", "driver_stay", "module_rename"])
 async def test_sync_version_sees_readiness_and_attendance(
     editor_client: AsyncClient, test_event: Event, test_vehicle, test_personnel, test_incident: Incident, change: str
 ):
     """The REST fallback polls this version: a change it misses stays off the board – also a
-    flag-only edit of an assignment («bleibt vor Ort»), which moves no count or timestamp."""
+    flag-only edit of an assignment («bleibt vor Ort»), which moves no count or timestamp – and
+    a renamed material group (Modul), whose name the board shows on the depot list."""
 
     async def version() -> str:
         response = await editor_client.get("/api/incidents/sync-version", params={"event_id": str(test_event.id)})
@@ -167,12 +200,17 @@ async def test_sync_version_sees_readiness_and_attendance(
         vehicle = {"resource_type": "vehicle", "resource_id": str(test_vehicle.id)}
         assigned = await editor_client.post(f"/api/incidents/{test_incident.id}/assign", json=vehicle)
         assert assigned.status_code == 200
+    if change == "module_rename":
+        module = await editor_client.post("/api/material-groups/", json={"name": "Modul 1"})
+        assert module.status_code in (200, 201)
     before = await version()
 
     if change == "readiness":
         response = await editor_client.put(f"/api/vehicles/{test_vehicle.id}", json={"out_of_service": True})
     elif change == "checkout":
         response = await editor_client.post(f"{checkin}/out", params=event)
+    elif change == "module_rename":
+        response = await editor_client.put(f"/api/material-groups/{module.json()['id']}", json={"name": "Pumpenmodul"})
     else:
         response = await editor_client.patch(
             f"/api/incidents/{test_incident.id}/assignments/{assigned.json()['id']}", json={"driver_stay": True}
@@ -180,6 +218,43 @@ async def test_sync_version_sees_readiness_and_attendance(
     assert response.status_code == 200
 
     assert await version() != before
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_sync_version_sees_a_new_divera_link(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_personnel
+):
+    """A roster sync that only links a person to Divera touches no personnel row, but the board
+    shows them as alarmable from then on: a board that resyncs by version must reload."""
+    url = f"/api/incidents/sync-version?event_id={test_event.id}"
+    before = (await editor_client.get(url)).json()["version"]
+
+    await set_identity(db_session, test_personnel.id, "divera", "4711")
+    await db_session.commit()
+
+    assert (await editor_client.get(url)).json()["version"] != before
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_sync_version_sees_a_field_request_change(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_incident: Incident
+):
+    """A Feld request («Material nötig») lives on the card but moves no incident row: a new one
+    and one marked «erledigt» must both change the version."""
+    url = f"/api/incidents/sync-version?event_id={test_event.id}"
+    before = (await editor_client.get(url)).json()["version"]
+
+    request = FieldRequest(incident_id=test_incident.id, kind="material", item="Tauchpumpe", quantity=2)
+    db_session.add(request)
+    await db_session.commit()
+    opened = (await editor_client.get(url)).json()["version"]
+    assert opened != before
+
+    request.status = "done"
+    await db_session.commit()
+    assert (await editor_client.get(url)).json()["version"] != opened
 
 
 @pytest.mark.asyncio
@@ -368,6 +443,18 @@ async def test_update_incident_not_found(editor_client: AsyncClient):
     update_data = {"title": "Updated Title"}
     response = await editor_client.patch(f"/api/incidents/{uuid4()}", json=update_data)
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_abschnitt_is_set_stripped_and_cleared(editor_client: AsyncClient, test_incident: Incident):
+    """The Einsatzabschnitt: stripped, on the board read, «""» takes it away, 41 characters are refused."""
+    url = f"/api/incidents/{test_incident.id}"
+    assert (await editor_client.patch(url, json={"abschnitt": "  Nord "})).json()["abschnitt"] == "Nord"
+    board = await editor_client.get("/api/incidents/board", params={"event_id": str(test_incident.event_id)})
+    assert [i["abschnitt"] for i in board.json()] == ["Nord"]
+    assert (await editor_client.patch(url, json={"abschnitt": "x" * 41})).status_code == 422
+    assert (await editor_client.patch(url, json={"abschnitt": ""})).json()["abschnitt"] is None
 
 
 @pytest.mark.asyncio

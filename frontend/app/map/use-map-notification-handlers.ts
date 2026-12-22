@@ -28,7 +28,7 @@ export function useMapNotificationHandlers({
   isMobile: boolean
   isEditor: boolean
   openIncidentDetail: (incidentId: string, target?: DetailTarget) => void
-  changeStatusToTop: (operationId: string, newStatus: Operation["status"]) => void
+  changeStatusToTop: (operationId: string, newStatus: Operation["status"]) => unknown
 }) {
   const { registerFieldActionHandler, registerNavigateHandler } = useNotifications()
   useEffect(() => {

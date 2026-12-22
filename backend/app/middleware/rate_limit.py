@@ -143,6 +143,9 @@ class RateLimits:
     # Demo mode - tighter limits
     DEMO_RESET = "2/hour"
     DEMO_SANDBOX = "10/hour"
+    # «Neues Ereignis» on the public demo only (api/events.py): per address, so one visitor
+    # with many logins cannot fill the demo's Ereignisse. A login owns five at most.
+    DEMO_EVENT = "10/hour"
 
     # Resource-intensive endpoints
     EXPORT = "10/minute"

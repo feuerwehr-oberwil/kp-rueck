@@ -52,7 +52,7 @@ function boardLoad(eventId: string) {
   return {
     version: `/api/incidents/sync-version?event_id=${eventId}`,
     wave1: [
-      `/api/incidents/?event_id=${eventId}`,
+      `/api/incidents/board?event_id=${eventId}`,
       '/api/personnel/',
       '/api/materials/',
       '/api/settings/',

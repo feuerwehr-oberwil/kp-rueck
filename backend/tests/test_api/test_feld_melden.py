@@ -148,6 +148,23 @@ class TestMelden:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_an_archived_ereignis_takes_no_meldung(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        """Sol review (Astra hunt 2026-12-12, kp-rueck-12): the crew's page can still be open
+        when the KP archives – the Meldung is refused, not added to a closed Ereignis."""
+        person = await _person(db_session)
+        test_event.archived_at = datetime.now(UTC)
+        await db_session.commit()
+
+        response = await _post(client, test_event, db_session, person)
+
+        assert response.status_code == 409, response.text
+        assert response.json()["code"] == "event_archived_no_new"
+        assert (await db_session.scalar(select(Incident).where(Incident.event_id == test_event.id))) is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_anybody_in_the_brigade_may_report(
         self, client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User
     ):

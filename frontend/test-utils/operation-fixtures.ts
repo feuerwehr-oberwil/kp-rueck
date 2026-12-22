@@ -25,6 +25,7 @@ export function makeOperation(overrides: Partial<Operation> = {}): Operation {
     amWarten: false,
     amWartenNote: "",
     zuFuss: false,
+    abschnitt: null,
     groupId: null,
     groupPosition: 0,
     auftragResources: null,

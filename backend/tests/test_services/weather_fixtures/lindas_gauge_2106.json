@@ -1,0 +1,14 @@
+{
+  "head": {"vars": ["name", "water", "wkt", "time", "level"]},
+  "results": {
+    "bindings": [
+      {
+        "name": {"type": "literal", "value": "Münchenstein, Hofmatt"},
+        "water": {"type": "literal", "value": "Birs"},
+        "wkt": {"datatype": "http://www.opengis.net/ont/geosparql#wktLiteral", "type": "literal", "value": "POINT(7.618794820877254 47.51832057270314)"},
+        "time": {"datatype": "http://www.w3.org/2001/XMLSchema#dateTime", "type": "literal", "value": "2026-12-04T23:10:00+01:00"},
+        "level": {"datatype": "http://www.w3.org/2001/XMLSchema#decimal", "type": "literal", "value": "267.345"}
+      }
+    ]
+  }
+}

@@ -31,17 +31,20 @@ const incident = (id: string, overrides: Partial<ApiIncident> = {}): ApiIncident
 
 // --- Mocks ------------------------------------------------------------------
 
-// Stable objects: the sync effect keys off `selectedEvent` identity.
+// Stable objects; the sync effect keys off the selected Ereignis ID.
 const authState = vi.hoisted(() => ({ isAuthenticated: true, loading: false }))
 const eventState = vi.hoisted(() => ({
   selectedEvent: { id: "11111111-1111-1111-1111-111111111111" },
   isEventLoaded: true,
+  rereadSelectedEvent: vi.fn(async () => true),
 }))
 vi.mock("./auth-context", () => ({ useAuth: () => authState }))
 vi.mock("./event-context", () => ({ useEvent: () => eventState }))
 
 const refreshPersonnel = vi.hoisted(() => vi.fn())
 const refreshMaterials = vi.hoisted(() => vi.fn())
+const loadMaterialGroups = vi.hoisted(() => vi.fn())
+const setMaterialGroups = vi.hoisted(() => vi.fn())
 // The roster/depot loaders the provider owns: the board load calls their
 // refreshers (with skipStateUpdate) and writes the reconciled lists.
 const NO_GROUPS = vi.hoisted(() => [] as unknown[])
@@ -55,7 +58,7 @@ vi.mock("./operations/use-resource-lists", () => ({
   },
   useMaterialList: () => {
     const [materials, setMaterials] = useState<unknown[]>([])
-    return { materials, setMaterials, materialGroups: NO_GROUPS, refreshMaterials, setMaterialOutOfService }
+    return { materials, setMaterials, materialGroups: NO_GROUPS, refreshMaterials, loadMaterialGroups, setMaterialGroups, setMaterialOutOfService }
   },
 }))
 
@@ -65,11 +68,15 @@ const ws = vi.hoisted(() => {
   const handlers = new Map<string, Set<(payload?: unknown) => void>>()
   const statusListeners = new Set<(status: string) => void>()
   const state = { status: "connected" }
+  // Who claims the socket and who only re-dials it: see «a tab that wakes».
+  const claims = { connect: vi.fn(), ensureConnected: vi.fn() }
   return {
     reset: () => {
       handlers.clear()
       statusListeners.clear()
       state.status = "connected"
+      claims.connect.mockClear()
+      claims.ensureConnected.mockClear()
     },
     /** The socket goes up or down: every `onStatusChange` subscriber hears it. */
     setStatus(status: string) {
@@ -91,17 +98,20 @@ const ws = vi.hoisted(() => {
         return () => statusListeners.delete(cb)
       },
       getStatus: () => state.status,
-      connect: () => {},
+      ...claims,
       disconnect: () => {},
     },
   }
 })
 vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
+// A demo tab that was hidden for ten minutes lets go of the server (lib/tab-release.ts).
+const tab = vi.hoisted(() => ({ released: false, reloadWhenSeen: vi.fn() }))
+vi.mock("@/lib/tab-release", () => ({ isTabReleased: () => tab.released, reloadWhenSeen: tab.reloadWhenSeen }))
 vi.mock("@/components/ui/top-loading-bar", () => ({ topLoading: { start: () => {}, done: () => {} } }))
 
 const api = vi.hoisted(() => ({
   getSyncVersion: vi.fn(),
-  getIncidentsWithTotal: vi.fn(),
+  getBoardIncidents: vi.fn(),
   getAllSettings: vi.fn(),
   getVehicles: vi.fn(),
   getEventRestliste: vi.fn(),
@@ -133,13 +143,19 @@ let incidentCalls: Array<{
 let maxConcurrentIncidentFetches: number
 let openIncidentFetches: number
 
+let visibility: DocumentVisibilityState
+
 beforeEach(() => {
   eventState.selectedEvent = { id: EVENT_A }
   ws.reset()
+  tab.released = false
+  tab.reloadWhenSeen.mockClear()
+  visibility = "visible"
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
   incidentCalls = []
   maxConcurrentIncidentFetches = 0
   openIncidentFetches = 0
-  api.getIncidentsWithTotal.mockReset().mockImplementation(
+  api.getBoardIncidents.mockReset().mockImplementation(
     (eventId: string) =>
       new Promise((resolve, reject) => {
         openIncidentFetches++
@@ -148,7 +164,7 @@ beforeEach(() => {
           eventId,
           resolve: (incidents) => {
             openIncidentFetches--
-            resolve({ incidents, total: incidents.length })
+            resolve(incidents)
           },
           reject: (error) => {
             openIncidentFetches--
@@ -168,6 +184,8 @@ beforeEach(() => {
   api.updateIncident.mockReset().mockResolvedValue({})
   refreshPersonnel.mockReset().mockResolvedValue([])
   refreshMaterials.mockReset().mockResolvedValue([])
+  loadMaterialGroups.mockReset().mockResolvedValue([])
+  setMaterialGroups.mockReset()
 })
 
 afterEach(() => {
@@ -202,7 +220,7 @@ describe("OperationsProvider — reload scheduling", () => {
   it("turns a burst of socket events into one reload", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await renderLoaded()
-    expect(api.getIncidentsWithTotal).toHaveBeenCalledTimes(1)
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(1)
 
     // A Reko submit: incident + assignment + personnel within milliseconds.
     act(() => {
@@ -212,10 +230,10 @@ describe("OperationsProvider — reload scheduling", () => {
       ws.emit("incident_update")
     })
 
-    await waitFor(() => expect(api.getIncidentsWithTotal).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.getBoardIncidents).toHaveBeenCalledTimes(2))
     await answer([incident("1")])
     await pass(REMOTE_UPDATE_MAX_WAIT_MS) // the longest a second reload could be held back
-    expect(api.getIncidentsWithTotal).toHaveBeenCalledTimes(2)
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(2)
   })
 
   it("never overlaps two reloads, and the NEWEST fetch is what the board shows", async () => {
@@ -239,6 +257,101 @@ describe("OperationsProvider — reload scheduling", () => {
     expect(maxConcurrentIncidentFetches).toBe(1)
   })
 
+  // Fable hunt 11.12.2026 (kp-rueck-8): the board page mounted during the provider's first
+  // load and queued a second one – every snapshot endpoint twice on each open.
+  it("the board page's first open joins the first load instead of queueing a second", async () => {
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    let opened = false
+    void rendered.result.current.refreshOperationsOnOpen().then(() => {
+      opened = true
+    })
+    await answer([incident("1")])
+    await waitFor(() => expect(opened).toBe(true))
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(1)
+
+    // Every later open refreshes: a change made elsewhere (Einstellungen) sends no board event.
+    void rendered.result.current.refreshOperationsOnOpen()
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(2)
+  })
+
+  it("a later open refreshes even while a first load is out (an Ereignis switch)", async () => {
+    const rendered = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    void rendered.result.current.refreshOperationsOnOpen()
+    void rendered.result.current.refreshOperationsOnOpen()
+    await answer([incident("1")])
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(2)
+  })
+
+  // Same hunt: the socket's resync was the other half of the second load.
+  it("the board's first room join checks the version; a rejoin after an outage reloads", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    ws.setStatus("connecting")
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    // «connected» is not yet the join: a change before the join is in no event.
+    act(() => ws.setStatus("connected"))
+    await answer([incident("1")])
+    await pass(1_000)
+    expect(api.getSyncVersion).toHaveBeenCalledTimes(1)
+
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledTimes(2))
+    await pass(1_000)
+    expect(api.getBoardIncidents).toHaveBeenCalledTimes(1)
+
+    // After an outage the version's blind spots would matter: a full load, which also
+    // confirms the board for the new connection.
+    act(() => ws.setStatus("disconnected"))
+    await pass(1_000)
+    act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() =>
+      expect(result.current.sync.lastSyncAt!.getTime()).toBeGreaterThanOrEqual(result.current.sync.liveSince!.getTime()),
+    )
+  })
+
+  // Sol review, round 3: an outage before the first join is an outage.
+  it("a socket that drops before its first join reloads in full when it joins", async () => {
+    ws.setStatus("connecting")
+    renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    act(() => ws.setStatus("connected"))
+    act(() => ws.setStatus("disconnected"))
+    act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+  })
+
+  it("a version read of a connection that dropped confirms nothing", async () => {
+    ws.setStatus("connecting")
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(result.current.sync.lastSyncAt).not.toBeNull())
+    const loadedAt = result.current.sync.lastSyncAt
+
+    let answerVersion: (value: { version: string }) => void = () => {}
+    api.getSyncVersion.mockImplementationOnce(() => new Promise((resolve) => (answerVersion = resolve)))
+    act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledTimes(2))
+    act(() => ws.setStatus("disconnected"))
+    const afterDrop = result.current.sync.lastSyncAt
+    await act(async () => answerVersion({ version: "v1" }))
+
+    expect(result.current.sync.lastSyncAt).toBe(afterDrop)
+    expect(afterDrop).toBe(loadedAt)
+  })
+
   it("an explicit refresh waits for a reload that started after it was asked for", async () => {
     const { result } = await renderLoaded()
 
@@ -259,6 +372,25 @@ describe("OperationsProvider — reload scheduling", () => {
     await waitFor(() => expect(refreshed).toBe(true))
     expect(result.current.operations.map((o) => o.id)).toEqual(["1", "9"])
     expect(maxConcurrentIncidentFetches).toBe(1)
+  })
+
+  it("a load whose version read outlives the Ereignis reads nothing more – not the Module either", async () => {
+    const { rerender } = await renderLoaded()
+
+    // A's next load waits on /sync-version while the operator switches to B.
+    let answerVersion = (_: { version: string }) => {}
+    api.getSyncVersion.mockClear().mockImplementationOnce(() => new Promise((resolve) => { answerVersion = resolve }))
+    act(() => ws.emit("incident_update"))
+    await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledOnce())
+    eventState.selectedEvent = { id: EVENT_B }
+    rerender()
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    expect(incidentCalls[0].eventId).toBe(EVENT_B)
+    loadMaterialGroups.mockClear()
+
+    await act(async () => answerVersion({ version: "v2" }))
+    expect(incidentCalls).toHaveLength(1)
+    expect(loadMaterialGroups).not.toHaveBeenCalled()
   })
 
   it("drops a reload for the previous Ereignis that lands after the switch", async () => {
@@ -288,7 +420,7 @@ describe("OperationsProvider — reload scheduling", () => {
     act(() => ws.emit("incident_update"))
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
 
-    act(() => result.current.updateOperation("1", { notes: "neu" }))
+    act(() => { void result.current.updateOperation("1", { notes: "neu" }) })
     expect(result.current.operations[0].notes).toBe("neu")
 
     // The in-flight reload was fetched before the edit: discarded, not applied.
@@ -323,7 +455,7 @@ describe("OperationsProvider — render cost", () => {
 
     expect(result.current.updateOperation).toBe(updateOperation)
     // The wrapper captured before the reload still sees incident 2.
-    act(() => updateOperation("2", { notes: "neu" }))
+    act(() => { void updateOperation("2", { notes: "neu" }) })
     expect(result.current.operations.find((o) => o.id === "2")?.notes).toBe("neu")
   })
 
@@ -369,6 +501,10 @@ describe("OperationsProvider — switching Ereignis", () => {
     rerender()
     expect(result.current.operations.map((o) => o.id)).toEqual(["a1"])
     expect(result.current.isLoaded).toBe(true)
+    // …and keeps its socket: a re-dial would read the Ereignis again on connect, which hands
+    // out the next fresh object (Sol review of #501).
+    expect(ws.client.connect).toHaveBeenCalledOnce()
+    expect(incidentCalls).toHaveLength(0)
   })
 })
 
@@ -468,6 +604,48 @@ describe("OperationsProvider — a failed load is not an empty board", () => {
     await waitFor(() => expect(result.current.ops.homeCity).toBe("Oberwil"))
   })
 
+  it("every board load reads the Module; one that could not neither fails the board nor stays unread (hunt follow-up 25.11.)", async () => {
+    // A Modul renamed in Einstellungen moves the sync version; the load it starts must bring
+    // the new name. A failed read keeps the old Module and the board's «Aktualisiert», and the
+    // poll reads them again – with the socket up and no other change on the way.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    loadMaterialGroups.mockResolvedValueOnce(null)
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(result.current.ops.operations).toHaveLength(1))
+    expect(result.current.sync.lastSyncAt).not.toBeNull()
+    expect(loadMaterialGroups).toHaveBeenCalledTimes(1)
+    expect(setMaterialGroups).not.toHaveBeenCalled()
+
+    // Same version: the poll reads the Module alone, not the board.
+    await pass(6_500)
+    await waitFor(() => expect(setMaterialGroups).toHaveBeenCalledWith([]))
+    expect(loadMaterialGroups).toHaveBeenCalledTimes(2)
+    expect(incidentCalls).toHaveLength(0)
+
+    // Read: the next tick hands back to the socket, and no poll follows.
+    await pass(6_500)
+    api.getSyncVersion.mockClear()
+    await pass(30_000)
+    expect(api.getSyncVersion).not.toHaveBeenCalled()
+  })
+
+  it("a Modul read that hangs holds up no board load, and R / F5 says «Aktualisiert»", async () => {
+    const { result } = await renderLoaded()
+    loadMaterialGroups.mockImplementation(() => new Promise(() => {}))
+
+    let outcome: Promise<boolean> = Promise.resolve(false)
+    act(() => {
+      outcome = result.current.refreshOperations()
+    })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1"), incident("2")])
+
+    await expect(outcome).resolves.toBe(true)
+    expect(result.current.operations).toHaveLength(2)
+  })
+
   it("retries by polling even with the socket up, and a good load clears the error", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
@@ -520,6 +698,33 @@ describe("OperationsProvider — the board never looks current when it is not", 
     })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
     expect(result.current.sync.loadError).not.toBeNull()
+  })
+
+  it("every load reads the open Ereignis – a failed read leaves the version open for the next tick", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    eventState.rereadSelectedEvent.mockClear()
+    eventState.rereadSelectedEvent.mockResolvedValueOnce(false)
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(result.current.ops.isLoaded).toBe(true))
+    expect(eventState.rereadSelectedEvent).toHaveBeenCalledOnce()
+    act(() => ws.setStatus("disconnected")) // the fallback poll carries the board
+
+    // Same version, but the Ereignis read failed: the tick loads – and reads – again.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_500)
+    })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(eventState.rereadSelectedEvent).toHaveBeenCalledTimes(2))
+
+    // Now the board and its Ereignis are the version's: the next tick reads nothing.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_500)
+    })
+    expect(incidentCalls).toHaveLength(0)
+    expect(eventState.rereadSelectedEvent).toHaveBeenCalledTimes(2)
   })
 
   it("an explicit refresh (R / F5) says whether it got through", async () => {
@@ -577,13 +782,26 @@ describe("OperationsProvider — the board never looks current when it is not", 
     expect(result.current.ops.operations).toHaveLength(1)
   })
 
+  it("a first room join after a partial load loads again, though the version did not move", async () => {
+    api.getEventRestliste.mockRejectedValueOnce(new Error("500"))
+    ws.setStatus("connecting")
+    renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+  })
+
   it("a socket that drops after a partial load does not stamp the board as current", async () => {
     const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
-    // The socket comes up while the first load is out; its resync queues behind it and
-    // keeps the old Restliste: partial.
+    // The socket comes up while the first load is out and another desk changed the board:
+    // its resync loads behind it and keeps the old Restliste: partial.
     api.getEventRestliste.mockRejectedValueOnce(new Error("500"))
+    api.getSyncVersion.mockResolvedValue({ version: "v2" })
     act(() => ws.setStatus("connected"))
+    act(() => ws.emit("joined", { room: "operations" }))
     await answer([incident("1")])
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
     await answer([incident("1")])
@@ -702,17 +920,81 @@ describe("OperationsProvider — column order", () => {
 })
 
 describe("OperationsProvider — demo reset", () => {
-  it("reloads the page: the reset gave every Einsatz and the Ereignis new ids", async () => {
-    const reload = vi.fn()
-    const location = window.location
-    Object.defineProperty(window, "location", { configurable: true, value: { ...location, reload } })
-    try {
-      await renderLoaded()
-      act(() => ws.emit("demo_reset"))
-      expect(reload).toHaveBeenCalledOnce()
-    } finally {
-      Object.defineProperty(window, "location", { configurable: true, value: location })
-    }
+  it("asks for a new page where somebody sees it: the reset gave every Einsatz and the Ereignis new ids", async () => {
+    await renderLoaded()
+    act(() => ws.emit("demo_reset"))
+    // In front it loads the page, hidden it lets go and loads later: lib/tab-release.test.ts.
+    expect(tab.reloadWhenSeen).toHaveBeenCalledOnce()
+  })
+})
+
+describe("OperationsProvider – a tab that wakes, a tab that let go", () => {
+  it("a wake re-dials the socket and claims it no second time", async () => {
+    await renderLoaded()
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    // One claim for one release at unmount: a claim per wake kept the socket open for good.
+    expect(ws.client.connect).toHaveBeenCalledOnce()
+    expect(ws.client.ensureConnected).toHaveBeenCalledTimes(2)
+  })
+
+  it("a hidden tab with a dead socket polls on – until it is released, then it asks nothing more", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    visibility = "hidden"
+    await renderLoaded()
+
+    // A station's board in a background tab, a wall that reports «hidden» for good: the poll
+    // is all that brings a new Einsatz in, so hidden alone never stops it.
+    act(() => ws.setStatus("disconnected"))
+    await pass(12_000)
+    expect(api.getSyncVersion.mock.calls.length).toBeGreaterThan(1)
+
+    // The demo's release: the flag, then the socket goes – and its «disconnected» is what
+    // starts this poll on a board whose socket was up.
+    tab.released = true
+    act(() => ws.setStatus("disconnected"))
+    api.getSyncVersion.mockClear()
+    await pass(120_000)
+    expect(api.getSyncVersion).not.toHaveBeenCalled()
+  })
+
+  it("a version check that was under way at the release loads no board", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    visibility = "hidden"
+    await renderLoaded()
+    act(() => ws.setStatus("disconnected"))
+
+    // The poll asks; the tab is released before the answer – and another desk changed something.
+    let answerVersion = (_: { version: string }) => {}
+    api.getSyncVersion.mockClear().mockResolvedValue({ version: "v2" })
+    api.getSyncVersion.mockImplementationOnce(() => new Promise((resolve) => { answerVersion = resolve }))
+    await pass(6_500)
+    expect(api.getSyncVersion).toHaveBeenCalledOnce()
+    tab.released = true
+    await act(async () => answerVersion({ version: "v2" }))
+    await pass(60_000)
+
+    expect(incidentCalls).toHaveLength(0) // no board load
+    expect(api.getSyncVersion).toHaveBeenCalledOnce() // and no further check
+  })
+
+  it("a board load that was under way at the release sends none of its reads", async () => {
+    await renderLoaded()
+
+    // Another desk changes something: the load starts with its version read, and the tab is
+    // released before the answer.
+    let answerVersion = (_: { version: string }) => {}
+    api.getSyncVersion.mockClear().mockImplementationOnce(() => new Promise((resolve) => { answerVersion = resolve }))
+    api.getAssignmentsByEvent.mockClear()
+    act(() => ws.emit("incident_update"))
+    await waitFor(() => expect(api.getSyncVersion).toHaveBeenCalledOnce())
+    tab.released = true
+    await act(async () => answerVersion({ version: "v2" }))
+
+    expect(incidentCalls).toHaveLength(0)
+    expect(api.getAssignmentsByEvent).not.toHaveBeenCalled()
   })
 })
 
