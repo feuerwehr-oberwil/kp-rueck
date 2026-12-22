@@ -37,6 +37,7 @@ from .board_cards import board_response, broadcast_repointed
 from .divera_intake import incident_create_from_emergency
 from .kp_front_handoff import alarm_sent_at
 from .settings import ALARM_DESCRIPTION_FILTER_PREFIXES, ALARM_DESCRIPTION_LABEL_PREFIXES, read
+from .training_end import stop_all_drives_after_commit
 
 logger = logging.getLogger(__name__)
 
@@ -141,10 +142,8 @@ async def attach(
     # outlive the Übung that started them (30 min, in memory). A real alarm just put a real card
     # on the board, so the map has to show where the vehicles really are. Once per commit: a
     # bulk attach must not stop a drive started between two of its stops.
-    if not emergency.is_training and not db.info.get(_SIMULATIONS_STOPPING):
-        db.info[_SIMULATIONS_STOPPING] = True
-        after_commit(db, _stop_gps_simulations, db, event_id)
-        after_rollback(db, db.info.pop, _SIMULATIONS_STOPPING, None)
+    if not emergency.is_training:
+        stop_all_drives_after_commit(db, f"real alarm attached to Ereignis {event_id}")
 
     logger.info("Alarm %s attached to Ereignis %s (card %s)", emergency.id, event_id, card.id)
     return Attached(incident=incident, card=card)
@@ -207,7 +206,6 @@ async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> m
 
 
 _LINK_CHANGES = "kp_alarm_link_changes"
-_SIMULATIONS_STOPPING = "kp_alarm_stops_simulations"
 
 
 def _announce_link_change(db: AsyncSession, event_id: uuid.UUID, incident_id: uuid.UUID | None) -> None:
@@ -228,14 +226,3 @@ async def _send_link_changes(db: AsyncSession, pending: tuple[set[uuid.UUID], se
     if db.info.get(_LINK_CHANGES) is pending:
         del db.info[_LINK_CHANGES]
     await broadcast_divera_responses_update(*pending)
-
-
-async def _stop_gps_simulations(db: AsyncSession, event_id: uuid.UUID) -> None:
-    """Once a real alarm is on the board: stop every simulated drive (see `attach`)."""
-    db.info.pop(_SIMULATIONS_STOPPING, None)
-    # Lazy import mirrors traccar.py's: gps_simulation pulls in websocket_manager.
-    from .gps_simulation import gps_simulation
-
-    stopped = await gps_simulation.stop()
-    if stopped:
-        logger.info("Stopped %d simulated GPS drive(s): real alarm attached to Ereignis %s", stopped, event_id)

@@ -40,7 +40,7 @@ from .. import models
 from ..crud import events as events_crud
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from .audit import log_action
-from .kp_front_handoff import mark_from_merged
+from .kp_front_handoff import carry_mark, mark_from_merged
 from .merge_requests import move_requests_back, move_requests_in
 from .merge_work import MergeWorkError, move_work_back, move_work_in
 from .notification_service import _haversine_distance_meters
@@ -433,8 +433,7 @@ async def merge_report(
     # card keeps that mark, so its hand-over sends nothing a second time
     # (services/kp_front_handoff.py). A mark it has already stays. «Trennen»: `mark_from_merged`.
     if report.kp_front_handoff_at is not None and target.kp_front_handoff_at is None:
-        target.kp_front_handoff_at = report.kp_front_handoff_at
-        target.kp_front_handoff_fingerprint = report.kp_front_handoff_fingerprint
+        carry_mark(report, target)
 
     # Same `now` for both, the way delete_incident stamps them — that is what
     # lets the restore tell a side-effect completion from a real one.

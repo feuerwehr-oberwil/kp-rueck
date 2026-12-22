@@ -125,8 +125,8 @@ export class PersonnelApi {
     personnelId: string,
     eventId: string,
     { resume }: { resume?: string } = {},
-  ): Promise<ApiPersonnel> {
-    return httpRequest<ApiPersonnel>(
+  ): Promise<ApiCheckInResponse> {
+    return httpRequest<ApiCheckInResponse>(
       `/api/personnel/check-in/${personnelId}/in?event_id=${encodeURIComponent(eventId)}${resume ? `&resume=${encodeURIComponent(resume)}` : ''}`,
       { method: 'POST' }
     )
@@ -146,12 +146,14 @@ export class PersonnelApi {
   }
 
   /**
-   * Back to «nicht anwesend» – removes the attendance row entirely. Board only;
-   * this is a correction of the record, not something a crew reports about itself.
+   * The Appell's bin: takes the latest stint. With no earlier stint the row goes («nicht
+   * anwesend»); with one, that stint is the current one again («gegangen» at its end). Board
+   * only; this is a correction of the record, not something a crew reports about itself.
+   * `departure`: the stint the bin shows – 409 when the current one is another by now.
    */
-  async clearPersonnelAttendance(personnelId: string, eventId: string): Promise<ApiPersonnel> {
-    return httpRequest<ApiPersonnel>(
-      `/api/personnel/check-in/${personnelId}?event_id=${encodeURIComponent(eventId)}`,
+  async clearPersonnelAttendance(personnelId: string, eventId: string, departure: string): Promise<ApiCheckInResponse> {
+    return httpRequest<ApiCheckInResponse>(
+      `/api/personnel/check-in/${personnelId}?event_id=${encodeURIComponent(eventId)}&departure=${encodeURIComponent(departure)}`,
       { method: 'DELETE' }
     )
   }

@@ -76,12 +76,61 @@ describe("buildEventState", () => {
     const base = snapshot()
     const { ops } = buildEventState({
       ...base,
-      assignmentsByIncident: { "i-1": [...base.assignmentsByIncident["i-1"], row("a-gone", "personnel", "p-gone", { is_leader: true })] },
+      assignmentsByIncident: {
+        "i-1": [
+          ...base.assignmentsByIncident["i-1"],
+          row("a-gone", "personnel", "p-gone", {
+            is_leader: true,
+            not_present: { name: "Frei Daniel", checked_out_at: "2026-12-13T01:31:00Z" },
+          }),
+          row("a-never", "personnel", "p-never", { not_present: { name: "Imhof Beat", checked_out_at: null } }),
+        ],
+      },
     })
-    expect(ops[0].checkedOutCrew).toEqual([{ personnelId: "p-gone", assignmentId: "a-gone", isLeader: true }])
+    // Named and timed from the row, for the card's «Frei Daniel ausgecheckt 02:31» (mock pick 15B).
+    expect(ops[0].checkedOutCrew).toEqual([
+      { personnelId: "p-gone", assignmentId: "a-gone", isLeader: true, name: "Frei Daniel", checkedOutAt: new Date("2026-12-13T01:31:00Z"), wentHome: true },
+      { personnelId: "p-never", assignmentId: "a-never", isLeader: false, name: "Imhof Beat", checkedOutAt: null, wentHome: false },
+    ])
     expect(ops[0].crew.map((member) => member.personnelId)).toEqual(["p-1", "p-2"])
     expect(ops[0].leaderId).toBe("p-2")
     expect(ops[1].checkedOutCrew).toBeUndefined()
+  })
+
+  it("on a share link, knows who went home from the row's flag alone – no name, no time", () => {
+    const base = snapshot()
+    const { ops } = buildEventState({
+      ...base,
+      assignmentsByIncident: {
+        "i-1": [...base.assignmentsByIncident["i-1"], row("a-gone", "personnel", "p-gone", { went_home: true })],
+      },
+    })
+    expect(ops[0].checkedOutCrew).toEqual([
+      { personnelId: "p-gone", assignmentId: "a-gone", isLeader: false, name: null, checkedOutAt: null, wentHome: true },
+    ])
+  })
+
+  // Sol r3: a check-out between the roster read and the assignment read.
+  it("trusts the row over the roster when both still came, so a share link shows no name", () => {
+    const base = snapshot()
+    const { ops } = buildEventState({
+      ...base,
+      assignmentsByIncident: { "i-1": [row("a-3", "personnel", "p-3", { went_home: true })] },
+    })
+    expect(ops[0].crew).toEqual([])
+    expect(ops[0].checkedOutCrew).toEqual([
+      { personnelId: "p-3", assignmentId: "a-3", isLeader: false, name: null, checkedOutAt: null, wentHome: true },
+    ])
+
+    // On the board the row names the departure itself.
+    const board = buildEventState({
+      ...base,
+      assignmentsByIncident: {
+        "i-1": [row("a-3", "personnel", "p-3", { not_present: { name: "Frei", checked_out_at: "2026-12-13T01:31:00Z" } })],
+      },
+    })
+    expect(board.ops[0].crew).toEqual([])
+    expect(board.ops[0].checkedOutCrew?.[0]).toMatchObject({ name: "Frei", wentHome: true })
   })
 
   it("keeps two people who share a name apart: two crew entries, both assigned", () => {

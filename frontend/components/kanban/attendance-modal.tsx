@@ -10,12 +10,17 @@
  *
  * Shape decisions worth not re-deriving:
  *
- * - **One target per row, three states.** `nicht anwesend → anwesend → gegangen → nicht
- *   anwesend`, cycled by clicking the row. "Gegangen" is a statement, not an absence —
- *   somebody who went home at 20:40 is not somebody who never came, and the Ereignis report
- *   reads the difference. The third click closes the loop by deleting the attendance row,
- *   which is the only way back out of one: check-out *creates* a row for somebody who never
- *   came, so without it a mis-tick was correctable to "gegangen" but never to "nie da".
+ * - **One target per row, three states.** `nicht anwesend → anwesend → gegangen → anwesend`,
+ *   cycled by clicking the row. "Gegangen" is a statement, not an absence — somebody who went
+ *   home at 20:40 is not somebody who never came, and the Ereignis report reads the
+ *   difference. A click on a «gegangen» row checks the person in again and keeps the first
+ *   stint (mock pick 16B, 13.12.2026 – it replaces the cycle rule of 19.11., where that click
+ *   deleted the entry): coming back is the common case. Deleting an entry – the correction
+ *   «war nie da» – is the small bin at the end of a «gegangen» row. With several stints it
+ *   takes the latest one only, and the row is «gegangen» at the stint before.
+ * - **Every «von – bis» on the row.** Somebody who came back shows the stints that ended
+ *   before the current one («18:47–20:40»), like KP Front's attendance blocks: the hours on
+ *   the Ereignis report are the sum of all of them.
  * - **Alphabetical and stable.** A roll-call is read off a list. Checked-in-first would
  *   reorder the list under the operator's finger as they tick, which is unusable at 03:00.
  * - **Assignment is a warning, not a wall.** A person still assigned to an incident gets a
@@ -42,8 +47,8 @@ import { PersonName } from "@/components/person-name"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { CheckCircle2, Circle, LogOut, Users } from 'lucide-react'
-import { apiClient, type ApiPersonnelListItem } from '@/lib/api-client'
+import { CheckCircle2, Circle, LogIn, LogOut, Trash2, Users } from 'lucide-react'
+import { apiClient, type ApiCheckInResponse, type ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter, ResponsiveDialogToolbar } from '@/components/ui/responsive-dialog'
 import { useIsMobile } from '@/components/ui/use-mobile'
@@ -119,16 +124,27 @@ export type AttendanceFact =
   | { kind: 'from'; time: string }
   | { kind: 'left'; time: string }
   | { kind: 'assigned'; where: string }
+  | { kind: 'earlier'; spans: string[] }
 
 /**
  * What a row says about a person, in reading order – the phone's second line
  * («seit 17:22 · zugewiesen: 14 · Talstrasse 25») and the desktop row's chip + time.
  * Present: `stay` with a plan, else `since`; not here yet: `from` with a plan, else nothing
  * (the open circle already says it); went home: `left`. `assignedAt` counts only while the
- * person is in – somebody who went home is not «zugewiesen» here.
+ * person is in – somebody who went home is not «zugewiesen» here. Somebody who came back
+ * starts with `earlier`: the ended stints, «18:47–20:40», oldest first.
  */
 export function attendanceFacts(person: ApiPersonnelListItem, assignedAt: string | null): AttendanceFact[] {
   if (person.status === 'unavailable') return [{ kind: 'unavailable' }]
+  const spans = person.earlier_stints.map(
+    (stint) => `${formatTime(stint.checked_in_at)}–${formatTime(stint.checked_out_at)}`,
+  )
+  const earlier: AttendanceFact[] = spans.length > 0 ? [{ kind: 'earlier', spans }] : []
+  return [...earlier, ...currentFacts(person, assignedAt)]
+}
+
+/** The current stint and the plan: what `attendanceFacts` says after the earlier stints. */
+function currentFacts(person: ApiPersonnelListItem, assignedAt: string | null): AttendanceFact[] {
   const state = attendanceState(person)
   if (state === 'present') {
     const since = formatTime(person.checked_in_at) || null
@@ -233,41 +249,40 @@ export function AttendanceModal({
     setPeople((previous) => previous.map((p) => (p.id === personId ? { ...p, ...patch } : p)))
   }
 
-  const checkIn = async (person: ApiPersonnelListItem) => {
+  /** The row as the server answered the write: arrival, departure, earlier stints and plan –
+   *  a return clears the old plan there, and the times are the server's, not this clock's. */
+  const applyAnswer = (answer: ApiCheckInResponse) => {
+    applyLocally(answer.id, {
+      checked_in: answer.checked_in,
+      checked_in_at: answer.checked_in_at ?? null,
+      checked_out_at: answer.checked_out_at ?? null,
+      earlier_stints: answer.earlier_stints,
+      planned_from: answer.planned_from ?? null,
+      planned_until: answer.planned_until ?? null,
+    })
+    onAttendanceChange?.()
+  }
+
+  /** One attendance write; a failure says so and reads the list again. */
+  const write = async (request: Promise<ApiCheckInResponse>, what: string) => {
     try {
-      await apiClient.checkInPersonnelForEvent(person.id, eventId)
-      applyLocally(person.id, { checked_in: true, checked_in_at: new Date().toISOString(), checked_out_at: null })
-      onAttendanceChange?.()
+      applyAnswer(await request)
     } catch (error) {
-      console.error('Check-in failed:', error)
+      console.error(`${what} failed:`, error)
       toast.error(t('writeFailed'), { description: ApiError.archivedReason(error) })
       void load()
     }
   }
 
-  const checkOut = async (person: ApiPersonnelListItem) => {
-    try {
-      await apiClient.checkOutPersonnelForEvent(person.id, eventId)
-      applyLocally(person.id, { checked_in: false, checked_out_at: new Date().toISOString() })
-      onAttendanceChange?.()
-    } catch (error) {
-      console.error('Check-out failed:', error)
-      toast.error(t('writeFailed'))
-      void load()
-    }
-  }
+  const checkIn = (person: ApiPersonnelListItem) => write(apiClient.checkInPersonnelForEvent(person.id, eventId), 'Check-in')
 
-  const clearAttendance = async (person: ApiPersonnelListItem) => {
-    try {
-      await apiClient.clearPersonnelAttendance(person.id, eventId)
-      applyLocally(person.id, { checked_in: false, checked_in_at: null, checked_out_at: null, planned_from: null, planned_until: null })
-      onAttendanceChange?.()
-    } catch (error) {
-      console.error('Clearing attendance failed:', error)
-      toast.error(t('writeFailed'))
-      void load()
-    }
-  }
+  const checkOut = (person: ApiPersonnelListItem) => write(apiClient.checkOutPersonnelForEvent(person.id, eventId), 'Check-out')
+
+  /** The bin: names the stint it shows by its departure, so a stale click takes nothing else. */
+  const clearAttendance = (person: ApiPersonnelListItem) =>
+    person.checked_out_at
+      ? write(apiClient.clearPersonnelAttendance(person.id, eventId, person.checked_out_at), 'Clearing attendance')
+      : Promise.resolve()
 
   /** «kommt um» / «geht um» from the row's chip. Rejects, so the picker can say it failed. */
   const setPlan = async (person: ApiPersonnelListItem, kind: PlanKind, iso: string | null) => {
@@ -277,38 +292,34 @@ export function AttendanceModal({
     onAttendanceChange?.()
   }
 
-  /**
-   * The row cycles `nicht anwesend → anwesend → gegangen → nicht anwesend`.
-   *
-   * The third step used to wrap straight back to *anwesend*, which meant a
-   * mis-tick could be corrected to "went home" but never to "was never here" —
-   * and the Ereignis report reads those as different facts. Check-out even
-   * writes a row for somebody who never came, so the cycle had no way back out
-   * of one it had just created.
-   */
-  const cycle = async (person: ApiPersonnelListItem) => {
-    if (person.status === 'unavailable') return
+  /** One write per person at a time; the row stays deaf 300 ms after it, so a double tap is one. */
+  const oncePerPerson = async (person: ApiPersonnelListItem, write: () => Promise<void>) => {
     if (busyRef.current.has(person.id)) return
     busyRef.current.add(person.id)
     try {
-      const state = attendanceState(person)
-      if (state === 'present') {
-        const where = assignmentLabelFor?.(person)
-        if (where) {
-          // Warn, then proceed — and never release the assignment behind their back.
-          setConfirmOut({ person, where })
-          return
-        }
-        await checkOut(person)
-      } else if (state === 'left') {
-        await clearAttendance(person)
-      } else {
-        await checkIn(person)
-      }
+      await write()
     } finally {
       setTimeout(() => busyRef.current.delete(person.id), 300)
     }
   }
+
+  /**
+   * The row cycles `nicht anwesend → anwesend → gegangen → anwesend`: a click on «gegangen»
+   * is a return, a new stint (mock pick 16B). «War nie da» is the row's bin (`remove`).
+   */
+  const cycle = async (person: ApiPersonnelListItem) => {
+    if (person.status === 'unavailable') return
+    await oncePerPerson(person, async () => {
+      if (attendanceState(person) !== 'present') return checkIn(person)
+      const where = assignmentLabelFor?.(person)
+      // Warn, then proceed — and never release the assignment behind their back.
+      if (where) setConfirmOut({ person, where })
+      else await checkOut(person)
+    })
+  }
+
+  /** The bin on a «gegangen» row: the latest stint goes (all of it when it is the only one). */
+  const remove = (person: ApiPersonnelListItem) => oncePerPerson(person, () => clearAttendance(person))
 
   const checkOutAll = async () => {
     try {
@@ -325,13 +336,7 @@ export function AttendanceModal({
   const checkInFromDivera = async (personnelId: string) => {
     const person = people.find((p) => p.id === personnelId)
     if (person) {
-      if (busyRef.current.has(person.id)) return
-      busyRef.current.add(person.id)
-      try {
-        await checkIn(person)
-      } finally {
-        setTimeout(() => busyRef.current.delete(person.id), 300)
-      }
+      await oncePerPerson(person, () => checkIn(person))
       return
     }
     await apiClient.checkInPersonnelForEvent(personnelId, eventId)
@@ -391,6 +396,7 @@ export function AttendanceModal({
               twoLines={isMobile}
               onClick={() => void cycle(person)}
               onPlan={canCheckIn ? (kind, iso) => setPlan(person, kind, iso) : undefined}
+              onRemove={canCheckIn ? () => void remove(person) : undefined}
             />
           ))}
         </div>
@@ -492,7 +498,8 @@ export function AttendanceModal({
  * it is its own Tab stop and never cycles the row; the container carries the border and the
  * ONE hover for both. `twoLines` is the phone: line 1 the full name (wraps, never truncates),
  * line 2 the facts in mono. The desktop row keeps everything on one line – it has the width –
- * with «zugewiesen» as a chip before the time.
+ * with «zugewiesen» as a chip before the time. A «gegangen» row says what its click does
+ * («Klick: erneut einchecken») and puts the bin where the clock would be.
  */
 function AttendanceRow({
   person,
@@ -500,6 +507,7 @@ function AttendanceRow({
   twoLines,
   onClick,
   onPlan,
+  onRemove,
 }: {
   person: ApiPersonnelListItem
   assignedAt: string | null
@@ -507,6 +515,8 @@ function AttendanceRow({
   onClick: () => void
   /** Editors: the clock button writes the plan through this. Without it there is no clock. */
   onPlan?: (kind: PlanKind, iso: string | null) => Promise<void>
+  /** Editors: the bin on a «gegangen» row. Without it there is no bin. */
+  onRemove?: () => void
 }) {
   const t = useTranslations('kanban.attendance')
   const tCommon = useTranslations('kanban.common')
@@ -531,6 +541,8 @@ function AttendanceRow({
         return t('leftAt', { time: fact.time })
       case 'assigned':
         return twoLines ? t('assignedTo', { where: fact.where }) : t('assignedChip')
+      case 'earlier':
+        return fact.spans.join(' · ')
       case 'stay': {
         // Leaving within the hour (`leavesSoon`): amber on the until part, with the time left.
         if (!leavesSoon(person.planned_until, now)) {
@@ -562,14 +574,36 @@ function AttendanceRow({
     )
 
   const assigned = facts.find((fact) => fact.kind === 'assigned')
-  const time = facts.find((fact) => fact.kind !== 'assigned')
+  const earlier = facts.find((fact): fact is Extract<AttendanceFact, { kind: 'earlier' }> => fact.kind === 'earlier')
+  const time = facts.find((fact) => fact.kind !== 'assigned' && fact.kind !== 'earlier')
+  // A «gegangen» row's click is a return: the row says so.
+  const again = state === 'left' && !unavailable
 
   // The clock: «geht um» for somebody here, «kommt um» for somebody not yet. Somebody who went
   // home or is not available tonight gets a blank of the same width, so the times line up.
   const planKind: PlanKind | null =
     unavailable || state === 'left' ? null : state === 'present' ? 'until' : 'from'
   const planValue = planKind === 'until' ? person.planned_until : person.planned_from
-  const planCell = !onPlan ? null : planKind ? (
+  // The bin names the stint it takes: the latest one.
+  const removeLabel = t('removeEntry', {
+    from: formatTime(person.checked_in_at) || '–',
+    to: formatTime(person.checked_out_at) || '–',
+  })
+  const planCell = again && onRemove ? (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={removeLabel}
+      title={removeLabel}
+      className={cn(
+        'mr-2 inline-flex size-7 shrink-0 items-center justify-center self-center rounded-sm border bg-card text-muted-foreground transition-colors',
+        'max-md:size-11 pointer-coarse:size-11',
+        'hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      )}
+    >
+      <Trash2 className="size-3.5" aria-hidden />
+    </button>
+  ) : !onPlan ? null : planKind ? (
     <PlannedTimePicker
       kind={planKind}
       value={planValue}
@@ -634,12 +668,18 @@ function AttendanceRow({
                   ))}
                 </span>
               )}
+              {again && (
+                <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-foreground">
+                  <LogIn className="size-3" aria-hidden />
+                  {t('againTap')}
+                </span>
+              )}
             </span>
           </>
         ) : (
           <>
             {glyph}
-            <span className="min-w-0 flex-1 truncate" title={name}>
+            <span className="min-w-24 flex-1 truncate" title={name}>
               <PersonName name={person.name} personnelId={person.id} kennung={person.kennung} display={name} />
             </span>
             {assigned && (
@@ -647,7 +687,18 @@ function AttendanceRow({
                 {factText(assigned)}
               </span>
             )}
+            {earlier && (
+              <span className="min-w-0 max-w-[40%] truncate font-mono text-xs text-muted-foreground" title={earlier.spans.join(' · ')}>
+                {factText(earlier)}
+              </span>
+            )}
             {time && <span className={cn('shrink-0 font-mono text-xs', factTone(time))}>{factText(time)}</span>}
+            {again && (
+              <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-foreground">
+                <LogIn className="size-3.5" aria-hidden />
+                {t('againClick')}
+              </span>
+            )}
           </>
         )}
       </button>

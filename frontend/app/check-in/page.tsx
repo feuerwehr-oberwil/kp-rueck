@@ -272,6 +272,7 @@ function CheckInKiosk({ token }: { token: string | null }) {
                 checked_out_at: null,
                 planned_from: null,
                 planned_until: null,
+                earlier_stints: [],
               }])
             }
             // Clear the search so the freshly added person is visible in the

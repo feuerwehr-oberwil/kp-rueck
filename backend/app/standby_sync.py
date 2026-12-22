@@ -59,8 +59,9 @@ BOOKKEEPING = frozenset({"updated_at", "last_activity_at"})
 LINK_GENERATIONS = frozenset({"checkin_link_generation", "viewer_link_generation", "alarm_link_generation"})
 # Rows whose columns only mean something together: on a clash, the leader's row stands whole. An
 # attendance row is one stint (arrival, departure, the earlier stints) – mixed column by column,
-# a cleared stint came back in the hours with a member present and no arrival time.
-WHOLE_ROWS = frozenset({"event_attendance"})
+# a cleared stint came back in the hours with a member present and no arrival time. The conflict
+# holds every column but the row's keys (named here), so «take the other side» writes it whole.
+WHOLE_ROWS: dict[str, frozenset[str]] = {"event_attendance": frozenset({"id", "event_id", "personnel_id"})}
 LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
 # A column that belongs to another: it comes from the side whose value of that column the merge
 # took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
@@ -445,6 +446,15 @@ def merge(
         merged, clashes = _merge_row(b, *(_as_dismissed(b, m, t) if table == "notifications" else (m, t)))
         if clashes and table in WHOLE_ROWS:
             merged = m
+            # The conflict holds the whole other version, so «take the other side» restores the
+            # row as it was there – not only the clashing columns over whatever stands by then.
+            # Only columns both sides have: a side still on an older schema lacks a new column,
+            # and its absence is no value to restore (Sol r3: `earlier_stints` NOT NULL).
+            clashes = {
+                col: {"kept": m[col], "lost": t[col]}
+                for col in m
+                if col in t and col not in BOOKKEEPING and col not in WHOLE_ROWS[table]
+            }
         plan.merged[key] = merged
         if merged != m:
             plan.to_leader.append(Op(table, row_id, merged, m))

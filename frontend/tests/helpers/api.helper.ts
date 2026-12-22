@@ -143,11 +143,11 @@ export async function selectEvent(page: Page, path: string, eventId: string) {
 /**
  * Close anything floating over the board.
  *
- * The Setup-Checkliste (a footer sheet since 09.11.2026) opens itself once per newly
- * selected event (`autoOpenedEventRef` in app/page.tsx), and every test here selects a
- * fresh one, so on the editor board it is always up and its backdrop swallows clicks on
- * the cards behind it. Retried rather than "press Escape and hope": the sheet appears once
- * its progress has loaded, so a single blind keypress could land before it.
+ * The Setup-Checkliste (a footer sheet since 09.11.2026) can open itself once on a real Ereignis
+ * without an Einsatz while its setup is incomplete – never on an Übung
+ * (`use-board-checklist.ts`) – and its backdrop then swallows clicks on the board. Do not wait for it to open: most fixtures here never show it.
+ * Retried rather than "press Escape and hope": the sheet appears once its progress has loaded,
+ * so a single blind keypress could land before it.
  */
 export async function dismissOverlays(page: Page) {
   // Popovers, and the self-opening Checkliste sheet – not every sheet: a test that opens one on

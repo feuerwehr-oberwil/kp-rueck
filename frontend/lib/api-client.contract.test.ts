@@ -201,7 +201,7 @@ const rows: Row[] = [
   ['checkOutPersonnelForEvent', () => apiClient.checkOutPersonnelForEvent('p1', 'e1'), 'POST', '/api/personnel/check-in/p1/out?event_id=e1'],
   ['checkOutPersonnelForEvent(onlyIfFree)', () => apiClient.checkOutPersonnelForEvent('p1', 'e1', { onlyIfFree: true }), 'POST', '/api/personnel/check-in/p1/out?event_id=e1&only_if_free=true'],
   ['checkInPersonnelForEvent(resume)', () => apiClient.checkInPersonnelForEvent('p1', 'e1', { resume: '2026-11-24T18:00:00+01:00' }), 'POST', '/api/personnel/check-in/p1/in?event_id=e1&resume=2026-11-24T18%3A00%3A00%2B01%3A00'],
-  ['clearPersonnelAttendance', () => apiClient.clearPersonnelAttendance('p1', 'e1'), 'DELETE', '/api/personnel/check-in/p1?event_id=e1'],
+  ['clearPersonnelAttendance', () => apiClient.clearPersonnelAttendance('p1', 'e1', '2026-12-13T05:28:00+00:00'), 'DELETE', '/api/personnel/check-in/p1?event_id=e1&departure=2026-12-13T05%3A28%3A00%2B00%3A00'],
   ['checkOutAllPersonnel', () => apiClient.checkOutAllPersonnel('e1'), 'POST', '/api/personnel/check-in/event/e1/out-all'],
   ['setAttendancePlan(board)', () => apiClient.setAttendancePlan('p1', { eventId: 'e1' }, { planned_until: null }), 'PUT', '/api/personnel/check-in/p1/plan?event_id=e1', { planned_until: null }],
   ['setAttendancePlan(link)', () => apiClient.setAttendancePlan('p1', { token: 't/1' }, { planned_from: '2026-11-19T19:00:00.000Z' }), 'PUT', '/api/personnel/check-in/p1/plan?token=t%2F1', { planned_from: '2026-11-19T19:00:00.000Z' }],
