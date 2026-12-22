@@ -64,6 +64,7 @@ tester.run("no-empty-before-loaded", kp.rules["no-empty-before-loaded"], {
     "const q = useQuery(o); const rows = q.data ?? []; hand(q)",
     "const q = useQuery(o); const n = q.data ?? 0",
     "const { data = [] } = useThing(q)",
+    "const { data = [] } = useSuspenseQuery(q)",
   ],
   invalid: [
     { code: "const { data = [] } = useQuery(q)", errors: 1 },

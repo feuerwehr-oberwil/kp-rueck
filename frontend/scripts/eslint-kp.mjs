@@ -14,8 +14,8 @@ const TIMERS = new Set(["setTimeout", "setInterval", "requestAnimationFrame", "r
 const READ_HOOKS = new Set(["useEffect", "useLayoutEffect", "useCallback", "usePolling"]);
 /** an `apiClient` method that reads */
 const READ_METHOD = /^(get|list|fetch)[A-Z]/;
-/** the hooks that hold a server answer: `useQuery`, `useSuspenseQuery`, `useThingQuery` */
-const QUERY_HOOK = /^use\w*Query$/;
+/** the hooks that hold a server answer: `useQuery`, `useThingQuery` (a `useSuspense…Query` always has one) */
+const QUERY_HOOK = /^use(?!Suspense)\w*Query$/;
 /** what a query says about itself – reading one of these means the file knows «not yet» from «none» */
 const ANSWERED = new Set([
   "isPending", "isLoading", "isInitialLoading", "isFetching", "isSuccess", "isFetched", "isFetchedAfterMount", "isPlaceholderData", "status",
@@ -178,7 +178,6 @@ export default {
           const refs = (name) =>
             context.sourceCode.getDeclaredVariables(node).find((v) => v.name === name)?.references
               .filter((r) => r.isRead()).map((r) => r.identifier) ?? [];
-          /** @type {import('estree').Node[]} */
           const empties = [];
           const readData = (use) => {
             if (fallsBackToEmpty(use)) empties.push(use.parent.right);

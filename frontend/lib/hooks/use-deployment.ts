@@ -35,15 +35,15 @@ const isLabel = (value: unknown): value is string => typeof value === 'string'
 
 /**
  * The name the band at the top carries ('' = no band), and whether the server has said so. Until
- * its first answer this is what the device heard last time: the band keeps its room, so a staging
- * page does not drop when the answer arrives.
+ * it has – also when the request failed – this is what the device heard last time: the band keeps
+ * its room, so a staging page does not move when the answer comes, fails or comes later.
  */
 export function useDeploymentBand(): { label: string; confirmed: boolean } {
-  const { data, isPending } = useDeploymentQuery()
+  const { data } = useDeploymentQuery()
   // A standby box has its own band, with the mirror's state and the takeover (standby-band.tsx).
   const answer = data ? (data.role === 'standby' ? '' : (data.label ?? '')) : undefined
   const label = useLastKnown('kp-deployment-band', answer, isLabel)
-  return { label: isPending || answer !== undefined ? (label ?? '') : '', confirmed: answer !== undefined }
+  return { label: label ?? '', confirmed: answer !== undefined }
 }
 
 function useDeploymentQuery() {

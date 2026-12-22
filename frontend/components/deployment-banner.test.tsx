@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
 const mocks = vi.hoisted(() => ({
@@ -52,6 +52,18 @@ describe('DeploymentBanner', () => {
 
     answer({ role: 'production', label: null, blocked_domains: [] })
     await waitFor(() => expect(container).toBeEmptyDOMElement())
+  })
+
+  it('keeps that room when the request fails: no claim, and no jump', async () => {
+    localStorage.setItem('kp-deployment-band', '"Staging – Übungssystem"')
+    let answer!: (value: unknown) => void
+    mocks.getDeployment.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+
+    const { container } = renderWithIntl(<DeploymentBanner />)
+    // the query hands its result on in a later task: wait past it, or this passes before the answer
+    await act(async () => { answer(null); await new Promise((r) => setTimeout(r, 50)) })
+
+    expect(container.querySelector('[data-deployment-band]')).toHaveClass('invisible')
   })
 
   it('stays silent when the backend cannot be reached', async () => {
