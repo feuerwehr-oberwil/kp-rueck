@@ -37,7 +37,7 @@ EditorIncidentSource = Literal["operator", "intake", "feld"]
 #: `same` – KP Front opened its Einsatz from this version. `changed` – the card moved on since the
 #: last send. `unconfirmed` / `correction_unconfirmed` – sent, and KP Front answered without opening
 #: anything: it does not say what became of it (owner, 22.12.2026: «Gesendet, nicht bestätigt»).
-#: `unknown` – handed over before the versions were stored.
+#: `unknown` – KP Front opened it, before the versions were stored: nothing to compare with.
 KpFrontStatus = Literal["same", "changed", "unconfirmed", "correction_unconfirmed", "unknown"]
 
 # Sources that are NOT a delivered alarm: somebody at the KP, at a Schadenplatz

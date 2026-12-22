@@ -156,7 +156,7 @@ describe('KpFrontHandoffDialog', () => {
     await waitFor(() => expect(sendButton()).toBeEnabled())
     await userEvent.click(sendButton())
     await waitFor(() =>
-      expect(toast.warning).toHaveBeenCalledWith('Dieser Einsatz war schon an KP Front übergeben – diese Fassung ging nicht mit. Änderungen seither in KP Front nachtragen.'),
+      expect(toast.warning).toHaveBeenCalledWith('Dieser Einsatz ging schon an KP Front – diese Fassung ging nicht mit. Adresse und Meldung per Funk abgleichen.'),
     )
   })
 
@@ -296,8 +296,8 @@ describe('KpFrontHandoffDialog', () => {
     expect(screen.getByText('47.51203, 7.55842 → 47.51231, 7.55871')).toBeInTheDocument()
     expect(screen.getByText('Korrektur an KP Front senden?')).toBeInTheDocument()
     expect(screen.getByText(/KP Front bestätigt das nicht – die Adresse auch per Funk durchgeben\.$/)).toBeInTheDocument()
-    // Only address and pin go with a correction; the Meldung goes by radio.
-    expect(screen.getByText(/^Nur Adresse und Koordinaten gehen mit\./)).toBeInTheDocument()
+    // KP Front offers only address and pin; the whole card counts when it has to open it anew.
+    expect(screen.getByText(/^KP Front bietet der Mannschaft nur Adresse und Koordinaten an .* legt es ihn mit diesem Stand neu an\.$/)).toBeInTheDocument()
     expect(screen.queryByText(/was in der Meldung steht, geht mit/)).not.toBeInTheDocument()
 
     const correct = screen.getByRole('button', { name: /Korrektur senden/ })
@@ -328,7 +328,7 @@ describe('KpFrontHandoffDialog', () => {
     renderWithIntl(<Footer operation={op} />)
 
     const time = formatTime('2026-07-11T00:30:00Z', intlLocaleFor('de'))
-    expect(await screen.findByText(`Übergeben um ${time}. Änderungen per Funk an KP Front.`)).toBeInTheDocument()
+    expect(await screen.findByText(`Gesendet um ${time}, seither geändert. Adresse und Meldung per Funk abgleichen.`)).toBeInTheDocument()
     expect(screen.getByText('An KP Front übergeben?')).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
   })

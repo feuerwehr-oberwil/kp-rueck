@@ -164,8 +164,8 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
         fingerprint = hashlib.sha256(f"{_digest(alarm)}|{_digest(previous)}".encode()).hexdigest()
         time_known = previous.started_at != incident.created_at
     status = handoff_status(incident)
-    if status == "unknown" and incident.kp_front_handoff_fingerprint is not None:
-        # Handed over before the versions were stored: the fingerprint still tells.
+    if status == "unknown":
+        # Handed over before the versions were stored: the fingerprint tells.
         status = "same" if incident.kp_front_handoff_fingerprint == _digest(alarm) else "changed"
     return KpFrontPreview(
         alarm=alarm,
@@ -216,7 +216,8 @@ def handoff_status(incident: Incident) -> KpFrontStatus | None:
         return None
     previous = _last_sent(incident)
     if previous is None:
-        return "unknown"
+        # Marked before the versions were stored: a fingerprint says that KP Front opened it.
+        return "unconfirmed" if incident.kp_front_handoff_fingerprint is None else "unknown"
     if _as_sent(incident, previous) != previous:
         return "changed"
     if incident.kp_front_handoff_unconfirmed is None:

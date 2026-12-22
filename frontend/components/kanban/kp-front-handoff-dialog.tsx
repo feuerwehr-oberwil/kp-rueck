@@ -215,7 +215,7 @@ export function KpFrontHandoffDialog({
           </div>
         ))}
       </dl>
-      {/* A correction carries only the address and pin: KP Front ignores the rest on a repeat. */}
+      {/* On an Einsatz it still has, KP Front looks only at the address and pin. */}
       <p className="text-sm text-muted-foreground">{t(correction ? 'staysHereCorrection' : 'staysHere')}</p>
       <FormMessage tone="advice">{blockedBy}</FormMessage>
       {notSetUp && <FormMessage tone="advice">{t('notSetUp')}</FormMessage>}

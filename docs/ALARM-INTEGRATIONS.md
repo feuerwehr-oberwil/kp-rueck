@@ -200,8 +200,9 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
 - **Einmal:** KP Front legt pro `(source, source_id)` einen Einsatz an. Ein zweiter Klick, eine
   Wiederholung nach einem Timeout oder dieselbe Übergabe von der Standby-Box ergibt keinen
   zweiten. Hier wartet die App auf KP Fronts Antwort, dann schreibt sie die Verlauf-Zeile
-  «An KP Front übergeben» und markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort
-  bleibt hier alles, wie es war: nochmals senden.
+  «An KP Front übergeben» – bei `created: false` «An KP Front gesendet, nicht bestätigt» – und
+  markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort bleibt hier alles, wie es war:
+  nochmals senden.
 - **Bestätigt ist nur `created: true`:** dann hat KP Front seinen Einsatz aus dieser Fassung
   angelegt (`incidents.kp_front_handoff_sent`). `created: false` heisst nur, dass KP Front einen
   Einsatz dazu hat: es behält seine Fassung, bietet eine neue Adresse der Mannschaft an, solange
@@ -209,13 +210,14 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   jedes Mal gleich. Diese Nutzlast steht in `incidents.kp_front_handoff_unconfirmed`, und die Karte
   bleibt amber: per Funk abgleichen.
 - **Chip der Karte** (`kp_front_status` im Board): grau «an KP Front 21:04» (`same`; `unknown` für
-  Übergaben von vor der Speicherung), amber «· seither geändert» (`changed`), «· gesendet, nicht
+  bestätigte Übergaben von vor der Speicherung), amber «· seither geändert» (`changed`), «· gesendet, nicht
   bestätigt» (`unconfirmed`: KP Front hatte den Einsatz schon, etwa den Divera-Alarm in beiden
   Apps) und «· Korrektur gesendet, nicht bestätigt» (`correction_unconfirmed`).
 - **Korrektur der Adresse:** hat sich die Adresse seit dem letzten Senden geändert, öffnet derselbe
   Knopf «Korrektur an KP Front senden?» mit alter und neuer Adresse und Koordinate. Das Senden
   wiederholt Referenz, Alarmzeit und Alarm-Paar der letzten Fassung (KP Front findet seinen Einsatz
-  zuerst über das Paar) mit der neuen Adresse; nur Adresse und Koordinate zählen dort. Die Antwort
+  zuerst über das Paar) mit dem jetzigen Stand; auf einem Einsatz, den KP Front noch hat, zählen nur Adresse und
+  Koordinate. Die Antwort
   sagt `corrected: true`, der Verlauf «Korrektur an KP Front gesendet, nicht bestätigt: alt → neu»;
   Fassung und Zeit der Übergabe bleiben. Hat KP Front seinen Einsatz gelöscht, legt es einen neuen
   an (`created: true`): eine neue Übergabe. Keine Korrektur auf eine leere Adresse und keine von

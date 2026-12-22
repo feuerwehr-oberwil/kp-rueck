@@ -724,11 +724,12 @@ async def test_a_hand_over_older_than_the_stored_version_still_says_whether_it_c
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
     """kp-rueck-X4: a card handed over before the versions were stored has only the fingerprint –
-    the confirm compares that one; without it the version is «unknown»."""
+    the confirm compares that one. Without it KP Front opened nothing from this card: not confirmed."""
     assert (await editor_client.get(_url(test_incident))).json()["sent"] is None
     assert (await _send(editor_client, test_incident)).status_code == 200
     test_incident.kp_front_handoff_sent = None
     await db_session.commit()
+    assert await _status(editor_client, test_incident) == "unknown"
     assert (await editor_client.get(_url(test_incident))).json()["sent"] == "same"
 
     await _moved(db_session, test_incident)
@@ -736,7 +737,7 @@ async def test_a_hand_over_older_than_the_stored_version_still_says_whether_it_c
 
     test_incident.kp_front_handoff_fingerprint = None
     await db_session.commit()
-    assert (await editor_client.get(_url(test_incident))).json()["sent"] == "unknown"
+    assert (await editor_client.get(_url(test_incident))).json()["sent"] == "unconfirmed"
 
 
 @pytest.mark.asyncio
@@ -842,7 +843,7 @@ async def test_no_correction_for_a_hand_over_older_than_the_stored_version(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
     """A card handed over before this system stored the version KP Front holds: there is no old
-    address to show, so a moved address goes by radio, as before – and the chip stays grey."""
+    address to show, so a moved address goes by radio – and the chip says «nicht bestätigt»."""
     assert (await _send(editor_client, test_incident)).status_code == 200
     test_incident.kp_front_handoff_fingerprint = None
     test_incident.kp_front_handoff_sent = None
@@ -854,7 +855,7 @@ async def test_no_correction_for_a_hand_over_older_than_the_stored_version(
     radio = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
     assert radio.json()["created"] is None
     assert len(front.requests) == 1
-    assert await _status(editor_client, test_incident) == "unknown"
+    assert await _status(editor_client, test_incident) == "unconfirmed"
 
 
 @pytest.mark.asyncio
