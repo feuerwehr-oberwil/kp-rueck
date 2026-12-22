@@ -97,6 +97,7 @@ vi.mock('@/components/mobile-bottom-navigation', () => ({ MobileBottomNavigation
 
 import EventsPage from '@/app/events/page'
 import { apiClient } from '@/lib/api-client'
+import { showFailedRead } from '@/lib/api/http'
 
 function event(overrides: Partial<Event> = {}): Event {
   return {
@@ -191,6 +192,9 @@ describe('Ereignisse — while the list is still read', () => {
     renderWithIntl(<EventsPage />)
     expect(screen.queryByText(/Keine Ereignisse vorhanden/)).toBeNull()
     expect(screen.getByRole('alert')).toHaveTextContent('Ereignisse konnten nicht geladen werden')
+    // the panel says it: no toast beside it
+    expect(showFailedRead('API Fehler')).toBe(false)
+    expect(toast.error).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
     expect(list.refresh).toHaveBeenCalledOnce()
   })

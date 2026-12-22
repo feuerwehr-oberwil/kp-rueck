@@ -22,12 +22,13 @@ export function useCheckInLink({
   // A link of the Ereignis that was open before is no link for this one.
   const current = answer?.eventId === eventId ? answer : undefined
   const url = current?.url ?? null
-  /** The request under way: one per Ereignis, and only the answer of the newest one counts. */
-  const asked = useRef<{ eventId: string }>(undefined)
+  /** The request under way for the open Ereignis. A change of Ereignis drops it: a late answer counts for nothing. */
+  const asked = useRef<symbol>(undefined)
+  useEffect(() => () => { asked.current = undefined }, [eventId])
 
   const load = useCallback(async () => {
-    if (!eventId || asked.current?.eventId === eventId) return
-    const request = { eventId }
+    if (!eventId || asked.current) return
+    const request = Symbol(eventId)
     asked.current = request
     const link = await apiClient.generateCheckInLink(eventId, { skipToast: true }).then((answer) => answer.link, () => null)
     if (asked.current !== request) return

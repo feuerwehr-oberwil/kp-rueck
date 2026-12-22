@@ -47,6 +47,7 @@ import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { ConnectionNotice } from '@/components/connection-notice'
 import { useBootGate } from '@/lib/boot-cover'
+import { useOutageVoice } from '@/lib/hooks/use-connection-lost'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
@@ -115,6 +116,18 @@ function downloadBlob(blob: Blob, filename: string) {
   a.click()
   window.URL.revokeObjectURL(url)
   document.body.removeChild(a)
+}
+
+/** In place of the list when it never came. It speaks for the failed read: no toast beside it. */
+function EventsLoadError({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations('events')
+  useOutageVoice({ reads: true })
+  return (
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-4 py-8 text-sm">
+      {t('page.loadFailed')}
+      <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={onRetry}>{t('page.retry')}</Button>
+    </div>
+  )
 }
 
 export default function EventsPage() {
@@ -682,10 +695,7 @@ export default function EventsPage() {
                   className="rounded-lg border border-border bg-card"
                 />
               ) : error && events.length === 0 ? (
-                <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-4 py-8 text-sm">
-                  {t('page.loadFailed')}
-                  <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void refreshEvents()}>{t('page.retry')}</Button>
-                </div>
+                <EventsLoadError onRetry={() => void refreshEvents()} />
               ) : (
                 <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
                   {t('page.emptyNone')}

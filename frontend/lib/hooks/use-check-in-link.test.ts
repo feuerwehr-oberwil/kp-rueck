@@ -58,6 +58,18 @@ describe('useCheckInLink', () => {
     expect(result.current.url).toContain('/check-in/new')
   })
 
+  it('keeps the link of the open Ereignis when the one visited in between answers late', async () => {
+    const { result, rerender } = render('a')
+    await waitFor(() => expect(result.current.url).toContain('/check-in/a'))
+    let answerB = (_: { link: string }) => {}
+    generateCheckInLink.mockImplementationOnce(() => new Promise((resolve) => { answerB = resolve }))
+    rerender({ eventId: 'b', personnel: EMPTY, isLoading: false })
+    rerender({ eventId: 'a', personnel: EMPTY, isLoading: false })
+    await act(async () => answerB({ link: '/check-in/b' }))
+    expect(result.current.url).toContain('/check-in/a')
+    expect(generateCheckInLink).toHaveBeenCalledTimes(2)
+  })
+
   it('asks once, not again with every new roster', async () => {
     generateCheckInLink.mockRejectedValue(new Error('500'))
     const { result, rerender } = render('a')

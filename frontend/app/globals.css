@@ -1519,12 +1519,13 @@ html[data-modal] footer {
    (components/connection-notice.tsx). Amber, never red: old data is «schau hin», not danger.
    Only the TOP row: a search, a filter or a title in a second row keeps its surface.
    `data-page-head="md"` is a header that is the top row from 768 px up only: on a phone it stands
-   under the Ereignis row (PhoneEventHead). */
+   under the Ereignis row (PhoneEventHead). `:where(.dark)` weighs nothing, so that the phone rule
+   at the end wins in the dark too. */
 :root[data-connection-lost] [data-page-head] {
   background-color: color-mix(in oklab, var(--warning) 20%, var(--background));
   border-color: color-mix(in oklab, var(--warning) 60%, var(--background));
 }
-.dark:root[data-connection-lost] [data-page-head] {
+:where(.dark):root[data-connection-lost] [data-page-head] {
   background-color: color-mix(in oklab, var(--warning) 45%, var(--background));
   border-color: var(--warning);
 }
