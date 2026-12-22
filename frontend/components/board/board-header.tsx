@@ -57,7 +57,10 @@ export function BoardHeader({
   selectedOperationId,
 }: BoardHeaderProps) {
   const { isLoaded, boardNeverLoaded } = useOperations()
-  const { selectedEvent, events, setSelectedEvent } = useEvent()
+  const { selectedEvent, isEventLoaded, restoringEvent, events, setSelectedEvent } = useEvent()
+  // While the selection is being restored the title says what this device last had open, or
+  // nothing – never «Kein Ereignis ausgewählt», which is an answer nobody has given yet.
+  const title = selectedEvent ?? restoringEvent
   const router = useRouter()
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
@@ -72,13 +75,13 @@ export function BoardHeader({
             new one without first hunting through the user menu → Ereignisse. */}
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2 min-w-0 group-has-[[data-edge-room]]/header:min-w-24 -ml-2 rounded-lg px-2 py-1 hover:bg-secondary/60 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            <h1 data-header-title className={`text-xl md:text-2xl font-bold tracking-tight truncate ${selectedEvent ? "" : "text-muted-foreground"}`}>
-              {selectedEvent ? selectedEvent.name : tDash('noEventSelected')}
+            <h1 data-header-title className={`text-xl md:text-2xl font-bold tracking-tight truncate ${title ? "" : "text-muted-foreground"}`}>
+              {title ? title.name : isEventLoaded ? tDash('noEventSelected') : null}
             </h1>
             {/* Warning-coloured, always visible: the wall display, /alarm and
                 the mobile navigation all say «Übung» in this colour, and the
                 loudest signal must not sit where nobody types. */}
-            {selectedEvent?.training_flag && <TrainingBadge label={tDash('training')} />}
+            {title?.training_flag && <TrainingBadge label={tDash('training')} />}
             <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">

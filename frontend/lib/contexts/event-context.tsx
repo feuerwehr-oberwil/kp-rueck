@@ -1,11 +1,12 @@
 'use client'
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { ApiError, apiClient, type ApiEvent } from '@/lib/api-client'
 import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
 import { wsClient } from '@/lib/websocket-client'
+import { readItem, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
 
 /** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
 type ArchiveOptions = Parameters<typeof apiClient.archiveEvent>[1]
@@ -18,6 +19,10 @@ interface EventContextType {
   eventsTotal: number
   isLoading: boolean
   isEventLoaded: boolean // Track if localStorage event has been loaded
+  /** While the selection is being restored (`!isEventLoaded`): how the Ereignis was called when
+   *  this device last had it open, so a title can stand at its width before the read answers.
+   *  Null once loaded, and on a device that has none. */
+  restoringEvent: RestoringEvent | null
   error: string | null
   refreshEvents: () => Promise<void>
   createEvent: (name: string, trainingFlag: boolean, autoAttachDivera?: boolean) => Promise<Event>
@@ -33,6 +38,16 @@ interface EventContextType {
 const EventContext = createContext<EventContextType | undefined>(undefined)
 
 const SELECTED_EVENT_KEY = 'kp-rueck-selected-event'
+/** The title of the selected Ereignis, remembered beside its id (`restoringEvent`). */
+const SELECTED_EVENT_TITLE_KEY = 'kp-rueck-selected-event-title'
+
+type RestoringEvent = Pick<Event, 'id' | 'name' | 'training_flag'>
+
+const isRestoringEvent = (value: unknown): value is RestoringEvent =>
+  typeof value === 'object' && value !== null
+  && 'id' in value && typeof value.id === 'string'
+  && 'name' in value && typeof value.name === 'string'
+  && 'training_flag' in value && typeof value.training_flag === 'boolean'
 
 /**
  * Convert API event to frontend Event type
@@ -56,6 +71,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const [eventsTotal, setEventsTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [isEventLoaded, setIsEventLoaded] = useState(false)
+  const [restoringEvent, setRestoringEvent] = useState<RestoringEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   // One freshness counter for the answers about the open Ereignis – the re-reads and this
   // desk's own archive/restore answers: only the newest applies, so a read that left before a
@@ -75,6 +91,17 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     readSeq.current++
     setSelectedEventState((current) => (current?.id === event.id ? event : current))
   }, [])
+
+  // Read after hydration (the server knows no title), before the first frame of the app.
+  useLayoutEffect(() => {
+    const title = readJson(SELECTED_EVENT_TITLE_KEY, isRestoringEvent, null)
+    if (title && title.id === readItem(SELECTED_EVENT_KEY)) setRestoringEvent(title)
+  }, [])
+  useEffect(() => {
+    if (!selectedEvent) return
+    const { id, name, training_flag } = selectedEvent
+    writeJson(SELECTED_EVENT_TITLE_KEY, { id, name, training_flag })
+  }, [selectedEvent])
 
   // Load selected event from localStorage on mount (only when authenticated)
   useEffect(() => {
@@ -120,7 +147,9 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authLoading || isAuthenticated) return
     showSelected(null)
+    setRestoringEvent(null)
     localStorage.removeItem(SELECTED_EVENT_KEY)
+    removeItem(SELECTED_EVENT_TITLE_KEY)
   }, [authLoading, isAuthenticated, showSelected])
 
   // Save selected event to localStorage when it changes
@@ -256,6 +285,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         eventsTotal,
         isLoading,
         isEventLoaded,
+        restoringEvent: isEventLoaded ? null : restoringEvent,
         error,
         refreshEvents,
         createEvent,
