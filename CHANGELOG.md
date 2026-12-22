@@ -240,6 +240,17 @@ will keep holding.
 
 ### Fixed
 
+- **A storm that runs longer than a day stays on the start screen.** An Ereignis is offered
+  there when something happened in it in the last 24 hours, not only when it was opened in that
+  time; an older one shows its date («eröffnet 20.12. 14:05»). With a storm warning in force KP
+  Rück no longer offers a second Ereignis for a running storm.
+- **«Angekommen» and the rest of an Auftrag count only once they are saved.** When the move
+  from the card or the bell is refused, the question comes back; «weitere Stopps disponiert»
+  shows after the save and counts only the saved stops.
+- **A half-typed «Neuer Einsatz» survives a reload.** The draft is kept in the tab with every
+  change and goes when the form is empty – an address emptied after a failed create no longer
+  comes back with the Ereignis.
+
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
     earliest of merged alarms) instead of when the card was made; the confirm calls the row
