@@ -34,14 +34,15 @@ from uuid import UUID
 
 from fastapi import Request
 from pydantic import ValidationError
-from sqlalchemy import or_, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.crud import incidents as incidents_crud
+from app.crud.feld.visibility import SOURCE_CREW, SOURCE_REKO, visible_by_personnel
 from app.crud.locking import lock_incident_with_group
 from app.database import after_commit, async_session_maker
-from app.models import Event, FeldDeviceClaim, Incident, IncidentAssignment, Setting, User
+from app.models import Event, FeldDeviceClaim, Incident, Setting, User
 from app.schemas.training import (
     RegieBy,
     RegieHistoryItem,
@@ -250,23 +251,30 @@ def _driving_out(facts: IncidentFacts, clock: datetime) -> bool:
 async def _mitspieler_ids(db: AsyncSession, event_id: UUID) -> set[UUID]:
     """Incidents with a crew member whose phone is on /feld for this Übung (a live claim).
 
-    The crew plays the field themselves, so the Autopilot leaves the incident alone. A closed
-    incident has released its crew, so there any assignment counts (the Rapport is theirs).
+    The crew plays the field themselves, so the Autopilot leaves the incident alone. Who is
+    crew is /feld's own rule (`visible_by_personnel`): a crew or Reko row on the incident, or
+    the crew of its Auftrag. A closed incident has released its crew, so there a released row
+    counts too (the Rapport is theirs).
     """
-    result = await db.execute(
-        select(IncidentAssignment.incident_id)
-        .distinct()
-        .join(Incident, Incident.id == IncidentAssignment.incident_id)
-        .join(FeldDeviceClaim, FeldDeviceClaim.personnel_id == IncidentAssignment.resource_id)
-        .where(
-            Incident.event_id == event_id,
-            IncidentAssignment.resource_type == "personnel",
-            FeldDeviceClaim.event_id == event_id,
-            FeldDeviceClaim.revoked_at.is_(None),
-            or_(IncidentAssignment.unassigned_at.is_(None), Incident.status == "complete"),
+    claimed = set(
+        await db.scalars(
+            select(FeldDeviceClaim.personnel_id).where(
+                FeldDeviceClaim.event_id == event_id, FeldDeviceClaim.revoked_at.is_(None)
+            )
         )
     )
-    return set(result.scalars().all())
+    if not claimed:
+        return set()
+    visible = await visible_by_personnel(db, event_id)
+    closed = set(
+        await db.scalars(select(Incident.id).where(Incident.event_id == event_id, Incident.status == "complete"))
+    )
+    return {
+        incident_id
+        for person_id in claimed
+        for incident_id, source in visible.get(person_id, {}).items()
+        if source.kind in (SOURCE_CREW, SOURCE_REKO) and (source.is_active or incident_id in closed)
+    }
 
 
 def _step(
@@ -497,6 +505,9 @@ async def _step_and_record(
     current = [p.key for p in plan_steps(facts, gps=not settings.demo_mode)]
     if key not in current:
         raise NotCurrentStepError(f"«{STEP_LABELS[key]}» ist für diesen Einsatz gerade kein Schritt")
+    if by == "autopilot" and incident.id in await _mitspieler_ids(db, event_id):
+        # The tick read an earlier state: since then a crew member's phone joined on /feld.
+        raise NotCurrentStepError("Mitspieler spielen diesen Einsatz selbst")
 
     run = await regie_run(db, event_id)
     if by == "autopilot" and (not run.autopilot or run.paused_at is not None):
@@ -596,6 +607,9 @@ async def autopilot_tick(db: AsyncSession) -> int:
     )
     ran = 0
     for step in due:
+        user = await db.get(User, run.autopilot_by)  # again: a skipped step's rollback expired it
+        if user is None:
+            break
         try:
             await _step_and_record(db, run.event_id, step.incident_id, step.key, user=user, by="autopilot")
             await db.commit()  # the task owns this session; the boards refetch on the broadcast

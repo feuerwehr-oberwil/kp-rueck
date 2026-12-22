@@ -11,7 +11,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings as app_settings
 from app.main import app
-from app.models import Event, FeldDeviceClaim, Incident, IncidentAssignment, Personnel, User, Vehicle
+from app.models import (
+    Event,
+    FeldDeviceClaim,
+    Incident,
+    IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
+    Personnel,
+    User,
+    Vehicle,
+)
 from app.services import training_regie
 from app.services.gps_simulation import SimulatedDrive, gps_simulation
 from app.services.training_regie import autopilot_tick
@@ -185,6 +195,74 @@ async def test_the_autopilot_runs_due_steps_but_not_held_or_mitspieler(
     await editor_client.put(base, json={"paused": True})
     await editor_client.put(f"{base}/hold/{held.id}", json={"held": False})
     assert await autopilot_tick(db_session) == 0
+
+
+async def _auftrag_stop_played_from_feld(db: AsyncSession, event: Event) -> Incident:
+    """A stop on site for long enough that «Einsatz beendet» is due; the Trupp sits on the
+    Auftrag (no row on the stop) and one of them claimed a phone on /feld."""
+    auftrag = IncidentGroup(id=uuid4(), event_id=event.id, name="Keller Nord", position=0)
+    person = Personnel(id=uuid4(), name="Muster Hans", role="Gruppenführer", status="available")
+    db.add_all([auftrag, person])
+    await db.flush()
+    stop = await _reko_incident(db, event, "Kellerweg", minutes_ago=30)
+    stop.status, stop.group_id = "active", auftrag.id
+    db.add(IncidentGroupAssignment(incident_group_id=auftrag.id, resource_type="personnel", resource_id=person.id))
+    db.add(FeldDeviceClaim(event_id=event.id, personnel_id=person.id))
+    await db.commit()
+    return stop
+
+
+async def test_the_autopilot_leaves_an_auftrag_stop_its_crew_plays_on_feld(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    stop = await _auftrag_stop_played_from_feld(db_session, training_event)
+    base = f"/api/training/events/{training_event.id}/regie"
+    await editor_client.put(base, json={"autopilot": True})
+
+    assert await autopilot_tick(db_session) == 0
+
+    played = _incident((await editor_client.get(base)).json(), stop)
+    assert played["mitspieler"] is True
+    assert played["steps"][0] == {**played["steps"][0], "key": "field_complete", "due_at": None}
+
+
+async def test_the_autopilot_checks_mitspieler_again_but_jetzt_still_runs(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """The tick read the state before the crew's phone joined: the step itself refuses, and the
+    next due step still runs."""
+    stop = await _auftrag_stop_played_from_feld(db_session, training_event)  # due first
+    other = await _reko_incident(db_session, training_event, "Rebgasse")
+    base, stop_id = f"/api/training/events/{training_event.id}/regie", stop.id
+    await editor_client.put(base, json={"autopilot": True})
+    real = training_regie._mitspieler_ids
+    reads = 0
+
+    async def claim_joins_after_the_state(db: AsyncSession, event_id: UUID) -> set[UUID]:
+        nonlocal reads
+        reads += 1
+        return set() if reads == 1 else await real(db, event_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(training_regie, "_mitspieler_ids", claim_joins_after_the_state)
+        assert await autopilot_tick(db_session) == 1
+
+    state = (await editor_client.get(base)).json()
+    assert _incident(state, stop)["steps"][0]["key"] == "field_complete"
+    assert _incident(state, other)["steps"][0]["key"] == "reko_report"
+    assert (await editor_client.post(f"{base}/step/{stop_id}", json={"key": "field_complete"})).status_code == 200
+
+
+async def test_neuer_schadenplatz_comes_from_the_auftrag_crew(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event
+):
+    stop = await _auftrag_stop_played_from_feld(db_session, training_event)
+
+    response = await editor_client.post(
+        f"/api/training/events/{training_event.id}/simulate/field-report/{stop.id}", json={"text": "Baum auf Strasse"}
+    )
+    assert response.status_code == 200
+    assert response.json()["reported_by"] == "Muster Hans"
 
 
 async def test_an_inject_writes_vorhin(editor_client: AsyncClient, db_session: AsyncSession, training_event: Event):
