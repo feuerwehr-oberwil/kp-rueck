@@ -212,7 +212,7 @@ export function FeldAddPicker({
         onClick={() => setOpen(true)}
         className={cn(
           FELD_CHIP_CLASS,
-          'cursor-pointer border border-dashed border-border px-3 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
+          'phone:min-h-11 cursor-pointer border border-dashed border-border px-3 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
         )}
       >
         <Plus className="size-3.5" aria-hidden="true" />

@@ -207,6 +207,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
     needs `relative` or its rows' sr-only labels stretch the page; a dialog/sheet header keeps
     2.5rem clear for the ✕ (globals.css); `ScrollArea` lays its content out at the viewport width
     (`[&>div]:!block`); at exactly 768px the board is desktop but the ≤768 44px touch rule applies.
+  - **44px on a phone, upright or sideways**: the `phone:` variant (`globals.css`: ≤768px, or a
+    coarse pointer on a window ≤500px high). The base rule sizes every control that sets no height
+    itself; a size class beats it, so a small control adds `phone:min-h-11` (`Button` does it for
+    all its sizes). A desk, a touch laptop included, stays dense.
   - `[data-overflow-ok]` exempts a deliberate case. Say why beside it.
 
 

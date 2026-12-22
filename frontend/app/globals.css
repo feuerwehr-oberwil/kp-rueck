@@ -2,6 +2,13 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone in the hand, upright or sideways (then it is wider than 768px): 44px targets. A size
+   class beats the base-layer rule below, so a small control says it itself: `phone:min-h-11`. */
+@custom-variant phone {
+  @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    @slot;
+  }
+}
 /* While the public demo's corner ribbon shows (`<RootFlag>` in components/demo-banner.tsx). A head
    in the top-left corner moves its start 40px right with `demo:pl-…`, so the ribbon covers no
    Ereignis name. */
@@ -32,6 +39,9 @@
   --destructive-text: var(--destructive);
   --border: oklch(0.90 0.003 60);
   --input: oklch(0.92 0.003 60);
+  /* An empty checkbox and the track of a switch that is off: the edge is all there is to see, so
+     it holds ≥ 3:1 on every surface, muted included (--input measured 1.2:1; sweep 22.12.2026). */
+  --control-edge: oklch(0.62 0.01 60);
   /* Focus = the selection blue, not the red primary: a red ring reads as an error. */
   --ring: var(--sel-line);
   /* Corners (review step C2): 12px on every box, 8px on controls under 32px
@@ -39,9 +49,6 @@
   --radius: 0.75rem;
   /* The ONE horizontal inset of every text-like control — Input, Textarea,
      SelectTrigger, the detail panel's dense fields, LocationInput,
-  /* An empty checkbox and the track of a switch that is off: the edge is all there is to see, so
-     it holds ≥ 3:1 on every surface, muted included (--input measured 1.2:1; sweep 22.12.2026). */
-  --control-edge: oklch(0.62 0.01 60);
      SearchInput (icon sits at it), the command search. The first glyph (or
      leading icon) of every field starts the same distance from its edge, so
      a text field and a select stacked under each other line up (owner
@@ -180,6 +187,7 @@
      climb r3). 0.40 puts the edge plainly off the card and lifts the /30 fill
      a step (≈0.30) above it – still neutral, still under --muted. */
   --input: oklch(0.40 0.012 250);
+  --control-edge: oklch(0.60 0.012 250);
   --ring: var(--sel-line);
 
   /* Semantic feedback colours (see :root). The text tones are light steps that
@@ -187,7 +195,6 @@
      fills an anwesend edge was fainter than an absent one and «Am Warten» read as brown. */
   --success: #38c172;
   --success-foreground: oklch(0.85 0.08 145);
-  --control-edge: oklch(0.60 0.012 250);
   --success-text: oklch(0.78 0.14 145);
   --warning: #f4b033;
   --warning-foreground: #f0b04a;
@@ -248,6 +255,7 @@
   --text-color-destructive: var(--destructive-text);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-control-edge: var(--control-edge);
   --color-ring: var(--ring);
   /* One box corner (12px) for md/lg/xl alike — buttons, inputs, popovers,
      cards and dialogs used to sit at 6/8/12px and read as three families.
@@ -255,7 +263,6 @@
      micro chips and text marks under ~20px, where 8px would turn them into
      pills. */
   --radius-sm: calc(var(--radius) - 4px);
-  --color-control-edge: var(--control-edge);
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: var(--radius);
@@ -724,7 +731,8 @@
     }
   }
 
-  @media (max-width: 768px) {
+  /* The `phone` variant's query (top of this file): a phone turned sideways stays a finger. */
+  @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     /* …and give them the same 44px the buttons below get. A field is a tap
        target too, and without this a text input (h-9) sat 8px shorter than the
        icon buttons beside it — which is what the address row in every location

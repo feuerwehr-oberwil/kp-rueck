@@ -497,6 +497,7 @@ export function LocationInput({
         className={cn((dense || boxed) && "size-7")}
         onClick={() => setMapPickerOpen(true)}
         disabled={disabled}
+        aria-label={t('locationInput.pickOnMap')}
         title={t('locationInput.pickOnMap')}
         tabIndex={-1}
       >
@@ -510,6 +511,7 @@ export function LocationInput({
         className={cn((dense || boxed) && "size-7")}
         onClick={() => setShowCoordinates(!showCoordinates)}
         disabled={disabled}
+        aria-label={t('locationInput.enterCoordinates')}
         title={t('locationInput.enterCoordinates')}
         tabIndex={-1}
       >
@@ -654,8 +656,8 @@ export function LocationInput({
                     // editable and the Einsatzort read as printed text.
                     dense && !boxed && DENSE_CONTROL,
                     // Room for the buttons inside the field: 32px each, 44px under the phone's
-                    // touch rule (globals.css, ≤768px) – the text must end before them.
-                    boxed && (canLocate ? "pr-28 max-[769px]:pr-36" : "pr-16 max-[769px]:pr-24"),
+                    // touch rule (`phone`, globals.css) – the text must end before them.
+                    boxed && (canLocate ? "pr-28 phone:pr-36" : "pr-16 phone:pr-24"),
                     // The hover/focus variants have to be beaten in kind:
                     // `DENSE_CONTROL` sets `hover:border-border` and
                     // `focus-visible:border-border`, and an unprefixed
@@ -883,6 +885,7 @@ export function LocationInput({
                   className={cn(dense && "size-7")}
                   onClick={handleSwapCoordinates}
                   disabled={disabled || !showCoordinates}
+                  aria-label={t('locationInput.swapLatLng')}
                   title={t('locationInput.swapLatLng')}
                   tabIndex={-1}
                 >
@@ -899,6 +902,7 @@ export function LocationInput({
                   className={cn(dense && "size-7")}
                   onClick={handleClearLocation}
                   disabled={disabled || !showCoordinates}
+                  aria-label={t('locationInput.clearLocation')}
                   title={t('locationInput.clearLocation')}
                   tabIndex={-1}
                 >

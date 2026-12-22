@@ -146,7 +146,8 @@ export function BoardHeader({
             // Beside a summary chip or the Abschnitt filter a flex basis instead of the width, so
             // the field can shrink to 10rem (a width would count in full toward this side's minimum).
             containerClassName={cn(
-              "w-56 lg:w-72",
+              // …and on a sideways phone, where every button beside it is 44px: the name keeps the room.
+              "w-56 phone:w-36 lg:w-72",
               "group-has-[[data-edge-room]]/header:w-auto group-has-[[data-edge-room]]/header:min-w-40 group-has-[[data-edge-room]]/header:basis-56 lg:group-has-[[data-edge-room]]/header:basis-72",
               "group-data-[abschnitt]/header:w-auto group-data-[abschnitt]/header:min-w-36 group-data-[abschnitt]/header:basis-56 lg:group-data-[abschnitt]/header:min-w-40 lg:group-data-[abschnitt]/header:basis-72",
             )}
