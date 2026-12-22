@@ -4,7 +4,6 @@ import {
   API_BASE,
   cookieHeaderFor,
   createEventWithIncident,
-  dismissOverlays,
   selectEvent,
   type BoardFixture,
 } from '../07-viewer-role/viewer-role.helpers';
@@ -105,26 +104,6 @@ async function openDetail(page: Page, address: string): Promise<Locator> {
 }
 
 /**
- * Get the Setup-Checkliste (a footer sheet) out of the way — and wait for it first.
- *
- * It opens itself once per newly selected event (`autoOpenedEventRef` in
- * app/page.tsx) but *late*: only after the readiness summary has come back from
- * five API calls. Dismissing before that returns just leaves it to appear later,
- * mid-test, sitting over the board and swallowing clicks on the cards behind it.
- * So wait for it, then dismiss — once is enough, it never re-opens for the same
- * event. Waiting is safe: a brand-new event has no check-ins, no drivers and no
- * Reko officer, so the checklist can never already be complete.
- */
-async function dismissSetupChecklist(page: Page) {
-  await expect
-    .poll(() => page.locator('[data-slot="sheet-content"]').count(), {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(0);
-  await dismissOverlays(page);
-}
-
-/**
  * Close the detail modal by its own close control (`data-slot="dialog-close"`).
  *
  * Escape is deliberately not used: it is swallowed if any Radix layer opened
@@ -145,7 +124,11 @@ async function closeDetail(modal: Locator) {
 const sectionAround = (heading: Locator): Locator =>
   heading.locator('xpath=ancestor::div[1]');
 
-/** Board setup shared by every test: one event, one incident, board on screen. */
+/**
+ * Board setup shared by every test: one event, one incident, board on screen. The Setup-Checkliste
+ * stays closed here: it opens by itself only on a real Ereignis without an Einsatz
+ * (`use-board-checklist.ts`).
+ */
 async function setUpBoard(
   page: Page,
   request: APIRequestContext,
@@ -158,7 +141,6 @@ async function setUpBoard(
   );
   await selectEvent(page, '/', fixture.eventId);
   await expect(incidentCard(page, fixture.address)).toBeVisible({ timeout: 15_000 });
-  await dismissSetupChecklist(page);
   return fixture;
 }
 
