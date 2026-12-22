@@ -536,6 +536,10 @@ class TestAuftragMaterial:
         await _close(editor_client, first)
         assert await _on_site(editor_client, test_event) == [("Tauchpumpe TP-4", str(first.id))]
 
+        # Taken back there: nobody drives to the address before.
+        await _answer(editor_client, first, pump, left_on_site=False)
+        assert await _on_site(editor_client, test_event) == []
+
     @pytest.mark.asyncio
     @pytest.mark.api
     async def test_moved_onto_the_auftrag_with_its_einsatz_it_is_listed_once(

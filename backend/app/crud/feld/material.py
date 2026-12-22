@@ -27,7 +27,7 @@ from ...services.incident_display import get_home_city, location_display
 from ...services.journal import event_open_pendenzen
 from ...services.rapport_rows import left_on_site_assignment_ids
 from ..holdings import Holding, open_holdings
-from .rapport import _board_material_units, _lock_live_incident, _names
+from .rapport import _board_material_units, _lock_live_incident, _names, _stored_assignment_ids
 from .rapport_reconcile import (
     _is_answered,
     _jsonable_materials,
@@ -108,7 +108,7 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
         for holding in holdings
         if holding.row.resource_id in materials
     }
-    last_stops = _last_stop_naming(incidents, reports)
+    last_stops = _last_stop_answering(incidents, reports)
 
     # How every row names its Schadenplatz on screen – number + short address, the
     # board's «12 · Hauptstrasse 8» (`getIncidentRefLabel`). `location_address`
@@ -256,18 +256,19 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
     }
 
 
-def _last_stop_naming(
+def _last_stop_answering(
     incidents: list[Incident], reports: dict[uuid.UUID, SchadenplatzReport]
 ) -> dict[uuid.UUID, uuid.UUID]:
-    """Per assignment a filed rapport marks «vor Ort verblieben»: the Einsatz closed last of those
-    that do. An Auftrag's unit is one row for all its stops, and a route reopened and closed again
-    can end at another stop – the unit stands at one address, the last. A reopened stop comes
-    before the closed ones: its answer counts again once it is closed."""
+    """Per assignment on a filed checklist: the Einsatz closed last of those that list it – only its
+    answer says where an Auftrag's unit is now. That unit is one row for all stops, and a route
+    reopened and closed again can end at another stop. A reopened stop comes before the closed
+    ones: its answer counts again once it is closed."""
     stops: dict[uuid.UUID, uuid.UUID] = {}
     closed_last = sorted(incidents, key=lambda i: (i.completed_at is not None, i.completed_at or i.created_at))
     for incident in closed_last:
-        for assignment_id in left_on_site_assignment_ids(reports.get(incident.id)):
-            stops[assignment_id] = incident.id
+        report = reports.get(incident.id)
+        if report is not None and not report.is_draft:
+            stops.update(dict.fromkeys(_stored_assignment_ids(report.materials_json), incident.id))
     return stops
 
 
