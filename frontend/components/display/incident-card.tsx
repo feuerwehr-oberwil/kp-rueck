@@ -290,7 +290,9 @@ export function DisplayIncidentCard({
       className={cn(
         // px-3 py-2, not the desk's p-4 (VISUAL-07 C): the denser card is what
         // lets a full storm column fit the wall at a readable root size.
-        "operation-card border border-border border-l-4 bg-card/80 backdrop-blur-sm px-3 py-2 transition-all",
+        // Named properties, never `transition-all`: the board fits the page's root size to the cards,
+        // and a card that animates its own text size and padding keeps moving after the fit.
+        "operation-card border border-border border-l-4 bg-card/80 backdrop-blur-sm px-3 py-2 transition-[background-color,border-color,box-shadow]",
         PRIORITY_CARD_CLASSES[priority],
         onClick && "cursor-pointer hover:bg-muted/20",
         // The other window said "this one", or the status just changed: the one

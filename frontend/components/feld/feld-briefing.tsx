@@ -227,47 +227,40 @@ export function FeldBriefing({
           across every stop, so it comes to the next one — a Schadenplatz's do
           not), and whether it STAYS here or drives back once you are dropped
           off. «TLF 1» on its own answered none of them.
-          Vehicle + driver are line 1; the chips get a line of their own under it,
-          4px down and starting at the vehicle's first letter (hill climb r10) –
-          the board card's chip shape. Squeezed into one line at 360px they broke
-          «Fahrer: Müller Hans» away from its vehicle. */}
+          One line: «Trawa · Schneider Peter [kehrt zurück]» – the muted name after a
+          vehicle is its driver, no «Fahrer:» label (owner, 21.12.2026, pick 2A: a chip
+          alone on a line of its own read as broken). The chips wrap under the names
+          only when the line is full. `items-baseline` on the row, and inside each chip
+          the glyph is centred and out of the baseline, so the chip's words stand on
+          the same baseline as «Trawa» (the chip's baseline is its text's). */}
       {vehicles.length > 0 && (
         <BriefingRow icon={Truck} label={t('vehicles')}>
           <div className="space-y-2">
-            {vehicles.map(vehicle => {
-              const hasChips = vehicle.via_auftrag || (vehicle.stays !== null && vehicle.stays !== undefined)
-              return (
-                <div key={vehicle.name}>
-                  <p className="break-words">
-                    {vehicle.name}
-                    {vehicle.driver && (
-                      <span className="text-muted-foreground"> · {t('driver', { name: vehicle.driver })}</span>
-                    )}
-                  </p>
-                  {hasChips && (
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      {vehicle.via_auftrag && (
-                        // A fact, so the ink chip; the route glyph wears the Auftrag's own colour (COL-04).
-                        <span className="type-caption inline-flex shrink-0 items-center gap-1 rounded-sm bg-foreground/10 px-1.5 py-0.5 text-foreground">
-                          <Waypoints
-                            className="h-3 w-3 shrink-0"
-                            style={assignment.group_id ? { color: auftragColor(assignment.group_id, assignment.group_color) } : undefined}
-                          />
-                          {t('vehicleViaAuftrag')}
-                        </span>
-                      )}
-                      {/* The board's own driver-stay chip: neutral ink, the words in
-                          full, pin / return arrow – a fact, not a «schau hin». Amber
-                          on this page is for «kein Rapport». Nothing at all when the
-                          answer is null: an Auftrag has no driver-stay toggle, so
-                          «kehrt zurück» there would be the board answering for a
-                          decision nobody made. */}
-                      <DriverStayGlyph stays={vehicle.stays ?? undefined} size="caption" />
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+            {vehicles.map(vehicle => (
+              <div key={vehicle.name} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <p className="min-w-0 break-words">
+                  {vehicle.name}
+                  {vehicle.driver && <span className="text-muted-foreground"> · {vehicle.driver}</span>}
+                </p>
+                {vehicle.via_auftrag && (
+                  // A fact, so the ink chip; the route glyph wears the Auftrag's own colour (COL-04).
+                  <span className="type-caption inline-flex shrink-0 items-baseline gap-1 rounded-sm bg-foreground/10 px-1.5 py-0.5 text-foreground [&>svg]:self-center">
+                    <Waypoints
+                      className="h-3 w-3 shrink-0"
+                      style={assignment.group_id ? { color: auftragColor(assignment.group_id, assignment.group_color) } : undefined}
+                    />
+                    {t('vehicleViaAuftrag')}
+                  </span>
+                )}
+                {/* The board's own driver-stay chip: neutral ink, the words in
+                    full, pin / return arrow – a fact, not a «schau hin». Amber
+                    on this page is for «kein Rapport». Nothing at all when the
+                    answer is null: an Auftrag has no driver-stay toggle, so
+                    «kehrt zurück» there would be the board answering for a
+                    decision nobody made. */}
+                <DriverStayGlyph stays={vehicle.stays ?? undefined} size="caption" className="items-baseline [&>svg]:self-center" />
+              </div>
+            ))}
           </div>
         </BriefingRow>
       )}

@@ -64,7 +64,7 @@ describe('login page in French', () => {
   it('renders the French copy, not German and not raw keys', async () => {
     renderIn('fr')
 
-    expect(await screen.findByText(fr.login.page.submit)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: fr.login.page.submit })).toBeInTheDocument()
     expect(screen.getByText(fr.login.page.usernameLabel)).toBeInTheDocument()
     // The German equivalents must be gone — a fallback here would be silent.
     expect(screen.queryByText(de.login.page.submit)).not.toBeInTheDocument()

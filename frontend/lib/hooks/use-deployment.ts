@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
 import type { ApiDeployment } from '@/lib/api/types'
+import { useLastKnown } from '@/lib/hooks/use-last-known'
 import { queryKeys } from '@/lib/query/keys'
 
 /**
@@ -27,13 +28,31 @@ export const PRODUCTION_DEPLOYMENT: ApiDeployment = {
 }
 
 export function useDeployment(): ApiDeployment {
-  const query = useQuery({
+  return useDeploymentQuery().data ?? PRODUCTION_DEPLOYMENT
+}
+
+const isLabel = (value: unknown): value is string => typeof value === 'string'
+
+/**
+ * The name the band at the top carries ('' = no band), and whether the server has said so. Until
+ * it has – also when the request failed – this is what the device heard last time: the band keeps
+ * its room, so a staging page does not move when the answer comes, fails or comes later.
+ */
+export function useDeploymentBand(): { label: string; confirmed: boolean } {
+  const { data } = useDeploymentQuery()
+  // A standby box has its own band, with the mirror's state and the takeover (standby-band.tsx).
+  const answer = data ? (data.role === 'standby' ? '' : (data.label ?? '')) : undefined
+  const label = useLastKnown('kp-deployment-band', answer, isLabel)
+  return { label: label ?? '', confirmed: answer !== undefined }
+}
+
+function useDeploymentQuery() {
+  return useQuery({
     queryKey: queryKeys.deployment,
     queryFn: () => apiClient.getDeployment(),
     // An answer holds for the page's life; «no answer» (null) is asked again on the next mount.
     staleTime: (q) => (q.state.data ? Infinity : 0),
   })
-  return query.data ?? PRODUCTION_DEPLOYMENT
 }
 
 /**

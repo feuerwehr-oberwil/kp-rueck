@@ -124,5 +124,7 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
     setChecklistOverridesVersion,
     handleChecklistOpenChange,
     checklistProgress,
+    /** The progress is an answer – not the «0/0» of before the first read. */
+    checklistKnown: isDemo || !!checklistFacts,
   }
 }

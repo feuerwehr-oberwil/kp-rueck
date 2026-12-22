@@ -55,7 +55,7 @@ function AlarmBody({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The /alarm frame: the shared link-page header (solid, 56px, the same bar as /check-in, /feld
+ * The /alarm frame: the shared link-page header (solid, 61px, the same bar as /check-in, /feld
  * and /reko) with the Ereignis as its context line, then the column. The screens put their
  * title in the bar instead of a 24px heading of their own. In an Übung the ÜBUNGSMODUS badge
  * sits at the bar's right end, not in a row of its own above the form (owner, 24.11.2026).
@@ -811,12 +811,23 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
         <Label htmlFor="title" className="text-sm font-semibold text-muted-foreground">
           {t('messageLabel')} <span className="text-muted-foreground" aria-hidden="true">*</span>
         </Label>
-        <Input
+        {/* One line that grows: a caller's sentence cut mid-word at the field's edge read as
+            broken (owner, 21.12.2026, pick 1C). Still one line of text – Enter (with or without
+            Shift) sends the form as the input did, and a pasted line break becomes a space. No
+            resize grip: it grows by itself. */}
+        <Textarea
           id={MESSAGE_FIELD_ID}
+          rows={1}
           value={message}
-          onChange={(e) => setMessage(e.target.value)}
+          onChange={(e) => setMessage(e.target.value.replace(/\s*\n\s*/g, ' '))}
+          onKeyDown={(e) => {
+            // keyCode 229: Safari confirms IME text with an Enter whose isComposing is false.
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+            e.preventDefault()
+            e.currentTarget.form?.requestSubmit()
+          }}
           placeholder={t('messagePlaceholder')}
-          className="mt-2 h-12 text-base"
+          className="mt-2 min-h-12 resize-none py-3 text-base"
           aria-required="true"
           aria-invalid={showMessageError || undefined}
           aria-describedby={showMessageError ? formMessageId(MESSAGE_FIELD_ID) : undefined}

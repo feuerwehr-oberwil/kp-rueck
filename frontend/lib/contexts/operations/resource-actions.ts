@@ -12,6 +12,7 @@ import { translateOutsideReact } from "@/lib/i18n-messages"
 import { findRecentRemoval, recordRemoval } from "@/lib/recent-removals"
 import { formatAgo } from "@/lib/duration"
 import { drivenElsewhere, type DrivenElsewhere } from "@/lib/driver-conflict"
+import { driverNotCheckedToast } from "@/lib/driver-check-toast"
 import { planNext } from "@/lib/planned-actions"
 import { isOpenReko, mergeOpenOrder, rekosOf } from "@/lib/reko-order"
 import type { Operation, OperationsContextType } from "./types"
@@ -554,31 +555,45 @@ export function createResourceActions(board: BoardMutationContext) {
   // Settling until the driver check below has answered — see `beginAssignmentSettling`.
   /** Prompt for a driver if the vehicle just put on `operationId` has none yet. Drivers are
    *  event-scoped (EventSpecialFunction), so a vehicle that already has a driver from elsewhere
-   *  in the event isn't prompted again. Non-fatal: if we can't determine the driver state, we
-   *  simply skip the prompt. Used after an assign and after a «Jetzt verschieben» transfer
-   *  (`onTargetPerServer` when the board could not reload after it). */
-  const askForDriverIfNone = async (vehicleId: string, vehicleName: string, operationId: string, onTargetPerServer = false) => {
+   *  in the event isn't prompted again. Non-fatal: if the driver state does not arrive, a toast
+   *  says so and offers the question («Fahrer prüfen», `retry`) – never a silent skip. Used after an
+   *  assign and after a «Jetzt verschieben» transfer (`onTargetPerServer` when the board could
+   *  not reload after it). */
+  const askForDriverIfNone = async (
+    vehicleId: string,
+    vehicleName: string,
+    operationId: string,
+    onTargetPerServer = false,
+    retry = false,
+  ): Promise<void> => {
     const eventId = selectedEvent?.id
     if (!eventId) return
+    // Guard against the assign→remove race: this runs two network round-trips after the
+    // assignment, so the operator may have already unassigned the vehicle. Only prompt or warn
+    // while it is still on this incident, otherwise the prompt appears to fire on *un*assignment.
+    // `onTargetPerServer`: the transfer just committed it there, but the board could not reload.
+    const stillAssigned = () =>
+      onTargetPerServer ||
+      (operationsRef.current.find((op) => op.id === operationId)?.vehicles.some((v) => v.vehicleId === vehicleId) ?? false)
+    // «Fahrer prüfen» on a vehicle that has left the card since looks nothing up.
+    if (retry && !stillAssigned()) return
     try {
       const functions = await apiClient.getEventSpecialFunctions(eventId)
       // The operator switched Ereignis meanwhile: the prompt would write to that one (Sol review).
       if (selectedEventIdRef.current !== eventId) return
       const hasDriver = functions.some((f) => f.function_type === "driver" && f.vehicle_id === vehicleId)
-      // Guard against the assign→remove race: this runs two network round-trips after the
-      // assignment, so the operator may have already unassigned the vehicle. Only prompt if
-      // it's still on this incident, otherwise the prompt appears to fire on *un*assignment.
-      // `onTargetPerServer`: the transfer just committed it there, but the board could not reload.
-      const stillAssigned =
-        onTargetPerServer ||
-        operationsRef.current.find((op) => op.id === operationId)?.vehicles.some((v) => v.vehicleId === vehicleId)
-      if (!hasDriver && stillAssigned) {
-        // Carrying the incident is what lets the prompt offer to take the vehicle back off
-        // it when nobody is found to drive it.
-        setVehicleNeedingDriver({ vehicleId, vehicleName, incidentId: operationId })
+      if (!hasDriver && stillAssigned()) {
+        // Carrying the incident is what lets the prompt offer to take the vehicle back off it
+        // when nobody is found to drive it. A driver prompt already open (another vehicle's) is
+        // not replaced under the operator.
+        setVehicleNeedingDriver((open) => open ?? { vehicleId, vehicleName, incidentId: operationId })
       }
     } catch (err) {
       console.error("Failed to check vehicle driver state:", err)
+      // «Fahrer prüfen» asks again – by then the board shows where the vehicle really is.
+      if (selectedEventIdRef.current === eventId && stillAssigned()) {
+        driverNotCheckedToast(vehicleName, () => askForDriverIfNone(vehicleId, vehicleName, operationId, false, true))
+      }
     }
   }
 

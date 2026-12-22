@@ -89,6 +89,20 @@ function renderBare(props: Partial<React.ComponentProps<typeof MobileIncidentLis
   )
 }
 
+describe('MobileIncidentListView — before the first answer', () => {
+  it('says that it is loading, not that there are no Einsätze', () => {
+    renderBare({ isLoading: true })
+    expect(screen.getByText('Einsätze werden geladen …')).toBeInTheDocument()
+    expect(screen.queryByText('Keine aktiven Einsätze')).not.toBeInTheDocument()
+  })
+
+  it('says that the load failed, not that there are no Einsätze', () => {
+    renderBare({ loadFailed: true })
+    expect(screen.getByRole('alert')).toHaveTextContent('Einsätze konnten nicht geladen werden')
+    expect(screen.queryByText('Keine aktiven Einsätze')).not.toBeInTheDocument()
+  })
+})
+
 describe('MobileIncidentListView — the search', () => {
   afterEach(() => {
     groupsState.groups = []
@@ -308,7 +322,7 @@ describe('MobileIncidentListView — «Sortieren» in the funnel', () => {
 })
 
 describe('MobileIncidentListView — opened from outside (notification, ?detail=1)', () => {
-  it('an open request opens the phone Einsatz sheet of that incident', () => {
+  it('an open request opens the phone Einsatz sheet of that incident', async () => {
     const operations = [op('1', 'Hauptstrasse 41', 'incoming'), op('2', 'Langegasse 97', 'incoming')]
     const { rerender } = renderWithIntl(
       <MobileIncidentListView operations={operations} materials={[]} formatLocation={(a) => a} />,
@@ -322,6 +336,6 @@ describe('MobileIncidentListView — opened from outside (notification, ?detail=
         openRequest={{ incidentId: '2', nonce: 1 }}
       />,
     )
-    expect(screen.getByTestId('phone-sheet').textContent).toBe('Langegasse 97')
+    expect((await screen.findByTestId('phone-sheet')).textContent).toBe('Langegasse 97')
   })
 })

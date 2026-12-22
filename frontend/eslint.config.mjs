@@ -151,7 +151,7 @@ export default [
   {
     files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "lib/hooks/**/*.{ts,tsx}"],
     ignores: TESTS,
-    rules: { "kp/no-effect-read": "warn" },
+    rules: { "kp/no-effect-read": "warn", "kp/no-empty-before-loaded": "error" },
   },
   {
     files: ["app/**/*.tsx", "components/**/*.tsx", "lib/**/*.tsx"],

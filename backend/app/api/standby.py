@@ -29,7 +29,12 @@ from ..models import JournalEntry, User
 from ..services.photo_storage import photo_storage
 from ..standby import Lead, MirrorState, StandbyError, hosted_leads, mirror_state, take_over
 from ..standby_sync import CONFLICTS, HOSTED, STANDBY, Op, apply_ops, event_tables
-from ..websocket_manager import broadcast_closure_update, broadcast_group_update, broadcast_incident_update
+from ..websocket_manager import (
+    broadcast_closure_update,
+    broadcast_event_update,
+    broadcast_group_update,
+    broadcast_incident_update,
+)
 
 router = APIRouter(prefix="/standby", tags=["standby"])
 
@@ -229,6 +234,8 @@ async def apply_from_box(
     _contact[body.event_id] = (datetime.now(UTC), body.pending)
     if any(r == "ok" for r in results) and ops:
         _refresh(background_tasks)
+        # An archive or restore made on the box: the boards here read the Ereignis again.
+        background_tasks.add_task(broadcast_event_update, body.event_id)
     return schemas.StandbySyncApplied(results=results)
 
 
@@ -368,6 +375,7 @@ async def resolve_conflict(
         body.choice,
     )
     _refresh(background_tasks)
+    background_tasks.add_task(broadcast_event_update, event_id)  # an archive decided here
     return schemas.StandbyResolved(resolved=conflict_id, choice=body.choice)
 
 
