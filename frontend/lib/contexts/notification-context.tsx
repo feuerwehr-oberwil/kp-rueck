@@ -73,10 +73,11 @@ interface NotificationContextValue {
    * skipped the Material-Entscheid would be a completion nobody can explain.
    * Null while no such page is mounted, and the notification then offers no
    * button rather than a broken one.
+   * Resolves true once the server saved the move: only then is the entry done.
    */
-  fieldAction: ((incidentId: string, kind: FieldNudgeKind) => void) | null
+  fieldAction: ((incidentId: string, kind: FieldNudgeKind) => Promise<boolean>) | null
   registerFieldActionHandler: (
-    handler: ((incidentId: string, kind: FieldNudgeKind) => void) | null,
+    handler: ((incidentId: string, kind: FieldNudgeKind) => Promise<boolean>) | null,
   ) => void
   /**
    * Fulfil a field request (R13) straight from the sidebar: open the board's
@@ -270,10 +271,10 @@ export function NotificationProvider({
   // to RENDER differently depending on whether anybody can perform the move, so
   // registering one has to re-render the consumers.
   const [fieldAction, setFieldAction] = useState<
-    ((incidentId: string, kind: FieldNudgeKind) => void) | null
+    ((incidentId: string, kind: FieldNudgeKind) => Promise<boolean>) | null
   >(null)
   const registerFieldActionHandler = useCallback(
-    (handler: ((incidentId: string, kind: FieldNudgeKind) => void) | null) => {
+    (handler: ((incidentId: string, kind: FieldNudgeKind) => Promise<boolean>) | null) => {
       // The setter form would CALL a function argument; wrap it.
       setFieldAction(() => handler)
     },

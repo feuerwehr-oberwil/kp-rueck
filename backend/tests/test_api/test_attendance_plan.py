@@ -151,6 +151,7 @@ async def test_feld_sets_only_its_own_plan_and_reads_it_back(
     token = await feld_device_token(db_session, plan_event.id, person.id)
     response = await client.put(f"/api/feld/attendance/{person.id}/plan?token={token}", json={"planned_until": _at(90)})
     assert response.status_code == 200, response.text
+    assert "earlier_stints" not in response.json()
     feed = (await client.get(f"/api/feld/assignments/{person.id}?token={token}")).json()
     assert feed["planned_until"] is not None and feed["checked_in"] is False
 

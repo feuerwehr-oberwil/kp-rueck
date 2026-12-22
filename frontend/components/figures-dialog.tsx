@@ -18,6 +18,7 @@ import { useTranslations } from "next-intl"
 import { ResponsiveDialog, ResponsiveDialogBody } from "@/components/ui/responsive-dialog"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import { EventFiguresPanel } from "@/components/event-figures"
+import { Lagemeldung } from "@/components/lagemeldung"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { getIncidentRefParts } from "@/lib/incident-types"
@@ -68,6 +69,7 @@ export function FiguresDialog() {
       enabled={open}
       onOpenIncident={openIncident}
       incidentLabel={incidentLabel}
+      lagemeldung={(figures, loadedAt) => <Lagemeldung figures={figures} loadedAt={loadedAt} />}
     />
   )
 

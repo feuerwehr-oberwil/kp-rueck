@@ -25,8 +25,8 @@ from ..crud import divera as divera_crud
 from ..database import async_session_maker
 from ..websocket_manager import broadcast_divera_responses_update
 from . import divera_responses
-from .alarm_attach import try_auto_attach
-from .divera_intake import broadcast_emergency_received
+from .alarm_attach import fill_late_pin, try_auto_attach
+from .divera_intake import broadcast_emergency_received, pin
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,8 @@ _AlarmCallback = Callable[[schemas.DiveraWebhookPayload], Awaitable[bool]]
 _ResponsesSink = Callable[[dict[int, dict[str, Any]]], Awaitable[None]]
 # Which of these Divera alarm ids are in the pool already – one query for the whole list.
 _KnownIds = Callable[[list[int]], Awaitable[set[int]]]
+# Where the listed alarms that are in the pool already go: their coordinates may be new.
+_FillPins = Callable[[list[schemas.DiveraWebhookPayload]], Awaitable[None]]
 
 
 #: How long one request to Divera may take.
@@ -88,6 +90,8 @@ class DiveraPoller:
         self.responses_sink: _ResponsesSink | None = None
         # Set by `start_divera_polling`; None = every listed alarm is tried against the cap.
         self.known_alarm_ids: _KnownIds | None = None
+        # Set by `start_divera_polling`; None = late coordinates are not filled in.
+        self.fill_pins: _FillPins | None = None
         # Per unknown alarm, the poll that last tried it: the least recently tried go first.
         self._tried_in_poll: dict[int, int] = {}
         self._poll_number = 0
@@ -244,6 +248,12 @@ class DiveraPoller:
         if new_count > 0:
             logger.info(f"Divera poll: found {new_count} new alarm(s)")
 
+        if self.fill_pins is not None:
+            try:
+                await self.fill_pins([a for a in alarms if a.id in known])
+            except Exception as e:
+                logger.error("Error filling in late Divera coordinates: %s", type(e).__name__)
+
         # After the intake, so an alarm this poll just took into the pool gets its answers too.
         if self.responses_sink is not None:
             try:
@@ -366,6 +376,21 @@ async def _known_polled_alarm_ids(divera_ids: list[int]) -> set[int]:
         return await divera_crud.known_divera_ids(db, divera_ids)
 
 
+async def _fill_polled_pins(alarms: list[schemas.DiveraWebhookPayload]) -> None:
+    """Coordinates that came after an alarm's first version (``fill_late_pin``). One query for the
+    list; then a transaction per alarm, because each one locks an alarm and then its card."""
+    placed = [alarm for alarm in alarms if pin(alarm.lat, alarm.lng)]
+    if not placed:
+        return
+    async with async_session_maker() as db:
+        without_pin = await divera_crud.divera_ids_without_pin(db, [alarm.id for alarm in placed])
+    for alarm in placed:
+        if alarm.id in without_pin:
+            async with async_session_maker() as db:
+                await fill_late_pin(db, alarm)
+                await db.commit()  # this loop owns the transaction
+
+
 async def _store_polled_responses(snapshots: dict[int, dict[str, Any]]) -> None:
     """Store the Rückmeldungen of the polled alarms; tell the boards when they changed."""
     async with async_session_maker() as db:
@@ -386,4 +411,5 @@ async def start_divera_polling() -> None:
         return
     divera_poller.responses_sink = _store_polled_responses
     divera_poller.known_alarm_ids = _known_polled_alarm_ids
+    divera_poller.fill_pins = _fill_polled_pins
     await divera_poller.start_polling(_take_in_polled_alarm)

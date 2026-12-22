@@ -151,21 +151,26 @@ function storeDismissal(incidentId: string, kind: FieldNudgeKind): void {
   emit()
 }
 
-/**
- * Answered by moving the card — also called from the notification list, where
- * the same question can be answered without ever finding the card. Both paths
- * have to write the same answer or the card would go on asking about a move it
- * has already made.
- */
-export function storeFieldNudgeConfirmation(incidentId: string, kind: FieldNudgeKind): void {
-  storeConfirmation(incidentId, kind)
-}
+/** The column the field's report describes. */
+const MOVE_TO = { arrived: "active", complete: "returning" } as const satisfies Record<FieldNudgeKind, OperationStatus>
 
-function storeConfirmation(incidentId: string, kind: FieldNudgeKind): void {
+/**
+ * Answer by moving the card – the nudge's «Verschieben», and the bell's on the board and the
+ * Karte, where the same question is answered without ever finding the card. Every copy of the
+ * question goes at once; a move the server did not take brings it back. Resolves like
+ * `changeStatusToTop`: true once the move is saved.
+ */
+export async function answerFieldNudge(
+  incidentId: string,
+  kind: FieldNudgeKind,
+  changeStatusToTop: (operationId: string, newStatus: OperationStatus) => Promise<boolean>,
+): Promise<boolean> {
   const key = dismissalKey(incidentId, kind)
-  if (confirmed.has(key)) return
   confirmed.add(key)
   emit()
+  const moved = await changeStatusToTop(incidentId, MOVE_TO[kind])
+  if (!moved && confirmed.delete(key)) emit()
+  return moved
 }
 
 function clearAnswer(incidentId: string, kind: FieldNudgeKind): void {
@@ -232,8 +237,7 @@ export function FieldStatusNudge({
   // top of its column all over again.
   const confirm = useCallback((kind: FieldNudgeKind) => {
     if (isAnswered(operation.id, kind)) return
-    storeConfirmation(operation.id, kind)
-    void changeStatusToTop(operation.id, kind === "complete" ? "returning" : "active")
+    void answerFieldNudge(operation.id, kind, changeStatusToTop)
   }, [changeStatusToTop, operation.id])
 
   const rows: Array<{ kind: FieldNudgeKind; text: string }> = []

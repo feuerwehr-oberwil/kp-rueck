@@ -32,7 +32,14 @@ from ..models import (
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
-from .assignments import _reko_personnel_ids, ensure_assignable, leader_not_personnel_error, leader_rank, released_error
+from .assignments import (
+    _reko_personnel_ids,
+    ensure_assignable,
+    ensure_not_down_in_exercise,
+    leader_not_personnel_error,
+    leader_rank,
+    released_error,
+)
 from .locking import lock_groups, lock_resource
 from .planned_assignments import ensure_not_busy, fulfil
 
@@ -191,6 +198,7 @@ async def assign_group_resource(
     # The Auftrag row is locked, and every stop add/remove takes that lock first, so
     # its stop list holds still until the commit.
     ensure_assignable(resource, event=event, auftrag_closed=await auftrag_is_closed(db, group_id))
+    await ensure_not_down_in_exercise(db, resource, event)
     if exclusive:
         await ensure_not_busy(db, resource, resource_type, event_id=group.event_id, group_id=group_id)
 
@@ -250,7 +258,7 @@ async def unassign_group_resource(
     group_id: uuid.UUID,
     assignment_id: uuid.UUID,
     current_user: User,
-    request: Request,
+    request: Request | None,
 ) -> bool:
     """Soft-release a resource from an Auftrag (set ``unassigned_at``).
 

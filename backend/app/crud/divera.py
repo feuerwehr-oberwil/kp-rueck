@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -162,6 +162,18 @@ async def known_divera_ids(db: AsyncSession, divera_ids: Iterable[int]) -> set[i
         )
         known.update(divera_id for divera_id in rows.all() if divera_id is not None)
     return known
+
+
+async def divera_ids_without_pin(db: AsyncSession, divera_ids: Iterable[int]) -> set[int]:
+    """Which of these alarms are in the pool without a place on the map (``divera_intake.card_pin``)."""
+    alarm = models.DiveraEmergency
+    rows = await db.scalars(
+        select(alarm.divera_id).where(
+            alarm.divera_id.in_(list(divera_ids)),
+            or_(alarm.latitude.is_(None), alarm.longitude.is_(None), and_(alarm.latitude == 0, alarm.longitude == 0)),
+        )
+    )
+    return {divera_id for divera_id in rows if divera_id is not None}
 
 
 async def get_divera_emergency_by_divera_id(

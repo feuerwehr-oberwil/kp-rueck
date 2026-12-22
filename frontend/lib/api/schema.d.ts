@@ -767,6 +767,9 @@ export interface paths {
          *        auto-attach enabled — otherwise it stays in the pool for manual attachment
          *     4. Broadcasts WebSocket notification to frontend
          *     5. Returns 200 OK to Divera
+         *
+         *     A repeat of a known alarm is ignored, except for coordinates its first version did not have
+         *     (``fill_late_pin``).
          */
         post: operations["receive_divera_webhook_api_divera_webhook_post"];
         delete?: never;
@@ -1350,6 +1353,8 @@ export interface paths {
          * Append Journal Line
          * @description A manual line — something that happened and belongs to no card, or one that the
          *     operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+         *     A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
+         *     `event_archived_no_new`; a plain line stays allowed.
          */
         post: operations["append_journal_line_api_events__event_id__journal_post"];
         delete?: never;
@@ -2306,7 +2311,9 @@ export interface paths {
          * @description «An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).
          *
          *     Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
-         *     a marked card: no send, the same card. 403 `kp_front_off` in the demo, an Übung or on a
+         *     a marked card: no send, the same card – unless its address moved since the last send, then it
+         *     goes as a correction (`corrected`, mock pick 23 A). `created: false` confirms nothing of what
+         *     was sent: the card says «gesendet, nicht bestätigt» (`kp_front_status`). 403 `kp_front_off` in the demo, an Übung or on a
          *     role that refuses it, 409 `kp_front_not_leading` where the other system leads the
          *     Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
          *     (`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP
@@ -5889,7 +5896,7 @@ export interface paths {
         put?: never;
         /**
          * Simulate Pickup
-         * @description Inject "Abholung nötig" / "Abholung erledigt" on its own (decision 24).
+         * @description Inject "Abholung nötig" / "Abholung disponiert" on its own (decision 24).
          *
          *     Until now a pickup could only be simulated bundled with "Einsatz beendet",
          *     which is the one moment a real crew often does *not* know yet: the vehicle
@@ -5898,7 +5905,7 @@ export interface paths {
          *     raise the warning but never clear it.
          *
          *     Goes through ``crud.feld.record_pickup``, so the Restliste, the map and the
-         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»
+         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»
          *     is the lift that came (``self_drive=False``), never «Wir fahren selbst».
          */
         post: operations["simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post"];
@@ -5921,8 +5928,8 @@ export interface paths {
          * Simulate Vehicle Breakdown
          * @description Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
          *
-         *     Raises a critical exercise notification, writes the fact on the incident and stops the
-         *     vehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The
+         *     Raises a critical exercise notification, writes the fact on the incident and parks the
+         *     vehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The
          *     assignment is deliberately left in place: cleaning up is the exercise.
          *
          *     The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
@@ -6584,6 +6591,12 @@ export interface components {
              * @enum {string}
              */
             purpose?: "crew" | "reko";
+            not_present?: components["schemas"]["NotPresent"] | null;
+            /**
+             * Down In Exercise
+             * @default false
+             */
+            down_in_exercise?: boolean;
         };
         /**
          * AssignmentUpdate
@@ -6625,6 +6638,22 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
+        };
+        /**
+         * AttendanceStint
+         * @description One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`).
+         */
+        AttendanceStint: {
+            /**
+             * Checked In At
+             * Format: date-time
+             */
+            checked_in_at: string;
+            /**
+             * Checked Out At
+             * Format: date-time
+             */
+            checked_out_at: string;
         };
         /** AuditCleanupHealth */
         AuditCleanupHealth: {
@@ -9882,6 +9911,8 @@ export interface components {
             pickup_requested_by?: string | null;
             /** Kp Front Handoff At */
             kp_front_handoff_at?: string | null;
+            /** Kp Front Status */
+            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
             /**
              * Field Requests
              * @default []
@@ -10198,6 +10229,8 @@ export interface components {
             pickup_requested_by?: string | null;
             /** Kp Front Handoff At */
             kp_front_handoff_at?: string | null;
+            /** Kp Front Status */
+            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
             /**
              * Field Requests
              * @default []
@@ -10615,6 +10648,11 @@ export interface components {
             incident: components["schemas"]["IncidentResponse"];
             /** Created */
             created: boolean | null;
+            /**
+             * Corrected
+             * @default false
+             */
+            corrected?: boolean;
         };
         /**
          * KpFrontPreview
@@ -10629,7 +10667,15 @@ export interface components {
             /** Alarm Time Known */
             alarm_time_known: boolean;
             /** Sent */
-            sent?: ("same" | "changed" | "unknown") | null;
+            sent?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
+            /** Handed At */
+            handed_at?: string | null;
+            previous?: components["schemas"]["KpFrontAlarm"] | null;
+            /**
+             * Correction
+             * @default false
+             */
+            correction?: boolean;
         };
         /**
          * KpFrontSend
@@ -11042,6 +11088,17 @@ export interface components {
             authorization_url: string;
         };
         /**
+         * NotPresent
+         * @description A person assigned here who is not checked in at the Ereignis: went home (``checked_out_at``)
+         *     or never checked in (``None``). The card names them and offers «Freigeben» (mock pick 15B).
+         */
+        NotPresent: {
+            /** Name */
+            name: string;
+            /** Checked Out At */
+            checked_out_at?: string | null;
+        };
+        /**
          * NotificationDismiss
          * @description `POST /notifications/{id}/dismiss`: the `version` the bell showed.
          *
@@ -11433,6 +11490,11 @@ export interface components {
             /** Planned Until */
             planned_until?: string | null;
             /**
+             * Earlier Stints
+             * @default []
+             */
+            earlier_stints?: components["schemas"]["AttendanceStint"][];
+            /**
              * Is Assigned
              * @default false
              */
@@ -11506,6 +11568,11 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
+            /**
+             * Earlier Stints
+             * @default []
+             */
+            earlier_stints?: components["schemas"]["AttendanceStint"][];
             /**
              * Is Assigned
              * @default false
@@ -12432,6 +12499,10 @@ export interface components {
             mitspieler: boolean;
             /** Steps */
             steps: components["schemas"]["RegieStep"][];
+            /** Kp Move */
+            kp_move?: ("dispatch" | "close" | "replace") | null;
+            /** Kp Waiting Since */
+            kp_waiting_since?: string | null;
         };
         /**
          * RegieStateResponse
@@ -12470,7 +12541,7 @@ export interface components {
         };
         /**
          * RegieStep
-         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled.
+         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled.
          */
         RegieStep: {
             /**
@@ -12485,6 +12556,8 @@ export interface components {
             key: "reko_arrived" | "reko_report" | "drive_to_incident" | "vehicle_on_scene" | "field_complete" | "drive_to_magazin" | "rapport";
             /** Due At */
             due_at: string | null;
+            /** Withheld */
+            withheld: boolean;
             /** Rolling */
             rolling: boolean;
             /** Progress */
@@ -14131,6 +14204,11 @@ export interface components {
              * @default false
              */
             is_leader?: boolean;
+            /**
+             * Went Home
+             * @default false
+             */
+            went_home?: boolean;
         };
         /**
          * ViewerData
@@ -19680,6 +19758,8 @@ export interface operations {
             query: {
                 /** @description Event whose attendance row is removed */
                 event_id: string;
+                /** @description The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again). */
+                departure?: string | null;
             };
             header?: never;
             path: {
