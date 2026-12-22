@@ -379,11 +379,11 @@ async def _pickup_acks(
         for group_id, stop_row in stop_rows.tuples():
             on_a_stop.setdefault((group_id, stop_row.resource_id), []).append(stop_row)
         for incident_id, requested_at in open_requests.items():
-            # The earliest vehicle put there after the request – not one that was out already and
-            # only moved up to the Auftrag.
+            # The earliest vehicle put there after the request – not one that moved up to the
+            # Auftrag from another stop, or that was with this crew when they asked.
             for vehicle, row in sorted(there[incident_id], key=lambda at: at[1].assigned_at):
                 moved_up = isinstance(row, IncidentGroupAssignment) and any(
-                    before.assigned_at < requested_at
+                    (before.incident_id != incident_id or before.assigned_at < requested_at)
                     and (before.unassigned_at is None or before.unassigned_at >= row.assigned_at)
                     for before in on_a_stop.get((row.incident_group_id, vehicle.id), [])
                 )

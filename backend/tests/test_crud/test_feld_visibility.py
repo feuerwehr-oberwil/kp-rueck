@@ -1116,53 +1116,59 @@ class TestPickupAcks:
         assert row["pickup_vehicle"] == "Mowa"
 
     @pytest.mark.asyncio
-    async def test_a_vehicle_put_on_the_auftrag_after_the_request_is_the_ack_too(
-        self, db_session: AsyncSession, test_event: Event, test_user: User
+    @pytest.mark.parametrize(
+        ("stop_row", "answer"),
+        [
+            pytest.param(None, "Mowa", id="put on the Auftrag"),
+            # «Wir übernehmen» and «Übertragen» give the Auftrag a row for a vehicle a stop has;
+            # «Übertragen» releases the stop's row.
+            pytest.param(("here", -60, False), None, id="with the crew before the request, copied"),
+            pytest.param(("here", -60, True), None, id="with the crew before the request, moved up"),
+            pytest.param(("next stop", -60, False), None, id="copied from another stop"),
+            pytest.param(("next stop", 1, False), None, id="sent to another stop after it, copied"),
+            pytest.param(("here", 1, True), "Mowa", id="sent here after the request, then moved up"),
+        ],
+    )
+    async def test_a_vehicle_that_is_new_on_the_auftrag_after_the_request_is_the_ack(
+        self,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+        stop_row: tuple[str, int, bool] | None,
+        answer: str | None,
     ):
+        """``stop_row``: which stop had the vehicle, since when (minutes from the request), released."""
         person = await _person(db_session, "Egger Olivier")
         incident = await self._requested(db_session, test_event, test_user, person)
+        next_stop = await _incident(db_session, test_event, test_user, "Nebenan")
         group = IncidentGroup(id=uuid.uuid4(), event_id=test_event.id, name="Sturmholz Nord")
         db_session.add(group)
         await db_session.commit()
-        incident.group_id = group.id
-        now = datetime.now(UTC)
-        # The crew's own vehicle: at the stop before the request, on the Auftrag after it. It is
-        # no pickup, whether its stop row stays («Wir übernehmen») or is released («Übertragen»).
-        there = await _vehicle(db_session, "TLF 1")
-        own = IncidentAssignment(
-            incident_id=incident.id,
-            resource_type="vehicle",
-            resource_id=there.id,
-            assigned_at=now - timedelta(hours=1),
-        )
-        db_session.add_all(
-            [
-                own,
-                IncidentGroupAssignment(
-                    incident_group_id=group.id, resource_type="vehicle", resource_id=there.id, assigned_at=now
-                ),
-            ]
-        )
-        await db_session.commit()
-        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] is None
-        own.unassigned_at = now
-        await db_session.commit()
-        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] is None
-        # … or came to the Auftrag from another of its stops.
-        other_stop = await _incident(db_session, test_event, test_user, "Nebenan")
-        other_stop.group_id, other_stop.group_position = group.id, 1
-        own.incident_id = other_stop.id
-        await db_session.commit()
-        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] is None
-
+        for position, stop in enumerate([incident, next_stop]):
+            stop.group_id, stop.group_position = group.id, position
+        requested_at = incident.pickup_requested_at
+        assert requested_at is not None
+        on_auftrag = requested_at + timedelta(minutes=2)
         mowa = await _vehicle(db_session, "Mowa")
         db_session.add(
             IncidentGroupAssignment(
-                incident_group_id=group.id, resource_type="vehicle", resource_id=mowa.id, assigned_at=now
+                incident_group_id=group.id, resource_type="vehicle", resource_id=mowa.id, assigned_at=on_auftrag
             )
         )
+        if stop_row is not None:
+            where, since, released = stop_row
+            db_session.add(
+                IncidentAssignment(
+                    incident_id=(incident if where == "here" else next_stop).id,
+                    resource_type="vehicle",
+                    resource_id=mowa.id,
+                    assigned_at=requested_at + timedelta(minutes=since),
+                    unassigned_at=on_auftrag if released else None,
+                )
+            )
         await db_session.commit()
-        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] == "Mowa"
+
+        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] == answer
 
     @pytest.mark.asyncio
     async def test_a_kp_clear_reads_as_disponiert_but_a_crew_clear_does_not(
