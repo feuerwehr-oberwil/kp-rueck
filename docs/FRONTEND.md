@@ -64,6 +64,37 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
 - The board snapshot (`lib/contexts/operations/`) keeps its own sync; it is not a query.
 - **UI Components**: shadcn/ui components in `components/ui/`
 
+## First paint
+
+What a page needs for its first screen is imported statically. Everything that only opens later –
+a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk of its own.
+
+- **`components/lazy-surfaces.ts` is the list.** Import a surface from there, never from its own
+  module: one static import from a page or the shell puts the code back in front of the first
+  paint. A new one is one `lazySurface(…)` entry (`lib/lazy-surface.tsx`); Settings sections are in
+  `app/settings/lazy-sections.tsx`.
+- **`closed` decides when a mounted surface is fetched.** Closed, it waits for `afterFirstScreen`
+  (`lib/first-screen.ts`): the launch cover is gone, and the operator moves, taps or types, or
+  2 s pass. Open, it is fetched at once. Fetched right after hydration instead, the chunks take the
+  line and the processor from the board's own data, and the cover stays up longer than before.
+- **Opened before its code is there**, a surface shows the wait, and after a failed try the reload
+  (`components/pending-surface.tsx`). Give one that opens over the page its `close`: the loading
+  window then holds the keyboard, so nothing typed reaches the board's shortcuts, and Esc closes it.
+  A chunk with several dialogs lists them, each with its «Abbrechen» (`severalDialogs`): one that
+  is missing there opens with no sign of it until the chunk is in.
+- **Hover and focus ask earlier**: spread `prefetchOn(Surface.prefetch)` on the control that opens
+  it.
+- **Hover is not enough on its own.** A board window stays open for days, and a deploy removes the
+  chunks it was built with. So every surface is also fetched without anyone asking.
+- **What listens for live events is never lazy** (the bell's rail, the toasts, the pickup prompt,
+  `AlarmInboxNews`): an event that arrives before the chunk is lost. Keep the listener in the shell
+  and make only the view lazy, as `useCommandPaletteOpen` and `useIncidentDialogs` do.
+- **Not `next/dynamic`**: a chunk that fails to load throws there into the page's error boundary.
+- **A late chunk brings no CSS of its own.** Next hands its stylesheet to React, and React holds every
+  update of the page until the file is in: on the board, the click that picked a card took effect
+  late and the next key was lost (22.12.2026). Import such a stylesheet in `app/layout.tsx` too;
+  `scripts/check-late-css.mjs` checks it after the build.
+
 ## Phone layout
 - **The phone frame (owner picks 1A + 2A, 24.11.2026)**: the pages about the open Ereignis
   (board, Lagekarte, «Alle Ereignisse», Übungs-Steuerung) start with the Ereignis pill

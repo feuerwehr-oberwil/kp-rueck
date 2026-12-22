@@ -61,7 +61,7 @@ import { SidePanel } from "@/components/kanban/side-panel"
 import { useVehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import { filterIncidents, routeSearchIndex } from "@/lib/incident-search"
 import { MobileIncidentListView } from "@/components/mobile/mobile-incident-list-view"
-import { IncidentDialogs, useIncidentDialogs } from "@/components/kanban/incident-dialogs"
+import { useIncidentDialogs } from "@/components/kanban/use-incident-dialogs"
 import { cn } from "@/lib/utils"
 import { useBoardLayoutPrefs } from "@/lib/hooks/use-board-layout-prefs"
 import { usePersistedState } from "@/lib/hooks/use-persisted-state"
@@ -78,7 +78,8 @@ import { useLockableOpen } from "@/lib/hooks/use-lockable-open"
 import { BoardHeader } from "@/components/board/board-header"
 import { useAbschnittFilter } from "@/components/board/abschnitt-filter"
 import { abschnittCounts, matchesAbschnitt } from "@/lib/abschnitt"
-import { BoardDialogs } from "@/components/board/board-dialogs"
+import { BoardDialogs, IncidentDialogs } from "@/components/lazy-surfaces"
+import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation"
 import { useBoardDialogActions } from "@/components/board/use-board-dialog-actions"
 import { useBoardDispatch } from "@/components/board/use-board-dispatch"
 import { useBoardDrops } from "@/components/board/use-board-drops"
@@ -1001,6 +1002,8 @@ export default function FireStationDashboard() {
         stopPickerGroupId={stopPickerGroupId}
         vehicleStatusSheetOpen={vehicleStatusSheetOpen}
       />
+      {/* It owns its «Mehr» sheets (components/mobile/phone-quick-sheets.tsx). */}
+      <MobileBottomNavigation currentPage="kanban" hasSelectedEvent={!!selectedEvent} />
       <IncidentDialogs
         dialogs={dialogs}
         vehicles={vehicleTypes}

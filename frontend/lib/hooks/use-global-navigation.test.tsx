@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => nav.pathname,
 }))
 const openCommandPalette = vi.hoisted(() => vi.fn())
-vi.mock("@/components/ui/command-palette", () => ({ openCommandPalette }))
+vi.mock("@/lib/app-events", () => ({ openCommandPalette }))
 const undoNewest = vi.hoisted(() => vi.fn(() => true))
 vi.mock("@/lib/toast-undo", () => ({ undoNewest }))
 

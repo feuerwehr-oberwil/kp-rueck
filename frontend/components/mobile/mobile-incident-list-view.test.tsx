@@ -322,7 +322,7 @@ describe('MobileIncidentListView — «Sortieren» in the funnel', () => {
 })
 
 describe('MobileIncidentListView — opened from outside (notification, ?detail=1)', () => {
-  it('an open request opens the phone Einsatz sheet of that incident', () => {
+  it('an open request opens the phone Einsatz sheet of that incident', async () => {
     const operations = [op('1', 'Hauptstrasse 41', 'incoming'), op('2', 'Langegasse 97', 'incoming')]
     const { rerender } = renderWithIntl(
       <MobileIncidentListView operations={operations} materials={[]} formatLocation={(a) => a} />,
@@ -336,6 +336,6 @@ describe('MobileIncidentListView — opened from outside (notification, ?detail=
         openRequest={{ incidentId: '2', nonce: 1 }}
       />,
     )
-    expect(screen.getByTestId('phone-sheet').textContent).toBe('Langegasse 97')
+    expect((await screen.findByTestId('phone-sheet')).textContent).toBe('Langegasse 97')
   })
 })
