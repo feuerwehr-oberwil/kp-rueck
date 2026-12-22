@@ -259,7 +259,10 @@ const renderMaterialTile = (material: Material) => {
             )}>
               {/* Expand/collapse toggle */}
               <button
+                type="button"
                 onClick={() => onToggleExpanded(groupId)}
+                aria-expanded={isExpanded}
+                aria-label={groupName}
                 className="cursor-pointer px-2 py-3"
               >
                 {isExpanded

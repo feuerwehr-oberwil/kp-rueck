@@ -308,6 +308,14 @@ export function BaseMap({
   children,
 }: BaseMapProps) {
   const t = useTranslations('map')
+  const mapWords = {
+    'AttributionControl.ToggleAttribution': t('controls.attribution'),
+    'Map.Title': t('controls.map'),
+    'Marker.Title': t('controls.marker'),
+    'NavigationControl.ZoomIn': t('controls.zoomIn'),
+    'NavigationControl.ZoomOut': t('controls.zoomOut'),
+    'Popup.Close': t('controls.closePopup'),
+  }
   const { isOnline, getOnlineRasterBasemap, handleTileError } = useMapMode()
   const { availability } = useTileAvailability()
   // A paint spec is data handed to the renderer, so unlike a CSS class it has to be recomputed
@@ -461,6 +469,8 @@ export function BaseMap({
         // Zoom and gesture handling stay at MapLibre's defaults – continuous zoom is the point of
         // the migration, so nothing here re-imposes Leaflet's stepping.
         attributionControl={false}
+        // MapLibre's own words (zoom buttons, canvas, markers) in the app's language.
+        locale={mapWords}
       >
         <MapAttribution />
 

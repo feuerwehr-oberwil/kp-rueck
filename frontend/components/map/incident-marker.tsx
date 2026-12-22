@@ -67,8 +67,8 @@ function IncidentPin({
       aria-expanded={expanded}
       // Highlighted = bigger plus the shared two-beat ink ring (`this-one-ring`, COL-05 A) – the
       // board's «this one». It was a blue halo, the colour of an Auftrag.
-      className={highlighted ? "this-one-ring" : undefined}
-      style={{ display: "block", transition: "all 0.2s ease", opacity: borderStyle.opacity, borderRadius: "50%", ...(highlighted ? {} : { outline: "none" }) }}
+      className={highlighted ? "this-one-ring" : "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"}
+      style={{ display: "block", transition: "all 0.2s ease", opacity: borderStyle.opacity, borderRadius: "50%" }}
       onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== " ") return
         event.preventDefault()

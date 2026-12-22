@@ -325,7 +325,14 @@ export function LinksQrSheet({
                 <ExternalLink className="size-3.5" />
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={() => void handleCopy(key)} disabled={!url}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCopy(key)}
+              disabled={!url}
+              title={tCommon("copyLink")}
+              aria-label={`${tCommon("copyLink")}: ${t(`${key}.title`)}`}
+            >
               {copied === key ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
             </Button>
             {printerEnabled && (

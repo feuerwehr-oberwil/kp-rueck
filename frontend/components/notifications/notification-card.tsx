@@ -173,7 +173,7 @@ export function NotificationCard({
         isClickable && 'cursor-pointer hover:ring-1 hover:ring-ring/30',
       )}
       role="article"
-      aria-label={`${severityLabel} notification`}
+      aria-label={t('ariaLabel', { severity: severityLabel })}
       onClick={() => {
         if (!isClickable) return
         if (dismissOnClick && !notification.dismissed && onDismiss) onDismiss(notification.id)

@@ -212,13 +212,15 @@ export function MapIncidentRail({
                           <span className="flex-shrink-0" title={priorityLabel}>
                             <PriorityGlyph priority={priority} size="wall" />
                           </span>
-                          <span
-                            className="min-w-0 flex-1 truncate text-[13px] font-medium"
+                          {/* The keyboard's way into the row: its click is the row's own. */}
+                          <button
+                            type="button"
+                            className="min-w-0 flex-1 truncate text-left text-[13px] font-medium"
                             title={incident.location_address ? formatLocation(incident.location_address) : incident.title}
                           >
                             <IncidentNumber number={incident.number} className="mr-1.5 text-xs" />
                             {incident.location_address ? formatLocation(incident.location_address) : incident.title}
-                          </span>
+                          </button>
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <button
@@ -228,7 +230,7 @@ export function MapIncidentRail({
                                 }}
                                 // Always shown on the selected row: hover-only, the row's one
                                 // visible way in stayed hidden until the pointer found it.
-                                className={`flex-shrink-0 rounded p-1 hover:bg-background/80 ${isSelected ? 'block' : 'hidden group-hover:block'}`}
+                                className={`flex-shrink-0 rounded p-1 hover:bg-background/80 ${isSelected ? 'block' : 'hidden group-hover:block group-focus-within:block'}`}
                                 aria-label={t('page.showDetails')}
                               >
                                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />

@@ -170,6 +170,8 @@ export function ToolbarOverflow({
         // has a single control wider than the whole strip, this scrolls rather
         // than pushing the application sideways.
         'relative flex min-w-0 flex-1 items-center justify-center-safe gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        // A scroller clips what stands outside its box: the focus ring goes inside the button.
+        '[&_:focus-visible]:-outline-offset-2',
         className,
       )}
     >
