@@ -65,7 +65,7 @@ async function selectAnyEvent(page: Page): Promise<void> {
   await page.goto('/events');
   await page.getByRole('button', { name: 'Auswählen' }).first().click();
   await page.waitForURL('/');
-  // The Setup-Checkliste popover opens itself on a freshly selected event and
+  // The Setup-Checkliste popover can open itself on a freshly selected event and
   // would swallow the click on the user-menu trigger behind it.
   await dismissOverlays(page);
 }

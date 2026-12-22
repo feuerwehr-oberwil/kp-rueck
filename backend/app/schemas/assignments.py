@@ -26,6 +26,14 @@ class AssignmentUpdate(BaseModel):
     is_leader: bool | None = None
 
 
+class NotPresent(BaseModel):
+    """A person assigned here who is not checked in at the Ereignis: went home (``checked_out_at``)
+    or never checked in (``None``). The card names them and offers «Freigeben» (mock pick 15B)."""
+
+    name: str
+    checked_out_at: datetime | None = None
+
+
 class AssignmentResponse(BaseModel):
     """Assignment response schema."""
 
@@ -45,6 +53,11 @@ class AssignmentResponse(BaseModel):
     # Why a person is on this Einsatz (plan 26 §27): a work crew or a Reko. The board shows a
     # Reko-function person's rows as Reko; this says which ones really are.
     purpose: Literal["crew", "reko"] = "crew"
+    # Personnel rows only, and only for somebody not checked in at the Ereignis (board read).
+    not_present: NotPresent | None = None
+    # A vehicle that broke down on this row in the Übung («Fahrzeug fällt aus»). Only the
+    # board's by-event read sets it; it stays assigned and is refused anywhere else in the Übung.
+    down_in_exercise: bool = False
 
 
 class MaterialCollectedResponse(BaseModel):
@@ -69,7 +82,8 @@ class TransferAssignmentsRequest(BaseModel):
     target_incident_id: UUID
     assignment_ids: list[UUID] | None = None
     #: The board's «Jetzt verschieben»: refused (409 ``resource_busy``) when another Einsatz or
-    #: Auftrag also holds a moved resource. Off for a transfer and its undo.
+    #: Auftrag also holds a moved resource. A moved vehicle takes its Fahrer's crew row along
+    #: (the answer lists the vehicle's new row first). Off for a transfer and its undo.
     exclusive: bool = False
 
 

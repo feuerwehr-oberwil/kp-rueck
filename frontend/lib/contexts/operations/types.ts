@@ -7,6 +7,7 @@ import type {
   ApiEventSpecialFunctionResponse,
   AssignmentPurpose,
   ApiFieldRequest,
+  ApiIncident,
   ApiIncidentGroupCreate,
   ApiIncidentGroupUpdate,
   ApiVehicle,
@@ -72,6 +73,20 @@ export interface OperationVehicle {
   /** «Fahrer bleibt beim Fahrzeug» on this assignment. Absent until the assign
    *  POST answered — then nothing is said about it. */
   driverStay?: boolean
+  /** It broke down on this assignment in the Übung («Fahrzeug fällt aus»): the chip says
+   *  «ausgefallen (Übung)», and the server refuses it anywhere else in the Übung. */
+  downInExercise?: boolean
+}
+
+/** One person on a card who is no longer checked in (`Operation.checkedOutCrew`). */
+export interface CheckedOutMember {
+  personnelId: string
+  assignmentId: string
+  isLeader: boolean
+  name: string | null
+  checkedOutAt: Date | null
+  /** Checked out (a departure), not «never checked in»: the share link knows this, not the time. */
+  wentHome: boolean
 }
 
 export interface Operation {
@@ -91,9 +106,11 @@ export interface Operation {
   crew: CrewMember[]
   /** Rows of people who are assigned here but no longer checked in (Astra hunt 2026-12-12,
    *  kp-rueck-8): a check-out keeps the assignment on purpose and the desk must release it, but
-   *  `crew` holds only people present. Named through the roster (`useRosterNames`) where it is
-   *  drawn; absent when there are none. Not drawn yet – the chip waits for its mock round. */
-  checkedOutCrew?: { personnelId: string; assignmentId: string; isLeader: boolean }[]
+   *  `crew` holds only people present. The card draws an amber line per person with
+   *  «Freigeben» (mock pick 15B); a share link only counts them. `name` and `checkedOutAt`
+   *  come with the assignment row (`not_present`) – `checkedOutAt` null: never checked in.
+   *  Absent when there are none. */
+  checkedOutCrew?: CheckedOutMember[]
   priority: Priority
   status: OperationStatus
   coordinates: IncidentCoordinates
@@ -159,6 +176,8 @@ export interface Operation {
   pickupRequestedBy?: string | null
   /** When KP Front confirmed it has this Einsatz («an KP Front hh:mm»). */
   kpFrontHandoffAt?: Date | null
+  /** How the card stands to KP Front: the chip is amber for all but `same` and `unknown`. */
+  kpFrontStatus?: ApiIncident["kp_front_status"]
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]

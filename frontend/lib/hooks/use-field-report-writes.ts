@@ -4,6 +4,7 @@ import { useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { apiClient } from "@/lib/api-client"
+import { ApiError } from "@/lib/api/types"
 import type { ApiFieldReportUpdate } from "@/lib/api/types"
 import { useOperations } from "@/lib/contexts/operations-context"
 
@@ -28,7 +29,8 @@ export function useFieldReportWrites() {
         return true
       } catch (error) {
         console.error(`Failed to save ${what}:`, error)
-        toast.error(t("saveFailed"))
+        // A new Abholung on an archived Ereignis: the server's reason, not a generic failure.
+        toast.error(t("saveFailed"), { description: ApiError.archivedReason(error) })
         return false
       }
     },

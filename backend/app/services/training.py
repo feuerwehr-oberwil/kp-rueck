@@ -17,6 +17,7 @@ from app.models import (
     EmergencyTemplate,
     Incident,
     IncidentAssignment,
+    IncidentGroupAssignment,
     Material,
     Notification,
     Personnel,
@@ -467,8 +468,9 @@ async def simulated_filer(
     completed incident has no active leader row left, and completed incidents
     are exactly the ones this inject exists for.
 
-    An incident with nobody assigned falls back to the editor, which renders as
-    "im KP erfasst". That is the truth of the situation and not worth faking.
+    The crew of the incident's Auftrag counts as its own, as on /feld. An incident
+    with nobody assigned falls back to the editor, which renders as "im KP
+    erfasst". That is the truth of the situation and not worth faking.
     """
     leaders = await feld_crud.get_incident_leaders(db, [incident.id])
     leader = leaders.get(incident.id)
@@ -480,9 +482,19 @@ async def simulated_filer(
             IncidentAssignment.incident_id == incident.id,
             IncidentAssignment.resource_type == "personnel",
         )
-        .order_by(Personnel.name)
     )
-    crew = sorted({(row[0], row[1]) for row in crew_result.all()}, key=lambda entry: entry[1])
+    rows = list(crew_result.all())
+    if incident.group_id is not None:
+        route_result = await db.execute(
+            select(Personnel.id, Personnel.name)
+            .join(IncidentGroupAssignment, IncidentGroupAssignment.resource_id == Personnel.id)
+            .where(
+                IncidentGroupAssignment.incident_group_id == incident.group_id,
+                IncidentGroupAssignment.resource_type == "personnel",
+            )
+        )
+        rows.extend(route_result.all())
+    crew = sorted({(row[0], row[1]) for row in rows}, key=lambda entry: entry[1])
     others = [entry for entry in crew if leader is None or entry[0] != leader[0]]
 
     if leader is not None and (not others or rng.random() < RAPPORT_SIM_PROFILE.filed_by_leader):
