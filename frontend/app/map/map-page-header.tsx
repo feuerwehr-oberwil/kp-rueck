@@ -43,7 +43,7 @@ export function MapPageHeader({
       {!isMobile && (
         <div className="flex items-center gap-4">
           {/* Ticks inside its own component — see WallClock. */}
-          <ClockSlot clock={<WallClock className="lg:min-w-41" />}>
+          <ClockSlot clock={<WallClock />}>
             <ConnectionNotice compact />
           </ClockSlot>
           <PageNavigation

@@ -167,7 +167,7 @@ export function BoardHeader({
                 onFilter={onAbschnittFilter}
               />
             )}
-            <ClockSlot clock={<EventClock className="lg:min-w-41" />}>
+            <ClockSlot clock={<EventClock />}>
               <ConnectionNotice compact />
             </ClockSlot>
 

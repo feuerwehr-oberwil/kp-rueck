@@ -109,10 +109,9 @@ export function ConnectionNotice(props: { compact?: boolean; icon?: boolean; cla
 }
 
 /** A clock whose place the notice takes while it shows (`compact`), for a bar that has one: board,
- *  Lagekarte, wall. The clock keeps its room, so nothing beside it moves: `lg:min-w-41` (164px) holds
- *  the notice on one line with its icon and a 44px button; below lg the bar has no width to spare, so
- *  the clock keeps its own and the time breaks onto two lines. Where the bar hides its clock (the wall
- *  on a phone), the notice stands beside the rest. */
+ *  Lagekarte, wall. The clock keeps its room, so nothing beside it moves; the notice fits in it because
+ *  its time stands on two lines. Where the bar hides its clock (the wall on a phone), the notice stands
+ *  beside the rest. */
 export function ClockSlot({ clock, children }: { clock: ReactNode; children: ReactNode }) {
   return (
     <div className="group/clock relative flex items-center">
@@ -124,7 +123,7 @@ export function ClockSlot({ clock, children }: { clock: ReactNode; children: Rea
 
 /**
  * The notice itself, or nothing while `state` is null – only the line a screen reader watches stays,
- * or it would never hear the first sentence. `compact`: one line at the width of a clock (`ClockSlot`).
+ * or it would never hear the first sentence. `compact`: at the width of a clock (`ClockSlot`).
  * Without `onAction` it only reports – a share link has no session to reconnect.
  */
 export function ConnectionNoticeView({
@@ -199,7 +198,7 @@ function Notice({
             )}
             {/* A phone's head: «Stand» over the time, as narrow as the time itself. */}
             <span
-              className={cn("shrink-0 text-xs font-semibold tabular-nums", compact ? "leading-tight max-lg:w-min lg:whitespace-nowrap" : "w-min leading-tight @lg:w-auto @lg:text-sm @lg:font-normal", !stand && "@lg:hidden")}
+              className={cn("w-min shrink-0 text-xs font-semibold leading-tight tabular-nums", !compact && "@lg:w-auto @lg:text-sm @lg:font-normal", !stand && "@lg:hidden")}
             >
               {stand ?? t(neverLoaded ? "notLoaded" : "unconfirmed")}
             </span>
