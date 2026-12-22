@@ -172,7 +172,7 @@ function RapportRow({
             <>
               <LeaderBadge isLeader />
               <span className="truncate font-medium text-foreground/90">{operation.leaderName}</span>
-              <span aria-hidden="true" className="shrink-0 text-muted-foreground/60">·</span>
+              <span aria-hidden="true" className="shrink-0 text-muted-foreground">·</span>
             </>
           )}
           <span className="truncate">{getIncidentTypeLabel(operation.incidentType)}</span>
@@ -188,7 +188,7 @@ function RapportRow({
             time: formatClockTime(completedAt),
           })}
         </div>
-        <div className="text-xs text-muted-foreground/70 tabular-nums">
+        <div className="text-xs text-muted-foreground tabular-nums">
           {t("since", { duration: getTimeSince(completedAt) })}
         </div>
       </div>

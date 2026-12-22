@@ -189,7 +189,7 @@ function TodoRow({ todo, now, readOnly }: { todo: Todo; now: number; readOnly: b
       className={cn(
         'grid gap-1.5 rounded-lg border border-l-4 bg-card px-3 py-2 text-sm',
         todo.dismissed
-          ? 'border-border border-l-muted-foreground/40 opacity-70'
+          ? 'border-border border-l-muted-foreground/40 text-muted-foreground'
           : overdue
             ? 'border-destructive/50 border-l-destructive'
             : 'border-warning/60 border-l-warning',

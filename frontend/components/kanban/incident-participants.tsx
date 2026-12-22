@@ -85,7 +85,7 @@ export function IncidentParticipants({
           )}
 
           {!loading && !failed && participants?.length === 0 && (
-            <p className="py-2 text-xs italic text-muted-foreground/60">{t("empty")}</p>
+            <p className="py-2 text-xs italic text-muted-foreground">{t("empty")}</p>
           )}
 
           {!loading && !failed && participants && participants.length > 0 && (
@@ -110,7 +110,7 @@ export function IncidentParticipants({
                       {name ?? t("deletedResource")}
                     </span>
                     {p.stints > 1 && (
-                      <span className="flex-shrink-0 text-muted-foreground/70" title={t("stints", { count: p.stints })}>
+                      <span className="flex-shrink-0 text-muted-foreground" title={t("stints", { count: p.stints })}>
                         ×{p.stints}
                       </span>
                     )}

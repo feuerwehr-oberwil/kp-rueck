@@ -141,7 +141,7 @@ export function RekoTab({
             {assignedRekoPersonnel ? (
               <span className="text-sm"><PersonName name={assignedRekoPersonnel.name} personnelId={assignedRekoPersonnel.id} /></span>
             ) : (
-              <span className="text-sm text-muted-foreground/60 italic">{t('common.noRekoAssigned')}</span>
+              <span className="text-sm text-muted-foreground italic">{t('common.noRekoAssigned')}</span>
             )}
           </DetailField>
 

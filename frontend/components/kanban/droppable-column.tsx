@@ -556,7 +556,7 @@ export const DroppableColumn = memo(function DroppableColumn({
         )}
         {isEmpty && !isOver && !(trainingEmptyHint && !searchActive) && (
           <div className="flex items-center justify-center h-32">
-            <p className="text-sm text-muted-foreground/70 select-none">
+            <p className="text-sm text-muted-foreground select-none">
               {searchActive ? t('column.noMatches') : t('column.empty')}
             </p>
           </div>

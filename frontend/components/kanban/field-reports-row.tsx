@@ -548,7 +548,7 @@ export function FieldMessageThread({
           )}
 
           {!isLoading && !failed && entries.length === 0 && (
-            <p className="text-xs italic text-muted-foreground/60">{t('messagesEmpty')}</p>
+            <p className="text-xs italic text-muted-foreground">{t('messagesEmpty')}</p>
           )}
 
           {entries.length > 0 && (

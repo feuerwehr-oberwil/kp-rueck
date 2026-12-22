@@ -116,7 +116,7 @@ export function CardViewMenu({
 
         {/* Says out loud what the menu deliberately does not offer, so nobody
             hunts for a switch that will never be there. */}
-        <p className="mt-2 border-t pt-2 px-1 text-2xs leading-snug text-muted-foreground/80">
+        <p className="mt-2 border-t pt-2 px-1 text-2xs leading-snug text-muted-foreground">
           {t('alwaysVisibleHint')}
         </p>
       </PopoverContent>

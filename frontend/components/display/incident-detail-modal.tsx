@@ -477,7 +477,7 @@ export function IncidentDetailModal({
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground/60 italic">{t('board.noCrew')}</p>
+              <p className="text-sm text-muted-foreground italic">{t('board.noCrew')}</p>
             )}
           </div>
 
@@ -508,7 +508,7 @@ export function IncidentDetailModal({
                 })}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground/60 italic">{t('board.noVehicles')}</p>
+              <p className="text-sm text-muted-foreground italic">{t('board.noVehicles')}</p>
             )}
           </div>
 
@@ -526,7 +526,7 @@ export function IncidentDetailModal({
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground/60 italic">{t('board.noMaterials')}</p>
+              <p className="text-sm text-muted-foreground italic">{t('board.noMaterials')}</p>
             )}
           </div>
           </>

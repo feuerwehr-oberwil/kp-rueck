@@ -126,7 +126,7 @@ export function SchadenplatzRapportSection({
       {!applies ? (
         // A plain sentence, no dashed box («Nur Abstand») — the same empty-state
         // grammar the timeline and the dense Reko row use.
-        <p className="text-sm italic text-muted-foreground/60">
+        <p className="text-sm italic text-muted-foreground">
           {t('notDispatched')}
         </p>
       ) : (

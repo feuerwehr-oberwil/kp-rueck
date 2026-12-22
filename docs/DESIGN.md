@@ -148,6 +148,9 @@ a ✓ on green.
   a double booking / conflict, Abholung, /feld «kein Rapport» and «Entwurf», the stale banner,
   an offline notice («not a fault, but look»), a non-blocking form advice. Never a plain fact
   and never «Übung» any more (2026-10-24, VISUAL-03 pick A; ENT-09).
+- **Grey is the quietest words get.** `text-muted-foreground`, never faded again (`/60`, or an
+  `opacity-*` parent): that measured 2.7:1. ESLint holds it for text elements; glyphs may be fainter.
+  A closed Meldung or an answered request says «done» with the grey stripe and grey words.
 - **Facts are ink.** «EL» is the neutral ink chip of the column count (`bg-foreground/10
   text-foreground`); «n gebunden» is plain `text-muted-foreground` beside the green «n frei»;
   an open-Reko count beside «frei» is muted too; the /feld source tags («Als Fahrer», «Reko»,

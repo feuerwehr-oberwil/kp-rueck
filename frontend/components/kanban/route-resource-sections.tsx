@@ -311,7 +311,7 @@ export function ResourceSourceBlock({ variant, title, hint, accentColor, childre
         />
         <span className="truncate text-xs font-semibold text-muted-foreground">{title}</span>
       </div>
-      {hint && <p className="text-2xs text-muted-foreground/80">{hint}</p>}
+      {hint && <p className="text-2xs text-muted-foreground">{hint}</p>}
       {children}
     </div>
   )

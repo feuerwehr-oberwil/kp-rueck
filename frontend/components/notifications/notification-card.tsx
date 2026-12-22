@@ -47,6 +47,10 @@ type SeverityStyle = {
   badge: string
 }
 
+/** A dismissed card, whatever it was: the grey stripe and plain grey words say «done». Never
+ *  `opacity` – it takes the grey under 4.5:1 (sweep 22.12.2026). */
+const DISMISSED_CLASS = 'border-l-2 border-l-muted-foreground/40'
+
 /** `compact` is the persistent sidebar (narrow column), `default` the sheet. */
 function severityStyles(severity: NotificationSeverity, compact: boolean): SeverityStyle {
   const iconSize = compact ? 'h-4 w-4' : 'h-5 w-5'
@@ -165,9 +169,7 @@ export function NotificationCard({
         // grey hooked over the coloured stripe. The stripe is the whole signal; the
         // background carries the rest.
         'rounded-lg p-3 transition-all duration-200',
-        styles.border,
-        styles.bg,
-        notification.dismissed && (compact ? 'opacity-50' : 'opacity-60'),
+        notification.dismissed ? DISMISSED_CLASS : cn(styles.border, styles.bg),
         isClickable && 'cursor-pointer hover:ring-1 hover:ring-ring/30',
       )}
       role="article"
@@ -182,12 +184,16 @@ export function NotificationCard({
     >
       <div className="flex items-start gap-2.5">
         <div className="mt-0.5 flex-shrink-0">
-          {SourceIcon ? <SourceIcon className={styles.iconClass} aria-hidden="true" /> : styles.icon}
+          {SourceIcon ? (
+            <SourceIcon className={cn(styles.iconClass, notification.dismissed && 'text-muted-foreground')} aria-hidden="true" />
+          ) : (
+            styles.icon
+          )}
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center gap-2">
-            <span className={cn('rounded-md px-2 py-0.5 text-xs font-semibold', styles.badge)}>
+            <span className={cn('rounded-md px-2 py-0.5 text-xs font-semibold', notification.dismissed ? 'bg-muted text-muted-foreground' : styles.badge)}>
               {severityLabel}
             </span>
             <span className="text-xs font-medium text-muted-foreground">
@@ -195,7 +201,7 @@ export function NotificationCard({
             </span>
           </div>
 
-          <p className="text-sm font-medium leading-snug break-words text-foreground">{parts.what}</p>
+          <p className={cn('text-sm leading-snug break-words', notification.dismissed ? 'text-muted-foreground' : 'font-medium text-foreground')}>{parts.what}</p>
           {detail && <p className="mt-0.5 text-xs leading-snug break-words text-muted-foreground">{detail}</p>}
 
           {showAction && (
