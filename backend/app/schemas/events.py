@@ -38,6 +38,8 @@ class EventResponse(EventBase):
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None = None
+    # Who archived it (`Event.archived_by`). Left out of a shared viewer link (api/viewer.py).
+    archived_by: str | None = None
     last_activity_at: datetime
     auto_attach_divera: bool
     incident_count: int = 0

@@ -230,7 +230,7 @@ describe('Einstellungen › Import — Vorschau, dann Ersetzen mit Rückfrage', 
     // The stock is counted on open, so the mode buttons can state their price.
     await waitFor(() => expect(api.getAllPersonnel).toHaveBeenCalled())
     // `append` is the default.
-    expect(screen.getByRole('button', { name: /Anhängen/, pressed: true })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Anhängen/, pressed: true })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Ersetzen/, pressed: false }))
     expect(screen.getByText('Import – Modus «Ersetzen»')).toBeInTheDocument()
 

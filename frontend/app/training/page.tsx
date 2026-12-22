@@ -51,7 +51,9 @@ function RegieBody() {
             so a direct child of <main>). Sticky stops at <main>'s padding edge: the wrapper reaches
             up into that padding (negative top/margin = the padding) and fills it with the page
             background, so nothing scrolls visibly above the stuck strip. */}
-        <div className="sticky -top-4 z-10 mx-auto -mt-4 mb-4 max-w-2xl bg-background pt-4 sm:-top-6 sm:-mt-6 sm:pt-6 md:-top-8 md:-mt-8 md:pt-8 xl:mb-6 xl:max-w-7xl">
+        {/* `empty:hidden`: before the clock starts the strip renders nothing, and its wrapper's
+            margin would leave a gap above the cards. */}
+        <div className="sticky -top-4 z-10 mx-auto -mt-4 mb-4 max-w-2xl bg-background pt-4 empty:hidden sm:-top-6 sm:-mt-6 sm:pt-6 md:-top-8 md:-mt-8 md:pt-8 xl:mb-6 xl:max-w-7xl">
           <RegieRunStrip />
         </div>
         <div className="mx-auto flex max-w-2xl flex-col gap-4 xl:grid xl:max-w-7xl xl:grid-cols-2 xl:items-start xl:gap-6">

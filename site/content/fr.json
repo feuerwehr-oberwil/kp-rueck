@@ -348,6 +348,10 @@
     "zoom": "Agrandir",
     "hint": "Glisser pour déplacer l’image"
   },
+  "loops": {
+    "pause": "Mettre les vidéos en pause",
+    "play": "Lire les vidéos"
+  },
   "footer": {
     "origin": "Né du service opérationnel des <a href=\"https://www.feuerwehr-oberwil.ch\" target=\"_blank\" rel=\"noopener\">sapeurs-pompiers d’Oberwil BL</a> –\n      parce qu’en intervention nous avons vu revenir les mêmes sources d’erreur : doubles\n      affectations, informations éparpillées et erreurs de recopie à la main.\n      Chaque corps exploite son propre KP Rück, avec son effectif, ses véhicules et ses données.",
     "demo": "Démo",
@@ -360,5 +364,14 @@
     },
     "security": "Sécurité",
     "privacy": "Protection des données"
+  },
+  "clips": {
+    "eyebrow": "Apprendre",
+    "h2": "L’application en clips.",
+    "p": "58 clips courts, 74 minutes en tout, commentés en allemand : chaque geste montré une fois – pour l’exercice, ou pour revoir après six mois.",
+    "link": "Tous les clips sur lernen.kp-front.ch",
+    "ueberblick": "Vue d’ensemble",
+    "ziehen": "Glisser l’effectif sur la fiche",
+    "reko": "La reconnaissance sur le téléphone"
   }
 }

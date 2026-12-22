@@ -1350,6 +1350,8 @@ export interface paths {
          * Append Journal Line
          * @description A manual line — something that happened and belongs to no card, or one that the
          *     operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+         *     A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
+         *     `event_archived_no_new`; a plain line stays allowed.
          */
         post: operations["append_journal_line_api_events__event_id__journal_post"];
         delete?: never;
@@ -5889,7 +5891,7 @@ export interface paths {
         put?: never;
         /**
          * Simulate Pickup
-         * @description Inject "Abholung nötig" / "Abholung erledigt" on its own (decision 24).
+         * @description Inject "Abholung nötig" / "Abholung disponiert" on its own (decision 24).
          *
          *     Until now a pickup could only be simulated bundled with "Einsatz beendet",
          *     which is the one moment a real crew often does *not* know yet: the vehicle
@@ -5898,7 +5900,7 @@ export interface paths {
          *     raise the warning but never clear it.
          *
          *     Goes through ``crud.feld.record_pickup``, so the Restliste, the map and the
-         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»
+         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»
          *     is the lift that came (``self_drive=False``), never «Wir fahren selbst».
          */
         post: operations["simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post"];
@@ -5921,8 +5923,8 @@ export interface paths {
          * Simulate Vehicle Breakdown
          * @description Inject "Fahrzeug fällt aus": a random assigned vehicle breaks down – in the Übung only.
          *
-         *     Raises a critical exercise notification, writes the fact on the incident and stops the
-         *     vehicle's simulated GPS drive (if any) – the trainee has to dispatch a replacement. The
+         *     Raises a critical exercise notification, writes the fact on the incident and parks the
+         *     vehicle's simulated GPS drive (if any) where it stands – the trainee has to dispatch a replacement. The
          *     assignment is deliberately left in place: cleaning up is the exercise.
          *
          *     The vehicle row is shared with real events, so its readiness (`out_of_service_since`)
@@ -6584,6 +6586,11 @@ export interface components {
              * @enum {string}
              */
             purpose?: "crew" | "reko";
+            /**
+             * Down In Exercise
+             * @default false
+             */
+            down_in_exercise?: boolean;
         };
         /**
          * AssignmentUpdate
@@ -7986,6 +7993,8 @@ export interface components {
             updated_at: string;
             /** Archived At */
             archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /**
              * Last Activity At
              * Format: date-time
@@ -10043,6 +10052,183 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /**
+         * IncidentUpdateResponse
+         * @description The answer to a status change or an edit: the card, plus what a reopen out of
+         *     «Abgeschlossen» left elsewhere (empty otherwise). Only the caller gets the list –
+         *     the WebSocket broadcast carries the plain card.
+         */
+        IncidentUpdateResponse: {
+            /** Title */
+            title: string;
+            type: components["schemas"]["IncidentType"];
+            priority: components["schemas"]["IncidentPriority"];
+            /** Location Address */
+            location_address?: string | null;
+            /** Location Lat */
+            location_lat?: string | null;
+            /** Location Lng */
+            location_lng?: string | null;
+            /** @default incoming */
+            status?: components["schemas"]["IncidentStatus"];
+            /** Description */
+            description?: string | null;
+            /** Contact */
+            contact?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /**
+             * Nachbarhilfe
+             * @default false
+             */
+            nachbarhilfe?: boolean;
+            /** Nachbarhilfe Note */
+            nachbarhilfe_note?: string | null;
+            /**
+             * Am Warten
+             * @default false
+             */
+            am_warten?: boolean;
+            /** Am Warten Note */
+            am_warten_note?: string | null;
+            /**
+             * Zu Fuss
+             * @default false
+             */
+            zu_fuss?: boolean;
+            /** Abschnitt */
+            abschnitt?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Number */
+            number?: number | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position?: number;
+            /**
+             * Group Position
+             * @default 0
+             */
+            group_position?: number;
+            /**
+             * Source
+             * @default operator
+             */
+            source?: string;
+            /** Source Ref */
+            source_ref?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Created By */
+            created_by?: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Status Changed At */
+            status_changed_at?: string | null;
+            /**
+             * Assigned Vehicles
+             * @default []
+             */
+            assigned_vehicles?: components["schemas"]["AssignedVehicle"][];
+            /**
+             * Has Completed Reko
+             * @default false
+             */
+            has_completed_reko?: boolean;
+            /** Reko Arrived At */
+            reko_arrived_at?: string | null;
+            /**
+             * Reko Arrived By Kp
+             * @default false
+             */
+            reko_arrived_by_kp?: boolean;
+            /** Field Complete Reported At */
+            field_complete_reported_at?: string | null;
+            /** Field Complete Reported By */
+            field_complete_reported_by?: string | null;
+            /** Field Arrived At */
+            field_arrived_at?: string | null;
+            /** Field Arrived By */
+            field_arrived_by?: string | null;
+            /**
+             * Field Arrived By Automation
+             * @default false
+             */
+            field_arrived_by_automation?: boolean;
+            /**
+             * Has Schadenplatz Rapport
+             * @default false
+             */
+            has_schadenplatz_rapport?: boolean;
+            /**
+             * Has Schadenplatz Rapport Draft
+             * @default false
+             */
+            has_schadenplatz_rapport_draft?: boolean;
+            /**
+             * Has Been Dispatched
+             * @default false
+             */
+            has_been_dispatched?: boolean;
+            /**
+             * Pickup Needed
+             * @default false
+             */
+            pickup_needed?: boolean;
+            /** Pickup Note */
+            pickup_note?: string | null;
+            /** Pickup Requested At */
+            pickup_requested_at?: string | null;
+            /** Pickup Requested By */
+            pickup_requested_by?: string | null;
+            /** Kp Front Handoff At */
+            kp_front_handoff_at?: string | null;
+            /**
+             * Field Requests
+             * @default []
+             */
+            field_requests?: components["schemas"]["FieldRequestResponse"][];
+            /** Leader Name */
+            leader_name?: string | null;
+            /** Effective Leader Id */
+            effective_leader_id?: string | null;
+            /** Location Display */
+            location_display?: string | null;
+            /** Possible Duplicate Of Id */
+            possible_duplicate_of_id?: string | null;
+            /**
+             * Kept Elsewhere
+             * @default []
+             */
+            kept_elsewhere?: components["schemas"]["KeptElsewhere"][];
+            /**
+             * From Real Alarm
+             * @description This incident came from a genuine dispatch alarm, not a simulated drill one.
+             */
+            readonly from_real_alarm: boolean;
+        };
         /** InstallIdResult */
         InstallIdResult: {
             /** Installid */
@@ -10272,6 +10458,32 @@ export interface components {
             entries: components["schemas"]["JournalEntryOut"][];
             /** Latest Seq */
             latest_seq: number;
+        };
+        /**
+         * KeptElsewhere
+         * @description A resource a reopen left where it is: released by the completion, Jetzt elsewhere since.
+         *     ``holder_*``: the Einsatz (``incident``) or Auftrag (``group``) of this Ereignis that has it;
+         *     None when what holds it is outside this Ereignis.
+         */
+        KeptElsewhere: {
+            /**
+             * Resource Type
+             * @enum {string}
+             */
+            resource_type: "personnel" | "vehicle" | "material";
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Name */
+            name: string;
+            /** Holder Kind */
+            holder_kind?: ("incident" | "group") | null;
+            /** Holder Id */
+            holder_id?: string | null;
+            /** Holder Label */
+            holder_label?: string | null;
         };
         /**
          * KnownProvider
@@ -12227,6 +12439,10 @@ export interface components {
             mitspieler: boolean;
             /** Steps */
             steps: components["schemas"]["RegieStep"][];
+            /** Kp Move */
+            kp_move?: ("dispatch" | "close" | "replace") | null;
+            /** Kp Waiting Since */
+            kp_waiting_since?: string | null;
         };
         /**
          * RegieStateResponse
@@ -12265,7 +12481,7 @@ export interface components {
         };
         /**
          * RegieStep
-         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way or not scheduled.
+         * @description A field step of an incident. ``due_at`` is None while held, Mitspieler, under way, withheld or not scheduled.
          */
         RegieStep: {
             /**
@@ -12280,6 +12496,8 @@ export interface components {
             key: "reko_arrived" | "reko_report" | "drive_to_incident" | "vehicle_on_scene" | "field_complete" | "drive_to_magazin" | "rapport";
             /** Due At */
             due_at: string | null;
+            /** Withheld */
+            withheld: boolean;
             /** Rolling */
             rolling: boolean;
             /** Progress */
@@ -16974,7 +17192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IncidentResponse"];
+                    "application/json": components["schemas"]["IncidentUpdateResponse"];
                 };
             };
             /** @description Validation Error */
@@ -17044,7 +17262,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IncidentResponse"];
+                    "application/json": components["schemas"]["IncidentUpdateResponse"];
                 };
             };
             /** @description Validation Error */

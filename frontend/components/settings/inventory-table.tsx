@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TableCell, TableHead } from '@/components/ui/table';
+import { LoadingStatus } from '@/components/ui/shell-loader';
 import { shortDate } from '@/lib/board-sidebar';
 import {
   rowState,
@@ -24,6 +25,7 @@ import {
  * - `SortableHead` – a clickable column head with its ▲/▼ (all three screens).
  * - `LifecycleHeads` + `LifecycleCells` – the «Nicht einsatzbereit», «Status»
  *   and «Aktionen» columns of a fleet/inventory row (Fahrzeuge, Material).
+ * - `InventoryLoading` – what stands there before the rows (all three screens).
  * - `ArchiveToggle` – «Archivierte anzeigen» and the archived count.
  * - `ArchiveDialogs` – the archive and purge confirmations; the screen names
  *   its own copy.
@@ -60,6 +62,13 @@ export function SortableHead<C extends string>({
       {children}<SortIndicator sort={sort} column={column} />
     </TableHead>
   );
+}
+
+/** Where a table will stand, until its rows are in: drawn empty, its columns would take the
+ *  widths of their heads and then move under the pointer for the rows. */
+export function InventoryLoading() {
+  const t = useTranslations('common');
+  return <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{t('loading')}</LoadingStatus>;
 }
 
 /** The three trailing heads matching `LifecycleCells`. */

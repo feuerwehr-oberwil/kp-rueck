@@ -362,7 +362,7 @@ export function findAuftragForStop<G extends { id: string; stopIds: string[] }>(
 
 /** A stop with no work left in it. `returning` counts: the squad has left the
  *  scene, so nothing about that stop is still ahead of them. */
-const FINISHED_STOP_STATUSES: readonly OperationStatus[] = ["returning", "complete"]
+export const FINISHED_STOP_STATUSES: readonly OperationStatus[] = ["returning", "complete"]
 
 /**
  * The stops of an Auftrag that still have work ahead of them, in route order,

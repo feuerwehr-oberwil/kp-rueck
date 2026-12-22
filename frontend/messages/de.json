@@ -49,6 +49,7 @@
       "loadingBoard": "Einsätze werden geladen …"
     },
     "loading": "Wird geladen …",
+    "loadFailedRetrying": "Laden fehlgeschlagen – wird erneut versucht.",
     "loadingWhat": {
       "settings": "Einstellungen werden geladen …",
       "vehicles": "Fahrzeuge werden geladen …",
@@ -479,6 +480,7 @@
       "driverReturns": "zurück",
       "driverStaysFull": "bleibt vor Ort",
       "driverReturnsFull": "kehrt zurück",
+      "downInExercise": "ausgefallen (Übung)",
       "meldung": "Meldung",
       "meldungPlaceholder": "Notizen, Besonderheiten, Gefahren …",
       "einsatzart": "Einsatzart",
@@ -836,7 +838,8 @@
       "collapsedHint": "{title} – {count} – zum Aufklappen klicken",
       "statusDistinctionHint": "Rückfahrt: Arbeiten am Schadenplatz beendet, Ressourcen noch auf der Rückfahrt. Abgeschlossen: Einsatz vollständig erledigt, Ressourcen freigegeben, offene Rückmeldungen geprüft.",
       "overdueTitle": "{count} überfällig: {titles}",
-      "overdueMore": "… und {count} weitere"
+      "overdueMore": "… und {count} weitere",
+      "hiddenHigh": "{count} Hoch {where, select, below {weiter unten} above {weiter oben} other {ausser Sicht}}"
     },
     "search": {
       "noVehicleKeyword": "ohne fahrzeug"
@@ -1036,7 +1039,7 @@
       "filterGroupDepot": "Standort",
       "filterGroupMaterialType": "Typ",
       "filterGroupAssignment": "Zuweisung",
-      "changes": "Änderungen",
+      "applyChanges": "{count, plural, one {# Änderung übernehmen} other {# Änderungen übernehmen}}",
       "vehicleDriver": "Fahrer: {name}",
       "vehicleNoDriver": "Kein Fahrer",
       "outOfService": "Nicht einsatzbereit"
@@ -1588,6 +1591,7 @@
       "duplicateDescription": "Eine Person mit diesem Namen ist bereits vorhanden.",
       "addErrorTitle": "Hinzufügen fehlgeschlagen",
       "addErrorDescription": "Die Person wurde nicht hinzugefügt.",
+      "addedNotCheckedIn": "{name} hinzugefügt, aber nicht eingecheckt",
       "addNewPerson": "Neue Person hinzufügen",
       "namePlaceholder": "Name eingeben …",
       "adding": "Wird hinzugefügt …",
@@ -2877,6 +2881,12 @@
     }
   },
   "events": {
+    "archivedStrip": {
+      "title": "Ereignis archiviert · Stand {time}",
+      "byWho": "{name} hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "noWho": "Hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
+      "choose": "Aktuelles Ereignis wählen"
+    },
     "page": {
       "title": "Ereignisse",
       "newEvent": "Neues Ereignis",
@@ -3533,7 +3543,16 @@
       "assignFailedTitle": "Nicht zugewiesen",
       "assignConflictDescription": "{name} wurde gerade von jemand anderem geändert – nichts zugewiesen.",
       "assignFailedDescription": "{name} konnte nicht zugewiesen werden.",
+      "reopenKeptTitle": "{place} wieder offen",
+      "reopenKeptAuftrag": "{count, plural, one {{names} bleibt bei Auftrag «{holder}» – nicht zurückgeholt.} other {{names} bleiben bei Auftrag «{holder}» – nicht zurückgeholt.}}",
+      "reopenKeptEinsatz": "{count, plural, one {{names} bleibt bei Einsatz «{holder}» – nicht zurückgeholt.} other {{names} bleiben bei Einsatz «{holder}» – nicht zurückgeholt.}}",
+      "reopenKeptElsewhere": "{count, plural, one {{names} ist anderswo eingeteilt – nicht zurückgeholt.} other {{names} sind anderswo eingeteilt – nicht zurückgeholt.}}",
+      "reopenKeptToAuftrag": "Zum Auftrag",
+      "reopenKeptToEinsatz": "Zum Einsatz",
       "assignFailedFollowupTitle": "Nicht zugewiesen",
+      "driverNotCheckedTitle": "Fahrer von {vehicle} nicht geprüft",
+      "driverNotCheckedDescription": "Die Fahrerliste kam nicht an – Fahrer jetzt wählen.",
+      "driverNotCheckedAction": "Fahrer prüfen",
       "assignRekoFailedTitle": "Reko nicht zugewiesen",
       "assignRekoFailedDescription": "{name} konnte nicht als Reko zugewiesen werden.",
       "errorTitle": "Fehler",
@@ -3888,6 +3907,7 @@
       "alarm_already_attached": "Alarm ist diesem Ereignis bereits zugeordnet",
       "alarm_training_only": "Übungs-Alarm kann nur an eine Übung angehängt werden",
       "training_no_vehicle_to_break": "Kein Fahrzeug dieses Einsatzes kann in der Übung noch ausfallen",
+      "training_vehicle_down": "«{name}» ist in dieser Übung ausgefallen und kann nicht mehr zugewiesen werden.",
       "alarm_detach_changed": "Der Einsatz wurde inzwischen bearbeitet – der Alarm bleibt angehängt.",
       "divera_not_configured": "Divera-Zugangsschlüssel nicht konfiguriert (DIVERA_ACCESS_KEY)",
       "personnel_sync_demo": "Personalabgleich ist im Demo-Modus deaktiviert",
@@ -3965,7 +3985,9 @@
       "elsewhere": "Läuft gerade für eine andere Übung. Einschalten holt sie in diese Übung.",
       "stoppedAtMax": "Automatik gestoppt",
       "stoppedAtMaxDescription": "Das Maximum an Einsätzen ist erreicht.",
-      "stoppedAtMaxHint": "Gestoppt: Maximum von {max} Einsätzen erreicht. Max. erhöhen und wieder einschalten."
+      "stoppedAtMaxHint": "Gestoppt: Maximum von {max} Einsätzen erreicht. Max. erhöhen und wieder einschalten.",
+      "noCrew": "Noch niemand eingecheckt – zuerst ‹Personal einchecken›.",
+      "checkinTrickling": "Das Einchecken läuft noch – die Alarme kommen vor der Mannschaft."
     },
     "checkin": {
       "title": "Personal einchecken",
@@ -4014,9 +4036,9 @@
       "injectRapportDesc": "Ein ausgefüllter Schadenplatz-Rapport trifft ein.",
       "injectFieldMessage": "Meldung vom Feld",
       "injectFieldMessageDesc": "Kurze Meldung des Trupps ans KP – Glocke und Verlauf.",
-      "injectPickupNeeded": "Abholung nötig melden",
+      "injectPickupNeeded": "Abholung nötig",
       "injectPickupNeededDesc": "Der Trupp steht ohne Fahrzeug da und braucht eine Abholung.",
-      "injectPickupDone": "Abholung disponiert melden",
+      "injectPickupDone": "Abholung disponiert",
       "injectPickupDoneDesc": "Die Abholung ist erfolgt – die Warnung wird aufgehoben.",
       "arrivedReported": "Angekommen gemeldet",
       "pickupCleared": "Abholung disponiert",
@@ -4047,7 +4069,6 @@
       "fieldReportHint": "Der Trupp meldet einen neuen Schadenplatz – trifft ein wie eine echte Meldung."
     },
     "regie": {
-      "titleIdle": "Übung",
       "titleRunning": "Übung läuft · {time}",
       "titlePaused": "Übung pausiert · {time}",
       "pause": "Übung pausieren",
@@ -4067,6 +4088,7 @@
       "in": "in {time}",
       "due": "fällig",
       "noDue": "wartet auf «Jetzt»",
+      "rapportWithheld": "Rapport bleibt aus",
       "nothingNext": "Nichts geplant",
       "nothingNextHint": "Reko aufbieten und disponieren macht das KP am Board – danach geht es hier weiter.",
       "now": "Jetzt",
@@ -4093,6 +4115,12 @@
       "sheetLine": "{status} · {crew, plural, one {# Person} other {# Personen}} · {vehicles, plural, one {# Fahrzeug} other {# Fahrzeuge}}",
       "fieldSteps": "Das Feld meldet",
       "noFieldStep": "Der nächste Schritt liegt beim KP.",
+      "kpMove": {
+        "dispatch": "KP: disponieren",
+        "close": "KP: abschliessen",
+        "replace": "KP: Ersatz disponieren"
+      },
+      "kpWaiting": "{move} · wartet {time}",
       "injects": "Ins Feld",
       "newSite": "Neuer Schadenplatz …",
       "newSiteShort": "Freitext vom Trupp",
@@ -4101,6 +4129,7 @@
       "vehicles": "Fahrzeuge",
       "noVehicles": "Kein Fahrzeug zugewiesen.",
       "vehicleIdle": "steht",
+      "vehicleDown": "ausgefallen (Übung)",
       "vehicleDrive": "→ {target} · {percent} % · {eta}",
       "magazin": "Magazin",
       "stoerung": "Störung einspielen",
@@ -4122,7 +4151,7 @@
       "injectEscalateShort": "Priorität hoch",
       "injectBreakdownShort": "ein Fahrzeug fällt aus",
       "injectReinforcementShort": "Trupp fordert an",
-      "injectStranded": "Gestrandet",
+      "injectStranded": "Abholung nötig",
       "injectStrandedShort": "Trupp ohne Fahrzeug",
       "injectFieldMessageShort": "kurze Meldung ans KP",
       "rapportBulkShort": "80 % der fehlenden Rapporte",
@@ -4505,7 +4534,6 @@
       "rekoBy": "Reko von {name}, {time}",
       "rekoByName": "Reko von {name}",
       "summaryFallback": "Meldung, Mannschaft und Material",
-      "driver": "Fahrer: {name}",
       "vehicleViaAuftrag": "Auftrag – fährt mit"
     },
     "rapportState": {
@@ -5224,7 +5252,9 @@
         "message": "Meldung",
         "notes": "Notizen",
         "name": "Name",
-        "is_leader": "Einsatzleiter"
+        "is_leader": "Einsatzleiter",
+        "archived_at": "Archiviert am",
+        "archived_by": "Archiviert von"
       },
       "tables": {
         "reko_reports": "Reko",

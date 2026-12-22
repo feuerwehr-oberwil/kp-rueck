@@ -39,6 +39,9 @@ export interface ToolbarOverflowItem {
   panelNode?: ReactNode
   /** Group divider drawn before this item (never before the first one). */
   separatorBefore?: boolean
+  /** Expected, but not known yet: it keeps its room in the strip unseen, and «Mehr» neither
+   *  counts nor lists it. */
+  pending?: boolean
 }
 
 /**
@@ -136,7 +139,8 @@ export function ToolbarOverflow({
   }, [measure, itemsKey])
 
   const visible = items.slice(0, visibleCount)
-  const overflow = items.slice(visibleCount)
+  const cut = items.slice(visibleCount)
+  const overflow = cut.filter((item) => !item.pending)
 
   const moreButton = (
     <Button
@@ -145,6 +149,7 @@ export function ToolbarOverflow({
       className={cn(
         'px-2.5 transition-colors',
         open ? 'bg-foreground/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
+        overflow.length === 0 && 'invisible',
       )}
       title={moreTitle(overflow.length)}
       aria-label={moreTitle(overflow.length)}
@@ -184,13 +189,13 @@ export function ToolbarOverflow({
       </div>
 
       {visible.map((item, index) => (
-        <div key={item.key} className="flex shrink-0 items-center gap-0.5">
+        <div key={item.key} className={cn('flex shrink-0 items-center gap-0.5', item.pending && 'invisible')}>
           {item.separatorBefore && index > 0 && <Separator />}
           {item.node}
         </div>
       ))}
 
-      {overflow.length > 0 && (
+      {cut.length > 0 && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>{moreButton}</PopoverTrigger>
           <PopoverContent

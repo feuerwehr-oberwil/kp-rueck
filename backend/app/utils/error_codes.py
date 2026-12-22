@@ -104,7 +104,8 @@ class ErrorCode(StrEnum):
     RESOURCE_ARCHIVED = "resource_archived"
     RESOURCE_OUT_OF_SERVICE = "resource_out_of_service"
     EVENT_ARCHIVED = "event_archived"
-    # A new Einsatz or Auftrag on an archived Ereignis (409; a desk that missed the archive).
+    # New open work on an archived Ereignis (409; a desk that missed the archive): a card, a
+    # reopen, restore or unmerge, a check-in, a Pendenz, an Abholung (`events.ensure_event_open`).
     EVENT_ARCHIVED_NO_NEW = "event_archived_no_new"
     # The archive check the dialog showed is out of date (409): the dialog checks again.
     EVENT_ARCHIVE_CHECK_CHANGED = "event_archive_check_changed"
@@ -174,6 +175,8 @@ class ErrorCode(StrEnum):
     ALARM_TRAINING_ONLY = "alarm_training_only"
     # «Fahrzeug fällt aus» in the Übung: every assigned, ready vehicle already broke down (409).
     TRAINING_NO_VEHICLE_TO_BREAK = "training_no_vehicle_to_break"
+    # A vehicle that broke down in this Übung is assigned again in the same Übung (409).
+    TRAINING_VEHICLE_DOWN = "training_vehicle_down"
     # The undo of an attach after somebody worked on the card (409).
     ALARM_DETACH_CHANGED = "alarm_detach_changed"
     # Personalabgleich and the Divera lists (502 when Divera does not answer).

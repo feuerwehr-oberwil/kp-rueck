@@ -16,6 +16,7 @@ extra package.
 
 | PNG (`frontend/tests/visual/__screenshots__/`) | Screen | Viewport | Scheme |
 | --- | --- | --- | --- |
+| `alarm-phone.png` | `/alarm` through its share link: a long address («…») and a Meldung on two lines | 390×844 | light |
 | `board-desktop-dark.png` | `/`, the board | 1920×1080 | dark |
 | `board-desktop-light.png` | `/`, the board | 1920×1080 | light |
 | `board-desktop-detail.png` | `/`, the detail panel open on «Langegasse 28» | 1920×1080 | dark |

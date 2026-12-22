@@ -13,6 +13,7 @@ function ev(id: string, openedHoursAgo: number, activeHoursAgo: number, archived
     created_at: h(openedHoursAgo),
     updated_at: h(activeHoursAgo),
     archived_at: archived ? h(1) : null,
+    archived_by: null,
     last_activity_at: h(activeHoursAgo),
     incident_count: 0,
   }

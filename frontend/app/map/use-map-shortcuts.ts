@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { openCommandPalette } from "@/components/ui/command-palette"
+import { openCommandPalette } from "@/lib/app-events"
 import { useCommandPalette } from "@/lib/contexts/command-palette-context"
 import type { VehicleShortcut } from "@/lib/contexts/operations/use-vehicle-shortcuts"
 import { useGPrefixNavigation } from "@/lib/hooks/use-g-prefix-navigation"
