@@ -3,8 +3,9 @@
 import { useTranslations } from 'next-intl'
 import { ClipboardCheck, Flag, MapPin, Truck, Warehouse, type LucideIcon } from 'lucide-react'
 
-import type { ApiRegieStep, ApiRegieStepKey } from '@/lib/api/types'
+import type { ApiRegieIncident, ApiRegieStep, ApiRegieStepKey } from '@/lib/api/types'
 import { formatEta } from '@/lib/gps-sim'
+import { formatClock } from '@/lib/training-regie'
 
 /** Icon per field step – keeps a row scannable at a glance. */
 export const STEP_ICON: Record<ApiRegieStepKey, LucideIcon> = {
@@ -48,4 +49,14 @@ export function DriveProgress({ step }: { step: Pick<ApiRegieStep, 'progress' | 
       {t('driveProgress', { percent: Math.round((step.progress ?? 0) * 100), eta: formatEta(step.eta_seconds ?? 0) })}
     </span>
   )
+}
+
+/** «KP: disponieren · wartet 6:20» – the KP's pending move while the field has no step, and
+ *  how long it waits at the Regie's `clock`. Nothing without a move. */
+export function KpMoveText({ regie, clock }: { regie: Pick<ApiRegieIncident, 'kp_move' | 'kp_waiting_since'>; clock: number }) {
+  const t = useTranslations('training.regie')
+  if (!regie.kp_move) return null
+  const move = t(`kpMove.${regie.kp_move}`)
+  if (!regie.kp_waiting_since) return <>{move}</>
+  return <span className="tabular-nums">{t('kpWaiting', { move, time: formatClock(clock - Date.parse(regie.kp_waiting_since)) })}</span>
 }

@@ -62,10 +62,11 @@ async def get_event_by_id(db: AsyncSession, event_id: uuid.UUID) -> Event | None
 
 
 async def ensure_event_open(db: AsyncSession, event_id: uuid.UUID) -> None:
-    """Refuse a new Einsatz or Auftrag on an archived Ereignis (Astra hunt 2026-12-12,
-    kp-rueck-12): another desk can still show the board it had open. Editing what is there
-    stays allowed – a correction after the archive is deliberate. A missing Ereignis is the
-    caller's 404.
+    """Refuse new open work on an archived Ereignis (Astra hunt 2026-12-12, kp-rueck-12): a new
+    Einsatz or Auftrag, a reopened, restored or unmerged card, a check-in, a Pendenz, a new
+    Abholung. Another desk can still show the board it had open. Editing what is there stays
+    allowed – a correction after the archive is deliberate. A missing Ereignis is the caller's
+    404.
 
     Takes the Ereignis' numbering lock first (``lock_incident_numbering``), which
     ``archive_event`` takes too: an archive running at the same time is either committed and
@@ -162,11 +163,12 @@ async def archive_event(
         revision: The Restliste ``revision`` the archive dialog showed. Compared again after
             the lock: anything committed since (a new card, a late check-in) refuses the
             archive with ``event_archive_check_changed`` and the dialog checks again. None
-            (older clients, scripts) archives without the comparison. New cards, Aufträge and a
-            reopened card wait for the lock (``ensure_event_open``); a check-in, a Pendenz, a pickup request
-            or a restore takes no lock and does not refuse an archived Ereignis, so one
-            committing in the same moment can still slip past the comparison. An alarm
-            attached while the archive waited refuses it with the same 409.
+            (older clients, scripts) archives without the comparison. These wait for the
+            lock (``ensure_event_open``): a new, reopened, restored or unmerged card, an Auftrag,
+            a check-in, a Pendenz and a newly raised Abholung. Other writes do not – a
+            Schadenplatz-Rapport can still name material left on site, a check-out or a plain
+            Verlauf line lands. An alarm attached while the archive waited refuses it with
+            the same 409.
         by: Who archives, as the board names them (`Event.archived_by`). Kept with the first
             archive only, like its timestamp.
 
@@ -221,6 +223,11 @@ async def archive_event(
     from ..services.divera_responses import purge_event
 
     await purge_event(db, event_id)
+    if event.training_flag:
+        # «Übung beendet»: its drives, ⏸, Autopilot, Automatik and check-in trickle stop too.
+        from ..services.training_end import end_uebung
+
+        await end_uebung(db, event_id)
     await db.flush()
     await db.refresh(event)
     return event

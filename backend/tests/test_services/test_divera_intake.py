@@ -903,6 +903,35 @@ async def test_a_failed_intake_that_returns_false_still_lets_the_others_in(monke
     assert pool == {1}
 
 
+async def test_a_known_alarm_is_offered_for_its_late_coordinates():
+    """The first version of an alarm can come without a place; a later poll lists it with one."""
+    poller = _poller_with(
+        _json_handler(
+            _alarm_payload(
+                {"id": 1, "title": "Neu", "lat": 47.5, "lng": 7.5},
+                {"id": 2, "title": "Bekannt", "lat": 47.5, "lng": 7.5},
+            )
+        )
+    )
+    offered: list[int] = []
+
+    async def known(_ids: list[int]) -> set[int]:
+        return {2}
+
+    async def fill(alarms: list[schemas.DiveraWebhookPayload]) -> None:
+        offered.extend(alarm.id for alarm in alarms)
+        raise RuntimeError("no database")
+
+    async def pool(_payload: schemas.DiveraWebhookPayload) -> bool:
+        return True
+
+    poller.known_alarm_ids = known
+    poller.fill_pins = fill
+    await poller._fetch_and_process_alarms(pool)  # the failed fill does not fail the poll
+
+    assert offered == [2]
+
+
 async def test_the_app_wires_the_known_ids_into_the_poll(monkeypatch):
     """Without the wiring every known alarm costs budget again: the first 50 open ones would use
     up the cap on every poll."""
@@ -919,6 +948,7 @@ async def test_the_app_wires_the_known_ids_into_the_poll(monkeypatch):
     await poller_module.start_divera_polling()
 
     assert poller.known_alarm_ids is poller_module._known_polled_alarm_ids
+    assert poller.fill_pins is poller_module._fill_polled_pins
 
 
 def test_the_cap_is_at_least_one():

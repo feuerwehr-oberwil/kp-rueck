@@ -9,16 +9,20 @@ Tests cover:
 - Permission enforcement (editor vs viewer)
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import DiveraEmergency, Event, Setting
+from app.database import AppSession
+from app.models import DiveraEmergency, Event, Incident, Setting
+from app.schemas import DiveraWebhookPayload
+from app.services import divera_poller
 
 WEBHOOK_SECRET = "test_secret"
 
@@ -880,6 +884,105 @@ async def test_webhook_auto_attaches_to_flagged_event(
     assert emergency.created_incident_id == incident.id
 
 
+class TestLateCoordinates:
+    """The first delivery of an alarm can come without a place on the map; the next one brings it."""
+
+    ALARM = {"id": 555020, "title": "STURM Baum auf Strasse", "address": "Hauptstrasse 1, 4104 Oberwil"}
+    PLACE = {"lat": 47.51, "lng": 7.55}
+
+    @staticmethod
+    async def _deliver(client: AsyncClient, payload: dict, via: str) -> None:
+        """The same alarm as a webhook, or in the list of a poll that knows it already."""
+        with patch("app.api.divera.broadcast_emergency_received", new_callable=AsyncMock):
+            if via == "webhook":
+                response = await client.post("/api/divera/webhook", json=payload, params={"secret": WEBHOOK_SECRET})
+                assert response.status_code == 200
+            else:
+                await divera_poller._fill_polled_pins([DiveraWebhookPayload(**payload)])
+
+    async def _card(self, client: AsyncClient, db: AsyncSession) -> Incident:
+        """The card of the first delivery, without a pin."""
+        await self._deliver(client, self.ALARM, "webhook")
+        card = (await db.scalars(select(Incident).where(Incident.title == self.ALARM["title"]))).one()
+        assert card.location_lat is None
+        return card
+
+    @staticmethod
+    async def _pin(db: AsyncSession, card: Incident) -> tuple[float, float] | None:
+        await db.refresh(card)
+        return None if card.location_lat is None else (float(card.location_lat), float(card.location_lng))
+
+    @pytest.fixture(autouse=True)
+    def _polls_in_the_test_db(self, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(
+            "app.services.divera_poller.async_session_maker",
+            async_sessionmaker(
+                bind=db_session.bind,
+                class_=AppSession,
+                expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            ),
+        )
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("via", ["webhook", "poll"])
+    async def test_they_reach_the_card(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        auto_attach_event: Event,
+        webhook_secret: str,
+        via: str,
+    ):
+        card = await self._card(client, db_session)
+        with patch("app.services.alarm_attach.broadcast_incident_update", new_callable=AsyncMock) as told:
+            await self._deliver(client, self.ALARM | self.PLACE, via)
+        assert await self._pin(db_session, card) == (47.51, 7.55)
+        assert [call.args[1] for call in told.await_args_list] == ["update"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_they_reach_an_open_alarmeingang_when_the_alarm_has_no_card(
+        self, client: AsyncClient, db_session: AsyncSession, webhook_secret: str
+    ):
+        await self._deliver(client, self.ALARM, "webhook")
+        with patch("app.services.alarm_attach.broadcast_divera_responses_update", new_callable=AsyncMock) as reload:
+            await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+            await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+        reload.assert_awaited_once()
+        alarm = (await db_session.scalars(select(DiveraEmergency).where(DiveraEmergency.divera_id == 555020))).one()
+        assert (float(alarm.latitude), float(alarm.longitude)) == (47.51, 7.55)
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_point_somebody_set_or_removed_stays(
+        self, client: AsyncClient, db_session: AsyncSession, auto_attach_event: Event, webhook_secret: str
+    ):
+        card = await self._card(client, db_session)
+        card.location_lat, card.location_lng = "47.40", "7.40"
+        await db_session.commit()
+        await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+        assert await self._pin(db_session, card) == (47.40, 7.40)
+
+        # Taken off the map by hand afterwards: the alarm's place was there to use once.
+        card.location_lat = card.location_lng = None
+        await db_session.commit()
+        await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+        assert await self._pin(db_session, card) is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_card_with_another_address_does_not_get_the_old_place(
+        self, client: AsyncClient, db_session: AsyncSession, auto_attach_event: Event, webhook_secret: str
+    ):
+        card = await self._card(client, db_session)
+        card.location_address = "Bahnhofstrasse 9, 4104 Oberwil"
+        await db_session.commit()
+        await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+        assert await self._pin(db_session, card) is None
+
+
 @pytest.mark.asyncio
 @pytest.mark.api
 async def test_webhook_with_half_a_coordinate_still_makes_a_card(
@@ -982,6 +1085,51 @@ async def test_a_real_alarm_stops_every_simulated_gps_drive(
         assert not gps_simulation.any_active()
     finally:
         await gps_simulation.stop()  # never leak a drive into another test
+
+
+async def _poll_alarm_sent_hours_ago(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, hours: int
+) -> DiveraEmergency:
+    """Take in one open Divera alarm through the poll, as it went out `hours` ago."""
+    from app import schemas
+    from app.services import divera_poller
+
+    maker = async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    monkeypatch.setattr(divera_poller, "async_session_maker", maker)
+    monkeypatch.setattr(divera_poller, "broadcast_emergency_received", AsyncMock())
+    sent = datetime.now(UTC) - timedelta(hours=hours)
+    payload = schemas.DiveraWebhookPayload(id=556000 + hours, title="FEUER Schopf", ts_create=int(sent.timestamp()))
+    assert await divera_poller._take_in_polled_alarm(payload)
+    return (
+        await db_session.execute(select(DiveraEmergency).where(DiveraEmergency.divera_id == payload.id))
+    ).scalar_one()
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_poll_auto_attaches_an_alarm_of_the_last_24_hours(
+    db_session: AsyncSession, auto_attach_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    emergency = await _poll_alarm_sent_hours_ago(db_session, monkeypatch, 23)
+    assert emergency.attached_to_event_id == auto_attach_event.id
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_poll_leaves_an_older_open_alarm_in_the_pool_for_a_manual_attach(
+    editor_client: AsyncClient, db_session: AsyncSession, auto_attach_event: Event, monkeypatch: pytest.MonkeyPatch
+):
+    """Divera keeps an alarm open for days: last week's must not land on tonight's Ereignis
+    (sign-off q31). It stays in the Alarmeingang, and the operator can still attach it."""
+    emergency = await _poll_alarm_sent_hours_ago(db_session, monkeypatch, 25)
+    assert emergency.attached_to_event_id is None
+
+    listed = await editor_client.get("/api/divera/emergencies", params={"attached": "false"})
+    assert str(emergency.id) in [e["id"] for e in listed.json()["emergencies"]]
+    response = await editor_client.post(
+        f"/api/divera/emergencies/{emergency.id}/attach", json={"event_id": str(auto_attach_event.id)}
+    )
+    assert response.status_code == 201
 
 
 # ============================================

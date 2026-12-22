@@ -117,6 +117,53 @@ function renderCard(cardView?: CardViewSettings, op?: Operation) {
   return renderWithIntl(card(cardView, op))
 }
 
+describe('somebody who went home while still assigned (mock pick 15B)', () => {
+  const gone = {
+    personnelId: 'p-gone',
+    assignmentId: 'a-gone',
+    isLeader: false,
+    name: 'Frei Daniel',
+    checkedOutAt: new Date('2026-12-13T01:31:00Z'),
+    wentHome: true,
+  }
+  const clock = (at: Date) =>
+    `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+
+  it('is an amber line under the crew, and «Freigeben» releases exactly that person', async () => {
+    const onRemoveCrew = vi.fn()
+    const onClick = vi.fn()
+    renderWithIntl(card(CARD_VIEW_PRESETS.standard, operation({ checkedOutCrew: [gone] }), { onRemoveCrew, onClick }))
+
+    expect(screen.getByText(`Frei Daniel ausgecheckt ${clock(gone.checkedOutAt)} · Noch zugewiesen`)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Freigeben' }))
+
+    expect(onRemoveCrew).toHaveBeenCalledWith('p-gone')
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('says «nicht eingecheckt» without a check-out, and offers a viewer no «Freigeben»', () => {
+    renderWithIntl(
+      card(CARD_VIEW_PRESETS.standard, operation({ checkedOutCrew: [{ ...gone, checkedOutAt: null, wentHome: false }] }), { canDrag: false }),
+    )
+    expect(screen.getByText('Frei Daniel nicht eingecheckt · Noch zugewiesen')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Freigeben' })).not.toBeInTheDocument()
+  })
+
+  it('appears on a card that is already on the board (the memo lets it through)', () => {
+    const { rerender } = renderWithIntl(card(CARD_VIEW_PRESETS.standard, operation()))
+    expect(screen.queryByText(/ausgecheckt/)).not.toBeInTheDocument()
+
+    rerender(card(CARD_VIEW_PRESETS.standard, operation({ checkedOutCrew: [gone] })))
+
+    expect(screen.getByText(/Frei Daniel ausgecheckt/)).toBeInTheDocument()
+  })
+
+  it('stays off a Kompakt card with the Mannschaft switched off', () => {
+    renderCard({ ...CARD_VIEW_PRESETS.standard, mannschaft: false }, operation({ checkedOutCrew: [gone] }))
+    expect(screen.queryByText(/ausgecheckt/)).not.toBeInTheDocument()
+  })
+})
+
 describe('the card view switches', () => {
   it('Standard shows what the board showed before the Ansicht control existed', () => {
     renderCard(CARD_VIEW_PRESETS.standard)
@@ -461,6 +508,14 @@ describe('a chip on a touch screen', () => {
     expect(menu).toHaveTextContent('kehrt zurück')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Fahrzeug freigeben' }))
     expect(onRemoveVehicle).toHaveBeenCalledWith('v-TLF Oberwil')
+  })
+})
+
+describe('a vehicle that broke down in the Übung', () => {
+  it('says «ausgefallen (Übung)» on its chip instead of where its driver goes', () => {
+    renderCard(CARD_VIEW_PRESETS.standard, operation({ vehicles: [assignedVehicle('TLF Oberwil', { downInExercise: true })] }))
+    expect(screen.getByText('ausgefallen (Übung)')).toBeInTheDocument()
+    expect(screen.queryByText('kehrt zurück')).not.toBeInTheDocument()
   })
 })
 

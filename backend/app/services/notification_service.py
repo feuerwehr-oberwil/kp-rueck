@@ -14,9 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from ..crud.active_resources import active_resource_ids
+from ..crud.holdings import vehicles_at
 from ..database import after_commit
 from ..environment import ROLE_STANDBY, deployment_role
-from ..models import Event, Incident, IncidentAssignment, JournalEntry, Material, Notification, Personnel, Vehicle
+from ..models import Event, Incident, JournalEntry, Material, Notification, Personnel, Vehicle
 from ..schemas import NotificationSettings
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.failure_latch import FailureLatch
@@ -755,7 +756,9 @@ async def _check_geofence_alerts(
     db: AsyncSession, event_id: UUID, settings: NotificationSettings
 ) -> list[Notification]:
     """
-    Check if any GPS-tracked vehicle is within the geofence radius of its assigned incident.
+    Check if any GPS-tracked vehicle is within the geofence radius of its Einsatz – its own, or a
+    stop of its Auftrag. Within reach of several, it is at the nearest one: the stops of a storm
+    night are a few houses apart (the same rule as ``gps_automation._suppressed_arrival_keys``).
 
     Fires once per vehicle+incident assignment (deduplication handled by _deduplicate_and_save).
     """
@@ -784,58 +787,59 @@ async def _check_geofence_alerts(
         for pos in positions:
             position_by_name[pos.device_name.lower()] = pos
 
-        # Get active vehicle assignments for this event
-        result = await db.execute(
-            select(IncidentAssignment, Incident, Vehicle)
-            .join(Incident, IncidentAssignment.incident_id == Incident.id)
-            .join(Vehicle, IncidentAssignment.resource_id == Vehicle.id)
-            .where(Incident.event_id == event_id)
-            .where(IncidentAssignment.resource_type == "vehicle")
-            .where(IncidentAssignment.unassigned_at.is_(None))
-            .where(Incident.deleted_at.is_(None))
-            .where(Incident.status.in_(["enroute", "active"]))
-            .where(Incident.location_lat.isnot(None))
-            .where(Incident.location_lng.isnot(None))
-        )
-        assignments = result.all()
-
-        home_city = await get_home_city(db) if assignments else ""
-
-        for assignment, incident, vehicle in assignments:
-            vp = position_by_name.get(vehicle.name.lower())
-            if vp is None:
-                continue
-
-            distance = _haversine_distance_meters(
-                float(vp.latitude),
-                float(vp.longitude),
-                float(incident.location_lat),
-                float(incident.location_lng),
+        incidents = (
+            await db.scalars(
+                select(Incident)
+                .where(Incident.event_id == event_id)
+                .where(Incident.deleted_at.is_(None))
+                .where(Incident.status.in_(["enroute", "active"]))
+                .where(Incident.location_lat.isnot(None))
+                .where(Incident.location_lng.isnot(None))
+                .order_by(Incident.group_position, Incident.created_at)
             )
+        ).all()
+        nearest: dict[UUID, tuple[float, Incident, Vehicle, UUID]] = {}
+        there = await vehicles_at(db, incidents)
+        for incident in incidents:
+            for vehicle, assignment in there[incident.id]:
+                vp = position_by_name.get(vehicle.name.lower())
+                if vp is None or incident.location_lat is None or incident.location_lng is None:
+                    continue
+                distance = _haversine_distance_meters(
+                    float(vp.latitude),
+                    float(vp.longitude),
+                    float(incident.location_lat),
+                    float(incident.location_lng),
+                )
+                if distance <= settings.geofence_radius_meters and (
+                    vehicle.id not in nearest or distance < nearest[vehicle.id][0]
+                ):
+                    nearest[vehicle.id] = (distance, incident, vehicle, assignment.id)
 
-            if distance <= settings.geofence_radius_meters:
-                # The bell is deduplicated per incident and window; the fact once per stint.
-                await record_vehicle_fact(
-                    db,
+        home_city = await get_home_city(db) if nearest else ""
+        for _, incident, vehicle, assignment_id in nearest.values():
+            # The bell is deduplicated per incident and window; the fact once per stint.
+            await record_vehicle_fact(
+                db,
+                incident_id=incident.id,
+                fact="vehicle_on_site",
+                vehicle_name=vehicle.name,
+                source="gps",
+                assignment_id=assignment_id,
+            )
+            message, params = texts.vehicle_on_site(
+                vehicle.name, location_display(incident.location_address, home_city) or incident.title or "Einsatz"
+            )
+            notifications.append(
+                Notification(
+                    type="vehicle_arrived",
+                    severity="info",
+                    message=message,
+                    params=params,
                     incident_id=incident.id,
-                    fact="vehicle_on_site",
-                    vehicle_name=vehicle.name,
-                    source="gps",
-                    assignment_id=assignment.id,
+                    event_id=event_id,
                 )
-                message, params = texts.vehicle_on_site(
-                    vehicle.name, location_display(incident.location_address, home_city) or incident.title or "Einsatz"
-                )
-                notifications.append(
-                    Notification(
-                        type="vehicle_arrived",
-                        severity="info",
-                        message=message,
-                        params=params,
-                        incident_id=incident.id,
-                        event_id=event_id,
-                    )
-                )
+            )
 
     except Exception as e:
         # Don't let Traccar failures break the entire notification evaluation

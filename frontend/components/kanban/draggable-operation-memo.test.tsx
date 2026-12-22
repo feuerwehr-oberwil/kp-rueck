@@ -38,6 +38,8 @@ vi.mock('@atlaskit/pragmatic-drag-and-drop/combine', () => ({
 
 import { DraggableOperation, sameStrings } from '@/components/kanban/draggable-operation'
 import { crewMember, assignedVehicle, makeOperation } from "@/test-utils/operation-fixtures"
+import { formatTime } from '@/lib/format-time'
+import { intlLocaleFor } from '@/lib/date-locale'
 
 function operation(overrides: Partial<Operation> = {}): Operation {
   return makeOperation({
@@ -114,6 +116,23 @@ describe('the card repaints when its content changes, not just its shape', () =>
     )
     expect(screen.getByText('Brandgefahr')).toBeInTheDocument()
     expect(screen.queryByText('Einsturz')).not.toBeInTheDocument()
+  })
+
+  // Mock pick 18 A, and «Gesendet, nicht bestätigt» (owner, 22.12.2026): the chip is amber and
+  // points to the radio whenever KP Front may not have this version.
+  it.each([
+    ['changed', 'seither geändert'],
+    ['unconfirmed', 'gesendet, nicht bestätigt'],
+    ['correction_unconfirmed', 'Korrektur gesendet, nicht bestätigt'],
+  ] as const)('turns the KP Front chip amber on «%s»', (status, words) => {
+    const at = new Date('2026-08-09T00:30:00Z')
+    mountAndUpdate(
+      operation({ kpFrontHandoffAt: at, kpFrontStatus: 'same' }),
+      operation({ kpFrontHandoffAt: at, kpFrontStatus: status }),
+    )
+    const chip = screen.getByText(`an KP Front ${formatTime(at, intlLocaleFor('de'))} · ${words}`).parentElement!
+    expect(chip).toHaveClass('text-warning-foreground')
+    expect(chip.title).toMatch(/per Funk abgleichen\.$/)
   })
 
   it('shows a corrected Nachbarhilfe note, not the town it used to say', () => {

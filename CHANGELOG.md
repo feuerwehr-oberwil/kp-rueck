@@ -30,6 +30,29 @@ will keep holding.
 
 ### Added
 
+- **KP Front's version on the board, a correction, and the Übung rehearsal.**
+  - The card's chip «an KP Front 02:30» turns amber with «· seither geändert» once the card
+    differs from the version KP Front opened; its hover says to align the rest by radio.
+  - When the address moved since, «An KP Front übergeben» opens «Korrektur an KP Front senden?»
+    with the old and new place and pin. KP Front (kp-front #995) offers the new address to its
+    crew while the Einsatz is open there, but never confirms it. So nothing claims success: the
+    chip says «Korrektur gesendet, nicht bestätigt», amber, and points to the radio; the Verlauf
+    and the Einsatztagebuch say the same with «alt → neu».
+  - A first hand-over onto an Einsatz KP Front has already (the Divera alarm both apps got) says
+    «gesendet, nicht bestätigt» the same way.
+  - Automatic migration: `incidents.kp_front_handoff_sent` (the alarm KP Front opened) and
+    `kp_front_handoff_unconfirmed` (what it got without confirming).
+  - Every Übung offers the hand-over, also where KP Front is not set up: the confirm shows the
+    list, the rehearsal text and «KP Front ist auf diesem System nicht eingerichtet – die Liste
+    zeigt, was ginge.»; the send stays off. In the demo the Übung text replaces «Im Demo aus».
+
+- **Somebody who went home while still assigned shows on the card.** An amber line under the
+  crew says «Frei Daniel ausgecheckt 02:31 · Noch zugewiesen», with «Freigeben» for editors; the
+  wall and the share link show only «1 ausgecheckt · noch zugewiesen». In the Appell, a click on
+  a «gegangen» row checks the person in again and keeps the first stint («von – bis» in the row,
+  as in KP Front); «Eintrag löschen» is a bin at the row end and takes the latest stint only. The
+  board's assignments carry `not_present`, the attendance lists `earlier_stints` (additive).
+
 - **A Hoch card scrolled out of its column shows in the column header.** Beside the count, a
   red «▲ 1» says how many Hoch cards sit above or below the visible part («1 Hoch weiter
   unten»); a click scrolls to the next one, rings it and opens it. Not on Rückfahrt and
@@ -133,6 +156,26 @@ will keep holding.
 
 ### Changed
 
+- **The Regie says what the KP owes, and a broken-down vehicle stays down.** Without a field
+  step, a Regie row and its sheet name the KP's move and how long it waits («KP: disponieren ·
+  wartet 6:20», «KP: abschliessen» after a Reko «nicht relevant», «KP: Ersatz disponieren»).
+  After «Fahrzeug fällt aus» the vehicle's chip on the card and in the sheet says «ausgefallen
+  (Übung)», assigning it again in the same Übung is a 409 (`training_vehicle_down`), and the
+  sheet's breakdown tile greys out by the menu's rule. A running Automatik with nobody checked
+  in (or a check-in still trickling) says so beside the switch. The pickup inject is «Abholung
+  nötig» / «Abholung disponiert» everywhere, and the help says what an Übung shares (simulated
+  positions) and names the «heisse Phase». API: `RegieIncident.kp_move` / `kp_waiting_since`
+  and `AssignmentResponse.down_in_exercise` (additive). No migration.
+- **«Jetzt verschieben» of a vehicle takes its Fahrer along.** Moved from one Einsatz, the
+  vehicle's Fahrer leaves the old crew with it, in the same transaction; the rest of the crew
+  stays. The two-step path (an Auftrag, several holders, a closed source) still moves the
+  vehicle alone. A Fahrer who led the old
+  card hands the lead on there, as any moved person does. Before, the Fahrer stayed on the old
+  crew while driving the vehicle on the new card – booked twice.
+- **An alarm older than 24 hours is no longer auto-attached.** Divera keeps alarms open for
+  days, and the poll put last week's alarm on tonight's Ereignis. Measured from the sender's own
+  alarm time (`started_at`, Divera's `ts_create`); the alarm stays in the Alarmeingang for a
+  manual attach. An alarm without a time attaches as before.
 - **The crew and material picker says what it commits.** Its footer reads «Abbrechen» and «3 Änderungen
   übernehmen» (the ticks added and taken off); with no change, only «Schliessen». After a vehicle lands
   on an Einsatz or an Auftrag, a driver list that does not arrive says so, on the phone too – «Fahrer
@@ -250,6 +293,30 @@ will keep holding.
 - **A half-typed «Neuer Einsatz» survives a reload.** The draft is kept in the tab with every
   change and goes when the form is empty – an address emptied after a failed create no longer
   comes back with the Ereignis.
+- **An alarm that gets its coordinates seconds later has a point on the map.** Divera's first
+  version of an alarm can come without a place; KP Rück took only that one. When the same alarm
+  comes again with coordinates – by webhook or in the next poll – a card without a point gets it.
+  A point somebody set or moved is never changed, nor a card whose address was edited.
+- **An Auftrag's unit left at the last stop is on the Restliste.** Material sent with an Auftrag
+  was asked about at the last stop, but the answer «Vor Ort» was lost: the pump was missing from
+  the Restliste, the printed Abholliste and the Magazin list on `/feld`. It stands there now with
+  the last stop's address, and «Abgeholt» takes it off.
+- **A card handed over to KP Front stays handed over when it is merged into another card.**
+  The surviving card keeps the mark («an KP Front hh:mm»), so «An KP Front übergeben» on it
+  sends nothing a second time. «Trennen» takes the mark back off the surviving card, unless
+  another handed-over card is still merged into it.
+- **A Divera alarm and a /feld «Zusammenführen» at the same place no longer block each other.**
+  The attach flags the open card as «mögliches Duplikat» while the Meldung from the field is
+  being merged into that card. Each waited for the other, and the database aborted one of the
+  two writes. Now both go through.
+
+- **«TLF 1 vor Ort» also for a vehicle on an Auftrag.** The bell and the Verlauf line came only for
+  a vehicle on the Einsatz itself. It counts at the stop it is nearest to. And the roster sync no
+  longer switches off somebody who is out with an Auftrag.
+
+- **`/feld` names an Auftrag's vehicle where it named only the Einsatz's own.** «Von mir gemeldet»
+  says «Disponiert · Pio», and a crew waiting for its Abholung reads which vehicle is coming, also
+  when the KP put that vehicle on the Auftrag.
 
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
@@ -257,7 +324,7 @@ will keep holding.
     «Alarmierung». A card typed in here still sends its creation.
   - The card stores the version KP Front opened (migration: `incidents.kp_front_handoff_fingerprint`),
     and the preview says `sent`: `same`, `changed` (e.g. the address moved since) or `unknown`
-    (KP Front kept an earlier version). The board's hint for it waits for a mock.
+    (KP Front kept an earlier version).
   - In an Übung the confirm says how to rehearse it: «Nur Übung · In KP Front ‹Übung› wählen. Ort
     und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.»
   - A «Mittel» card reads «Mittel → Normal in KP Front». The alarm-intake guide now says what a
@@ -273,6 +340,9 @@ will keep holding.
     «Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.» (409 `event_archived_no_new`).
     The same holds for a Meldung from `/feld`, the public alarm link and the Übungs-Generator.
     Corrections to what is there stay allowed.
+  - The same 409 for a check-in, a Pendenz, a new Abholung, a restored and an unmerged card.
+    They wait for an archive under way like a new card, so one sent in the same moment no longer
+    slips past its check. A plain Verlauf line, a check-out and clearing an Abholung stay allowed.
   - The archive dialog sends the check it showed (Restliste `revision`, new). Changed since – a
     new card, a late check-in, an open Pendenz – nothing is archived: the dialog shows the new
     check, «Seit der Prüfung geändert – bitte erneut prüfen.» (409 `event_archive_check_changed`).
@@ -329,6 +399,21 @@ will keep holding.
   every real Ereignis after the drill. Now the Übung only raises «Übung · TLF fällt aus – Ersatz
   disponieren» and writes the fact on the Einsatz; the same vehicle does not break down twice on
   one assignment.
+- **The Übung's Regie finishes a breakdown and drives every vehicle out.** A vehicle that breaks
+  down in the Übung stays on the map where it broke down, instead of jumping back to its real
+  tracker in the Magazin. Every vehicle on a card drives out on its own clock – a replacement or a
+  reinforcement too, also while the first one still rolls or the card is already «Im Einsatz».
+  Where no drive is simulated, «Fahrzeug vor Ort» files «Angekommen» only; moving the card to «Im
+  Einsatz» is the KP's move, as after the GPS arrival. With the Autopilot on, about one closed
+  Einsatz in five gets no Rapport, and the Regie shows «Rapport bleibt aus» on it.
+- **An Übung that ends takes its simulation with it.** Archiving an Übung, or the Regie moving
+  to another one, stops its simulated drives and its trickled check-in, ends the ⏸ and switches
+  the Autopilot and the Automatik off. Before, the drives masked the real position of their
+  vehicles for up to 30 minutes – after a ⏸ until the backend restarted – and both switches
+  stayed «an».
+- **A paused Übung no longer prompts on a real Einsatz.** A paused simulated position keeps the
+  time of the ⏸, so GPS automation reads it as stale. A regular card sent «Unterwegs» with a
+  vehicle that has a simulated drive stops every drive, as a real alarm already did.
 - **«Fertig» in the crew and material picker no longer undoes the other desk.** The picker
   copied the ticks when it opened: whom another desk added meanwhile was released at «Fertig»,
   whom it released was assigned again. Now «Fertig» commits only this desk's own ticks, and skips
@@ -458,6 +543,11 @@ will keep holding.
 - **Reverse geocoding found no address at all**, so /feld «Standort übernehmen» left the
   address empty: swisstopo's address layer labels a hit with its numeric id, and the address is
   now built from its street, number and postcode.
+- **The Autopilot no longer plays the part of a Trupp on an Auftrag.** A Trupp assigned to the
+  Auftrag (not to each stop) that works its stops from /feld now counts as Mitspieler there, as
+  it does on /feld: the Autopilot leaves the stop alone, and checks again just before each step.
+  «Jetzt» still runs it. The Regie sheet counts the Auftrag crew, so «Neuer Schadenplatz» is
+  open to them instead of «Kein Trupp zugewiesen», and the simulated reports come from them.
 
 ### Security
 

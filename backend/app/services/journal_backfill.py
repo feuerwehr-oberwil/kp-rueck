@@ -212,6 +212,11 @@ SELECTS: tuple[str, ...] = (
            -- KP Front kept an earlier version (services/journal.py, `kept_earlier`)
            || CASE WHEN l.action_type = 'kp_front_handoff' AND l.changes_json->'created' = 'false'::jsonb
                    THEN jsonb_build_object('kept_earlier', true)
+                   ELSE '{{}}'::jsonb END
+           -- A correction of the address (services/journal.py, `correction_from` / `correction_to`)
+           || CASE WHEN l.action_type = 'kp_front_handoff' AND jsonb_typeof(l.changes_json->'correction') = 'object'
+                   THEN jsonb_build_object('correction_from', l.changes_json->'correction'->'from',
+                                           'correction_to', l.changes_json->'correction'->'to')
                    ELSE '{{}}'::jsonb END,
            l.timestamp, LEFT({_USER_NAME}, 100), l.user_id, 'audit:' || l.id
     FROM audit_log l

@@ -52,11 +52,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import station_index
 from ..config import settings
+from ..crud.active_resources import active_resource_ids
 from ..models import (
     Event,
     EventAttendance,
-    Incident,
-    IncidentAssignment,
     Personnel,
     PersonnelExternalIdentity,
     Setting,
@@ -228,7 +227,8 @@ async def apply(
 
 
 async def busy_person_ids(db: AsyncSession) -> set[str]:
-    """People on duty right now: checked in to, or assigned on, an Ereignis that is not archived.
+    """People on duty right now: checked in to an Ereignis that is not archived, or on an Einsatz or
+    Auftrag of one.
     Their deactivation waits for a later run — nobody is taken off the board mid-operation."""
     checked_in = (
         select(EventAttendance.personnel_id)
@@ -239,18 +239,7 @@ async def busy_person_ids(db: AsyncSession) -> set[str]:
             Event.archived_at.is_(None),
         )
     )
-    assigned = (
-        select(IncidentAssignment.resource_id)
-        .join(Incident, Incident.id == IncidentAssignment.incident_id)
-        .join(Event, Event.id == Incident.event_id)
-        .where(
-            IncidentAssignment.resource_type == "personnel",
-            IncidentAssignment.unassigned_at.is_(None),
-            Incident.deleted_at.is_(None),
-            Event.archived_at.is_(None),
-        )
-    )
-    ids = set((await db.execute(checked_in)).scalars()) | set((await db.execute(assigned)).scalars())
+    ids = set(await db.scalars(checked_in)) | set(await db.scalars(active_resource_ids("personnel")))
     return {str(i) for i in ids}
 
 
