@@ -21,7 +21,7 @@ import {
   vehicleResourceState,
 } from "@/lib/resource-status"
 import { getIncidentTypeLabel, getIncidentLocationLabel } from "@/lib/incident-types"
-import { type Operation } from "@/lib/contexts/operations-context"
+import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { type Person } from "@/lib/contexts/personnel-context"
 import { type Material } from "@/lib/contexts/materials-context"
 import { type IncidentGroup } from "@/lib/types/groups"
@@ -36,6 +36,8 @@ import { WALL_STACK_BOARD, WALL_STACK_BODY, WALL_STACK_COLUMN } from "@/lib/wall
 import { EventFiguresView } from "@/components/event-figures"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useEventFigures } from "@/lib/hooks/use-event-figures"
+import { useHeldHeight } from "@/lib/hooks/use-held-height"
+import { LoadingStatus } from "@/components/ui/shell-loader"
 import type { ApiEventFigures } from "@/lib/api-client"
 import { PersonName, PersonNamingProvider } from "@/components/person-name"
 import { auftragByResource } from "@/lib/auftrag-by-resource"
@@ -182,9 +184,17 @@ export default function DisplayStatusPage() {
 function AuthStatusView() {
   const data = useStatusData()
   const { selectedEvent } = useEvent()
+  const { isLoaded } = useOperations()
   // Unattended wall: keep polling while hidden, like every other /display loop.
-  const { figures } = useEventFigures(selectedEvent?.id, { pauseWhenHidden: false })
-  return <SituationBoard {...data} figures={figures} />
+  const { figures, failed } = useEventFigures(selectedEvent?.id, { pauseWhenHidden: false })
+  return (
+    <SituationBoard
+      {...data}
+      figures={figures}
+      figuresPending={!!selectedEvent && !figures && !failed}
+      listsPending={!!selectedEvent && !isLoaded}
+    />
+  )
 }
 
 /** Token/read-only display: view-model polled from the share token payload. */
@@ -202,9 +212,15 @@ function SituationBoard({
   detailGroups,
   viewerToken,
   figures,
+  figuresPending = false,
+  listsPending = false,
 }: SituationData & {
   /** Kennzahlen of the Ereignis (counts + Reaktionszeiten); null while loading. */
   figures?: ApiEventFigures | null
+  /** The two reads of a signed-in wall answer one after the other. The Kennzahlen stand above the
+   *  Einsätze, so they keep their last height; an empty list says «loading», not «none». */
+  figuresPending?: boolean
+  listsPending?: boolean
   /** Token mode only: payload-derived Aufträge for the detail dialog. */
   detailGroups?: IncidentGroup[]
   /** Token mode only: the share token, which the Reko photos need to load. */
@@ -213,6 +229,8 @@ function SituationBoard({
   const t = useTranslations('display.status')
   const tk = useTranslations('kanban')
   const tFigures = useTranslations('events.figures')
+  const tCommon = useTranslations('common')
+  const figuresBox = useHeldHeight<HTMLDivElement>('kp-wall-figures-height', figuresPending)
 
   // The top bar's search narrows all four panels at once: incidents through the
   // board's own predicate, and people, vehicles and material by the names one
@@ -546,49 +564,51 @@ function SituationBoard({
               no rows, and a bare «21» (every Einsatz, Erledigt included) beside the
               head's 19 Einsätze read as a third total (hill climb r22). The
               Reaktionszeiten follow as a fold of their own, closed by default. */}
-          {figures && figures.total > 0 && (
-            <>
-              <CollapsibleSection
-                label={t('figures')}
-                badge={
-                  <span className="shrink-0 text-2xs xl:text-xs tabular-nums text-muted-foreground">
-                    {tFigures('wallBadge', {
-                      waiting: figures.waiting,
-                      high: figures.by_priority.find((p) => p.priority === "high")?.waiting ?? 0,
-                    })}
-                  </span>
-                }
-                alarm={!!figures.oldest_waiting_high && ageLevel(new Date(figures.oldest_waiting_high.created_at)) !== "normal"}
-                collapsed={sections.isCollapsed("figures")}
-                onToggle={() => sections.toggle("figures")}
-                headerClassName="bg-muted/40"
-              >
-                <EventFiguresView
-                  figures={figures}
-                  density="wall"
-                  part="summary"
-                  incidentLabel={(id) => {
-                    const op = allOperations.find((o) => o.id === id)
-                    return op ? incidentLocationLabel(op) : undefined
-                  }}
-                  onOpenIncident={(id) => setSelectedOperationId(id)}
-                />
-              </CollapsibleSection>
-              <CollapsibleSection
-                label={tFigures('reactionTitle')}
-                badge={
-                  <span className="shrink-0 text-2xs xl:text-xs text-muted-foreground">
-                    {tFigures('reactionHint')}
-                  </span>
-                }
-                collapsed={reactions.isCollapsed("reactions")}
-                onToggle={() => reactions.toggle("reactions")}
-                headerClassName="bg-muted/40"
-              >
-                <EventFiguresView figures={figures} density="wall" part="reactions" />
-              </CollapsibleSection>
-            </>
-          )}
+          <div ref={figuresBox.ref} style={figuresBox.style}>
+            {figures && figures.total > 0 && (
+              <>
+                <CollapsibleSection
+                  label={t('figures')}
+                  badge={
+                    <span className="shrink-0 text-2xs xl:text-xs tabular-nums text-muted-foreground">
+                      {tFigures('wallBadge', {
+                        waiting: figures.waiting,
+                        high: figures.by_priority.find((p) => p.priority === "high")?.waiting ?? 0,
+                      })}
+                    </span>
+                  }
+                  alarm={!!figures.oldest_waiting_high && ageLevel(new Date(figures.oldest_waiting_high.created_at)) !== "normal"}
+                  collapsed={sections.isCollapsed("figures")}
+                  onToggle={() => sections.toggle("figures")}
+                  headerClassName="bg-muted/40"
+                >
+                  <EventFiguresView
+                    figures={figures}
+                    density="wall"
+                    part="summary"
+                    incidentLabel={(id) => {
+                      const op = allOperations.find((o) => o.id === id)
+                      return op ? incidentLocationLabel(op) : undefined
+                    }}
+                    onOpenIncident={(id) => setSelectedOperationId(id)}
+                  />
+                </CollapsibleSection>
+                <CollapsibleSection
+                  label={tFigures('reactionTitle')}
+                  badge={
+                    <span className="shrink-0 text-2xs xl:text-xs text-muted-foreground">
+                      {tFigures('reactionHint')}
+                    </span>
+                  }
+                  collapsed={reactions.isCollapsed("reactions")}
+                  onToggle={() => reactions.toggle("reactions")}
+                  headerClassName="bg-muted/40"
+                >
+                  <EventFiguresView figures={figures} density="wall" part="reactions" />
+                </CollapsibleSection>
+              </>
+            )}
+          </div>
           {auftraege.map(({ group, stops }) => (
             <CollapsibleSection
               key={group.id}
@@ -624,7 +644,7 @@ function SituationBoard({
             </CollapsibleSection>
           ))}
           {incidentsByStatus.length === 0 ? (
-            <div className="text-center text-muted-foreground py-12 text-sm xl:text-base">{t('noActiveIncidents')}</div>
+            <div className="text-center text-muted-foreground py-12 text-sm xl:text-base">{listsPending ? <LoadingStatus>{tCommon('loading')}</LoadingStatus> : t('noActiveIncidents')}</div>
           ) : (
             incidentsByStatus.map(({ colDef, ops }) => (
               <CollapsibleSection
@@ -694,7 +714,7 @@ function SituationBoard({
         <WallScrollBody bodyRef={materialBodyRef} itemSelector={WALL_ITEM} className={cn("relative flex-1 overflow-y-auto", WALL_STACK_BODY)}>
           {groupedMaterials.slice(materialSplitAt).map(materialGroup)}
           {materials.length === 0 && (
-            <div className="text-center text-muted-foreground py-12 text-sm xl:text-base">{t('noMaterial')}</div>
+            <div className="text-center text-muted-foreground py-12 text-sm xl:text-base">{listsPending ? <LoadingStatus>{tCommon('loading')}</LoadingStatus> : t('noMaterial')}</div>
           )}
         </WallScrollBody>
       </div>

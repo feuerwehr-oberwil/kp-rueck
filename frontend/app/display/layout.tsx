@@ -211,9 +211,10 @@ function DisplayChrome({
   const title = event ?? (token ? null : restoringEvent)
   const eventName = title?.name ?? (eventKnown ? "KP Rück" : "")
   // A session's lists wait for their first read, as a share link's do – «Keine aktiven Einsätze»
-  // and empty columns are answers nobody has given yet. The map has a picture of its own to show.
+  // and empty columns are answers nobody has given yet. The map has a picture of its own to show,
+  // and the status page says it column by column: its Kennzahlen may be in before the Einsätze.
   const sessionPending = !token && isSubPage && (authLoading
-    || (isAuthenticated && SEARCHABLE_PAGES.includes(pathname) && (!isEventLoaded || (!!selectedEvent && !boardLoaded))))
+    || (isAuthenticated && SEARCHABLE_PAGES.includes(pathname) && (!isEventLoaded || (pathname !== "/display/status" && !!selectedEvent && !boardLoaded))))
   const isTraining = title?.training_flag ?? false
   // A logged-in display with no Ereignis picked draws empty columns and calls
   // itself «KP Rück», which reads as "nothing is happening" rather than "nothing
