@@ -1,11 +1,13 @@
 "use client"
 
+import { ArchivedEventStrip } from "@/components/archived-event-strip"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { useIntlLocale } from "@/lib/date-locale"
 import { Clock, Wifi, WifiOff, ArrowLeft, Map, LayoutGrid, BarChart3, Maximize, Minimize, Eye, CalendarRange, Hourglass } from "lucide-react"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { useOperations } from "@/lib/contexts/operations-context"
 import { useSearchParams, usePathname } from "next/navigation"
 import { apiClient } from "@/lib/api-client"
 import { usePolling } from "@/lib/hooks/use-polling"
@@ -34,6 +36,14 @@ const displayPages = [
   // The one page built for a tablet in the hand rather than a wall: crews waiting at the station.
   { href: "/display/bereitschaft", labelKey: "pageStandby", icon: Hourglass },
 ] as const
+
+/**
+ * The control bar's own scale, in px from `sm` up. The wall boards fit `<html>`'s font size to their
+ * cards (use-wall-fit), and only the browser knows that size: a bar in rem would move sideways when the
+ * board has found it, and again at every new size.
+ * `--spacing` and `--text-*` are what Tailwind's sizes are made of, so everything in the bar follows.
+ */
+const BAR_IN_PX = "sm:[--spacing:4px] sm:[--text-xs:12px] sm:[--text-sm:14px] sm:[--text-base:16px] sm:[--radius:12px]"
 
 /** Which display pages filter on the top bar's search field. */
 const SEARCHABLE_PAGES = ["/display/board", "/display/status", "/display/bereitschaft"]
@@ -88,14 +98,13 @@ function DisplayChrome({
 }) {
   const t = useTranslations('display')
   const intlLocale = useIntlLocale()
-  const { selectedEvent } = useEvent()
-  const pathname = usePathname()
+  const { selectedEvent, isEventLoaded, restoringEvent } = useEvent()
+  const { isLoaded: boardLoaded } = useOperations()
+  const route = usePathname()
   const { isAuthenticated, isViewer, loading: authLoading } = useAuth()
   const feed = useViewerFeed(token)
   const tCommon = useTranslations("common")
-  const isIndexPage = pathname === "/display"
   const isMobile = useIsMobile()
-  const isSubPage = !isIndexPage
 
   // The display views exist for a wall screen behind a login, or for a share link behind a
   // token. Reached with neither, they used to render a single line of text on an otherwise
@@ -108,7 +117,14 @@ function DisplayChrome({
   // The QR viewer link on a phone opens its board, not the four-mode picker (phone sweep
   // 24.11.2026, field.8: four unexplained buttons were the first thing a QR viewer saw); the
   // bottom tabs reach the other three. Decided here, before the token's feed has answered.
-  const toTokenBoard = token && isIndexPage && isMobile ? `/display/board?token=${token}` : null
+  const toTokenBoard = token && route === "/display" && isMobile ? `/display/board?token=${token}` : null
+  // On the way there the chrome is already the board's, or its search row and tabs would come in
+  // around the loader. The server does not know the width: it sends both to every share link's
+  // start page, below `md` only (`onTheWay`).
+  const pathname = toTokenBoard ? "/display/board" : route
+  const onTheWay = !!token && route === "/display"
+  const isIndexPage = pathname === "/display"
+  const isSubPage = !isIndexPage
   useReplaceRoute(!authLoading && !mayView ? "/" : toTokenBoard)
 
   // Clears the error-boundary retry backoff once this display has been up and
@@ -197,7 +213,16 @@ function DisplayChrome({
   }
 
   const event = token ? feed.snapshot?.payload.event : selectedEvent
-  const eventName = event?.name || "KP Rück"
+  // Until the Ereignis is known the title says what this screen last had open, or nothing: the
+  // badge and the search stand behind it and would move over for the real name.
+  const eventKnown = token ? !!event || feed.status !== 'loading' : isEventLoaded || (!authLoading && !isAuthenticated)
+  const title = event ?? (token ? null : restoringEvent)
+  const eventName = title?.name ?? (eventKnown ? "KP Rück" : "")
+  // A session's lists wait for their first read, as a share link's do – «Keine aktiven Einsätze»
+  // and empty columns are answers nobody has given yet. The map has a picture of its own to show,
+  // and the status page says it column by column: its Kennzahlen may be in before the Einsätze.
+  const sessionPending = !token && isSubPage && (authLoading
+    || (isAuthenticated && SEARCHABLE_PAGES.includes(pathname) && (!isEventLoaded || (pathname !== "/display/status" && !!selectedEvent && !boardLoaded))))
   const isTraining = event?.training_flag ?? false
   // A logged-in display with no Ereignis picked draws empty columns and calls
   // itself «KP Rück», which reads as "nothing is happening" rather than "nothing
@@ -205,7 +230,7 @@ function DisplayChrome({
   // The title becomes the way out, but ONLY in that state: once an Ereignis is
   // chosen the heading is a heading again, so nobody switches what a whole room
   // is watching by clicking near it. The picker itself is on /display.
-  const needsEventPick = !token && isAuthenticated && !selectedEvent
+  const needsEventPick = !token && isAuthenticated && isEventLoaded && !selectedEvent
 
   return (
     // `h-full`, NOT `h-dvh`. This mounts inside `AppShell`'s <main>, which is a
@@ -227,14 +252,13 @@ function DisplayChrome({
           that used to sit in a second header of its own.
           Token/viewer mode omits the back link so there's no path to the editor.
           From `sm` up the two things read across the room – which Ereignis, what
-          time – are pinned in px (Ereignis 18/600, clock 20/600 mono), and so is
-          the bar's 44px: the wall boards fit their root size (use-wall-fit), and
-          a rem bar made the name 12px on a full board (hill climb r19).
+          time – are pinned in px (Ereignis 18/600, clock 20/600 mono), and so is the rest
+          of the bar (`BAR_IN_PX`): in rem the name shrinks to 12px on a full board.
           On a phone (below `md`, the app's phone breakpoint) the page tabs move to a
           bar of their own at the bottom, with their words (`PhoneDisplayTabs`); below
           `sm` the name keeps one line (phone sweep 24.11.2026, field.8 – it wrapped to
           three). */}
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-header px-3 demo:pl-13 py-1 min-h-11 sm:min-h-[44px] shrink-0">
+      <header className={cn("flex items-center justify-between gap-3 border-b border-border bg-header px-3 demo:pl-13 py-1 min-h-11 shrink-0", BAR_IN_PX)}>
         <div className="flex flex-1 items-center gap-2 min-w-0">
           {/* No arrow on the overview for a viewer: it leads «Zurück zum Editor», and «/»
               sends that role straight back (hunt 2026-11-24). */}
@@ -270,11 +294,11 @@ function DisplayChrome({
               {eventName}
             </h1>
           )}
-          {isTraining && <TrainingBadge label={t('layout.training')} />}
+          {title?.training_flag && <TrainingBadge label={t('layout.training')} className={cn(!isTraining && "invisible")} />}
           {/* Was a panel of its own on the share-link board, under a header that
               repeated the Ereignis name this one already carries. */}
           {token && (
-            <span className="inline-flex items-center gap-1.5 rounded-sm bg-foreground/10 px-2 py-0.5 text-xs font-medium text-foreground shrink-0">
+            <span className={cn("inline-flex items-center gap-1.5 rounded-sm bg-foreground/10 px-2 py-0.5 text-xs font-medium text-foreground shrink-0", !title && !eventKnown && "invisible")}>
               <Eye className="h-3.5 w-3.5" />
               {t('layout.readOnly')}
             </span>
@@ -292,7 +316,7 @@ function DisplayChrome({
               placeholder={t('layout.searchPlaceholder')}
               // From lg up only: at 768 the bar had ~30px left for it, «Suchen …» cut to «Su»
               // and the Ereignis name squeezed to an ellipsis (overflow sweep, 03.10.).
-              containerClassName={cn("ml-2 hidden w-64 shrink-0 lg:block", idleChromeClass)}
+              containerClassName={cn("ml-2 hidden w-64 shrink-0 lg:block", idleChromeClass, !title && !eventKnown && "invisible")}
               className="h-7 text-sm"
               // The «S» shortcut is a keyboard's; a touch screen has none to press.
               hint={pointerFine ? <Kbd>S</Kbd> : undefined}
@@ -363,9 +387,17 @@ function DisplayChrome({
           </div>
         </div>
       </header>
+      {/* Archived: the share link and the wall say so (who archived stays off a link). */}
+      {event?.archived_at && (
+        <ArchivedEventStrip
+          archivedAt={new Date(event.archived_at)}
+          archivedBy={token ? null : event.archived_by}
+          firstLineOnly={!!token}
+        />
+      )}
 
-      {isSearchable && (
-        <div className={cn("shrink-0 border-b border-border bg-header px-3 py-2 lg:hidden", idleChromeClass)}>
+      {(isSearchable || onTheWay) && (
+        <div className={cn("shrink-0 border-b border-border bg-header px-3 py-2", onTheWay ? "md:hidden" : "lg:hidden", idleChromeClass)}>
           <SearchInput
             ref={rowSearchRef}
             value={query}
@@ -380,9 +412,9 @@ function DisplayChrome({
       <main className="flex-1 overflow-hidden">
         {/* Nothing is rendered while the redirect above is in flight — a flash of the display
             chrome would be the same wrong promise, just briefer. */}
-        {token && !feed.snapshot ? (
+        {sessionPending || toTokenBoard || (token && !feed.snapshot) ? (
           <div className="flex h-full items-center justify-center px-6 text-center text-muted-foreground">
-            {feed.status === 'loading'
+            {sessionPending || toTokenBoard || feed.status === 'loading'
               ? <LoadingStatus size="surface">{tCommon('loading')}</LoadingStatus>
               : <p role="status">{feed.status === 'invalid' ? t('tokenBoard.invalidLink') : t('common.retrying')}</p>}
           </div>
@@ -393,7 +425,7 @@ function DisplayChrome({
         )}
       </main>
 
-      {isSubPage && <PhoneDisplayTabs pathname={pathname} token={token} />}
+      {(isSubPage || onTheWay) && <PhoneDisplayTabs pathname={pathname} token={token} />}
     </div>
   )
 }

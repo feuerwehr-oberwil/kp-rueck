@@ -615,7 +615,9 @@ function DraggableOperationBase({
                   «10 Rebbergstrasse 5» has the row to itself, but the longest
                   street names still break. The house number stays with its
                   street (`AddressText`, r21). */}
-              <h3 className={cn("font-bold text-base text-foreground leading-tight", WALL_TEXT_WRAP)}>
+              {/* `data-card-title`: what the column's «▲ n» counts as seen – number and
+                  address, not the Abholung badge below (lib/column-hidden-high.ts). */}
+              <h3 data-card-title className={cn("font-bold text-base text-foreground leading-tight", WALL_TEXT_WRAP)}>
                 {/* The incident's number — what ⌘K takes («14 tlf meier»). Quiet
                     mono, so the address stays the heading. */}
                 <IncidentNumber number={operation.number} className="mr-1.5 text-xs" />

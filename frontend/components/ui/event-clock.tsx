@@ -69,7 +69,7 @@ export function EventClock({ className }: { className?: string }) {
   const t = useTranslations('kanban.clock')
   const intlLocale = useIntlLocale()
   const { currentTime, isMounted } = useCurrentTime()
-  const { selectedEvent } = useEvent()
+  const { selectedEvent, isEventLoaded } = useEvent()
 
   const [mode, setMode] = useState<EventClockMode>('time')
   useEffect(() => {
@@ -95,7 +95,9 @@ export function EventClock({ className }: { className?: string }) {
   const ActiveIcon = MODE_ICON[mode]
 
   // No Ereignis, no reference point — degrade to exactly the old wall clock.
-  if (!startedAt) return <WallClock className={className} />
+  // Not while the selection is still being restored: the pill then stands at its full width with
+  // its menu, so the search beside it does not step aside when the Ereignis arrives.
+  if (!startedAt && isEventLoaded) return <WallClock className={className} />
 
   return (
     <DropdownMenu>
@@ -107,7 +109,11 @@ export function EventClock({ className }: { className?: string }) {
           aria-label={`${t(`modes.${mode}`)}: ${valueFor(mode)}`}
         >
           <ActiveIcon className="h-4 w-4 text-muted-foreground" />
-          <span className="font-mono text-base font-semibold tabular-nums">{valueFor(mode)}</span>
+          {/* «59'» → «1h 0'» → «10h 12'»: the running duration keeps the room of its longest form,
+              or the search beside the clock moves with it. */}
+          <span className={cn('font-mono text-base font-semibold tabular-nums', mode === 'duration' && 'min-w-[7ch]')}>
+            {valueFor(mode)}
+          </span>
           <ChevronDown className="h-3 w-3 text-muted-foreground opacity-60" />
         </button>
       </DropdownMenuTrigger>

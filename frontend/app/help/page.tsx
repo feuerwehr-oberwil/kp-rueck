@@ -348,7 +348,8 @@ export default function HelpPage() {
         <div className="flex items-center gap-3">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('title')}</h1>
         </div>
-        <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
+        {/* `md:min-h-11`: the row of the navigation, which comes with the session. */}
+        <div className="flex items-center gap-2 md:gap-4 md:min-h-11 flex-shrink-0">
           {!isMobile && isAuthenticated && (
             <PageNavigation currentPage="help" hasSelectedEvent={!!selectedEvent} />
           )}
@@ -357,9 +358,10 @@ export default function HelpPage() {
 
       {/* Main Content with Sidebar */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Table of Contents Sidebar - hidden on mobile */}
-        {!isMobile && !isLoading && tableOfContents.length > 0 && (
-          <aside className="w-60 border-r border-border/50 bg-card/30 flex-shrink-0">
+        {/* Table of Contents Sidebar - hidden on mobile. There while the text loads, or the text
+            would open across the whole page and move over for it. */}
+        {!isMobile && (isLoading || tableOfContents.length > 0) && (
+          <aside className="hidden w-60 border-r border-border/50 bg-card/30 flex-shrink-0 md:block">
             <ScrollArea className="h-full">
               <nav className="p-4">
                 <SearchInput

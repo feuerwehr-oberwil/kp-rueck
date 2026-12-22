@@ -52,6 +52,7 @@ const SANDBOX_EVENT_ID = "11111111-2222-3333-4444-555555555555";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   mockGetSetupStatus.mockResolvedValue({ claimed: true });
   mockGetDemoStatus.mockResolvedValue({
     demo: true,
@@ -75,6 +76,31 @@ beforeEach(() => {
     archived_at: null,
     last_activity_at: "2026-06-11T10:00:00Z",
     incident_count: 12,
+  });
+});
+
+describe("LoginPage while the sign-in options are out", () => {
+  it("keeps the room of the last visit's options, and offers none of them yet", async () => {
+    localStorage.setItem("kp-login-options", JSON.stringify({ demo: true, microsoft: false }));
+    mockGetDemoStatus.mockReturnValue(new Promise(() => {}));
+    renderWithIntl(<LoginPage />);
+
+    expect(await screen.findByText("Anmelden als Bearbeiter")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Anmelden/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps a refusal in place until the next answer", async () => {
+    mockGetDemoStatus.mockResolvedValue({ demo: false });
+    mockLogin.mockRejectedValueOnce(new ApiError("nope", 401)).mockReturnValueOnce(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderWithIntl(<LoginPage />);
+    await user.type(await screen.findByLabelText("Benutzername"), "kp");
+    await user.type(screen.getByLabelText("Passwort"), "falsch");
+    await user.click(screen.getByRole("button", { name: "Anmelden" }));
+    const refusal = await screen.findByText("nope");
+
+    await user.click(screen.getByRole("button", { name: "Anmelden" }));
+    expect(refusal).toBeInTheDocument();
   });
 });
 

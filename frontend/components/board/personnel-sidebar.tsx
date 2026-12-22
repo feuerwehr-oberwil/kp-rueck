@@ -33,6 +33,7 @@ import type { BindingsPopoverState, ResourceBinding } from "@/lib/board-sidebar"
 import type { Person } from "@/lib/contexts/operations-context"
 import type { DoubleBookedPersons } from "@/lib/hooks/use-double-booked-persons"
 import type { PersonEngagement } from "@/lib/hooks/use-person-engagements"
+import { cn } from "@/lib/utils"
 import {
   activeFilterCount,
   DEFAULT_PERSONNEL_VIEW,
@@ -380,11 +381,12 @@ export function PersonnelSidebar({
           {/* The Appell (who is here – also where an empty roster is filled) and who is here
               for how long, the Dienstzeiten overview. Their own line: beside the counter they
               pushed «2 frei» onto two lines. Side by side while the rail has the width, the
-              second one under the first in a rail dragged narrow. */}
-          {isLoaded && !boardNeverLoaded && (
-            <div className="mt-0.5 flex flex-wrap justify-center gap-x-1">
+              second one under the first in a rail dragged narrow. The line keeps its room
+              while the roster loads, or the counter would jump up when it arrives. */}
+          {!boardNeverLoaded && (
+            <div className={cn("mt-0.5 flex flex-wrap justify-center gap-x-1", !isLoaded && "invisible")}>
               <AttendanceButton onClick={onOpenAttendance} />
-              {personnel.length > 0 && <CrewDutyButton onClick={onOpenCrewDuty} />}
+              {(!isLoaded || personnel.length > 0) && <CrewDutyButton onClick={onOpenCrewDuty} />}
             </div>
           )}
         </div>
