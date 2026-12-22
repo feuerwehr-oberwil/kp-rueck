@@ -143,9 +143,9 @@ export async function selectEvent(page: Page, path: string, eventId: string) {
 /**
  * Close anything floating over the board.
  *
- * The Setup-Checkliste (a footer sheet since 09.11.2026) opens itself once on a real Ereignis
- * without an Einsatz – never on an Übung (`use-board-checklist.ts`) – and its backdrop then
- * swallows clicks on the board. Do not wait for it to open: most fixtures here never show it.
+ * The Setup-Checkliste (a footer sheet since 09.11.2026) can open itself once on a real Ereignis
+ * without an Einsatz while its setup is incomplete – never on an Übung
+ * (`use-board-checklist.ts`) – and its backdrop then swallows clicks on the board. Do not wait for it to open: most fixtures here never show it.
  * Retried rather than "press Escape and hope": the sheet appears once its progress has loaded,
  * so a single blind keypress could land before it.
  */

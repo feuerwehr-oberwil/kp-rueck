@@ -66,11 +66,6 @@ test.describe('Kanban shortcuts (live)', () => {
 });
 
 test.describe('Command palette (live)', () => {
-  // Arranged through `setupBoard` rather than by hand, for one reason: it dismisses
-  // the Setup-Checkliste popover that can open itself on a newly selected event.
-  // That popover is a Radix dismissable layer, and with it up the FIRST Escape
-  // closes the popover — the palette stays open and only a second Escape closes it.
-  // That is what made "Esc closes it" fail; nothing about the palette had changed.
   test.beforeEach(async ({ authenticatedPage }) => {
     await setupBoard(authenticatedPage, 'CmdPalette', { count: 0 });
   });
