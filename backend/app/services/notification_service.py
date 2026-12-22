@@ -795,6 +795,7 @@ async def _check_geofence_alerts(
                 .where(Incident.status.in_(["enroute", "active"]))
                 .where(Incident.location_lat.isnot(None))
                 .where(Incident.location_lng.isnot(None))
+                .order_by(Incident.group_position, Incident.created_at)
             )
         ).all()
         nearest: dict[UUID, tuple[float, Incident, Vehicle, UUID]] = {}
