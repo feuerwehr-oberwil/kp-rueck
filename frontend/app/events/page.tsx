@@ -41,11 +41,12 @@ import { PageNavigation } from '@/components/page-navigation'
 import { ProtectedRoute } from '@/components/protected-route'
 import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation"
 import { useIsMobile } from '@/components/ui/use-mobile'
-import { ShellLoader } from '@/components/ui/shell-loader'
+import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { ConnectionNotice } from '@/components/connection-notice'
+import { useBootGate } from '@/lib/boot-cover'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
@@ -126,7 +127,10 @@ export default function EventsPage() {
   const tTraining = useTranslations('kanban')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { events, eventsTotal, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  const { events, eventsTotal, isLoading, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  // The first read is still out: no list, and no «Keine Ereignisse» either.
+  const listPending = isLoading && events.length === 0
+  useBootGate('events', !listPending, t('emptyState.loading'))
   // Permanent delete is admin-only (DELETE /api/events/{id}); archiving stays with editors, and
   // so do the exports (CurrentEditor). A viewer reaches this page on a phone only, to switch.
   const { isAdmin, isViewer } = useAuth()
@@ -674,7 +678,7 @@ export default function EventsPage() {
                 />
               ) : (
                 <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
-                  {t('page.emptyNone')}
+                  {listPending ? <LoadingStatus>{t('emptyState.loading')}</LoadingStatus> : t('page.emptyNone')}
                 </div>
               )
             ) : (

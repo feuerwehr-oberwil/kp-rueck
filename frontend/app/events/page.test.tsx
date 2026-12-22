@@ -24,6 +24,8 @@ const createEvent = vi.hoisted(() => vi.fn())
 const role = vi.hoisted(() => ({ isAdmin: true }))
 /** What the server says it has; null = exactly the listed ones. */
 const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
+/** The first read of the list: still out, or answered with nothing. */
+const list = vi.hoisted(() => ({ empty: false, loading: false }))
 const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   event_id: 'evt-active',
   missing_rapport: [],
@@ -48,7 +50,8 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
-    events: EVENTS,
+    events: list.empty ? [] : EVENTS,
+    isLoading: list.loading,
     eventsTotal: serverTotal.current ?? EVENTS.length,
     selectedEvent: null,
     setSelectedEvent: nav.select,
@@ -162,6 +165,26 @@ beforeEach(() => {
   role.isAdmin = true
   phone.current = false
   serverTotal.current = null
+})
+
+describe('Ereignisse — while the list is still read', () => {
+  afterEach(() => {
+    list.empty = false
+    list.loading = false
+  })
+
+  it('does not say that there are none, until the answer says so', () => {
+    list.empty = true
+    list.loading = true
+    const { unmount } = renderWithIntl(<EventsPage />)
+    expect(screen.getByRole('status')).toHaveTextContent('Ereignisse werden geladen …')
+    expect(screen.queryByText(/Keine Ereignisse vorhanden/)).toBeNull()
+    unmount()
+
+    list.loading = false
+    renderWithIntl(<EventsPage />)
+    expect(screen.getByText(/Keine Ereignisse vorhanden/)).toBeInTheDocument()
+  })
 })
 
 describe('Ereignisse — a capped list says so', () => {
