@@ -255,7 +255,7 @@ graph LR
 
 | Service | Container | Port | Notes |
 |---------|-----------|------|-------|
-| PostgreSQL | `kprueck-db-dev` | 5433 | Persistent volume, auto-healthcheck |
+| PostgreSQL | `kprueck-db-dev` | 5433, this machine only | Persistent volume, auto-healthcheck |
 | Backend | `kprueck-backend-dev` | 8000 | Hot reload via `start-dev.sh`, auth bypass available |
 | Frontend | `kprueck-frontend-dev` | 3000 | `pnpm dev` with volume mounts |
 | TileServer | `kprueck-tileserver-dev` | 8080 | Auto-creates bootstrap tiles on first run |

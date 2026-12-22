@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 
 import type { ApiRegieTempo } from '@/lib/api/types'
-import { automatikStatus } from '@/lib/training-regie'
+import { automatikCrewAdvice, automatikStatus } from '@/lib/training-regie'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { FormMessage } from '@/components/ui/form-message'
@@ -47,13 +47,15 @@ function SwitchRow({
 
 /**
  * The top card of the Regie: the Feld-Autopilot (field steps by themselves), the Automatik
- * (new alarms by themselves) and the Übungstempo that scales both – and the GPS drives.
+ * (new alarms by themselves) and the Übungstempo that scales both – and the GPS drives. A
+ * running Automatik with nobody checked in yet (or a check-in still trickling) says so.
  */
 export function RegieSwitches() {
   const t = useTranslations('training')
-  const { state, eventId, actions, isBusy, automatikSettings } = useRegie()
+  const { state, eventId, actions, isBusy, automatikSettings, checkedIn, checkinUntil, now } = useRegie()
   if (!state) return null
   const automatik = automatikStatus(state.automatik, eventId)
+  const crewAdvice = automatik === 'on' ? automatikCrewAdvice(checkedIn, checkinUntil !== null && now < checkinUntil) : null
   const tempoLabel: Record<ApiRegieTempo, string> = {
     ruhig: t('regie.tempoRuhig'),
     normal: t('regie.tempoNormal'),
@@ -85,6 +87,8 @@ export function RegieSwitches() {
           {automatik === 'stoppedAtMax' && (
             <FormMessage tone="advice">{t('autogen.stoppedAtMaxHint', { max: automatikSettings.settings.max })}</FormMessage>
           )}
+          {crewAdvice === 'noCrew' && <FormMessage tone="advice">{t('autogen.noCrew')}</FormMessage>}
+          {crewAdvice === 'trickling' && <FormMessage tone="advice">{t('autogen.checkinTrickling')}</FormMessage>}
         </SwitchRow>
         <div role="group" aria-label={t('regie.tempo')} className="grid grid-cols-3 gap-2">
           {TEMPI.map((tempo) => (

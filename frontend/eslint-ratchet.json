@@ -7,7 +7,7 @@
     "kp/no-effect-read": 65,
     "kp/no-literal-copy": 11,
     "kp/no-raw-effect": 319,
-    "kp/no-raw-timer": 108
+    "kp/no-raw-timer": 107
   },
   "suppressed": {
     "@next/next/no-img-element": 2,

@@ -69,7 +69,7 @@ System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das A
 ### Hilfe (`G H`)
 Diese Dokumentationsseite.
 
-**Echt vs. Übung:** Ereignisse können als «Übung» markiert werden. Das Badge «Übung» erscheint, Daten werden separat geführt. Echte Einsätze kommen über den Alarmeingang (Divera, FireHub, Webhook, Meldeformular) oder werden von Hand erfasst.
+**Echt vs. Übung:** Ereignisse können als «Übung» markiert werden. Das Badge «Übung» erscheint; Einsätze, Meldungen und Rapporte der Übung bleiben in der Übung – nur simulierte Fahrzeugpositionen gelten überall (siehe Übungsmodus). Echte Einsätze kommen über den Alarmeingang (Divera, FireHub, Webhook, Meldeformular) oder werden von Hand erfasst.
 
 **Audit-Export:** Einstellungen → Import/Export → Ereignis auswählen → Excel-Export. Enthält alle Einsätze, Zuweisungen (inkl. Historie), Statusänderungen und Reko-Berichte. Für Abrechnung und Nachbesprechung. Das Audit-Protokoll bleibt vollständig erhalten. Aufgeräumt wird es nur, wenn die Person, die den Server betreut, eine Aufbewahrungsfrist gesetzt hat (`AUDIT_RETENTION_DAYS`).
 
@@ -309,7 +309,9 @@ ersten Meldung.
 Alarme aus der Alarmierung – Divera oder ein anderes System über die offene
 Webhook-Schnittstelle (`docs/ALARM-INTEGRATIONS.md`) – landen zuerst im **Alarmeingang**.
 Ist bei einem Ereignis das automatische Anhängen eingeschaltet, stehen sie zusätzlich gleich
-als Karte in «Eingegangen».
+als Karte in «Eingegangen». Ein Alarm, der vor mehr als 24 Stunden ausgelöst wurde, wird nicht
+automatisch angehängt (Divera lässt Alarme oft tagelang offen): Er bleibt im Alarmeingang und
+lässt sich dort von Hand anhängen.
 
 - **Öffnen:** das Eingangs-Symbol oben neben der Glocke. Die Zahl darauf zählt die **neuen**
   Alarme der letzten 24 Stunden. Ein zweiter Klick darauf, `Esc` oder ✕ schliesst ihn. Auch im
@@ -767,7 +769,7 @@ In den folgenden Situationen blendet das System automatisch eine Rückfrage ein.
 | Situation | Abfrage |
 |-----------|---------|
 | **Fahrzeug ohne Fahrer zuweisen** | Direkt beim Zuweisen erscheint die Fahrer-Auswahl – auch bei einem Auftrag. Eine Person antippen setzt das Häkchen, «Übernehmen» macht sie zum Fahrer; der bisherige Fahrer steht mit «aktuell» da, und wer ihn abwählt, bekommt «Ohne Fahrer». «Abbrechen» lässt das Fahrzeug bewusst ohne Fahrer; der Auftrag zeigt dann «Kein Fahrer · Fahrer wählen», und Disponiert-Text, WhatsApp-Text und A4-Druck sagen «ohne Fahrer». |
-| **Bereits im Einsatz** (Doppelbelegung) | Eine Person, ein Fahrzeug oder ein Gerät ist nur einmal vorhanden und «Jetzt» nur auf einer Karte – beim erneuten Zuweisen eine Karte von Hand wählen: **Jetzt verschieben** (`V`, von der anderen Karte entfernen) oder **Danach vormerken** (`D`, bleibt, wo es ist; die neue Karte zeigt es gestrichelt unter «Danach», und sobald es frei ist, erscheint dort «Zuteilen»). Enter und Esc ändern nichts. |
+| **Bereits im Einsatz** (Doppelbelegung) | Eine Person, ein Fahrzeug oder ein Gerät ist nur einmal vorhanden und «Jetzt» nur auf einer Karte – beim erneuten Zuweisen eine Karte von Hand wählen: **Jetzt verschieben** (`V`, von der anderen Karte entfernen; ein Fahrzeug von einem einzigen Einsatz nimmt seinen Fahrer mit, die übrige Mannschaft bleibt) oder **Danach vormerken** (`D`, bleibt, wo es ist; die neue Karte zeigt es gestrichelt unter «Danach», und sobald es frei ist, erscheint dort «Zuteilen»). Enter und Esc ändern nichts. |
 | **In die Reko-Spalte ohne Reko-Person** | Wird ein Einsatz nach «Reko» verschoben, ohne dass eine Reko-Person zugewiesen ist, öffnet sich gleich die Reko-Auswahl «Reko zuweisen»: eine Person wählen und **Zuweisen** – die Karte bleibt in «Reko», die Person erhält das Reko-Formular. Die gestrichelte Zeile «Ohne Reko-Person verschieben» lässt die Karte ohne Zuweisung dort; «Abbrechen» oder `Esc` stellt sie zurück. |
 | **Nach «Reko abgeschlossen» ohne Reko-Bericht** | Die Karte wartet, und das Reko-Formular «Reko-Bericht · …» öffnet sich; jedes Feld wird sofort gespeichert. Eingereicht wird der Bericht mit der Antwort auf «Einsatz relevant?» – erst dann geht **Reko abschliessen**, das die Karte nach «Reko abgeschlossen» schiebt. Solange die Frage offen ist, schiebt «Ohne Bericht abschliessen» sie ohne Bericht; Erfasstes bleibt Entwurf. «Abbrechen» oder `Esc` lässt die Karte, wo sie war. |
 | **Disponieren ohne Ressourcen** | Fehlen beim Verschieben nach «Disponiert» **Personal, Fahrzeuge oder Material** (Fahrzeuge entfallen bei «zu Fuss»), erscheint die Abfrage «Ressourcen fehlen» – fehlt nur eines davon, heisst sie «Mannschaft fehlt», «Fahrzeug fehlt» oder «Material fehlt». Jede Zeile nennt, was schon da ist: die Mannschaft mit dem EL zuerst, jedes Fahrzeug mit seinem Fahrer und «bleibt vor Ort» oder «kehrt zurück» zum Umstellen, das Material mit Namen; «Hinzufügen» öffnet die Zuweisung. Nach dem Zuweisen steht die Abfrage wieder da; fehlt nichts mehr, heisst sie «Alles bereit», und **Disponieren** führt zum Funk-/Alarm-Dialog. Ohne Fahrzeug bietet die Zeile **Zuweisen** und **Zu Fuss** an: «Zu Fuss» markiert den Einsatz «zu Fuss» und gilt als Antwort. Fehlt nur noch Material, führt **Disponieren** ohne Rückfrage weiter. Fehlt Mannschaft oder Fahrzeug, fragt der erste Klick auf **Disponieren** nach: die Zeile wird gelb («Keine Mannschaft – wirklich so ausrücken?» oder «Kein Fahrzeug – wirklich so ausrücken?»), und der Knopf sagt, was er tun wird – «Ohne Mannschaft disponieren», «Ohne Fahrzeug disponieren» oder «Ohne Mannschaft und Fahrzeug disponieren». Erst der zweite Klick (oder `Enter`) disponiert unterbestückt. **Zurück** oder `Esc` nimmt die Rückfrage zurück. |
@@ -903,15 +905,15 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 
 ## Übungsmodus & Demo
 
-Ereignisse können als **Übung** markiert werden (Badge «Übung»). Übungsdaten werden separat geführt und vermischen sich nicht mit echten Einsätzen.
+Ereignisse können als **Übung** markiert werden (Badge «Übung»). Einsätze, Meldungen und Rapporte einer Übung bleiben in der Übung, und «Fahrzeug fällt aus» ändert die Einsatzbereitschaft des echten Fahrzeugs nicht. **Geteilt ist die Fahrzeugposition:** solange eine simulierte Fahrt läuft (höchstens 30 Minuten), zeigen Karte und GPS-Automatik für dieses Fahrzeug die simulierte Position statt seines echten Trackers – auch in einem echten Ereignis. Ein echter Alarm, der aufs Board kommt, stoppt alle simulierten Fahrten.
 
 ### Übungs-Steuerung
 
 Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boards** (neben «Drucken») der Knopf **«Übungs-Steuerung»**; auf dem Handy steht sie unter «Mehr». Er öffnet die Seite `/training`. Wer die Übung leitet, spielt von dort aus **das Feld** – mit dem Handy in der Hand oder am Pult –, und das KP arbeitet am Board wie im Ernstfall.
 
-**Feld-Autopilot.** Der oberste Schalter. Eingeschaltet, meldet er von selbst, was sonst die Trupps melden: «Reko vor Ort», den Reko-Bericht, die Fahrt zum Einsatz, «Einsatz beendet», die Rückfahrt ins Magazin und nach dem Abschluss den Rapport. Die Rückfahrt gibt es nur mit hinterlegten Magazin-Koordinaten; fehlen sie, steht unter «Vorbereiten»: «Magazin-Koordinaten fehlen – in Einstellungen → GPS hinterlegen.» Reko aufbieten, disponieren und abschliessen bleibt Sache des KP: liegt der nächste Schritt dort, wartet der Autopilot. Er läuft auf dem Server und damit weiter, wenn das Handy der Übungsleitung gesperrt ist.
+**Feld-Autopilot.** Der oberste Schalter. Eingeschaltet, meldet er von selbst, was sonst die Trupps melden: «Reko vor Ort», den Reko-Bericht, die Fahrt zum Einsatz, «Einsatz beendet», die Rückfahrt ins Magazin und nach dem Abschluss den Rapport. Zum Einsatz fährt jedes Fahrzeug für sich, auch Ersatz und Verstärkung, die später dazukommen. Wo keine Fahrt simuliert wird (Einsatz ohne Koordinaten, Demo), meldet das Feld nur «Angekommen»; auf «Im Einsatz» schiebt das KP den Einsatz selbst, wie nach der Ankunft per GPS. Bei etwa jedem fünften abgeschlossenen Einsatz bleibt der Rapport aus – die Zeile trägt «Rapport bleibt aus»: ihn nachzufordern gehört zur Übung. Die Rückfahrt gibt es nur mit hinterlegten Magazin-Koordinaten; fehlen sie, steht unter «Vorbereiten»: «Magazin-Koordinaten fehlen – in Einstellungen → GPS hinterlegen.» Reko aufbieten, disponieren und abschliessen bleibt Sache des KP: liegt der nächste Schritt dort, wartet der Autopilot. Er läuft auf dem Server und damit weiter, wenn das Handy der Übungsleitung gesperrt ist.
 
-**Automatik.** Der zweite Schalter: «Generiert laufend neue Einsätze.» Intervall und Höchstzahl stehen unter «Vorbereiten»; ist die Höchstzahl erreicht, stoppt die Automatik und sagt es. Auf einem Rechner, der als Spiegel von KP Rück Online eingerichtet ist, und in der Demo laufen Feld-Autopilot und Automatik nicht von selbst.
+**Automatik.** Der zweite Schalter: «Generiert laufend neue Einsätze.» Intervall und Höchstzahl stehen unter «Vorbereiten»; ist die Höchstzahl erreicht, stoppt die Automatik und sagt es. Die ersten 30 Minuten nach dem Einschalten sind die **heisse Phase** mit doppeltem Takt (Standardwerte); zusammen mit «Sturm» ist das der vierfache Takt – bei 5 Minuten Intervall ein Alarm alle 75 Sekunden. Ist noch niemand eingecheckt oder läuft das gestaffelte Einchecken noch, steht beim Schalter ein Hinweis: zuerst «Personal einchecken». Auf einem Rechner, der als Spiegel von KP Rück Online eingerichtet ist, und in der Demo laufen Feld-Autopilot und Automatik nicht von selbst.
 
 **Übungstempo.** Die drei Knöpfe darunter: **Ruhig** halbiert das Tempo, **Sturm** verdoppelt es, **Normal** liegt dazwischen. Es gilt für die Wartezeit vor jedem Schritt des Feldes, den Takt der Automatik und die Geschwindigkeit der simulierten Fahrten.
 
@@ -927,7 +929,7 @@ Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boar
 
 **Mitspieler.** Ist jemand aus der Mannschaft eines Einsatzes mit dem Handy auf `/feld` in dieser Übung angemeldet, trägt der Einsatz «Mitspieler»: dieser Trupp meldet selbst, und der Autopilot lässt den Einsatz in Ruhe. Er steht darum nicht unter «Als Nächstes»; «Jetzt» in seinen Aktionen geht trotzdem.
 
-**«Alle Einsätze».** Jeder offene Einsatz und jeder abgeschlossene, dem der Rapport noch fehlt, mit seinem Status und – wenn einer ansteht – dem nächsten Schritt des Feldes. Ein Tipp auf die Zeile öffnet seine Aktionen: den Schalter «Halten», unter «Das Feld meldet» die Schritte mit «Jetzt» (ist das KP am Zug, steht dort «Der nächste Schritt liegt beim KP.»), unter «Ins Feld» die Störungen für genau diesen Einsatz, und die Fahrzeuge mit ihrer Fahrt. «Einsatz beendet» fragt zuerst «Kommt der Trupp selbst zurück?» – «Fährt selbst», «Abholung nötig» oder «Lage entscheidet».
+**«Alle Einsätze».** Jeder offene Einsatz und jeder abgeschlossene, dem der Rapport noch fehlt, mit seinem Status und – wenn einer ansteht – dem nächsten Schritt des Feldes. Ein Tipp auf die Zeile öffnet seine Aktionen: den Schalter «Halten», unter «Das Feld meldet» die Schritte mit «Jetzt» (ist das KP am Zug, steht dort – und in der Zeile – was es tun muss und seit wann, etwa «KP: disponieren · wartet 6:20», «KP: abschliessen» nach einer Reko ohne Handlungsbedarf oder «KP: Ersatz disponieren»), unter «Ins Feld» die Störungen für genau diesen Einsatz, und die Fahrzeuge mit ihrer Fahrt. «Einsatz beendet» fragt zuerst «Kommt der Trupp selbst zurück?» – «Fährt selbst», «Abholung nötig» oder «Lage entscheidet».
 
 **«Störung einspielen».** Der grosse Knopf unten (am Pult in der linken Spalte) öffnet, was die Übungsleitung dem KP vorsetzt – zuerst die Alarme, dann die Störungen ins Feld:
 
@@ -942,9 +944,9 @@ Ist das ausgewählte Ereignis eine Übung, erscheint **in der Fusszeile des Boar
 | Ins Feld | Wirkung |
 |----------|---------|
 | **Lage verschärft sich** | Lagemeldung vom Feld; die Priorität geht auf Hoch |
-| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt in der Übung aus – das KP muss Ersatz disponieren. Die Einsatzbereitschaft des echten Fahrzeugs bleibt, wie sie ist |
+| **Fahrzeug fällt aus** | Ein zugewiesenes Fahrzeug fällt in der Übung aus und bleibt auf der Karte stehen, wo es war – das KP muss Ersatz disponieren. Auf der Einsatzkarte und in den Aktionen des Einsatzes steht es als «ausgefallen (Übung)», und in dieser Übung lässt es sich nicht neu zuweisen. Die Einsatzbereitschaft des echten Fahrzeugs bleibt, wie sie ist |
 | **Verstärkung anfordern** | Der Trupp fordert Leute oder Material an; was kommt, entscheidet das KP |
-| **Gestrandet** | Der Trupp steht ohne Fahrzeug da und braucht eine Abholung |
+| **Abholung nötig** | Der Trupp steht ohne Fahrzeug da und braucht eine Abholung. Wartet eine, heisst die Kachel in den Aktionen des Einsatzes «Abholung disponiert» und hebt die Warnung auf |
 | **Meldung vom Feld** | Eine kurze Meldung des Trupps ans KP |
 | **Neuer Schadenplatz …** | Ein Trupp meldet in freiem Text einen neuen Schadenplatz – er trifft ein wie eine echte Meldung vom Feld |
 | **Rapporte eintreffen lassen** | Für die ganze Übung, ohne Ziel: von den abgeschlossenen Einsätzen ohne Rapport erhalten 80 % ihren Rapport, abgerundet – fehlt nur einer, kommt keiner. Der Rest fehlt weiter; nachfassen ist Teil der Übung |

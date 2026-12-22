@@ -33,6 +33,13 @@ from .fields import OptionalText50, reject_null
 # worse lie than the one this field exists to fix.
 EditorIncidentSource = Literal["operator", "intake", "feld"]
 
+#: How a handed-over card stands to KP Front (services/kp_front_handoff.handoff_status):
+#: `same` – KP Front opened its Einsatz from this version. `changed` – the card moved on since the
+#: last send. `unconfirmed` / `correction_unconfirmed` – sent, and KP Front answered without opening
+#: anything: it does not say what became of it (owner, 22.12.2026: «Gesendet, nicht bestätigt»).
+#: `unknown` – KP Front opened it, before the versions were stored: nothing to compare with.
+KpFrontStatus = Literal["same", "changed", "unconfirmed", "correction_unconfirmed", "unknown"]
+
 # Sources that are NOT a delivered alarm: somebody at the KP, at a Schadenplatz
 # or in an import wrote this card. Every other slug belongs to a sending system
 # (`schemas.alarms.RESERVED_ALARM_SOURCES` minus these, plus whatever slug an
@@ -380,6 +387,9 @@ class IncidentResponse(IncidentBase):
     pickup_requested_by: UUID | None = None
     # When KP Front confirmed it has this Einsatz («an KP Front hh:mm», services/kp_front_handoff).
     kp_front_handoff_at: datetime | None = None
+    # How the card stands to KP Front (`KpFrontStatus`): the chip is grey only for `same` and
+    # `unknown`; None before a hand-over.
+    kp_front_status: KpFrontStatus | None = None
     # The field's requests that are still to be worked (R13): open and «in
     # Arbeit», oldest first. Done ones live in the detail's list
     # (`GET /incidents/{id}/field-requests`) — the card shows only what is owed.
@@ -503,6 +513,9 @@ class KpFrontHandoffResponse(BaseModel):
 
     incident: IncidentResponse
     created: bool | None
+    # The send was a correction of the address (mock pick 23 A). KP Front offers it to its crew
+    # while the Einsatz is open there, and does not say whether it did: not confirmed.
+    corrected: bool = False
 
 
 class IncidentTimelineEvent(BaseModel):

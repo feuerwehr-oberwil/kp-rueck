@@ -831,6 +831,10 @@ async def _undo_completion_release(
     from . import group_assignments as group_assignments_crud
     from . import planned_assignments as planned_crud
 
+    # A reopened card is open work again, like a new one: it waits for an archive under way
+    # and is refused on an archived Ereignis, so the archive's check cannot miss it. After the
+    # card's lock (the caller's), before the resource locks below (`crud/locking.py`).
+    await events_crud.ensure_event_open(db, incident.event_id)
     result = await db.execute(
         select(StatusTransition)
         .where(
@@ -862,10 +866,6 @@ async def _undo_completion_release(
         # Auftrag, and the route's card changed here just as much as it did there.
         incident.group_resources_released = group_restored > 0
         await db.flush()
-    # A reopened card is open work again, like a new one: it waits for an archive under way
-    # and is refused on an archived Ereignis, so the archive's check cannot miss it. After
-    # the resource locks above (`crud/locking.py`).
-    await events_crud.ensure_event_open(db, incident.event_id)
 
 
 async def update_incident(
@@ -1013,6 +1013,10 @@ async def update_incident(
         elif old_status == "complete":
             incident.completed_at = None
             await _undo_completion_release(db, incident, current_user, request)
+        # After the reopen above put its vehicles back.
+        from ..services import training_end  # circular: it reaches the Regie, which reads incidents
+
+        await training_end.stop_drives_on_real_dispatch(db, incident, old_status)
 
     # Capture after state
     after_state = {
@@ -1157,6 +1161,10 @@ async def update_incident_status(
             raise ValueError("Reopening a completed incident requires an acting user")
         incident.completed_at = None
         await _undo_completion_release(db, incident, current_user, request)
+    # After the reopen above put its vehicles back.
+    from ..services import training_end  # circular: it reaches the Regie, which reads incidents
+
+    await training_end.stop_drives_on_real_dispatch(db, incident, old_status)
 
     # Log to audit
     await log_action(
@@ -1342,8 +1350,9 @@ async def restore_incident(
 
     Raises ``DomainError`` (409): the incident is not deleted (``incident_already_restored`` –
     a double-click on the undo toast is harmless), it was merged (``incident_restore_merged``),
-    or an old assignment would conflict with the current deployment or inventory
-    (``incident_restore_resource_conflict``).
+    an old assignment would conflict with the current deployment or inventory
+    (``incident_restore_resource_conflict``), or the Ereignis is archived
+    (``event_archived_no_new``).
     """
     incident = await lock_incident_with_group(db, incident_id)
     if incident is None:
@@ -1359,6 +1368,11 @@ async def restore_incident(
             ErrorCode.INCIDENT_RESTORE_MERGED,
             "Diese Meldung wurde zusammengeführt. Im Ziel-Einsatz kann sie getrennt werden.",
         )
+
+    # A restored card is open work again, like a new one (``events.ensure_event_open``):
+    # after the card's lock, before the resource locks below (`crud/locking.py`) – and before
+    # their check, so a person the archive checked out does not hide its reason.
+    await events_crud.ensure_event_open(db, incident.event_id)
 
     # The undo preserves the old assignment rows. Verify inventory under the same
     # locks as assignment and archival before making those rows visible again.
