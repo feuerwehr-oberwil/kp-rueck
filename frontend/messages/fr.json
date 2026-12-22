@@ -1579,6 +1579,7 @@
       "moveKey": "D",
       "planKey": "P",
       "moveConsequence": "{count, plural, one {{name} quitte <strong>{from}</strong> et n’est plus que sur {to}.} other {{name} quittent <strong>{from}</strong> et ne sont plus que sur {to}.}}",
+      "withDriver": "{vehicle} avec le conducteur {driver}",
       "moveConsequenceDriver": "{name} quitte <strong>{from}</strong>, rend le rôle de conducteur pour {vehicle} et n’est plus que sur {to}.",
       "planConsequence": "{count, plural, one {{name} reste sur <strong>{from}</strong> et est planifié ensuite sur {to}.} other {{name} restent sur <strong>{from}</strong> et sont planifiés ensuite sur {to}.}} Une fois libre, « Attribuer » apparaît – rien ne bouge tout seul.",
       "queued": "Déjà planifié ensuite pour : {list}. Celui-ci vient après.",
@@ -4964,7 +4965,8 @@
       "kpMove": {
         "dispatch": "PC : engager",
         "close": "PC : clôturer",
-        "replace": "PC : engager un remplacement"
+        "replace": "PC : engager un remplacement",
+        "activate": "PC : passer à « En intervention »"
       },
       "kpWaiting": "{move} · attend depuis {time}",
       "injects": "Sur le terrain",

@@ -12497,7 +12497,7 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["RegieStep"][];
             /** Kp Move */
-            kp_move?: ("dispatch" | "close" | "replace") | null;
+            kp_move?: ("dispatch" | "close" | "replace" | "activate") | null;
             /** Kp Waiting Since */
             kp_waiting_since?: string | null;
         };

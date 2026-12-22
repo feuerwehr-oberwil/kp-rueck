@@ -22,7 +22,7 @@ vi.mock('@/lib/contexts/planned-context', () => ({ usePlanned: () => ({ queueOf:
 
 import { ResourceConflictPrompt } from '@/components/resource-conflict-prompt'
 
-function ask(resourceType: 'vehicle' | 'personnel' | 'material', resourceName = 'TLF') {
+function ask(resourceType: 'vehicle' | 'personnel' | 'material', resourceName = 'TLF', extra: object = {}) {
   board.resolveResourceConflict.mockClear()
   board.cancelResourceConflict.mockClear()
   board.resourceConflict = {
@@ -32,6 +32,7 @@ function ask(resourceType: 'vehicle' | 'personnel' | 'material', resourceName = 
     targetOperationId: 'op-2',
     targetOperationLabel: '13 · Rebgasse 8',
     conflicts: [{ operationId: 'op-1', operationLabel: '11 · Bahnhofstrasse 12' }],
+    ...extra,
   }
   renderWithIntl(<ResourceConflictPrompt />)
 }
@@ -120,6 +121,24 @@ describe('ResourceConflictPrompt', () => {
     ask('personnel', 'Müller Hans')
     expect(screen.getByRole('button', { name: 'Jetzt verschieben' })).toHaveAccessibleDescription(
       'Müller Hans verlässt 11 · Bahnhofstrasse 12, gibt die Fahrer-Rolle für TLF ab und ist danach nur noch auf 13 · Rebgasse 8.',
+    )
+    board.personnel = []
+    board.operations = []
+  })
+
+  // The server moves the Fahrer's crew row with the vehicle, on the one-transaction path only.
+  it.each([
+    ['on the old crew', {}, 'TLF mit Fahrer Muster Pia'],
+    ['not on the old crew', { crew: [] }, 'TLF'],
+    ['from a closed Einsatz', { status: 'complete' }, 'TLF'],
+    ['by a picker that frees and assigns it alone', { custom: true }, 'TLF'],
+  ])('a moved vehicle names its Fahrer only when they move along: %s', (_case, { custom, ...over }: { custom?: boolean; crew?: never[]; status?: string }, name) => {
+    board.personnel = [{ id: 'p-1', name: 'Muster Pia', isDriver: true, driverVehicleId: 'r-1', driverVehicleName: 'TLF' }]
+    const source = { id: 'op-1', status: 'active', vehicles: [{ vehicleId: 'r-1', assignmentId: 'a-1' }], crew: [{ personnelId: 'p-1' }], ...over }
+    board.operations = [source, { id: 'op-2', status: 'enroute', vehicles: [], crew: [] }]
+    ask('vehicle', 'TLF', custom ? { customResolve: vi.fn() } : {})
+    expect(screen.getByRole('button', { name: 'Jetzt verschieben' })).toHaveAccessibleDescription(
+      `${name} verlässt 11 · Bahnhofstrasse 12 und ist danach nur noch auf 13 · Rebgasse 8.`,
     )
     board.personnel = []
     board.operations = []

@@ -30,7 +30,7 @@ from ..models import (
 from ..services.audit import log_action
 from ..services.ranks import rank_tier
 from ..services.rapport_rows import left_on_site_assignment_ids
-from ..services.vehicle_facts import assignments_with_fact, broke_down_in_event
+from ..services.vehicle_facts import assignments_with_fact, vehicles_down_in
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
 from .locking import (
@@ -147,7 +147,7 @@ async def ensure_not_down_in_exercise(db: AsyncSession, resource: AssignableReso
     """
     if not event.training_flag or not isinstance(resource, Vehicle):
         return
-    if await broke_down_in_event(db, resource.id, event.id):
+    if any(vehicle.id == resource.id for _, vehicle in await vehicles_down_in(db, [event.id])):
         raise ResourceNotAssignableError(
             ErrorCode.TRAINING_VEHICLE_DOWN,
             f"«{resource.name}» ist in dieser Übung ausgefallen und kann nicht mehr zugewiesen werden.",

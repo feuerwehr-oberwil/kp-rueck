@@ -172,6 +172,13 @@ will keep holding.
   vehicle alone. A Fahrer who led the old
   card hands the lead on there, as any moved person does. Before, the Fahrer stayed on the old
   crew while driving the vehicle on the new card – booked twice.
+- **A vehicle that broke down near the address has not arrived.** In an Übung it stays parked where
+  it broke down; within the GPS radius of the Einsatz that counted as «vor Ort» and asked to set the
+  card «Im Einsatz».
+- **Small things from the sign-off of 22.12.2026.** «Jetzt verschieben» of a vehicle names the Fahrer
+  when they move along («TLF 1 mit Fahrer Muster Pia verlässt …»). The Regie says «KP: Im Einsatz
+  setzen» once the field arrived on a card still Unterwegs. In the Appell on a phone the round mark
+  sits on the middle of the name.
 - **An alarm older than 24 hours is no longer auto-attached.** Divera keeps alarms open for
   days, and the poll put last week's alarm on tonight's Ereignis. Measured from the sender's own
   alarm time (`started_at`, Divera's `ts_create`); the alarm stays in the Alarmeingang for a

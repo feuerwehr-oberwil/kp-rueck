@@ -10,6 +10,8 @@
  *
  * Read by `ResourceConflictPrompt` (the row) and the conflict resolution in
  * `resource-actions.ts` (the release), so both answer from the same state.
+ *
+ * The other way round, `fahrerMovingAlong`: a moved vehicle takes its Fahrer with it.
  */
 
 interface DrivingPerson {
@@ -22,6 +24,13 @@ interface DrivingPerson {
 interface PlacedOperation {
   id: string
   vehicles: readonly { vehicleId: string }[]
+}
+
+interface CrewedOperation {
+  id: string
+  status: string
+  vehicles: readonly { vehicleId: string; assignmentId?: string | null }[]
+  crew: readonly { personnelId?: string }[]
 }
 
 export interface DrivenElsewhere {
@@ -42,4 +51,27 @@ export function drivenElsewhere(
   const op = operations.find((o) => o.vehicles.some((v) => v.vehicleId === vehicleId))
   if (!op || op.id === targetOperationId) return null
   return { vehicleId, vehicleName, operationId: op.id }
+}
+
+/**
+ * The Fahrer who leaves the old crew together with the vehicle on «Jetzt verschieben», or null.
+ *
+ * Mirrors the server (`_fahrer_rows` in backend/app/crud/assignments.py) and the board's choice of
+ * path (`resource-actions.ts`): only a vehicle held by exactly one open Einsatz moves in one
+ * transaction; from an Auftrag, several holders or a closed Einsatz it moves alone.
+ */
+export function fahrerMovingAlong<P extends DrivingPerson & { isReko?: boolean }>(
+  vehicleId: string,
+  holderIds: readonly string[],
+  targetOperationId: string,
+  operations: readonly CrewedOperation[],
+  personnel: readonly P[],
+): P | null {
+  const source = holderIds.length === 1 ? operations.find((o) => o.id === holderIds[0]) : undefined
+  if (!source || source.status === 'complete') return null
+  if (!source.vehicles.some((v) => v.vehicleId === vehicleId && v.assignmentId)) return null
+  const fahrer = personnel.find((p) => p.isDriver && p.driverVehicleId === vehicleId && !p.isReko)
+  const onCrew = (operation: CrewedOperation | undefined) => operation?.crew.some((m) => m.personnelId === fahrer?.id) ?? false
+  if (!fahrer || !onCrew(source) || onCrew(operations.find((o) => o.id === targetOperationId))) return null
+  return fahrer
 }

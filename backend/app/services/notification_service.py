@@ -33,7 +33,7 @@ from . import notification_params as texts
 from .event_lead import box_leads_locked
 from .incident_display import get_home_city, location_display
 from .rapport_rows import STATUS_LABELS
-from .vehicle_facts import record_vehicle_fact
+from .vehicle_facts import record_vehicle_fact, vehicles_down_in
 
 logger = logging.getLogger(__name__)
 #: One latch per Ereignis: a healthy one must not clear a failing one's (and re-log it every tick).
@@ -783,6 +783,9 @@ async def _check_geofence_alerts(
         position_by_name: dict[str, VehiclePosition] = {}
         for pos in positions:
             position_by_name[pos.device_name.lower()] = pos
+        # One that broke down in this Übung is parked where it broke down: that is no arrival.
+        for _, down in await vehicles_down_in(db, [event_id]):
+            position_by_name.pop(down.name.lower(), None)
 
         # Get active vehicle assignments for this event
         result = await db.execute(

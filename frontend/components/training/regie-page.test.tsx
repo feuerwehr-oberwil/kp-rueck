@@ -181,6 +181,20 @@ describe('Regie page', () => {
     expect(screen.getByRole('button', { name: /Fahrzeug fällt aus/ })).toBeDisabled()
   })
 
+  it('after «Angekommen» on a card still Unterwegs the sheet names the KP\'s move', async () => {
+    ops.list = [operation('i-there', 'Rebgasse 1', 'enroute')]
+    api.getRegie.mockResolvedValue(
+      regie({ incidents: [{ incident_id: 'i-there', held: false, mitspieler: false, steps: [], kp_move: 'activate', kp_waiting_since: null }] }),
+    )
+    renderWithIntl(
+      <RegieProvider eventId="e1">
+        <RegieIncidents />
+      </RegieProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /Rebgasse 1/ }))
+    expect(await screen.findAllByText(/KP: Im Einsatz setzen$/)).toHaveLength(2)
+  })
+
   it('a running Automatik with nobody checked in advises «Personal einchecken» first', async () => {
     api.getRegie.mockResolvedValue(regie({ automatik: { enabled: true, run: null } }))
     renderWithIntl(

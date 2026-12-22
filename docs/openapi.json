@@ -32444,7 +32444,8 @@
                 "enum": [
                   "dispatch",
                   "close",
-                  "replace"
+                  "replace",
+                  "activate"
                 ]
               },
               {

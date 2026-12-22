@@ -29,7 +29,10 @@ from app.models import (
     User,
     Vehicle,
 )
+from app.schemas import NotificationSettings
 from app.services import gps_automation
+from app.services.notification_service import _check_geofence_alerts
+from app.services.vehicle_facts import record_vehicle_fact
 
 
 @dataclass
@@ -219,6 +222,40 @@ async def test_arrival_confirm_default_prompts_without_advancing(
     await _tick(db_session, clock, _fresh_at_incident(clock.now()), advance=35)
     todos = (await db_session.scalars(select(Notification).where(Notification.type == "gps_arrival"))).all()
     assert [(t.incident_id, t.params["vehicle_id"]) for t in todos] == [(enroute_incident.id, str(_vehicle.id))]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("broken_down", [False, True])
+async def test_a_vehicle_that_broke_down_near_the_address_has_not_arrived(
+    db_session: AsyncSession, enroute_incident: Incident, assigned_vehicle, test_event: Event, broken_down: bool
+):
+    """In the Übung it stays parked where it broke down, here within the radius: no arrival
+    question, no «vor Ort» in the bell, no fact (owner sign-off 22.12.2026, question 4)."""
+    vehicle, assignment = assigned_vehicle
+    incident_id, event_id = enroute_incident.id, test_event.id
+    test_event.training_flag = True
+    if broken_down:
+        await record_vehicle_fact(
+            db_session,
+            incident_id=incident_id,
+            fact="vehicle_down",
+            vehicle_name=vehicle.name,
+            source="training",
+            assignment_id=assignment.id,
+        )
+    await _enable_arrival(db_session, silent=False)
+    clock = _Clock(datetime.now(UTC))
+    for _ in range(3):
+        await _tick(db_session, clock, _fresh_at_incident(clock.now()), advance=35)
+    fixes = _fresh_at_incident(clock.now())
+    with patch("app.services.traccar_poller.traccar_poller.cached_positions", return_value=fixes):
+        bells = await _check_geofence_alerts(db_session, event_id, NotificationSettings())
+
+    arrived = [] if broken_down else [incident_id]
+    assert await _arrival_todo_incidents(db_session) == arrived
+    assert [bell.incident_id for bell in bells] == arrived
+    facts = await db_session.scalars(select(AuditLog.resource_id).where(AuditLog.action_type == "vehicle_on_site"))
+    assert list(facts) == arrived
 
 
 @pytest.mark.asyncio

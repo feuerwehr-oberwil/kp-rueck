@@ -78,6 +78,7 @@ from .settings import (
     get_station_coordinates,
     read,
 )
+from .vehicle_facts import vehicles_down_in
 
 logger = logging.getLogger(__name__)
 _tick_failures = FailureLatch(logger, "GPS automation tick")
@@ -526,11 +527,16 @@ async def _run_tick(db: AsyncSession, vehicle_positions: list[VehiclePosition]) 
     leads = await system_leads(db)
     busy_vehicle_ids = {t["vehicle_id"] for t in targets}
     targets = [t for t in targets if leads(t["event_id"])]
+    # One that broke down in the Übung is parked where it broke down: that is no arrival.
+    down = {
+        (event_id, vehicle.id) for event_id, vehicle in await vehicles_down_in(db, {t["event_id"] for t in targets})
+    }
+    arrivals = [t for t in targets if (t["event_id"], t["vehicle_id"]) not in down]
 
     # Nearest-single-match guard: if a vehicle confirms arrival at several of its
     # clustered route stops on this tick, only its nearest stop may fire (the rest
     # are suppressed and behave as not-confirming). See _suppressed_arrival_keys.
-    suppressed_arrival = _suppressed_arrival_keys(targets, position_by_name, cfg, now, sim_names)
+    suppressed_arrival = _suppressed_arrival_keys(arrivals, position_by_name, cfg, now, sim_names)
     # The silent path needs the `gps-automation` user, which only the hosted board may
     # create (the same id replicated in later would stop a mirror): a standby box asks.
     standby = deployment_role() == ROLE_STANDBY
@@ -541,6 +547,7 @@ async def _run_tick(db: AsyncSession, vehicle_positions: list[VehiclePosition]) 
         # ---- Rule A: arrival -> enroute -> active (silent) ----
         if (
             _rule_active(cfg.rule_arrival_enabled, cfg, t["vehicle_name"], sim_names)
+            and (t["event_id"], t["vehicle_id"]) not in down
             and t["incident_status"] == "enroute"
             and t["incident_lat"] is not None
             and t["incident_lng"] is not None
