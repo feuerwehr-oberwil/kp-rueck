@@ -62,6 +62,8 @@ export const queryKeys = {
   telemetry: privateKind("telemetry"),
 
   gpsSimulations: privateKind("gps-simulations"),
+  /** The Ereignisse not archived – the «Welche Übung?» picker's own read on /training. */
+  openEvents: privateKind("open-events"),
   /** Scoped to the viewer token (`/display?token=…`); a signed-in map has none. */
   weather: scoped("weather"),
   /** Scoped to the Einsatz a sent /alarm names; the receipt token rides in the request. */
@@ -76,6 +78,8 @@ export const queryKeys = {
   eventFigures: scoped("event-figures"),
   eventDiveraResponses: scoped("event-divera-responses"),
   eventRestliste: scoped("event-restliste"),
+  /** The open Pendenzen of an Ereignis – the count on the board's «Verlauf» button. */
+  eventPendenzen: scoped("event-pendenzen"),
   standbyConflicts: scoped("standby-conflicts"),
   /** The Feld door's proof of place and code length, scoped to the link token. */
   feldContext: scoped("feld-context"),

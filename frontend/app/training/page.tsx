@@ -11,10 +11,9 @@ import { RegieProvider, useRegie } from "@/components/training/regie-provider"
 import { RegieStoerung } from "@/components/training/regie-stoerung"
 import { RegieSwitches } from "@/components/training/regie-switches"
 import { PausedNote, RegieRunStrip, RegieTimeline } from "@/components/training/regie-timeline"
+import { TrainingEventPicker } from "@/components/training/training-event-picker"
 import { useEvent } from "@/lib/contexts/event-context"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { useTranslations } from "next-intl"
@@ -52,7 +51,9 @@ function RegieBody() {
             so a direct child of <main>). Sticky stops at <main>'s padding edge: the wrapper reaches
             up into that padding (negative top/margin = the padding) and fills it with the page
             background, so nothing scrolls visibly above the stuck strip. */}
-        <div className="sticky -top-4 z-10 mx-auto -mt-4 mb-4 max-w-2xl bg-background pt-4 sm:-top-6 sm:-mt-6 sm:pt-6 md:-top-8 md:-mt-8 md:pt-8 xl:mb-6 xl:max-w-7xl">
+        {/* `empty:hidden`: before the clock starts the strip renders nothing, and its wrapper's
+            margin would leave a gap above the cards. */}
+        <div className="sticky -top-4 z-10 mx-auto -mt-4 mb-4 max-w-2xl bg-background pt-4 empty:hidden sm:-top-6 sm:-mt-6 sm:pt-6 md:-top-8 md:-mt-8 md:pt-8 xl:mb-6 xl:max-w-7xl">
           <RegieRunStrip />
         </div>
         <div className="mx-auto flex max-w-2xl flex-col gap-4 xl:grid xl:max-w-7xl xl:grid-cols-2 xl:items-start xl:gap-6">
@@ -77,14 +78,15 @@ function RegieBody() {
 
 /**
  * Übungs-Steuerung «Regie» (`/training`): the trainer runs the drill from here – from a
- * phone during the Übung, from a desk too. Only for a training Ereignis.
+ * phone during the Übung, from a desk too. Only for a training Ereignis: on a real one it
+ * asks «Welche Übung?» (`TrainingEventPicker`).
  */
 export default function TrainingPage() {
   const t = useTranslations("training")
   const { selectedEvent, isEventLoaded } = useEvent()
   const router = useRouter()
 
-  // Redirect if no event selected or not a training event
+  // No Ereignis selected: pick one on /events first.
   useEffect(() => {
     if (isEventLoaded && !selectedEvent) {
       router.push('/events')
@@ -112,13 +114,8 @@ export default function TrainingPage() {
             />
           </header>
 
-          <main className="flex-1 flex items-center justify-center p-4 pb-nav-reserve md:pb-4">
-            <Alert variant="destructive" className="max-w-md">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                {t("page.notTraining")}
-              </AlertDescription>
-            </Alert>
+          <main className="flex flex-1 overflow-y-auto p-4 pb-nav-reserve md:pb-4">
+            <TrainingEventPicker current={selectedEvent} />
           </main>
 
           <MobileBottomNavigation currentPage="training" />

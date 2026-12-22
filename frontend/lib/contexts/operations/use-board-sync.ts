@@ -38,6 +38,10 @@ export interface BoardSyncInput {
   isAuthenticated: boolean
   selectedEvent: ReturnType<typeof useEvent>["selectedEvent"]
   isEventLoaded: boolean
+  /** Every load reads the open Ereignis again – an archive or restore moves the version, and
+   *  a load that records the version must not leave the strip behind. False fails the load,
+   *  so the next poll tick tries again. Stable. */
+  rereadSelectedEvent: () => Promise<boolean>
   refreshPersonnel: ReturnType<typeof usePersonnelList>["refreshPersonnel"]
   refreshMaterials: ReturnType<typeof useMaterialList>["refreshMaterials"]
   loadMaterialGroups: ReturnType<typeof useMaterialList>["loadMaterialGroups"]
@@ -49,13 +53,16 @@ export interface BoardSyncInput {
   setIsLoaded: Dispatch<SetStateAction<boolean>>
   setIsLoading: Dispatch<SetStateAction<boolean>>
   isLoadingRef: MutableRefObject<boolean>
+  /** The board's operations as of the newest write; the load sets it with the state, so a
+   *  caller awaiting `refreshOperations` reads the reloaded board before the next render. */
+  operationsRef: MutableRefObject<Operation[]>
   replayPendingUpdatesRef: MutableRefObject<(() => void) | null>
   criticalUpdateInProgress: MutableRefObject<boolean>
   boardDraggingRef: MutableRefObject<boolean>
   assignmentHoldsRef: MutableRefObject<number>
   mutationEpochRef: MutableRefObject<number>
-  alertAudioRef: MutableRefObject<HTMLAudioElement | null>
-  alertAudioUnlockedRef: MutableRefObject<boolean>
+  /** Rings for a new high-priority incident (`use-alert-audio`). */
+  ringAlert: () => void
 }
 
 /**
@@ -71,6 +78,7 @@ export function useBoardSync(input: BoardSyncInput) {
     isAuthenticated,
     selectedEvent,
     isEventLoaded,
+    rereadSelectedEvent,
     refreshPersonnel,
     refreshMaterials,
     loadMaterialGroups,
@@ -82,13 +90,13 @@ export function useBoardSync(input: BoardSyncInput) {
     setIsLoaded,
     setIsLoading,
     isLoadingRef,
+    operationsRef,
     replayPendingUpdatesRef,
     criticalUpdateInProgress,
     boardDraggingRef,
     assignmentHoldsRef,
     mutationEpochRef,
-    alertAudioRef,
-    alertAudioUnlockedRef,
+    ringAlert,
   } = input
 
   // Ref, not state: only the sync closures care, and as a dependency it
@@ -102,9 +110,10 @@ export function useBoardSync(input: BoardSyncInput) {
   }, [homeCity])
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null)
   const [loadError, setLoadError] = useState<Error | null>(null)
-  // A snapshot of this Ereignis is on screen – a partial one too, which does not move
+  // The Ereignis whose snapshot is on screen – a partial one too, which does not move
   // `lastSyncAt`. Without it, a failed load after a partial first one read as «never loaded».
-  const [painted, setPainted] = useState(false)
+  // An id, not a flag: right after a switch the previous Ereignis's board is still in state.
+  const [paintedEventId, setPaintedEventId] = useState<string | null>(null)
   const [liveSince, setLiveSince] = useState<Date | null>(null)
   // Mirrors for the socket status handler, which lives in the long-lived sync
   // effect and must not take these as dependencies.
@@ -183,6 +192,20 @@ export function useBoardSync(input: BoardSyncInput) {
     return true
   }, [selectedEvent, setOperations, setGroups, setIsLoading])
 
+  // The board page's open (Fable hunt 11.12.2026, kp-rueck-8): the page mounts while the
+  // provider's own first load is out, and a refresh then queued a second full load right behind
+  // it – every snapshot endpoint twice. The tab's FIRST open joins that load. Every later open
+  // refreshes, during an Ereignis switch's first load too: a change made elsewhere (a checklist
+  // step hidden in Einstellungen) sends no board event.
+  const boardPageOpenedRef = useRef(false)
+  const refreshOperationsOnOpen = useCallback(async (): Promise<void> => {
+    const scheduler = reloadSchedulerRef.current
+    const firstOpen = !boardPageOpenedRef.current
+    boardPageOpenedRef.current = true
+    if (firstOpen && scheduler && isInitialLoadRef.current && scheduler.loading) return scheduler.settled()
+    await refreshOperations()
+  }, [refreshOperations])
+
   // A reload that waits its turn like a socket event: held while a mutation's cooldown holds,
   // then run once. For an action that learnt the server differs from what it showed (a 409),
   // where an explicit refresh could read the board before another pending write commits.
@@ -191,6 +214,11 @@ export function useBoardSync(input: BoardSyncInput) {
     replayPendingUpdatesRef.current?.()
   }, [replayPendingUpdatesRef])
 
+  // The sync effect keys on the Ereignis ID, not the object: a re-read of the same Ereignis
+  // (archived from another desk, mock pick 14) hands out a fresh object, and re-running the
+  // effect for it would drop and re-dial the socket – whose reconnect reads the Ereignis again.
+  const selectedEventId = selectedEvent && isValidUUID(selectedEvent.id) ? selectedEvent.id : null
+
   // Load initial data and set up WebSocket/polling
   useEffect(() => {
     if (authLoading || !isAuthenticated) {
@@ -198,7 +226,7 @@ export function useBoardSync(input: BoardSyncInput) {
       return
     }
 
-    if (!selectedEvent || !isValidUUID(selectedEvent.id)) {
+    if (!selectedEventId) {
       setOperations([])
       setGroups([])
       setPersonnel([])
@@ -207,7 +235,7 @@ export function useBoardSync(input: BoardSyncInput) {
       // No Ereignis, no board to be fresh or stale about.
       boardEventIdRef.current = null
       setLastSyncAt(null)
-      setPainted(false)
+      setPaintedEventId(null)
       setLoadError(null)
       setIsLoading(false)
       // Only declare "loaded" once events have actually resolved. While the
@@ -218,7 +246,7 @@ export function useBoardSync(input: BoardSyncInput) {
       return
     }
 
-    const eventId = selectedEvent.id
+    const eventId = selectedEventId
     // A counter, not a DOM ref — the cleanup below bumps the live value on purpose.
     const loadIds = loadIdRef
     const groupsReadIds = groupsReadIdRef
@@ -266,7 +294,7 @@ export function useBoardSync(input: BoardSyncInput) {
       setMaterialOnSite(new Map())
       setSpecialFunctions([])
       setLastSyncAt(null)
-      setPainted(false)
+      setPaintedEventId(null)
       setLoadError(null)
       setIsLoaded(false)
       isInitialLoadRef.current = true
@@ -305,6 +333,8 @@ export function useBoardSync(input: BoardSyncInput) {
         // out after the tab let go.
         if (isTabReleased()) return
         readMaterialGroups()
+        // The Ereignis itself (archived or not) is part of the snapshot the version stands for.
+        const eventRead = rereadSelectedEvent()
 
         // Fetch all data in parallel. skipStateUpdate keeps the raw personnel/material
         // list off the UI — we write reconciled, event-scoped state below in one go,
@@ -348,6 +378,8 @@ export function useBoardSync(input: BoardSyncInput) {
           apiClient.getEventRekoSummaries(eventId),
           apiClient.getIncidentGroups(eventId),
         ])
+        // Never rejects: false only when the read failed and should be tried again.
+        const eventFresh = await eventRead
 
         // Cards, roster and depot for THIS Ereignis — see ./operations/reconcile.
         const { ops, eventScopedPersonnel, eventScopedMaterials, groups } = buildEventState({
@@ -370,28 +402,7 @@ export function useBoardSync(input: BoardSyncInput) {
           const newHighPriority = ops.filter(
             op => op.priority === 'high' && !knownIncidentIdsRef.current.has(op.id)
           )
-          if (newHighPriority.length > 0 && alertAudioRef.current) {
-            const audio = alertAudioRef.current
-            audio.volume = 0.7
-            audio.currentTime = 0
-            const retryDelays = [0, 500, 1500, 3000]
-            const tryPlay = (attempt: number) => {
-              if (attempt >= retryDelays.length) {
-                if (!alertAudioUnlockedRef.current) {
-                  console.warn(
-                    'Alert sound suppressed: waiting for first user interaction to unlock audio.',
-                  )
-                }
-                return
-              }
-              window.setTimeout(() => {
-                // Older WebKit answers `play()` with undefined: nothing to retry then.
-                const playPromise: Promise<void> | undefined = audio.play()
-                if (playPromise !== undefined) playPromise.catch(() => tryPlay(attempt + 1))
-              }, retryDelays[attempt])
-            }
-            tryPlay(0)
-          }
+          if (newHighPriority.length > 0) ringAlert()
         }
         // Update known incident IDs
         knownIncidentIdsRef.current = new Set(ops.map(op => op.id))
@@ -407,6 +418,7 @@ export function useBoardSync(input: BoardSyncInput) {
         }
 
         setOperations(ops)
+        operationsRef.current = ops
         setGroups(groups)
         setPersonnel(eventScopedPersonnel)
         setMaterials(eventScopedMaterials)
@@ -426,15 +438,15 @@ export function useBoardSync(input: BoardSyncInput) {
           rememberStationName(settings.firestation_name || "")
           setHomeCity(settings.home_city || "")
         }
-        // Settings or the Restliste failed and kept their previous value: the board is
-        // not the server's as a whole. Then the sync time stays (the banner ages as for
-        // a failed load), R / F5 do not say «Aktualisiert», and no version is stored –
+        // Settings, the Restliste or the Ereignis read failed (the first two keep their
+        // previous value): the board is not the server's as a whole. Then the sync time stays
+        // (the banner ages as for a failed load), R / F5 do not say «Aktualisiert», and no version is stored –
         // the poll goes on even with the socket up, as a quiet Ereignis sends no event
         // to retry on. The version snapshot was taken before the data fetch (null forces
         // the next poll tick to reload – fails toward freshness).
-        const complete = settings !== undefined && restliste !== undefined
+        const complete = settings !== undefined && restliste !== undefined && eventFresh
         setIsLoaded(true)
-        setPainted(true)
+        setPaintedEventId(eventId)
         if (complete) setLastSyncAt(new Date())
         setLoadError(null)
         isInitialLoadRef.current = false
@@ -594,29 +606,36 @@ export function useBoardSync(input: BoardSyncInput) {
         return
       }
       try {
-        // Lightweight version check before full reload
-        const { version } = await apiClient.getSyncVersion(eventId)
+        await syncByVersion()
         // This effect was cleaned up while the version was read (another Ereignis).
         if (!active) return
-        // The load records the version once its snapshot is on screen – recorded here,
-        // a failed load left «same version» on the next tick, which certified the old board.
-        if (version !== lastSyncVersionRef.current) {
-          await reloadScheduler.requestAuto()
-        } else {
-          // Confirmed fresh — keep the stale-data banner honest. Without
-          // this, a healthy polling session with no changes let lastSyncAt
-          // age past the threshold and showed "Verbindung verloren".
-          // Same version as the last GOOD load: the board on screen is
-          // current, whatever a failed reload in between said.
-          setLastSyncAt(new Date())
-          setLoadError(null)
-          if (materialGroupsStale && !materialGroupsReading) readMaterialGroups()
-          stopPollingIfSocketCarries()
-        }
       } catch {
         pollingBackoffRef.current = Math.min(pollingBackoffRef.current * 2, POLLING_MAX_BACKOFF)
       }
       if (isPollingActive) schedulePoll()
+    }
+
+    // Lightweight version check before a full reload: a poll tick, and the resync after the
+    // board's first room join, which passes `stillCurrent` (its connection is still the one).
+    // Rejects when the version read fails.
+    const syncByVersion = async (stillCurrent: () => boolean = () => true) => {
+      const { version } = await apiClient.getSyncVersion(eventId)
+      if (!active || !stillCurrent()) return
+      // The load records the version once its snapshot is on screen – recorded here,
+      // a failed load left «same version» on the next tick, which certified the old board.
+      if (version !== lastSyncVersionRef.current) {
+        await reloadScheduler.requestAuto()
+        return
+      }
+      // Confirmed fresh — keep the stale-data banner honest. Without
+      // this, a healthy polling session with no changes let lastSyncAt
+      // age past the threshold and showed "Verbindung verloren".
+      // Same version as the last GOOD load: the board on screen is
+      // current, whatever a failed reload in between said.
+      setLastSyncAt(new Date())
+      setLoadError(null)
+      if (materialGroupsStale && !materialGroupsReading) readMaterialGroups()
+      stopPollingIfSocketCarries()
     }
 
     const schedulePoll = () => {
@@ -649,6 +668,37 @@ export function useBoardSync(input: BoardSyncInput) {
       if (wsClient.getStatus() === 'connected' && !materialGroupsStale) stopPolling()
     }
 
+    // Resync on every room join: events broadcast while we weren't in the room are gone for
+    // good – without this the board stays stale until the next unrelated mutation triggers an
+    // event. On the server's «joined», not on «connected»: a change between the two is in no
+    // event. The board's FIRST join comes during or just after its first load: it checks the
+    // version instead (Fable hunt 11.12.2026, kp-rueck-8) – one cheap read, not a second board
+    // load – after any load that is out, which may have read before the join. A failed read
+    // loads. Every later join follows an outage and reloads in full: over minutes, what the
+    // version does not see (`get_sync_version`, backend/app/api/incidents.py) would matter.
+    // A socket already up when this effect runs needs neither: the effect's own first load
+    // reads after that join. Respects the cooldown queue like any other remote update.
+    // A socket that drops before that first join ends the shortcut: what follows is a rejoin
+    // after an outage. `connectionsLost` ties a version read to the connection it was made on –
+    // an answer that lands after the drop confirms nothing for the next one.
+    let firstJoinPending = wsClient.getStatus() !== 'connected'
+    let connectionsLost = 0
+    const resyncFirstJoin = async () => {
+      const atJoin = connectionsLost
+      const stillCurrent = () => connectionsLost === atJoin
+      await reloadScheduler.settled()
+      if (!active || !stillCurrent() || isTabReleased()) return
+      await syncByVersion(stillCurrent).catch(() => {
+        if (active && stillCurrent()) void reloadScheduler.requestAuto()
+      })
+    }
+    const unsubscribeJoined = wsClient.on('joined', ({ room }) => {
+      if (room !== 'operations') return
+      if (!firstJoinPending) return handleRemoteUpdate()
+      firstJoinPending = false
+      void resyncFirstJoin()
+    })
+
     const statusUnsubscribe = wsClient.onStatusChange((status: WebSocketStatus) => {
       // When the socket came up (see `BoardSyncStatus.liveSince`). And when a
       // socket that vouched for the board goes away, the board WAS current up
@@ -670,14 +720,11 @@ export function useBoardSync(input: BoardSyncInput) {
         setLiveSince(null)
       }
       if (status === 'disconnected' || status === 'error') {
+        firstJoinPending = false
+        connectionsLost++
         startPolling()
       } else if (status === 'connected') {
         stopPolling()
-        // Resync once per (re)connect: events broadcast while we weren't in
-        // the room are gone for good — without this the board stays stale
-        // until the next unrelated mutation triggers an event. Respects the
-        // cooldown queue like any other remote update.
-        handleRemoteUpdate()
       }
     })
 
@@ -690,6 +737,7 @@ export function useBoardSync(input: BoardSyncInput) {
 
     return () => {
       document.removeEventListener('visibilitychange', handleWake)
+      unsubscribeJoined()
       unsubscribeIncidentUpdate()
       unsubscribePersonnelUpdate()
       unsubscribeVehicleUpdate()
@@ -713,8 +761,9 @@ export function useBoardSync(input: BoardSyncInput) {
   }, [
     authLoading,
     isAuthenticated,
-    selectedEvent,
+    selectedEventId,
     isEventLoaded,
+    rereadSelectedEvent,
     refreshPersonnel,
     refreshMaterials,
     loadMaterialGroups,
@@ -728,19 +777,20 @@ export function useBoardSync(input: BoardSyncInput) {
     setIsLoaded,
     setIsLoading,
     isLoadingRef,
+    operationsRef,
     replayPendingUpdatesRef,
     criticalUpdateInProgress,
     boardDraggingRef,
     assignmentHoldsRef,
     mutationEpochRef,
-    alertAudioRef,
-    alertAudioUnlockedRef,
+    ringAlert,
   ])
 
   return {
     homeCity,
     /** A load failed and no snapshot of this Ereignis was ever on screen (`OperationsContextType`). */
-    boardNeverLoaded: loadError !== null && !painted,
+    boardNeverLoaded: loadError !== null && paintedEventId === null,
+    paintedEventId,
     lastSyncAt,
     loadError,
     liveSince,
@@ -750,6 +800,7 @@ export function useBoardSync(input: BoardSyncInput) {
     vehicles,
     settings,
     refreshOperations,
+    refreshOperationsOnOpen,
     reloadWhenSettled,
   }
 }

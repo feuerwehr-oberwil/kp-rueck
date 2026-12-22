@@ -106,12 +106,13 @@ export function sameCheckedOut(
   return valuesEqual(prev ?? [], next ?? [])
 }
 
-/** Same vehicles, same order, and everything their chip draws or toggles —
+/** Same vehicles, same order, and everything their chip draws or toggles (also «ausgefallen
+ *  (Übung)») —
  *  the call sign is edited in the fleet settings without the incident changing. */
 export function sameVehicles(prev: readonly OperationVehicle[], next: readonly OperationVehicle[]): boolean {
   return prev.length === next.length && prev.every((v, i) => {
     const n = next[i]
     return v.vehicleId === n.vehicleId && v.assignmentId === n.assignmentId && v.name === n.name &&
-      v.callsign === n.callsign && v.driverStay === n.driverStay
+      v.callsign === n.callsign && v.driverStay === n.driverStay && v.downInExercise === n.downInExercise
   })
 }

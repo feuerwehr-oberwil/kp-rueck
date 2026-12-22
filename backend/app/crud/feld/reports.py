@@ -31,6 +31,7 @@ from ...services.audit import log_action
 from ...services.incident_display import get_home_city, location_display
 from ...services.notification_service import create_field_notification
 from ...websocket_manager import broadcast_incident_update
+from .. import events as events_crud
 from ..locking import lock_incident_with_group
 from .requests import (
     close_request,
@@ -271,6 +272,7 @@ async def record_arrival(
     actor: FieldActor,
     at: datetime | None,
     only_if_unset: bool = False,
+    move_card: bool = True,
     request: Request | None = None,
 ) -> bool:
     """ "Angekommen" — set or clear the arrival on the Schadenplatz-Rapport row.
@@ -282,7 +284,9 @@ async def record_arrival(
 
     A genuine field tap also **moves the card to EINSATZ** (sweep 27 §P3.3, see
     ``_auto_move``) — the nudge that used to ask is answered before it is asked.
-    KP and automation writers move nothing here.
+    KP and automation writers move nothing here, and neither does the Übung's
+    simulated arrival (``move_card=False``): there the operator moves the card,
+    as after the GPS arrival prompt.
 
     Returns whether anything changed — the caller only notifies when it did.
 
@@ -329,7 +333,7 @@ async def record_arrival(
     await db.refresh(report)
 
     moved = False
-    if at is not None and actor.is_field:
+    if at is not None and actor.is_field and move_card:
         moved = await _auto_move(db, incident, target="active", actor=actor, request=request)
 
     if at is not None and incident.event_id:
@@ -516,8 +520,14 @@ async def record_pickup(
     a second (the partial unique index ``uq_field_requests_open_pickup`` backs
     that up).
     """
-    await lock_incident_with_group(db, incident.id)
+    # FOR NO KEY UPDATE: a new card flagged as this one's duplicate key-shares it while it holds
+    # the numbering lock this may wait for below (`crud/locking.py`).
+    await lock_incident_with_group(db, incident.id, key_share=True)
     await db.refresh(incident)
+    # A new Abholung is open work: not on an archived Ereignis (``events.ensure_event_open``).
+    # Clearing one, or editing its note, stays allowed.
+    if needed and not incident.pickup_needed:
+        await events_crud.ensure_event_open(db, incident.event_id)
     self_drive = not needed and (actor.is_field if self_drive is None else self_drive)
     if incident.pickup_needed == needed and (not needed or (incident.pickup_note or None) == (note or None)):
         if self_drive:

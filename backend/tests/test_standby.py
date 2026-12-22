@@ -430,8 +430,16 @@ async def test_the_sync_endpoint_does_not_exist_without_the_token(client: AsyncC
 
 
 @pytest.mark.asyncio
-async def test_the_box_writes_its_ereignis_and_is_heard(client: AsyncClient, db_session, two_events, sync_token):
+async def test_the_box_writes_its_ereignis_and_is_heard(
+    client: AsyncClient, db_session, two_events, sync_token, monkeypatch
+):
     a, _, ia, _ = two_events
+    heard: list[object] = []
+
+    async def event_update(event_id=None):
+        heard.append(event_id)
+
+    monkeypatch.setattr("app.api.standby.broadcast_event_update", event_update)
     await _led_by_box(db_session, a)
     conn = await _driver(db_session)
     await conn.execute("SET TIME ZONE 'UTC'")
@@ -445,6 +453,7 @@ async def test_the_box_writes_its_ereignis_and_is_heard(client: AsyncClient, db_
 
     assert answer.json() == {"results": ["ok"]}
     assert (await _titles(conn))["Unwetter"] == "Keller A (Magazin)"
+    assert heard == [a.id]  # an archive made on the box reaches the archived strip here
     [lead] = (await client.get("/api/standby")).json()["leads"]
     assert lead["pending"] == 3 and lead["contact_at"] is not None
 
@@ -506,9 +515,17 @@ async def test_a_viewer_cannot_read_open_or_resolved_conflict_details(
 
 
 @pytest.mark.asyncio
-async def test_a_conflict_is_decided_where_the_ereignis_is_led(editor_client: AsyncClient, db_session, two_events):
+async def test_a_conflict_is_decided_where_the_ereignis_is_led(
+    editor_client: AsyncClient, db_session, two_events, monkeypatch
+):
     a, _, ia, _ = two_events
     conflict = await _conflict(db_session, a, ia)
+    heard: list[object] = []
+
+    async def event_update(event_id=None):
+        heard.append(event_id)
+
+    monkeypatch.setattr("app.api.standby.broadcast_event_update", event_update)
 
     listed = (await editor_client.get(f"/api/standby/events/{a.id}/conflicts")).json()
     assert listed["decidable"] is True and listed["conflicts"][0]["columns"]["title"]["lost"] == "Keller (Handy)"
@@ -520,6 +537,7 @@ async def test_a_conflict_is_decided_where_the_ereignis_is_led(editor_client: As
     assert both.status_code == 200
     conn = await _driver(db_session)
     assert (await _titles(conn))["Unwetter"] == "Keller A / Keller (Handy)"
+    assert heard == [a.id]  # a decided archive reaches the archived strip
     assert (
         await editor_client.post(f"/api/standby/conflicts/{conflict}/resolve", json={"choice": "kept"})
     ).status_code == 409

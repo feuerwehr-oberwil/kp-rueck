@@ -19,7 +19,7 @@
  * `data-material-group`, the head in the Fahrzeuge column `data-material-head`.
  */
 
-import { useEffect, useState, type RefObject } from "react"
+import { useLayoutEffect, useState, type RefObject } from "react"
 
 /**
  * How many leading groups move: the smallest number after which the rest fits
@@ -70,7 +70,7 @@ export function useMaterialSplit({ vehicleBody, vehicleList, materialBody, group
   groupsKey: string
 }): number {
   const [split, setSplit] = useState(0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const body = vehicleBody.current
     const list = vehicleList.current
     const own = materialBody.current
@@ -120,7 +120,8 @@ export function useMaterialSplit({ vehicleBody, vehicleList, materialBody, group
     mutations.observe(body, { childList: true })
     mutations.observe(own, { childList: true })
     media.addEventListener("change", schedule)
-    schedule()
+    // Before the first paint, so no group is seen moving to the other column.
+    measure()
     return () => {
       if (frame) cancelAnimationFrame(frame)
       resize.disconnect()

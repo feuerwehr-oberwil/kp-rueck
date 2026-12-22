@@ -94,6 +94,8 @@ class ViewerIncident(BaseModel):
     # Kept: the map view builds its domain object from this payload and the
     # token names this event anyway, so it reveals nothing the caller lacks.
     event_id: UUID
+    # The Einsatz number the board and the radio use: a share-link search for «#14» finds it.
+    number: int | None = None
     title: str
     type: IncidentType
     priority: IncidentPriority

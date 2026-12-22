@@ -12,14 +12,9 @@ change. Read the section you touch. The visual rules and their reasons are
   server-rendered page here. Do not "restore" server components on a page as a cleanup: it fails
   on the first context hook. Server components are still fine for genuinely static leaf
   components that touch no context.
-- **A layout's `children` never sits directly in a host element**: write
-  `<main><RouteSlot>{children}</RouteSlot></main>`, not `<main>{children}</main>`
-  (`components/route-slot.tsx`). The route slot can still be pending when hydration reaches
-  `<main>`. The React in Next 15.5 then throws error #418 and re-renders the whole root
-  (18.10.2026; `route-slot.test.ts` goes red on that React).
-- **The app runs on the React that Next vendors, not on `package.json`'s.** Next 15.5 renders the
-  App Router with its own React (a 19.2 canary). So a React API that Vitest and tsc accept can
-  still be missing in the browser. `useEffectEvent` is one: import it from
+- **The app runs on the React that Next vendors, not on `package.json`'s.** Next renders the
+  App Router with its own React (a 19.3 canary in Next 16.5). So a React API that Vitest and tsc
+  accept can still be missing in the browser. Import `useEffectEvent` from
   `lib/hooks/use-effect-event.ts` (lint stops the import from 'react'). Use it for
   «the latest X without re-running». exhaustive-deps has 0 warnings, and the lint ratchet caps its disables. A
   disable that must stay says why on its line (`-- reason`).
@@ -68,6 +63,45 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
   `{ wrapper: queryWrapper() }` (`test-utils/query-wrapper.tsx`).
 - The board snapshot (`lib/contexts/operations/`) keeps its own sync; it is not a query.
 - **UI Components**: shadcn/ui components in `components/ui/`
+
+## First paint
+
+What a page needs for its first screen is imported statically. Everything that only opens later –
+a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk of its own.
+
+- **`components/lazy-surfaces.ts` is the list.** Import a surface from there, never from its own
+  module: one static import from a page or the shell puts the code back in front of the first
+  paint. A new one is one `lazySurface(…)` entry (`lib/lazy-surface.tsx`); Settings sections are in
+  `app/settings/lazy-sections.tsx`.
+- **`closed` decides when a mounted surface is fetched.** Closed, it waits for `afterFirstScreen`
+  (`lib/first-screen.ts`): the launch cover is gone, and the operator moves, taps or types, or
+  2 s pass. Open, it is fetched at once. Fetched right after hydration instead, the chunks take the
+  line and the processor from the board's own data, and the cover stays up longer than before.
+- **Opened before its code is there**, a surface shows the wait, and after a failed try the reload
+  (`components/pending-surface.tsx`). Give one that opens over the page its `close`: the loading
+  window then holds the keyboard, so nothing typed reaches the board's shortcuts, and Esc closes it.
+  A chunk with several dialogs lists them, each with its «Abbrechen» (`severalDialogs`): one that
+  is missing there opens with no sign of it until the chunk is in.
+- **Hover and focus ask earlier**: spread `prefetchOn(Surface.prefetch)` on the control that opens
+  it.
+- **Hover is not enough on its own.** A board window stays open for days, and a deploy removes the
+  chunks it was built with. So every surface is also fetched without anyone asking.
+- **What listens for live events is never lazy** (the bell's rail, the toasts, the pickup prompt,
+  `AlarmInboxNews`): an event that arrives before the chunk is lost. Keep the listener in the shell
+  and make only the view lazy, as `useCommandPaletteOpen` and `useIncidentDialogs` do.
+- **Not `next/dynamic`**: a chunk that fails to load throws there into the page's error boundary.
+- **A late chunk brings no CSS of its own.** Next hands its stylesheet to React, and React holds every
+  update of the page until the file is in: on the board, the click that picked a card took effect
+  late and the next key was lost (22.12.2026). Import such a stylesheet in `app/layout.tsx` too;
+  `scripts/check-late-css.mjs` checks it after the build.
+- **What a page loads first has a budget**: `scripts/check-first-screen.mjs` runs after the build
+  and compares each page's gzipped scripts and stylesheets with
+  `scripts/first-screen-baseline.json` (+5 %). Red means an import came in: make it late. If the
+  growth is wanted, run it with `--update`, in a commit of its own with the reason.
+- **A style rule does not search the whole page** (`body:has(X) y`): each element that came or went
+  made the browser work out the style of all ~2,000 elements of the board again, 7.5 ms instead of
+  0.2 (22.12.2026). Put a `<RootFlag>` (`components/ui/root-flag.tsx`) inside X and write
+  `html[data-…] y`. The one such rule left, for the closing footer sheet, does not do this: measured.
 
 ## Phone layout
 - **The phone frame (owner picks 1A + 2A, 24.11.2026)**: the pages about the open Ereignis
@@ -253,7 +287,9 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
   trail (`components/ui/shell-loader.tsx`): `LoadingStatus` for a stand-alone wait (words
   required, `role="status"`; `surface` = 48px stacked for an empty dialog/panel, `inline` = 20px
   beside the text), `ShellLoader` in the icon slot of a busy button beside its label (a spinner
-  is a lint error). Do not add an artificial minimum wait. Under reduced motion
+  is a lint error). «Not known yet» is not «none»: a query's data that falls back to `[]` without a
+  look at `isPending` is a lint error (`kp/no-empty-before-loaded`), because it draws «Keine …»
+  first and jumps later. Do not add an artificial minimum wait. Under reduced motion
   the trail and the snail stand still, and overlays fade without zoom/slide (`globals.css`, via
   tw-animate's variables). Never use a blanket `transform: none`: it breaks positioning and
   drag-and-drop.
@@ -282,21 +318,29 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
   falls back to the German `message` on one line, so nothing is lost. Never parse `message`.
 - **«Synchronisiert» means the server confirmed it** (`lib/field-save.ts`, `components/kanban/field-save-status.tsx`)
   – KP Front's word for the same fact; Front's «gespeichert» means «on this device». The detail's
-  free-text fields (and the self-saving settings) show «Wird synchronisiert …» / «Synchronisiert – hh:mm» /
-  «Nicht synchronisiert» under the field.
+  free-text fields say it with a mark inside the field (`FieldSaveMarked`: trail / ✓ / !, the words are its
+  title), so a save never moves the rows below; only a failure opens a block under the field. The
+  self-saving settings write «Wird synchronisiert …» / «Synchronisiert – hh:mm» into the padding under theirs.
   - `updateOperation` (the one funnel) feeds the store. A field is «saved» only when the PATCH
     that carries its NEWEST text has answered.
   - PATCHes run one at a time per incident (`KeyedSerialQueue`, no line-skipping – not even on
     `pagehide`), so the server sees edits in order.
   - Each text goes out with `text_base` (the text this window last saw the server confirm).
     Somebody else's newer text is a 409 `text_conflict`. It shows in amber under the field,
-    with «Meinen Text behalten» / «Diese Fassung übernehmen».
+    with «Meinen Text behalten» / «Diese Fassung übernehmen». The board takes the server's text
+    from the 409 at once, so «übernehmen» shows it even when the reload fails. The reload waits
+    behind the card's queued writes, or it paints another field's old text back.
   - A failed text stays as a draft in the field. Render the control's `value` from
     `useFieldSave(...).value`, never straight from `operation`, or a reload replaces the draft.
     The draft is sent again only via «Erneut synchronisieren». There is no automatic resend (the
     HTTP client never retries a mutation) and no offline queue.
+  - Closing or reloading the window asks first while a text failed, is in a PATCH that has not
+    answered (a 409 would have nobody to show it to) or waits behind one
+    (`fieldTextsAtRiskOnUnload`). It also asks when the debounced texts together, each with its
+    base, exceed 60 kB of JSON: the browser refuses larger keepalive bodies. Any other debounced
+    text is flushed on `pagehide` and does not ask.
   - Drafts are scoped to user + Ereignis. A user switch drops them, and a queued write of the
-    previous user is not sent.
+    previous user is not sent – nor a queued text across a sign-out and back in.
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's
     `IncidentTextField`.
 - **Stale banner**: a connected WebSocket vouches for the board only after a load got through

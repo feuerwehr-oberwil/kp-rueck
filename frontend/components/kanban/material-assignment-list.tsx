@@ -198,6 +198,7 @@ const renderMaterialTile = (material: Material) => {
       key={material.id}
       {...PICK_TILE}
       onClick={() => onToggleMaterial(material)}
+      aria-pressed={isSelected}
       disabled={isOutOfService}
       className={cn(
         "flex items-start gap-3 p-2.5 max-sm:py-3 rounded-lg border border-border/50 transition-colors text-left",

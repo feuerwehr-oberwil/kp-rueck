@@ -19,16 +19,104 @@ tick. The caller commits.
 """
 
 import uuid
+from collections.abc import Collection
+from datetime import datetime
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, String, cast, func, select
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import AuditLog, User
+from ..models import AuditLog, Incident, IncidentAssignment, User
 from .audit import log_action
 
 VehicleFact = Literal["vehicle_on_site", "vehicle_returned", "vehicle_down"]
+
+
+def assignment_has_fact(fact: VehicleFact) -> ColumnElement[bool]:
+    """True for an `IncidentAssignment` row whose vehicle has `fact` on that assignment.
+
+    «vehicle_down»: the Übung's «Fahrzeug fällt aus» never touches the shared vehicle's
+    readiness (Astra hunt 2026-12-12); this fact, keyed by the assignment, is what marks it
+    down – the next breakdown and the simulated drives skip it. «vehicle_on_site»: the vehicle
+    reached the Schadenplatz on this stint – the Übung does not drive it out again.
+    """
+    return (
+        select(AuditLog.id)
+        .where(AuditLog.resource_type == "incident")
+        .where(AuditLog.resource_id == IncidentAssignment.incident_id)
+        .where(AuditLog.action_type == fact)
+        .where(AuditLog.changes_json["assignment_id"].astext == cast(IncidentAssignment.id, String))
+        .exists()
+    )
+
+
+async def assignments_with_fact(
+    db: AsyncSession, incident_ids: Collection[uuid.UUID], fact: VehicleFact
+) -> set[uuid.UUID]:
+    """The assignment ids on these incidents with `fact` – the same rule as
+    `assignment_has_fact`, read once for a whole Regie state."""
+    if not incident_ids:
+        return set()
+    result = await db.execute(
+        select(AuditLog.changes_json["assignment_id"].astext)
+        .where(AuditLog.resource_type == "incident")
+        .where(AuditLog.resource_id.in_(incident_ids))
+        .where(AuditLog.action_type == fact)
+    )
+    return {uuid.UUID(value) for value in result.scalars() if value}
+
+
+async def broke_down_in_event(db: AsyncSession, vehicle_id: uuid.UUID, event_id: uuid.UUID) -> bool:
+    """Whether this vehicle broke down on any Einsatz of this Übung (any stint).
+
+    A new assignment of it in the same Übung is refused (`crud.assignments`): unassigning and
+    assigning it again gave a fresh assignment key, and the vehicle drove again – «repaired»
+    within one click.
+    """
+    return bool(
+        await db.scalar(
+            select(
+                select(AuditLog.id)
+                .join(
+                    IncidentAssignment,
+                    AuditLog.changes_json["assignment_id"].astext == cast(IncidentAssignment.id, String),
+                )
+                .join(Incident, Incident.id == IncidentAssignment.incident_id)
+                .where(AuditLog.resource_type == "incident")
+                .where(AuditLog.action_type == "vehicle_down")
+                .where(IncidentAssignment.resource_id == vehicle_id)
+                .where(Incident.event_id == event_id)
+                .exists()
+            )
+        )
+    )
+
+
+async def latest_breakdown_at(db: AsyncSession, incident_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, datetime]:
+    """When a vehicle last broke down in the Übung, per incident – the Regie's «wartet» clock
+    for «KP: Ersatz disponieren»."""
+    if not incident_ids:
+        return {}
+    result = await db.execute(
+        select(AuditLog.resource_id, func.max(AuditLog.timestamp))
+        .where(AuditLog.resource_type == "incident")
+        .where(AuditLog.resource_id.in_(incident_ids))
+        .where(AuditLog.action_type == "vehicle_down")
+        .group_by(AuditLog.resource_id)
+    )
+    return {incident_id: at for incident_id, at in result.tuples() if incident_id is not None}
+
+
+async def exercise_breakdown_names(db: AsyncSession, incident_id: uuid.UUID) -> set[str]:
+    """The names of the vehicles that broke down in the Übung on this incident (any stint)."""
+    result = await db.execute(
+        select(AuditLog.changes_json["vehicle_name"].astext)
+        .where(AuditLog.resource_type == "incident")
+        .where(AuditLog.resource_id == incident_id)
+        .where(AuditLog.action_type == "vehicle_down")
+    )
+    return {name for name in result.scalars() if name}
 
 
 async def record_vehicle_fact(

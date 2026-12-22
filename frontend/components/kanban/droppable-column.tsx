@@ -2,7 +2,7 @@
 
 import type { VehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import type { MoveTo } from "@/lib/move-in-list"
-import { useEffect, useRef, useState, memo } from "react"
+import { useCallback, useEffect, useRef, useState, memo } from "react"
 import { useTranslations } from "next-intl"
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
@@ -28,6 +28,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { BoardDropTarget } from "@/lib/board-drag"
+import { PriorityGlyph } from "@/components/ui/priority-glyph"
+import { nextHidden, useHiddenCards, type JumpDirection } from "@/lib/column-hidden-high"
+import { requestIncidentHighlight } from "@/lib/notification-highlight"
+import { FINISHED } from "./board-edge-chips"
 
 interface DroppableColumnProps {
   column: BoardColumn
@@ -94,6 +98,9 @@ interface DroppableColumnProps {
   /** A board search or the Abschnitt filter is narrowing the cards: an empty column
    *  then says «Keine Treffer.», not «Noch keine Einsätze.» – false with 21 on the board. */
   searchActive?: boolean
+  /** An Übung with no Einsatz yet: this column (the board passes it to «Eingegangen») says
+   *  where the Einsätze come from instead of «Noch keine Einsätze.», and stays open for it. */
+  trainingEmptyHint?: boolean
 }
 
 /**
@@ -120,6 +127,10 @@ const COLUMN_WIDTH = [
   "@min-[1338px]:min-w-[round(down,clamp(260px,calc((100cqw+var(--board-pr,1rem)-54px)/5),320px),1px)]",
 ].join(" ")
 
+/** How long a jump to a hidden Hoch card takes to land: `scrollToCard` waits 100 + 300 ms,
+ *  then scrolls smoothly. */
+const JUMP_LANDS_MS = 1500
+
 // Custom comparison: skip re-render if operations for this column haven't actually changed
 function arePropsEqual(prev: DroppableColumnProps, next: DroppableColumnProps): boolean {
   // Always re-render if non-operation props changed
@@ -140,7 +151,8 @@ function arePropsEqual(prev: DroppableColumnProps, next: DroppableColumnProps): 
     prev.onSort !== next.onSort ||
     prev.isCollapsed !== next.isCollapsed ||
     prev.onToggleCollapsed !== next.onToggleCollapsed ||
-    prev.searchActive !== next.searchActive
+    prev.searchActive !== next.searchActive ||
+    prev.trainingEmptyHint !== next.trainingEmptyHint
   ) {
     return false
   }
@@ -195,6 +207,7 @@ export const DroppableColumn = memo(function DroppableColumn({
   isCollapsed: isFoldedByOperator = false,
   onToggleCollapsed,
   searchActive = false,
+  trainingEmptyHint = false,
 }: DroppableColumnProps) {
   const t = useTranslations('kanban')
   const tDash = useTranslations('kanban.dashboard')
@@ -237,7 +250,55 @@ export const DroppableColumn = memo(function DroppableColumn({
   // pointer and re-registered somewhere else. The strip is a real drop target
   // instead (it lights up), so a drag can land on a folded column
   // without the board re-laying itself out under the cursor.
-  const isCollapsed = isFoldedByOperator || (isEmpty && !isManuallyExpanded && !isLargeScreen)
+  const isCollapsed =
+    isFoldedByOperator || (isEmpty && !trainingEmptyHint && !isManuallyExpanded && !isLargeScreen)
+
+  // The open body as state as well: the Hoch watch below needs the element, not a ref.
+  // A stable callback, or every render would detach and attach it (null, then el).
+  const [body, setBody] = useState<HTMLElement | null>(null)
+  const bodyRef = useCallback((el: HTMLDivElement | null) => {
+    dropRef.current = el
+    setBody(el)
+  }, [])
+
+  // Hoch cards scrolled out of the open column (kp-rueck-9): «▲ n» beside the count, a
+  // click jumps to the next one. Finished columns fly no Hoch signal, as on the edge chips.
+  const highIds = isCollapsed || FINISHED.includes(column.id)
+    ? []
+    : operations.filter((op) => op.priority === 'high').map((op) => op.id)
+  const measuredHigh = useHiddenCards(body, highIds)
+  // The measure lags a live move by a frame: a card that just left the column or Hoch is out.
+  const stillHigh = (id: string) => highIds.includes(id)
+  const hiddenHigh = { above: measuredHigh.above.filter(stillHigh), below: measuredHigh.below.filter(stillHigh) }
+  const hiddenHighCount = hiddenHigh.above.length + hiddenHigh.below.length
+  const hiddenHighLabel = t('column.hiddenHigh', {
+    count: hiddenHighCount,
+    where: hiddenHigh.above.length === 0 ? 'below' : hiddenHigh.below.length === 0 ? 'above' : 'both',
+  })
+  // Which way the last jump went: the next click keeps going that way while there is more.
+  const jumpDirectionRef = useRef<JumpDirection>('down')
+  // The cards jumps are still on their way to (id → when): clicks before they land go on to
+  // the next card each time. A card leaves the set once its heading shows (it landed – a
+  // later scroll that hides it again makes it a target again), or after `JUMP_LANDS_MS`.
+  const pendingJumpsRef = useRef(new Map<string, number>())
+  for (const id of pendingJumpsRef.current.keys()) {
+    if (!hiddenHigh.above.includes(id) && !hiddenHigh.below.includes(id)) pendingJumpsRef.current.delete(id)
+  }
+  /** Scroll to, ring and open the next hidden Hoch card – what pointing at a card does on the
+   *  board (notification-highlight.ts). `allowModal: false`, as for a sidebar binding: on a
+   *  narrow desktop a modal would cover the card the jump just ringed. The mark may vanish
+   *  under a keyboard user's focus, so focus goes to the card (its roving tab stop). */
+  const showHiddenHigh = () => {
+    const pending = pendingJumpsRef.current
+    const now = Date.now()
+    for (const [id, at] of pending) if (now - at >= JUMP_LANDS_MS) pending.delete(id)
+    const target = nextHidden(hiddenHigh, jumpDirectionRef.current, new Set(pending.keys()))
+    if (!target) return
+    jumpDirectionRef.current = target.direction
+    pending.set(target.id, now)
+    requestIncidentHighlight(target.id, { allowModal: false })
+    body?.querySelector<HTMLElement>(`[data-incident-id="${target.id}"]`)?.focus({ preventScroll: true })
+  }
 
   /** Fold from the open header. */
   const collapse = () => {
@@ -427,6 +488,21 @@ export const DroppableColumn = memo(function DroppableColumn({
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            {/* The card's own Hoch mark and how many are out of sight, in the
+                destructive tint – red means priority on this board. */}
+            {hiddenHighCount > 0 && (
+              <button
+                type="button"
+                data-hidden-high
+                onClick={showHiddenHigh}
+                title={hiddenHighLabel}
+                aria-label={`${columnTitle}: ${hiddenHighLabel}`}
+                className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-sm bg-destructive/10 px-1.5 text-destructive type-label tabular-nums transition-colors hover:bg-destructive/20"
+              >
+                <PriorityGlyph priority="high" size="card" decorative />
+                {hiddenHighCount}
+              </button>
+            )}
             {/* No overdue dot here, unlike the folded strip and the wall board:
                 every card in an open column already carries its own age chip,
                 and a second signal for the same fact is noise. */}
@@ -438,7 +514,7 @@ export const DroppableColumn = memo(function DroppableColumn({
       </div>
 
       <div
-        ref={(el) => { dropRef.current = el }}
+        ref={bodyRef}
         data-board-scroll
         className={cn(
           // `overscroll-y-contain`, NOT `overscroll-contain`: a column body with
@@ -471,7 +547,14 @@ export const DroppableColumn = memo(function DroppableColumn({
             button that folded the column, but nothing about it said so — it read
             as something clickable that "doesn't work". Folding lives on the
             header's own control, where it is labelled. */}
-        {isEmpty && !isOver && (
+        {isEmpty && !isOver && trainingEmptyHint && !searchActive && (
+          <div data-testid="training-empty-hint" className="rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm">
+            <p className="font-medium text-foreground">{t('column.empty')}</p>
+            <p className="mt-1.5 text-muted-foreground">{t('column.trainingEmpty')}</p>
+            <p className="mt-1.5 text-muted-foreground">{t('column.trainingEmptyOwn')}</p>
+          </div>
+        )}
+        {isEmpty && !isOver && !(trainingEmptyHint && !searchActive) && (
           <div className="flex items-center justify-center h-32">
             <p className="text-sm text-muted-foreground/70 select-none">
               {searchActive ? t('column.noMatches') : t('column.empty')}

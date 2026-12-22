@@ -5,8 +5,11 @@ import json
 import secrets
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Literal, Optional
+from typing import TYPE_CHECKING, Any, Literal, Optional
 from uuid import UUID, uuid4
+
+if TYPE_CHECKING:
+    from .schemas import KeptElsewhere
 
 from sqlalchemy import (
     BigInteger,
@@ -446,6 +449,9 @@ class Event(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Who archived it, as the board names them («Meier Hans hat archiviert»): the user's name at
+    # that moment, not a key – the strip on another desk says it, and it never changes after.
+    archived_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     last_activity_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -660,6 +666,9 @@ class Incident(Base):
     # — exactly today's behaviour, and the readers that need to cope with that already use
     # `getattr(..., default)`. A shared `= []` default would be a classic cross-instance leak.
     group_resources_released: bool
+    # What a reopen out of «Abgeschlossen» left elsewhere (`_undo_completion_release`); the
+    # status and edit routes hand it to the caller only.
+    kept_elsewhere: "list[KeptElsewhere]"
     status_changed_at: datetime | None
     assigned_vehicles: list[Any]
     has_completed_reko: bool
@@ -793,8 +802,11 @@ class Incident(Base):
     )
 
     # «An KP Front übergeben» (services/kp_front_handoff.py): when KP Front confirmed that it
-    # has this Einsatz. Set once, on its first answer; the card shows «an KP Front hh:mm».
+    # has this Einsatz. Set once, on its first answer, or carried over from a card merged into this
+    # one (services/duplicates.py); the card shows «an KP Front hh:mm».
     kp_front_handoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The preview fingerprint of the version KP Front opened; null when it kept an earlier one.
+    kp_front_handoff_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     # "Abholung nötig": the crew is finished and cannot get back on its own —
     # zu Fuss, or the vehicle drove on. Shaped after am_warten / nachbarhilfe

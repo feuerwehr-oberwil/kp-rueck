@@ -134,7 +134,8 @@ async def get_viewer_data(
     # Each row goes through its `Viewer*` model here (from the ORM row), and the
     # envelope through `ViewerData` at the boundary – the allowlist twice over.
     return schemas.ViewerData(
-        event=schemas.EventResponse.model_validate(event),
+        # Who archived is a user's name: not for a forwarded link (the strip says «archiviert» only).
+        event=schemas.EventResponse.model_validate(event).model_copy(update={"archived_by": None}),
         incidents=[
             schemas.ViewerIncident.model_validate(i)
             for i in await incident_display.incidents_with_display(db, incidents)

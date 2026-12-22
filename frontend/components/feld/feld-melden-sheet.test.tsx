@@ -65,6 +65,24 @@ describe('FeldMeldenSheet', () => {
     expect(createFeldIncident.mock.calls[0][2]).toMatchObject({ location_address: 'Hauptstrasse 12' })
   })
 
+  // Sol review (Astra kp-rueck-12): a phone left open while the KP archived the Ereignis. A retry
+  // fails the same way, so the crew hears why, not «failed».
+  it('says the Ereignis is archived when the server refuses the Meldung for it', async () => {
+    createFeldIncident.mockRejectedValue(
+      new ApiError('Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.', 409, true, 'event_archived_no_new'),
+    )
+    const user = userEvent.setup()
+    render()
+
+    await user.type(screen.getByLabelText('Ort'), 'Hauptstrasse 12')
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    await user.click(screen.getByRole('button', { name: 'Meldung absetzen' }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.'),
+    )
+  })
+
   it('carries a crew reporter\'s notes and Melder — they are not the phone desk\'s alone', async () => {
     const user = userEvent.setup()
     render()

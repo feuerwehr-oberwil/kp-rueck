@@ -7,7 +7,7 @@ import { LeaderBadge, LeaderGlyph } from "@/components/kanban/leader-badge"
 import { PersonMenuSubtitle } from "@/components/kanban/chip-menu-subtitle"
 import { PersonName, usePersonNaming } from "@/components/person-name"
 import { useTranslations } from "next-intl"
-import { Users, Package, Truck, AlertTriangle, Binoculars, Footprints, MapPin, Undo2, Layers, Info, UserMinus, LogOut } from 'lucide-react'
+import { Users, Package, Truck, AlertTriangle, Ban, Binoculars, Footprints, MapPin, Undo2, Layers, Info, UserMinus, LogOut } from 'lucide-react'
 import { Button } from "@/components/ui/button"
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
 import { useMaterials } from "@/lib/contexts/materials-context"
@@ -290,7 +290,7 @@ export function CardResources({
                 <span className="truncate">{t('common.zuFuss')}</span>
               </RemovableChip>
             )}
-            {operation.vehicles.map(({ vehicleId, name: vehicleName, callsign, driverStay, assignmentId }) => {
+            {operation.vehicles.map(({ vehicleId, name: vehicleName, callsign, driverStay, assignmentId, downInExercise }) => {
               // Who is driving it, on the card itself — the same
               // «Name · Funkrufname (Fahrer)» line the detail shows. Who
               // sits behind the wheel is a radio question, and answering
@@ -359,6 +359,14 @@ export function CardResources({
                       target, the pill has the room for the sentence
                       that is read out on the radio and printed on the
                       slip. */}
+                  {/* Broken down in the Übung: it drives nowhere, so the same
+                      pill says that instead of offering where its driver goes. */}
+                  {downInExercise ? (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 type-micro bg-foreground/10 text-foreground">
+                    <Ban className="h-2.5 w-2.5 shrink-0" />
+                    {t('common.downInExercise')}
+                  </span>
+                  ) : (
                   <button
                     type="button"
                     aria-pressed={!!driverStay}
@@ -381,6 +389,7 @@ export function CardResources({
                     {driverStay ? <MapPin className="h-2.5 w-2.5 shrink-0" /> : <Undo2 className="h-2.5 w-2.5 shrink-0" />}
                     {driverStay ? t('common.driverStaysFull') : t('common.driverReturnsFull')}
                   </button>
+                  )}
                   </span>
                 </span>
               </RemovableChip>

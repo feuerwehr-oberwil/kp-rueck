@@ -80,8 +80,6 @@ import { MobileBottomNavigation } from '@/components/mobile-bottom-navigation';
 import { PhoneReadOnly } from './phone-read-only';
 import { NotificationSettingsCard } from '@/components/notifications/notification-settings';
 import { AlarmWebhookSecretCard } from '@/components/settings/alarm-webhook-secret-card';
-import { ExcelImportSection } from '@/components/settings/excel-import-section';
-import { AuditLogSection } from '@/components/settings/audit-log-section';
 import { useAuditLog } from '@/components/settings/use-audit-log';
 import { useExcelImport } from '@/components/settings/use-excel-import';
 import { COORDINATE_DECIMALS, LATITUDE_RANGE, LONGITUDE_RANGE } from '@/components/settings/setting-validation';
@@ -94,22 +92,29 @@ import {
 import { DiveraAlarmSettingsCard } from '@/components/divera/divera-alarm-settings-card';
 import { GpsMapSettingsCard, GpsSettingsCard } from '@/components/settings/gps-settings';
 import { AlarmDescriptionFilterSettings } from '@/components/settings/alarm-description-filter-settings';
-import { PersonnelSettings } from '@/components/settings/personnel-settings';
-import { VehicleSettings } from '@/components/settings/vehicle-settings';
-import { MaterialSettings } from '@/components/settings/material-settings';
-import { PrinterSettings } from '@/components/settings/printer-settings';
-import { FallbackSettings } from '@/components/settings/fallback-settings';
 import { DeviceSettings } from '@/components/settings/device-settings';
 import { ChecklistSettings } from '@/components/settings/checklist-settings';
-import { AuftragTemplateSettings } from '@/components/settings/auftrag-template-settings';
-import { UserSettings } from '@/components/settings/user-settings';
 import { DemoLock } from '@/components/settings/demo-lock';
 import { SettingBlock, SettingCard, SettingGroup } from '@/components/settings/setting-row';
 import { SettingRowNote } from '@/components/settings/setting-unavailable';
-import { IntegrationsSection } from './integrations-section';
+import {
+  AuditLogSection,
+  AuftragTemplateSettings,
+  ExcelImportSection,
+  FallbackSettings,
+  IntegrationsSection,
+  MaterialSettings,
+  PersonnelSettings,
+  prefetchSection,
+  PrinterSettings,
+  TelemetrySettings,
+  UserSettings,
+  VehicleSettings,
+} from './lazy-sections';
+import { useAfterFirstScreen } from '@/lib/first-screen';
+import { prefetchOn } from '@/lib/lazy-surface';
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability';
 import { BrandingSettings } from '@/components/settings/branding-settings';
-import { TelemetrySettings } from '@/components/settings/telemetry-settings';
 import { useIsMobile } from '@/components/ui/use-mobile';
 import { LoadingStatus } from '@/components/ui/shell-loader';
 import { searchSettings } from '@/lib/settings-search';
@@ -230,7 +235,7 @@ function resolveSection(param: string | null, visible: readonly Section[], fallb
 /**
  * «Allgemein» in three headed groups (`SettingGroup`, heading `settings.page.general.groups.*`),
  * so ten rows are not one undivided card: who the station is and where its Magazin stands,
- * what the map and the incident clock show, and what the printed Einsatzrapport carries – the
+ * what the map and the incident clock show, and what the printed Einsatztagebuch carries – the
  * Stationslogo row (`BrandingSettings`) closes that last group. Every config names its group,
  * so a new key cannot fall out of the card.
  */
@@ -257,7 +262,7 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
     group: 'station',
     type: 'text',
   },
-  // Pre-printed next to the «Kommandant» signature line on the Einsatzrapport
+  // Pre-printed next to the «Kommandant» signature line on the Einsatztagebuch
   // (mirrors KP Front). Empty = the line stays blank.
   {
     key: 'kommandant_name',
@@ -319,6 +324,9 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
   },
 ];
 
+/** The sections drawn from the station's key/value settings. */
+const STATION_VALUE_SECTIONS: ReadonlySet<string> = new Set(['alerting', 'alarmIntake', 'gps']);
+
 export default function SettingsPage() {
   const t = useTranslations('settings');
   const tLoading = useTranslations('common.loadingWhat');
@@ -364,6 +372,12 @@ export default function SettingsPage() {
   // Called after the audit hook so the settings fetch keeps its place among the effects.
   const stationSettings = useStationSettings({ enabled: isAuthenticated, canEdit: isEditor });
   const { settings, setSettings, serverSettings, loading, error, isSaving, savedAt, updateSetting } = stationSettings;
+
+  // Sections whose rows ARE these values: «off», an empty text or a default drawn before they are
+  // read is wrong, and switches, notes and self-sizing fields then change the height of the page.
+  const valuesPending = STATION_VALUE_SECTIONS.has(activeSection) && loading;
+
+  useAfterFirstScreen(() => visibleSections.forEach((section) => void prefetchSection(section.id)));
 
   // Navigate to section
   const navigateToSection = (sectionId: SectionId) => {
@@ -455,8 +469,8 @@ export default function SettingsPage() {
   const jumpToHit = (hit: { section: string; text: string }) => {
     navigateToSection(hit.section as SectionId);
     setSearch('');
-    // Zwei Frames Abstand: der Abschnitt muss erst rendern.
-    window.setTimeout(() => {
+    // Erst wenn der Code des Abschnitts da ist, dann zwei Frames Abstand: er muss noch rendern.
+    void prefetchSection(hit.section).then(() => window.setTimeout(() => {
       const scope = document.querySelector('main') ?? document.body;
       const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
       const wanted = hit.text.trim();
@@ -475,11 +489,18 @@ export default function SettingsPage() {
       // clip a ring drawn outside it.
       row.classList.add('this-one-ring', 'this-one-ring-inset');
       window.setTimeout(() => row.classList.remove('this-one-ring', 'this-one-ring-inset'), 2600);
-    }, 160);
+    }, 160));
   };
 
   // Render content based on active section
   const renderContent = () => {
+    if (valuesPending) {
+      return (
+        <SettingCard>
+          <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('settings')}</LoadingStatus>
+        </SettingCard>
+      );
+    }
     switch (activeSection) {
       case 'general':
         return (
@@ -998,6 +1019,7 @@ export default function SettingsPage() {
                         return (
                           <button
                             key={section.id}
+                            {...prefetchOn(() => prefetchSection(section.id))}
                             onClick={() => navigateToSection(section.id)}
                             aria-current={isActive ? 'page' : undefined}
                             title={label}

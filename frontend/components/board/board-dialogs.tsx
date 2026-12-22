@@ -3,8 +3,8 @@
 /**
  * Everything the board opens over itself that the Lagekarte does not: the
  * incident detail modal, the new-incident modal, the footer sheets, the stop
- * picker and the route editor, the ask-first confirmations, and the mobile sheet
- * and navigation. The dialogs both pages share (assignment, Auftrag picker,
+ * picker and the route editor, and the ask-first confirmations. A lazy chunk: the page
+ * imports it from `components/lazy-surfaces.ts`. The dialogs both pages share (assignment, Auftrag picker,
  * transfer, Divera, the status gates) are `<IncidentDialogs>`, mounted by the
  * page beside this.
  *
@@ -15,7 +15,7 @@
  */
 
 import type { Dispatch, SetStateAction } from "react"
-import dynamic from "next/dynamic"
+import { IncidentPickerDialog, RoutenEditorModal } from "@/components/lazy-surfaces"
 import { AssignRekoDialog } from "@/components/incidents/assign-reko-dialog"
 import { DiveraMessageDialog } from "@/components/divera/divera-message-dialog"
 import { RekoPickerDialog } from "@/components/event-setup-checklist"
@@ -23,13 +23,12 @@ import { AttendanceModal } from "@/components/kanban/attendance-modal"
 import { AuftraegeSheet } from "@/components/kanban/auftraege-sheet"
 import { CrewDutySheet } from "@/components/kanban/crew-duty-sheet"
 import { ClosedStopDialog } from "@/components/kanban/closed-stop-dialog"
-import type { IncidentDialogsController } from "@/components/kanban/incident-dialogs"
+import type { IncidentDialogsController } from "@/components/kanban/use-incident-dialogs"
 import { LinksQrSheet } from "@/components/kanban/links-qr-sheet"
 import { NewEmergencyModal } from "@/components/kanban/new-emergency-modal"
 import { OperationDetailModal } from "@/components/kanban/operation-detail-modal"
 import { JournalSheet, type JournalComposeRequest } from "@/components/journal/journal-sheet"
 import { RapportBacklogSheet, type selectFiledRapports, type selectOpenRapports } from "@/components/kanban/rapport-backlog-sheet"
-import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation"
 import { PrintHubSheet, type ThermoPrintOptions } from "@/components/print/print-hub-sheet"
 import { VehicleStatusSheet } from "@/components/vehicle-status-sheet"
 import type { FooterSheet } from "@/components/board/board-footer"
@@ -43,23 +42,6 @@ import type { useClosedStopGuard } from "@/lib/hooks/use-closed-stop-guard"
 import type { OperationDetailSection, OperationDetailTab } from "@/lib/hooks/use-operation-detail-shortcuts"
 import type { useOperationHandlers } from "@/lib/hooks/use-operation-handlers"
 import type { useReleaseUndo } from "@/lib/hooks/use-release-undo"
-
-/**
- * The two Auftrag dialogs that carry a map, loaded on their own chunk.
- *
- * Both are mounted (closed) for the whole life of the board, so a static import put
- * `maplibre-gl` — the single biggest dependency the app has — into the board's first-load
- * bundle, for two dialogs most shifts never open. `ssr: false` because a GL canvas needs a
- * browser; the chunk is fetched right after hydration, so the first open is not held up by it.
- */
-const RoutenEditorModal = dynamic(
-  () => import("@/components/kanban/routen-editor-modal").then((mod) => mod.RoutenEditorModal),
-  { ssr: false },
-)
-const IncidentPickerDialog = dynamic(
-  () => import("@/components/kanban/incident-picker-dialog").then((mod) => mod.IncidentPickerDialog),
-  { ssr: false },
-)
 
 type Ops = ReturnType<typeof useOperations>
 type Groups = ReturnType<typeof useGroups>
@@ -360,7 +342,8 @@ export function BoardDialogs({
         groups={groups}
         targetGroupId={stopPickerGroupId}
         onConfirm={handleConfirmAddStops}
-        onCreateNew={() => {
+        // An archived Ereignis takes no new Einsatz – the picker offers only the existing ones.
+        onCreateNew={selectedEvent?.archived_at ? undefined : () => {
           setNewEmergencyGroupId(stopPickerGroupId)
           setNewEmergencyModalOpen(true)
         }}
@@ -406,9 +389,6 @@ export function BoardDialogs({
         isThermoPrinting={isPrintingBoard}
         printerEnabled={printerEnabled}
       />
-
-      {/* Mobile Bottom Navigation – it owns its «Mehr» sheets (components/mobile/phone-quick-sheets.tsx). */}
-      <MobileBottomNavigation currentPage="kanban" hasSelectedEvent={!!selectedEvent} />
     </>
   )
 }

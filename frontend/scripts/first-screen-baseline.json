@@ -1,0 +1,28 @@
+{
+  "budgetPercent": 5,
+  "gzipBytes": {
+    "/": 584841,
+    "/admin/audit": 411626,
+    "/admin/import": 411630,
+    "/alarm": 467544,
+    "/auth/callback": 421215,
+    "/check-in": 431074,
+    "/display": 437207,
+    "/display/bereitschaft": 432840,
+    "/display/board": 447755,
+    "/display/map": 431906,
+    "/display/status": 445354,
+    "/divera-pool": 427339,
+    "/events": 450585,
+    "/feld": 469445,
+    "/help": 481840,
+    "/login": 434833,
+    "/map": 528084,
+    "/reko": 457751,
+    "/reko/success": 416351,
+    "/resources": 411628,
+    "/settings": 480799,
+    "/setup": 423636,
+    "/training": 467312
+  }
+}

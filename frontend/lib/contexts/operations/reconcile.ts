@@ -62,7 +62,7 @@ export interface EventRows {
         Pick<ApiAssignment, "id" | "resource_type" | "resource_id" | "driver_stay" | "is_leader"> &
           // `not_present`: the board's rows only – a share link names nobody who went home;
           // it says only `went_home` (ViewerAssignment).
-          Partial<Pick<ApiAssignment, "purpose" | "reko_position" | "not_present">> & { went_home?: boolean }
+          Partial<Pick<ApiAssignment, "purpose" | "reko_position" | "not_present" | "down_in_exercise">> & { went_home?: boolean }
       >
     >
   >
@@ -185,6 +185,7 @@ export function reconcileEvent(
             name: vehicle.name,
             callsign: vehicle.radio_call_sign || null,
             driverStay: assignment.driver_stay || false,
+            downInExercise: assignment.down_in_exercise,
           })
         }
       }

@@ -22,6 +22,7 @@ import { formatLocationForDisplay, getGlobalHomeCity } from "@/lib/utils"
 import { STATUS_ACCENT } from "@/lib/kanban-utils"
 import { getOperationStatusLabel } from "@/lib/status-labels"
 import { ShellLoader } from "@/components/ui/shell-loader"
+import { IncidentNumber } from "@/components/ui/incident-number"
 
 const ROW = "w-full text-left p-4 rounded-lg border-2 transition-all"
 const ROW_SELECTED = "border-foreground/30 bg-muted"
@@ -85,6 +86,8 @@ export function TransferIncidentDialog({
     .filter((inc) => inc.id !== sourceIncident.id && takesAssignments(inc))
     .filter((inc) =>
       !search ||
+      // the number the radio says («14») finds its Einsatz
+      String(inc.number ?? "") === search ||
       inc.title.toLowerCase().includes(search) ||
       inc.location_address?.toLowerCase().includes(search) ||
       t(`types.${inc.type}`).toLowerCase().includes(search) ||
@@ -105,11 +108,15 @@ export function TransferIncidentDialog({
         className={`${ROW} ${isSelected("incident", incident.id) ? ROW_SELECTED : ROW_IDLE}`}
       >
         <div className="space-y-2">
-          {/* Address first (then title) to match the board/incident cards */}
+          {/* Number and address first (then title) to match the board/incident cards: two
+              Einsätze in one street differ by their number, the one the radio says. */}
           <div className="flex items-start gap-2">
             <MapPin className="h-4 w-4 flex-shrink-0 text-muted-foreground mt-0.5" />
             <div className="min-w-0 flex-1">
               <h4 className="font-semibold text-sm truncate" title={address || incident.title}>
+                <IncidentNumber number={incident.number} className="mr-1.5 text-xs" />
+                {/* a real space for a screen reader («7 Bielstrasse 55»), no width – as on the card */}
+                <span className="text-[0px]">{" "}</span>
                 {address || incident.title}
               </h4>
               {/* title is usually a copy of the raw address — only show it when it adds information */}

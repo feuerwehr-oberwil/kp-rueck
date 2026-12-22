@@ -268,7 +268,7 @@ CASES = [
     ),
     (
         texts.training_vehicle_down("TLF", "Wasser im Keller"),
-        "Fahrzeug TLF ausgefallen: Wasser im Keller – Ersatz disponieren",
+        "Übung · TLF fällt aus: Wasser im Keller – Ersatz disponieren",
         {"variant": "vehicle_down", "vehicle": "TLF", "title": "Wasser im Keller"},
     ),
 ]
