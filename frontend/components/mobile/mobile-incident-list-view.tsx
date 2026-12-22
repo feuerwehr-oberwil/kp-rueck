@@ -31,7 +31,7 @@ import {
 } from "@/lib/mobile-incident-sort"
 import { MobileIncidentCard } from "./mobile-incident-card"
 import { type DetailTarget } from "@/lib/detail-target"
-import { MobileIncidentDetailSheet } from "./mobile-incident-detail-sheet"
+import { MobileIncidentDetailSheet } from "@/components/lazy-surfaces"
 import { PhoneEventPill, ViewOnlyTag } from "./phone-event-pill"
 import { ArchivedEventStrip } from "@/components/archived-event-strip"
 import { useEvent } from "@/lib/contexts/event-context"

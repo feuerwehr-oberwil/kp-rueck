@@ -21,12 +21,9 @@ import { CommandPaletteProvider } from '@/lib/contexts/command-palette-context'
 import { NotificationToasts } from '@/components/notifications/notification-toasts'
 import { DismissAllToasts } from '@/components/ui/sonner'
 import { AppShell } from '@/components/app-shell'
-import { VehicleDriverPrompt } from '@/components/vehicle-driver-prompt'
-import { ResourceConflictPrompt } from '@/components/resource-conflict-prompt'
-import { AuftragStopPrompt } from '@/components/auftrag-stop-prompt'
-import { StatusConflictDialog } from '@/components/kanban/status-conflict-dialog'
+import { AppPromptsHost } from '@/components/app-prompts-host'
+import { AlarmInboxNews } from '@/components/alarm-inbox/alarm-inbox-news'
 import { PickupDonePrompt } from '@/components/pickup-done-prompt'
-import { AlarmInboxSheet } from '@/components/alarm-inbox/alarm-inbox-sheet'
 import { ErrorReporter } from '@/components/error-reporter'
 import { RuntimeBackendOrigin } from '@/components/runtime-backend-origin'
 import { publicBackendOrigin } from '@/lib/env'
@@ -168,13 +165,9 @@ export default async function RootLayout({
                       </AppShell>
                       <NotificationToasts />
                       <DismissAllToasts />
-                      <VehicleDriverPrompt />
-                      <ResourceConflictPrompt />
-                      <AuftragStopPrompt />
-                      <StatusConflictDialog />
+                      <AppPromptsHost />
+                      <AlarmInboxNews />
                       <PickupDonePrompt />
-                      {/* The Alarmeingang: one sheet over whichever page opened it. */}
-                      <AlarmInboxSheet />
                       {/* Kennzahlen: one dialog for every page and both layouts – the desk's
                           user menu, `Z`, the palette and the phone's «Mehr» toggle it. */}
                       <FiguresDialog />

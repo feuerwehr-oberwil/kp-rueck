@@ -18,6 +18,8 @@ import { AlarmInboxButton } from '@/components/alarm-inbox/alarm-inbox-button';
 // it as well as from the `LayoutGrid` the UserMenu uses for the wall display.
 import { Map as MapIcon, Columns3, Calendar, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import { prefetchMapView } from '@/components/lazy-surfaces';
+import { prefetchOn } from '@/lib/lazy-surface';
 
 /** Shared geometry for the three items inside the segmented track. */
 /**
@@ -64,12 +66,15 @@ function NavIcon({
   icon: Icon,
   current,
   unavailable = false,
+  onApproach,
 }: {
   href: string;
   label: string;
   icon: LucideIcon;
   current: boolean;
   unavailable?: boolean;
+  /** Hover or focus: fetch what the page needs beyond its route (which `prefetch` brings). */
+  onApproach?: () => void;
 }) {
   // «G B» → the caps G, B: the chord that goes here from anywhere (use-g-prefix-navigation.ts).
   const chord = gPrefixHint(href.split('?')[0])?.split(' ');
@@ -102,7 +107,7 @@ function NavIcon({
         size="icon-sm"
         className={`${NAV_ITEM} text-muted-foreground hover:bg-background/50 hover:text-foreground`}
       >
-        <Link href={href} prefetch={true} aria-label={label}>
+        <Link href={href} prefetch={true} aria-label={label} {...(onApproach ? prefetchOn(onApproach) : {})}>
           <Icon className="size-4" />
         </Link>
       </Button>
@@ -169,6 +174,7 @@ export function PageNavigation({
             icon={MapIcon}
             current={currentPage === 'map'}
             unavailable={!hasSelectedEvent}
+            onApproach={prefetchMapView}
           />
 
           <NavIcon
