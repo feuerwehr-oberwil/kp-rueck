@@ -107,7 +107,6 @@ export default function FireStationDashboard() {
     assignVehicleToOperation,
     deleteOperation,
     materialOnSite,
-    isLoading,
     isLoaded,
     boardNeverLoaded,
     paintedEventId,
@@ -616,7 +615,8 @@ export default function FireStationDashboard() {
             formatLocation={formatLocation}
             isEditor={isEditor}
             isTraining={selectedEvent?.training_flag}
-            isLoading={isLoading}
+            isLoading={!isLoaded}
+            loadFailed={boardNeverLoaded}
             onNewIncident={canAdd ? () => setNewEmergencyModalOpen(true) : undefined}
             openRequest={mobileOpenRequest}
           />

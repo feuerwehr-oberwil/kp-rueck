@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { BoardLoadErrorPanel } from "@/components/board-load-error"
 import { EmptyState } from "@/components/ui/empty-state"
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
 import { useVehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
@@ -43,7 +44,10 @@ interface MobileIncidentListViewProps {
   formatLocation: (address: string) => string
   isEditor?: boolean
   isTraining?: boolean
+  /** No answer about this Ereignis yet: the list says so, never «Keine aktiven Einsätze». */
   isLoading?: boolean
+  /** The first load failed and nothing has got through since (`boardNeverLoaded`). */
+  loadFailed?: boolean
   /** Opens «Neuer Einsatz» (the keyboard-aware bottom sheet). Editors only — pass it only to them. */
   onNewIncident?: () => void
   /** Open this Einsatz's sheet from outside — a notification, the board's `?detail=1` link
@@ -80,6 +84,7 @@ export function MobileIncidentListView({
   isEditor = false,
   isTraining = false,
   isLoading = false,
+  loadFailed = false,
   onNewIncident,
   openRequest = null,
 }: MobileIncidentListViewProps) {
@@ -328,6 +333,8 @@ export function MobileIncidentListView({
       >
         {isLoading ? (
           <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading("incidents")}</LoadingStatus>
+        ) : loadFailed ? (
+          <BoardLoadErrorPanel />
         ) : filteredOperations.length === 0 ? (
           // Why it is empty, and the one way out (#3): the search found
           // nothing → «Suche leeren»; the status chip hides what it found →

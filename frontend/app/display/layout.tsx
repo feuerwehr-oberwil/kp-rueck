@@ -37,6 +37,14 @@ const displayPages = [
   { href: "/display/bereitschaft", labelKey: "pageStandby", icon: Hourglass },
 ] as const
 
+/**
+ * The control bar's own scale, in px from `sm` up. The wall boards fit `<html>`'s font size to their
+ * cards (use-wall-fit), and only the browser knows that size: a bar in rem would move sideways when the
+ * board has found it, and again at every new size.
+ * `--spacing` and `--text-*` are what Tailwind's sizes are made of, so everything in the bar follows.
+ */
+const BAR_IN_PX = "sm:[--spacing:4px] sm:[--text-xs:12px] sm:[--text-sm:14px] sm:[--text-base:16px] sm:[--radius:12px]"
+
 /** Which display pages filter on the top bar's search field. */
 const SEARCHABLE_PAGES = ["/display/board", "/display/status", "/display/bereitschaft"]
 
@@ -244,14 +252,13 @@ function DisplayChrome({
           that used to sit in a second header of its own.
           Token/viewer mode omits the back link so there's no path to the editor.
           From `sm` up the two things read across the room – which Ereignis, what
-          time – are pinned in px (Ereignis 18/600, clock 20/600 mono), and so is
-          the bar's 44px: the wall boards fit their root size (use-wall-fit), and
-          a rem bar made the name 12px on a full board (hill climb r19).
+          time – are pinned in px (Ereignis 18/600, clock 20/600 mono), and so is the rest
+          of the bar (`BAR_IN_PX`): in rem the name shrinks to 12px on a full board.
           On a phone (below `md`, the app's phone breakpoint) the page tabs move to a
           bar of their own at the bottom, with their words (`PhoneDisplayTabs`); below
           `sm` the name keeps one line (phone sweep 24.11.2026, field.8 – it wrapped to
           three). */}
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-header px-3 demo:pl-13 py-1 min-h-11 sm:min-h-[44px] shrink-0">
+      <header className={cn("flex items-center justify-between gap-3 border-b border-border bg-header px-3 demo:pl-13 py-1 min-h-11 shrink-0", BAR_IN_PX)}>
         <div className="flex flex-1 items-center gap-2 min-w-0">
           {/* No arrow on the overview for a viewer: it leads «Zurück zum Editor», and «/»
               sends that role straight back (hunt 2026-11-24). */}

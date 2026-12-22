@@ -85,6 +85,7 @@ export function AppShell({ children }: AppShellProps) {
   // _fix3/feld/edge-effect.md in the fix-round notes and app-shell.test.tsx.
   return (
     <div data-slot="app-shell" className="fixed inset-0 flex flex-col overflow-hidden bg-background">
+      <DeploymentBanner />
       <StandbyBand />
       <DemoBanner />
       <StaleDataBanner />
