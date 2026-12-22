@@ -109,6 +109,7 @@ export default function FireStationDashboard() {
     isLoading,
     isLoaded,
     boardNeverLoaded,
+    paintedEventId,
   } = useOperations()
   // The board's roster is "everybody checked in", so the Appell writing an
   // attendance row changes it — see `onAttendanceChange` on the modal below.
@@ -329,6 +330,7 @@ export default function FireStationDashboard() {
     setChecklistOverridesVersion,
     handleChecklistOpenChange,
     checklistProgress,
+    checklistKnown,
   } = useBoardChecklist({
     selectedEvent,
     isMounted,
@@ -916,6 +918,7 @@ export default function FireStationDashboard() {
           printSheetOpen={printSheetOpen}
           rapportBacklogSheetOpen={rapportBacklogSheetOpen}
           selectedEvent={selectedEvent}
+          answered={isEventLoaded && (!selectedEvent || (checklistKnown && paintedEventId === selectedEvent.id))}
           setActiveFooterSheet={setActiveFooterSheet}
           setAttendanceOpen={setAttendanceOpen}
           setAuftraegeFocusGroupId={setAuftraegeFocusGroupId}
