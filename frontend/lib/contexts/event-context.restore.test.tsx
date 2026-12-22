@@ -31,6 +31,11 @@ beforeEach(() => {
   mocks.auth = { isAuthenticated: true, loading: false, sessionUnknown: false }
 })
 
+const row = {
+  id: ID, name: 'Unwetter Oberwil', training_flag: false, created_at: '2026-10-02T00:00:00Z',
+  updated_at: '2026-10-02T00:00:00Z', archived_at: null, last_activity_at: '2026-10-02T00:00:00Z', incident_count: 21,
+}
+
 describe('EventProvider restoring the last Ereignis on launch', () => {
   it('never reports «loaded, no Ereignis» on the way to the restored one', async () => {
     storage.set('kp-rueck-selected-event', ID)
@@ -104,15 +109,24 @@ describe('EventProvider restoring the last Ereignis on launch', () => {
       expect(result.current.error).not.toBeNull()
       expect(storage.get('kp-rueck-selected-event')).toBe(ID)
 
-      const row = {
-        id: ID, name: 'Unwetter Oberwil', training_flag: false, created_at: '2026-10-02T00:00:00Z',
-        updated_at: '2026-10-02T00:00:00Z', archived_at: null, last_activity_at: '2026-10-02T00:00:00Z', incident_count: 21,
-      }
       mocks.getEvent.mockResolvedValue(row)
       mocks.getEvents.mockResolvedValue({ events: [row], total: 1 })
       await act(() => vi.advanceTimersByTimeAsync(10_000))
       expect(result.current.selectedEvent?.id).toBe(ID)
       expect(result.current.error).toBeNull()
+    })
+
+    it('opens it from the list when only the read by id has the fault, with no «loaded, no Ereignis» between', async () => {
+      storage.set('kp-rueck-selected-event', ID)
+      mocks.getEvent.mockRejectedValue(new ApiError('Der Server hat gerade ein Problem.', 502))
+      mocks.getEvents.mockResolvedValue({ events: [row], total: 1 })
+      const seen: (string | undefined)[] = []
+      renderHook(() => {
+        const { isEventLoaded, selectedEvent } = useEvent()
+        if (isEventLoaded) seen.push(selectedEvent?.id)
+      }, { wrapper })
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(new Set(seen)).toEqual(new Set([ID]))
     })
   })
 })

@@ -186,7 +186,13 @@ interface AttendanceModalProps {
   canCheckIn?: boolean
 }
 
-export function AttendanceModal({
+/** One instance per Ereignis: a list, a question or a failure of the last one never stands under
+ *  the next one's title. */
+export function AttendanceModal(props: AttendanceModalProps) {
+  return <AttendanceOfEvent key={props.eventId} {...props} />
+}
+
+function AttendanceOfEvent({
   open,
   onOpenChange,
   eventId,

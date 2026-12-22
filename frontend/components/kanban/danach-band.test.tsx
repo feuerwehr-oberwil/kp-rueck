@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest"
-import { screen, waitFor } from "@testing-library/react"
+import { act, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 
 const remove = vi.hoisted(() => vi.fn(async () => true))
+const planned = vi.hoisted(() => ({ gone: false }))
 vi.mock("@/lib/contexts/planned-context", () => ({
   usePlanned: () => ({
-    plannedFor: () => [{ id: "plan-1", resource_type: "personnel", resource_id: "p-1", ready: false, position: 1 }],
+    plannedFor: () => planned.gone ? [] : [{ id: "plan-1", resource_type: "personnel", resource_id: "p-1", ready: false, position: 1 }],
     promote: vi.fn(),
     remove,
   }),
@@ -20,7 +21,14 @@ import { DanachBand } from "@/components/kanban/danach-band"
 
 describe("DanachBand", () => {
   it("asks before the ✕ gives up the place in the queue", async () => {
-    renderWithIntl(<DanachBand holderId="op-1" />)
+    const card = () => <div data-testid="card" data-focus-home tabIndex={-1}><DanachBand holderId="op-1" /></div>
+    const view = renderWithIntl(card())
+    // As in the app: the list is read again before the answer comes back.
+    remove.mockImplementation(async () => {
+      planned.gone = true
+      act(() => view.rerender(card()))
+      return true
+    })
     const x = screen.getByRole("button", { name: "Vormerkung löschen: Meier Tim" })
 
     await userEvent.click(x)
@@ -30,6 +38,8 @@ describe("DanachBand", () => {
 
     await userEvent.click(x)
     await userEvent.click(screen.getByRole("button", { name: "Löschen" }))
-    await waitFor(() => expect(remove).toHaveBeenCalledWith("plan-1"))
+    expect(remove).toHaveBeenCalledWith("plan-1")
+    // The band went with its ✕ and the question: the focus stays at the card.
+    await waitFor(() => expect(screen.getByTestId("card")).toHaveFocus())
   })
 })

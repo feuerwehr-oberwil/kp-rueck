@@ -3159,7 +3159,7 @@
       "keepServer": "Fassung vom KP behalten",
       "localRestored": "Lokale Änderungen wiederhergestellt",
       "localRestoredDescription": "Deine zuvor eingegebenen Daten wurden geladen.",
-      "loadError": "Das Formular konnte nicht geladen werden. Verbindung prüfen und die Seite neu laden.",
+      "loadError": "Das Formular konnte nicht geladen werden. Netz prüfen, dann erneut versuchen.",
       "relevantRequired": "Bitte «Einsatz relevant?» beantworten",
       "submitError": "Nicht übermittelt – der Bericht bleibt im Formular.",
       "contactLabel": "Kontakt / Melder: ",

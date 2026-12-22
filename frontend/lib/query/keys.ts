@@ -76,6 +76,8 @@ export const queryKeys = {
   /** What «An KP Front übergeben» would send now (`kp-front-handoff-dialog.tsx`). */
   kpFrontPreview: scoped("kp-front-preview"),
   eventFigures: scoped("event-figures"),
+  /** The address behind the QR of an empty Personal sidebar (a POST that mints or returns it). */
+  checkInLink: scoped("check-in-link"),
   eventDiveraResponses: scoped("event-divera-responses"),
   eventRestliste: scoped("event-restliste"),
   /** The open Pendenzen of an Ereignis – the count on the board's «Verlauf» button. */

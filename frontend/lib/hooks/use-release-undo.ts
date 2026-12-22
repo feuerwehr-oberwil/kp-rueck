@@ -23,6 +23,13 @@ import { translateOutsideReact } from "@/lib/i18n-messages"
 import { getIncidentLocationLabel } from "@/lib/incident-types"
 import { checkRestore, type Released, type RestoreState } from "@/lib/release-undo"
 
+/** The other person who holds the Reko there by the server's own word, asked at the click: an
+ *  assign releases the one before, and this board can be older than another desk's. */
+async function otherRekoNow(eventId: string, r: Extract<Released, { kind: "reko" }>): Promise<string | undefined> {
+  const rows = (await apiClient.getAssignmentsByEvent(eventId))[r.operationId] ?? []
+  return rows.find((a) => a.purpose === "reko" && !a.unassigned_at && a.resource_id !== r.personId)?.resource_id
+}
+
 /** Releases of the same thing from the same place within this window share one toast. */
 const BATCH_MS = 120
 
@@ -111,16 +118,6 @@ export function useReleaseUndo() {
     }
   }, [])
 
-  /** Who holds the Reko there by the server's own word. Assigning a Reko releases the one before,
-   *  and this board can be older than another desk's assign. */
-  const otherRekoNow = useCallback(async (r: Extract<Released, { kind: "reko" }>) => {
-    if (!eventId) return null
-    const rows = (await apiClient.getAssignmentsByEvent(eventId))[r.operationId] ?? []
-    const row = rows.find((a) => a.purpose === "reko" && !a.unassigned_at && a.resource_id !== r.personId)
-    if (!row) return null
-    return latest.current.ops.personnel.find((p) => p.id === row.resource_id)?.name ?? "…"
-  }, [eventId])
-
   const undo = useCallback(
     async (items: Released[]) => {
       const first = items[0]
@@ -131,9 +128,11 @@ export function useReleaseUndo() {
         let block = checkRestore(item, state)
         if (!block && item.kind === "reko") {
           try {
-            const where = await otherRekoNow(item)
+            const other = eventId && (await otherRekoNow(eventId, item))
             // The board moved on while that read was out.
-            block = where !== null ? { reason: "replaced", where } : checkRestore(item, restoreState())
+            block = other
+              ? { reason: "replaced", where: latest.current.ops.personnel.find((p) => p.id === other)?.name ?? "…" }
+              : checkRestore(item, restoreState())
           } catch {
             return // The read has said why.
           }
@@ -158,7 +157,7 @@ export function useReleaseUndo() {
       }
       if (restored > 0) toast.success(translateOutsideReact("notifications.release.restored", values))
     },
-    [restoreOne, restoreState, otherRekoNow],
+    [eventId, restoreOne, restoreState],
   )
 
   const offer = useCallback(

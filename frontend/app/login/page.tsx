@@ -125,11 +125,11 @@ export default function LoginPage() {
     // The first read goes out beside the session check; its late failure must not overrule this one.
     let current = true;
     void Promise.all([
-      apiClient.getDemoStatus().then((status) => status?.demo ?? false).catch(() => false),
+      apiClient.getDemoStatus(),
       getMicrosoftAuthConfig(),
-    ]).then(([demo, microsoft]) => {
+    ]).then(([status, microsoft]) => {
       if (!current) return;
-      setIsDemo(demo);
+      setIsDemo(status?.demo ?? false);
       setMsConfig(microsoft);
       setConfigLoading(false);
     });

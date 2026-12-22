@@ -80,6 +80,8 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   // The remembered Ereignis was not read (no answer, a server fault): it stays remembered.
   const [restoreFailed, setRestoreFailed] = useState(false)
+  /** The rows of the newest read of the list, under way or done; none after a failure. */
+  const listRead = useRef<Promise<ApiEvent[]>>(Promise.resolve([]))
   // One freshness counter for the answers about the open Ereignis – the re-reads and this
   // desk's own archive/restore answers: only the newest applies, so a read that left before a
   // restore cannot lock the board again. An answer for another Ereignis than the one open now
@@ -132,9 +134,12 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           if (stillAsked()) localStorage.removeItem(SELECTED_EVENT_KEY)
-        } else {
-          // Another refusal (403) will not pass by asking again.
-          failed = stillAsked() && !isRefused(err)
+        } else if (!isRefused(err)) { // Another refusal (403) will not pass by asking again.
+          // The list may name it although the read by id had a fault: «kein Ereignis» beside a
+          // list that has it would invite a second one.
+          const row = (await listRead.current).find((event) => event.id === savedEventId)
+          if (stillAsked() && row) showSelected(apiEventToEvent(row))
+          else failed = stillAsked()
         }
       }
     }
@@ -180,7 +185,9 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const readEvents = useCallback(async (options?: { skipToast: boolean }) => {
     setIsLoading(true)
     try {
-      const response = await apiClient.getEvents(true, options) // Include archived
+      const read = apiClient.getEvents(true, options) // Include archived
+      listRead.current = read.then((response) => response.events, () => [])
+      const response = await read
       setEvents(response.events.map(apiEventToEvent))
       setEventsTotal(response.total)
       setError(null)

@@ -492,6 +492,8 @@ function DraggableOperationBase({
             style={{ opacity: isDragging ? 0.5 : 1 }}
             data-testid="incident-card"
             data-incident-id={operation.id}
+            // takes the focus back when the ✕ of a Vormerkung goes with it (`useReturnFocus`)
+            data-focus-home=""
             // what the Aufträge sheet lets through its backdrop, to be dragged onto an Auftrag
             data-board-card=""
             className={cn(

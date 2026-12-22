@@ -271,15 +271,15 @@ describe("LoginPage without an answer to the session check", () => {
   });
 
   it("does not let the read of the outage overrule the one after it", async () => {
-    let failFirst: (reason: Error) => void = () => {};
-    mockGetDemoStatus.mockReturnValueOnce(new Promise((_, reject) => { failFirst = reject; }));
+    let failFirst: (answer: null) => void = () => {};
+    mockGetDemoStatus.mockReturnValueOnce(new Promise((resolve) => { failFirst = resolve; }));
     const view = renderWithIntl(<LoginPage />);
     mockSession.sessionUnknown = true;
     view.rerender(<LoginPage />);
     mockSession.sessionUnknown = false;
     view.rerender(<LoginPage />);
     expect(await screen.findByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeInTheDocument();
-    await act(async () => failFirst(new Error("timeout")));
+    await act(async () => failFirst(null));
     expect(screen.getByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeInTheDocument();
   });
 });
