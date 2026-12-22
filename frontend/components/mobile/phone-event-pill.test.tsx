@@ -25,6 +25,7 @@ const ev = (id: string, name: string, training_flag: boolean, incident_count: nu
 const current = ev('e1', 'Demo-Lage #c7b4', true, 18, '2026-11-24T22:00:00')
 const others = [ev('e2', 'Sturm Ost', false, 12, '2026-11-24T20:00:00'), ev('e3', 'Probe Süd', true, 6, '2026-11-24T21:00:00')]
 
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('next/navigation', () => ({ usePathname: () => pathname.current, useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/lib/contexts/auth-context', () => ({
   useAuth: () => ({

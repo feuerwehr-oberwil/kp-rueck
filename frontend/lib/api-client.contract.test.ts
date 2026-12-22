@@ -420,8 +420,8 @@ describe('apiClient — the transport rules every method inherits', () => {
     unsubscribe()
   })
 
-  // UX-DESKTOP-11: the stale banner already says it – a red sticky toast on top was a second voice.
-  it('stays quiet while the stale banner holds the outage, and a claim takes a raised toast down', async () => {
+  // UX-DESKTOP-11: the page head already says it – a red sticky toast on top was a second voice.
+  it('stays quiet while the page head holds the outage, and a claim takes a raised toast down', async () => {
     vi.useFakeTimers()
     fetchMock.mockImplementation(async () => {
       throw new TypeError('Failed to fetch')
@@ -442,5 +442,23 @@ describe('apiClient — the transport rules every method inherits', () => {
     release()
     fetchMock.mockImplementation(async () => json())
     await apiClient.getAllSettings()
+  })
+  it('says one message once for all the reads that fail with it, and none while the page says it', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockImplementation(async () => json({ detail: 'Datenbank nicht erreichbar' }, { status: 500 }))
+    const failAll = async () => {
+      const reads = [apiClient.getAllSettings(), apiClient.getAllPersonnel(), apiClient.getVehicles()].map((read) => expect(read).rejects.toBeInstanceOf(ApiError))
+      await vi.runAllTimersAsync()
+      await Promise.all(reads)
+    }
+    await failAll()
+    expect(new Set(toast.error.mock.calls.map(([, options]) => options.id))).toEqual(new Set(['api-read-failed:Datenbank nicht erreichbar']))
+
+    toast.error.mockClear()
+    const release = claimOutageVoice()
+    expect(toast.dismiss).toHaveBeenCalledWith('api-read-failed:Datenbank nicht erreichbar')
+    await failAll()
+    expect(toast.error).not.toHaveBeenCalled()
+    release()
   })
 })

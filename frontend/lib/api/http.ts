@@ -1,7 +1,7 @@
 /**
  * The transport under `apiClient`: one `request()` with timeout, retry and
  * backoff, the error toasts and the session-expiry signal, and the tab-wide
- * REST reachability the stale-data banner listens to.
+ * REST reachability the page head's connection notice listens to.
  *
  * Moved out of `lib/api-client.ts` verbatim (2026-09-23). The module-level
  * state below exists ONCE per tab — `api-client` delegates here and
@@ -39,29 +39,42 @@ export const PHOTO_UPLOAD_TIMEOUT_MS = 60_000
 // Mirrors the notification-context outage pattern: ONE persistent toast per
 // outage (fixed id, Infinity duration) instead of a new "Verbindungsfehler"
 // toast per failed poll, dismissed by the first request that gets through
-// again. Consumers (the stale-data banner) subscribe so a REST outage raises
-// the permanent band even while the WebSocket still claims to be connected.
+// again. Consumers (the notice in the page head) subscribe so a REST outage raises
+// it even while the WebSocket still claims to be connected.
 const CONNECTION_TOAST_ID = 'api-connection-lost'
 let restReachable = true
 const restListeners = new Set<(reachable: boolean) => void>()
 
 // ── One voice per outage ─────────────────────────────────────────────────────
-// While the stale-data banner is up it IS the outage message («Verbindung
+// While the notice in the page head is up it IS the outage message («Verbindung
 // verloren … Stand 09:20:49 · Neu verbinden»), so no red, never-expiring toast
-// says it a second time over the cards (UX-DESKTOP-11 / UX-PHONE-11). The banner
+// says it a second time over the cards (UX-DESKTOP-11 / UX-PHONE-11). The notice
 // claims the voice while it shows; the outage toasts (this module's and the
 // notification poll's) go through `showOutageToast`, which stays quiet while it
-// is claimed, and a claim takes down the ones already up. Where no banner shows
+// is claimed, and a claim takes down the ones already up. Where no notice shows
 // (a page that never loaded the board: login, /feld, /reko …) the toast is the
 // only voice and says «Server nicht erreichbar – angezeigt wird der letzte Stand»
 let outageVoiceClaims = 0
 const outageToastsUp = new Set<string>()
 
-/** Raise the sticky outage toast `id` unless a banner already says it. */
+/** Raise the sticky outage toast `id` unless the page already says it. */
 export function showOutageToast(id: string) {
   if (outageVoiceClaims > 0 || outageToastsUp.has(id)) return
   outageToastsUp.add(id)
   toast.error(translateOutsideReact('errors.api.connectionTitle'), { id, duration: Infinity })
+}
+
+/**
+ * A read answered with an error. One toast per message, however many reads fail with it: a page
+ * asks for eight lists at once, and eight cards «API Fehler» buried the «Erneut laden» under them
+ * (owner, 22.12.2026). None while the outage has its voice – the page head or the board's error
+ * panel says it, with the button – and a claim takes down the ones already up.
+ */
+function showFailedRead(message: string) {
+  if (outageVoiceClaims > 0) return
+  const id = `api-read-failed:${message}`
+  outageToastsUp.add(id)
+  toast.error(translateOutsideReact('errors.api.title'), { id, description: message })
 }
 
 /** Take the outage toast `id` down again (the condition cleared). */
@@ -70,7 +83,8 @@ export function dismissOutageToast(id: string) {
   toast.dismiss(id)
 }
 
-/** The stale banner is showing: it speaks for the outage. Returns the release. */
+/** The page head's notice or the board's error panel is showing: it speaks for the outage.
+ *  Returns the release. */
 export function claimOutageVoice(): () => void {
   outageVoiceClaims += 1
   for (const id of outageToastsUp) toast.dismiss(id)
@@ -121,7 +135,7 @@ export type RequestOptions = RequestInit & {
   skipToast?: boolean
   maxRetries?: number
   /** `false`: a lost answer stays this caller's news and does not mark REST unreachable
-   *  for the tab (the stale banner). For a side surface with its own «unavailable» state
+   *  for the tab (the notice in the page head). For a side surface with its own «unavailable» state
    *  (the bell), whose one-shot miss must not raise the board-wide band. */
   reportsOutage?: boolean
 }
@@ -155,7 +169,7 @@ function getBackoffDelay(retryCount: number): number {
  * after the retries – for a read as for a write, so «no answer» never passes for an
  * empty list. A caller that keeps its last state while offline catches
  * `NetworkError` (`NetworkError.isNetworkError`); the outage itself has one voice
- * (the stale banner or `showOutageToast`).
+ * (the page head's notice or `showOutageToast`).
  */
 async function send<R>(endpoint: string, options: RequestOptions | undefined, read: (response: Response) => Promise<R>): Promise<R> {
   // Always resolved per request, so the browser picks up the runtime URL.
@@ -208,7 +222,7 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
         continue
       }
       // ONE persistent toast per outage instead of one per failed request, and the
-      // reachability flag the stale-data banner subscribes to.
+      // reachability flag the page head's notice subscribes to.
       if (options?.reportsOutage !== false) markRestUnreachable(skipToast)
       throw new NetworkError()
     }
@@ -257,7 +271,8 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
 
     // No toast for 401 (the session-expired event above says it once) nor for 409 (the
     // caller says it with context).
-    if (!skipToast && response.status !== 401 && !isConflict) {
+    if (!skipToast && isGetRequest && response.status >= 500) showFailedRead(errorMessage)
+    else if (!skipToast && response.status !== 401 && !isConflict) {
       toast.error(translateOutsideReact('errors.api.title'), {
         description: errorMessage,
       })

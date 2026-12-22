@@ -137,14 +137,17 @@
       "site": "kp-rueck.ch – l’exploiter soi-même",
       "siteUrl": "https://kp-rueck.ch/fr/#betrieb"
     },
-    "staleDataBanner": {
-      "connectionLost": "Liaison perdue – les données sont peut-être périmées.",
+    "connectionNotice": {
+      "connectionLost": "Liaison perdue",
+      "maybeOutdated": "les données sont peut-être périmées",
       "reconnect": "Se reconnecter",
-      "loadFailedAt": "État à {time} – échec de la mise à jour",
-      "showsLastLoaded": "Le tableau affiche le dernier état chargé.",
+      "loadFailed": "Échec de la mise à jour",
+      "showsLastLoaded": "le tableau affiche le dernier état chargé",
       "reload": "Recharger",
       "confirmedAt": "État à {time}",
-      "notConfirmed": "Liaison rétablie – l’état actuel n’est pas encore confirmé."
+      "connectionBack": "Liaison rétablie",
+      "notConfirmed": "l’état actuel n’est pas encore confirmé",
+      "notLoaded": "Non chargé"
     },
     "boardLoadError": {
       "title": "Impossible de charger les interventions",
@@ -363,7 +366,7 @@
       "no": "Non",
       "personCount": "{count, plural, one {# personne} other {# personnes}}",
       "retrying": "Connexion interrompue. Un nouvel essai aura lieu automatiquement.",
-      "staleWarn": "Liaison perturbée – dernier état à {time}. L’actualisation continue.",
+      "staleWarn": "Liaison perturbée – l’actualisation continue",
       "staleAlert": "Pas de liaison · état à {time}",
       "moreBelow": "+{count} de plus ↓"
     },

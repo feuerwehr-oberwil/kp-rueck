@@ -198,10 +198,10 @@ export default function LoginPage() {
 
       <div className="relative w-full max-w-sm">
         <Card className="border border-border bg-card/80 backdrop-blur-sm overflow-hidden">
-          <div className="p-8">
+          <div className="p-8 [@media(max-height:600px)]:p-5">
             {/* Header */}
-            <div className="mb-8 text-center">
-              <BrandMark className="mx-auto mb-4" />
+            <div className="mb-8 text-center [@media(max-height:600px)]:mb-4 [@media(max-height:420px)]:flex [@media(max-height:420px)]:items-center [@media(max-height:420px)]:justify-center [@media(max-height:420px)]:gap-3">
+              <BrandMark className="mx-auto mb-4 [@media(max-height:420px)]:mx-0 [@media(max-height:420px)]:mb-0 [@media(max-height:420px)]:size-9" />
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 KP Rück
               </h1>

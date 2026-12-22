@@ -335,9 +335,13 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
     previous user is not sent – nor a queued text across a sign-out and back in.
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's
     `IncidentTextField`.
-- **Stale banner**: a connected WebSocket vouches for the board only after a load got through
+- **Connection notice** (`components/connection-notice.tsx`): it stands IN the page head, never as a
+  band above the page, which pushed everything down. Every page head carries `data-page-head` and
+  one `<ConnectionNotice />`; while it shows, all heads and the phone's system bar turn amber
+  (`data-connection-lost`, globals.css; `lib/theme-color.ts`). A connected WebSocket vouches for the board only after a load got through
   AFTER the socket came up (`BoardSyncStatus.liveSince`). «connected»/«connecting» alone never
-  hide the warning.
+  hide the warning. Who says the outage on screen claims it (`useOutageVoice`): then no toast
+  repeats it, and reads that fail with the same message share one toast (`lib/api/http.ts`).
 - **Form messages** (`components/ui/form-message.tsx`): say what is wrong with a field UNDER it.
   Red `error` blocks saving: `role="alert"`, the control gets `fieldMessageProps(id, 'error')`
   = `aria-invalid` + `aria-describedby`, and a submit focuses the first blocking field via

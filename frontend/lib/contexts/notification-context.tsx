@@ -34,7 +34,7 @@ interface NotificationContextValue {
    */
   notificationsUnavailable: boolean
   /** When the notification list last came back from the backend. `null` = never
-   *  in this session. Same idea as `lastSyncAt` behind the StaleDataBanner. */
+   *  in this session. Same idea as `lastSyncAt` behind the ConnectionNotice. */
   lastNotificationSyncAt: Date | null
   dismissNotification: (id: string) => Promise<void>
   /** `except`: bell entries that are not this list's to close — the sidebar
@@ -335,7 +335,7 @@ export function NotificationProvider({
     if (unavailableRef.current) return
     unavailableRef.current = true
     setNotificationsUnavailable(true)
-    // Quiet while the stale banner shows the outage (lib/api/http.ts).
+    // Quiet while the page head shows the outage (lib/api/http.ts).
     showOutageToast(UNAVAILABLE_TOAST_ID)
   }, [])
 

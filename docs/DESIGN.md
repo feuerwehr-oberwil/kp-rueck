@@ -142,7 +142,8 @@ the fill. At night the fill tones measured ~2:1 as words.
   Edge, glyph, picker chevron, dot, map pin and print map all read the `--prio-*` tokens or their
   test-pinned hex mirror `PRIORITY_COLORS`. On the Hoch pin the glyph is white.
 - **Amber = «schau hin»** – something needs a look: Mittel (edge, «–»), Am Warten, age ≥60′,
-  a double booking / conflict, Abholung, /feld «kein Rapport» and «Entwurf», the stale banner,
+  a double booking / conflict, Abholung, /feld «kein Rapport» and «Entwurf», the page head while
+  the connection is lost (the whole head, `data-page-head`),
   an offline notice («not a fault, but look»), a non-blocking form advice. Never a plain fact
   and never «Übung» any more (2026-10-24, VISUAL-03 pick A; ENT-09).
 - **Facts are ink.** «EL» is the neutral ink chip of the column count (`bg-foreground/10

@@ -47,7 +47,7 @@ vi.mock("@/lib/api-client", () => ({
   },
 }));
 
-import { StaleDataBanner } from "@/components/stale-data-banner";
+import { ConnectionNotice } from "@/components/connection-notice";
 
 beforeEach(() => {
   mockLastSyncAt = null;
@@ -61,12 +61,12 @@ beforeEach(() => {
   refreshOperations.mockClear();
 });
 
-describe("StaleDataBanner", () => {
+describe("ConnectionNotice", () => {
   it("renders nothing while the WebSocket is connected and a load got through since it came up", () => {
     mockWsStatus = "connected";
     mockLiveSince = new Date(Date.now() - 20 * 60_000);
     mockLastSyncAt = new Date(Date.now() - 10 * 60_000);
-    const { container } = renderWithIntl(<StaleDataBanner />);
+    const { container } = renderWithIntl(<ConnectionNotice />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -74,9 +74,9 @@ describe("StaleDataBanner", () => {
     mockWsStatus = "connected";
     mockLiveSince = new Date(Date.now() - 20_000);
     mockLastSyncAt = new Date(2026, 9, 2, 9, 41, 7);
-    renderWithIntl(<StaleDataBanner />);
+    renderWithIntl(<ConnectionNotice />);
     const banner = screen.getByRole("status");
-    expect(banner).toHaveTextContent("Verbindung steht wieder – der aktuelle Stand ist noch nicht bestätigt.");
+    expect(banner).toHaveTextContent("Verbindung steht wieder – der aktuelle Stand ist noch nicht bestätigt");
     expect(banner).toHaveTextContent("Stand 09:41:07");
     expect(banner).not.toHaveTextContent(/Verbindung verloren/i);
   });
@@ -84,24 +84,22 @@ describe("StaleDataBanner", () => {
   it("stays up while the socket is still connecting past the threshold", () => {
     mockWsStatus = "connecting";
     mockLastSyncAt = new Date(Date.now() - 60_000);
-    renderWithIntl(<StaleDataBanner />);
-    expect(screen.getByText(/Verbindung verloren/i)).toBeInTheDocument();
+    renderWithIntl(<ConnectionNotice />);
+    expect(screen.getByRole("status")).toHaveTextContent(/Verbindung verloren/i);
   });
 
   it("renders nothing when there has never been a successful sync", () => {
     mockWsStatus = "disconnected";
     mockLastSyncAt = null;
-    const { container } = renderWithIntl(<StaleDataBanner />);
+    const { container } = renderWithIntl(<ConnectionNotice />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("renders the warning when WS is disconnected and last sync is stale", () => {
     mockWsStatus = "disconnected";
     mockLastSyncAt = new Date(Date.now() - 60_000);
-    renderWithIntl(<StaleDataBanner />);
-    expect(
-      screen.getByText(/Verbindung verloren/i),
-    ).toBeInTheDocument();
+    renderWithIntl(<ConnectionNotice />);
+    expect(screen.getByRole("status")).toHaveTextContent(/Verbindung verloren/i);
     // The confirmed time, to the second — not «vor 1 Minute».
     expect(screen.getByRole("status")).toHaveTextContent(/Stand \d{2}:\d{2}:\d{2}/);
   });
@@ -110,8 +108,8 @@ describe("StaleDataBanner", () => {
     mockWsStatus = "connected";
     mockLastSyncAt = new Date(Date.now() - 60_000);
     mockLoadError = new Error("503");
-    renderWithIntl(<StaleDataBanner />);
-    expect(screen.getByText(/Aktualisierung fehlgeschlagen/i)).toBeInTheDocument();
+    renderWithIntl(<ConnectionNotice />);
+    expect(screen.getByRole("status")).toHaveTextContent(/Aktualisierung fehlgeschlagen/i);
   });
 
   it("names the time of the last good board when a reload fails, and never «Verbindung verloren»", () => {
@@ -119,17 +117,16 @@ describe("StaleDataBanner", () => {
     mockWsStatus = "connected";
     mockLastSyncAt = new Date(2026, 8, 23, 9, 55, 0);
     mockLoadError = new Error("500");
-    renderWithIntl(<StaleDataBanner />);
+    renderWithIntl(<ConnectionNotice />);
     const banner = screen.getByRole("status");
-    expect(banner).toHaveTextContent("Stand 09:55:00 – Aktualisierung fehlgeschlagen");
-    expect(banner).toHaveTextContent("Das Board zeigt den letzten geladenen Stand.");
+    expect(banner).toHaveTextContent("Aktualisierung fehlgeschlagen – das Board zeigt den letzten geladenen Stand – Stand 09:55:00");
     expect(banner).not.toHaveTextContent(/Verbindung verloren/i);
   });
 
   it("reloads the board from the failed-load banner", async () => {
     mockLastSyncAt = new Date(Date.now() - 60_000);
     mockLoadError = new Error("503");
-    renderWithIntl(<StaleDataBanner />);
+    renderWithIntl(<ConnectionNotice />);
     await act(async () => screen.getByRole("button", { name: "Erneut laden" }).click());
     expect(refreshOperations).toHaveBeenCalledTimes(1);
   });
@@ -139,7 +136,7 @@ describe("StaleDataBanner", () => {
     mockLastSyncAt = null;
     mockLoadError = new Error("timeout");
     mockPathname = "/map";
-    renderWithIntl(<StaleDataBanner />);
+    renderWithIntl(<ConnectionNotice />);
     const banner = screen.getByRole("status");
     expect(banner).toHaveTextContent("Einsätze konnten nicht geladen werden");
     expect(banner).not.toHaveTextContent(/Stand|Letzte Aktualisierung/i);
@@ -149,7 +146,7 @@ describe("StaleDataBanner", () => {
     mockLastSyncAt = null;
     mockLoadError = new Error("timeout");
     mockPathname = "/";
-    const { container } = renderWithIntl(<StaleDataBanner />);
+    const { container } = renderWithIntl(<ConnectionNotice />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -157,31 +154,31 @@ describe("StaleDataBanner", () => {
     mockWsStatus = "connected";
     mockLastSyncAt = new Date(Date.now() - 2_000);
     mockRestReachable = false;
-    renderWithIntl(<StaleDataBanner />);
-    expect(screen.getByText(/Verbindung verloren/i)).toBeInTheDocument();
+    renderWithIntl(<ConnectionNotice />);
+    expect(screen.getByRole("status")).toHaveTextContent(/Verbindung verloren/i);
   });
 
   it("hides again when the api-client reports REST reachable", () => {
     mockWsStatus = "connected";
     mockLastSyncAt = new Date(Date.now() - 2_000);
     mockRestReachable = false;
-    renderWithIntl(<StaleDataBanner />);
-    expect(screen.getByText(/Verbindung verloren/i)).toBeInTheDocument();
+    renderWithIntl(<ConnectionNotice />);
+    expect(screen.getByRole("status")).toHaveTextContent(/Verbindung verloren/i);
 
     act(() => {
       mockRestReachable = true;
       restListener?.(true);
     });
 
-    expect(screen.queryByText(/Verbindung verloren/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("a reconnect alone does not clear it — the first confirmed load does", () => {
     mockWsStatus = "disconnected";
     mockLiveSince = null;
     mockLastSyncAt = new Date(Date.now() - 60_000);
-    const { rerender } = renderWithIntl(<StaleDataBanner />);
-    expect(screen.getByText(/Verbindung verloren/i)).toBeInTheDocument();
+    const { rerender } = renderWithIntl(<ConnectionNotice />);
+    expect(screen.getByRole("status")).toHaveTextContent(/Verbindung verloren/i);
 
     act(() => {
       mockWsStatus = "connected";
@@ -192,7 +189,15 @@ describe("StaleDataBanner", () => {
 
     // The resync lands.
     mockLastSyncAt = new Date(Date.now() + 1);
-    rerender(<StaleDataBanner />);
+    rerender(<ConnectionNotice />);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("colours the page heads while it shows, and no longer", () => {
+    mockLastSyncAt = new Date(Date.now() - 60_000);
+    const { unmount } = renderWithIntl(<ConnectionNotice />);
+    expect(document.documentElement).toHaveAttribute("data-connection-lost");
+    unmount();
+    expect(document.documentElement).not.toHaveAttribute("data-connection-lost");
   });
 });

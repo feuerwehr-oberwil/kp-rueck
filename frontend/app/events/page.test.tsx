@@ -37,6 +37,7 @@ const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
 }))
 
 const nav = vi.hoisted(() => ({ query: '', push: vi.fn(), select: vi.fn() }))
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.query),

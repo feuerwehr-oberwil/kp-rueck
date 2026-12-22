@@ -38,6 +38,7 @@ import {
 import { topLoading } from '@/components/ui/top-loading-bar'
 import { VersionLabel } from '@/components/version-label'
 import { useAuth } from '@/lib/contexts/auth-context'
+import { ConnectionNotice } from '@/components/connection-notice'
 import { useEvent } from '@/lib/contexts/event-context'
 import { formatDateTime, formatTime } from '@/lib/format-time'
 import { useLogout } from '@/lib/hooks/use-logout'
@@ -206,9 +207,10 @@ export function PhoneEventHead({ className }: { className?: string }) {
   const { isAuthenticated } = useAuth()
   if (!isAuthenticated) return null
   return (
-    <div className={cn('flex items-center gap-2 px-4 demo:pl-14 pt-3 md:hidden', className)}>
+    <div data-page-head className={cn('flex items-center gap-2 px-4 demo:pl-14 pt-3 md:hidden', className)}>
       <PhoneEventPill className="min-w-0" />
       <ViewOnlyTag className="ml-auto" />
+      <ConnectionNotice />
     </div>
   )
 }

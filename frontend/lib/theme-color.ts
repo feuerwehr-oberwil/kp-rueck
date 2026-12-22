@@ -6,10 +6,15 @@
  * Why it matters on iOS: the installed app's web view sits BELOW the status bar (iOS 26.1 no
  * longer honours `black-translucent`, KP Front measured that), and iOS paints the strip with the
  * page's theme-color.
+ *
+ * `…Lost`: the amber of a page head whose data may be old (`data-connection-lost`, globals.css):
+ * 20 % `--warning` in the background. The strip belongs to the head under it.
  */
 export const THEME_COLOR = {
   light: '#fbfaf9', // --background: oklch(0.985 0.002 60)
   dark: '#101316', // .dark --background: oklch(0.185 0.008 250)
+  lightLost: '#f1e6d0',
+  darkLost: '#221f15',
 } as const
 
 /**
@@ -17,8 +22,8 @@ export const THEME_COLOR = {
  * actually shows: the in-app «Hell / Dunkel / System» switch, or the phone's scheme under
  * «System». The boot script in the root layout does the same before first paint.
  */
-export function applyThemeColor(scheme: 'light' | 'dark') {
+export function applyThemeColor(scheme: 'light' | 'dark', connectionLost = false) {
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    meta.setAttribute('content', THEME_COLOR[scheme])
+    meta.setAttribute('content', THEME_COLOR[connectionLost ? (`${scheme}Lost` as const) : scheme])
   }
 }

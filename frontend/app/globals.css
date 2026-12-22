@@ -1513,6 +1513,14 @@ body:has([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']) foote
   background-color: color-mix(in oklab, var(--card) 50%, var(--background));
 }
 
+/* While what is on screen may be old, EVERY page head turns amber, on a phone together with the
+   system bar above it (lib/theme-color.ts holds the same mix). The words are in the head
+   (components/connection-notice.tsx). Amber, never red: old data is «schau hin», not danger. */
+:root[data-connection-lost] [data-page-head] {
+  background-color: color-mix(in oklab, var(--warning) 20%, var(--background));
+  border-color: color-mix(in oklab, var(--warning) 60%, var(--background));
+}
+
 @utility pb-nav-reserve {
   padding-bottom: calc(max(var(--nav-reserve, 0px), var(--kb-inset, 0px)) + 0.75rem);
 }

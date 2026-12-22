@@ -45,6 +45,7 @@ import { ShellLoader } from '@/components/ui/shell-loader'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
+import { ConnectionNotice } from '@/components/connection-notice'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
@@ -572,10 +573,13 @@ export default function EventsPage() {
       <div className="flex h-full flex-col bg-background text-foreground">
         {/* Header */}
         <PhoneEventHead className="bg-header" />
-        <header className="flex items-center justify-between border-b border-border/50 bg-header px-4 md:px-6 md:demo:pl-16 py-2 min-h-14">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+        <header data-page-head className="flex items-center justify-between gap-4 border-b border-border/50 bg-header px-4 md:px-6 md:demo:pl-16 py-2 min-h-14">
+          <div className="flex items-center gap-3 min-w-0">
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
           </div>
+
+          {/* On a phone it stands in the row above, beside the Ereignis pill. */}
+          <ConnectionNotice className="max-md:hidden" />
 
           <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
             {canCreate && (

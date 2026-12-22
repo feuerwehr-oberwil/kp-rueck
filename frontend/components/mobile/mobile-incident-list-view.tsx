@@ -34,6 +34,7 @@ import { MobileIncidentCard } from "./mobile-incident-card"
 import { type DetailTarget } from "@/lib/detail-target"
 import { MobileIncidentDetailSheet } from "@/components/lazy-surfaces"
 import { PhoneEventPill, ViewOnlyTag } from "./phone-event-pill"
+import { ConnectionNotice } from "@/components/connection-notice"
 import { ArchivedEventStrip } from "@/components/archived-event-strip"
 import { useEvent } from "@/lib/contexts/event-context"
 import { PhoneIntakeFooter } from "./phone-intake-footer"
@@ -215,13 +216,14 @@ export function MobileIncidentListView({
     // so the footer and the list's end sit on the nav's top edge, never behind it.
     <div ref={rootRef} className="flex flex-col h-full pb-[var(--nav-reserve,0px)]">
       {/* Fixed Header with Search */}
-      <div className="flex-shrink-0 px-4 pt-4 pb-3 bg-background sticky top-0 z-raised border-b border-border/50">
+      <div data-page-head className="flex-shrink-0 px-4 pt-4 pb-3 bg-background sticky top-0 z-raised border-b border-border/50">
         {/* The Ereignis pill: the phone frame's head on every page, and its menu (owner picks
             1A + 2A, phone sweep 24.11.2026). The Übung intake is in the footer (5B). */}
         <div className="mb-3 flex items-center gap-2 demo:pl-10">
           <PhoneEventPill className="min-w-0" />
           {/* A viewer's head says why nothing here writes (owner pick 4A, 24.11.2026). */}
           <ViewOnlyTag className="ml-auto" />
+          <ConnectionNotice />
         </div>
         {/* Archived while open (another desk): the strip's first line, under the head as on
             the desk (mock pick 14). */}

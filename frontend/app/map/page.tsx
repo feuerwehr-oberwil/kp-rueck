@@ -583,13 +583,13 @@ export default function MapPage() {
         />
 
         {/* The phone frame's head: the Ereignis pill (owner pick 1A). */}
-        <PhoneEventHead />
+        <PhoneEventHead className="border-b border-border pb-3" />
 
         <div className={`flex flex-1 overflow-hidden ${isMobile ? 'flex-col' : 'flex-row'}`}>
           {/* The map: beside the rail on the desk. On the phone it fills the screen from under the
               Ereignis pill to the bottom nav (`--nav-reserve`), edge to edge, with its controls
               floating on it (owner pick 3A, 24.11.2026) – the Einsätze list is the Einsätze tab. */}
-          <main className={isMobile ? 'mt-3 min-h-0 flex-1 border-t border-border pb-(--nav-reserve)' : 'flex-1 p-4'}>
+          <main className={isMobile ? 'min-h-0 flex-1 pb-(--nav-reserve)' : 'flex-1 p-4'}>
             <MapView
               onFirstIdle={() => setMapIdle(true)}
               selectedIncidentId={selectedIncidentId}

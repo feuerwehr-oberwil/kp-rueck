@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { DEFAULT_CLIPS_URL, setRuntimeClipsUrl } from '@/lib/help-clips'
 import { HelpClipLink, VideoGuidesMenuItem } from './clip-links'
 
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
 vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ isAuthenticated: false }) }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => false }))

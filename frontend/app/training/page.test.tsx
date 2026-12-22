@@ -17,6 +17,7 @@ const live = vi.hoisted(
     incident_count: 3,
   }),
 )
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/training' }))
 vi.mock('@/lib/contexts/event-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/contexts/event-context')>()),

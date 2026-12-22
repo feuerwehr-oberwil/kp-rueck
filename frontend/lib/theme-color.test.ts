@@ -7,10 +7,10 @@ import { THEME_COLOR, applyThemeColor } from '@/lib/theme-color'
 
 const FRONTEND = resolve(__dirname, '..')
 
-/** oklch → sRGB hex, the conversion the two constants were taken from. */
-function oklchToHex(L: number, C: number, h: number): string {
-  const a = C * Math.cos((h * Math.PI) / 180)
-  const b = C * Math.sin((h * Math.PI) / 180)
+const oklab = ([L, C, h]: number[]) => [L, C * Math.cos((h * Math.PI) / 180), C * Math.sin((h * Math.PI) / 180)]
+
+/** oklab → sRGB hex, the conversion the constants were taken from. */
+function oklabToHex([L, a, b]: number[]): string {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
@@ -26,13 +26,14 @@ function oklchToHex(L: number, C: number, h: number): string {
   return `#${lin.map(enc).join('')}`
 }
 
-/** The first `--background` of a CSS block that starts with `selector {`. */
-function backgroundOf(css: string, selector: string): string {
+/** The first `--name` of a CSS block that starts with `selector {`, in oklab. */
+function colorOf(css: string, selector: string, name: string): number[] {
   const block = css.slice(css.indexOf(`${selector} {`))
-  const m = block.match(/--background:\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)/)
-  if (!m) throw new Error(`no --background under ${selector}`)
-  return oklchToHex(Number(m[1]), Number(m[2]), Number(m[3]))
+  const m = block.match(new RegExp(`--${name}:\\s*oklch\\(([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)\\)`))
+  if (!m) throw new Error(`no --${name} under ${selector}`)
+  return oklab(m.slice(1).map(Number))
 }
+const backgroundOf = (css: string, selector: string) => oklabToHex(colorOf(css, selector, 'background'))
 
 describe('theme-color', () => {
   afterEach(() => {
@@ -43,6 +44,17 @@ describe('theme-color', () => {
     const css = readFileSync(resolve(FRONTEND, 'app/globals.css'), 'utf8')
     expect(THEME_COLOR.light).toBe(backgroundOf(css, ':root'))
     expect(THEME_COLOR.dark).toBe(backgroundOf(css, '.dark'))
+  })
+
+  it('is the amber of the page head under it while the connection is lost', () => {
+    const css = readFileSync(resolve(FRONTEND, 'app/globals.css'), 'utf8')
+    const share = Number(css.match(/data-page-head\] \{\s*background-color: color-mix\(in oklab, var\(--warning\) (\d+)%/)![1]) / 100
+    const amber = (selector: string) => {
+      const page = colorOf(css, selector, 'background')
+      return oklabToHex(colorOf(css, selector, 'warning').map((x, i) => x * share + page[i] * (1 - share)))
+    }
+    expect(THEME_COLOR.lightLost).toBe(amber(':root'))
+    expect(THEME_COLOR.darkLost).toBe(amber('.dark'))
   })
 
   it('is ONE meta, set before first paint, with Front\'s installed-app tags and no status-bar-style', () => {

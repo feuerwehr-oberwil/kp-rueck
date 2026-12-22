@@ -8,6 +8,7 @@ import type { Operation } from '@/lib/contexts/operations-context'
  *  own sentence and «Suche leeren»; a status filter that hides everything says
  *  which, and «Alle zeigen». Plus the funnel filter menu and the footer action. */
 
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
 vi.mock('@/lib/hooks/use-vehicle-drivers', () => ({ useVehicleDrivers: () => new Map() }))
 const groupsState = vi.hoisted(() => ({

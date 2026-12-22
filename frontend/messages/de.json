@@ -28,14 +28,17 @@
       "site": "kp-rueck.ch – selbst betreiben",
       "siteUrl": "https://kp-rueck.ch/#betrieb"
     },
-    "staleDataBanner": {
-      "connectionLost": "Verbindung verloren – Daten sind möglicherweise veraltet.",
+    "connectionNotice": {
+      "connectionLost": "Verbindung verloren",
+      "maybeOutdated": "Daten sind möglicherweise veraltet",
       "reconnect": "Neu verbinden",
-      "loadFailedAt": "Stand {time} – Aktualisierung fehlgeschlagen",
-      "showsLastLoaded": "Das Board zeigt den letzten geladenen Stand.",
+      "loadFailed": "Aktualisierung fehlgeschlagen",
+      "showsLastLoaded": "das Board zeigt den letzten geladenen Stand",
       "reload": "Erneut laden",
       "confirmedAt": "Stand {time}",
-      "notConfirmed": "Verbindung steht wieder – der aktuelle Stand ist noch nicht bestätigt."
+      "connectionBack": "Verbindung steht wieder",
+      "notConfirmed": "der aktuelle Stand ist noch nicht bestätigt",
+      "notLoaded": "Nicht geladen"
     },
     "boardLoadError": {
       "title": "Einsätze konnten nicht geladen werden",
@@ -4277,7 +4280,7 @@
       "no": "Nein",
       "personCount": "{count, plural, one {# Person} other {# Personen}}",
       "retrying": "Verbindung unterbrochen. Die Anzeige versucht es automatisch erneut.",
-      "staleWarn": "Verbindung gestört – Stand {time}. Aktualisierung läuft weiter.",
+      "staleWarn": "Verbindung gestört – Aktualisierung läuft weiter",
       "staleAlert": "Keine Verbindung · Stand {time}",
       "moreBelow": "+{count} weiter ↓"
     },

@@ -26,7 +26,9 @@ import { useIsMobile } from "@/components/ui/use-mobile"
 import { useReplaceRoute } from "@/lib/hooks/use-replace-route"
 
 import { useViewerFeed, ViewerPayloadContext } from "@/lib/hooks/use-viewer-situation"
-import { DisplayStaleBanner } from "@/components/display/display-stale-banner"
+import { ConnectionNotice } from "@/components/connection-notice"
+import { useConnectionLost } from "@/lib/hooks/use-connection-lost"
+import { DisplayStaleBanner, DisplayStaleNotice } from "@/components/display/display-stale-banner"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 
 const displayPages = [
@@ -57,6 +59,7 @@ function isModalOpen(): boolean {
 
 function SessionConnectionIndicator() {
   const [online, setOnline] = useState(true)
+  const connectionLost = useConnectionLost()
   const check = useCallback(async () => {
     try {
       setOnline((await apiClient.getAllSettings()) !== undefined)
@@ -65,7 +68,8 @@ function SessionConnectionIndicator() {
     }
   }, [])
   usePolling(check, { intervalMs: 15000, pauseWhenHidden: false })
-  return <ConnectionIndicator online={online} />
+  // One truth per bar: the mark never says «Verbunden» beside «Stand 09:55:12».
+  return <ConnectionIndicator online={online && !connectionLost} />
 }
 
 function ConnectionIndicator({ online }: { online: boolean }) {
@@ -235,12 +239,10 @@ function DisplayChrome({
   return (
     // `h-full`, NOT `h-dvh`. This mounts inside `AppShell`'s <main>, which is a
     // flex child of an `h-dvh` column that the banners above it have already
-    // taken a slice out of (DemoBanner, StaleDataBanner, …).
+    // taken a slice out of (DemoBanner, DeploymentBanner, …).
     // Asking for the full viewport height there pushed the whole display chrome
     // down by exactly the banner height — with a 37px banner the board's bottom
-    // landed at 1117 against a 1080 viewport. The banner that matters most is
-    // the stale-data one, which fires precisely when a wall display has lost its
-    // connection. `h-full` takes the height <main> actually has.
+    // landed at 1117 against a 1080 viewport. `h-full` takes the height <main> actually has.
     <div className="flex h-full flex-col bg-background text-foreground">
       {/* Übung: the same warning strip the board carries, so a glance from the
           wall to the KP confirms itself. Fixed to the top of the viewport, so it
@@ -258,7 +260,7 @@ function DisplayChrome({
           bar of their own at the bottom, with their words (`PhoneDisplayTabs`); below
           `sm` the name keeps one line (phone sweep 24.11.2026, field.8 – it wrapped to
           three). */}
-      <header className={cn("flex items-center justify-between gap-3 border-b border-border bg-header px-3 demo:pl-13 py-1 min-h-11 shrink-0", BAR_IN_PX)}>
+      <header data-page-head className={cn("flex items-center justify-between gap-3 border-b border-border bg-header px-3 demo:pl-13 py-1 min-h-11 shrink-0", BAR_IN_PX)}>
         <div className="flex flex-1 items-center gap-2 min-w-0">
           {/* No arrow on the overview for a viewer: it leads «Zurück zum Editor», and «/»
               sends that role straight back (hunt 2026-11-24). */}
@@ -325,6 +327,7 @@ function DisplayChrome({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {token ? <DisplayStaleNotice lastRefresh={feed.snapshot?.received ?? null} /> : <ConnectionNotice compact icon={false} />}
           {/* Display page tabs (from `md`; the phone has its bottom bar) */}
           {isSubPage && (
             <nav className="hidden md:flex items-center rounded-md border border-border bg-muted/50 p-0.5">
@@ -397,7 +400,7 @@ function DisplayChrome({
       )}
 
       {(isSearchable || onTheWay) && (
-        <div className={cn("shrink-0 border-b border-border bg-header px-3 py-2", onTheWay ? "md:hidden" : "lg:hidden", idleChromeClass)}>
+        <div data-page-head className={cn("shrink-0 border-b border-border bg-header px-3 py-2", onTheWay ? "md:hidden" : "lg:hidden", idleChromeClass)}>
           <SearchInput
             ref={rowSearchRef}
             value={query}

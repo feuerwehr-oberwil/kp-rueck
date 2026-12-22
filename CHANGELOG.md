@@ -133,6 +133,13 @@ will keep holding.
 
 ### Changed
 
+- **«Verbindung verloren» stands in the page head.** The head turns amber and says «Stand 09:55:12» with
+  the button beside it, on every page, the wall and the phone (there with the status bar). It was a band
+  above the page that pushed everything down when it came and up again when it went.
+
+- **A failed load gives one message, not a pile.** Lists that fail with the same error share one toast, and
+  none shows while the page itself says it, so «Erneut laden» on the phone board stays free.
+
 - **The crew and material picker says what it commits.** Its footer reads «Abbrechen» and «3 Änderungen
   übernehmen» (the ticks added and taken off); with no change, only «Schliessen». After a vehicle lands
   on an Einsatz or an Auftrag, a driver list that does not arrive says so, on the phone too – «Fahrer

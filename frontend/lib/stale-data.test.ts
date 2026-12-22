@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  STALE_BANNER_THRESHOLD_MS,
+  STALE_AFTER_MS,
   isLiveConfirmed,
-  shouldShowStaleBanner,
+  shouldShowConnectionNotice,
 } from "./stale-data";
 
 const now = new Date("2026-05-28T10:00:00Z");
 
-describe("shouldShowStaleBanner", () => {
+describe("shouldShowConnectionNotice", () => {
   it("waits through the exact threshold for a disconnect or failed load", () => {
-    const lastSyncAt = new Date(now.getTime() - STALE_BANNER_THRESHOLD_MS)
-    expect(shouldShowStaleBanner({ wsStatus: "disconnected", lastSyncAt, now })).toBe(false)
-    expect(shouldShowStaleBanner({ wsStatus: "connected", lastSyncAt, now, loadFailed: true })).toBe(false)
-    expect(shouldShowStaleBanner({ wsStatus: "disconnected", lastSyncAt, now: new Date(now.getTime() + 1) })).toBe(true)
+    const lastSyncAt = new Date(now.getTime() - STALE_AFTER_MS)
+    expect(shouldShowConnectionNotice({ wsStatus: "disconnected", lastSyncAt, now })).toBe(false)
+    expect(shouldShowConnectionNotice({ wsStatus: "connected", lastSyncAt, now, loadFailed: true })).toBe(false)
+    expect(shouldShowConnectionNotice({ wsStatus: "disconnected", lastSyncAt, now: new Date(now.getTime() + 1) })).toBe(true)
   })
 
   it("a disconnected socket never confirms a live board", () => {
@@ -20,7 +20,7 @@ describe("shouldShowStaleBanner", () => {
     expect(isLiveConfirmed({ wsStatus: "connecting", lastSyncAt: now })).toBe(false)
   })
   it("stays hidden while the WebSocket is connected, regardless of sync age", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "connected",
       lastSyncAt: new Date(now.getTime() - 5 * 60_000),
       now,
@@ -31,7 +31,7 @@ describe("shouldShowStaleBanner", () => {
   it("does NOT stay hidden merely because the WebSocket is connecting", () => {
     // Review idea #4: a socket still dialling after the threshold delivers
     // nothing — the board on screen is as old as its last confirmed load.
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "connecting",
       lastSyncAt: new Date(now.getTime() - 5 * 60_000),
       now,
@@ -41,7 +41,7 @@ describe("shouldShowStaleBanner", () => {
 
   it("gives a connecting socket the threshold, like any other gap", () => {
     expect(
-      shouldShowStaleBanner({ wsStatus: "connecting", lastSyncAt: new Date(now.getTime() - 5_000), now }),
+      shouldShowConnectionNotice({ wsStatus: "connecting", lastSyncAt: new Date(now.getTime() - 5_000), now }),
     ).toBe(false);
   });
 
@@ -50,7 +50,7 @@ describe("shouldShowStaleBanner", () => {
 
     it("stays hidden once a load got through after the socket came up, however old", () => {
       expect(
-        shouldShowStaleBanner({
+        shouldShowConnectionNotice({
           wsStatus: "connected",
           liveSince: new Date(now.getTime() - 60 * 60_000),
           lastSyncAt: new Date(now.getTime() - 59 * 60_000),
@@ -61,7 +61,7 @@ describe("shouldShowStaleBanner", () => {
 
     it("the connection comes back but the reload has not got through: stays visible", () => {
       expect(
-        shouldShowStaleBanner({
+        shouldShowConnectionNotice({
           wsStatus: "connected",
           liveSince,
           lastSyncAt: new Date(liveSince.getTime() - 1),
@@ -72,7 +72,7 @@ describe("shouldShowStaleBanner", () => {
 
     it("the connection comes back and the reload FAILS: the last confirmed state stays stale", () => {
       expect(
-        shouldShowStaleBanner({
+        shouldShowConnectionNotice({
           wsStatus: "connected",
           liveSince,
           lastSyncAt: new Date(liveSince.getTime() - 30_000),
@@ -84,7 +84,7 @@ describe("shouldShowStaleBanner", () => {
 
     it("clears with the first confirmed load since the reconnect", () => {
       expect(
-        shouldShowStaleBanner({
+        shouldShowConnectionNotice({
           wsStatus: "connected",
           liveSince,
           lastSyncAt: new Date(liveSince.getTime() + 500),
@@ -95,13 +95,13 @@ describe("shouldShowStaleBanner", () => {
 
     it("a fresh poll confirms the board without any socket at all", () => {
       expect(
-        shouldShowStaleBanner({ wsStatus: "error", liveSince: null, lastSyncAt: new Date(now.getTime() - 2_000), now }),
+        shouldShowConnectionNotice({ wsStatus: "error", liveSince: null, lastSyncAt: new Date(now.getTime() - 2_000), now }),
       ).toBe(false);
     });
 
     it("a just-reconnected socket does not flash it while the resync is under way", () => {
       expect(
-        shouldShowStaleBanner({
+        shouldShowConnectionNotice({
           wsStatus: "connected",
           liveSince: new Date(now.getTime() - 1_000),
           lastSyncAt: new Date(now.getTime() - 4_000),
@@ -126,7 +126,7 @@ describe("shouldShowStaleBanner", () => {
   });
 
   it("stays hidden when there has never been a successful sync", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "disconnected",
       lastSyncAt: null,
       now,
@@ -135,7 +135,7 @@ describe("shouldShowStaleBanner", () => {
   });
 
   it("stays hidden while the gap is within the threshold", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "disconnected",
       lastSyncAt: new Date(now.getTime() - 5_000),
       now,
@@ -144,16 +144,16 @@ describe("shouldShowStaleBanner", () => {
   });
 
   it("shows when WS is disconnected and the gap exceeds the threshold", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "disconnected",
-      lastSyncAt: new Date(now.getTime() - (STALE_BANNER_THRESHOLD_MS + 1)),
+      lastSyncAt: new Date(now.getTime() - (STALE_AFTER_MS + 1)),
       now,
     });
     expect(result).toBe(true);
   });
 
   it("shows when WS is in error state and the gap exceeds the threshold", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "error",
       lastSyncAt: new Date(now.getTime() - 60_000),
       now,
@@ -162,7 +162,7 @@ describe("shouldShowStaleBanner", () => {
   });
 
   it("respects an overridden threshold", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "disconnected",
       lastSyncAt: new Date(now.getTime() - 4_000),
       now,
@@ -172,7 +172,7 @@ describe("shouldShowStaleBanner", () => {
   });
 
   it("shows on a REST outage even while the WebSocket claims connected", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "connected",
       lastSyncAt: new Date(now.getTime() - 2_000),
       now,
@@ -182,7 +182,7 @@ describe("shouldShowStaleBanner", () => {
   });
 
   it("REST outage still stays hidden when there has never been a sync", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "connected",
       lastSyncAt: null,
       now,
@@ -192,7 +192,7 @@ describe("shouldShowStaleBanner", () => {
   });
 
   it("restReachable=true changes nothing about the WS-based rules", () => {
-    const result = shouldShowStaleBanner({
+    const result = shouldShowConnectionNotice({
       wsStatus: "connected",
       lastSyncAt: new Date(now.getTime() - 5 * 60_000),
       now,
@@ -204,9 +204,9 @@ describe("shouldShowStaleBanner", () => {
   describe("after a failed board load", () => {
     it("shows once the last good sync is past the threshold, even with the socket connected", () => {
       expect(
-        shouldShowStaleBanner({
+        shouldShowConnectionNotice({
           wsStatus: "connected",
-          lastSyncAt: new Date(now.getTime() - STALE_BANNER_THRESHOLD_MS - 1),
+          lastSyncAt: new Date(now.getTime() - STALE_AFTER_MS - 1),
           now,
           loadFailed: true,
         }),
@@ -215,7 +215,7 @@ describe("shouldShowStaleBanner", () => {
 
     it("gives a single failed reload the threshold before it raises the banner", () => {
       expect(
-        shouldShowStaleBanner({
+        shouldShowConnectionNotice({
           wsStatus: "connected",
           lastSyncAt: new Date(now.getTime() - 3_000),
           now,
@@ -226,13 +226,13 @@ describe("shouldShowStaleBanner", () => {
 
     it("shows when the FIRST load failed — no good state is not an empty Ereignis", () => {
       expect(
-        shouldShowStaleBanner({ wsStatus: "connected", lastSyncAt: null, now, loadFailed: true }),
+        shouldShowConnectionNotice({ wsStatus: "connected", lastSyncAt: null, now, loadFailed: true }),
       ).toBe(true);
     });
 
     it("stays out of the way of a first load that is merely still running", () => {
       expect(
-        shouldShowStaleBanner({ wsStatus: "connected", lastSyncAt: null, now, loadFailed: false }),
+        shouldShowConnectionNotice({ wsStatus: "connected", lastSyncAt: null, now, loadFailed: false }),
       ).toBe(false);
     });
   });
