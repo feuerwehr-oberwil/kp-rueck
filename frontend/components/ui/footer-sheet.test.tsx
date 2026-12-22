@@ -129,3 +129,20 @@ describe("FooterSheet footer pills", () => {
     expect(shown()).toEqual([])
   })
 })
+
+describe("FooterSheet on a page without a footer (/feld on a tablet)", () => {
+  it("stands on the screen's edge with its own ✕; above a toolbar it has neither", () => {
+    const sheet = (
+      <FooterSheet open onOpenChange={() => {}}>
+        <SheetTitle>Neuer Schadenplatz</SheetTitle>
+      </FooterSheet>
+    )
+    const { unmount } = renderWithIntl(sheet)
+    expect(screen.getByRole("button", { name: "Schliessen" })).toBeInTheDocument()
+    expect(document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]')?.style.bottom).toBe("")
+    unmount()
+
+    renderWithIntl(<>{sheet}<footer>Werkzeuge</footer></>)
+    expect(screen.queryByRole("button", { name: "Schliessen" })).not.toBeInTheDocument()
+  })
+})

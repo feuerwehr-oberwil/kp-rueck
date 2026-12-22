@@ -13,14 +13,15 @@ import { cn } from "@/lib/utils"
  * sheets slide underneath it and clip — measure instead. Measured before the
  * sheet's first paint (layout effect): the sheet rises from behind the footer's
  * top edge and is clipped there, so a first frame at a guessed offset would show.
+ * `undefined` on a page without a footer (/feld): there the sheet stands on the screen's edge.
  */
-export function useFooterOffset(active: boolean): string {
-  const [offset, setOffset] = useState("42px")
+export function useFooterOffset(active: boolean): string | undefined {
+  const [offset, setOffset] = useState<string>()
   useLayoutEffect(() => {
     if (!active) return
     const measure = () => {
       const footer = document.querySelector("footer")
-      if (footer) setOffset(`${Math.ceil(footer.getBoundingClientRect().height)}px`)
+      setOffset(footer ? `${Math.ceil(footer.getBoundingClientRect().height)}px` : undefined)
     }
     measure()
     window.addEventListener("resize", measure)
@@ -101,7 +102,8 @@ interface FooterSheetProps {
  * Encapsulates the mobile/desktop branching that had been retyped in every
  * footer sheet: on desktop it's a non-modal sheet offset by the measured
  * footer height with no close button, and clicks on the footer toolbar don't dismiss
- * it; on mobile it's a plain modal sheet. Pass `shouldPreventClose` for the
+ * it; on mobile it's a plain modal sheet. A page without a footer (/feld on a tablet or a
+ * sideways phone) has no button to close it again, so there the sheet shows its ✕. Pass `shouldPreventClose` for the
  * one-off "a nested dialog is open" cases.
  */
 export function FooterSheet({ open, onOpenChange, children, className, style, shouldPreventClose, surface, ref }: FooterSheetProps) {
@@ -179,7 +181,7 @@ export function FooterSheet({ open, onOpenChange, children, className, style, sh
       <SheetContent
         ref={ref}
         side="bottom"
-        hideCloseButton={!isMobile}
+        hideCloseButton={!!footerOffset}
         overlayOffset={isMobile ? undefined : footerOffset}
         // Desktop: stop at the notification sidebar's edge instead of sliding
         // underneath it. The sidebar publishes its width as a root CSS var
