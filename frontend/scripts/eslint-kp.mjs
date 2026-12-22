@@ -188,7 +188,10 @@ export default {
               if (p.type !== "Property" || ANSWERED.has(propName(p))) return; // `...rest` may carry it
               if (propName(p) !== "data") continue;
               const target = p.value.type === "AssignmentPattern" ? p.value.left : p.value;
-              if (p.value.type === "AssignmentPattern" && isEmptyList(p.value.right)) empties.push(p.value.right);
+              if (p.value.type === "AssignmentPattern" && isEmptyList(p.value.right)) {
+                empties.push(p.value.right);
+                continue; // `!data` asks nothing here: the default is always there
+              }
               if (target.type === "Identifier" && refs(target.name).map(readData).includes(true)) return;
             }
           } else if (node.id.type === "Identifier") {

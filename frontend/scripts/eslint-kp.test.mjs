@@ -69,6 +69,7 @@ tester.run("no-empty-before-loaded", kp.rules["no-empty-before-loaded"], {
   invalid: [
     { code: "const { data = [] } = useQuery(q)", errors: 1 },
     { code: "const { data: rows = [], refetch } = useQuery(q)", errors: 1 },
+    { code: "const { data = [] } = useQuery(q); if (!data) load()", errors: 1 },
     { code: "const { data } = useQuery(q); const rows = data ?? []", errors: 1 },
     { code: "const q = useQuery(o); const rows = q.data ?? []", errors: 1 },
     { code: "const q = useStatsQuery(o); const rows = q.data || []; q.refetch()", errors: 1 },
