@@ -29,7 +29,7 @@ const NO_DECLINED: DeclinedWarning[] = []
 
 /**
  * The board's start screen when no Ereignis is chosen (fresh browser, after a logout).
- * An open Ereignis opened in the last 24 h is a row to continue; the most recently active
+ * An open Ereignis active in the last 24 h is a row to continue; the most recently active
  * one carries the ink «Öffnen» and ↵ (UX-DESKTOP-06 – at 3 am the loudest button must not
  * split the storm evening into two Ereignisse). None → the fallback card, where «Neues
  * Ereignis» is the main action. Rendered by `app/page.tsx` only.
@@ -87,9 +87,11 @@ export function EventSelectionEmptyState() {
   const opened = (event: Event) => {
     const at = new Date(event.created_at)
     const time = format.dateTime(at, { hour: '2-digit', minute: '2-digit' })
-    return at.toDateString() === now.toDateString()
-      ? t('emptyState.openedToday', { time })
-      : t('emptyState.openedYesterday', { time })
+    const yesterday = new Date(now)
+    yesterday.setDate(now.getDate() - 1)
+    if (at.toDateString() === now.toDateString()) return t('emptyState.openedToday', { time })
+    if (at.toDateString() === yesterday.toDateString()) return t('emptyState.openedYesterday', { time })
+    return t('emptyState.openedOn', { date: format.dateTime(at, { day: '2-digit', month: '2-digit' }), time })
   }
 
   return (
