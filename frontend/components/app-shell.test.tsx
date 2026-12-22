@@ -24,7 +24,7 @@ vi.mock("@/lib/hooks/use-global-navigation", () => ({
   GlobalShortcuts: () => <div data-testid="global-shortcuts" />,
 }));
 vi.mock("@/components/demo-banner", () => ({ DemoBanner: () => null }));
-vi.mock("@/components/deployment-banner", () => ({ DeploymentBanner: () => null }));
+vi.mock("@/components/deployment-banner", () => ({ DeploymentBanner: () => <div data-testid="deployment-band" /> }));
 vi.mock("@/components/standby-band", () => ({ StandbyBand: () => null }));
 vi.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
 vi.mock("@/components/notifications/persistent-notification-sidebar", () => ({
@@ -86,6 +86,15 @@ describe("AppShell – Kommandopalette", () => {
     mockUseAuth.mockReturnValue({ isAuthenticated: false });
     render(<AppShell>content</AppShell>);
     expect(screen.queryByTestId("global-shortcuts")).not.toBeInTheDocument();
+  });
+});
+
+// The wrong tab at 02:00: staging must say so where the work is done, not only on the link pages.
+describe("AppShell – staging band", () => {
+  it.each(["/", "/settings", "/login", "/display/board", "/feld"])("stands on %s", (route) => {
+    pathname = route;
+    render(<AppShell>content</AppShell>);
+    expect(screen.getByTestId("deployment-band")).toBeInTheDocument();
   });
 });
 

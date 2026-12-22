@@ -14,6 +14,7 @@ import { DeploymentBanner } from '@/components/deployment-banner'
 
 beforeEach(() => {
   mocks.getDeployment.mockReset()
+  localStorage.clear()
 })
 
 describe('DeploymentBanner', () => {
@@ -39,6 +40,18 @@ describe('DeploymentBanner', () => {
 
     await waitFor(() => expect(mocks.getDeployment).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('keeps its room from the last visit until the answer is in, without the claim', async () => {
+    localStorage.setItem('kp-deployment-band', '"Staging – Übungssystem"')
+    let answer!: (value: unknown) => void
+    mocks.getDeployment.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+
+    const { container } = renderWithIntl(<DeploymentBanner />)
+    expect(container.querySelector('[data-deployment-band]')).toHaveClass('invisible')
+
+    answer({ role: 'production', label: null, blocked_domains: [] })
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
   })
 
   it('stays silent when the backend cannot be reached', async () => {
