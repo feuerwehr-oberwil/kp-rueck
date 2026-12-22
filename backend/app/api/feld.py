@@ -826,7 +826,13 @@ async def report_pickup(
     return schemas.FieldReportState(**await crud.field_report_state(db, incident))
 
 
-@router.post("/attendance/{personnel_id}", response_model=schemas.PersonnelCheckInResponse)
+# Both attendance answers leave out `earlier_stints`: a device names itself from the roster with the
+# shared code, so the earlier «von – bis» stay with the signed-in Appell (Sol review, #502).
+@router.post(
+    "/attendance/{personnel_id}",
+    response_model=schemas.PersonnelCheckInResponse,
+    response_model_exclude={"earlier_stints"},
+)
 @limiter.limit(RateLimits.FELD)
 async def set_own_attendance(
     request: Request,
@@ -863,10 +869,22 @@ async def set_own_attendance(
     )
     if result is None:
         raise CodedHTTPException(404, ErrorCode.FELD_PERSON_NOT_FOUND, "Person nicht gefunden")
+    # The desk's card and Appell follow at once: a return clears «ausgecheckt · Noch zugewiesen»,
+    # a departure shows it – with the socket up, nothing else would tell them.
+    after_commit(
+        db,
+        broadcast_personnel_update,
+        {"id": str(result.id), "name": result.name, "checked_in": result.checked_in, "event_id": str(event.id)},
+        "update",
+    )
     return result
 
 
-@router.put("/attendance/{personnel_id}/plan", response_model=schemas.PersonnelCheckInResponse)
+@router.put(
+    "/attendance/{personnel_id}/plan",
+    response_model=schemas.PersonnelCheckInResponse,
+    response_model_exclude={"earlier_stints"},
+)
 @limiter.limit(RateLimits.FELD)
 async def set_own_attendance_plan(
     request: Request,

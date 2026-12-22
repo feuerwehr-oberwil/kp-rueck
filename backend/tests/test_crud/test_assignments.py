@@ -508,6 +508,51 @@ class TestGetAssignmentsByEvent:
         assert len(assignments_by_incident[test_incident.id]) == 1
         assert len(assignments_by_incident[second_incident.id]) == 1
 
+    async def test_an_assigned_person_who_went_home_is_named_with_the_departure(
+        self,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_incident: Incident,
+        test_personnel: Personnel,
+        test_vehicle: Vehicle,
+        test_user: User,
+        mock_request,
+    ):
+        """The card's «Frei Daniel ausgecheckt 02:31 · Noch zugewiesen» (mock pick 15B): only the
+        rows of somebody not checked in carry `not_present`, with the departure if they left."""
+        from app.crud import personnel_checkin as checkin_crud
+
+        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
+        await checkin_crud.check_in_personnel(**ids)
+        for resource_type, resource_id in (("personnel", test_personnel.id), ("vehicle", test_vehicle.id)):
+            await assignment_crud.assign_resource(
+                db=db_session,
+                incident_id=test_incident.id,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                current_user=test_user,
+                request=mock_request,
+            )
+
+        def rows():
+            return assignment_crud.get_assignments_by_event(db=db_session, event_id=test_event.id)
+
+        assert all(row.not_present is None for row in (await rows())[test_incident.id])
+
+        left = await checkin_crud.check_out_personnel(**ids, allow_assigned=True)
+        by_type = {row.resource_type: row for row in (await rows())[test_incident.id]}
+
+        assert by_type["vehicle"].not_present is None
+        gone = by_type["personnel"].not_present
+        assert gone is not None
+        assert (gone.name, gone.checked_out_at) == (test_personnel.name, left.checked_out_at)
+
+        await checkin_crud.clear_personnel_attendance(**ids)
+        never = (await rows())[test_incident.id]
+        assert [(r.not_present.name, r.not_present.checked_out_at) for r in never if r.not_present] == [
+            (test_personnel.name, None)
+        ]
+
     async def test_empty_event_returns_empty_dict(
         self,
         db_session: AsyncSession,

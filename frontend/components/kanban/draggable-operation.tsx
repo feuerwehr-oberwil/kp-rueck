@@ -27,7 +27,7 @@ import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { attachClosestEdge, extractClosestEdge, type Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
 import { DropIndicator } from '@atlaskit/pragmatic-drag-and-drop-react-drop-indicator/box'
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
-import { sameCrew, sameVehicles } from "@/lib/operation-equality"
+import { sameCheckedOut, sameCrew, sameVehicles } from "@/lib/operation-equality"
 import { takesAssignments } from "@/lib/assignable"
 import { isResourceDrag, type BoardDragSource, type BoardDropTarget } from "@/lib/board-drag"
 import { rapportApplies } from "@/lib/rapport-visibility"
@@ -140,6 +140,15 @@ interface DraggableOperationProps {
 // the Auftrag, an incident without a Reko) then takes its rule with it and
 // cannot leave an orphan line above nothing.
 const SECTION_RULE = 'border-t pt-2'
+
+/** The KP Front chip while KP Front may not have this version: what it says, and on hover what to do. */
+const KP_FRONT_AMBER = {
+  same: null,
+  unknown: null,
+  changed: { label: 'kpFront.chipChanged', title: 'kpFront.chipChangedTitle' },
+  unconfirmed: { label: 'kpFront.chipUnconfirmed', title: 'kpFront.chipUnconfirmedTitle' },
+  correction_unconfirmed: { label: 'kpFront.chipCorrectionUnconfirmed', title: 'kpFront.chipCorrectionUnconfirmedTitle' },
+} as const satisfies Record<NonNullable<Operation['kpFrontStatus']>, { label: string; title: string } | null>
 
 // One of the card's 24px buttons in the age row (map, Reko, Rapport, and the
 // source tiles drawn the same size beside them). `relative hit-area` pads the
@@ -277,6 +286,7 @@ function DraggableOperationBase({
   // A hidden block has to take its separator and its gap with it.
   const showRekoPerson = cardView.reko && !!operation.assignedReko
   const showCrewRow = cardView.mannschaft && !auftrag && operation.crew.length > 0
+  const showCheckedOut = cardView.mannschaft && !auftrag && (operation.checkedOutCrew?.length ?? 0) > 0
   const showVehicleRow = cardView.fahrzeuge && !auftrag && (operation.zuFuss || operation.vehicles.length > 0)
   const showMaterialRow = cardView.material && !auftrag && operation.materials.length > 0
   // Nachbarhilfe is a status, not a detail — it stays on every preset, same as
@@ -286,7 +296,7 @@ function DraggableOperationBase({
   // resource block — and no longer a reason to render that block at all, which
   // it used to be for an incident carrying nothing else.
   const showResourceBlock =
-    showRekoPerson || showCrewRow || showVehicleRow || showMaterialRow
+    showRekoPerson || showCrewRow || showCheckedOut || showVehicleRow || showMaterialRow
   const showMeldungBlock = cardView.meldung && !!operation.notes
   const showMelderBlock = cardView.melder && !!(operation.contact || operation.contactPhone)
   const showAuftragBlock = cardView.auftrag && !!auftrag
@@ -304,9 +314,9 @@ function DraggableOperationBase({
   // typed was invisible on the card entirely.
   const locale = useIntlLocale()
   // «an KP Front 21:04»: KP Front confirmed it has this Einsatz (kp-front-handoff-dialog.tsx).
-  const kpFrontLabel = operation.kpFrontHandoffAt
-    ? t('kpFront.chip', { time: formatTime(operation.kpFrontHandoffAt, locale) })
-    : null
+  const kpFrontTime = operation.kpFrontHandoffAt ? formatTime(operation.kpFrontHandoffAt, locale) : null
+  const kpFrontAmber = operation.kpFrontStatus ? KP_FRONT_AMBER[operation.kpFrontStatus] : null
+  const kpFrontLabel = kpFrontTime ? t(kpFrontAmber?.label ?? 'kpFront.chip', { time: kpFrontTime }) : null
   const nachbarhilfeNote = operation.nachbarhilfeNote?.trim()
   const nachbarhilfeLabel = nachbarhilfeNote
     ? `${t('common.nachbarhilfe')} · ${nachbarhilfeNote}`
@@ -721,11 +731,20 @@ function DraggableOperationBase({
                 </Badge>
               )}
               {/* Neutral like Nachbarhilfe: a fact about where else the Einsatz lives, not a
-                  state that costs something. Not a button – nothing on the card changes it. */}
+                  state that costs something. Not a button – nothing on the card changes it.
+                  Amber like «Am Warten» while KP Front may not have this version
+                  (KP_FRONT_AMBER): somebody must say it by radio. */}
               {kpFrontLabel && (
                 <Badge
                   variant="secondary"
-                  className="min-w-0 max-w-full shrink border border-border bg-muted/60 text-muted-foreground text-xs px-1.5 py-0.5 font-normal leading-4 whitespace-normal flex items-start gap-1 text-left"
+                  data-kp-front-status={operation.kpFrontStatus ?? undefined}
+                  title={kpFrontAmber ? t(kpFrontAmber.title) : undefined}
+                  className={cn(
+                    "min-w-0 max-w-full shrink border text-xs px-1.5 py-0.5 font-normal leading-4 whitespace-normal flex items-start gap-1 text-left",
+                    kpFrontAmber
+                      ? "border-warning/60 bg-warning/15 text-warning-foreground"
+                      : "border-border bg-muted/60 text-muted-foreground",
+                  )}
                 >
                   <Forward className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden />
                   <span className="min-w-0 line-clamp-2 break-words">{kpFrontLabel}</span>
@@ -960,6 +979,7 @@ function DraggableOperationBase({
                 materials={materials}
                 showRekoPerson={showRekoPerson}
                 showCrewRow={showCrewRow}
+                showCheckedOut={showCheckedOut}
                 showVehicleRow={showVehicleRow}
                 showMaterialRow={showMaterialRow}
                 vehicleDrivers={vehicleDrivers}
@@ -1185,6 +1205,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.zuFuss === nextProps.operation.zuFuss &&
     // The «an KP Front hh:mm» chip.
     prevProps.operation.kpFrontHandoffAt?.getTime() === nextProps.operation.kpFrontHandoffAt?.getTime() &&
+    prevProps.operation.kpFrontStatus === nextProps.operation.kpFrontStatus &&
     prevProps.operation.abschnitt === nextProps.operation.abschnitt &&
     prevProps.operation.source === nextProps.operation.source &&
     // Server-derived and fixed at creation today, but it draws a badge — so it
@@ -1215,6 +1236,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.leaderId === nextProps.operation.leaderId &&
     prevProps.operation.leaderName === nextProps.operation.leaderName &&
     sameCrew(prevProps.operation.crew, nextProps.operation.crew) &&
+    sameCheckedOut(prevProps.operation.checkedOutCrew, nextProps.operation.checkedOutCrew) &&
     sameStrings(prevProps.operation.materials, nextProps.operation.materials) &&
     sameVehicles(prevProps.operation.vehicles, nextProps.operation.vehicles) &&
     // The driver in «Name · Funkrufname (Fahrer)» lives OUTSIDE the operation —

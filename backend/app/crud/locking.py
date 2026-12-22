@@ -12,8 +12,13 @@ LOCK ORDER – every writer takes row locks in this order and never backwards:
 
 Every card INSERT takes the Ereignis' numbering lock (``lock_incident_numbering``) to the
 commit, so a writer that has created a card must not wait for an alarm row after it. A new
-Einsatz or Auftrag takes it right before its insert through ``events.ensure_event_open``, and the
-archive takes it after it has locked the Ereignis' alarms (its purge writes them). A single
+Einsatz or Auftrag takes it right before its insert through ``events.ensure_event_open``, and so
+do the other writes of new open work (reopen, restore, unmerge, check-in, Pendenz, Abholung):
+after their Auftrag and card locks, before any resource lock (a field takeover locks its reporter
+after its insert) and before they stamp the Ereignis row. One that holds a card while it waits
+for that lock holds it FOR NO KEY UPDATE or KEY SHARE where it can: the holder may key-share the
+card (a new card flagged as its duplicate). The archive takes it after it has locked the
+Ereignis' alarms (its purge writes them). A single
 attach holds its alarm while it waits for that lock; a bulk attach that took its alarms one by
 one held the lock while it waited for such an alarm. It locks all of them before its first card.
 
@@ -54,6 +59,15 @@ and writes the leaf rows under it. Assigning a special function
 (``special_functions.create_special_function``) takes only step 3 too, so two assigns of
 the same function cannot both insert. A merge locks only incidents, in id order
 (``lock_incident`` / ``lock_pair`` below).
+
+A «mögliches Duplikat» flag key-shares the card it points at (its foreign key) while its writer
+holds the numbering lock: an alarm attach looks the candidate up under that lock, a /feld or
+intake Meldung flags after its insert. ``lock_incident`` therefore takes FOR NO KEY UPDATE, which
+lets that key-share through: a merge holds its target and then takes the numbering lock for its
+new Meldung, and with FOR UPDATE an attach flagging that target waited for the merge while the
+merge waited for the attach (hunt follow-up q35). The card a merge folds away stays FOR UPDATE
+(``lock_pair``): the merge moves every flag that points at it to the target, so a flag being
+written must commit before the merge looks. So does the card an alarm detach deletes.
 """
 
 import uuid
@@ -98,8 +112,13 @@ async def lock_incidents_with_groups(
     db: AsyncSession,
     incident_ids: Iterable[uuid.UUID],
     extra_group_ids: Iterable[uuid.UUID | None] = (),
+    *,
+    key_share: bool = False,
 ) -> dict[uuid.UUID, Incident]:
     """Lock the incidents' current Aufträge plus ``extra_group_ids``, then the incidents.
+
+    ``key_share``: the incidents FOR NO KEY UPDATE – for a writer that then waits for the
+    numbering lock, whose holder may key-share the card (a new card flagged as its duplicate).
 
     The Auftrag an incident belongs to is only known by reading the incident, which
     must not be locked yet (step 2 before step 1). So the membership is read without
@@ -124,7 +143,7 @@ async def lock_incidents_with_groups(
             incident = await db.scalar(
                 select(Incident)
                 .where(Incident.id == incident_id)
-                .with_for_update()
+                .with_for_update(key_share=key_share)
                 .execution_options(populate_existing=True)
             )
             if incident is not None:
@@ -140,9 +159,11 @@ async def lock_incident_with_group(
     db: AsyncSession,
     incident_id: uuid.UUID,
     extra_group_ids: Iterable[uuid.UUID | None] = (),
+    *,
+    key_share: bool = False,
 ) -> Incident | None:
     """``lock_incidents_with_groups`` for one incident: its Auftrag (if any) first, then it."""
-    return (await lock_incidents_with_groups(db, [incident_id], extra_group_ids)).get(incident_id)
+    return (await lock_incidents_with_groups(db, [incident_id], extra_group_ids, key_share=key_share)).get(incident_id)
 
 
 async def lock_incident_numbering(db: AsyncSession, event_id: uuid.UUID) -> None:
@@ -157,25 +178,31 @@ async def lock_incident_numbering(db: AsyncSession, event_id: uuid.UUID) -> None
     )
 
 
-async def lock_incident(db: AsyncSession, incident_id: uuid.UUID) -> Incident | None:
+async def lock_incident(db: AsyncSession, incident_id: uuid.UUID, *, folded_away: bool = False) -> Incident | None:
     """Step 2 alone: row-lock an incident (deleted ones included) for a merge or its undo.
 
     Two merges into the same card both append to its «Notizen»; without the
     lock the second write would carry the first one's old text and drop its
-    Nachtrag.
+    Nachtrag. FOR NO KEY UPDATE: it excludes every other writer of the row, but
+    not a new card's duplicate flag pointing at it. ``folded_away``: FOR UPDATE,
+    which waits for that flag too (see the module header).
     """
     incident: Incident | None = await db.scalar(
-        select(Incident).where(Incident.id == incident_id).with_for_update().execution_options(populate_existing=True)
+        select(Incident)
+        .where(Incident.id == incident_id)
+        .with_for_update(key_share=not folded_away)
+        .execution_options(populate_existing=True)
     )
     return incident
 
 
 async def lock_pair(
-    db: AsyncSession, first_id: uuid.UUID, second_id: uuid.UUID
+    db: AsyncSession, report_id: uuid.UUID, target_id: uuid.UUID
 ) -> tuple[Incident | None, Incident | None]:
-    """Both incidents of a merge, locked in id order so two opposite merges cannot deadlock."""
-    locked = {i: await lock_incident(db, i) for i in sorted({first_id, second_id})}
-    return locked.get(first_id), locked.get(second_id)
+    """Both incidents of a merge or its undo, locked in id order so two opposite merges cannot
+    deadlock. The report is the card folded away (``lock_incident(folded_away=True)``)."""
+    locked = {i: await lock_incident(db, i, folded_away=i == report_id) for i in sorted({report_id, target_id})}
+    return locked.get(report_id), locked.get(target_id)
 
 
 @overload
