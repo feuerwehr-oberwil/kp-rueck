@@ -13,6 +13,7 @@
  * (a «hoch» Einsatz still waiting). Priority is always named in words beside its dot.
  */
 
+import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Info } from "lucide-react"
 import type { ApiEventFigures, ApiPriorityFigures, ApiStageFigures } from "@/lib/api-client"
@@ -55,6 +56,8 @@ export interface EventFiguresViewProps {
    *  head already says «Reaktionszeiten · Median ab Eingang», so `reactions` leaves
    *  out its own heading row. */
   part?: "all" | "summary" | "reactions"
+  /** Stands between the counts and the Reaktionszeiten: the board's «Lagemeldung». */
+  lagemeldung?: ReactNode
   className?: string
 }
 
@@ -71,6 +74,7 @@ export function EventFiguresView({
   incidentLabel,
   density = "panel",
   part = "all",
+  lagemeldung,
   className,
 }: EventFiguresViewProps) {
   const t = useTranslations("events.figures")
@@ -137,6 +141,8 @@ export function EventFiguresView({
           )}
         </>
       )}
+
+      {lagemeldung}
 
       {part !== "summary" && (
         <>
@@ -250,10 +256,15 @@ export function EventFiguresView({
 export function EventFiguresPanel({
   eventId,
   enabled = true,
+  lagemeldung,
   ...view
-}: Omit<EventFiguresViewProps, "figures"> & { eventId: string | null | undefined; enabled?: boolean }) {
+}: Omit<EventFiguresViewProps, "figures" | "lagemeldung"> & {
+  eventId: string | null | undefined
+  enabled?: boolean
+  lagemeldung?: (figures: ApiEventFigures, loadedAt: Date) => ReactNode
+}) {
   const t = useTranslations("events.figures")
-  const { figures, failed } = useEventFigures(eventId, { enabled })
+  const { figures, loadedAt, failed } = useEventFigures(eventId, { enabled })
   const held = useHeldHeight<HTMLDivElement>("kp-figures-height", !!eventId && !figures && !failed)
   if (!eventId) return <EmptyState compact title={t("noEvent")} />
   if (!figures) {
@@ -270,7 +281,7 @@ export function EventFiguresPanel({
     <>
       {failed && <p role="status" className="mb-2 text-xs text-muted-foreground">{t("stale")}</p>}
       <div ref={held.ref}>
-        <EventFiguresView figures={figures} {...view} />
+        <EventFiguresView figures={figures} lagemeldung={lagemeldung?.(figures, loadedAt)} {...view} />
       </div>
     </>
   )

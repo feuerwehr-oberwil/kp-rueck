@@ -8,6 +8,8 @@ import { usePollOptions } from "@/lib/query/poll"
 
 export interface EventFiguresState {
   figures: ApiEventFigures | null
+  /** When `figures` was loaded – what a text that leaves the app states as its «Stand». */
+  loadedAt: Date
   /** The last load failed; `figures` keeps the last good answer (if any). */
   failed: boolean
 }
@@ -34,5 +36,5 @@ export function useEventFigures(
     enabled,
     ...poll,
   })
-  return { figures: query.data ?? null, failed: query.isError }
+  return { figures: query.data ?? null, loadedAt: new Date(query.dataUpdatedAt), failed: query.isError }
 }

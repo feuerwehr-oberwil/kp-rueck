@@ -30,6 +30,9 @@ will keep holding.
 
 ### Added
 
+- **«Lagemeldung» in Kennzahlen.** Four lines with the Lage – Ereignis and time, Einsätze by status and
+  priority, the oldest open «Hoch», people present and free – and a «Kopieren» button for a chat or to read
+  aloud. In an Übung the text starts with «ÜBUNG».
 - **A Hoch card scrolled out of its column shows in the column header.** Beside the count, a
   red «▲ 1» says how many Hoch cards sit above or below the visible part («1 Hoch weiter
   unten»); a click scrolls to the next one, rings it and opens it. Not on Rückfahrt and

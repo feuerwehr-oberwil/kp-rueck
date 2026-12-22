@@ -932,6 +932,16 @@
       "menuItem": "Indicateurs",
       "wallBadge": "{waiting} en attente · {high} haute",
       "definitionsButton": "Mode de calcul"
+    },
+    "lagemeldung": {
+      "title": "Point de situation",
+      "copy": "Copier",
+      "copied": "Point de situation copié",
+      "head": "{training, select, true {<b>EXERCICE</b> – } other {}}Situation <b>« {event} »</b> · état <b>{at}</b>",
+      "counts": "{total, plural, one {<b>#</b> intervention} other {<b>#</b> interventions}} : <b>{waiting}</b> en attente{waiting, plural, =0 {} other { ({high} haute, {medium} moyenne, {low} basse)}}, <b>{inProgress}</b> en cours, {done, plural, one {<b>#</b> terminée} other {<b>#</b> terminées}}",
+      "oldestHigh": "Plus ancienne intervention « haute » en attente : <b>{place}</b> – depuis <b>{age}</b>",
+      "noOpenHigh": "Aucune intervention « haute » en attente",
+      "personnel": "Personnel : {present, plural, one {<b>#</b> présent} other {<b>#</b> présents}}, {free, plural, one {<b>#</b> libre} other {<b>#</b> libres}}"
     }
   },
   "feld": {
