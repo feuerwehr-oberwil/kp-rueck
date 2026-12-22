@@ -6,7 +6,7 @@ import { onStatusConflict } from "@/lib/status-conflict"
 import type { Material, Operation, OperationStatus } from "@/lib/contexts/operations-context"
 import type { IncidentGroup } from "@/lib/types/groups"
 import type { AskedDialog } from "@/lib/lazy-surface"
-import { findAuftragForStop, isBackwardTransition, remainingRouteStops, routeClosesWith, startableNextStop } from "@/lib/kanban-utils"
+import { FINISHED_STOP_STATUSES, findAuftragForStop, isBackwardTransition, remainingRouteStops, routeClosesWith, startableNextStop } from "@/lib/kanban-utils"
 import { vehicleOnSite } from "@/lib/vehicle-on-site"
 import { usePersonNaming } from "@/components/person-name"
 import { sortCrewByLeader } from "@/lib/crew-order"
@@ -383,11 +383,12 @@ export function useIncidentStatusWorkflow({
    * route has nothing left to start (see there for the reasons).
    *
    * Derived rather than stored, so a route edited while the dialog is open
-   * cannot leave the board offering a stop that has since been dispatched.
+   * cannot leave the board offering a stop that has since been dispatched – nor
+   * the next stop after another device put the finished one back.
    */
   const nextStopPrompt = useMemo(() => {
     const finished = operationById(nextStopAfterId)
-    if (!finished) return null
+    if (!finished || !FINISHED_STOP_STATUSES.includes(finished.status)) return null
     const auftrag = findAuftragForStop(groups, finished)
     if (!auftrag) return null
     const next = startableNextStop(auftrag, operations, finished.id)

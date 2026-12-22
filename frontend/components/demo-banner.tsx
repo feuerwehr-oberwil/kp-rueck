@@ -15,6 +15,7 @@ import { useLastKnown } from '@/lib/hooks/use-last-known'
 import { isBoolean } from '@/lib/utils/safe-storage'
 import { releaseTab, reloadWhenSeen } from '@/lib/tab-release'
 import { Button } from '@/components/ui/button'
+import { RootFlag } from '@/components/ui/root-flag'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import {
   Dialog,
@@ -171,6 +172,7 @@ export function DemoBanner() {
   return (
     <>
       <div
+        // site/capture.mjs hides it by this
         data-demo-ribbon
         // until the status is in, the ribbon only keeps its room in the heads
         className={cn(!demoStatus && 'invisible', "pointer-events-none fixed top-[15px] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-warning-foreground shadow-[0_1px_5px_rgba(20,28,40,0.35)]")}
@@ -178,6 +180,7 @@ export function DemoBanner() {
         aria-label={t('ariaLabel')}
       >
         {t('ribbon')}
+        <RootFlag name="data-demo" />
       </div>
 
       {/* Open only where it was asked for: the shell stays mounted, so Back to the login or a

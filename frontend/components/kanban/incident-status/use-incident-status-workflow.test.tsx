@@ -90,16 +90,19 @@ function renderWorkflow(
   }))
   const removeMaterial = vi.fn()
   const unassignGroupResource = vi.fn()
-  const result = renderHook(() => useIncidentStatusWorkflow({
+  const result = renderHook(({ operations }) => useIncidentStatusWorkflow({
     operations,
     materials,
     groups: groups as never,
     changeStatusToTop,
     removeMaterial,
     unassignGroupResource,
-  }))
+  }), { initialProps: { operations } })
+  /** The board after a move: this operator's own, or one that came in from another device. */
+  const boardShows = (operationId: string, status: OperationStatus) =>
+    result.rerender({ operations: operations.map((op) => (op.id === operationId ? { ...op, status } : op)) })
   // `card`: the stop as the board hands it out, its route's resources on it.
-  return { ...result, card: operations[0], changeStatusToTop, removeMaterial, unassignGroupResource }
+  return { ...result, card: operations[0], boardShows, changeStatusToTop, removeMaterial, unassignGroupResource }
 }
 
 describe("shared incident detail status workflow", () => {
@@ -906,7 +909,7 @@ describe("the material gate takes the crew's word for it", () => {
   it("keeps offering the same stop from the «Beendet» prompt", () => {
     // The other half of the pair: both offers read one rule, so a stop finished
     // either way sends the squad to the same place.
-    const { result, changeStatusToTop } = renderWorkflow(
+    const { result, boardShows, changeStatusToTop } = renderWorkflow(
       operation({ id: "stop-1", groupId: "g1", status: "active", zuFuss: true }),
       squadOnRoute,
       [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
@@ -915,10 +918,27 @@ describe("the material gate takes the crew's word for it", () => {
     )
 
     act(() => result.current.requestStatusChange("stop-1", "returning"))
+    boardShows("stop-1", "returning")
     expect(result.current.nextStopPrompt?.next.id).toBe("stop-2")
 
     act(() => result.current.startNextStop("stop-2"))
     expect(changeStatusToTop).toHaveBeenLastCalledWith("stop-2", "active")
+    expect(result.current.nextStopPrompt).toBeNull()
+  })
+
+  it("takes the «Beendet» prompt back when another device reopens the finished stop", () => {
+    const { result, boardShows } = renderWorkflow(
+      operation({ id: "stop-1", groupId: "g1", status: "active", zuFuss: true }),
+      squadOnRoute,
+      [{ id: "g1", stopIds: ["stop-1", "stop-2"] }],
+      [],
+      [operation({ id: "stop-2", groupId: "g1", status: "incoming" })],
+    )
+    act(() => result.current.requestStatusChange("stop-1", "returning"))
+    boardShows("stop-1", "returning")
+    expect(result.current.nextStopPrompt?.next.id).toBe("stop-2")
+
+    boardShows("stop-1", "active")
     expect(result.current.nextStopPrompt).toBeNull()
   })
 

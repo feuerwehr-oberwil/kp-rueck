@@ -12,9 +12,9 @@ import {
  * Dragging a card into another column is a status change, and it has to stick.
  *
  * The board applies the move optimistically, so a card that "moved" on screen
- * proves nothing on its own — the reload is the assertion. Into «Einsatz» on
- * purpose: of the columns a card can be dragged into, it is the one the status
- * workflow raises no follow-up dialog for, so the drop is the whole story.
+ * proves nothing on its own — the reload is the assertion. Straight into «Einsatz»
+ * is a first dispatch: without crew and vehicle the board asks first, twice
+ * («Ressourcen fehlen»), and holds the card where it was until then.
  *
  * Pinned before the board page was split (2026-09-23): the drop callbacks are
  * wired in the page.
@@ -48,6 +48,12 @@ test('a card dragged into «Einsatz» is still there after a reload', async ({ a
     page.locator(`[data-incident-id="${incidentId}"]`),
     page.locator('[data-column="active"]'),
   );
+  const missing = page.getByRole('alertdialog', { name: 'Ressourcen fehlen' });
+  await missing.getByRole('button', { name: 'Disponieren', exact: true }).click();
+  const anyway = missing.getByRole('button', { name: 'Ohne Mannschaft und Fahrzeug disponieren' });
+  await expect(anyway).toBeVisible();
+  await expect(cardIn('incoming')).toBeVisible();
+  await anyway.click();
   await expect(cardIn('active')).toBeVisible();
 
   // Persisted, not just painted.
