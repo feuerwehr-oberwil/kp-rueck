@@ -240,6 +240,10 @@ will keep holding.
 
 ### Fixed
 
+- **A card handed over to KP Front stays handed over when it is merged into another card.**
+  The surviving card keeps the mark («an KP Front hh:mm»), so «An KP Front übergeben» on it
+  sends nothing a second time. «Trennen» takes the mark back off the surviving card, unless
+  another handed-over card is still merged into it.
 - **A Divera alarm and a /feld «Zusammenführen» at the same place no longer block each other.**
   The attach flags the open card as «mögliches Duplikat» while the Meldung from the field is
   being merged into that card. Each waited for the other, and the database aborted one of the
