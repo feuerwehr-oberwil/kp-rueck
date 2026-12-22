@@ -248,7 +248,9 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
   trail (`components/ui/shell-loader.tsx`): `LoadingStatus` for a stand-alone wait (words
   required, `role="status"`; `surface` = 48px stacked for an empty dialog/panel, `inline` = 20px
   beside the text), `ShellLoader` in the icon slot of a busy button beside its label (a spinner
-  is a lint error). Do not add an artificial minimum wait. Under reduced motion
+  is a lint error). «Not known yet» is not «none»: a query's data that falls back to `[]` without a
+  look at `isPending` is a lint error (`kp/no-empty-before-loaded`), because it draws «Keine …»
+  first and jumps later. Do not add an artificial minimum wait. Under reduced motion
   the trail and the snail stand still, and overlays fade without zoom/slide (`globals.css`, via
   tw-animate's variables). Never use a blanket `transform: none`: it breaks positioning and
   drag-and-drop.
