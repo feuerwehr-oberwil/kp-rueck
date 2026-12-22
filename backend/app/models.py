@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 
 if TYPE_CHECKING:
     from .schemas import KeptElsewhere
+    from .schemas.incidents import KpFrontStatus
 
 from sqlalchemy import (
     BigInteger,
@@ -802,10 +803,23 @@ class Incident(Base):
     )
 
     # «An KP Front übergeben» (services/kp_front_handoff.py): when KP Front confirmed that it
-    # has this Einsatz. Set once, on its first answer; the card shows «an KP Front hh:mm».
+    # has this Einsatz. Set once, on its first answer, or carried over from a card merged into this
+    # one (services/duplicates.py); the card shows «an KP Front hh:mm».
     kp_front_handoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # The preview fingerprint of the version KP Front opened; null when it kept an earlier one.
     kp_front_handoff_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # That version itself: the alarm payload KP Front opened its Einsatz from.
+    kp_front_handoff_sent: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # The last payload KP Front answered without opening an Einsatz (`created: false`): a correction,
+    # or a hand-over of an Einsatz it had already. KP Front does not say what became of it.
+    kp_front_handoff_unconfirmed: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+
+    @property
+    def kp_front_status(self) -> "KpFrontStatus | None":
+        """How the card stands to KP Front (services/kp_front_handoff.handoff_status)."""
+        from .services.kp_front_handoff import handoff_status  # the service imports this module
+
+        return handoff_status(self)
 
     # "Abholung nötig": the crew is finished and cannot get back on its own —
     # zu Fuss, or the vehicle drove on. Shaped after am_warten / nachbarhilfe
