@@ -2,9 +2,9 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ getEvent: vi.fn(), getEvents: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getEvent: vi.fn(), getEvents: vi.fn(), auth: { isAuthenticated: true, loading: false } }))
 vi.mock('@/lib/api-client', () => ({ apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents } }))
-vi.mock('./auth-context', () => ({ useAuth: () => ({ isAuthenticated: true, loading: false }) }))
+vi.mock('./auth-context', () => ({ useAuth: () => mocks.auth }))
 
 import { EventProvider, useEvent } from './event-context'
 
@@ -24,6 +24,7 @@ beforeEach(() => {
   })
   mocks.getEvent.mockReset()
   mocks.getEvents.mockReset()
+  mocks.auth = { isAuthenticated: true, loading: false }
 })
 
 describe('EventProvider restoring the last Ereignis on launch', () => {
@@ -86,5 +87,16 @@ describe('EventProvider listing the Ereignisse', () => {
     const { result } = renderHook(() => useEvent(), { wrapper })
     await waitFor(() => expect(result.current.events).toHaveLength(1))
     expect(result.current.eventsTotal).toBe(640)
+  })
+
+  it('never reports «read, and empty» while the session is still being read', async () => {
+    mocks.auth = { isAuthenticated: false, loading: true }
+    mocks.getEvents.mockReturnValue(new Promise(() => {}))
+    const { result, rerender } = renderHook(() => useEvent(), { wrapper })
+    expect(result.current.isLoading).toBe(true)
+
+    mocks.auth = { isAuthenticated: true, loading: false }
+    rerender()
+    expect(result.current.isLoading).toBe(true)
   })
 })

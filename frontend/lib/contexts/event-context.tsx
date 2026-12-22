@@ -266,9 +266,11 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     }
   }, [selectedEventId, refreshEvents, rereadSelectedEvent])
 
-  // Load events on mount (only when authenticated)
+  // Load events on mount (only when authenticated). While the session itself is still read, the
+  // list counts as loading: «read, and empty» here made pages draw and remember an empty list.
   useEffect(() => {
-    if (authLoading || !isAuthenticated) {
+    if (authLoading) return
+    if (!isAuthenticated) {
       setIsLoading(false)
       return
     }
