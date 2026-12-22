@@ -18,7 +18,7 @@ import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { usePersonnel } from "@/lib/contexts/personnel-context"
 import { formatDuration } from "@/lib/duration"
-import { getIncidentLocationLabel } from "@/lib/incident-types"
+import { getIncidentTypeLabel } from "@/lib/incident-types"
 import { formatClock, formatDay } from "@/lib/journal"
 import { summarizeRoster } from "@/lib/resource-status"
 import { copyToClipboard } from "@/lib/utils"
@@ -39,9 +39,9 @@ export function Lagemeldung({ figures, loadedAt }: { figures: ApiEventFigures; l
   const oldest = figures.oldest_waiting_high
   const oldestCard = operations.find((op) => op.id === oldest?.incident_id)
   const roster = summarizeRoster(personnel)
-  // Until the board of THIS Ereignis is in, the roster is empty or still the last one's: the line
-  // about people waits, and so does the copy – never three lines, never a wrong «0 anwesend».
-  const boardLoaded = paintedEventId === selectedEvent.id
+  // Until the board of THIS Ereignis is in, the roster is empty or still the last one's, and the
+  // oldest «Hoch» may not be on it yet: their lines wait, and so does the copy.
+  const boardLoaded = paintedEventId === selectedEvent.id && (!oldest || !!oldestCard)
 
   const lines: Line[] = [
     ["head", {
@@ -58,16 +58,21 @@ export function Lagemeldung({ figures, loadedAt }: { figures: ApiEventFigures; l
       inProgress: figures.in_progress,
       done: figures.done,
     }],
-    oldest
-      ? ["oldestHigh", {
-          // Without the Einsatz number, which nobody outside the KP knows, and never the Meldung
-          // text: it can carry a name or a phone number, and this line leaves the app.
-          place: oldestCard ? getIncidentLocationLabel(oldestCard) : oldest.title,
-          age: formatDuration(loadedAt.getTime() - new Date(oldest.created_at).getTime()),
-        }]
-      : ["noOpenHigh", {}],
   ]
-  if (boardLoaded) lines.push(["personnel", { present: roster.total, free: roster.free }])
+  if (boardLoaded) {
+    lines.push(
+      oldest && oldestCard
+        ? ["oldestHigh", {
+            // Only the server's address label. Without an address `location` holds the title, which
+            // can be the Meldung with a name or a phone number – and this line leaves the app.
+            // No Einsatz number either: outside the KP nobody knows it.
+            place: oldestCard.locationDisplay || getIncidentTypeLabel(oldestCard.incidentType),
+            age: formatDuration(loadedAt.getTime() - new Date(oldest.created_at).getTime()),
+          }]
+        : ["noOpenHigh", {}],
+      ["personnel", { present: roster.total, free: roster.free }],
+    )
+  }
 
   const copy = async () => {
     try {

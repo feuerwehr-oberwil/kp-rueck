@@ -3,18 +3,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
-import type { ApiEventFigures, ApiPriorityFigures } from '@/lib/api-client'
+import type { ApiEventFigures, ApiIncident, ApiPriorityFigures } from '@/lib/api-client'
+import { apiIncidentToOperation } from '@/lib/contexts/operations/mapping'
 
-const board = vi.hoisted(() => ({ training: false, paintedEventId: 'e1', locationDisplay: 'Bahnhofstrasse 22' }))
+const CARD = {
+  id: 'incident-7', number: 7, type: 'elementarereignis', title: 'Wasser im Keller', created_at: '2026-12-04T08:09:00Z',
+  location_address: 'Bahnhofstrasse 22, 4104 Oberwil', location_display: 'Bahnhofstrasse 22',
+} as ApiIncident
+const board = vi.hoisted(() => ({ training: false, paintedEventId: 'e1', incidents: [] as unknown[] }))
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({ selectedEvent: { id: 'e1', name: 'Sturm Ost', training_flag: board.training } }),
 }))
 vi.mock('@/lib/contexts/operations-context', () => ({
   useOperations: () => ({
-    operations: [{
-      id: 'incident-7', number: 7, incidentType: 'elementarereignis', notes: 'Frau Muster\n079 000 00 00',
-      location: 'Bahnhofstrasse 22, 4104 Oberwil', locationDisplay: board.locationDisplay,
-    }],
+    operations: (board.incidents as ApiIncident[]).map(apiIncidentToOperation),
     paintedEventId: board.paintedEventId,
   }),
 }))
@@ -50,7 +52,7 @@ async function copiedText(figures: ApiEventFigures) {
   return navigator.clipboard.readText()
 }
 
-beforeEach(() => Object.assign(board, { training: false, paintedEventId: 'e1', locationDisplay: 'Bahnhofstrasse 22' }))
+beforeEach(() => Object.assign(board, { training: false, paintedEventId: 'e1', incidents: [CARD] }))
 
 describe('Lagemeldung', () => {
   it('copies the four lines that stand on the screen', async () => {
@@ -76,15 +78,24 @@ describe('Lagemeldung', () => {
     expect(lines.slice(1, 3)).toEqual(['1 Einsatz: 0 offen, 0 in Arbeit, 1 erledigt', 'Kein «Hoch»-Einsatz offen'])
   })
 
-  it('names an Einsatz without a street by its type – the Meldung text stays in the app', async () => {
-    board.locationDisplay = ''
-    expect((await copiedText(FIGURES)).split('\n')[2]).toBe("Ältester offener «Hoch»-Einsatz: Elementarereignis – wartet seit 1h 20'")
+  // Without an address the board shows the title as the place, and a field report's title can be
+  // its whole Meldung.
+  it('names an Einsatz without an address by its Einsatzart – the Meldung stays in the app', async () => {
+    const title = 'Keller voll, Frau Muster\n079 000 00 00'
+    board.incidents = [{ ...CARD, title, location_address: null, location_display: null }]
+    const oldest = { ...FIGURES.oldest_waiting_high!, title }
+    expect((await copiedText({ ...FIGURES, oldest_waiting_high: oldest })).split('\n')[2]).toBe(
+      "Ältester offener «Hoch»-Einsatz: Elementarereignis – wartet seit 1h 20'",
+    )
   })
 
-  it('waits with the people and the copy until the board of this Ereignis is loaded', () => {
-    board.paintedEventId = 'the Ereignis before'
+  it.each([
+    { until: 'the board of this Ereignis is loaded', state: { paintedEventId: 'the Ereignis before' } },
+    { until: 'the oldest «Hoch» is on the board', state: { incidents: [] } },
+  ])('waits with the copy until $until', ({ state }) => {
+    Object.assign(board, state)
     renderWithIntl(<Lagemeldung figures={FIGURES} loadedAt={loadedAt} />)
-    expect(screen.queryByText(/Personal/)).toBeNull()
+    expect(screen.queryByText(/Personal|«Hoch»/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Kopieren' })).toBeDisabled()
   })
 })
