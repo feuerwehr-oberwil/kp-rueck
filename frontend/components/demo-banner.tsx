@@ -10,6 +10,8 @@ import { emitAppEvent } from '@/lib/app-events'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useHiddenRelease } from '@/lib/hooks/use-hidden-release'
+import { useLastKnown } from '@/lib/hooks/use-last-known'
+import { isBoolean } from '@/lib/utils/safe-storage'
 import { releaseTab, reloadWhenSeen } from '@/lib/tab-release'
 import { Button } from '@/components/ui/button'
 import { ShellLoader } from '@/components/ui/shell-loader'
@@ -42,6 +44,10 @@ export function DemoBanner() {
   const { isAuthenticated, isEditor, loading: authLoading } = useAuth()
   const hasEvent = useEvent().selectedEvent != null
   const [demoStatus, setDemoStatus] = useState<ApiDemoOn | null>(null)
+  const [answered, setAnswered] = useState(false)
+  // The heads make room for the ribbon (`demo:pl-…`): from the first frame on a device that
+  // has seen this demo before, not once the status is in.
+  const showRibbon = useLastKnown('kp-demo', answered ? demoStatus !== null : undefined, isBoolean)
   const [showWelcome, setShowWelcome] = useState(false)
   const [showResetOverlay, setShowResetOverlay] = useState(false)
   const secondsLeftRef = useRef(0)
@@ -51,6 +57,7 @@ export function DemoBanner() {
 
   const fetchStatus = useCallback(async () => {
     const status = await apiClient.getDemoStatus()
+    setAnswered(true)
     if (status) {
       setDemoStatus(status)
       secondsLeftRef.current = status.seconds_until_reset
@@ -143,7 +150,7 @@ export function DemoBanner() {
   }
 
   // Don't render if not in demo mode
-  if (!demoStatus) return null
+  if (!showRibbon) return null
 
   // Reset overlay
   if (showResetOverlay) {
