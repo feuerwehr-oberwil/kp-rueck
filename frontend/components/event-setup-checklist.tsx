@@ -345,7 +345,7 @@ export function EventSetupChecklist({
                 <div className="flex-shrink-0">
                   {isCompleted ? (
                     <div className="h-[18px] w-[18px] rounded-full bg-success flex items-center justify-center">
-                      <Check className="h-3 w-3 text-white" />
+                      <Check className="h-3 w-3 text-card" />
                     </div>
                   ) : (
                     <div className="h-[18px] w-[18px] rounded-full border-2 border-muted-foreground/50" />

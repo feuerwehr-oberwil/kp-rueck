@@ -393,7 +393,7 @@ function MeldungenButton({
               'absolute -top-1.5 left-3 flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-mono text-xs font-semibold',
               !loud && 'bg-foreground text-background',
               // Red is an edge and the text, never a fill (DESIGN.md «Colour roles»), as on the desk.
-              openTodos && !openTodos.overdue && 'bg-warning text-foreground',
+              openTodos && !openTodos.overdue && 'bg-warning text-on-warning',
               openTodos?.overdue && 'bg-card text-destructive ring-2 ring-destructive motion-safe:animate-pulse',
             )}
           >

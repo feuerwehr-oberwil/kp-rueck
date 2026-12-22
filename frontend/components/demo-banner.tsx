@@ -175,7 +175,7 @@ export function DemoBanner() {
         // site/capture.mjs hides it by this
         data-demo-ribbon
         // until the status is in, the ribbon only keeps its room in the heads
-        className={cn(!demoStatus && 'invisible', "pointer-events-none fixed top-[15px] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-warning-foreground shadow-[0_1px_5px_rgba(20,28,40,0.35)]")}
+        className={cn(!demoStatus && 'invisible', "pointer-events-none fixed top-[15px] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-on-warning shadow-[0_1px_5px_rgba(20,28,40,0.35)]")}
         role="note"
         aria-label={t('ariaLabel')}
       >
@@ -197,7 +197,7 @@ export function DemoBanner() {
         >
           <DialogHeader className="pr-8">
             <div className="flex items-center gap-3">
-              <span className="rounded-full bg-warning px-2.5 py-1 text-2xs font-extrabold tracking-[1.5px] text-warning-foreground">
+              <span className="rounded-full bg-warning px-2.5 py-1 text-2xs font-extrabold tracking-[1.5px] text-on-warning">
                 {t('ribbon')}
               </span>
               <DialogTitle>{t('welcome.title')}</DialogTitle>

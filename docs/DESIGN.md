@@ -99,7 +99,7 @@ below; a deliberate exception goes into the rule's allow-list with its reason.
 | «this one» – landed, highlighted | `this-one-ring` (globals.css) | two beats of ink, then gone |
 | Hoch / Mittel / Niedrig | `--prio-high` / `--prio-medium` / `--prio-low` (`border-l-prio-*`, `text-prio-*`, `bg-prio-*`); hex mirror `PRIORITY_COLORS` | one value per priority, test-pinned |
 | danger / error | `destructive`, text `text-destructive` | |
-| «schau hin» | `warning` fill / edge, `text-warning` (= `warning-foreground`) | |
+| «schau hin» | `warning` fill / edge, `text-warning` (= `warning-foreground`); words on the solid fill `text-on-warning` | dark ink day and night, never amber on amber |
 | frei / verfügbar | `--free`, read only through `RESOURCE_STATE_*` / `RESOURCE_FREE_TEXT_CLASS` | |
 | ✓ bestätigt | `success`, `text-success` | always with ✓ or a word |
 | status with crews out | `STATUS_ACCENT` (lib/kanban-utils.ts) | the one table that keeps palette steps |
@@ -113,7 +113,9 @@ below; a deliberate exception goes into the rule's allow-list with its reason.
 Every semantic colour that is also written as TEXT has a text tone (`--destructive-text`,
 `--success-text`, `--warning-text`, `--free-text`, `--prio-*-text`), wired through
 `--text-color-*` in `@theme`: `text-success` reads the text tone, `bg-success` / `border-success`
-the fill. At night the fill tones measured ~2:1 as words.
+the fill. At night the red fill measures ~2:1 as a word; the amber and green fills are light at
+night (8:1 and 6.6:1 on a card), so words ON them are dark: `text-on-warning`, and `text-card` for
+a ✓ on green.
 
 ### The roles
 

@@ -33,7 +33,7 @@ export function TodoSection({ state, readOnly = false }: { state: Pick<TodoState
       {state.open.length > 0 && (
         <h3 id="todo-heading" className="flex items-center gap-2 text-sm font-semibold text-warning-foreground">
           {t('heading')}
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-warning px-1.5 text-xs font-bold text-foreground">
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-warning px-1.5 text-xs font-bold text-on-warning">
             {state.open.length}
           </span>
         </h3>
