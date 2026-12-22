@@ -719,6 +719,7 @@ export default function MapPage() {
                 />
               ) : (
               <MapIncidentRail
+                loaded={operationsLoaded}
                 viewMenu={viewMenu}
                 isEditor={isEditor}
                 onEnterPlanning={enterPlanning}
