@@ -25,7 +25,7 @@ const role = vi.hoisted(() => ({ isAdmin: true }))
 /** What the server says it has; null = exactly the listed ones. */
 const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
 /** The first read of the list: still out, failed, or answered with nothing. */
-const list = vi.hoisted(() => ({ empty: false, loading: false, error: null as string | null, refresh: vi.fn() }))
+const list = vi.hoisted(() => ({ empty: false, loading: false, restoring: false, error: null as string | null, refresh: vi.fn() }))
 const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   event_id: 'evt-active',
   missing_rapport: [],
@@ -52,6 +52,7 @@ vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
     events: list.empty ? [] : EVENTS,
     isLoading: list.loading,
+    isEventLoaded: !list.restoring,
     error: list.error,
     refreshEvents: list.refresh,
     eventsTotal: serverTotal.current ?? EVENTS.length,
@@ -174,6 +175,14 @@ describe('Ereignisse — while the list is still read', () => {
     list.empty = false
     list.loading = false
     list.error = null
+    list.restoring = false
+  })
+
+  it('draws no row until it knows which one is open', () => {
+    list.restoring = true
+    renderWithIntl(<EventsPage />)
+    expect(screen.getByRole('status')).toHaveTextContent('Ereignisse werden geladen …')
+    expect(screen.queryByTestId('event-card')).toBeNull()
   })
 
   it('says that the read failed, with a retry, not that there are none', async () => {

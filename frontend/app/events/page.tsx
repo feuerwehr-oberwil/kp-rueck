@@ -127,9 +127,10 @@ export default function EventsPage() {
   const tTraining = useTranslations('kanban')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { events, eventsTotal, isLoading, error, refreshEvents, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
-  // The first read is still out: no list, and no «Keine Ereignisse» either.
-  const listPending = isLoading && events.length === 0
+  const { events, eventsTotal, isLoading, isEventLoaded, error, refreshEvents, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  // Until the first list is in, and which one is open: no «Keine Ereignisse», and no list that
+  // the banner of the open one then pushes down.
+  const listPending = !isEventLoaded || (isLoading && events.length === 0)
   useBootGate('events', !listPending, t('emptyState.loading'))
   // Permanent delete is admin-only (DELETE /api/events/{id}); archiving stays with editors, and
   // so do the exports (CurrentEditor). A viewer reaches this page on a phone only, to switch.
@@ -668,7 +669,11 @@ export default function EventsPage() {
             {/* The banner is search-immune by design, so a fruitless search
                 still needs its answer below it — only the "one event, and it
                 is selected" idle case renders nothing extra. */}
-            {rowEvents.length === 0 && filteredArchivedEvents.length === 0 &&
+            {listPending ? (
+              <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm">
+                <LoadingStatus>{t('emptyState.loading')}</LoadingStatus>
+              </div>
+            ) : rowEvents.length === 0 && filteredArchivedEvents.length === 0 &&
             (!bannerEvent || searchQuery.trim() !== '') ? (
               events.length > 0 && searchQuery.trim() ? (
                 <SearchEmptyState
@@ -676,14 +681,14 @@ export default function EventsPage() {
                   onClear={() => setSearchQuery('')}
                   className="rounded-lg border border-border bg-card"
                 />
-              ) : error && events.length === 0 && !isLoading ? (
+              ) : error && events.length === 0 ? (
                 <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-4 py-8 text-sm">
                   {t('page.loadFailed')}
                   <Button variant="outline" size="sm" onClick={() => void refreshEvents()}>{t('page.retry')}</Button>
                 </div>
               ) : (
                 <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
-                  {listPending ? <LoadingStatus>{t('emptyState.loading')}</LoadingStatus> : t('page.emptyNone')}
+                  {t('page.emptyNone')}
                 </div>
               )
             ) : (
