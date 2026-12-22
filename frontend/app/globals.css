@@ -1516,7 +1516,10 @@ html[data-modal] footer {
 
 /* While what is on screen may be old, EVERY page head turns amber, on a phone together with the
    system bar above it (lib/theme-color.ts holds the same mix). The words are in the head
-   (components/connection-notice.tsx). Amber, never red: old data is «schau hin», not danger. */
+   (components/connection-notice.tsx). Amber, never red: old data is «schau hin», not danger.
+   Only the TOP row: a search, a filter or a title in a second row keeps its surface.
+   `data-page-head="md"` is a header that is the top row from 768 px up only: on a phone it stands
+   under the Ereignis row (PhoneEventHead). */
 :root[data-connection-lost] [data-page-head] {
   background-color: color-mix(in oklab, var(--warning) 20%, var(--background));
   border-color: color-mix(in oklab, var(--warning) 60%, var(--background));
@@ -1524,6 +1527,12 @@ html[data-modal] footer {
 .dark:root[data-connection-lost] [data-page-head] {
   background-color: color-mix(in oklab, var(--warning) 45%, var(--background));
   border-color: var(--warning);
+}
+@media (width < 48rem) {
+  :root[data-connection-lost] body [data-page-head='md'] {
+    background-color: revert-layer;
+    border-color: revert-layer;
+  }
 }
 
 @utility pb-nav-reserve {

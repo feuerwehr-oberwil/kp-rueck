@@ -411,7 +411,7 @@ function DisplayChrome({
       )}
 
       {(isSearchable || onTheWay) && (
-        <div data-page-head className={cn("shrink-0 border-b border-border bg-header px-3 py-2", onTheWay ? "md:hidden" : "lg:hidden", idleChromeClass)}>
+        <div className={cn("shrink-0 border-b border-border bg-header px-3 py-2", onTheWay ? "md:hidden" : "lg:hidden", idleChromeClass)}>
           <SearchInput
             ref={rowSearchRef}
             value={query}

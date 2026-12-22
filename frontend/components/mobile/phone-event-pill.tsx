@@ -206,14 +206,17 @@ export function ViewOnlyTag({ className }: { className?: string }) {
   )
 }
 
-/** The pill as a row of its own, above a page's header (Lagekarte, Ereignisse,
- *  Übungs-Steuerung), with «Nur Ansicht» for a viewer. `className` gives it the header's
+/** The pill as the first row of every phone page that has it (board, Lagekarte, Ereignisse,
+ *  Übungs-Steuerung), with «Nur Ansicht» for a viewer. It stands at the same place on all of
+ *  them, and it is the ONLY row that turns amber while the connection is lost (owner,
+ *  22.12.2026): the title or the search under it keeps its surface. Its bottom edge is there
+ *  all the time, invisible, so nothing moves when it shows. `className` gives it the page's
  *  surface. */
 export function PhoneEventHead({ className }: { className?: string }) {
   const { isAuthenticated } = useAuth()
   if (!isAuthenticated) return null
   return (
-    <div data-page-head className={cn('flex items-center gap-2 px-4 demo:pl-14 pt-3 md:hidden', className)}>
+    <div data-page-head className={cn('flex shrink-0 items-center gap-2 border-b border-transparent px-4 demo:pl-14 pt-3 pb-[7px] md:hidden', className)}>
       <PhoneEventPill className="min-w-0" />
       <ViewOnlyTag className="ml-auto" />
       <ConnectionNotice />

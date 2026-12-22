@@ -133,7 +133,7 @@ will keep holding.
 
 ### Changed
 
-- **«Verbindung verloren» stands in the page head.** The head turns amber and says «Stand 09:55:12» with
+- **«Verbindung verloren» stands in the page head.** The top row turns amber and says «Stand 09:55:12» with
   the button beside it, on every page, the wall and the phone (there with the status bar). It was a band
   above the page that pushed everything down when it came and up again when it went.
 

@@ -1044,7 +1044,7 @@ export default function SettingsPage() {
 
           {/* Mobile section selector */}
           {isMobile && (
-            <div data-page-head className="border-b px-4 py-2">
+            <div className="border-b px-4 py-2">
               <Select value={activeSection} onValueChange={(v) => navigateToSection(v as SectionId)}>
                 <SelectTrigger className="w-full">
                   <SelectValue />

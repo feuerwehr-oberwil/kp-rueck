@@ -578,7 +578,7 @@ export default function EventsPage() {
       <div className="flex h-full flex-col bg-background text-foreground">
         {/* Header */}
         <PhoneEventHead className="bg-header" />
-        <header data-page-head className="flex items-center justify-between gap-4 border-b border-border/50 bg-header px-4 md:px-6 md:demo:pl-16 py-2 min-h-14">
+        <header data-page-head="md" className="flex items-center justify-between gap-4 border-b border-border/50 bg-header px-4 md:px-6 md:demo:pl-16 py-1 min-h-12 md:py-2 md:min-h-14">
           <div className="flex items-center gap-3 min-w-0">
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
           </div>

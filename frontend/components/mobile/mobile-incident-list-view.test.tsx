@@ -8,7 +8,6 @@ import type { Operation } from '@/lib/contexts/operations-context'
  *  own sentence and «Suche leeren»; a status filter that hides everything says
  *  which, and «Alle zeigen». Plus the funnel filter menu and the footer action. */
 
-vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
 vi.mock('@/lib/hooks/use-vehicle-drivers', () => ({ useVehicleDrivers: () => new Map() }))
 const groupsState = vi.hoisted(() => ({
@@ -19,8 +18,7 @@ vi.mock('@/lib/contexts/groups-context', () => ({ useGroups: () => groupsState }
 vi.mock('@/lib/contexts/operations-context', () => ({ useOperations: () => ({ refreshOperations: vi.fn() }) }))
 // The pill is its own component (phone-event-pill.test.tsx); here only where it stands.
 vi.mock('@/components/mobile/phone-event-pill', () => ({
-  PhoneEventPill: () => <button type="button">Ereignis-Pill</button>,
-  ViewOnlyTag: () => null,
+  PhoneEventHead: () => <div data-page-head>Ereignis-Pill</div>,
 }))
 vi.mock('@/components/mobile/mobile-incident-card', () => ({
   MobileIncidentCard: ({ operation }: { operation: Operation }) => <div data-testid="card">{operation.location}</div>,
@@ -105,6 +103,13 @@ describe('MobileIncidentListView — before the first answer', () => {
 })
 
 describe('MobileIncidentListView — the search', () => {
+  it('is not part of the row that turns amber without a connection (owner, 22.12.2026)', () => {
+    renderList()
+    expect(screen.getByText('Ereignis-Pill').closest('[data-page-head]')).not.toBeNull()
+    for (const control of [screen.getByPlaceholderText('Einsatz suchen …'), screen.getByRole('button', { name: /Filter/ })])
+      expect(control.closest('[data-page-head]')).toBeNull()
+  })
+
   afterEach(() => {
     groupsState.groups = []
     groupsState.getGroupResources = undefined
