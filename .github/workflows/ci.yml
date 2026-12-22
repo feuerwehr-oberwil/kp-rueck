@@ -387,8 +387,11 @@ jobs:
       - name: Audit locked production dependencies
         run: |
           uv export --frozen --no-dev --no-emit-project --no-hashes -o /tmp/backend-requirements.txt
+          # GHSA-rr9w-vmjp-9cg9 (Pillow, medium, no fixed version on 2026-12-22): ImageMath divide/modulo
+          # can crash the process; nothing here or in a dependency calls ImageMath. Lapses on 2027-02-01.
           uv tool run --python ${{ env.PYTHON_VERSION }} pip-audit \
-            --strict --disable-pip --no-deps -r /tmp/backend-requirements.txt
+            --strict --disable-pip --no-deps -r /tmp/backend-requirements.txt \
+            $([ "$(date +%Y%m%d)" -lt 20270201 ] && echo --ignore-vuln GHSA-rr9w-vmjp-9cg9)
 
   frontend-security:
     name: Frontend Dependency Security
