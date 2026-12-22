@@ -146,6 +146,7 @@
       "reload": "Recharger",
       "confirmedAt": "État à {time}",
       "connectionBack": "Liaison rétablie",
+      "unconfirmed": "Non confirmé",
       "notConfirmed": "l’état actuel n’est pas encore confirmé",
       "notLoaded": "Non chargé"
     },

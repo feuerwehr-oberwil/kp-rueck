@@ -346,9 +346,7 @@ export default function HelpPage() {
       {/* Header – no Ereignis pill on a phone: nothing here belongs to the open Ereignis
           (owner, sign-off 24.11.2026). */}
       <header data-page-head className="flex items-center justify-between gap-4 border-b border-border/50 bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('title')}</h1>
-        </div>
+        <h1 className="min-w-0 truncate text-xl md:text-2xl font-bold tracking-tight">{t('title')}</h1>
         <ConnectionNotice />
         {/* `md:min-h-11`: the row of the navigation, which comes with the session. */}
         <div className="flex items-center gap-2 max-md:hidden md:gap-4 md:min-h-11 flex-shrink-0">

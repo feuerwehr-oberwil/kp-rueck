@@ -15,12 +15,14 @@ import { EventRestliste } from '@/components/events/event-restliste'
 
 const UNIT: ApiEventRestliste['material_on_site'][number] = {
   assignment_id: 'a-1',
+  material_id: 'm-1',
   incident_id: 'i-1',
   incident_title: 'Wasser im Keller',
   number: 4,
   location_address: 'Hauptstrasse 8',
   location_display: null,
   name: 'Tauchpumpe 1',
+  location: null,
   since: null,
   tracked: true,
 }

@@ -6,6 +6,7 @@ import type { WebSocketStatus } from "@/lib/websocket-client";
 
 let mockLastSyncAt: Date | null = null;
 let mockLoadError: Error | null = null;
+let mockNeverLoaded = false;
 let mockLiveSince: Date | null | undefined = undefined;
 let mockWsStatus: WebSocketStatus = "disconnected";
 let statusListener: ((status: WebSocketStatus) => void) | null = null;
@@ -15,7 +16,7 @@ let mockPathname = "/map";
 const refreshOperations = vi.fn(async () => {});
 
 vi.mock("@/lib/contexts/operations-context", () => ({
-  useOperations: () => ({ refreshOperations }),
+  useOperations: () => ({ refreshOperations, boardNeverLoaded: mockNeverLoaded }),
   useBoardSyncStatus: () => ({ lastSyncAt: mockLastSyncAt, loadError: mockLoadError, liveSince: mockLiveSince }),
 }));
 
@@ -52,6 +53,7 @@ import { ConnectionNotice } from "@/components/connection-notice";
 beforeEach(() => {
   mockLastSyncAt = null;
   mockLoadError = null;
+  mockNeverLoaded = false;
   mockLiveSince = undefined;
   mockWsStatus = "disconnected";
   statusListener = null;
@@ -142,6 +144,7 @@ describe("ConnectionNotice", () => {
     mockWsStatus = "connected";
     mockLastSyncAt = null;
     mockLoadError = new Error("timeout");
+    mockNeverLoaded = true;
     mockPathname = "/map";
     renderWithIntl(<ConnectionNotice />);
     const banner = screen.getByRole("status");
@@ -152,9 +155,20 @@ describe("ConnectionNotice", () => {
   it("stands back on the board when it never loaded — the board's error panel says it", () => {
     mockLastSyncAt = null;
     mockLoadError = new Error("timeout");
+    mockNeverLoaded = true;
     mockPathname = "/";
     renderWithIntl(<ConnectionNotice />);
     expectSilence();
+  });
+
+  it("speaks on the board itself when what it painted was never confirmed and the next load fails", () => {
+    mockWsStatus = "connected";
+    mockLastSyncAt = null;
+    mockLoadError = new Error("500");
+    mockPathname = "/";
+    renderWithIntl(<ConnectionNotice />);
+    expect(screen.getByRole("status")).toHaveTextContent("Aktualisierung fehlgeschlagen");
+    expect(screen.getByRole("button", { name: /Nicht bestätigt/ })).toBeVisible();
   });
 
   it("shows on a REST outage even while the WebSocket claims connected", () => {

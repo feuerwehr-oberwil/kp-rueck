@@ -27,7 +27,7 @@ import { useReplaceRoute } from "@/lib/hooks/use-replace-route"
 
 import { useViewerFeed, ViewerPayloadContext } from "@/lib/hooks/use-viewer-situation"
 import { ClockSlot, ConnectionNotice, useConnectionState } from "@/components/connection-notice"
-import { DisplayStaleBanner, DisplayStaleNotice } from "@/components/display/display-stale-banner"
+import { DisplayStaleBanner, DisplayStaleNotice, useDisplayStaleState } from "@/components/display/display-stale-banner"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 
 const displayPages = [
@@ -71,6 +71,11 @@ function SessionConnectionIndicator() {
   return <ConnectionIndicator online={online && !lost} reason={lost?.title} />
 }
 
+function LinkConnectionIndicator({ ready, lastRefresh }: { ready: boolean; lastRefresh: Date | null }) {
+  const stale = useDisplayStaleState(lastRefresh)
+  return <ConnectionIndicator online={ready && !stale} reason={stale?.title} />
+}
+
 function ConnectionIndicator({ online, reason }: { online: boolean; reason?: string }) {
   const t = useTranslations('display')
   const label = online ? t('layout.connected') : reason ?? t('layout.disconnected')
@@ -79,7 +84,8 @@ function ConnectionIndicator({ online, reason }: { online: boolean; reason?: str
       {online ? (
         <Wifi className="h-4 w-4 text-success" />
       ) : (
-        <WifiOff className="h-4 w-4 text-destructive animate-pulse" />
+        // Ink, not red: it stands on the amber bar, by day and by night
+        <WifiOff className="h-4 w-4 text-foreground" />
       )}
     </div>
   )
@@ -366,7 +372,7 @@ function DisplayChrome({
           {/* Utility icons — grouped for consistent visual weight */}
           <div className="flex items-center gap-0.5">
             <div className="flex h-7 w-7 items-center justify-center">
-              {token ? <ConnectionIndicator online={feed.status === 'ready'} /> : <SessionConnectionIndicator />}
+              {token ? <LinkConnectionIndicator ready={feed.status === 'ready'} lastRefresh={feed.snapshot?.received ?? null} /> : <SessionConnectionIndicator />}
             </div>
             <button
               onClick={toggleFullscreen}

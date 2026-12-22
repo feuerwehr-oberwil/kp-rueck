@@ -34,16 +34,6 @@ interface BoardHeaderProps {
   selectedOperationId: string | null
 }
 
-/** The clock, and in its place «Stand 09:55:12» with the reconnect button while the board may be
- *  old: this bar has no free middle, and the clock keeps its room, so nothing beside it moves. */
-function BoardClock() {
-  return (
-    <ClockSlot clock={<EventClock className="min-w-36" />}>
-      <ConnectionNotice compact />
-    </ClockSlot>
-  )
-}
-
 /**
  * The desktop board's top bar: the Ereignis title as an Ereignis switcher, the
  * chips for columns out of view, the board search, the Abschnitt filter (while any Einsatz
@@ -177,7 +167,9 @@ export function BoardHeader({
                 onFilter={onAbschnittFilter}
               />
             )}
-            <BoardClock />
+            <ClockSlot clock={<EventClock className="lg:min-w-41" />}>
+              <ConnectionNotice compact />
+            </ClockSlot>
 
             <PageNavigation
               currentPage="kanban"

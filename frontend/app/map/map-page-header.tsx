@@ -1,7 +1,7 @@
 "use client"
 
 import { useTranslations } from "next-intl"
-import { ConnectionNotice } from "@/components/connection-notice"
+import { ClockSlot, ConnectionNotice } from "@/components/connection-notice"
 import { PageNavigation } from "@/components/page-navigation"
 import { TrainingBadge } from "@/components/training-mode-chrome"
 import { Badge } from "@/components/ui/badge"
@@ -39,13 +39,13 @@ export function MapPageHeader({
         </Badge>
       </div>
 
-      <ConnectionNotice />
-
       {/* Desktop Navigation */}
       {!isMobile && (
         <div className="flex items-center gap-4">
           {/* Ticks inside its own component — see WallClock. */}
-          <WallClock />
+          <ClockSlot clock={<WallClock className="lg:min-w-41" />}>
+            <ConnectionNotice compact />
+          </ClockSlot>
           <PageNavigation
             currentPage="map"
             hasSelectedEvent={hasSelectedEvent}

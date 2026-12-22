@@ -452,14 +452,16 @@ describe('apiClient — the transport rules every method inherits', () => {
       await Promise.all(reads)
     }
     await failAll()
-    expect(new Set(toast.error.mock.calls.map(([, options]) => options.id))).toEqual(new Set(['api-read-failed:Datenbank nicht erreichbar']))
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('API Fehler', expect.objectContaining({ id: 'api-read-failed:Datenbank nicht erreichbar' }))
+    // its time is up: the next failure may speak again
+    toast.error.mock.calls[0][1].onAutoClose()
 
     // an old board on screen: a read can still fail for a reason of its own
     toast.error.mockClear()
     const releaseOld = claimOutageVoice({ reads: false })
     expect(toast.dismiss).not.toHaveBeenCalled()
     await failAll()
-    expect(toast.error).toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledOnce()
     releaseOld()
 
     toast.error.mockClear()

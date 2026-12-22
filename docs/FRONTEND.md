@@ -344,11 +344,13 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's
     `IncidentTextField`.
 - **Connection notice** (`components/connection-notice.tsx`): it stands IN the page head, never as a
-  band above the page, which pushed everything down. Every page head carries `data-page-head` and
-  one `<ConnectionNotice />`; while it shows, all heads and the phone's system bar turn amber
+  band above the page, which pushed everything down. Every page has one head with a
+  `<ConnectionNotice />`. What belongs to the head's surface carries `data-page-head`: the head
+  itself, and rows under it such as the phone's section picker in Einstellungen. While the notice
+  shows, all of these and the phone's system bar turn amber
   (`data-connection-lost`, globals.css; `lib/theme-color.ts`). A connected WebSocket vouches for the board only after a load got through
   AFTER the socket came up (`BoardSyncStatus.liveSince`). «connected»/«connecting» alone never
-  hide the warning. In a bar without a free middle (board, wall) it takes the clock's place
+  hide the warning. In a bar with a clock (board, Lagekarte, wall) it takes the clock's place
   (`ClockSlot`), so the bar keeps every width. Who says the outage on screen claims it
   (`useOutageVoice`): then no toast repeats it. A failed read (5xx) still gets its toast, one per
   message – except while nothing was loaded at all (`reads: true`), where the head or

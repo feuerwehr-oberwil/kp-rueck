@@ -37,6 +37,7 @@
       "reload": "Erneut laden",
       "confirmedAt": "Stand {time}",
       "connectionBack": "Verbindung steht wieder",
+      "unconfirmed": "Nicht bestätigt",
       "notConfirmed": "der aktuelle Stand ist noch nicht bestätigt",
       "notLoaded": "Nicht geladen"
     },

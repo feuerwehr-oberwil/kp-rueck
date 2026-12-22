@@ -6,7 +6,7 @@ import { useIntlLocale } from "@/lib/date-locale";
 import { WifiOff } from "lucide-react";
 
 import { displayStaleLevel } from "@/lib/display-staleness";
-import { ConnectionNoticeView } from "@/components/connection-notice";
+import { ConnectionNoticeView, type ConnectionState } from "@/components/connection-notice";
 
 /**
  * The staleness strip of a wall on a share link: the big red line once the picture is not to be
@@ -40,9 +40,14 @@ export function DisplayStaleBanner({ lastRefresh }: { lastRefresh: Date | null }
 /** The same fact in the wall's bar, from the first missed half minute on: the bar turns amber
  *  and names the time, like every page head of the app (`ConnectionNotice`). */
 export function DisplayStaleNotice({ lastRefresh }: { lastRefresh: Date | null }) {
+  return <ConnectionNoticeView compact icon={false} state={useDisplayStaleState(lastRefresh)} />;
+}
+
+/** What that notice says, or null while the picture is fresh – also for the bar's connection mark. */
+export function useDisplayStaleState(lastRefresh: Date | null): ConnectionState | null {
   const t = useTranslations("display.common");
   const { level, time } = useStaleLevel(lastRefresh);
-  return <ConnectionNoticeView compact icon={false} state={level === "fresh" ? null : { title: t("staleWarn"), confirmedAt: time, action: "" }} />;
+  return level === "fresh" ? null : { title: t("staleWarn"), confirmedAt: time, action: "" };
 }
 
 /** How old the picture is, on a ticker of its own. */

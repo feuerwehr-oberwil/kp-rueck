@@ -200,7 +200,7 @@ export default function LoginPage() {
         <Card className="border border-border bg-card/80 backdrop-blur-sm overflow-hidden">
           <div className="p-8 [@media(max-height:600px)]:p-5 [@media(max-height:420px)]:py-3">
             {/* Header */}
-            <div className="mb-8 text-center [@media(max-height:600px)]:mb-4 [@media(max-height:420px)]:mb-3 [@media(max-height:420px)]:flex [@media(max-height:420px)]:items-center [@media(max-height:420px)]:justify-center [@media(max-height:420px)]:gap-3">
+            <div className="mb-8 text-center [@media(max-height:600px)]:mb-4 [@media(max-height:420px)]:mb-3 [@media(max-height:420px)]:flex [@media(max-height:420px)]:flex-wrap [@media(max-height:420px)]:items-center [@media(max-height:420px)]:justify-center [@media(max-height:420px)]:gap-x-3">
               <BrandMark className="mx-auto mb-4 [@media(max-height:420px)]:mx-0 [@media(max-height:420px)]:mb-0 [@media(max-height:420px)]:size-9" />
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 KP Rück
@@ -208,7 +208,7 @@ export default function LoginPage() {
               {/* Which station this board is, when the device knows it (XAPP-15 B, like the
                   boot screen) – not a product slogan. */}
               {stationName && (
-                <p className="mt-1.5 text-sm text-muted-foreground">{stationName}</p>
+                <p className="mt-1.5 min-w-0 wrap-anywhere text-sm text-muted-foreground">{stationName}</p>
               )}
               {options.demo && (
                 <span className={cn('mt-2 inline-block rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning-foreground border border-warning/30', configLoading && 'invisible')}>

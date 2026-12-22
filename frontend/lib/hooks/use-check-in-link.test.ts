@@ -35,6 +35,26 @@ describe('useCheckInLink', () => {
     await waitFor(() => expect(result.current.url).toContain('/check-in/b'))
   })
 
+  it('drops the late answer for the Ereignis that was open before', async () => {
+    let answerA = (_: { link: string }) => {}
+    generateCheckInLink.mockImplementationOnce(() => new Promise((resolve) => { answerA = resolve }))
+    const { result, rerender } = render('a')
+    rerender({ eventId: 'b', personnel: EMPTY, isLoading: false })
+    await waitFor(() => expect(result.current.url).toContain('/check-in/b'))
+    await act(async () => answerA({ link: '/check-in/a' }))
+    expect(result.current.url).toContain('/check-in/b')
+    expect(generateCheckInLink).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks once, not again with every new roster', async () => {
+    generateCheckInLink.mockRejectedValue(new Error('500'))
+    const { result, rerender } = render('a')
+    rerender({ eventId: 'a', personnel: [], isLoading: false })
+    await waitFor(() => expect(result.current.retry).toBeDefined())
+    rerender({ eventId: 'a', personnel: [], isLoading: false })
+    expect(generateCheckInLink).toHaveBeenCalledOnce()
+  })
+
   it('fetches nothing while somebody is available', () => {
     renderHook(() => useCheckInLink({ eventId: 'a', personnel: [{ status: 'available' }], isLoading: false }))
     expect(generateCheckInLink).not.toHaveBeenCalled()

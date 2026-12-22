@@ -72,13 +72,17 @@ export function showOutageToast(id: string) {
  * (owner, 22.12.2026). None while the page says that nothing was loaded at all, with the button
  * beside it: that claim takes down the ones already up. An old board (the amber head) does not
  * silence them – the read behind a sheet the operator just opened can fail for its own reason.
+ * Says whether the operator was told, for a caller that tells it once per outage.
  */
-export function showFailedRead(title: string, description?: string) {
-  if (failedReadClaims > 0) return
+export function showFailedRead(title: string, description?: string): boolean {
   const id = `${FAILED_READ}${description ?? title}`
+  // One that is up keeps its own time: raised again, a failing poll would hold it there for good.
+  if (failedReadClaims > 0) return false
+  if (outageToastsUp.has(id)) return true
   const gone = () => void outageToastsUp.delete(id)
   outageToastsUp.add(id)
   toast.error(title, { id, description, onAutoClose: gone, onDismiss: gone })
+  return true
 }
 
 /** Take the outage toast `id` down again (the condition cleared). */

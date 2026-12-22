@@ -8,6 +8,7 @@ import { RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ShellLoader } from "@/components/ui/shell-loader";
+import { useIsMobile } from "@/components/ui/use-mobile";
 import { useBoardSyncStatus, useOperations } from "@/lib/contexts/operations-context";
 import { wsClient } from "@/lib/websocket-client";
 import { getRestReachable, onRestReachableChange } from "@/lib/api-client";
@@ -46,13 +47,15 @@ import { cn } from "@/lib/utils";
  * erreichbar» toast says it a second time (UX-DESKTOP-11). A read that fails for a reason of its
  * own still says so – unless the board never loaded, where every read fails for the same one.
  */
-interface ConnectionState {
+export interface ConnectionState {
   /** «Verbindung verloren» */
   title: string;
   /** What follows from it, where the head has the room; always behind a tap on the notice. */
   detail?: string;
   /** hh:mm:ss of the last confirmed board; null when there never was one. */
   confirmedAt: string | null;
+  /** Nothing of this Ereignis is on screen: every read fails for the same reason. */
+  neverLoaded?: boolean;
   action: string;
 }
 
@@ -64,7 +67,7 @@ export function useConnectionState(): (ConnectionState & { reconnect: () => Prom
   const t = useTranslations("common.connectionNotice");
   const tLoad = useTranslations("common.boardLoadError");
   const pathname = usePathname();
-  const { refreshOperations } = useOperations();
+  const { refreshOperations, boardNeverLoaded } = useOperations();
   const { lastSyncAt, loadError, liveSince } = useBoardSyncStatus();
   const wsStatus = useSyncExternalStore(onWsStatusChange, getWsStatus, getWsStatus);
   const restReachable = useSyncExternalStore(onRestReachableChange, getRestReachable, getRestReachable);
@@ -84,8 +87,10 @@ export function useConnectionState(): (ConnectionState & { reconnect: () => Prom
     await refreshOperations();
   };
   const confirmedAt = lastSyncAt ? formatConfirmedTime(lastSyncAt) : null;
+  if (boardNeverLoaded) {
+    return pathname === "/" ? null : { title: tLoad("title"), confirmedAt, neverLoaded: true, action: t("reload"), reconnect };
+  }
   if (loadError !== null) {
-    if (!confirmedAt) return pathname === "/" ? null : { title: tLoad("title"), confirmedAt, action: t("reload"), reconnect };
     return { title: t("loadFailed"), detail: t("showsLastLoaded"), confirmedAt, action: t("reload"), reconnect };
   }
   // The socket is up again but no load has got through since: the connection is not what is
@@ -103,8 +108,11 @@ export function ConnectionNotice(props: { compact?: boolean; icon?: boolean; cla
   return <ConnectionNoticeView state={state} onAction={state?.reconnect} {...props} />;
 }
 
-/** A clock whose place the notice takes while it shows (`compact`), so the bar around it keeps every
- *  width. Where the bar hides its clock (the wall on a phone), the notice stands beside the rest. */
+/** A clock whose place the notice takes while it shows (`compact`), for a bar that has one: board,
+ *  Lagekarte, wall. The clock keeps its room, so nothing beside it moves: `lg:min-w-41` (164px) holds
+ *  the notice on one line with its icon and a 44px button; below lg the bar has no width to spare, so
+ *  the clock keeps its own and the time breaks onto two lines. Where the bar hides its clock (the wall
+ *  on a phone), the notice stands beside the rest. */
 export function ClockSlot({ clock, children }: { clock: ReactNode; children: ReactNode }) {
   return (
     <div className="group/clock relative flex items-center">
@@ -144,7 +152,7 @@ export function ConnectionNoticeView({
 }
 
 function Notice({
-  state: { title, detail, action },
+  state: { title, detail, neverLoaded = false, action },
   stand,
   onAction,
   compact = false,
@@ -160,7 +168,8 @@ function Notice({
 }) {
   const t = useTranslations("common.connectionNotice");
   const [busy, setBusy] = useState(false);
-  useClaimConnectionLost({ neverLoaded: !stand });
+  useClaimConnectionLost({ neverLoaded });
+  const isMobile = useIsMobile();
 
   const act = async () => {
     setBusy(true);
@@ -177,8 +186,9 @@ function Notice({
       className={cn("text-foreground", compact ? "flex shrink-0 items-center gap-1" : "@container flex min-w-34 flex-1 items-center", className)}
     >
       <div className={cn("flex items-center", compact ? "gap-1" : "w-full min-w-0 justify-end gap-2 @lg:justify-center")}>
-        {/* A narrow head has room for the time only: a tap says the rest. */}
-        <Popover>
+        {/* A narrow head has room for the time only: a tap says the rest. Turned past the breakpoint,
+            the phone's head is hidden, not gone: a new key closes what was open from it. */}
+        <Popover key={String(isMobile)}>
           <PopoverTrigger className="relative hit-area -my-2 flex min-w-0 items-center gap-2 rounded-sm text-left">
             {icon && <WifiOff className="size-4 shrink-0" aria-hidden="true" />}
             {!compact && (
@@ -189,9 +199,9 @@ function Notice({
             )}
             {/* A phone's head: «Stand» over the time, as narrow as the time itself. */}
             <span
-              className={cn("shrink-0 text-xs font-semibold tabular-nums", compact ? "leading-tight max-sm:w-min sm:whitespace-nowrap" : "w-min leading-tight @lg:w-auto @lg:text-sm @lg:font-normal", !stand && "@lg:hidden")}
+              className={cn("shrink-0 text-xs font-semibold tabular-nums", compact ? "leading-tight max-lg:w-min lg:whitespace-nowrap" : "w-min leading-tight @lg:w-auto @lg:text-sm @lg:font-normal", !stand && "@lg:hidden")}
             >
-              {stand ?? t("notLoaded")}
+              {stand ?? t(neverLoaded ? "notLoaded" : "unconfirmed")}
             </span>
           </PopoverTrigger>
           <PopoverContent align="end" collisionPadding={8} className="w-[min(20rem,calc(100vw-1rem))] space-y-1 text-sm">

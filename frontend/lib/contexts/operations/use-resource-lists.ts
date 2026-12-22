@@ -158,8 +158,7 @@ export function useMaterialList(eventId: string | null) {
     } catch (error) {
       console.error("Failed to load material groups:", error)
       if (!hasShownGroupsErrorRef.current && !NetworkError.isNetworkError(error)) {
-        hasShownGroupsErrorRef.current = true
-        showFailedRead(translateOutsideReact("notifications.materials.groupsLoadFailed"))
+        hasShownGroupsErrorRef.current = showFailedRead(translateOutsideReact("notifications.materials.groupsLoadFailed"))
       }
       return null
     }
