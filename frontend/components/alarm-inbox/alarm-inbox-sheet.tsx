@@ -19,14 +19,11 @@ import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'r
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { formatAgo } from '@/lib/duration'
-import { toast } from 'sonner'
 import { ChevronRight, Info, Link2, RefreshCw } from 'lucide-react'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useOperations } from '@/lib/contexts/operations-context'
 import { apiClient, type ApiDiveraEmergency } from '@/lib/api-client'
-import { wsClient } from '@/lib/websocket-client'
 import { formatDurationSince } from '@/lib/duration'
-import { toastLifetime } from '@/lib/toast-lifetime'
 import { cn, formatLocationForDisplay, getGlobalHomeCity } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -124,11 +121,6 @@ export function AlarmInboxSheet() {
     side: 'left',
   })
 
-  // Signed out: the next sign-in starts with it closed.
-  useEffect(() => {
-    if (!user) closeAlarmInbox()
-  }, [user])
-
   return (
     <Sheet modal={isMobile} open={open && !!user && !isViewer} onOpenChange={(next) => !next && closeAlarmInbox()}>
       <SheetContent
@@ -202,28 +194,6 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
       live = false
     }
   }, [])
-
-  // While the Alarmeingang is open a new alarm is also said and sounded – what the page did.
-  useEffect(
-    () =>
-      wsClient.on('divera_emergency_received', (data) => {
-        const { emergency } = data
-        // Neutral, not a success: an incoming alarm is news, not something that went well.
-        toast(
-          emergency.is_training
-            ? tPool('newAlarmTraining')
-            : emergency.source && emergency.source !== 'divera'
-              ? tPool('newAlarmGeneric')
-              : tPool('newEmergency'),
-          {
-            description: data.auto_attached ? tPool('autoAttached', { title: emergency.title }) : emergency.title,
-            ...toastLifetime(10000),
-          },
-        )
-        playAlertSound()
-      }),
-    [tPool],
-  )
 
   const waiting = !pool.loaded && (pool.loading || !pool.failed)
   // The phone's sheet is as tall as its list and the bulk action under it; the desktop panel
@@ -477,22 +447,4 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
       <AttachAlarmsDialog alarms={attachFor} onClose={() => setAttachFor(null)} onAttached={() => void reloadAlarmPool()} />
     </>
   )
-}
-
-/** A short 800 Hz beep for a new alarm (the page's sound, unchanged). */
-function playAlertSound() {
-  const AudioContextCtor =
-    window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!AudioContextCtor) return
-  const audioContext = new AudioContextCtor()
-  const oscillator = audioContext.createOscillator()
-  const gainNode = audioContext.createGain()
-  oscillator.connect(gainNode)
-  gainNode.connect(audioContext.destination)
-  oscillator.frequency.value = 800
-  oscillator.type = 'sine'
-  gainNode.gain.setValueAtTime(0.3, audioContext.currentTime)
-  gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5)
-  oscillator.start(audioContext.currentTime)
-  oscillator.stop(audioContext.currentTime + 0.5)
 }

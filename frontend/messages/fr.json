@@ -158,6 +158,7 @@
       "loadingBoard": "Chargement des interventions …"
     },
     "loading": "Chargement …",
+    "loadFailedRetrying": "Échec du chargement – nouvel essai en cours.",
     "loadingWhat": {
       "settings": "Chargement des paramètres …",
       "vehicles": "Chargement des véhicules …",

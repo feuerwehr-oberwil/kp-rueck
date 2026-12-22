@@ -61,8 +61,8 @@ export interface BoardSyncInput {
   boardDraggingRef: MutableRefObject<boolean>
   assignmentHoldsRef: MutableRefObject<number>
   mutationEpochRef: MutableRefObject<number>
-  alertAudioRef: MutableRefObject<HTMLAudioElement | null>
-  alertAudioUnlockedRef: MutableRefObject<boolean>
+  /** Rings for a new high-priority incident (`use-alert-audio`). */
+  ringAlert: () => void
 }
 
 /**
@@ -96,8 +96,7 @@ export function useBoardSync(input: BoardSyncInput) {
     boardDraggingRef,
     assignmentHoldsRef,
     mutationEpochRef,
-    alertAudioRef,
-    alertAudioUnlockedRef,
+    ringAlert,
   } = input
 
   // Ref, not state: only the sync closures care, and as a dependency it
@@ -403,28 +402,7 @@ export function useBoardSync(input: BoardSyncInput) {
           const newHighPriority = ops.filter(
             op => op.priority === 'high' && !knownIncidentIdsRef.current.has(op.id)
           )
-          if (newHighPriority.length > 0 && alertAudioRef.current) {
-            const audio = alertAudioRef.current
-            audio.volume = 0.7
-            audio.currentTime = 0
-            const retryDelays = [0, 500, 1500, 3000]
-            const tryPlay = (attempt: number) => {
-              if (attempt >= retryDelays.length) {
-                if (!alertAudioUnlockedRef.current) {
-                  console.warn(
-                    'Alert sound suppressed: waiting for first user interaction to unlock audio.',
-                  )
-                }
-                return
-              }
-              window.setTimeout(() => {
-                // Older WebKit answers `play()` with undefined: nothing to retry then.
-                const playPromise: Promise<void> | undefined = audio.play()
-                if (playPromise !== undefined) playPromise.catch(() => tryPlay(attempt + 1))
-              }, retryDelays[attempt])
-            }
-            tryPlay(0)
-          }
+          if (newHighPriority.length > 0) ringAlert()
         }
         // Update known incident IDs
         knownIncidentIdsRef.current = new Set(ops.map(op => op.id))
@@ -805,8 +783,7 @@ export function useBoardSync(input: BoardSyncInput) {
     boardDraggingRef,
     assignmentHoldsRef,
     mutationEpochRef,
-    alertAudioRef,
-    alertAudioUnlockedRef,
+    ringAlert,
   ])
 
   return {

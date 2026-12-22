@@ -182,7 +182,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     if (!dragging) replayPendingUpdatesRef.current?.()
   }, [])
 
-  const { alertAudioRef, alertAudioUnlockedRef } = useAlertAudio()
+  const { alertAudioRef, alertAudioPreload, ringAlert } = useAlertAudio()
 
   // Flush debounced board edits when the page is hidden or closed — the
   // debounce window must not silently swallow the last edit (classic case:
@@ -244,8 +244,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     boardDraggingRef,
     assignmentHoldsRef,
     mutationEpochRef,
-    alertAudioRef,
-    alertAudioUnlockedRef,
+    ringAlert,
   })
 
   const cancelResourceConflict = useCallback(() => setResourceConflict(null), [])
@@ -542,7 +541,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
         {/* Namesakes on the roster show their Kennung (components/person-name.tsx). */}
         <PersonNamingProvider roster={personnel}>{children}</PersonNamingProvider>
       </BoardSyncStatusContext.Provider>
-      <audio ref={alertAudioRef} src="/alerts/mixkit-digital-quick-tone-2866.wav" preload="auto" />
+      <audio ref={alertAudioRef} src="/alerts/mixkit-digital-quick-tone-2866.wav" preload={alertAudioPreload} />
     </OperationsContext.Provider>
   )
 }

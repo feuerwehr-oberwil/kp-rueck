@@ -35,13 +35,15 @@ import { topLoading } from '@/components/ui/top-loading-bar'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
+import { prefetchOn } from '@/lib/lazy-surface'
 import { Sheet, SheetBody, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useNavReserve } from '@/components/viewport-insets'
 import { toggleFigures } from '@/components/figures-dialog'
-import { PhoneQuickSheets, type PhoneQuickSheet } from '@/components/mobile/phone-quick-sheets'
+import { PhoneQuickSheets, prefetchMapView } from '@/components/lazy-surfaces'
+import type { PhoneQuickSheet } from '@/components/mobile/phone-quick-sheets'
 import { PhoneNotificationSheet } from '@/components/notifications/phone-notification-sheet'
 import { useNewAlarmCount } from '@/components/alarm-inbox/alarm-inbox-button'
 import { useLastKnown } from '@/lib/hooks/use-last-known'
@@ -182,6 +184,7 @@ export function MobileBottomNavigation({
             <Link
               key={tab.id}
               href={tab.href}
+              {...(tab.id === 'map' ? prefetchOn(prefetchMapView) : {})}
               // Next calls it for an in-app navigation only – not a modified click into a new tab
               onNavigate={() => {
                 if (TAB_OF_PAGE[currentPage] === tab.id) {

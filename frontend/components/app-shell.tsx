@@ -2,9 +2,10 @@
 
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/lib/contexts/auth-context'
-import { CommandPalette } from '@/components/ui/command-palette'
+import { CommandPalette } from '@/components/lazy-surfaces'
 import { GlobalShortcuts } from '@/lib/hooks/use-global-navigation'
 import { UpdateNotice } from '@/lib/hooks/use-update-notice'
+import { useCommandPaletteOpen } from '@/lib/hooks/use-command-palette-open'
 import { DemoBanner } from '@/components/demo-banner'
 import { DeploymentBanner } from '@/components/deployment-banner'
 import { StandbyBand } from '@/components/standby-band'
@@ -23,6 +24,11 @@ interface AppShellProps {
 // unpainted (black) and taps land offset until the user reloads. Native body
 // scroll is the mode Safari handles correctly, so these routes opt out.
 const DOCUMENT_FLOW_ROUTES = ['/reko', '/alarm', '/check-in', '/feld']
+
+/** ⌘K: its keys are live at once, the palette itself is a lazy chunk. */
+function Palette() {
+  return <CommandPalette {...useCommandPaletteOpen()} />
+}
 
 /**
  * AppShell wraps the main content. The notification sidebar renders as a flex
@@ -61,7 +67,7 @@ export function AppShell({ children }: AppShellProps) {
         <DemoBanner />
         <StaleDataBanner />
         {children}
-        {isAuthenticated && !isViewer && <CommandPalette />}
+        {isAuthenticated && !isViewer && <Palette />}
         {isAuthenticated && <GlobalShortcuts />}
         <UpdateNotice />
       </>
@@ -90,7 +96,7 @@ export function AppShell({ children }: AppShellProps) {
       </div>
       {/* Not a viewer's (on a phone only, lib/role-home.ts): its commands write or open
           writing sheets. The role, not `isEditor` – standby turns that off for editors. */}
-      {isAuthenticated && !isViewer && !isDisplay && <CommandPalette />}
+      {isAuthenticated && !isViewer && !isDisplay && <Palette />}
       {isAuthenticated && <GlobalShortcuts />}
       <UpdateNotice />
     </div>

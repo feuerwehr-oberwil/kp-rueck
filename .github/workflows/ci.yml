@@ -662,6 +662,9 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
 
+      - name: No late stylesheet
+        run: node scripts/check-late-css.mjs
+
       # public/ too: `prebuild` writes the MapLibre worker into it, and that file is gitignored,
       # so a fresh checkout's public/ lacks it.
       - name: Pack the standalone server
