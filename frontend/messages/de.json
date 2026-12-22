@@ -1411,7 +1411,7 @@
       "chipChanged": "an KP Front {time} · seither geändert",
       "chipChangedTitle": "Seit dem letzten Senden geändert. Änderungen per Funk abgleichen.",
       "chipUnconfirmed": "an KP Front {time} · gesendet, nicht bestätigt",
-      "chipUnconfirmedTitle": "KP Front hatte den Einsatz schon und behält seine Fassung. Adresse und Meldung per Funk abgleichen.",
+      "chipUnconfirmedTitle": "KP Front hatte den Einsatz schon. Adresse und Meldung per Funk abgleichen.",
       "chipCorrectionUnconfirmed": "an KP Front {time} · Korrektur gesendet, nicht bestätigt",
       "chipCorrectionUnconfirmedTitle": "KP Front bestätigt die neue Adresse nicht. Adresse und andere Änderungen per Funk abgleichen.",
       "correctionTitle": "Korrektur an KP Front senden?",
@@ -1420,7 +1420,7 @@
       "corrected": "Korrektur gesendet, nicht bestätigt. Die neue Adresse per Funk an KP Front durchgeben.",
       "pin": "Koordinaten",
       "doneChanged": "Seit dem letzten Senden geändert. Adresse und Meldung per Funk abgleichen.",
-      "doneUnconfirmed": "Gesendet um {time}, nicht bestätigt – KP Front hatte den Einsatz schon. Adresse und Meldung per Funk abgleichen.",
+      "doneUnconfirmed": "Gesendet, nicht bestätigt – KP Front hatte den Einsatz schon. Adresse und Meldung per Funk abgleichen.",
       "doneCorrectionUnconfirmed": "Übergeben um {time}. Korrektur gesendet, nicht bestätigt – Adresse und andere Änderungen per Funk an KP Front.",
       "notSetUp": "KP Front ist auf diesem System nicht eingerichtet – die Liste zeigt, was ginge."
     },

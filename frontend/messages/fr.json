@@ -2859,7 +2859,7 @@
       "chipChanged": "à KP Front {time} · modifié depuis",
       "chipChangedTitle": "Modifié depuis le dernier envoi. Communiquer les modifications par radio.",
       "chipUnconfirmed": "à KP Front {time} · envoyé, non confirmé",
-      "chipUnconfirmedTitle": "KP Front avait déjà l’intervention et garde sa version. Comparer l’adresse et le message par radio.",
+      "chipUnconfirmedTitle": "KP Front avait déjà l’intervention. Comparer l’adresse et le message par radio.",
       "chipCorrectionUnconfirmed": "à KP Front {time} · correction envoyée, non confirmée",
       "chipCorrectionUnconfirmedTitle": "KP Front ne confirme pas la nouvelle adresse. Communiquer l’adresse et les autres modifications par radio.",
       "correctionTitle": "Envoyer une correction à KP Front ?",
@@ -2868,7 +2868,7 @@
       "corrected": "Correction envoyée, non confirmée. Transmettre la nouvelle adresse par radio à KP Front.",
       "pin": "Coordonnées",
       "doneChanged": "Modifié depuis le dernier envoi. Comparer l’adresse et le message par radio.",
-      "doneUnconfirmed": "Envoyé à {time}, non confirmé – KP Front avait déjà l’intervention. Comparer l’adresse et le message par radio.",
+      "doneUnconfirmed": "Envoyé, non confirmé – KP Front avait déjà l’intervention. Comparer l’adresse et le message par radio.",
       "doneCorrectionUnconfirmed": "Transmis à {time}. Correction envoyée, non confirmée – adresse et autres modifications par radio à KP Front.",
       "notSetUp": "KP Front n’est pas configuré sur ce système – la liste montre ce qui serait envoyé."
     },

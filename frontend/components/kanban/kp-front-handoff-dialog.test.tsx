@@ -313,7 +313,7 @@ describe('KpFrontHandoffDialog', () => {
   })
 
   it.each([
-    ['unconfirmed', /^Gesendet um .*, nicht bestätigt – KP Front hatte den Einsatz schon\./],
+    ['unconfirmed', /^Gesendet, nicht bestätigt – KP Front hatte den Einsatz schon\./],
     ['correction_unconfirmed', /Korrektur gesendet, nicht bestätigt – Adresse und andere Änderungen per Funk/],
   ] as const)('says «%s» and sends nothing more', async (sent, words) => {
     api.getKpFrontPreview.mockResolvedValue({ ...preview('Rauch aus dem Dachstock', 'fp-2'), sent, handed_at: '2026-07-11T00:30:00Z' })
