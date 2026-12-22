@@ -162,7 +162,7 @@ type FormData = ReturnType<typeof emptyForm>
 /**
  * What is typed, kept for this tab (hunt follow-up 25.11.): a reload, or a 401 that signs out and
  * unmounts the dialog, would take the caller's address and number with it. Written with every
- * edit, removed when nothing typed is left (emptied, created, merged, discarded) in that
+ * edit, removed when the form is blank again (emptied, created, merged, discarded) in that
  * Ereignis; the next open there starts from it. One key per user and
  * Ereignis: whoever signs in next on this tab never gets another operator's caller and number.
  * sessionStorage: it never outlives the tab. The Auftrag is not kept: it comes from how the
@@ -184,8 +184,9 @@ function hasTyped(form: Draft) {
 
 function keepDraft(key: string, form: FormData) {
   try {
-    if (hasTyped(form)) sessionStorage.setItem(key, JSON.stringify(pickDraft(form)))
-    else sessionStorage.removeItem(key)
+    const draft = JSON.stringify(pickDraft(form))
+    if (draft === JSON.stringify(pickDraft(emptyForm()))) sessionStorage.removeItem(key)
+    else sessionStorage.setItem(key, draft)
   } catch {
     // storage full or blocked: the open dialog still holds the form
   }

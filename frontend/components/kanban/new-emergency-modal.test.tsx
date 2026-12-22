@@ -298,6 +298,17 @@ describe('NewEmergencyModal — Abmeldung während des Erstellens (hunt follow-u
     expect(sessionStorage.getItem('kp-new-incident-draft:user-1:event-1')).toBeNull()
   })
 
+  it('a reload keeps a choice made before anything is typed', async () => {
+    const user = userEvent.setup()
+    const dialog = <NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={vi.fn()} eventId="event-1" />
+    const first = renderWithIntl(dialog)
+    await user.click(screen.getByRole('button', { name: 'Telefonisch' }))
+    first.unmount()
+
+    renderWithIntl(dialog)
+    expect(screen.getByRole('button', { name: 'Telefonisch' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('an address emptied after a failed create does not come back with the Ereignis', async () => {
     const user = userEvent.setup()
     const dialog = (eventId: string) => (
