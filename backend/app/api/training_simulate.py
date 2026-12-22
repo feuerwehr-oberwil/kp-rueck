@@ -573,7 +573,7 @@ async def simulate_pickup(
     payload: SimulatePickupRequest | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> SimulateInjectResponse:
-    """Inject "Abholung nötig" / "Abholung erledigt" on its own (decision 24).
+    """Inject "Abholung nötig" / "Abholung disponiert" on its own (decision 24).
 
     Until now a pickup could only be simulated bundled with "Einsatz beendet",
     which is the one moment a real crew often does *not* know yet: the vehicle
@@ -582,7 +582,7 @@ async def simulate_pickup(
     raise the warning but never clear it.
 
     Goes through ``crud.feld.record_pickup``, so the Restliste, the map and the
-    warning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»
+    warning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»
     is the lift that came (``self_drive=False``), never «Wir fahren selbst».
     """
     await require_training_event(db, event_id)
@@ -608,11 +608,11 @@ async def simulate_pickup(
             message=(f"Abholung war bereits gemeldet: {where}" if needed else f"Keine offene Abholung: {where}")
         )
     await record_history(
-        db, event_id, f"Abholung {'nötig' if needed else 'erledigt'} · {where}", incident_id=incident.id
+        db, event_id, f"Abholung {'nötig' if needed else 'disponiert'} · {where}", incident_id=incident.id
     )
     if needed:
         return SimulateInjectResponse(message=f"Abholung nötig: {where} ({note}){actor.suffix}")
-    return SimulateInjectResponse(message=f"Abholung erledigt: {where}{actor.suffix}")
+    return SimulateInjectResponse(message=f"Abholung disponiert: {where}{actor.suffix}")
 
 
 def _no_vehicle_to_break() -> CodedHTTPException:
@@ -703,6 +703,8 @@ async def simulate_vehicle_breakdown(
     # A broken-down vehicle stays where it broke down – once the breakdown is committed. The
     # bell is the board's only cue, so it is pushed, not left for the notification watch.
     after_commit(db, gps_simulation.park, vehicle.name, incident_id=incident.id)
+    # The boards reload the card: its chip now says «ausgefallen (Übung)».
+    after_commit(db, broadcast_incident_update, {"id": str(incident.id), "status": incident.status}, "update")
     after_commit(
         db,
         broadcast_notification_update,

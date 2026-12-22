@@ -72,6 +72,9 @@ export interface OperationVehicle {
   /** «Fahrer bleibt beim Fahrzeug» on this assignment. Absent until the assign
    *  POST answered — then nothing is said about it. */
   driverStay?: boolean
+  /** It broke down on this assignment in the Übung («Fahrzeug fällt aus»): the chip says
+   *  «ausgefallen (Übung)», and the server refuses it anywhere else in the Übung. */
+  downInExercise?: boolean
 }
 
 export interface Operation {

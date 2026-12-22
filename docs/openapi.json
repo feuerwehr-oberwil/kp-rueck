@@ -17088,7 +17088,7 @@
           "training"
         ],
         "summary": "Simulate Pickup",
-        "description": "Inject \"Abholung nötig\" / \"Abholung erledigt\" on its own (decision 24).\n\nUntil now a pickup could only be simulated bundled with \"Einsatz beendet\",\nwhich is the one moment a real crew often does *not* know yet: the vehicle\ndrives on half an hour later, and only then do three people need a lift. The\nother half — \"der Bus war da\" — had no way in at all, so an exercise could\nraise the warning but never clear it.\n\nGoes through ``crud.feld.record_pickup``, so the Restliste, the map and the\nwarning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»\nis the lift that came (``self_drive=False``), never «Wir fahren selbst».",
+        "description": "Inject \"Abholung nötig\" / \"Abholung disponiert\" on its own (decision 24).\n\nUntil now a pickup could only be simulated bundled with \"Einsatz beendet\",\nwhich is the one moment a real crew often does *not* know yet: the vehicle\ndrives on half an hour later, and only then do three people need a lift. The\nother half — \"der Bus war da\" — had no way in at all, so an exercise could\nraise the warning but never clear it.\n\nGoes through ``crud.feld.record_pickup``, so the Restliste, the map and the\nwarning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»\nis the lift that came (``self_drive=False``), never «Wir fahren selbst».",
         "operationId": "simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post",
         "parameters": [
           {
@@ -19025,6 +19025,11 @@
             ],
             "title": "Purpose",
             "default": "crew"
+          },
+          "down_in_exercise": {
+            "type": "boolean",
+            "title": "Down In Exercise",
+            "default": false
           }
         },
         "type": "object",
@@ -32269,6 +32274,34 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "kp_move": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "dispatch",
+                  "close",
+                  "replace"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Move"
+          },
+          "kp_waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Waiting Since"
           }
         },
         "type": "object",

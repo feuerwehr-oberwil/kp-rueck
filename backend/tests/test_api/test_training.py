@@ -1475,7 +1475,7 @@ async def test_simulate_pickup_raises_and_clears_the_warning(
 
     done = await editor_client.post(url, json={"needed": False})
     assert done.status_code == 200
-    assert "Abholung erledigt" in done.json()["message"]
+    assert "Abholung disponiert" in done.json()["message"]
     # The lift came – never the crew's «Wir fahren selbst», although a crew member files it.
     from app.models import AuditLog
 

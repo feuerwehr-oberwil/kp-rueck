@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import type { ApiAutogenState, ApiRegieIncident, ApiRegieStep } from '@/lib/api/types'
 import { assignedVehicle, crewMember } from '@/test-utils/operation-fixtures'
 import {
+  automatikCrewAdvice,
   countdownText,
   formatClock,
+  injectFits,
   pickInjectTarget,
   prepareOpenByDefault,
   regieClock,
@@ -25,6 +27,8 @@ const incident = (id: string, steps: ApiRegieStep[], held = false): ApiRegieInci
   held,
   mitspieler: false,
   steps,
+  kp_move: null,
+  kp_waiting_since: null,
 })
 
 describe('regieTimeline', () => {
@@ -130,5 +134,23 @@ describe('Störung target «zufällig»', () => {
   it('spreads over every fitting incident', () => {
     const board = [op('a'), op('b'), op('c')]
     expect(pickInjectTarget('reinforcement', board, () => 0.5)?.id).toBe('b')
+  })
+})
+
+describe('«Fahrzeug fällt aus» fits', () => {
+  const op = { status: 'active' as const, priority: 'medium' as const, crew: [], pickupNeeded: false }
+  it('only while a vehicle is left that has not broken down', () => {
+    expect(injectFits('breakdown', { ...op, vehicles: [assignedVehicle('TLF', { downInExercise: true })] })).toBe(false)
+    expect(
+      injectFits('breakdown', { ...op, vehicles: [assignedVehicle('TLF', { downInExercise: true }), assignedVehicle('MTF')] }),
+    ).toBe(true)
+  })
+})
+
+describe('the Automatik crew advice', () => {
+  it('warns with nobody checked in, or while the check-in still trickles', () => {
+    expect(automatikCrewAdvice(0, false)).toBe('noCrew')
+    expect(automatikCrewAdvice(3, true)).toBe('trickling')
+    expect(automatikCrewAdvice(3, false)).toBeNull()
   })
 })

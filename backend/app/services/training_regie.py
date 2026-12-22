@@ -42,7 +42,7 @@ from app.crud import incidents as incidents_crud
 from app.crud.feld.visibility import SOURCE_CREW, SOURCE_REKO, visible_by_personnel
 from app.crud.locking import lock_incident_with_group
 from app.database import after_commit, async_session_maker
-from app.models import Event, FeldDeviceClaim, Incident, Setting, User
+from app.models import Event, FeldDeviceClaim, Incident, RekoReport, Setting, User
 from app.schemas.training import (
     RegieBy,
     RegieHistoryItem,
@@ -66,6 +66,8 @@ from app.services.training_lifecycle import (
     PlannedStep,
     all_pauses,
     due_at,
+    kp_move,
+    kp_waiting_since,
     plan_steps,
     rapport_withheld,
     unpaused_seconds,
@@ -79,7 +81,7 @@ from app.services.training_steps import (
     report_vehicle_on_scene,
     start_incident_drives,
 )
-from app.services.vehicle_facts import assignments_with_fact
+from app.services.vehicle_facts import assignments_with_fact, latest_breakdown_at
 from app.websocket_manager import broadcast_incident_update, broadcast_message
 
 logger = logging.getLogger(__name__)
@@ -277,6 +279,20 @@ async def _mitspieler_ids(db: AsyncSession, event_id: UUID) -> set[UUID]:
     }
 
 
+async def _reko_not_relevant(db: AsyncSession, incident_ids: list[UUID]) -> set[UUID]:
+    """Incidents whose filed Reko says «nicht relevant»: the KP closes them instead of disponieren."""
+    if not incident_ids:
+        return set()
+    result = await db.execute(
+        select(RekoReport.incident_id).where(
+            RekoReport.incident_id.in_(incident_ids),
+            RekoReport.is_draft.is_(False),
+            RekoReport.is_relevant.is_(False),
+        )
+    )
+    return set(result.scalars())
+
+
 def _step(
     facts: IncidentFacts,
     planned: PlannedStep,
@@ -337,11 +353,14 @@ async def build_state(db: AsyncSession, event_id: UUID, *, now: datetime | None 
     ids = [i.id for i in all_incidents]
     broken_down = await assignments_with_fact(db, ids, "vehicle_down")
     on_site = await assignments_with_fact(db, ids, "vehicle_on_site")
+    not_relevant = await _reko_not_relevant(db, [i.id for i in all_incidents if i.status == "reko_done"])
+    down_at = await latest_breakdown_at(db, [i.id for i in all_incidents if i.status == "enroute"])
     for incident in all_incidents:
         facts = _facts(incident, broken_down, on_site)
         planned = plan_steps(facts, gps=gps)
         if not planned and incident.status == "complete":
             continue
+        move = None if planned else kp_move(facts, reko_not_relevant=incident.id in not_relevant)
         held = incident.id in run.held
         is_mitspieler = incident.id in mitspieler
         steps = [
@@ -356,7 +375,16 @@ async def build_state(db: AsyncSession, event_id: UUID, *, now: datetime | None 
             )
             for index, p in enumerate(planned)
         ]
-        incidents.append(RegieIncident(incident_id=incident.id, held=held, mitspieler=is_mitspieler, steps=steps))
+        incidents.append(
+            RegieIncident(
+                incident_id=incident.id,
+                held=held,
+                mitspieler=is_mitspieler,
+                steps=steps,
+                kp_move=move,
+                kp_waiting_since=kp_waiting_since(facts, move, down_at=down_at.get(incident.id)) if move else None,
+            )
+        )
 
     automatik = await read_autogen_state(db, event_id)
     return RegieStateResponse(

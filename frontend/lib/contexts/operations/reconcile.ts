@@ -60,7 +60,7 @@ export interface EventRows {
       string,
       ReadonlyArray<
         Pick<ApiAssignment, "id" | "resource_type" | "resource_id" | "driver_stay" | "is_leader"> &
-          Partial<Pick<ApiAssignment, "purpose" | "reko_position">>
+          Partial<Pick<ApiAssignment, "purpose" | "reko_position" | "down_in_exercise">>
       >
     >
   >
@@ -176,6 +176,7 @@ export function reconcileEvent(
             name: vehicle.name,
             callsign: vehicle.radio_call_sign || null,
             driverStay: assignment.driver_stay || false,
+            downInExercise: assignment.down_in_exercise,
           })
         }
       }

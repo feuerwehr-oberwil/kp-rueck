@@ -8,7 +8,7 @@ import type { Operation } from '@/lib/contexts/operations-context'
 import { getOperationStatusLabel } from '@/lib/status-labels'
 import { countdownText } from '@/lib/training-regie'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DriveProgress, useStepLabel } from '@/components/training/regie-labels'
+import { DriveProgress, KpMoveText, useStepLabel } from '@/components/training/regie-labels'
 import { useRegie } from '@/components/training/regie-provider'
 
 /** A small neutral tag on a row: «gehalten», «Mitspieler», «Rapport bleibt aus». */
@@ -16,7 +16,7 @@ export function RegieTag({ children }: { children: string }) {
   return <span className="rounded-full border border-border px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground">{children}</span>
 }
 
-/** Line 2 of a row: status, then what the field does next (or why it waits, or that its Rapport stays missing). */
+/** Line 2 of a row: status, then what the field does next (or why it waits, or that its Rapport stays missing) – or what the KP must do. */
 function IncidentLine({ op, regie }: { op: Operation; regie: ApiRegieIncident }) {
   const t = useTranslations('training.regie')
   const stepLabel = useStepLabel()
@@ -42,6 +42,12 @@ function IncidentLine({ op, regie }: { op: Operation; regie: ApiRegieIncident })
         </span>
       )}
       {step?.withheld && <RegieTag>{t('rapportWithheld')}</RegieTag>}
+      {!step && regie.kp_move && (
+        <span>
+          {'· '}
+          <KpMoveText regie={regie} clock={clock} />
+        </span>
+      )}
       {regie.held && <RegieTag>{t('held')}</RegieTag>}
       {regie.mitspieler && <RegieTag>{t('mitspieler')}</RegieTag>}
     </span>

@@ -29,6 +29,7 @@ from ..models import (
 from ..services.audit import log_action
 from ..services.ranks import rank_tier
 from ..services.rapport_rows import left_on_site_assignment_ids
+from ..services.vehicle_facts import assignments_with_fact, broke_down_in_event
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
 from .locking import (
@@ -136,6 +137,23 @@ def ensure_assignable(
         )
 
 
+async def ensure_not_down_in_exercise(db: AsyncSession, resource: AssignableResource, event: Event) -> None:
+    """Refuse a vehicle that broke down in this Übung (409) – next to ``ensure_assignable``.
+
+    Called where a NEW row would make it drive again: the assign, the transfer and the Auftrag
+    assign. The breakdown is an Übung fact (`vehicle_facts`), never the shared readiness, so it
+    holds for this Übung only.
+    """
+    if not event.training_flag or not isinstance(resource, Vehicle):
+        return
+    if await broke_down_in_event(db, resource.id, event.id):
+        raise ResourceNotAssignableError(
+            ErrorCode.TRAINING_VEHICLE_DOWN,
+            f"«{resource.name}» ist in dieser Übung ausgefallen und kann nicht mehr zugewiesen werden.",
+            params={"name": resource.name},
+        )
+
+
 async def lock_for_new_assignment(
     db: AsyncSession,
     incident_id: uuid.UUID,
@@ -238,6 +256,7 @@ async def assign_resource(
     if event is None:
         raise LookupError(f"event {incident.event_id} does not exist")
     ensure_assignable(resource, event=event, incident=incident)
+    await ensure_not_down_in_exercise(db, resource, event)
     if exclusive:
         await ensure_not_busy(db, resource, resource_type, event_id=incident.event_id, incident_id=incident_id)
 
@@ -739,6 +758,8 @@ async def get_assignments_by_event(
 
     result = await db.execute(assignments_query)
     assignments = result.scalars().all()
+    # The vehicles that broke down in the Übung: the card says «ausgefallen (Übung)».
+    broken_down = await assignments_with_fact(db, incident_ids, "vehicle_down")
 
     # Group by incident_id
     assignments_by_incident: dict[uuid.UUID, list[schemas.AssignmentResponse]] = {}
@@ -746,7 +767,9 @@ async def get_assignments_by_event(
         if assignment.incident_id not in assignments_by_incident:
             assignments_by_incident[assignment.incident_id] = []
 
-        assignments_by_incident[assignment.incident_id].append(schemas.AssignmentResponse.model_validate(assignment))
+        response = schemas.AssignmentResponse.model_validate(assignment)
+        response.down_in_exercise = assignment.id in broken_down
+        assignments_by_incident[assignment.incident_id].append(response)
 
     return assignments_by_incident
 
@@ -1278,6 +1301,7 @@ async def transfer_assignments(
     moved = {key: resources[key] for key in moved_keys if key in resources}
     for resource in moved.values():
         ensure_assignable(resource, event=target_event, incident=target_incident)
+        await ensure_not_down_in_exercise(db, resource, target_event)
     if exclusive:
         await _ensure_held_only_by(db, moved, target_event.id, {source_incident_id, target_incident_id})
 

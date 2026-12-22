@@ -18,10 +18,10 @@ import type { Operation } from '@/lib/contexts/operations-context'
 import { formatEta, liveDrive } from '@/lib/gps-sim'
 import { usePolling } from '@/lib/hooks/use-polling'
 import { getOperationStatusLabel } from '@/lib/status-labels'
-import { countdownText } from '@/lib/training-regie'
+import { countdownText, injectFits } from '@/lib/training-regie'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { DriveProgress, STEP_ICON, useStepLabel } from '@/components/training/regie-labels'
+import { DriveProgress, KpMoveText, STEP_ICON, useStepLabel } from '@/components/training/regie-labels'
 import { RegieNewSiteForm } from '@/components/training/regie-new-site'
 import { useRegie } from '@/components/training/regie-provider'
 import { RegieSheet, RegieSheetSection, RegieTile } from '@/components/training/regie-sheet'
@@ -60,7 +60,9 @@ function Vehicles({ op }: { op: Operation }) {
                     {vehicle.name}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {drive && live
+                    {vehicle.downInExercise
+                      ? t('regie.vehicleDown')
+                      : drive && live
                       ? t('regie.vehicleDrive', {
                           target: drive.kind === 'magazin' ? t('regie.magazin') : drive.target_label,
                           percent: Math.round(live.progress * 100),
@@ -139,7 +141,9 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
 
           <RegieSheetSection title={t('regie.fieldSteps')}>
             {!regie || regie.steps.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t('regie.noFieldStep')}</p>
+              <p className="text-xs text-muted-foreground">
+                {regie?.kp_move ? <KpMoveText regie={regie} clock={clock} /> : t('regie.noFieldStep')}
+              </p>
             ) : (
               <ul className="space-y-1.5">
                 {regie.steps.map((step) => {
@@ -199,7 +203,7 @@ export function RegieIncidentSheet({ op, onClose }: { op: Operation | null; onCl
                 icon={Wrench}
                 label={t('simulation.injectBreakdown')}
                 hint={t('simulation.injectBreakdownDesc')}
-                disabled={isBusy(`inject:${op.id}`) || op.vehicles.length === 0}
+                disabled={isBusy(`inject:${op.id}`) || !injectFits('breakdown', op)}
                 onClick={() => void actions.inject('breakdown', op)}
               />
               <RegieTile

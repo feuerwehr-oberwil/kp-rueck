@@ -464,6 +464,14 @@ describe('a chip on a touch screen', () => {
   })
 })
 
+describe('a vehicle that broke down in the Übung', () => {
+  it('says «ausgefallen (Übung)» on its chip instead of where its driver goes', () => {
+    renderCard(CARD_VIEW_PRESETS.standard, operation({ vehicles: [assignedVehicle('TLF Oberwil', { downInExercise: true })] }))
+    expect(screen.getByText('ausgefallen (Übung)')).toBeInTheDocument()
+    expect(screen.queryByText('kehrt zurück')).not.toBeInTheDocument()
+  })
+})
+
 /**
  * «Echt-Alarm in Übung» — the ONE per-incident training marker.
  *

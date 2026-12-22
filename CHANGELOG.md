@@ -133,6 +133,16 @@ will keep holding.
 
 ### Changed
 
+- **The Regie says what the KP owes, and a broken-down vehicle stays down.** Without a field
+  step, a Regie row and its sheet name the KP's move and how long it waits («KP: disponieren ·
+  wartet 6:20», «KP: abschliessen» after a Reko «nicht relevant», «KP: Ersatz disponieren»).
+  After «Fahrzeug fällt aus» the vehicle's chip on the card and in the sheet says «ausgefallen
+  (Übung)», assigning it again in the same Übung is a 409 (`training_vehicle_down`), and the
+  sheet's breakdown tile greys out by the menu's rule. A running Automatik with nobody checked
+  in (or a check-in still trickling) says so beside the switch. The pickup inject is «Abholung
+  nötig» / «Abholung disponiert» everywhere, and the help says what an Übung shares (simulated
+  positions) and names the «heisse Phase». API: `RegieIncident.kp_move` / `kp_waiting_since`
+  and `AssignmentResponse.down_in_exercise` (additive). No migration.
 - **«Jetzt verschieben» of a vehicle takes its Fahrer along.** Moved from one Einsatz, the
   vehicle's Fahrer leaves the old crew with it, in the same transaction; the rest of the crew
   stays. The two-step path (an Auftrag, several holders, a closed source) still moves the

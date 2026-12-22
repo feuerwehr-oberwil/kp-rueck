@@ -5891,7 +5891,7 @@ export interface paths {
         put?: never;
         /**
          * Simulate Pickup
-         * @description Inject "Abholung nötig" / "Abholung erledigt" on its own (decision 24).
+         * @description Inject "Abholung nötig" / "Abholung disponiert" on its own (decision 24).
          *
          *     Until now a pickup could only be simulated bundled with "Einsatz beendet",
          *     which is the one moment a real crew often does *not* know yet: the vehicle
@@ -5900,7 +5900,7 @@ export interface paths {
          *     raise the warning but never clear it.
          *
          *     Goes through ``crud.feld.record_pickup``, so the Restliste, the map and the
-         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «erledigt»
+         *     warning bell behave exactly as they do for a crew tapping on `/feld`. «disponiert»
          *     is the lift that came (``self_drive=False``), never «Wir fahren selbst».
          */
         post: operations["simulate_pickup_api_training_events__event_id__simulate_pickup__incident_id__post"];
@@ -6586,6 +6586,11 @@ export interface components {
              * @enum {string}
              */
             purpose?: "crew" | "reko";
+            /**
+             * Down In Exercise
+             * @default false
+             */
+            down_in_exercise?: boolean;
         };
         /**
          * AssignmentUpdate
@@ -12434,6 +12439,10 @@ export interface components {
             mitspieler: boolean;
             /** Steps */
             steps: components["schemas"]["RegieStep"][];
+            /** Kp Move */
+            kp_move?: ("dispatch" | "close" | "replace") | null;
+            /** Kp Waiting Since */
+            kp_waiting_since?: string | null;
         };
         /**
          * RegieStateResponse
