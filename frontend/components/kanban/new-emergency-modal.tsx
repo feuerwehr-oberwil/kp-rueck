@@ -252,6 +252,16 @@ export function NewEmergencyModal({
     keepDraft(draftKey(userId, formEventId.current), latestForm.current)
   }
 
+  // The Einsatzort hands an address over only once it is taken (Enter, a hit, leaving the field);
+  // the draft has it from the first letter. The pin belongs to the address taken before.
+  const keepTypedLocation = (text: string) => {
+    const form = latestForm.current
+    keepDraft(
+      draftKey(userId, formEventId.current),
+      text.trim() === form.location.trim() ? form : { ...form, location: text, coordinates: null },
+    )
+  }
+
   // Form validation state
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [showValidationErrors, setShowValidationErrors] = useState(false)
@@ -459,6 +469,7 @@ export function NewEmergencyModal({
                     coordinates: lat !== null && lon !== null ? [lat, lon] : null
                   }))
                 }
+                onTyping={keepTypedLocation}
                 // Desktop: straight into the Einsatzort. Phone: no keyboard until a field is
                 // tapped — the sheet itself does not focus a field either (ui/sheet.tsx).
                 autoFocus={open && !isMobile}
