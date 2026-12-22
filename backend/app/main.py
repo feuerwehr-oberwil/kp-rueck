@@ -76,6 +76,7 @@ from .ensure_accounts import ensure_dev_bypass_user
 from .environment import ROLE_STANDBY, blocked_domains, deployment_role
 from .middleware.audit import AuditMiddleware
 from .middleware.body_limit import BodyLimitMiddleware
+from .middleware.deadlock_replay import DeadlockReplayMiddleware
 from .middleware.rate_limit import limiter, rate_limit_exceeded_handler
 from .middleware.request_id import RequestIDMiddleware, get_request_id, request_id_var
 from .middleware.security_headers import SecurityHeadersMiddleware
@@ -253,6 +254,9 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 app.add_exception_handler(Exception, unhandled_exception_handler)
 
+
+# Innermost: a save a database deadlock cancelled runs again before anything outside sees it.
+app.add_middleware(DeadlockReplayMiddleware)
 
 # NOTE: CORS middleware must be added BEFORE wrapping with Socket.IO
 # This ensures it applies to both WebSocket and regular HTTP requests

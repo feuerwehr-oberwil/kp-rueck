@@ -240,6 +240,11 @@ will keep holding.
 
 ### Fixed
 
+- **A save that lost against another one in the same moment is repeated by the server.** When two
+  people saved at once, the database could cancel one of them (a deadlock); the operator got an
+  error and had to save again. The server now repeats it once and logs it («cancelled by a database
+  deadlock»). Uploads and the standby sync are left out.
+
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
     earliest of merged alarms) instead of when the card was made; the confirm calls the row

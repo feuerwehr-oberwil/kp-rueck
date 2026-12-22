@@ -3,6 +3,8 @@
 import inspect
 import logging
 from collections.abc import AsyncGenerator, Callable
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
 from fastapi import Depends
@@ -31,6 +33,17 @@ _AFTER_COMMIT = "kp_after_commit"
 _AFTER_ROLLBACK = "kp_after_rollback"
 
 
+@dataclass
+class RequestCommits:
+    """Has anything been committed during this request? Then it must not run a second time."""
+
+    any: bool = False
+
+
+#: Set per request by ``middleware/deadlock_replay.py``, marked by every ``AppSession.commit()``.
+request_commits: ContextVar[RequestCommits | None] = ContextVar("request_commits", default=None)
+
+
 class AppSession(AsyncSession):
     """The app's session: `commit()` also runs what `after_commit()` queued on it – afterwards.
 
@@ -42,6 +55,8 @@ class AppSession(AsyncSession):
 
     async def commit(self) -> None:
         await super().commit()
+        if (commits := request_commits.get()) is not None:
+            commits.any = True
         self.info.pop(_AFTER_ROLLBACK, None)
         queued = self.info.pop(_AFTER_COMMIT, [])
         for emit in queued:
