@@ -943,6 +943,19 @@ class TestLateCoordinates:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_they_reach_an_open_alarmeingang_when_the_alarm_has_no_card(
+        self, client: AsyncClient, db_session: AsyncSession, webhook_secret: str
+    ):
+        await self._deliver(client, self.ALARM, "webhook")
+        with patch("app.services.alarm_attach.broadcast_divera_responses_update", new_callable=AsyncMock) as reload:
+            await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+            await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+        reload.assert_awaited_once()
+        alarm = (await db_session.scalars(select(DiveraEmergency).where(DiveraEmergency.divera_id == 555020))).one()
+        assert (float(alarm.latitude), float(alarm.longitude)) == (47.51, 7.55)
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_a_point_somebody_set_or_removed_stays(
         self, client: AsyncClient, db_session: AsyncSession, auto_attach_event: Event, webhook_secret: str
     ):

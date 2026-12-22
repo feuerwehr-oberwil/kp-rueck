@@ -213,6 +213,8 @@ async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload)
     if emergency is None or pin(emergency.latitude, emergency.longitude):
         return
     emergency.latitude, emergency.longitude = payload.lat, payload.lng
+    # An open Alarmeingang reads the pool again; no Ereignis or Einsatz has new Rückmeldungen.
+    after_commit(db, broadcast_divera_responses_update, set(), set())
     card = await lock_incident(db, emergency.created_incident_id) if emergency.created_incident_id else None
     if (
         card is None
