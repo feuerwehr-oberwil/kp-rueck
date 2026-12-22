@@ -867,8 +867,6 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 | `<` / `,` | Statut précédent |
 | `Delete` / `Backspace` | Supprimer – tout de suite, « Annuler » dans le toast rétablit l’intervention, plus tard « Restaurer l’intervention » dans le journal |
 
-`Shift+1-3`, `0` et `1-9` fonctionnent aussi dans la fenêtre de détail ouverte.
-
 ### Tableau kanban – vue
 | Raccourci | Action |
 |----------|--------|

@@ -6,24 +6,6 @@ import type { Operation } from "@/lib/contexts/operations-context"
 import { readJson, writeJson } from "@/lib/utils/safe-storage"
 import { isTypingTarget } from "@/lib/typing-target"
 
-interface AvailableVehicle {
-  id: string
-  name: string
-  type: string
-}
-
-interface UseOperationDetailShortcutsParams {
-  /** Modal open state — listener only attaches while true. */
-  enabled: boolean
-  /** The incident the modal is bound to. */
-  operation: Operation | null
-  /** Vehicles in the modal's quick-assign list (max 5 used). */
-  availableVehicles: AvailableVehicle[]
-  onUpdate: (updates: Partial<Operation>) => void
-  onAssignVehicle: (vehicleId: string, vehicleName: string, operationId: string) => void
-  onRemoveVehicle: (operationId: string, vehicleId: string) => void
-}
-
 const SHIFT_PRIORITY_KEYS: Record<string, Operation["priority"]> = {
   "1": "low",
   "!": "low",
@@ -31,68 +13,6 @@ const SHIFT_PRIORITY_KEYS: Record<string, Operation["priority"]> = {
   "@": "medium",
   "3": "high",
   "#": "high",
-}
-
-/**
- * Wires the operation-detail modal's keyboard shortcuts:
- *   Shift+1 / Shift+2 / Shift+3 — set priority low / medium / high
- *   0                            — toggle "zu Fuss"
- *   1..5                         — assign or remove the Nth quick-assign vehicle
- *
- * Listener is detached whenever `enabled` flips false or the modal unmounts,
- * so shortcuts can't fire while the modal is closed.
- */
-export function useOperationDetailShortcuts({
-  enabled,
-  operation,
-  availableVehicles,
-  onUpdate,
-  onAssignVehicle,
-  onRemoveVehicle,
-}: UseOperationDetailShortcutsParams): void {
-  useEffect(() => {
-    if (!enabled || !operation) return
-
-    const handleKeyPress = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return
-
-      if (event.shiftKey) {
-        const priority = SHIFT_PRIORITY_KEYS[event.key]
-        if (priority) {
-          event.preventDefault()
-          onUpdate({ priority })
-          return
-        }
-      }
-
-      if (event.key === "0" && !event.shiftKey) {
-        event.preventDefault()
-        onUpdate({ zuFuss: !operation.zuFuss })
-        return
-      }
-
-      const vehicleIndex = Number.parseInt(event.key, 10) - 1
-      if (
-        !Number.isNaN(vehicleIndex) &&
-        vehicleIndex >= 0 &&
-        vehicleIndex < 5 &&
-        vehicleIndex < availableVehicles.length
-      ) {
-        const vehicle = availableVehicles[vehicleIndex]
-        if (!vehicle) return
-        event.preventDefault()
-        const isAssigned = operation.vehicles.some((v) => v.vehicleId === vehicle.id)
-        if (isAssigned) {
-          onRemoveVehicle(operation.id, vehicle.id)
-        } else {
-          onAssignVehicle(vehicle.id, vehicle.name, operation.id)
-        }
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyPress)
-    return () => window.removeEventListener("keydown", handleKeyPress)
-  }, [enabled, operation, availableVehicles, onUpdate, onAssignVehicle, onRemoveVehicle])
 }
 
 /** The three tabs of the incident detail. Declared here, next to the shortcuts,
@@ -188,9 +108,8 @@ export function rememberDetailTab(incidentId: string, tab: OperationDetailTab): 
  * The detail is tabbed, so a shortcut can aim at a control that is not on
  * screen: priority, "zu Fuss" and the quick-assign fleet all live on Übersicht
  * now, and a keypress fired from Rapport or Verlauf must bring that tab
- * forward, or the operator gets a silent mutation they cannot see. This
- * resolver shares its key matching with the handler above on purpose — one
- * table of keys, so the two cannot drift apart.
+ * forward, or the operator gets a silent mutation they cannot see. The keys
+ * themselves are the board's (`use-kanban-shortcuts.ts`).
  */
 export function resolveShortcutTab(
   event: Pick<KeyboardEvent, "key" | "shiftKey" | "target">,
@@ -353,9 +272,9 @@ export function useOperationDetailTabArrows({
 }
 
 /**
- * Keeps the visible tab in step with the shortcut keys. Purely a view concern —
- * it never mutates the incident, so it is safe to mount next to (or without)
- * `useOperationDetailShortcuts`.
+ * Keeps the side panel's visible tab in step with the board's keys, which stay live beside it.
+ * Purely a view concern — it never mutates the incident. Not for the detail window: over the
+ * board those keys do nothing.
  */
 export function useOperationDetailShortcutTabs({
   enabled,

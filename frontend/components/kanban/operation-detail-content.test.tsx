@@ -11,7 +11,7 @@ import { byAddress } from "@/test-utils/address-text"
 import { noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, resetFieldSaveForTests, setFieldSaveScope } from "@/lib/field-save"
 
 const refreshOperations = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
-const removeReko = vi.hoisted(() => vi.fn())
+const removeReko = vi.hoisted(() => vi.fn(async () => true))
 // The board sync's fleet (`useOperations().vehicles`) – the quick-assign shortcuts count it.
 const fleet = vi.hoisted(() => ({ vehicles: [] as Array<{ id: string; name: string; type: string; status: string; display_order: number }> }))
 const sourcePerson = vi.hoisted((): Person => ({
@@ -439,7 +439,7 @@ describe("OperationDetailContent", () => {
     renderWithIntl(
       <OperationDetailContent
         operation={operation}
-        layout="modal"
+        layout="panel"
         materials={[]}
         onUpdate={vi.fn()}
         onAssignVehicle={vi.fn()}
@@ -447,9 +447,9 @@ describe("OperationDetailContent", () => {
       />,
     )
 
-    // Every mutating shortcut now aims at a control on Übersicht: priority,
-    // "zu Fuss" and the quick-assign fleet all sit there. Fired from another
-    // tab, the operator must be shown the change.
+    // The board's keys stay live beside the panel, and all of them aim at a control on
+    // Übersicht: priority, "zu Fuss", the quick-assign fleet. Fired from another tab, the
+    // operator must be shown the change.
     for (const key of [
       { key: "0" },
       { key: "3", shiftKey: true },

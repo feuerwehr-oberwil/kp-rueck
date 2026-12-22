@@ -867,8 +867,6 @@ bist. Was etwas ändert, wirkt nur auf die ausgewählte Karte, nie auf die unter
 | `<` / `,` | Status zurück |
 | `Delete` / `Backspace` | Löschen – sofort, «Rückgängig» im Toast holt den Einsatz zurück, später «Einsatz wiederherstellen» im Verlauf |
 
-`Shift+1-3`, `0` und `1-9` funktionieren auch im geöffneten Detail-Dialog.
-
 ### Kanban-Board – Ansicht
 | Shortcut | Aktion |
 |----------|--------|
