@@ -89,6 +89,20 @@ function renderBare(props: Partial<React.ComponentProps<typeof MobileIncidentLis
   )
 }
 
+describe('MobileIncidentListView — before the first answer', () => {
+  it('says that it is loading, not that there are no Einsätze', () => {
+    renderBare({ isLoading: true })
+    expect(screen.getByText('Einsätze werden geladen …')).toBeInTheDocument()
+    expect(screen.queryByText('Keine aktiven Einsätze')).not.toBeInTheDocument()
+  })
+
+  it('says that the load failed, not that there are no Einsätze', () => {
+    renderBare({ loadFailed: true })
+    expect(screen.getByRole('alert')).toHaveTextContent('Einsätze konnten nicht geladen werden')
+    expect(screen.queryByText('Keine aktiven Einsätze')).not.toBeInTheDocument()
+  })
+})
+
 describe('MobileIncidentListView — the search', () => {
   afterEach(() => {
     groupsState.groups = []
