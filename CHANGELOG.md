@@ -30,6 +30,22 @@ will keep holding.
 
 ### Added
 
+- **KP Front's version on the board, a correction, and the Übung rehearsal.**
+  - The card's chip «an KP Front 02:30» turns amber with «· seither geändert» once the card
+    differs from the version KP Front opened; its hover says to align the rest by radio.
+  - When the address moved since, «An KP Front übergeben» opens «Korrektur an KP Front senden?»
+    with the old and new place and pin. KP Front (kp-front #995) offers the new address to its
+    crew while the Einsatz is open there, but never confirms it. So nothing claims success: the
+    chip says «Korrektur gesendet, nicht bestätigt», amber, and points to the radio; the Verlauf
+    and the Einsatztagebuch say the same with «alt → neu».
+  - A first hand-over onto an Einsatz KP Front has already (the Divera alarm both apps got) says
+    «gesendet, nicht bestätigt» the same way.
+  - Automatic migration: `incidents.kp_front_handoff_sent` (the alarm KP Front opened) and
+    `kp_front_handoff_unconfirmed` (what it got without confirming).
+  - Every Übung offers the hand-over, also where KP Front is not set up: the confirm shows the
+    list, the rehearsal text and «KP Front ist auf diesem System nicht eingerichtet – die Liste
+    zeigt, was ginge.»; the send stays off. In the demo the Übung text replaces «Im Demo aus».
+
 - **Somebody who went home while still assigned shows on the card.** An amber line under the
   crew says «Frei Daniel ausgecheckt 02:31 · Noch zugewiesen», with «Freigeben» for editors; the
   wall and the share link show only «1 ausgecheckt · noch zugewiesen». In the Appell, a click on
@@ -282,7 +298,7 @@ will keep holding.
     «Alarmierung». A card typed in here still sends its creation.
   - The card stores the version KP Front opened (migration: `incidents.kp_front_handoff_fingerprint`),
     and the preview says `sent`: `same`, `changed` (e.g. the address moved since) or `unknown`
-    (KP Front kept an earlier version). The board's hint for it waits for a mock.
+    (KP Front kept an earlier version).
   - In an Übung the confirm says how to rehearse it: «Nur Übung · In KP Front ‹Übung› wählen. Ort
     und Meldung vorlesen. Ankunft und Rückfahrt per Funk abgleichen.»
   - A «Mittel» card reads «Mittel → Normal in KP Front». The alarm-intake guide now says what a

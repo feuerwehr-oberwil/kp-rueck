@@ -479,6 +479,9 @@ class _Collector:
                 # KP Front had it already (an earlier send's answer was lost) and keeps THAT
                 # version: the line says so for whoever opens the Verlauf later.
                 data["kept_earlier"] = True
+            if action == "kp_front_handoff" and isinstance(correction := changes.get("correction"), dict):
+                # A correction of the address (mock pick 23 A): the line names old and new.
+                data["correction_from"], data["correction_to"] = correction.get("from"), correction.get("to")
             self.add(
                 key=key,
                 kind="incident",
