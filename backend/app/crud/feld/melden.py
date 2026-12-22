@@ -54,7 +54,6 @@ from ...models import (
     IncidentGroupAssignment,
     Personnel,
     StatusTransition,
-    Vehicle,
 )
 from ...services import notification_params as texts
 from ...services.audit import log_action
@@ -63,6 +62,7 @@ from ...services.notification_service import create_field_notification
 from .. import events as events_crud
 from ..assignments import ResourceNotAssignableError, ensure_assignable
 from ..group_assignments import auftrag_is_closed, mirror_to_auftrag
+from ..holdings import vehicles_at
 from ..locking import lock_incidents_with_groups, lock_resources
 from .reports import _location
 
@@ -563,19 +563,10 @@ async def own_reports(
     # Which vehicles the KP put on each one. It is the only thing a reporter
     # actually wants from the board's side of the story: "das TLF 2 fährt hin"
     # is the answer to "hat das jemand gesehen?".
-    vehicle_rows = await db.execute(
-        select(IncidentAssignment.incident_id, Vehicle.name)
-        .join(Vehicle, Vehicle.id == IncidentAssignment.resource_id)
-        .where(
-            IncidentAssignment.incident_id.in_([incident.id for incident in incidents]),
-            IncidentAssignment.resource_type == "vehicle",
-            IncidentAssignment.unassigned_at.is_(None),
-        )
-        .order_by(Vehicle.display_order, Vehicle.name)
-    )
-    vehicles: dict[uuid.UUID, list[str]] = {}
-    for incident_id, name in vehicle_rows.all():
-        vehicles.setdefault(incident_id, []).append(name)
+    vehicles = {
+        incident_id: list(dict.fromkeys(vehicle.name for vehicle, _ in found))
+        for incident_id, found in (await vehicles_at(db, incidents)).items()
+    }
 
     # Both halves of the rule, so «Korrigieren» on the phone and the 409 on the
     # write path never disagree: a card the KP disponierte and then dragged back

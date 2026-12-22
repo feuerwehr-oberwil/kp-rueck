@@ -29,6 +29,8 @@ from app.models import (
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
     Material,
     Personnel,
     SchadenplatzReport,
@@ -608,7 +610,6 @@ class TestTheRouteOwnsItsCrew:
     async def test_a_crew_assigned_to_the_route_sees_every_stop(
         self, db_session: AsyncSession, test_event: Event, test_user: User
     ):
-        from app.models import IncidentGroup, IncidentGroupAssignment
 
         first = await _incident(db_session, test_event, test_user, "Stop eins")
         second = await _incident(db_session, test_event, test_user, "Stop zwei")
@@ -638,7 +639,6 @@ class TestTheRouteOwnsItsCrew:
         # Einsatzleiter were built from per-incident rows too, so the crew that
         # could finally find their Schadenplatz opened it to "keine Ressourcen"
         # and "kein EL erfasst" — while standing next to both.
-        from app.models import IncidentGroup, IncidentGroupAssignment
 
         stop = await _incident(db_session, test_event, test_user, "Kirchgasse 8")
         leader = await _person(db_session, "Graf Thomas")
@@ -682,7 +682,6 @@ class TestTheRouteOwnsItsCrew:
     async def test_a_vehicle_on_the_route_puts_its_driver_on_every_stop(
         self, db_session: AsyncSession, test_event: Event, test_user: User
     ):
-        from app.models import IncidentGroup, IncidentGroupAssignment
 
         first = await _incident(db_session, test_event, test_user, "Stop eins")
         second = await _incident(db_session, test_event, test_user, "Stop zwei")
@@ -720,7 +719,6 @@ class TestTheRouteOwnsItsCrew:
         nothing on the page to say otherwise (the field surface deliberately does
         not show the Schadenplatz-Status).
         """
-        from app.models import IncidentGroup, IncidentGroupAssignment
 
         first = await _incident(db_session, test_event, test_user, "Stop eins")
         second = await _incident(db_session, test_event, test_user, "Stop zwei")
@@ -761,7 +759,6 @@ class TestTheRouteOwnsItsCrew:
         `is_active_assignment` is what puts a row under «Früher» with «Nicht mehr
         zugeteilt» instead of leaving it at the top as the job in hand.
         """
-        from app.models import IncidentGroup, IncidentGroupAssignment
 
         stop = await _incident(db_session, test_event, test_user, "Kirchgasse 8")
         driver = await _person(db_session, "Keller Thomas")
@@ -1117,6 +1114,45 @@ class TestPickupAcks:
 
         row = await self._row(db_session, test_event, person, incident)
         assert row["pickup_vehicle"] == "Mowa"
+
+    @pytest.mark.asyncio
+    async def test_a_vehicle_put_on_the_auftrag_after_the_request_is_the_ack_too(
+        self, db_session: AsyncSession, test_event: Event, test_user: User
+    ):
+        person = await _person(db_session, "Egger Olivier")
+        incident = await self._requested(db_session, test_event, test_user, person)
+        group = IncidentGroup(id=uuid.uuid4(), event_id=test_event.id, name="Sturmholz Nord")
+        db_session.add(group)
+        await db_session.commit()
+        incident.group_id = group.id
+        now = datetime.now(UTC)
+        # The crew's own vehicle: at the stop before the request, copied to the Auftrag after it
+        # (`mirror_to_auftrag`). It is no pickup.
+        there = await _vehicle(db_session, "TLF 1")
+        db_session.add_all(
+            [
+                IncidentAssignment(
+                    incident_id=incident.id,
+                    resource_type="vehicle",
+                    resource_id=there.id,
+                    assigned_at=now - timedelta(hours=1),
+                ),
+                IncidentGroupAssignment(
+                    incident_group_id=group.id, resource_type="vehicle", resource_id=there.id, assigned_at=now
+                ),
+            ]
+        )
+        await db_session.commit()
+        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] is None
+
+        mowa = await _vehicle(db_session, "Mowa")
+        db_session.add(
+            IncidentGroupAssignment(
+                incident_group_id=group.id, resource_type="vehicle", resource_id=mowa.id, assigned_at=now
+            )
+        )
+        await db_session.commit()
+        assert (await self._row(db_session, test_event, person, incident))["pickup_vehicle"] == "Mowa"
 
     @pytest.mark.asyncio
     async def test_a_kp_clear_reads_as_disponiert_but_a_crew_clear_does_not(

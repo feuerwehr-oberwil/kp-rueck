@@ -7,6 +7,7 @@ dangers, KP messages, pickup acknowledgements). Who may see which Schadenplatz i
 """
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import and_, select
@@ -26,6 +27,7 @@ from ...models import (
     Vehicle,
 )
 from ...services.incident_dispatch import dispatched_incident_ids, rapport_applies
+from ..holdings import vehicles_at
 from ..reko_assignment import person_reko_rows
 from .reports import is_automation_user
 from .requests import requests_for_incidents
@@ -332,8 +334,8 @@ async def _pickup_acks(
 
     * ``pickup_seen`` — the `field_pickup` warning bell for the OPEN request was
       dismissed. Dismissing a warning is the KP saying "gesehen".
-    * ``pickup_vehicle`` — a vehicle was put on this Schadenplatz AFTER the
-      request. That is what dispatching a pickup looks like on the board, and
+    * ``pickup_vehicle`` — a vehicle was put on this Schadenplatz, or on its
+      Auftrag, AFTER the request. That is what dispatching a pickup looks like on the board, and
       «Mowa disponiert» is the sentence a waiting crew is actually after.
     * ``pickup_resolved_at`` — the KP cleared the flag, which its own UI words
       as «Abholung disponiert». Without this the request just vanished from the
@@ -363,22 +365,15 @@ async def _pickup_acks(
                 continue
             acks.setdefault(incident_id, {})["pickup_seen"] = True
 
-        vehicles = await db.execute(
-            select(IncidentAssignment.incident_id, IncidentAssignment.assigned_at, Vehicle.name)
-            .join(Vehicle, Vehicle.id == IncidentAssignment.resource_id)
-            .where(
-                IncidentAssignment.incident_id.in_(list(open_requests)),
-                IncidentAssignment.resource_type == "vehicle",
-                IncidentAssignment.unassigned_at.is_(None),
-            )
-            .order_by(IncidentAssignment.assigned_at)
-        )
-        for incident_id, assigned_at, name in vehicles.all():
-            requested_at = open_requests.get(incident_id)
-            if requested_at is None or assigned_at < requested_at:
-                continue
-            # Earliest dispatched-after-the-request vehicle wins (ordered query).
-            acks.setdefault(incident_id, {}).setdefault("pickup_vehicle", name)
+        there = await vehicles_at(db, [incidents[incident_id] for incident_id in open_requests])
+        for incident_id, requested_at in open_requests.items():
+            # A vehicle at both levels is there since the first of its rows.
+            since: dict[str, datetime] = {}
+            for vehicle, row in there[incident_id]:
+                since[vehicle.name] = min(row.assigned_at, since.get(vehicle.name, row.assigned_at))
+            sent = {name: at for name, at in since.items() if at >= requested_at}
+            if sent:
+                acks.setdefault(incident_id, {})["pickup_vehicle"] = min(sent, key=sent.__getitem__)
 
     cleared_candidates = [incident_id for incident_id, incident in incidents.items() if not incident.pickup_needed]
     if cleared_candidates:

@@ -19,18 +19,17 @@ from ...database import after_commit
 from ...models import (
     FieldRequest,
     Incident,
-    IncidentAssignment,
     IncidentGroupAssignment,
     Notification,
     SchadenplatzReport,
     User,
-    Vehicle,
 )
 from ...services import notification_params as texts
 from ...services.audit import log_action
 from ...services.incident_display import get_home_city, location_display
 from ...services.notification_service import create_field_notification
 from ...websocket_manager import broadcast_incident_update
+from ..holdings import vehicles_at
 from ..locking import lock_incident_with_group
 from .requests import (
     close_request,
@@ -431,35 +430,13 @@ async def vehicles_with_crew(db: AsyncSession, incident: Incident) -> list[tuple
     vehicle at both levels (``_mirror``) is its Auftrag row, as on /feld
     (``feld/briefings``: the route's copy wins).
     """
-    route: list[tuple[uuid.UUID, str]] = []
-    if incident.group_id is not None:
-        route_rows = await db.execute(
-            select(Vehicle.id, Vehicle.name)
-            .select_from(IncidentGroupAssignment)
-            .join(Vehicle, Vehicle.id == IncidentGroupAssignment.resource_id)
-            .where(
-                IncidentGroupAssignment.incident_group_id == incident.group_id,
-                IncidentGroupAssignment.resource_type == "vehicle",
-                IncidentGroupAssignment.unassigned_at.is_(None),
-            )
-        )
-        route = [(vehicle_id, name) for vehicle_id, name in route_rows.tuples().all()]
-    on_route = {vehicle_id for vehicle_id, _ in route}
-    own = await db.execute(
-        select(Vehicle.id, Vehicle.name, IncidentAssignment.driver_stay)
-        .join(Vehicle, Vehicle.id == IncidentAssignment.resource_id)
-        .where(
-            IncidentAssignment.incident_id == incident.id,
-            IncidentAssignment.resource_type == "vehicle",
-            IncidentAssignment.unassigned_at.is_(None),
-        )
-        .order_by(Vehicle.display_order, Vehicle.name)
-    )
-    lines: list[tuple[str, bool | None]] = [
-        (name, bool(stays)) for vehicle_id, name, stays in own.tuples().all() if vehicle_id not in on_route
+    there = (await vehicles_at(db, [incident]))[incident.id]
+    on_route = {vehicle.id for vehicle, row in there if isinstance(row, IncidentGroupAssignment)}
+    return [
+        (vehicle.name, None if isinstance(row, IncidentGroupAssignment) else row.driver_stay)
+        for vehicle, row in there
+        if isinstance(row, IncidentGroupAssignment) or vehicle.id not in on_route
     ]
-    lines.extend((name, None) for _, name in route)
-    return lines
 
 
 async def vehicle_on_site(db: AsyncSession, incident: Incident) -> str | None:

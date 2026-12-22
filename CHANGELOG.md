@@ -245,6 +245,10 @@ will keep holding.
   the Restliste, the printed Abholliste and the Magazin list on `/feld`. It stands there now with
   the last stop's address, and «Abgeholt» takes it off.
 
+- **`/feld` names an Auftrag's vehicle where it named only the Einsatz's own.** «Von mir gemeldet»
+  says «Disponiert · Pio», and a crew waiting for its Abholung reads which vehicle is coming, also
+  when the KP put that vehicle on the Auftrag.
+
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
     earliest of merged alarms) instead of when the card was made; the confirm calls the row
