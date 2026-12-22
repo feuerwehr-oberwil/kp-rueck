@@ -321,6 +321,7 @@ export function GpsMapSettingsCard({
       }
     >
       <SettingRow label={t("gps.map.staleLabel")} htmlFor={STALE_FIELD_ID} hint={t("gps.map.staleHint")}>
+        <div>
         <div className="flex flex-col gap-1.5">
           <span className="flex items-center gap-2">
             <Input
@@ -353,7 +354,8 @@ export function GpsMapSettingsCard({
           <FormMessage id={formMessageId(STALE_FIELD_ID)}>
             {problem && t(`page.general.validation.${problem}`, { ...STALE_RANGE })}
           </FormMessage>
-          <SettingSaveLine saving={isSaving(GPS_STALE_SETTING)} savedAt={savedAt[GPS_STALE_SETTING]} className="" />
+        </div>
+        <SettingSaveLine saving={isSaving(GPS_STALE_SETTING)} savedAt={savedAt[GPS_STALE_SETTING]} />
         </div>
       </SettingRow>
     </SettingCard>
