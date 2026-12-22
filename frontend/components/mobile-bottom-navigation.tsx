@@ -28,7 +28,8 @@
  * link preview (#26, `select-none` + no touch callout).
  */
 
-import { BookOpenText, Bell, ChartColumn, Columns3, Map as MapIcon, MoreHorizontal, QrCode, Sparkles, Users, Truck, Printer } from 'lucide-react'
+import { Bell, ChartColumn, Columns3, Map as MapIcon, MoreHorizontal, QrCode, Sparkles, Users, Truck, Printer } from 'lucide-react'
+import { SURFACE_ICONS } from '@/components/ui/surface-icons'
 import Link from 'next/link'
 import { useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import { topLoading } from '@/components/ui/top-loading-bar'
@@ -137,7 +138,7 @@ export function MobileBottomNavigation({
   const quickActions: { id: string; label: string; icon: LucideIcon; open: () => void }[] = selectedEvent
     ? [
         ...(isEditor ? [{ id: 'links', label: t('linksAndQr'), icon: QrCode, open: () => setQuickSheet('links') }] : []),
-        { id: 'journal', label: t('journal'), icon: BookOpenText, open: () => setQuickSheet('journal') },
+        { id: 'journal', label: t('journal'), icon: SURFACE_ICONS.verlauf, open: () => setQuickSheet('journal') },
         { id: 'figures', label: t('figures'), icon: ChartColumn, open: toggleFigures },
         ...(isEditor
           ? [

@@ -50,7 +50,6 @@ import {
   Trash2,
   Truck,
   Bell,
-  BookOpen,
   Settings,
   PanelRight,
   Footprints,
@@ -66,16 +65,14 @@ import {
   Timer,
   CheckCircle2,
   Inbox,
-  ClipboardCheck,
-  ListChecks,
   Palette,
   QrCode,
   FileText,
-  BookOpenText,
   NotebookPen,
   ChartColumn,
   Clock,
 } from "lucide-react"
+import { SURFACE_ICONS } from "@/components/ui/surface-icons"
 import { useCommandPaletteHandlers, type IncidentCommand } from "@/lib/contexts/command-palette-context"
 import { openAlarmInbox } from "@/components/alarm-inbox/alarm-inbox-store"
 import { useGroups } from "@/lib/contexts/groups-context"
@@ -477,7 +474,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               <CommandItem
                 onSelect={() => runCommand(() => router.push("/help"))}
               >
-                <BookOpen className="mr-2 h-4 w-4" />
+                <SURFACE_ICONS.hilfe className="mr-2 h-4 w-4" />
                 <span>{t('helpDocs')}</span>
                 <span className="ml-auto text-xs text-muted-foreground">{gPrefixHint("/help")}</span>
               </CommandItem>
@@ -537,7 +534,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               )}
               {onToggleJournal && (
                 <CommandItem onSelect={() => runCommand(onToggleJournal)}>
-                  <BookOpenText className="mr-2 h-4 w-4" />
+                  <SURFACE_ICONS.verlauf className="mr-2 h-4 w-4" />
                   <span>{t('journal')}</span>
                   <span className="ml-auto text-xs text-muted-foreground">J</span>
                 </CommandItem>
@@ -569,13 +566,13 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               </CommandItem>
               {onOpenAttendance && (
                 <CommandItem onSelect={() => runCommand(onOpenAttendance)}>
-                  <ClipboardCheck className="mr-2 h-4 w-4" />
+                  <SURFACE_ICONS.appell className="mr-2 h-4 w-4" />
                   <span>{tKanban('attendance.openButton')}</span>
                 </CommandItem>
               )}
               {onOpenChecklist && (
                 <CommandItem onSelect={() => runCommand(onOpenChecklist)}>
-                  <ListChecks className="mr-2 h-4 w-4" />
+                  <SURFACE_ICONS.checkliste className="mr-2 h-4 w-4" />
                   <span>{tKanban('dashboard.readiness')}</span>
                 </CommandItem>
               )}

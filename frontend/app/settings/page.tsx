@@ -69,10 +69,10 @@ import {
   LifeBuoy,
   MessageSquareWarning,
   MonitorCog,
-  ClipboardCheck,
   Route,
   Plug,
 } from 'lucide-react';
+import { SURFACE_ICONS } from '@/components/ui/surface-icons';
 import { useMessages, useTranslations } from 'next-intl';
 import { useIntlLocale } from '@/lib/date-locale';
 import { PageNavigation } from '@/components/page-navigation';
@@ -179,7 +179,7 @@ const SECTIONS = [
   { id: 'alerting', icon: Megaphone, group: 'operations', editorOnly: true, adminOnly: false },
   { id: 'alarmIntake', icon: Inbox, group: 'operations', editorOnly: true, adminOnly: false },
   { id: 'notifications', icon: Bell, group: 'operations', editorOnly: false, adminOnly: false },
-  { id: 'checklist', icon: ClipboardCheck, group: 'operations', editorOnly: true, adminOnly: false },
+  { id: 'checklist', icon: SURFACE_ICONS.checkliste, group: 'operations', editorOnly: true, adminOnly: false },
   { id: 'auftragTemplates', icon: Route, group: 'operations', editorOnly: true, adminOnly: false },
   { id: 'fallback', icon: LifeBuoy, group: 'operations', editorOnly: true, adminOnly: false },
 

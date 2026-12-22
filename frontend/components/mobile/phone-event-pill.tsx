@@ -20,7 +20,8 @@
  * above its header – the pill in the same 16px inset, on the header's surface.
  */
 
-import { Calendar, ChevronDown, ChevronRight, Eye, HelpCircle, LogOut, Settings } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronRight, Eye, LogOut, Settings } from 'lucide-react'
+import { SURFACE_ICONS } from '@/components/ui/surface-icons'
 import type { LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -153,7 +154,7 @@ export function PhoneEventPill({ className }: { className?: string }) {
           <DropdownMenuSeparator className="my-2" />
           <DropdownMenuLabel className={HEADING}>{t('app')}</DropdownMenuLabel>
           {!isViewer && pageRow('/settings', t('settings'), Settings)}
-          {pageRow('/help', t('help'), HelpCircle)}
+          {pageRow('/help', t('help'), SURFACE_ICONS.hilfe)}
 
           <DropdownMenuSeparator className="my-2" />
           {/* Who is signed in, and the way out – as on KP Front's pill. */}

@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { LoadingStatus } from '@/components/ui/shell-loader'
-import { X, ClipboardCheck, Check, MessageCircle, Send, Binoculars } from 'lucide-react'
+import { X, Check, MessageCircle, Send, Binoculars } from 'lucide-react'
+import { SURFACE_ICONS } from '@/components/ui/surface-icons'
 import { toast } from 'sonner'
 import { apiClient, type ApiShareLink } from '@/lib/api-client'
 import { FeldAccessCard } from '@/components/feld/feld-access-card'
@@ -296,7 +297,7 @@ export function EventSetupChecklist({
         {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2.5">
-            <ClipboardCheck className="h-5 w-5 text-muted-foreground" />
+            <SURFACE_ICONS.checkliste className="h-5 w-5 text-muted-foreground" />
             <h3 className="text-base font-semibold">{t('title')}</h3>
           </div>
           <div className="flex items-center gap-3">

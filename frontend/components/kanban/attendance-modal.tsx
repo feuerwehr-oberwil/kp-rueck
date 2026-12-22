@@ -47,7 +47,8 @@ import { PersonName } from "@/components/person-name"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { CheckCircle2, Circle, LogIn, LogOut, Trash2, Users } from 'lucide-react'
+import { CheckCircle2, Circle, LogIn, LogOut, Trash2 } from 'lucide-react'
+import { SURFACE_ICONS } from '@/components/ui/surface-icons'
 import { apiClient, type ApiCheckInResponse, type ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter, ResponsiveDialogToolbar } from '@/components/ui/responsive-dialog'
@@ -438,7 +439,7 @@ export function AttendanceModal({
         title={
           isMobile ? title : (
             <>
-              <Users className="size-4" />
+              <SURFACE_ICONS.appell className="size-4" />
               {title}
             </>
           )

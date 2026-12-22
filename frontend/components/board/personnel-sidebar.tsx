@@ -15,7 +15,8 @@
 import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { useTranslations } from "next-intl"
 import { QRCodeSVG } from "qrcode.react"
-import { Check, ChevronLeft, Copy, Users } from "lucide-react"
+import { Check, ChevronLeft, Copy } from "lucide-react"
+import { SURFACE_ICONS } from "@/components/ui/surface-icons"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { ShortcutTooltip } from "@/components/ui/shortcut-tooltip"
@@ -97,7 +98,7 @@ function AttendanceButton({ onClick }: { onClick: () => void }) {
       aria-label={t("open")}
       className="relative hit-area inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Users className="size-3.5" />
+      <SURFACE_ICONS.appell className="size-3.5" />
       {t("openButton")}
     </button>
   )

@@ -13,7 +13,8 @@
 import type { ComponentProps, Dispatch, SetStateAction } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { BookOpenText, ClipboardCheck, FileText, Plus, Printer, QrCode, Sparkles, Truck, Waypoints } from "lucide-react"
+import { FileText, Plus, Printer, QrCode, Sparkles, Truck, Waypoints } from "lucide-react"
+import { SURFACE_ICONS } from "@/components/ui/surface-icons"
 import type { LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -288,7 +289,7 @@ export function BoardFooter({
               title={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
               aria-label={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
             >
-              <ClipboardCheck {...TOOLBAR_ICON} />
+              <SURFACE_ICONS.checkliste {...TOOLBAR_ICON} />
               {/* The word collapses like every other footer label; the
                   badge never does — `n/m` is the informative half, and
                   the clipboard icon alone does not carry a count. */}
@@ -403,7 +404,7 @@ export function BoardFooter({
               key: 'journal',
               node: (
                 <ToolbarToggle
-                  icon={BookOpenText}
+                  icon={SURFACE_ICONS.verlauf}
                   label={tDash('journal')}
                   shortcut="J"
                   active={journalSheetOpen}

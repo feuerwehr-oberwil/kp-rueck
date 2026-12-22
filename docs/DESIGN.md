@@ -153,6 +153,8 @@ a ✓ on green.
   «Magazin») are the muted chip; a material's «Standort», the wall's «Nur lesen» chip likewise.
   Card, dialog and menu icons are muted (training screens included, COL-07) – red stays only on
   «kritisch / eskalieren».
+- **One sign per place.** Verlauf, Appell, Checkliste and Hilfe open from several menus; each
+  takes its glyph from `SURFACE_ICONS` (`frontend/components/ui/surface-icons.ts`).
 - **Availability marks, three states** (`RESOURCE_STATE_DOT_CLASSES` in
   `lib/resource-status.ts` – use it, don't hand-roll): frei = green filled dot, gebunden =
   hollow ink ring (`inset-ring`, the dot keeps its size), nicht verfügbar = faint grey.
