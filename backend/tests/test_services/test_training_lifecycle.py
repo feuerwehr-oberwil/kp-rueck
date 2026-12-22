@@ -91,6 +91,7 @@ def test_next_steps(facts: IncidentFacts, gps: bool, expected: list[str]) -> Non
         (_facts("enroute", vehicle_ids=(), vehicle_down=True), False, "replace"),
         # The field arrived on a card still Unterwegs: «Angekommen», or by GPS alone.
         (_facts("enroute", field_arrived_at=T0), False, "activate"),
+        (_facts("enroute", field_arrived_at=T0, vehicle_ids=(), vehicle_down=True), False, "activate"),
         (_facts("enroute", vehicles_reached=True), False, "activate"),
         # Rückführung without a drive home to simulate (demo, no vehicles).
         (_facts("returning", vehicle_ids=()), False, "close"),

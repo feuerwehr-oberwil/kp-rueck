@@ -145,10 +145,11 @@ def kp_move(facts: IncidentFacts, *, reko_not_relevant: bool) -> KpMove | None:
             return "dispatch"
         case "reko_done":
             return "close" if reko_not_relevant else "dispatch"
-        case "enroute" if facts.vehicle_down and not facts.vehicle_ids:
+        case "enroute" if facts.field_arrived_at is None and facts.vehicle_down and not facts.vehicle_ids:
             return "replace"
         case "enroute":
-            # The field is there («Angekommen», or every vehicle reached the scene by GPS).
+            # The field is there: «Angekommen» (also when a vehicle broke down after it), or every
+            # vehicle reached the scene by GPS.
             return "activate"
         case "returning" | "active":
             # «Einsatz beendet» is in and there is no drive home to simulate (demo, no
