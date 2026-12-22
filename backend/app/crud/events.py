@@ -163,11 +163,11 @@ async def archive_event(
         revision: The Restliste ``revision`` the archive dialog showed. Compared again after
             the lock: anything committed since (a new card, a late check-in) refuses the
             archive with ``event_archive_check_changed`` and the dialog checks again. None
-            (older clients, scripts) archives without the comparison. New cards, Aufträge and a
-            reopened card wait for the lock (``ensure_event_open``); a check-in, a Pendenz, a pickup request
-            or a restore takes no lock and does not refuse an archived Ereignis, so one
-            committing in the same moment can still slip past the comparison. An alarm
-            attached while the archive waited refuses it with the same 409.
+            (older clients, scripts) archives without the comparison. Whatever adds open work –
+            a card, an Auftrag, a reopen, restore or unmerge, a check-in, a Pendenz, an Abholung –
+            waits for the lock (``ensure_event_open``); a plain Verlauf line, a check-out or a
+            cleared Abholung does not. An alarm attached while the archive waited refuses it with
+            the same 409.
         by: Who archives, as the board names them (`Event.archived_by`). Kept with the first
             archive only, like its timestamp.
 
