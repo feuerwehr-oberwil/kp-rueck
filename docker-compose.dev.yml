@@ -17,8 +17,10 @@ services:
       POSTGRES_USER: kprueck
       POSTGRES_PASSWORD: kprueck
       POSTGRES_DB: kprueck
+    # This machine only: the login is `kprueck` / `kprueck`. 3000, 8000 and 8080 below stay open on
+    # purpose – the dev app is opened from a phone.
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
     healthcheck:
