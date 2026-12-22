@@ -40,6 +40,7 @@ import { VersionLabel } from '@/components/version-label'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { ConnectionNotice } from '@/components/connection-notice'
 import { useEvent } from '@/lib/contexts/event-context'
+import { useConnectionLost } from '@/lib/hooks/use-connection-lost'
 import { formatDateTime, formatTime } from '@/lib/format-time'
 import { useLogout } from '@/lib/hooks/use-logout'
 import { cn } from '@/lib/utils'
@@ -65,6 +66,8 @@ export function PhoneEventPill({ className }: { className?: string }) {
   const { isAuthenticated, isViewer, user } = useAuth()
   const { selectedEvent, isEventLoaded, restoringEvent, events, setSelectedEvent } = useEvent()
   const { requestLogout, logoutDialog } = useLogout()
+  // The head shares its row with the connection notice then: the drill is said by its letter.
+  const narrow = useConnectionLost()
   const pathname = usePathname()
 
   if (!isAuthenticated) return null
@@ -120,7 +123,7 @@ export function PhoneEventPill({ className }: { className?: string }) {
               {name}
             </span>
             {/* Its room only while the Ereignis is restored: «Übung» is said when it is known. */}
-            {training && <TrainingBadge label={t('training')} className={cn(!selectedEvent && 'invisible')} />}
+            {training && <TrainingBadge label={t('training')} square={narrow} className={cn(!selectedEvent && 'invisible')} />}
             <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-data-[state=open]:rotate-180" />
           </button>
         </DropdownMenuTrigger>
@@ -182,20 +185,23 @@ export function PhoneEventPill({ className }: { className?: string }) {
 }
 
 /** «Nur Ansicht» beside the pill, for a viewer (owner pick 4A, 24.11.2026): the phone shell
- *  is the editor's, so the head says why nothing on it writes. Nothing for an editor. */
+ *  is the editor's, so the head says why nothing on it writes. Nothing for an editor. While the
+ *  connection notice needs the room, the eye alone says it, and on the narrowest phones nothing. */
 export function ViewOnlyTag({ className }: { className?: string }) {
   const t = useTranslations('nav.eventPill')
   const { isViewer } = useAuth()
+  const narrow = useConnectionLost()
   if (!isViewer) return null
   return (
     <span
       className={cn(
         'inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-muted px-2 text-xs font-semibold text-muted-foreground md:hidden',
+        narrow && 'max-[359px]:hidden',
         className,
       )}
     >
       <Eye aria-hidden className="size-3.5" />
-      {t('viewOnly')}
+      <span className={cn(narrow && 'sr-only')}>{t('viewOnly')}</span>
     </span>
   )
 }

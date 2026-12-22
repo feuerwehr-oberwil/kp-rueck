@@ -42,6 +42,7 @@ export const PHOTO_UPLOAD_TIMEOUT_MS = 60_000
 // again. Consumers (the notice in the page head) subscribe so a REST outage raises
 // it even while the WebSocket still claims to be connected.
 const CONNECTION_TOAST_ID = 'api-connection-lost'
+const FAILED_READ = 'api-read-failed:'
 let restReachable = true
 const restListeners = new Set<(reachable: boolean) => void>()
 
@@ -55,6 +56,7 @@ const restListeners = new Set<(reachable: boolean) => void>()
 // (a page that never loaded the board: login, /feld, /reko …) the toast is the
 // only voice and says «Server nicht erreichbar – angezeigt wird der letzte Stand»
 let outageVoiceClaims = 0
+let failedReadClaims = 0
 const outageToastsUp = new Set<string>()
 
 /** Raise the sticky outage toast `id` unless the page already says it. */
@@ -67,14 +69,16 @@ export function showOutageToast(id: string) {
 /**
  * A read answered with an error. One toast per message, however many reads fail with it: a page
  * asks for eight lists at once, and eight cards «API Fehler» buried the «Erneut laden» under them
- * (owner, 22.12.2026). None while the outage has its voice – the page head or the board's error
- * panel says it, with the button – and a claim takes down the ones already up.
+ * (owner, 22.12.2026). None while the page says that nothing was loaded at all, with the button
+ * beside it: that claim takes down the ones already up. An old board (the amber head) does not
+ * silence them – the read behind a sheet the operator just opened can fail for its own reason.
  */
 export function showFailedRead(title: string, description?: string) {
-  if (outageVoiceClaims > 0) return
-  const id = `api-read-failed:${description ?? title}`
+  if (failedReadClaims > 0) return
+  const id = `${FAILED_READ}${description ?? title}`
+  const gone = () => void outageToastsUp.delete(id)
   outageToastsUp.add(id)
-  toast.error(title, { id, description })
+  toast.error(title, { id, description, onAutoClose: gone, onDismiss: gone })
 }
 
 /** Take the outage toast `id` down again (the condition cleared). */
@@ -83,17 +87,18 @@ export function dismissOutageToast(id: string) {
   toast.dismiss(id)
 }
 
-/** The page head's notice or the board's error panel is showing: it speaks for the outage.
- *  Returns the release. */
-export function claimOutageVoice(): () => void {
+/** The page head's notice or the board's error panel is showing: it speaks for the outage, and with
+ *  `reads` – nothing was loaded yet – for every failed read. Returns the release. */
+export function claimOutageVoice({ reads }: { reads: boolean }): () => void {
   outageVoiceClaims += 1
-  for (const id of outageToastsUp) toast.dismiss(id)
-  outageToastsUp.clear()
+  if (reads) failedReadClaims += 1
+  for (const id of outageToastsUp) if (reads || !id.startsWith(FAILED_READ)) dismissOutageToast(id)
   let released = false
   return () => {
     if (released) return
     released = true
     outageVoiceClaims -= 1
+    if (reads) failedReadClaims -= 1
   }
 }
 

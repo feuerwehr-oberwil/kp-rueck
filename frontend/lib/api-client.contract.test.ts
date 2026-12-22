@@ -432,7 +432,7 @@ describe('apiClient — the transport rules every method inherits', () => {
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error.mock.calls[0][0]).toBe('Server nicht erreichbar – angezeigt wird der letzte Stand')
 
-    const release = claimOutageVoice()
+    const release = claimOutageVoice({ reads: false })
     expect(toast.dismiss).toHaveBeenCalledWith('api-connection-lost')
     const again = expect(apiClient.getAllSettings()).rejects.toBeInstanceOf(NetworkError)
     await vi.runAllTimersAsync()
@@ -443,7 +443,7 @@ describe('apiClient — the transport rules every method inherits', () => {
     fetchMock.mockImplementation(async () => json())
     await apiClient.getAllSettings()
   })
-  it('says one message once for all the reads that fail with it, and none while the page says it', async () => {
+  it('says one message once for all the reads that fail with it, and none while the page says that nothing was loaded', async () => {
     vi.useFakeTimers()
     fetchMock.mockImplementation(async () => json({ detail: 'Datenbank nicht erreichbar' }, { status: 500 }))
     const failAll = async () => {
@@ -454,8 +454,16 @@ describe('apiClient — the transport rules every method inherits', () => {
     await failAll()
     expect(new Set(toast.error.mock.calls.map(([, options]) => options.id))).toEqual(new Set(['api-read-failed:Datenbank nicht erreichbar']))
 
+    // an old board on screen: a read can still fail for a reason of its own
     toast.error.mockClear()
-    const release = claimOutageVoice()
+    const releaseOld = claimOutageVoice({ reads: false })
+    expect(toast.dismiss).not.toHaveBeenCalled()
+    await failAll()
+    expect(toast.error).toHaveBeenCalled()
+    releaseOld()
+
+    toast.error.mockClear()
+    const release = claimOutageVoice({ reads: true })
     expect(toast.dismiss).toHaveBeenCalledWith('api-read-failed:Datenbank nicht erreichbar')
     await failAll()
     expect(toast.error).not.toHaveBeenCalled()

@@ -340,8 +340,12 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   one `<ConnectionNotice />`; while it shows, all heads and the phone's system bar turn amber
   (`data-connection-lost`, globals.css; `lib/theme-color.ts`). A connected WebSocket vouches for the board only after a load got through
   AFTER the socket came up (`BoardSyncStatus.liveSince`). «connected»/«connecting» alone never
-  hide the warning. Who says the outage on screen claims it (`useOutageVoice`): then no toast
-  repeats it, and reads that fail with the same message share one toast (`lib/api/http.ts`).
+  hide the warning. In a bar without a free middle (board, wall) it takes the clock's place
+  (`ClockSlot`), so the bar keeps every width. Who says the outage on screen claims it
+  (`useOutageVoice`): then no toast repeats it. A failed read (5xx) still gets its toast, one per
+  message – except while nothing was loaded at all (`reads: true`), where the head or
+  `BoardLoadErrorPanel` says it with the retry. The pages without a page head (/feld, /reko,
+  /alarm, /check-in, login) have no claim: there the toast is the only voice (`lib/api/http.ts`).
 - **Form messages** (`components/ui/form-message.tsx`): say what is wrong with a field UNDER it.
   Red `error` blocks saving: `role="alert"`, the control gets `fieldMessageProps(id, 'error')`
   = `aria-invalid` + `aria-describedby`, and a submit focuses the first blocking field via

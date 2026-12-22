@@ -6,7 +6,7 @@
     "kp/disable-reason": 2,
     "kp/no-effect-read": 65,
     "kp/no-literal-copy": 11,
-    "kp/no-raw-effect": 316,
+    "kp/no-raw-effect": 315,
     "kp/no-raw-timer": 108
   },
   "suppressed": {

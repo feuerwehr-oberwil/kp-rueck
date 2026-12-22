@@ -12,7 +12,7 @@ import { PageNavigation } from "@/components/page-navigation"
 import { BoardEdgeChipBar, type useBoardEdgeOverflow } from "@/components/kanban/board-edge-chips"
 import { AbschnittFilterMenu } from "@/components/board/abschnitt-filter"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
-import { ConnectionNoticeView, useConnectionState } from "@/components/connection-notice"
+import { ClockSlot, ConnectionNotice } from "@/components/connection-notice"
 import type { AbschnittCounts, AbschnittFilter } from "@/lib/abschnitt"
 import { useEvent } from "@/lib/contexts/event-context"
 import { columns } from "@/lib/kanban-utils"
@@ -37,12 +37,10 @@ interface BoardHeaderProps {
 /** The clock, and in its place «Stand 09:55:12» with the reconnect button while the board may be
  *  old: this bar has no free middle, and the clock keeps its room, so nothing beside it moves. */
 function BoardClock() {
-  const state = useConnectionState()
   return (
-    <div className="relative">
-      <EventClock className={cn("min-w-36", state && "invisible")} />
-      {state && <ConnectionNoticeView compact state={state} onAction={state.reconnect} className="absolute inset-y-0 right-0" />}
-    </div>
+    <ClockSlot clock={<EventClock className="min-w-36" />}>
+      <ConnectionNotice compact />
+    </ClockSlot>
   )
 }
 

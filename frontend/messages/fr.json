@@ -2079,6 +2079,8 @@
       "resetSearch": "Effacer la recherche",
       "noMaterialYet": "Aucun matériel enregistré",
       "createMaterialInSettings": "Créer dans les réglages",
+      "checkInQrFailed": "Code QR d’arrivée non chargé",
+      "checkInQrRetry": "Recharger",
       "scanCheckInQr": "Scanner le code QR d’arrivée",
       "boardPrintSent": "Travail d’impression du tableau envoyé",
       "materialReturned": "Matériel rendu",

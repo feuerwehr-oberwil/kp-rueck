@@ -633,6 +633,8 @@
       "resetSearch": "Suche leeren",
       "noMaterialYet": "Noch kein Material erfasst",
       "createMaterialInSettings": "In den Einstellungen anlegen",
+      "checkInQrFailed": "Check-in-QR-Code nicht geladen",
+      "checkInQrRetry": "Erneut laden",
       "scanCheckInQr": "Check-in-QR-Code scannen",
       "boardPrintSent": "Board-Druckauftrag gesendet",
       "materialReturned": "Material zurückgegeben",

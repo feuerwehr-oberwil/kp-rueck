@@ -42,8 +42,7 @@ export function DisplayStaleBanner({ lastRefresh }: { lastRefresh: Date | null }
 export function DisplayStaleNotice({ lastRefresh }: { lastRefresh: Date | null }) {
   const t = useTranslations("display.common");
   const { level, time } = useStaleLevel(lastRefresh);
-  if (level === "fresh") return null;
-  return <ConnectionNoticeView compact icon={false} state={{ title: t("staleWarn"), confirmedAt: time, action: "" }} />;
+  return <ConnectionNoticeView compact icon={false} state={level === "fresh" ? null : { title: t("staleWarn"), confirmedAt: time, action: "" }} />;
 }
 
 /** How old the picture is, on a ticker of its own. */

@@ -26,8 +26,7 @@ import { useIsMobile } from "@/components/ui/use-mobile"
 import { useReplaceRoute } from "@/lib/hooks/use-replace-route"
 
 import { useViewerFeed, ViewerPayloadContext } from "@/lib/hooks/use-viewer-situation"
-import { ConnectionNotice } from "@/components/connection-notice"
-import { useConnectionLost } from "@/lib/hooks/use-connection-lost"
+import { ClockSlot, ConnectionNotice, useConnectionState } from "@/components/connection-notice"
 import { DisplayStaleBanner, DisplayStaleNotice } from "@/components/display/display-stale-banner"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 
@@ -59,7 +58,7 @@ function isModalOpen(): boolean {
 
 function SessionConnectionIndicator() {
   const [online, setOnline] = useState(true)
-  const connectionLost = useConnectionLost()
+  const lost = useConnectionState()
   const check = useCallback(async () => {
     try {
       setOnline((await apiClient.getAllSettings()) !== undefined)
@@ -68,14 +67,15 @@ function SessionConnectionIndicator() {
     }
   }, [])
   usePolling(check, { intervalMs: 15000, pauseWhenHidden: false })
-  // One truth per bar: the mark never says «Verbunden» beside «Stand 09:55:12».
-  return <ConnectionIndicator online={online && !connectionLost} />
+  // One truth per bar: the mark says what the notice beside it says, never «Verbunden».
+  return <ConnectionIndicator online={online && !lost} reason={lost?.title} />
 }
 
-function ConnectionIndicator({ online }: { online: boolean }) {
+function ConnectionIndicator({ online, reason }: { online: boolean; reason?: string }) {
   const t = useTranslations('display')
+  const label = online ? t('layout.connected') : reason ?? t('layout.disconnected')
   return (
-    <div className="flex items-center gap-1.5" title={online ? t('layout.connected') : t('layout.disconnected')}>
+    <div className="flex items-center gap-1.5" role="img" aria-label={label} title={label}>
       {online ? (
         <Wifi className="h-4 w-4 text-success" />
       ) : (
@@ -327,7 +327,6 @@ function DisplayChrome({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {token ? <DisplayStaleNotice lastRefresh={feed.snapshot?.received ?? null} /> : <ConnectionNotice compact icon={false} />}
           {/* Display page tabs (from `md`; the phone has its bottom bar) */}
           {isSubPage && (
             <nav className="hidden md:flex items-center rounded-md border border-border bg-muted/50 p-0.5">
@@ -382,12 +381,18 @@ function DisplayChrome({
             </button>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1.5 rounded-sm bg-secondary/50 px-2.5 py-0.5">
-            <Clock className="size-[16px] text-muted-foreground" />
-            <span className="font-mono text-[20px] leading-[28px] font-semibold tabular-nums">
-              {currentTime ? currentTime.toLocaleTimeString(intlLocale) : "--:--:--"}
-            </span>
-          </div>
+          <ClockSlot
+            clock={
+              <div className="hidden sm:flex items-center gap-1.5 rounded-sm bg-secondary/50 px-2.5 py-0.5">
+                <Clock className="size-[16px] text-muted-foreground" />
+                <span className="font-mono text-[20px] leading-[28px] font-semibold tabular-nums">
+                  {currentTime ? currentTime.toLocaleTimeString(intlLocale) : "--:--:--"}
+                </span>
+              </div>
+            }
+          >
+            {token ? <DisplayStaleNotice lastRefresh={feed.snapshot?.received ?? null} /> : <ConnectionNotice compact icon={false} />}
+          </ClockSlot>
         </div>
       </header>
       {/* Archived: the share link and the wall say so (who archived stays off a link). */}

@@ -61,13 +61,20 @@ beforeEach(() => {
   refreshOperations.mockClear();
 });
 
+/** Nothing on screen. The line a screen reader watches stays: put in with its first words, it would
+ *  not be read out. */
+const expectSilence = () => {
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+};
+
 describe("ConnectionNotice", () => {
   it("renders nothing while the WebSocket is connected and a load got through since it came up", () => {
     mockWsStatus = "connected";
     mockLiveSince = new Date(Date.now() - 20 * 60_000);
     mockLastSyncAt = new Date(Date.now() - 10 * 60_000);
-    const { container } = renderWithIntl(<ConnectionNotice />);
-    expect(container).toBeEmptyDOMElement();
+    renderWithIntl(<ConnectionNotice />);
+    expectSilence();
   });
 
   it("stays up after a reconnect until a load is confirmed, and says which of the two is missing", () => {
@@ -91,8 +98,8 @@ describe("ConnectionNotice", () => {
   it("renders nothing when there has never been a successful sync", () => {
     mockWsStatus = "disconnected";
     mockLastSyncAt = null;
-    const { container } = renderWithIntl(<ConnectionNotice />);
-    expect(container).toBeEmptyDOMElement();
+    renderWithIntl(<ConnectionNotice />);
+    expectSilence();
   });
 
   it("renders the warning when WS is disconnected and last sync is stale", () => {
@@ -146,8 +153,8 @@ describe("ConnectionNotice", () => {
     mockLastSyncAt = null;
     mockLoadError = new Error("timeout");
     mockPathname = "/";
-    const { container } = renderWithIntl(<ConnectionNotice />);
-    expect(container).toBeEmptyDOMElement();
+    renderWithIntl(<ConnectionNotice />);
+    expectSilence();
   });
 
   it("shows on a REST outage even while the WebSocket claims connected", () => {
@@ -170,7 +177,7 @@ describe("ConnectionNotice", () => {
       restListener?.(true);
     });
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expectSilence();
   });
 
   it("a reconnect alone does not clear it — the first confirmed load does", () => {
@@ -190,7 +197,15 @@ describe("ConnectionNotice", () => {
     // The resync lands.
     mockLastSyncAt = new Date(Date.now() + 1);
     rerender(<ConnectionNotice />);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expectSilence();
+  });
+
+  it("says on a tap what a narrow head has no room for", async () => {
+    mockLastSyncAt = new Date(2026, 9, 2, 9, 41, 7);
+    renderWithIntl(<ConnectionNotice compact />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await act(async () => screen.getByRole("button", { name: "Stand 09:41:07" }).click());
+    expect(screen.getByRole("dialog")).toHaveTextContent("Verbindung verlorenDaten sind möglicherweise veraltet.Stand 09:41:07");
   });
 
   it("colours the page heads while it shows, and no longer", () => {

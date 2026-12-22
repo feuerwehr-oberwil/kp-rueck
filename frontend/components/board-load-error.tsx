@@ -31,7 +31,7 @@ export function BoardLoadErrorPanel() {
   const t = useTranslations("common.boardLoadError")
   const { refreshOperations } = useOperations()
   const [retrying, setRetrying] = useState(false)
-  useOutageVoice()
+  useOutageVoice({ reads: true })
 
   const retry = async () => {
     setRetrying(true)

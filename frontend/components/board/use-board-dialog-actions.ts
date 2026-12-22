@@ -10,6 +10,7 @@ import { useEvent } from "@/lib/contexts/event-context"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useNotifications } from "@/lib/contexts/notification-context"
 import { apiClient } from "@/lib/api-client"
+import { useCheckInLink } from "@/lib/hooks/use-check-in-link"
 import { getIncidentRefParts } from "@/lib/incident-types"
 import { storeFieldNudgeConfirmation } from "@/components/kanban/field-status-nudge"
 import type { useClosedStopGuard } from "@/lib/hooks/use-closed-stop-guard"
@@ -47,7 +48,6 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   const { setActiveFooterSheet } = sheets
   // "+ Stop" incident picker: the route existing incidents are added to as stops.
   const [stopPickerGroupId, setStopPickerGroupId] = useState<string | null>(null)
-  const [checkInUrl, setCheckInUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   // The Appell. Not a ninth footer sheet and not a tab inside the shared QR body — it is
   // opened from the check-in sheet's Anwesenheit row, and opening it closes that sheet.
@@ -56,16 +56,12 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   const [rekoAssignDialogOpen, setRekoAssignDialogOpen] = useState(false)
   const [rekoAssignOperationId, setRekoAssignOperationId] = useState<string | null>(null)
 
-  // Auto-generate check-in QR code URL when no personnel are available – never for a viewer:
-  // the link is a credential (POST, CurrentEditor), and a viewer's phone shows no QR.
-  useEffect(() => {
-    if (isViewer || !selectedEvent || checkInUrl || isLoading) return
-    if (personnel.filter((p) => p.status === "available").length > 0) return
-    // Nobody asked for it, so its failure is nobody's message.
-    apiClient.generateCheckInLink(selectedEvent.id, { skipToast: true }).then((response) => {
-      setCheckInUrl(`${window.location.origin}${response.link}`)
-    }).catch(() => {})
-  }, [isViewer, selectedEvent, personnel, checkInUrl, isLoading])
+  // Never for a viewer: the link is a credential (POST, CurrentEditor), and a viewer's phone shows no QR.
+  const { url: checkInUrl, retry: retryCheckInUrl } = useCheckInLink({
+    eventId: isViewer ? undefined : selectedEvent?.id,
+    personnel,
+    isLoading,
+  })
 
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
@@ -199,6 +195,7 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
     stopPickerGroupId,
     setStopPickerGroupId,
     checkInUrl,
+    retryCheckInUrl,
     copied,
     attendanceOpen,
     setAttendanceOpen,

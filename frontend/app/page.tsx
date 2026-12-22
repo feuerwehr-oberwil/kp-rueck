@@ -517,6 +517,7 @@ export default function FireStationDashboard() {
     stopPickerGroupId,
     setStopPickerGroupId,
     checkInUrl,
+    retryCheckInUrl,
     copied,
     attendanceOpen,
     setAttendanceOpen,
@@ -649,6 +650,7 @@ export default function FireStationDashboard() {
               boardNeverLoaded={boardNeverLoaded}
               personnel={personnel}
               checkInUrl={checkInUrl}
+              retryCheckInUrl={retryCheckInUrl}
               copied={copied}
               copyCheckInUrlToClipboard={() => void copyCheckInUrlToClipboard()}
               filteredPersonnel={filteredPersonnel}

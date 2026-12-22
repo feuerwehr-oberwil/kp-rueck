@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { RefreshCw, WifiOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ShellLoader } from "@/components/ui/shell-loader";
 import { useBoardSyncStatus, useOperations } from "@/lib/contexts/operations-context";
 import { wsClient } from "@/lib/websocket-client";
@@ -42,12 +43,13 @@ import { cn } from "@/lib/utils";
  * compared with the wall clock and with what another screen shows, and read out on the radio.
  *
  * While it shows, it is the ONE voice of the outage (`useOutageVoice`): no «Server nicht
- * erreichbar» and no failed-read toast says it a second time (UX-DESKTOP-11).
+ * erreichbar» toast says it a second time (UX-DESKTOP-11). A read that fails for a reason of its
+ * own still says so – unless the board never loaded, where every read fails for the same one.
  */
 interface ConnectionState {
   /** «Verbindung verloren» */
   title: string;
-  /** What follows from it, where the head has the room; always in the tooltip. */
+  /** What follows from it, where the head has the room; always behind a tap on the notice. */
   detail?: string;
   /** hh:mm:ss of the last confirmed board; null when there never was one. */
   confirmedAt: string | null;
@@ -96,24 +98,33 @@ export function useConnectionState(): (ConnectionState & { reconnect: () => Prom
 
 /** The notice of a page head. It takes the room the head leaves free and shows as much as fits:
  *  «Stand» and the button on a phone, the whole sentence on a wide desk. */
-export function ConnectionNotice(props: { className?: string; compact?: boolean; icon?: boolean }) {
+export function ConnectionNotice(props: { compact?: boolean; icon?: boolean; className?: string }) {
   const state = useConnectionState();
-  if (!state) return null;
-  return <ConnectionNoticeView state={state} onAction={state.reconnect} {...props} />;
+  return <ConnectionNoticeView state={state} onAction={state?.reconnect} {...props} />;
+}
+
+/** A clock whose place the notice takes while it shows (`compact`), so the bar around it keeps every
+ *  width. Where the bar hides its clock (the wall on a phone), the notice stands beside the rest. */
+export function ClockSlot({ clock, children }: { clock: ReactNode; children: ReactNode }) {
+  return (
+    <div className="group/clock relative flex items-center">
+      <div className="group-has-data-notice/clock:invisible">{clock}</div>
+      <div className="flex items-center sm:absolute sm:inset-y-0 sm:right-0">{children}</div>
+    </div>
+  );
 }
 
 /**
- * The notice itself. `compact`: one line at the width of the clock it stands in for (board,
- * wall). Without `onAction` it only reports – a share link has no session to reconnect.
+ * The notice itself, or nothing while `state` is null – only the line a screen reader watches stays,
+ * or it would never hear the first sentence. `compact`: one line at the width of a clock (`ClockSlot`).
+ * Without `onAction` it only reports – a share link has no session to reconnect.
  */
 export function ConnectionNoticeView({
-  state: { title, detail, confirmedAt, action },
-  onAction,
-  compact = false,
-  icon = true,
+  state,
   className,
+  ...props
 }: {
-  state: ConnectionState;
+  state: ConnectionState | null;
   onAction?: () => Promise<void>;
   compact?: boolean;
   /** Off where the head has a connection mark of its own (the wall's bar). */
@@ -121,8 +132,35 @@ export function ConnectionNoticeView({
   className?: string;
 }) {
   const t = useTranslations("common.connectionNotice");
+  const stand = state?.confirmedAt ? t("confirmedAt", { time: state.confirmedAt }) : null;
+  return (
+    <>
+      <span role="status" className={cn("sr-only", className)}>
+        {state && [state.title, state.detail, stand].filter(Boolean).join(" – ")}
+      </span>
+      {state && <Notice state={state} stand={stand} className={className} {...props} />}
+    </>
+  );
+}
+
+function Notice({
+  state: { title, detail, action },
+  stand,
+  onAction,
+  compact = false,
+  icon = true,
+  className,
+}: {
+  state: ConnectionState;
+  stand: string | null;
+  onAction?: () => Promise<void>;
+  compact?: boolean;
+  icon?: boolean;
+  className?: string;
+}) {
+  const t = useTranslations("common.connectionNotice");
   const [busy, setBusy] = useState(false);
-  useClaimConnectionLost();
+  useClaimConnectionLost({ neverLoaded: !stand });
 
   const act = async () => {
     setBusy(true);
@@ -133,30 +171,35 @@ export function ConnectionNoticeView({
     }
   };
 
-  const stand = confirmedAt && t("confirmedAt", { time: confirmedAt });
-  const sentence = [title, detail, stand].filter(Boolean).join(" – ");
   return (
     <div
-      role="status"
-      title={sentence}
+      data-notice
       className={cn("text-foreground", compact ? "flex shrink-0 items-center gap-1" : "@container flex min-w-34 flex-1 items-center", className)}
     >
-      <span className="sr-only">{sentence}</span>
       <div className={cn("flex items-center", compact ? "gap-1" : "w-full min-w-0 justify-end gap-2 @lg:justify-center")}>
-        {icon && <WifiOff className="size-4 shrink-0" aria-hidden="true" />}
-        {!compact && (
-          <span aria-hidden="true" className="hidden min-w-0 truncate text-sm font-semibold @lg:block">
-            {title}
-            {detail && <span className="hidden @[50rem]:inline"> – {detail}</span>}
-          </span>
-        )}
-        {/* A phone's head: «Stand» over the time, as narrow as the time itself. */}
-        <span
-          aria-hidden="true"
-          className={cn("shrink-0 text-xs font-semibold tabular-nums", compact ? "leading-tight max-sm:w-min sm:whitespace-nowrap" : "w-min leading-tight @lg:w-auto @lg:text-sm @lg:font-normal", !confirmedAt && "@lg:hidden")}
-        >
-          {stand ?? t("notLoaded")}
-        </span>
+        {/* A narrow head has room for the time only: a tap says the rest. */}
+        <Popover>
+          <PopoverTrigger className="relative hit-area -my-2 flex min-w-0 items-center gap-2 rounded-sm text-left">
+            {icon && <WifiOff className="size-4 shrink-0" aria-hidden="true" />}
+            {!compact && (
+              <span className="hidden min-w-0 truncate text-sm font-semibold @lg:block">
+                {title}
+                {detail && <span className="hidden @[50rem]:inline"> – {detail}</span>}
+              </span>
+            )}
+            {/* A phone's head: «Stand» over the time, as narrow as the time itself. */}
+            <span
+              className={cn("shrink-0 text-xs font-semibold tabular-nums", compact ? "leading-tight max-sm:w-min sm:whitespace-nowrap" : "w-min leading-tight @lg:w-auto @lg:text-sm @lg:font-normal", !stand && "@lg:hidden")}
+            >
+              {stand ?? t("notLoaded")}
+            </span>
+          </PopoverTrigger>
+          <PopoverContent align="end" collisionPadding={8} className="w-[min(20rem,calc(100vw-1rem))] space-y-1 text-sm">
+            <p className="font-semibold">{title}</p>
+            {detail && <p className="first-letter:uppercase">{detail}.</p>}
+            {stand && <p className="tabular-nums text-muted-foreground">{stand}</p>}
+          </PopoverContent>
+        </Popover>
         {onAction && (
           <Button
             variant="outline"
@@ -164,7 +207,7 @@ export function ConnectionNoticeView({
             aria-label={action}
             className={cn(
               // 44px to the finger; the row it stands in keeps its height
-              "-my-0.5 border-warning/50 bg-background/70 hover:bg-background md:pointer-fine:min-h-8 md:pointer-fine:min-w-8",
+              "-my-2 border-warning/50 bg-background/70 hover:bg-background md:pointer-fine:min-h-8 md:pointer-fine:min-w-8",
               !compact && "@lg:px-3",
             )}
             onClick={() => void act()}
