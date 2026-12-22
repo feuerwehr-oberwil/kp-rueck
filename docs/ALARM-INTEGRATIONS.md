@@ -210,18 +210,18 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   jedes Mal gleich. Diese Nutzlast steht in `incidents.kp_front_handoff_unconfirmed`, und die Karte
   bleibt amber: per Funk abgleichen.
 - **Chip der Karte** (`kp_front_status` im Board): grau «an KP Front 21:04» (`same`; `unknown` für
-  bestätigte Übergaben von vor der Speicherung), amber «· seither geändert» (`changed`), «· gesendet, nicht
-  bestätigt» (`unconfirmed`: KP Front hatte den Einsatz schon, etwa den Divera-Alarm in beiden
+  bestätigte Übergaben von vor der Speicherung), amber «· seither geändert» (`changed`),
+  «· gesendet, nicht bestätigt» (`unconfirmed`: KP Front hatte den Einsatz schon, etwa den Divera-Alarm in beiden
   Apps) und «· Korrektur gesendet, nicht bestätigt» (`correction_unconfirmed`).
 - **Korrektur der Adresse:** hat sich die Adresse seit dem letzten Senden geändert, öffnet derselbe
   Knopf «Korrektur an KP Front senden?» mit alter und neuer Adresse und Koordinate. Das Senden
-  wiederholt Referenz, Alarmzeit und Alarm-Paar der letzten Fassung (KP Front findet seinen Einsatz
-  zuerst über das Paar) mit dem jetzigen Stand; auf einem Einsatz, den KP Front noch hat, zählen nur Adresse und
-  Koordinate. Die Antwort
-  sagt `corrected: true`, der Verlauf «Korrektur an KP Front gesendet, nicht bestätigt: alt → neu»;
-  Fassung und Zeit der Übergabe bleiben. Hat KP Front seinen Einsatz gelöscht, legt es einen neuen
-  an (`created: true`): eine neue Übergabe. Keine Korrektur auf eine leere Adresse und keine von
-  einer Karte, die die Übergabe nur aus einer Zusammenführung hat.
+  wiederholt Referenz, Alarmzeit und Alarm-Paar der letzten Fassung mit dem jetzigen Stand: KP Front
+  sucht zuerst die erste Übergabe unter dieser Referenz, dann den Alarm. Auf einem Einsatz, den KP
+  Front noch hat, zählen nur Adresse und Koordinate. Die Antwort sagt `corrected: true`, der Verlauf
+  «Korrektur an KP Front gesendet, nicht bestätigt: alt → neu»; Fassung und Zeit der Übergabe
+  bleiben. Hat KP Front seinen Einsatz gelöscht, legt es einen neuen an (`created: true`): eine neue
+  Übergabe. Keine Korrektur auf eine leere Adresse und keine von einer Karte, die die Übergabe nur
+  aus einer Zusammenführung hat.
 - **Kein zweiter Einsatz für denselben Alarm:** ein Divera-Alarm erreicht beide Apps. Hat KP
   Front den Alarm (`upstream_source` + `upstream_id`) schon in einem Einsatz, antwortet es
   `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.

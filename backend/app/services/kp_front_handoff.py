@@ -149,7 +149,7 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
     """The alarm this Einsatz would send now, with its fingerprint.
 
     After the hand-over the alarm time and the upstream pair stay those of the version sent: KP
-    Front finds its Einsatz by that pair first, so an alarm merged in since must not route a
+    Front looks for the first hand-over, then for that pair, so an alarm merged in since must not route a
     correction to another crew (Sol review #503). The fingerprint covers that version too: a
     confirm read before the hand-over was marked is refused, not sent as a correction.
     """

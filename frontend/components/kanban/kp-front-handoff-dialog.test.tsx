@@ -327,8 +327,8 @@ describe('KpFrontHandoffDialog', () => {
     api.getKpFrontPreview.mockResolvedValue({ ...preview('Rauch, Flammen sichtbar', 'fp-2'), sent: 'changed', handed_at: '2026-07-11T00:30:00Z' })
     renderWithIntl(<Footer operation={op} />)
 
-    const time = formatTime('2026-07-11T00:30:00Z', intlLocaleFor('de'))
-    expect(await screen.findByText(`Gesendet um ${time}, seither geändert. Adresse und Meldung per Funk abgleichen.`)).toBeInTheDocument()
+    // No time: the last send may be a correction later than the hand-over the card names.
+    expect(await screen.findByText('Seit dem letzten Senden geändert. Adresse und Meldung per Funk abgleichen.')).toBeInTheDocument()
     expect(screen.getByText('An KP Front übergeben?')).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
   })

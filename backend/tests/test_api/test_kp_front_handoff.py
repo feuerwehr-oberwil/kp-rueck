@@ -862,7 +862,7 @@ async def test_no_correction_for_a_hand_over_older_than_the_stored_version(
 async def test_a_correction_goes_to_kp_fronts_einsatz_even_after_an_alarm_was_merged_in(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
-    """Sol review #503: KP Front finds its Einsatz by the upstream pair first. A typed-in card
+    """Sol review #503: KP Front can find its Einsatz by the upstream pair. A typed-in card
     handed over without one, then a Divera alarm merged in: the correction still carries the pair
     KP Front got (none), not the new alarm's – another crew must not be offered the address."""
     assert (await _send(editor_client, test_incident)).status_code == 200
