@@ -2895,6 +2895,8 @@
       "title": "Ereignisse",
       "newEvent": "Neues Ereignis",
       "searchPlaceholder": "Ereignis suchen …",
+      "loadFailed": "Ereignisse konnten nicht geladen werden",
+      "retry": "Erneut laden",
       "emptyNone": "Keine Ereignisse vorhanden. Erstelle ein neues Ereignis, um zu beginnen.",
       "incidentCountShort": "{count, plural, one {# Einsatz} other {# Einsätze}}",
       "lastActivityRelative": "zuletzt {rel}",
@@ -2992,6 +2994,8 @@
     "restliste": {
       "missingRapport": "{count} von {total} Schadenplätzen ohne Rapport",
       "stateDraft": "Entwurf",
+      "loadFailed": "Restliste konnte nicht geladen werden",
+      "retry": "Erneut laden",
       "materialOnSite": "{count, plural, one {# Gerät noch vor Ort} other {# Geräte noch vor Ort}}",
       "untracked": "nicht erfasst",
       "openPickups": "{count, plural, one {# Trupp wartet auf Abholung} other {# Trupps warten auf Abholung}}",

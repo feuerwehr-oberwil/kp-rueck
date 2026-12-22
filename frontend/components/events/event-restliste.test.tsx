@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { ApiEventRestliste } from '@/lib/api/types/feld'
@@ -56,6 +57,19 @@ describe('EventRestliste – the room of the open points', () => {
     // Another Ereignis has its own count, and nobody knows it yet.
     show('evt-2')
     expect(screen.queryByTestId('restliste-room')).toBeNull()
+  })
+
+  it('keeps the room when the read fails, and offers it again there', async () => {
+    getEventRestliste.mockResolvedValue(answer([UNIT]))
+    const first = show()
+    await screen.findByText('1 Gerät noch vor Ort')
+    first.unmount()
+
+    getEventRestliste.mockRejectedValueOnce(new Error('500'))
+    show()
+    expect(await screen.findByRole('status')).toHaveTextContent('Restliste konnte nicht geladen werden')
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    await screen.findByText('1 Gerät noch vor Ort')
   })
 
   it('keeps no room once nothing was open', async () => {

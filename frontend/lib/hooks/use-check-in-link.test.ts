@@ -46,6 +46,18 @@ describe('useCheckInLink', () => {
     expect(generateCheckInLink).toHaveBeenCalledTimes(2)
   })
 
+  it('takes only the newest answer after a switch away and back', async () => {
+    const answers: ((link: { link: string }) => void)[] = []
+    generateCheckInLink.mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
+    const { result, rerender } = render('a')
+    rerender({ eventId: 'b', personnel: EMPTY, isLoading: false })
+    rerender({ eventId: 'a', personnel: EMPTY, isLoading: false })
+    await act(async () => answers[0]({ link: '/check-in/old' }))
+    expect(result.current.url).toBeNull()
+    await act(async () => answers[2]({ link: '/check-in/new' }))
+    expect(result.current.url).toContain('/check-in/new')
+  })
+
   it('asks once, not again with every new roster', async () => {
     generateCheckInLink.mockRejectedValue(new Error('500'))
     const { result, rerender } = render('a')

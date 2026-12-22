@@ -127,7 +127,7 @@ export default function EventsPage() {
   const tTraining = useTranslations('kanban')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { events, eventsTotal, isLoading, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  const { events, eventsTotal, isLoading, error, refreshEvents, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
   // The first read is still out: no list, and no «Keine Ereignisse» either.
   const listPending = isLoading && events.length === 0
   useBootGate('events', !listPending, t('emptyState.loading'))
@@ -676,6 +676,11 @@ export default function EventsPage() {
                   onClear={() => setSearchQuery('')}
                   className="rounded-lg border border-border bg-card"
                 />
+              ) : error && events.length === 0 && !isLoading ? (
+                <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-4 py-8 text-sm">
+                  {t('page.loadFailed')}
+                  <Button variant="outline" size="sm" onClick={() => void refreshEvents()}>{t('page.retry')}</Button>
+                </div>
               ) : (
                 <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
                   {listPending ? <LoadingStatus>{t('emptyState.loading')}</LoadingStatus> : t('page.emptyNone')}

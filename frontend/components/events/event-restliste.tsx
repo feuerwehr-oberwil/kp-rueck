@@ -86,8 +86,8 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
   const tPrint = useTranslations('print.toasts')
   const trackPrint = usePrintJobToast()
 
-  // Silent on failure: the Restliste is an extra on a card that has to render regardless. An
-  // event list that fails to load because one roll-up query did is worse than a missing badge.
+  // Quiet on failure: the Restliste is an extra on a card that has to render regardless. Only
+  // where this device saw open work before does the card say that the read failed.
   const queryClient = useQueryClient()
   const reader = useReader()
   const restliste = useQuery({
@@ -129,12 +129,22 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
   useBootGate('restliste', !restliste.isPending || lastLines !== undefined)
 
   if (!data) {
-    if (!restliste.isPending || !lastLines) return null
+    if (!lastLines) return null
+    const failed = restliste.isError
     return (
-      <div aria-hidden className={cn(BOX, 'invisible')} data-testid="restliste-room">
+      <div aria-hidden={!failed} className={cn(BOX, failed ? 'relative' : 'invisible')} data-testid="restliste-room">
         {Array.from({ length: lastLines }, (_, i) => (
           <div key={i} className="min-h-8 pointer-coarse:min-h-11" />
         ))}
+        {/* There was open work here: its room stays, and says that nobody knows it now. */}
+        {failed && (
+          <div className="absolute inset-0 flex items-center justify-between gap-2 px-3 text-xs text-muted-foreground">
+            <span role="status">{t('loadFailed')}</span>
+            <Button variant="ghost" size="xs" disabled={restliste.isFetching} onClick={() => void restliste.refetch()}>
+              {t('retry')}
+            </Button>
+          </div>
+        )}
       </div>
     )
   }

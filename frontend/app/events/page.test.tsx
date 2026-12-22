@@ -24,8 +24,8 @@ const createEvent = vi.hoisted(() => vi.fn())
 const role = vi.hoisted(() => ({ isAdmin: true }))
 /** What the server says it has; null = exactly the listed ones. */
 const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
-/** The first read of the list: still out, or answered with nothing. */
-const list = vi.hoisted(() => ({ empty: false, loading: false }))
+/** The first read of the list: still out, failed, or answered with nothing. */
+const list = vi.hoisted(() => ({ empty: false, loading: false, error: null as string | null, refresh: vi.fn() }))
 const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   event_id: 'evt-active',
   missing_rapport: [],
@@ -52,6 +52,8 @@ vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
     events: list.empty ? [] : EVENTS,
     isLoading: list.loading,
+    error: list.error,
+    refreshEvents: list.refresh,
     eventsTotal: serverTotal.current ?? EVENTS.length,
     selectedEvent: null,
     setSelectedEvent: nav.select,
@@ -171,6 +173,17 @@ describe('Ereignisse — while the list is still read', () => {
   afterEach(() => {
     list.empty = false
     list.loading = false
+    list.error = null
+  })
+
+  it('says that the read failed, with a retry, not that there are none', async () => {
+    list.empty = true
+    list.error = 'HTTP 500'
+    renderWithIntl(<EventsPage />)
+    expect(screen.queryByText(/Keine Ereignisse vorhanden/)).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent('Ereignisse konnten nicht geladen werden')
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    expect(list.refresh).toHaveBeenCalledOnce()
   })
 
   it('does not say that there are none, until the answer says so', () => {

@@ -793,6 +793,8 @@
       "title": "Événements",
       "newEvent": "Nouvel événement",
       "searchPlaceholder": "Rechercher un événement …",
+      "loadFailed": "Les événements n’ont pas pu être chargés",
+      "retry": "Recharger",
       "emptyNone": "Aucun événement. Crée un nouvel événement pour commencer.",
       "incidentCountShort": "{count, plural, one {# intervention} other {# interventions}}",
       "lastActivityRelative": "dernière activité {rel}",
@@ -890,6 +892,8 @@
     "restliste": {
       "missingRapport": "{count} sinistres sur {total} sans rapport",
       "stateDraft": "Brouillon",
+      "loadFailed": "Impossible de charger la liste des points ouverts",
+      "retry": "Recharger",
       "materialOnSite": "{count, plural, one {# pièce de matériel encore sur place} other {# pièces de matériel encore sur place}}",
       "untracked": "non saisi",
       "openPickups": "{count, plural, one {# groupe attend d’être récupéré} other {# groupes attendent d’être récupérés}}",
