@@ -348,6 +348,10 @@
     "zoom": "Engrondir",
     "hint": "Stritgar per spustar il maletg"
   },
+  "loops": {
+    "pause": "Fermar ils videos",
+    "play": "Far ir ils videos"
+  },
   "footer": {
     "origin": "Nascì dal manaschi d’acziun dals <a href=\"https://www.feuerwehr-oberwil.ch\" target=\"_blank\" rel=\"noopener\">pumpiers d’Oberwil BL</a> –\n      perquai che nus avain adina puspè vesì las medemas funtaunas d’errurs: attribuziuns dublas, infurmaziuns\n      sparpagliadas ed errurs da transcripziun a maun.\n      Mintga corps da pumpiers maina ses agen KP Rück cun agen persunal, agens vehichels ed atgnas datas.",
     "demo": "Demo",
@@ -360,5 +364,14 @@
     },
     "security": "Segirezza",
     "privacy": "Protecziun da datas"
+  },
+  "clips": {
+    "eyebrow": "Emprender",
+    "h2": "L’app en clips.",
+    "p": "58 clips curts, 74 minutas en tut, commentads per tudestg: mintga maneschi mussà ina giada – per l’exercizi u per guardar suenter sis mais.",
+    "link": "Tut ils clips sin lernen.kp-front.ch",
+    "ueberblick": "La survista",
+    "ziehen": "Trair il persunal sin la carta",
+    "reko": "La reko sin il telefonin"
   }
 }

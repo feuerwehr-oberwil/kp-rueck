@@ -9,6 +9,7 @@ import { request as httpRequest, requestVoid } from '../http'
 import {
   type IncidentStatus,
   type ApiIncident,
+  type ApiIncidentUpdateResponse,
   type ApiIncidentCreate,
   type ApiDuplicateCandidatesResponse,
   type ApiMergeResponse,
@@ -72,12 +73,12 @@ export class IncidentsApi {
     id: string,
     data: ApiIncidentUpdate,
     expectedUpdatedAt?: string
-  ): Promise<ApiIncident> {
+  ): Promise<ApiIncidentUpdateResponse> {
     const queryParams = expectedUpdatedAt
       ? `?expected_updated_at=${encodeURIComponent(expectedUpdatedAt)}`
       : ''
 
-    return httpRequest<ApiIncident>(`/api/incidents/${id}${queryParams}`, {
+    return httpRequest<ApiIncidentUpdateResponse>(`/api/incidents/${id}${queryParams}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
       // Survive page hide/unload: debounced board edits are flushed from a
@@ -102,8 +103,8 @@ export class IncidentsApi {
     fromStatus: IncidentStatus,
     toStatus: IncidentStatus,
     notes?: string
-  ): Promise<ApiIncident> {
-    return httpRequest<ApiIncident>(`/api/incidents/${id}/status`, {
+  ): Promise<ApiIncidentUpdateResponse> {
+    return httpRequest<ApiIncidentUpdateResponse>(`/api/incidents/${id}/status`, {
       method: 'POST',
       body: JSON.stringify({
         from_status: fromStatus,

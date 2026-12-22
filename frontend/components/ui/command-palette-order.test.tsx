@@ -23,11 +23,16 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }))
 
-import { CommandPalette, openCommandPalette } from "./command-palette"
+import { openCommandPalette } from "@/lib/app-events"
+import { useCommandPaletteOpen } from "@/lib/hooks/use-command-palette-open"
+import { CommandPalette } from "./command-palette"
+
+/** As the shell mounts it. */
+const Palette = () => <CommandPalette {...useCommandPaletteOpen()} />
 
 async function typeAndEnter(text: string) {
   const user = userEvent.setup()
-  renderWithIntl(<CommandPalette />)
+  renderWithIntl(<Palette />)
   act(() => openCommandPalette())
   const input = await screen.findByRole("combobox")
   await user.type(input, text)
@@ -72,7 +77,7 @@ describe("CommandPalette ↵ order", () => {
 
   it("puts the best-matching group first, so the highlight is what ↵ runs", async () => {
     const user = userEvent.setup()
-    renderWithIntl(<CommandPalette />)
+    renderWithIntl(<Palette />)
     act(() => openCommandPalette())
     await user.type(await screen.findByRole("combobox"), "neu")
     const options = screen.getAllByRole("option")

@@ -88,11 +88,9 @@ describe('the field briefing (§18.22)', () => {
     const meldung = screen.getByText('Wasser im Keller, Steigleitung defekt').closest('.flex.items-start')!
     expect(meldung.querySelector('svg')).not.toBeNull()
     expect(meldung).toHaveTextContent('Meldung')
-    // One line per vehicle, each naming its driver: a crew at the address has to
-    // be able to say who is sitting in the TLF. A vehicle without a named driver
-    // stays a bare name rather than "Fahrer: –".
-    expect(screen.getByText(/TLF 1/)).toBeInTheDocument()
-    expect(screen.getByText(/Fahrer: MÜLLER Beat/)).toBeInTheDocument()
+    // One line per vehicle, each naming its driver muted after it – no «Fahrer:»
+    // label (pick 2A, 21.12.2026). A vehicle without a named driver stays a bare name.
+    expect(screen.getByText('TLF 1')).toHaveTextContent('TLF 1 · MÜLLER Beat')
     expect(screen.getByText('MTW')).toBeInTheDocument()
     // One line per material entry, count spelled out in front, with the depot
     // it is fetched from (§P2 add-on) — never an abbreviated «Tauchpumpe ×2».
