@@ -1520,6 +1520,10 @@ body:has([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']) foote
   background-color: color-mix(in oklab, var(--warning) 20%, var(--background));
   border-color: color-mix(in oklab, var(--warning) 60%, var(--background));
 }
+.dark:root[data-connection-lost] [data-page-head] {
+  background-color: color-mix(in oklab, var(--warning) 45%, var(--background));
+  border-color: var(--warning);
+}
 
 @utility pb-nav-reserve {
   padding-bottom: calc(max(var(--nav-reserve, 0px), var(--kb-inset, 0px)) + 0.75rem);

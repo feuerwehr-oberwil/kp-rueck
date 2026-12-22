@@ -70,11 +70,11 @@ export function showOutageToast(id: string) {
  * (owner, 22.12.2026). None while the outage has its voice – the page head or the board's error
  * panel says it, with the button – and a claim takes down the ones already up.
  */
-function showFailedRead(message: string) {
+export function showFailedRead(title: string, description?: string) {
   if (outageVoiceClaims > 0) return
-  const id = `api-read-failed:${message}`
+  const id = `api-read-failed:${description ?? title}`
   outageToastsUp.add(id)
-  toast.error(translateOutsideReact('errors.api.title'), { id, description: message })
+  toast.error(title, { id, description })
 }
 
 /** Take the outage toast `id` down again (the condition cleared). */
@@ -271,7 +271,7 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
 
     // No toast for 401 (the session-expired event above says it once) nor for 409 (the
     // caller says it with context).
-    if (!skipToast && isGetRequest && response.status >= 500) showFailedRead(errorMessage)
+    if (!skipToast && isGetRequest && response.status >= 500) showFailedRead(translateOutsideReact('errors.api.title'), errorMessage)
     else if (!skipToast && response.status !== 401 && !isConflict) {
       toast.error(translateOutsideReact('errors.api.title'), {
         description: errorMessage,

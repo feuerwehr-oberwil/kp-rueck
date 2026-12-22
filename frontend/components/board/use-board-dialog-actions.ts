@@ -61,7 +61,8 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   useEffect(() => {
     if (isViewer || !selectedEvent || checkInUrl || isLoading) return
     if (personnel.filter((p) => p.status === "available").length > 0) return
-    apiClient.generateCheckInLink(selectedEvent.id).then((response) => {
+    // Nobody asked for it, so its failure is nobody's message.
+    apiClient.generateCheckInLink(selectedEvent.id, { skipToast: true }).then((response) => {
       setCheckInUrl(`${window.location.origin}${response.link}`)
     }).catch(() => {})
   }, [isViewer, selectedEvent, personnel, checkInUrl, isLoading])
