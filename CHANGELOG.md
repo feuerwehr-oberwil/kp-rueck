@@ -32,12 +32,16 @@ will keep holding.
 
 - **KP Front's version on the board, a correction, and the Übung rehearsal.**
   - The card's chip «an KP Front 02:30» turns amber with «· seither geändert» once the card
-    differs from the version KP Front holds; its hover says to align the rest by radio. Automatic
-    migration (`incidents.kp_front_handoff_sent`: the alarm as it went).
+    differs from the version KP Front opened; its hover says to align the rest by radio.
   - When the address moved since, «An KP Front übergeben» opens «Korrektur an KP Front senden?»
-    with the old and new place and pin. The send repeats the reference with the new address, and
-    KP Front (kp-front #995) offers it to the crew. Anything else changed goes by radio; the
-    Verlauf and the Einsatztagebuch say «Korrektur an KP Front: alt → neu».
+    with the old and new place and pin. KP Front (kp-front #995) offers the new address to its
+    crew while the Einsatz is open there, but never confirms it. So nothing claims success: the
+    chip says «Korrektur gesendet, nicht bestätigt», amber, and points to the radio; the Verlauf
+    and the Einsatztagebuch say the same with «alt → neu».
+  - A first hand-over onto an Einsatz KP Front has already (the Divera alarm both apps got) says
+    «gesendet, nicht bestätigt» the same way.
+  - Automatic migration: `incidents.kp_front_handoff_sent` (the alarm KP Front opened) and
+    `kp_front_handoff_unconfirmed` (what it got without confirming).
   - Every Übung offers the hand-over, also where KP Front is not set up: the confirm shows the
     list, the rehearsal text and «KP Front ist auf diesem System nicht eingerichtet – die Liste
     zeigt, was ginge.»; the send stays off. In the demo the Übung text replaces «Im Demo aus».

@@ -118,17 +118,21 @@ describe('the card repaints when its content changes, not just its shape', () =>
     expect(screen.queryByText('Einsturz')).not.toBeInTheDocument()
   })
 
-  // Mock pick 18 A: the card says when it differs from the version KP Front holds.
-  it('turns the KP Front chip amber once the card differs from what KP Front holds', () => {
+  // Mock pick 18 A, and «Gesendet, nicht bestätigt» (owner, 22.12.2026): the chip is amber and
+  // points to the radio whenever KP Front may not have this version.
+  it.each([
+    ['changed', 'seither geändert'],
+    ['unconfirmed', 'gesendet, nicht bestätigt'],
+    ['correction_unconfirmed', 'Korrektur gesendet, nicht bestätigt'],
+  ] as const)('turns the KP Front chip amber on «%s»', (status, words) => {
     const at = new Date('2026-08-09T00:30:00Z')
     mountAndUpdate(
-      operation({ kpFrontHandoffAt: at }),
-      operation({ kpFrontHandoffAt: at, kpFrontChanged: true }),
+      operation({ kpFrontHandoffAt: at, kpFrontStatus: 'same' }),
+      operation({ kpFrontHandoffAt: at, kpFrontStatus: status }),
     )
-    const time = formatTime(at, intlLocaleFor('de'))
-    const chip = screen.getByText(`an KP Front ${time} · seither geändert`).parentElement!
-    expect(chip).toHaveAttribute('data-kp-front-changed', 'true')
-    expect(chip).toHaveAttribute('title', `KP Front hat die Fassung von ${time}. Änderungen per Funk abgleichen.`)
+    const chip = screen.getByText(`an KP Front ${formatTime(at, intlLocaleFor('de'))} · ${words}`).parentElement!
+    expect(chip).toHaveClass('text-warning-foreground')
+    expect(chip.title).toMatch(/per Funk abgleichen\.$/)
   })
 
   it('shows a corrected Nachbarhilfe note, not the town it used to say', () => {

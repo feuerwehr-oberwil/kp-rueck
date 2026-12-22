@@ -7,6 +7,7 @@ import type {
   ApiEventSpecialFunctionResponse,
   AssignmentPurpose,
   ApiFieldRequest,
+  ApiIncident,
   ApiIncidentGroupCreate,
   ApiIncidentGroupUpdate,
   ApiVehicle,
@@ -175,8 +176,8 @@ export interface Operation {
   pickupRequestedBy?: string | null
   /** When KP Front confirmed it has this Einsatz («an KP Front hh:mm»). */
   kpFrontHandoffAt?: Date | null
-  /** The card differs from the version KP Front holds: the chip turns amber (mock pick 18 A). */
-  kpFrontChanged?: boolean
+  /** How the card stands to KP Front: the chip is amber for all but `same` and `unknown`. */
+  kpFrontStatus?: ApiIncident["kp_front_status"]
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]

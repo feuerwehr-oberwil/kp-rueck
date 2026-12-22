@@ -593,7 +593,7 @@ async def test_pdf_marks_merged_and_deleted_lines(db_session: AsyncSession, test
     assert "Vor Ort gemeldet" in texts
     assert "Abholung nötig: beim Bach (im KP erfasst)" in texts
     assert "Reko vor Ort (im KP erfasst)" in texts
-    assert "Korrektur an KP Front: Hauptstrasse 10 → Hauptstrasse 12" in texts
+    assert "Korrektur an KP Front gesendet, nicht bestätigt: Hauptstrasse 10 → Hauptstrasse 12" in texts
     assert dup.id in {r.incident_id for r in data.journal}
 
 

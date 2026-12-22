@@ -6177,7 +6177,7 @@
           "incidents"
         ],
         "summary": "Hand Over To Kp Front",
-        "description": "«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).\n\nAnswers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on\na marked card: no send, the same card – unless its address moved since the version KP Front\nholds, then the send goes as a correction (`corrected`, mock pick 23 A). 403 `kp_front_off` in the demo, an Übung or on a\nrole that refuses it, 409 `kp_front_not_leading` where the other system leads the\nEreignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview\n(`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP\nFront said no; `kp_front_unreachable` when its answer did not come or could not be read –\nKP Front may have the Einsatz then, and a retry settles it without a second one.",
+        "description": "«An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).\n\nAnswers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on\na marked card: no send, the same card – unless its address moved since the last send, then it\ngoes as a correction (`corrected`, mock pick 23 A). `created: false` confirms nothing of what\nwas sent: the card says «gesendet, nicht bestätigt» (`kp_front_status`). 403 `kp_front_off` in the demo, an Übung or on a\nrole that refuses it, 409 `kp_front_not_leading` where the other system leads the\nEreignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview\n(`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP\nFront said no; `kp_front_unreachable` when its answer did not come or could not be read –\nKP Front may have the Einsatz then, and a retry settles it without a second one.",
         "operationId": "hand_over_to_kp_front_api_incidents__incident_id__kp_front_post",
         "parameters": [
           {
@@ -26414,10 +26414,23 @@
             ],
             "title": "Kp Front Handoff At"
           },
-          "kp_front_changed": {
-            "type": "boolean",
-            "title": "Kp Front Changed",
-            "default": false
+          "kp_front_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "same",
+                  "changed",
+                  "unconfirmed",
+                  "correction_unconfirmed",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Status"
           },
           "field_requests": {
             "items": {
@@ -27458,6 +27471,24 @@
             ],
             "title": "Kp Front Handoff At"
           },
+          "kp_front_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "same",
+                  "changed",
+                  "unconfirmed",
+                  "correction_unconfirmed",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Status"
+          },
           "field_requests": {
             "items": {
               "$ref": "#/components/schemas/FieldRequestResponse"
@@ -28479,6 +28510,8 @@
                 "enum": [
                   "same",
                   "changed",
+                  "unconfirmed",
+                  "correction_unconfirmed",
                   "unknown"
                 ]
               },
@@ -28500,7 +28533,7 @@
             ],
             "title": "Handed At"
           },
-          "held": {
+          "previous": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/KpFrontAlarm"

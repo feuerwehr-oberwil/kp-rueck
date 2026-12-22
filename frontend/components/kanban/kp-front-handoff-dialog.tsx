@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 import { Forward } from 'lucide-react'
 import { toast } from 'sonner'
 import { apiClient } from '@/lib/api-client'
-import type { ApiKpFrontHandoffResponse } from '@/lib/api/types'
+import type { ApiKpFrontHandoffResponse, ApiKpFrontPreview } from '@/lib/api/types'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { FormMessage } from '@/components/ui/form-message'
 import { useFieldSave } from '@/components/kanban/field-save-status'
@@ -44,6 +44,15 @@ export function useKpFrontHandoffOffer(canEdit: boolean): { shown: boolean; offR
   return { shown, offReason }
 }
 
+/** Handed over and nothing to send: what the confirm says instead. */
+const DONE = {
+  same: 'done',
+  unknown: 'done',
+  changed: 'doneChanged',
+  unconfirmed: 'doneUnconfirmed',
+  correction_unconfirmed: 'doneCorrectionUnconfirmed',
+} as const satisfies Record<NonNullable<ApiKpFrontPreview['sent']>, string>
+
 /**
  * The confirm of «An KP Front übergeben» (owner pick 33 A, 04.12.2026): what KP Front gets and
  * what stays here. The list is the server's preview – the alarm itself, as it would go now, in
@@ -59,9 +68,11 @@ export function useKpFrontHandoffOffer(canEdit: boolean): { shown: boolean; offR
  * confirm was open: nothing went, and the toast says when the earlier send was.
  *
  * After the hand-over the same action opens the correction (mock pick 23 A, kp-front #995) when
- * the address moved since the version KP Front holds: «Korrektur an KP Front senden?» with the old
- * address and pin next to the new ones; KP Front offers them to the crew. Anything else changed
- * goes by radio – the confirm says so and sends nothing. Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
+ * the address moved since the last send: «Korrektur an KP Front senden?» with the old address and
+ * pin next to the new ones. KP Front offers them to its crew while the Einsatz is open there and
+ * never confirms it, so the toast and the card say «gesendet, nicht bestätigt» and point to the
+ * radio (owner, 22.12.2026). Anything else changed goes by radio – the confirm says so and sends
+ * nothing. Opened by the detail's footer (`OperationDetailActionBar`); with an `offReason` the
  * list still shows and the send is disabled, with the reason in words. While a Meldung edit of
  * this tab is on its way the send waits and the list reads again once it landed; a Meldung that
  * did not reach the server blocks it («Synchronisiert», lib/field-save.ts).
@@ -100,7 +111,7 @@ export function KpFrontHandoffDialog({
   const correction = !!shown?.correction
   // Handed over, and no address to correct: the rest goes by radio, nothing is sent.
   const done = handedAt !== null && !correction
-    ? t(shown?.sent === 'changed' ? 'doneChanged' : 'done', { time: handedAt })
+    ? t(DONE[shown?.sent ?? 'same'], { time: handedAt })
     : null
   const blockedBy = offReason ?? done ?? (meldung.failed ? t('meldungUnsaved') : null)
 
@@ -117,7 +128,7 @@ export function KpFrontHandoffDialog({
       void queryClient.resetQueries({ predicate: queryKeys.kpFrontPreview.byId(operation.id) })
       throw e
     }
-    if (answer.corrected) toast.success(t('corrected'))
+    if (answer.corrected) toast.warning(t('corrected'))
     else if (answer.created === false) toast.warning(t('alreadyThere'))
     // Marked before this send (another desk was quicker): this version did not go.
     if (answer.created === null) {
@@ -131,11 +142,11 @@ export function KpFrontHandoffDialog({
   const pin = (lat: number | null | undefined, lng: number | null | undefined) =>
     lat != null && lng != null ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : null
   const rows: Array<[label: string, value: string, extra?: string]> = []
-  if (shown && correction && shown.held) {
-    // Old → new: what the crew has, what it is offered. The Meldung for reference.
-    const { alarm, held } = shown
-    rows.push([t('place'), `${held.address ?? '–'} → ${alarm.address ?? '–'}`])
-    const before = pin(held.lat, held.lng)
+  if (shown && correction && shown.previous) {
+    // Old → new: what was sent last, what goes now. The Meldung for reference.
+    const { alarm, previous } = shown
+    rows.push([t('place'), `${previous.address ?? '–'} → ${alarm.address ?? '–'}`])
+    const before = pin(previous.lat, previous.lng)
     const after = pin(alarm.lat, alarm.lng)
     if (before || after) rows.push([t('pin'), before === after ? (after ?? '–') : `${before ?? '–'} → ${after ?? '–'}`])
     rows.push([t('meldung'), alarm.text])
@@ -178,8 +189,8 @@ export function KpFrontHandoffDialog({
       title={correction ? t('correctionTitle') : t('title')}
       subject={incidentSubject(operation)}
       description={
-        correction && handedAt
-          ? t('correctionDescription', { time: handedAt })
+        correction
+          ? t('correctionDescription')
           : fromAlarm
             ? t('descriptionAlarm')
             : t('description')

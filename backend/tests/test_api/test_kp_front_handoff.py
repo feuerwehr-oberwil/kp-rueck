@@ -71,6 +71,19 @@ async def _send(client: AsyncClient, incident: Incident) -> Response:
     return await client.post(_url(incident), json={"fingerprint": shown.json()["fingerprint"]})
 
 
+async def _status(client: AsyncClient, incident: Incident) -> str | None:
+    """What the board's card says about KP Front."""
+    status: str | None = (await client.get(f"/api/incidents/{incident.id}")).json()["kp_front_status"]
+    return status
+
+
+async def _moved(
+    db_session: AsyncSession, incident: Incident, address: str | None = "Hauptstrasse 12, 4104 Oberwil"
+) -> None:
+    incident.location_address = address
+    await db_session.commit()
+
+
 @pytest.mark.asyncio
 async def test_hands_over_once_and_writes_one_verlauf_line(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
@@ -138,10 +151,9 @@ async def test_a_retry_after_a_lost_answer_marks_without_a_second_einsatz(
     assert retry.json()["created"] is False
     assert retry.json()["incident"]["kp_front_handoff_at"] is not None
     assert len(front.known) == 1
-    # Which version KP Front kept is not known here (kp-rueck-X4) – only the address it took
-    # (kp-front #995 offers it on the repeat): the base a later correction starts from.
+    # Which version KP Front kept is not known here (kp-rueck-X4): sent, not confirmed.
     shown = (await editor_client.get(_url(test_incident))).json()
-    assert (shown["sent"], shown["held"]["address"]) == ("unknown", test_incident.location_address)
+    assert (shown["sent"], shown["previous"]["address"]) == ("unconfirmed", test_incident.location_address)
     # Whoever opens the Verlauf later reads it too, not only the toast of this click.
     rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
     assert [r.data.get("kept_earlier") for r in rows if (r.data or {}).get("action") == "kp_front_handoff"] == [True]
@@ -272,7 +284,7 @@ async def test_two_sends_at_once_mark_once(test_engine, front: StubFront, monkey
         marked = await db.get(Incident, incident_id)
         assert marked is not None and marked.kp_front_handoff_at is not None
         shown = await kp_front_handoff.preview(db, marked)
-        assert (shown.sent, shown.held) == ("same", shown.alarm)
+        assert (shown.sent, shown.previous) == ("same", shown.alarm)
         rows = (await db.scalars(select(JournalEntry).where(JournalEntry.incident_id == incident_id))).all()
         assert len([r for r in rows if (r.data or {}).get("action") == "kp_front_handoff"]) == 1
 
@@ -283,7 +295,7 @@ async def test_a_late_answer_for_another_kp_front_einsatz_stores_no_version(
     test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch
 ):
     """Sol review r2: the mark names KP Front's Einsatz X («had it already»); the late «opened
-    it» answer is about Einsatz Y. Its version is not X's, so the card stays «unknown»."""
+    it» answer is about Einsatz Y. Its version is not X's, so the card stays «unconfirmed»."""
     answers = iter([(str(uuid4()), False), (str(uuid4()), True)])
 
     def two_einsaetze(_request: httpx.Request) -> httpx.Response:
@@ -296,7 +308,7 @@ async def test_a_late_answer_for_another_kp_front_einsatz_stores_no_version(
     async with sessions() as db:
         marked = await db.get(Incident, incident_id)
         assert marked is not None and marked.kp_front_handoff_at is not None
-        assert (await kp_front_handoff.preview(db, marked)).sent == "unknown"
+        assert (await kp_front_handoff.preview(db, marked)).sent == "unconfirmed"
 
 
 @pytest.mark.asyncio
@@ -708,19 +720,18 @@ async def test_the_preview_names_the_cards_priority_and_whether_the_time_is_the_
 
 
 @pytest.mark.asyncio
-async def test_the_confirm_knows_whether_kp_front_has_this_version(
+async def test_a_hand_over_older_than_the_stored_version_still_says_whether_it_changed(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
-    """kp-rueck-X4: after the hand-over the address moves – the preview says «changed», so the
-    next operator knows KP Front has the old one. A version KP Front kept from before is «unknown»."""
+    """kp-rueck-X4: a card handed over before the versions were stored has only the fingerprint –
+    the confirm compares that one; without it the version is «unknown»."""
     assert (await editor_client.get(_url(test_incident))).json()["sent"] is None
-
-    sent = await _send(editor_client, test_incident)
-    assert sent.status_code == 200, sent.text
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    test_incident.kp_front_handoff_sent = None
+    await db_session.commit()
     assert (await editor_client.get(_url(test_incident))).json()["sent"] == "same"
 
-    test_incident.location_address = "Hauptstrasse 3, 4104 Oberwil"
-    await db_session.commit()
+    await _moved(db_session, test_incident)
     assert (await editor_client.get(_url(test_incident))).json()["sent"] == "changed"
 
     test_incident.kp_front_handoff_fingerprint = None
@@ -732,24 +743,20 @@ async def test_the_confirm_knows_whether_kp_front_has_this_version(
 async def test_the_card_says_when_it_differs_from_kp_fronts_version(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
-    """Mock pick 18 A: the board's card carries `kp_front_changed`, so the chip turns amber for
+    """Mock pick 18 A: the board's card carries `kp_front_status`, so the chip turns amber for
     the next operator – without a query per card, and only while the card differs."""
-
-    async def changed() -> bool:
-        return (await editor_client.get(f"/api/incidents/{test_incident.id}")).json()["kp_front_changed"]
-
-    assert await changed() is False
+    assert await _status(editor_client, test_incident) is None
     assert (await _send(editor_client, test_incident)).status_code == 200
-    assert await changed() is False
+    assert await _status(editor_client, test_incident) == "same"
 
     meldung = test_incident.description
     test_incident.description = "Wasser steigt, Heizung betroffen."
     await db_session.commit()
-    assert await changed() is True
+    assert await _status(editor_client, test_incident) == "changed"
 
     test_incident.description = meldung
     await db_session.commit()
-    assert await changed() is False
+    assert await _status(editor_client, test_incident) == "same"
 
     # The alarm's time and pair are taken from KP Front's version (no query per card): an alarm
     # card whose time is not its creation still reads «same».
@@ -762,46 +769,72 @@ async def test_the_card_says_when_it_differs_from_kp_fronts_version(
         "upstream_id": "36591264",
     }
     await db_session.commit()
-    assert await changed() is False
+    assert await _status(editor_client, test_incident) == "same"
 
 
 @pytest.mark.asyncio
-async def test_a_moved_address_goes_as_a_correction(
+async def test_a_correction_is_sent_but_not_confirmed(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
-    """Mock pick 23 A, kp-front #995: the address moved after the hand-over – the confirm shows
-    the old one KP Front holds next to the new one, and the send goes again under the same
-    reference; KP Front offers it to the crew. A Meldung alone goes by radio: no second send."""
+    """Mock pick 23 A, and the owner on 22.12.2026: the address moved after the hand-over, the send
+    goes again under the same reference. KP Front answers `created: false` whether it offered the
+    address or not – on a closed Einsatz it offers nothing (kp-front api/alarms.py
+    `_offer_address`). So the card says «Korrektur gesendet, nicht bestätigt», KP Front's version
+    keeps the old address, and the hand-over time stays."""
     first = await _send(editor_client, test_incident)
-    assert first.status_code == 200
     old = test_incident.location_address
-
-    test_incident.location_address = "Hauptstrasse 12, 4104 Oberwil"
     test_incident.location_lat, test_incident.location_lng = 47.51231, 7.55871
-    await db_session.commit()
+    await _moved(db_session, test_incident)
     shown = (await editor_client.get(_url(test_incident))).json()
-    assert shown["correction"] is True
-    assert (shown["held"]["address"], shown["alarm"]["address"]) == (old, "Hauptstrasse 12, 4104 Oberwil")
+    assert (shown["sent"], shown["correction"]) == ("changed", True)
+    assert (shown["previous"]["address"], shown["alarm"]["address"]) == (old, "Hauptstrasse 12, 4104 Oberwil")
 
     corrected = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
     assert corrected.status_code == 200, corrected.text
-    assert (corrected.json()["corrected"], corrected.json()["incident"]["kp_front_changed"]) == (True, False)
-    # The chip says when KP Front got the version it holds now: the correction's time.
-    assert corrected.json()["incident"]["kp_front_handoff_at"] > first.json()["incident"]["kp_front_handoff_at"]
-    assert len(front.requests) == 2
+    assert (corrected.json()["created"], corrected.json()["corrected"]) == (False, True)
+    card = corrected.json()["incident"]
+    assert card["kp_front_status"] == "correction_unconfirmed"
+    assert card["kp_front_handoff_at"] == first.json()["incident"]["kp_front_handoff_at"]
+    await db_session.refresh(test_incident)
+    assert test_incident.kp_front_handoff_sent is not None
+    assert test_incident.kp_front_handoff_sent["address"] == old
     again = json.loads(front.requests[1].content)
     assert (again["source_id"], again["address"]) == (str(test_incident.id), "Hauptstrasse 12, 4104 Oberwil")
     rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
     [line] = [r for r in rows if (r.data or {}).get("correction_to")]
     assert (line.data["correction_from"], line.data["correction_to"]) == (old, "Hauptstrasse 12, 4104 Oberwil")
 
+    # The same address again sends nothing; a Meldung goes by radio.
     test_incident.description = "Zugang über Hintereingang."
     await db_session.commit()
-    shown = (await editor_client.get(_url(test_incident))).json()
-    assert shown["correction"] is False
-    radio = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
+    assert await _status(editor_client, test_incident) == "changed"
+    radio = await _send(editor_client, test_incident)
     assert (radio.json()["created"], radio.json()["corrected"]) == (None, False)
     assert len(front.requests) == 2
+
+    # Back to the first address: the crew may have taken the second one, so that goes too.
+    await _moved(db_session, test_incident, old)
+    assert (await _send(editor_client, test_incident)).json()["corrected"] is True
+    assert await _status(editor_client, test_incident) == "correction_unconfirmed"
+
+
+@pytest.mark.asyncio
+async def test_a_correction_kp_front_opens_an_einsatz_from_is_a_new_hand_over(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """Sol review #503 S2: KP Front deleted its Einsatz and opens a new one from the correction –
+    this version is confirmed, and the Verlauf says handed over, not corrected."""
+    first = await _send(editor_client, test_incident)
+    front.known.clear()
+    await _moved(db_session, test_incident)
+
+    again = (await _send(editor_client, test_incident)).json()
+    assert (again["created"], again["corrected"]) == (True, False)
+    assert again["incident"]["kp_front_status"] == "same"
+    assert again["incident"]["kp_front_handoff_at"] > first.json()["incident"]["kp_front_handoff_at"]
+    rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
+    lines = [r.data for r in rows if (r.data or {}).get("action") == "kp_front_handoff"]
+    assert len(lines) == 2 and not any("correction_to" in line for line in lines)
 
 
 @pytest.mark.asyncio
@@ -817,18 +850,11 @@ async def test_no_correction_for_a_hand_over_older_than_the_stored_version(
     await db_session.commit()
 
     shown = (await editor_client.get(_url(test_incident))).json()
-    assert (shown["correction"], shown["held"]) == (False, None)
+    assert (shown["correction"], shown["previous"]) == (False, None)
     radio = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
     assert radio.json()["created"] is None
     assert len(front.requests) == 1
-    assert (await editor_client.get(f"/api/incidents/{test_incident.id}")).json()["kp_front_changed"] is False
-
-
-async def _moved(
-    db_session: AsyncSession, incident: Incident, address: str | None = "Hauptstrasse 12, 4104 Oberwil"
-) -> None:
-    incident.location_address = address
-    await db_session.commit()
+    assert await _status(editor_client, test_incident) == "unknown"
 
 
 @pytest.mark.asyncio
@@ -868,25 +894,6 @@ async def test_a_correction_goes_to_kp_fronts_einsatz_even_after_an_alarm_was_me
 
 
 @pytest.mark.asyncio
-async def test_a_correction_keeps_the_chip_amber_for_what_kp_front_does_not_take(
-    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
-):
-    """KP Front takes only the address and pin from a correction (kp-front #995): a Meldung
-    changed at the same time is not in its version – the chip stays amber, it goes by radio."""
-    assert (await _send(editor_client, test_incident)).status_code == 200
-    meldung = test_incident.description
-    test_incident.description = "Wasser steigt, Heizung betroffen."
-    await _moved(db_session, test_incident)
-
-    corrected = await _send(editor_client, test_incident)
-    assert corrected.json()["corrected"] is True
-    assert corrected.json()["incident"]["kp_front_changed"] is True
-    held = (await editor_client.get(_url(test_incident))).json()["held"]
-    assert held["address"] == "Hauptstrasse 12, 4104 Oberwil"
-    assert held["text"].startswith(meldung or "")
-
-
-@pytest.mark.asyncio
 async def test_no_correction_to_an_empty_address(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
@@ -906,7 +913,7 @@ async def test_a_confirm_read_before_the_hand_over_is_not_sent_as_a_correction(
     old = (await editor_client.get(_url(test_incident))).json()
     await _moved(db_session, test_incident)
     first_send_confirm = (await editor_client.get(_url(test_incident))).json()
-    assert first_send_confirm["held"] is None
+    assert first_send_confirm["previous"] is None
     test_incident.location_address = old["alarm"]["address"]
     await db_session.commit()
     assert (await editor_client.post(_url(test_incident), json={"fingerprint": old["fingerprint"]})).status_code == 200
@@ -919,65 +926,76 @@ async def test_a_confirm_read_before_the_hand_over_is_not_sent_as_a_correction(
 
 
 @pytest.mark.asyncio
-async def test_crossing_corrections_leave_kp_front_where_this_board_says(
-    db_session: AsyncSession, test_incident: Incident, test_editor: User, front: StubFront
+async def test_two_desks_correct_the_same_card_at_once(
+    db_session: AsyncSession, test_incident: Incident, test_editor: User
 ):
-    """Sol review #503: two desks correct the same card at once. The same correction writes one
-    Verlauf line; another one – KP Front holds whichever it took last – sends the stored version
-    again, and this send says it did not stick."""
+    """Sol review #503: the same correction writes one Verlauf line. Of two different ones the last
+    answer is kept – not the card's address, so the card says «changed» and offers it again."""
     request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 0)})
-    held = kp_front_handoff.alarm_payload(test_incident, (None, None), started_at=test_incident.created_at)
-    to_b = held.model_copy(update={"address": "Hauptstrasse 12, 4104 Oberwil"})
-    to_c = held.model_copy(update={"address": "Hauptstrasse 14, 4104 Oberwil"})
     answer = kp_front_handoff.KpFrontAnswer(incident_id=uuid4(), created=False)
+    first = kp_front_handoff.alarm_payload(test_incident)
+    test_incident.kp_front_handoff_at = datetime.now(UTC)
+    test_incident.kp_front_handoff_sent = first.model_dump(mode="json")
 
-    def stored_as(version: kp_front_handoff.KpFrontAlarm) -> None:
-        test_incident.kp_front_handoff_at = datetime.now(UTC)
-        test_incident.kp_front_handoff_fingerprint = kp_front_handoff._digest(version)
-        test_incident.kp_front_handoff_sent = version.model_dump(mode="json")
-
-    stored_as(to_b)  # the other desk's same correction landed first
-    same = await kp_front_handoff._record_correction(
-        db_session, test_incident, held, to_b, answer, test_editor, request
-    )
-    assert (same.created, same.corrected) == (False, True)
-    assert front.requests == []
-
-    stored_as(to_c)  # the other desk's different correction landed first
-    crossed = await kp_front_handoff._record_correction(
-        db_session, test_incident, held, to_b, answer, test_editor, request
-    )
-    assert (crossed.created, crossed.corrected) == (None, False)
-    assert json.loads(front.requests[-1].content)["address"] == "Hauptstrasse 14, 4104 Oberwil"
+    test_incident.location_address = "Hauptstrasse 12, 4104 Oberwil"
+    to_b = await kp_front_handoff.preview(db_session, test_incident)
+    test_incident.location_address = "Hauptstrasse 14, 4104 Oberwil"
+    to_c = await kp_front_handoff.preview(db_session, test_incident)
+    for sent in (to_c, to_c):
+        await kp_front_handoff._record_correction(db_session, test_incident, sent, answer, test_editor, request)
+    assert kp_front_handoff.handoff_status(test_incident) == "correction_unconfirmed"
     rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
-    assert not [r for r in rows if (r.data or {}).get("correction_to")]
+    assert len([r for r in rows if (r.data or {}).get("correction_to")]) == 1
+
+    await kp_front_handoff._record_correction(db_session, test_incident, to_b, answer, test_editor, request)
+    assert kp_front_handoff.handoff_status(test_incident) == "changed"
+    assert (await kp_front_handoff.preview(db_session, test_incident)).correction is True
 
 
 @pytest.mark.asyncio
-async def test_an_alarm_kp_front_has_already_can_still_be_corrected(
+async def test_a_hand_over_onto_an_einsatz_kp_front_has_is_not_confirmed(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
 ):
-    """Sol review #503 r2: a Divera alarm reaches both apps, so KP Front answers the hand-over
-    with its own Einsatz (`created: false`) and keeps its words – but takes the address and pin
-    (kp-front #995). A moved address still goes as a correction and turns the chip amber; a
-    Meldung alone does not, KP Front's words are not known here."""
+    """Owner, 22.12.2026: a Divera alarm reaches both apps, so KP Front answers the first hand-over
+    with its own Einsatz (`created: false`) and keeps its words. The card says «gesendet, nicht
+    bestätigt» from the start; a moved address still goes as a correction and stays unconfirmed."""
     front.known[("kp-rueck", str(test_incident.id))] = str(uuid4())
-    assert (await _send(editor_client, test_incident)).json()["created"] is False
-
-    async def changed() -> bool:
-        return (await editor_client.get(f"/api/incidents/{test_incident.id}")).json()["kp_front_changed"]
-
-    test_incident.description = "Wasser steigt, Heizung betroffen."
-    await db_session.commit()
-    assert await changed() is False
+    sent = (await _send(editor_client, test_incident)).json()
+    assert (sent["created"], sent["incident"]["kp_front_status"]) == (False, "unconfirmed")
+    await db_session.refresh(test_incident)
+    assert test_incident.kp_front_handoff_sent is None
 
     await _moved(db_session, test_incident)
-    assert await changed() is True
-    corrected = await _send(editor_client, test_incident)
-    assert corrected.json()["corrected"] is True
-    assert corrected.json()["incident"]["kp_front_changed"] is False
-    # Still «unknown»: KP Front's words were never this board's.
-    assert (await editor_client.get(_url(test_incident))).json()["sent"] == "unknown"
+    assert await _status(editor_client, test_incident) == "changed"
+    corrected = (await _send(editor_client, test_incident)).json()
+    assert (corrected["corrected"], corrected["incident"]["kp_front_status"]) == (True, "unconfirmed")
+
+
+@pytest.mark.asyncio
+async def test_a_merge_carries_the_doubt_and_the_survivor_sends_no_correction(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """#510 × #503: a handed-over card merged into another one. KP Front does not have the
+    survivor's version – never grey –, and a correction under the survivor's own reference would
+    open a second Einsatz there: it goes by radio."""
+    survivor = Incident(
+        title="Rauch im Treppenhaus",
+        type="brandbekaempfung",
+        priority="high",
+        location_address="Hauptstrasse 14, 4104 Oberwil",
+        status="incoming",
+        event_id=test_incident.event_id,
+    )
+    db_session.add(survivor)
+    await db_session.commit()
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    merged = await editor_client.post(f"/api/incidents/{test_incident.id}/merge", json={"target_id": str(survivor.id)})
+    assert merged.status_code == 200, merged.text
+
+    assert await _status(editor_client, survivor) == "changed"
+    assert (await editor_client.get(_url(survivor))).json()["correction"] is False
+    assert (await _send(editor_client, survivor)).json()["created"] is None
+    assert len(front.requests) == 1
 
 
 @pytest.mark.asyncio

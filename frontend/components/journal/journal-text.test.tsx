@@ -12,6 +12,6 @@ describe('JournalText', () => {
         text={null}
       />,
     )
-    expect(screen.getByText('Korrektur an KP Front: Hauptstrasse 10 → Hauptstrasse 12')).toBeInTheDocument()
+    expect(screen.getByText('Korrektur an KP Front gesendet, nicht bestätigt: Hauptstrasse 10 → Hauptstrasse 12')).toBeInTheDocument()
   })
 })

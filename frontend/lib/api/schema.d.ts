@@ -2308,8 +2308,9 @@ export interface paths {
          * @description «An KP Front übergeben»: KP Front opens an Einsatz from this one (services/kp_front_handoff).
          *
          *     Answers once KP Front has confirmed, with the card marked (`kp_front_handoff_at`). Again on
-         *     a marked card: no send, the same card – unless its address moved since the version KP Front
-         *     holds, then the send goes as a correction (`corrected`, mock pick 23 A). 403 `kp_front_off` in the demo, an Übung or on a
+         *     a marked card: no send, the same card – unless its address moved since the last send, then it
+         *     goes as a correction (`corrected`, mock pick 23 A). `created: false` confirms nothing of what
+         *     was sent: the card says «gesendet, nicht bestätigt» (`kp_front_status`). 403 `kp_front_off` in the demo, an Übung or on a
          *     role that refuses it, 409 `kp_front_not_leading` where the other system leads the
          *     Ereignis, 409 `kp_front_changed` when the Einsatz no longer matches the confirmed preview
          *     (`body.fingerprint`). 502 marks nothing here: `kp_front_refused` / `kp_front_rejected` when KP
@@ -9907,11 +9908,8 @@ export interface components {
             pickup_requested_by?: string | null;
             /** Kp Front Handoff At */
             kp_front_handoff_at?: string | null;
-            /**
-             * Kp Front Changed
-             * @default false
-             */
-            kp_front_changed?: boolean;
+            /** Kp Front Status */
+            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
             /**
              * Field Requests
              * @default []
@@ -10228,6 +10226,8 @@ export interface components {
             pickup_requested_by?: string | null;
             /** Kp Front Handoff At */
             kp_front_handoff_at?: string | null;
+            /** Kp Front Status */
+            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
             /**
              * Field Requests
              * @default []
@@ -10664,10 +10664,10 @@ export interface components {
             /** Alarm Time Known */
             alarm_time_known: boolean;
             /** Sent */
-            sent?: ("same" | "changed" | "unknown") | null;
+            sent?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
             /** Handed At */
             handed_at?: string | null;
-            held?: components["schemas"]["KpFrontAlarm"] | null;
+            previous?: components["schemas"]["KpFrontAlarm"] | null;
             /**
              * Correction
              * @default false

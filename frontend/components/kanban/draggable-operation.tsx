@@ -141,6 +141,15 @@ interface DraggableOperationProps {
 // cannot leave an orphan line above nothing.
 const SECTION_RULE = 'border-t pt-2'
 
+/** The KP Front chip while KP Front may not have this version: what it says, and on hover what to do. */
+const KP_FRONT_AMBER = {
+  same: null,
+  unknown: null,
+  changed: { label: 'kpFront.chipChanged', title: 'kpFront.chipChangedTitle' },
+  unconfirmed: { label: 'kpFront.chipUnconfirmed', title: 'kpFront.chipUnconfirmedTitle' },
+  correction_unconfirmed: { label: 'kpFront.chipCorrectionUnconfirmed', title: 'kpFront.chipCorrectionUnconfirmedTitle' },
+} as const satisfies Record<NonNullable<Operation['kpFrontStatus']>, { label: string; title: string } | null>
+
 // One of the card's 24px buttons in the age row (map, Reko, Rapport, and the
 // source tiles drawn the same size beside them). `relative hit-area` pads the
 // target to 26px without drawing more (globals.css); under 32px tall, so
@@ -306,11 +315,8 @@ function DraggableOperationBase({
   const locale = useIntlLocale()
   // «an KP Front 21:04»: KP Front confirmed it has this Einsatz (kp-front-handoff-dialog.tsx).
   const kpFrontTime = operation.kpFrontHandoffAt ? formatTime(operation.kpFrontHandoffAt, locale) : null
-  // Changed since (mock pick 18 A): amber, «· seither geändert», and the hover says what to do.
-  const kpFrontChanged = kpFrontTime !== null && !!operation.kpFrontChanged
-  const kpFrontLabel = kpFrontTime
-    ? t(kpFrontChanged ? 'kpFront.chipChanged' : 'kpFront.chip', { time: kpFrontTime })
-    : null
+  const kpFrontAmber = operation.kpFrontStatus ? KP_FRONT_AMBER[operation.kpFrontStatus] : null
+  const kpFrontLabel = kpFrontTime ? t(kpFrontAmber?.label ?? 'kpFront.chip', { time: kpFrontTime }) : null
   const nachbarhilfeNote = operation.nachbarhilfeNote?.trim()
   const nachbarhilfeLabel = nachbarhilfeNote
     ? `${t('common.nachbarhilfe')} · ${nachbarhilfeNote}`
@@ -726,16 +732,16 @@ function DraggableOperationBase({
               )}
               {/* Neutral like Nachbarhilfe: a fact about where else the Einsatz lives, not a
                   state that costs something. Not a button – nothing on the card changes it.
-                  Amber like «Am Warten» once the card changed since: KP Front has an older
-                  version, and somebody must say it by radio (or send the correction). */}
+                  Amber like «Am Warten» while KP Front may not have this version
+                  (KP_FRONT_AMBER): somebody must say it by radio. */}
               {kpFrontLabel && (
                 <Badge
                   variant="secondary"
-                  data-kp-front-changed={kpFrontChanged || undefined}
-                  title={kpFrontChanged ? t('kpFront.chipChangedTitle', { time: kpFrontTime }) : undefined}
+                  data-kp-front-status={operation.kpFrontStatus ?? undefined}
+                  title={kpFrontAmber ? t(kpFrontAmber.title) : undefined}
                   className={cn(
                     "min-w-0 max-w-full shrink border text-xs px-1.5 py-0.5 font-normal leading-4 whitespace-normal flex items-start gap-1 text-left",
-                    kpFrontChanged
+                    kpFrontAmber
                       ? "border-warning/60 bg-warning/15 text-warning-foreground"
                       : "border-border bg-muted/60 text-muted-foreground",
                   )}
@@ -1199,7 +1205,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.zuFuss === nextProps.operation.zuFuss &&
     // The «an KP Front hh:mm» chip.
     prevProps.operation.kpFrontHandoffAt?.getTime() === nextProps.operation.kpFrontHandoffAt?.getTime() &&
-    prevProps.operation.kpFrontChanged === nextProps.operation.kpFrontChanged &&
+    prevProps.operation.kpFrontStatus === nextProps.operation.kpFrontStatus &&
     prevProps.operation.abschnitt === nextProps.operation.abschnitt &&
     prevProps.operation.source === nextProps.operation.source &&
     // Server-derived and fixed at creation today, but it draws a badge — so it
