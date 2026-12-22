@@ -49,10 +49,10 @@ import { DemoLock } from './demo-lock';
 import { SettingUnavailableNote } from './setting-unavailable';
 import { SettingCard } from './setting-row';
 import { SettingSaveLine, useSettingSaver } from './station-settings-form';
-import { useIntegrationCapability } from '@/lib/hooks/use-integrations';
+import { useExpectsUnconfigured, useIntegrationCapability } from '@/lib/hooks/use-integrations';
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog';
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog';
-import { SortableHead } from './inventory-table';
+import { InventoryLoading, SortableHead } from './inventory-table';
 import { useInventoryDialog, useInventoryList } from './use-archivable-inventory';
 import {
   personnelFormDefaults,
@@ -122,6 +122,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   // «noch nicht beantwortet» und sperrt nichts.
   const personnelProvider = useIntegrationCapability('personnel');
   const syncUnavailable = personnelProvider !== null && !personnelProvider.configured;
+  const expectsSyncNote = useExpectsUnconfigured('personnel');
   const [isSyncDialogOpen, setIsSyncDialogOpen] = useState(false);
   const [syncPreview, setSyncPreview] = useState<ApiDiveraSyncPreview | null>(null);
   const [isSyncLoading, setIsSyncLoading] = useState(false);
@@ -146,6 +147,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
 
   const {
     rows: personnel,
+    loaded: rosterLoaded,
     setRows: setPersonnel,
     sorted: sortedPersonnel,
     sort,
@@ -409,6 +411,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   // table – squeezed into 393px. Instead the search over the whole width and a plain list,
   // name on line 1, Grad · tags · «nicht verfügbar» on line 2. No tabs, no actions: the
   // roster is edited on the desk. The page draws the read-only line above it.
+  if (isPhone && !rosterLoaded) return <InventoryLoading />;
   if (isPhone) {
     return (
       <div className="space-y-3">
@@ -487,9 +490,11 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
             }
           >
           <DemoLock active={demoMode} className="space-y-4">
-          {!demoMode && syncUnavailable && (
-            <SettingUnavailableNote>{t('personnel.syncUnavailable')}</SettingUnavailableNote>
+          {!demoMode && (syncUnavailable || expectsSyncNote) && (
+            <SettingUnavailableNote className={syncUnavailable ? undefined : 'invisible'}>{t('personnel.syncUnavailable')}</SettingUnavailableNote>
           )}
+          {!rosterLoaded ? <InventoryLoading /> : (
+          <>
 
           {/* Filter bar: search, one Rolle chip, and the honest count. */}
           <div className="flex flex-wrap items-center gap-2">
@@ -609,6 +614,8 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
               ))}
             </TableBody>
           </Table>
+          </>
+          )}
           </DemoLock>
           </SettingCard>
         </TabsContent>

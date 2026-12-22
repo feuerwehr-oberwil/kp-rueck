@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react"
 import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import { surfaceShowsStep } from "@/components/ui/surface-step"
@@ -87,6 +87,7 @@ interface FooterSheetProps {
    * footer toolbar is always guarded — this is for additional cases.
    */
   shouldPreventClose?: (target: HTMLElement) => boolean
+  ref?: Ref<HTMLDivElement>
   /** The sheet's name as a work surface: a picker opened from it (the Fahrer of a vehicle, the
    *  enlarged QR) replaces its content as a step instead of opening a dialog over it. Desk only. */
   surface?: string
@@ -103,7 +104,7 @@ interface FooterSheetProps {
  * it; on mobile it's a plain modal sheet. Pass `shouldPreventClose` for the
  * one-off "a nested dialog is open" cases.
  */
-export function FooterSheet({ open, onOpenChange, children, className, style, shouldPreventClose, surface }: FooterSheetProps) {
+export function FooterSheet({ open, onOpenChange, children, className, style, shouldPreventClose, surface, ref }: FooterSheetProps) {
   const isMobile = useIsMobile()
   const footerOffset = useFooterOffset(open && !isMobile)
 
@@ -176,6 +177,7 @@ export function FooterSheet({ open, onOpenChange, children, className, style, sh
   return (
     <Sheet modal={isMobile} open={open} onOpenChange={onOpenChange}>
       <SheetContent
+        ref={ref}
         side="bottom"
         hideCloseButton={!isMobile}
         overlayOffset={isMobile ? undefined : footerOffset}

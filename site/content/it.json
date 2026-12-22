@@ -348,6 +348,10 @@
     "zoom": "Ingrandisci",
     "hint": "Scorri per spostare l’immagine"
   },
+  "loops": {
+    "pause": "Metti in pausa i video",
+    "play": "Riproduci i video"
+  },
   "footer": {
     "origin": "Nato nell’attività operativa dei <a href=\"https://www.feuerwehr-oberwil.ch\" target=\"_blank\" rel=\"noopener\">pompieri di Oberwil BL</a> – perché in intervento vedevamo sempre le stesse fonti d’errore: doppie assegnazioni, informazioni sparse ed errori di trascrizione a mano. Ogni corpo pompieri gestisce il proprio KP Rück, con il proprio personale, i propri veicoli e i propri dati.",
     "demo": "Demo",
@@ -360,5 +364,14 @@
     },
     "security": "Sicurezza",
     "privacy": "Protezione dei dati"
+  },
+  "clips": {
+    "eyebrow": "Imparare",
+    "h2": "L’app in clip.",
+    "p": "58 clip brevi, 74 minuti in tutto, commentate in tedesco: ogni gesto mostrato una volta – per l’esercitazione, o per rivederlo dopo sei mesi.",
+    "link": "Tutte le clip su lernen.kp-front.ch",
+    "ueberblick": "La panoramica",
+    "ziehen": "Trascinare il personale sulla scheda",
+    "reko": "La ricognizione sul telefono"
   }
 }

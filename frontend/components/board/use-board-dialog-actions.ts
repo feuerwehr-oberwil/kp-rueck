@@ -13,7 +13,7 @@ import { apiClient } from "@/lib/api-client"
 import { getIncidentRefParts } from "@/lib/incident-types"
 import { storeFieldNudgeConfirmation } from "@/components/kanban/field-status-nudge"
 import type { useClosedStopGuard } from "@/lib/hooks/use-closed-stop-guard"
-import type { IncidentDialogsController } from "@/components/kanban/incident-dialogs"
+import type { IncidentDialogsController } from "@/components/kanban/use-incident-dialogs"
 import type { OpenIncidentDetail } from "./use-board-selection"
 import type { BoardSheets } from "./use-board-sheets"
 

@@ -30,6 +30,7 @@ WsEvent = Literal[
     "assignment_update",
     "planned_assignment_update",
     "closure_update",
+    "event_update",
     "special_function_update",
     "reko_update",
     "notification_update",
@@ -463,6 +464,16 @@ async def broadcast_planned_assignment_update(event_id: str) -> None:
     """A Danach changed in this Ereignis (planned, removed, promoted, dismissed): boards refetch
     ``/planned-assignments/`` (Jetzt / Danach, 24.11.2026)."""
     await ws_manager.broadcast_update("planned_assignment_update", {"event_id": event_id}, room="operations")
+
+
+async def broadcast_event_update(event_id: Any | None = None, login: str | None = None) -> None:
+    """An Ereignis was archived, restored or deleted: the boards and phones on it re-read it (the
+    archived strip, «Neuer Einsatz» locked). ``event_id`` also scopes it on the demo; ``None``
+    (a standby box's mirror moved, which names no Ereignis) means every board re-reads its own.
+    ``login``: to that demo login only – a deleted Ereignis has no owner left to look up."""
+    event_id_text = str(event_id) if event_id is not None else None
+    data = {"type": "event_update", "event_id": event_id_text}
+    await ws_manager.broadcast_update("event_update", data, room="operations", login=login)
 
 
 async def broadcast_closure_update(event_id: str | None = None) -> None:
