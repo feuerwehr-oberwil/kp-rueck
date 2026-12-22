@@ -215,7 +215,7 @@ function DisplayChrome({
   // and the status page says it column by column: its Kennzahlen may be in before the Einsätze.
   const sessionPending = !token && isSubPage && (authLoading
     || (isAuthenticated && SEARCHABLE_PAGES.includes(pathname) && (!isEventLoaded || (pathname !== "/display/status" && !!selectedEvent && !boardLoaded))))
-  const isTraining = title?.training_flag ?? false
+  const isTraining = event?.training_flag ?? false
   // A logged-in display with no Ereignis picked draws empty columns and calls
   // itself «KP Rück», which reads as "nothing is happening" rather than "nothing
   // is selected" — and the only way out was an unlabelled ← that says «zurück».
@@ -287,7 +287,7 @@ function DisplayChrome({
               {eventName}
             </h1>
           )}
-          {isTraining && <TrainingBadge label={t('layout.training')} />}
+          {title?.training_flag && <TrainingBadge label={t('layout.training')} className={cn(!isTraining && "invisible")} />}
           {/* Was a panel of its own on the share-link board, under a header that
               repeated the Ereignis name this one already carries. */}
           {token && (
@@ -405,9 +405,9 @@ function DisplayChrome({
       <main className="flex-1 overflow-hidden">
         {/* Nothing is rendered while the redirect above is in flight — a flash of the display
             chrome would be the same wrong promise, just briefer. */}
-        {sessionPending || (token && !feed.snapshot) ? (
+        {sessionPending || toTokenBoard || (token && !feed.snapshot) ? (
           <div className="flex h-full items-center justify-center px-6 text-center text-muted-foreground">
-            {sessionPending || feed.status === 'loading'
+            {sessionPending || toTokenBoard || feed.status === 'loading'
               ? <LoadingStatus size="surface">{tCommon('loading')}</LoadingStatus>
               : <p role="status">{feed.status === 'invalid' ? t('tokenBoard.invalidLink') : t('common.retrying')}</p>}
           </div>

@@ -187,7 +187,7 @@ export function BoardFooter({
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
   const tChecklist = useTranslations('checklist.setup')
-  // The training tool belongs to the Ereignis being restored as much as to the restored one.
+  // While the Ereignis is restored the training tool only keeps its room (`invisible` below).
   const { restoringEvent } = useEvent()
   const training = (selectedEvent ?? restoringEvent)?.training_flag ?? false
   const openPendenzen = useOpenPendenzenCount(selectedEvent?.id ?? null)
@@ -448,7 +448,7 @@ export function BoardFooter({
                   key: 'training',
                   separatorBefore: true,
                   node: (
-                    <Link href="/training" className="shrink-0">
+                    <Link href="/training" className={cn("shrink-0", !selectedEvent && "invisible")}>
                       <Button
                         size="xs"
                         variant="ghost"

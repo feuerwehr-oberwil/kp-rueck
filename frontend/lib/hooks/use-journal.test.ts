@@ -33,6 +33,18 @@ function row(id: string, seq: number, event: string): ApiJournalEntry {
 afterEach(() => api.getJournal.mockReset())
 
 describe("useJournal", () => {
+  it("is loading from its first render, until the first read is over", async () => {
+    api.getJournal.mockResolvedValue({ entries: [], latest_seq: 0 })
+    const seen: boolean[] = []
+    renderHook(() => {
+      const journal = useJournal("A", true)
+      seen.push(journal.isLoading)
+    })
+    await waitFor(() => expect(seen.at(-1)).toBe(false))
+    expect(seen[0]).toBe(true)
+    expect(seen.lastIndexOf(true)).toBeLessThan(seen.indexOf(false))
+  })
+
   it("drops a slow answer for the Ereignis it has already left", async () => {
     let releaseA!: (p: ApiJournalPage) => void
     api.getJournal.mockImplementation((eventId: string) =>

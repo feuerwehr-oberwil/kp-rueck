@@ -6,7 +6,7 @@ import type { ApiIntegrations, ApiKpFrontHandoff, ApiProviderCapability } from '
 import { useLastKnown } from '@/lib/hooks/use-last-known'
 import { queryKeys } from '@/lib/query/keys'
 import { useReader } from '@/lib/query/reader'
-import { isRecord } from '@/lib/utils/safe-storage'
+import { isBoolean } from '@/lib/utils/safe-storage'
 
 /**
  * Welcher Anbieter für einen Bereich eingerichtet ist – aus der Fähigkeiten-Registratur
@@ -18,20 +18,25 @@ import { isRecord } from '@/lib/utils/safe-storage'
  * ändern – darum eine Antwort pro Seitenaufruf, geteilt von allen Aufrufern, wie bei
  * `useDeployment`. Wer einen Schlüssel neu einträgt, lädt danach ohnehin neu.
  *
- * Bis die Antwort da ist, gilt die letzte, die dieses Gerät bekam: Sie entscheidet, ob ein
- * Hinweis über den Zeilen steht, und der darf sie nicht nachträglich nach unten schieben.
- * Kennt das Gerät noch keine: `null`. Das heisst «wir wissen es noch nicht» und darf NICHT
+ * Bis die Antwort da ist: `null`. Das heisst «wir wissen es noch nicht» und darf NICHT
  * als «nicht eingerichtet» gelesen werden – ein Schalter, der kurz nach dem Laden von
  * selbst sperrt, ist schlimmer als einer, der eine halbe Sekunde später sperrt.
  */
 export type IntegrationDomain = 'alarms' | 'alerting' | 'personnel' | 'vehicles'
 
-const isCapability = (value: unknown): value is ApiProviderCapability =>
-  isRecord(value) && typeof value.configured === 'boolean'
-
 export function useIntegrationCapability(domain: IntegrationDomain): ApiProviderCapability | null {
-  const answer = useIntegrations((integrations) => integrations[domain]) ?? undefined
-  return useLastKnown(`kp-capability-${domain}`, answer, isCapability) ?? null
+  return useIntegrations((integrations) => integrations[domain])
+}
+
+/**
+ * `true`, solange die Antwort aussteht und auf diesem Gerät zuletzt «nicht eingerichtet» galt:
+ * Dort kommt wohl gleich ein Hinweis über die Zeilen. Nur um seinen Platz freizuhalten
+ * (`invisible`), damit er sie nicht nach unten schiebt – nie, um etwas zu sperren oder zu sagen.
+ */
+export function useExpectsUnconfigured(domain: IntegrationDomain): boolean {
+  const capability = useIntegrationCapability(domain)
+  const missing = useLastKnown(`kp-unconfigured-${domain}`, capability ? !capability.configured : undefined, isBoolean)
+  return capability === null && missing === true
 }
 
 /** «An KP Front übergeben» auf diesem System (`kp_front`) – `null`, solange unbekannt. */

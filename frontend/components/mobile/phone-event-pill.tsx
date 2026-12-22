@@ -118,7 +118,8 @@ export function PhoneEventPill({ className }: { className?: string }) {
             <span className="min-w-0 truncate text-base font-bold tracking-tight" title={name}>
               {name}
             </span>
-            {training && <TrainingBadge label={t('training')} />}
+            {/* Its room only while the Ereignis is restored: «Übung» is said when it is known. */}
+            {training && <TrainingBadge label={t('training')} className={cn(!selectedEvent && 'invisible')} />}
             <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-data-[state=open]:rotate-180" />
           </button>
         </DropdownMenuTrigger>

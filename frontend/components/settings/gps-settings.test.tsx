@@ -113,6 +113,15 @@ describe("GpsSettingsCard – Ortungsdienst", () => {
     expect(masterSwitch()).toBeEnabled();
   });
 
+  it("keeps the note's room, and locks nothing, where the last visit had no tracker", async () => {
+    localStorage.setItem("kp-unconfigured-vehicles", "true");
+    getIntegrations.mockReturnValue(new Promise(() => {}));
+    renderCard({});
+
+    expect(masterSwitch()).toBeEnabled();
+    expect(screen.getByRole("note")).toHaveClass("invisible");
+  });
+
   it("unlocks once a tracker is configured", async () => {
     getIntegrations.mockResolvedValue(capability(true));
     renderCard({ "gps.automation_enabled": "false" });

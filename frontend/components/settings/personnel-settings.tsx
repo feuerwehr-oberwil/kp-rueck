@@ -49,7 +49,7 @@ import { DemoLock } from './demo-lock';
 import { SettingUnavailableNote } from './setting-unavailable';
 import { SettingCard } from './setting-row';
 import { SettingSaveLine, useSettingSaver } from './station-settings-form';
-import { useIntegrationCapability } from '@/lib/hooks/use-integrations';
+import { useExpectsUnconfigured, useIntegrationCapability } from '@/lib/hooks/use-integrations';
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog';
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog';
 import { InventoryLoading, SortableHead } from './inventory-table';
@@ -122,6 +122,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   // «noch nicht beantwortet» und sperrt nichts.
   const personnelProvider = useIntegrationCapability('personnel');
   const syncUnavailable = personnelProvider !== null && !personnelProvider.configured;
+  const expectsSyncNote = useExpectsUnconfigured('personnel');
   const [isSyncDialogOpen, setIsSyncDialogOpen] = useState(false);
   const [syncPreview, setSyncPreview] = useState<ApiDiveraSyncPreview | null>(null);
   const [isSyncLoading, setIsSyncLoading] = useState(false);
@@ -489,8 +490,8 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
             }
           >
           <DemoLock active={demoMode} className="space-y-4">
-          {!demoMode && syncUnavailable && (
-            <SettingUnavailableNote>{t('personnel.syncUnavailable')}</SettingUnavailableNote>
+          {!demoMode && (syncUnavailable || expectsSyncNote) && (
+            <SettingUnavailableNote className={syncUnavailable ? undefined : 'invisible'}>{t('personnel.syncUnavailable')}</SettingUnavailableNote>
           )}
           {!rosterLoaded ? <InventoryLoading /> : (
           <>

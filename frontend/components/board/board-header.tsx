@@ -81,7 +81,8 @@ export function BoardHeader({
             {/* Warning-coloured, always visible: the wall display, /alarm and
                 the mobile navigation all say «Übung» in this colour, and the
                 loudest signal must not sit where nobody types. */}
-            {title?.training_flag && <TrainingBadge label={tDash('training')} />}
+            {/* Its room only while the Ereignis is restored: «Übung» is said when it is known. */}
+            {title?.training_flag && <TrainingBadge label={tDash('training')} className={cn(!selectedEvent && "invisible")} />}
             <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">

@@ -9,9 +9,7 @@ import { ArrowLeft, Check, Hourglass, LogOut, Map, LayoutGrid, BarChart3, type L
 
 import { useEvent } from "@/lib/contexts/event-context"
 import { useAuth } from "@/lib/contexts/auth-context"
-import { useLastKnown } from "@/lib/hooks/use-last-known"
-import type { Event } from "@/lib/types/incidents"
-import { isRecord } from "@/lib/utils/safe-storage"
+import { useHeldHeight } from "@/lib/hooks/use-held-height"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 import { cn } from "@/lib/utils"
 import { TrainingBadge } from "@/components/training-mode-chrome"
@@ -41,15 +39,6 @@ import { TrainingBadge } from "@/components/training-mode-chrome"
  * stay hidden — a token pins its own Ereignis and grants nothing else. On a phone the
  * link skips this page and opens its board (`DisplayChrome` in layout.tsx).
  */
-type EventRow = Pick<Event, 'id' | 'name' | 'training_flag' | 'incident_count'>
-
-const toRow = ({ id, name, training_flag, incident_count }: Event): EventRow => ({ id, name, training_flag, incident_count })
-
-const isRowList = (value: unknown): value is EventRow[] =>
-  Array.isArray(value) && value.every((row) =>
-    isRecord(row) && typeof row.id === 'string' && typeof row.name === 'string'
-    && typeof row.training_flag === 'boolean' && typeof row.incident_count === 'number')
-
 export default function DisplayIndexPage() {
   const t = useTranslations('display.layout')
   const te = useTranslations('events.page')
@@ -70,9 +59,9 @@ export default function DisplayIndexPage() {
   // Archived events are finished work — nothing a wall should be showing.
   const openEvents = events.filter((event) => event.archived_at === null)
   // The page is centred, so the list decides where the four buttons above it stand: until it has
-  // been read it keeps the room of the rows this screen last had.
+  // been read it keeps the height it last had on this screen.
   const listed = isAuthenticated && (!isLoading || events.length > 0)
-  const rows = useLastKnown('kp-display-openEvents', listed ? openEvents.map(toRow) : undefined, isRowList)
+  const list = useHeldHeight<HTMLDivElement>('kp-display-events-height', !listed)
 
   return (
     // `m-auto` rather than `justify-center`: a centred flex child that outgrows
@@ -98,24 +87,22 @@ export default function DisplayIndexPage() {
             <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {te('title')}
             </h2>
-            {!rows ? (
+            <div ref={list.ref} style={list.style}>
+            {!listed ? (
               <LoadingStatus className="flex rounded-lg border border-border bg-card px-4 py-3 text-sm">{tCommon('loading')}</LoadingStatus>
-            ) : rows.length === 0 ? (
-              <p className={cn("rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground", !listed && "invisible")}>
+            ) : openEvents.length === 0 ? (
+              <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
                 {te('emptyNone')}
               </p>
             ) : (
-              <ul className={cn("space-y-1.5", !listed && "invisible")}>
-                {rows.map((event) => {
+              <ul className="space-y-1.5">
+                {openEvents.map((event) => {
                   const isSelected = selectedEvent?.id === event.id
                   return (
                     <li key={event.id}>
                       <button
                         type="button"
-                        onClick={() => {
-                          const picked = events.find((candidate) => candidate.id === event.id)
-                          if (picked) setSelectedEvent(picked)
-                        }}
+                        onClick={() => setSelectedEvent(event)}
                         aria-current={isSelected ? "true" : undefined}
                         className={cn(
                           "flex w-full items-center gap-2 rounded-lg border px-4 py-3 text-left transition-colors",
@@ -156,6 +143,7 @@ export default function DisplayIndexPage() {
                 })}
               </ul>
             )}
+            </div>
           </section>
         )}
 

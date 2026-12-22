@@ -89,8 +89,8 @@ export function FallbackSettings({
   // er dann gesperrt und sagt weshalb, statt sich umlegen zu lassen und zu schweigen. Ein
   // bereits gespeichertes «an» bleibt stehen und wirkt wieder, sobald der Drucker steht.
   // The stored values decide whether the first row carries the printer's note and whether the
-  // interval has a row. Until they are read, they stand locked as on the last visit – the
-  // Lageblatt download below them stays usable and stays put.
+  // interval has a row. Until they are read, the two keep the room they had on the last visit,
+  // unseen – the Lageblatt download below them stays usable and stays put.
   const rows = useLastKnown('kp-fallback-rows', loaded ? { autoPrint, printerConfigured } : undefined, isRows)
     ?? { autoPrint, printerConfigured: true };
   const printerMissing = !rows.printerConfigured ? t('fallback.autoPrintPrinterRequired') : null;
@@ -104,6 +104,7 @@ export function FallbackSettings({
           htmlFor="fallback-auto-print"
           hint={t('fallback.autoPrintHint')}
           icon={<Printer className="size-3.5 text-muted-foreground" />}
+          className={loaded ? undefined : 'invisible'}
           unavailable={printerMissing}
           unavailableBadge={t('common.notConfiguredBadge')}
         >
@@ -121,6 +122,7 @@ export function FallbackSettings({
             label={t('fallback.intervalLabel')}
             htmlFor="fallback-interval"
             hint={t('fallback.intervalHint')}
+            className={loaded ? undefined : 'invisible'}
           >
             <div>
               <Input

@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation'
 import { apiClient } from '@/lib/api-client'
 import type { ApiDemoOn } from '@/lib/api/types'
 import { emitAppEvent } from '@/lib/app-events'
+import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useHiddenRelease } from '@/lib/hooks/use-hidden-release'
@@ -171,7 +172,8 @@ export function DemoBanner() {
     <>
       <div
         data-demo-ribbon
-        className="pointer-events-none fixed top-[15px] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-warning-foreground shadow-[0_1px_5px_rgba(20,28,40,0.35)]"
+        // until the status is in, the ribbon only keeps its room in the heads
+        className={cn(!demoStatus && 'invisible', "pointer-events-none fixed top-[15px] -left-9 z-demo-ribbon w-[132px] -rotate-45 bg-warning py-[3px] text-center text-2xs font-extrabold tracking-[2px] text-warning-foreground shadow-[0_1px_5px_rgba(20,28,40,0.35)]")}
         role="note"
         aria-label={t('ariaLabel')}
       >

@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { useIntegrationCapability } from "@/lib/hooks/use-integrations"
+import { useExpectsUnconfigured, useIntegrationCapability } from "@/lib/hooks/use-integrations"
 import { SettingUnavailableNote } from "@/components/settings/setting-unavailable"
 import { stationPoint } from "@/lib/station-point"
 import { COORDINATE_DECIMALS, normalizeDecimal, validateRangedSetting, type SettingRange, type SettingValidationError } from "@/components/settings/setting-validation"
@@ -75,6 +75,7 @@ export function GpsSettingsCard({
   // «noch nicht beantwortet» und sperrt nichts, denn ein Schalter, der eine halbe Sekunde
   // nach dem Laden von selbst zufällt, ist schlimmer als einer, der eine Sekunde wartet.
   const trackerProvider = useIntegrationCapability("vehicles")
+  const expectsNote = useExpectsUnconfigured("vehicles")
   const trackerMissing =
     trackerProvider !== null && !trackerProvider.configured ? t("gps.trackerUnavailable") : null
 
@@ -172,8 +173,8 @@ export function GpsSettingsCard({
       {/* Der Grund steht ganz oben, nicht an einer einzelnen Zeile: es fehlt nicht einer
           Regel etwas, sondern allen. Ein gespeichertes «an» bleibt gespeichert und wirkt
           wieder, sobald ein Ortungsdienst eingerichtet ist. */}
-      {trackerMissing && (
-        <SettingUnavailableNote className="mb-3">{trackerMissing}</SettingUnavailableNote>
+      {(trackerMissing || expectsNote) && (
+        <SettingUnavailableNote className={trackerMissing ? "mb-3" : "invisible mb-3"}>{t("gps.trackerUnavailable")}</SettingUnavailableNote>
       )}
 
       {enabled && (
