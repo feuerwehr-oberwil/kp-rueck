@@ -250,7 +250,7 @@ async def unassign_group_resource(
     group_id: uuid.UUID,
     assignment_id: uuid.UUID,
     current_user: User,
-    request: Request,
+    request: Request | None,
 ) -> bool:
     """Soft-release a resource from an Auftrag (set ``unassigned_at``).
 

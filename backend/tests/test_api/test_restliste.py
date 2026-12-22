@@ -22,8 +22,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.crud import feld as feld_crud
 from app.crud import print_jobs as print_job_crud
-from app.models import Event, Incident, IncidentAssignment, Material, PrintJob, Setting, User
+from app.models import (
+    Event,
+    Incident,
+    IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
+    Material,
+    PrintJob,
+    Setting,
+    User,
+)
 from app.services.tokens import validate_feld_token
 
 
@@ -419,6 +430,119 @@ class TestRestliste:
         assert body["missing_rapport"] == []
         assert body["material_on_site"] == []
         assert body["open_pickups"] == []
+
+
+async def _route_with_pump(
+    db: AsyncSession, event: Event, user: User
+) -> tuple[list[Incident], Material, IncidentGroupAssignment]:
+    """An Auftrag with two stops and a pump that belongs to the Auftrag, not to a stop."""
+    group = IncidentGroup(event_id=event.id, name="Route Nord")
+    db.add(group)
+    await db.commit()
+    stops = [await _incident(db, event, user, name) for name in ("Erster", "Letzter")]
+    for position, stop in enumerate(stops):
+        stop.group_id, stop.group_position = group.id, position
+    pump = await _material(db, "Tauchpumpe TP-4")
+    on_route = IncidentGroupAssignment(incident_group_id=group.id, resource_type="material", resource_id=pump.id)
+    db.add(on_route)
+    await db.commit()
+    return stops, pump, on_route
+
+
+async def _close(client: AsyncClient, stop: Incident) -> None:
+    filed = await client.put(f"/api/incidents/{stop.id}/rapport", json={"is_draft": False})
+    assert filed.status_code == 200, filed.text
+    closed = await client.post(
+        f"/api/incidents/{stop.id}/status", json={"from_status": "active", "to_status": "complete"}
+    )
+    assert closed.status_code == 200, closed.text
+
+
+async def _answer(client: AsyncClient, stop: Incident, material: Material, *, left_on_site: bool) -> None:
+    """The completion gate's «Vor Ort» / «Magazin» for one unit."""
+    answered = await client.patch(
+        f"/api/incidents/{stop.id}/rapport/material-return",
+        json={"decisions": [{"material_id": str(material.id), "left_on_site": left_on_site}]},
+    )
+    assert answered.json() == {"applied": True}
+
+
+async def _on_site(client: AsyncClient, event: Event) -> list[tuple[str, str]]:
+    restliste = (await client.get(f"/api/events/{event.id}/restliste")).json()
+    return [(row["name"], row["incident_id"]) for row in restliste["material_on_site"]]
+
+
+class TestAuftragMaterial:
+    """Material of an Auftrag belongs to no single stop. Left behind at the last one, it stands at
+    that address and has to be fetched like any other unit (it was missing from the list)."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_left_at_the_last_stop_it_is_listed_there_until_it_is_fetched(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User
+    ):
+        (first, last), pump, on_route = await _route_with_pump(db_session, test_event, test_user)
+        await _close(editor_client, first)
+        await _close(editor_client, last)
+        assert await _on_site(editor_client, test_event) == []
+
+        await _answer(editor_client, last, pump, left_on_site=True)
+        listed = [("Tauchpumpe TP-4", str(last.id))]
+        assert await _on_site(editor_client, test_event) == listed
+
+        # The crew files again without touching the pump: the KP's answer stays.
+        checklist = (await editor_client.get(f"/api/incidents/{last.id}/rapport")).json()["materials"]
+        refiled = await editor_client.put(
+            f"/api/incidents/{last.id}/rapport",
+            json={
+                "is_draft": False,
+                "materials": [{k: row[k] for k in ("assignment_id", "used", "left_on_site")} for row in checklist],
+            },
+        )
+        assert refiled.status_code == 200, refiled.text
+        assert await _on_site(editor_client, test_event) == listed
+
+        path = f"/api/incidents/{last.id}/material-collected/{on_route.id}"
+        fetched = await editor_client.post(path)
+        assert fetched.status_code == 200, fetched.text
+        assert await _on_site(editor_client, test_event) == []
+        undone = await editor_client.delete(path, params={"released_at": fetched.json()["released_at"]})
+        assert undone.status_code == 204, undone.text
+        assert await _on_site(editor_client, test_event) == listed
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_route_that_ends_again_elsewhere_lists_the_unit_once_at_the_new_last_stop(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User
+    ):
+        (first, last), pump, _ = await _route_with_pump(db_session, test_event, test_user)
+        await _close(editor_client, first)
+        await _close(editor_client, last)
+        await _answer(editor_client, last, pump, left_on_site=True)
+
+        reopened = await editor_client.post(
+            f"/api/incidents/{first.id}/status", json={"from_status": "complete", "to_status": "active"}
+        )
+        assert reopened.status_code == 200, reopened.text
+        await _close(editor_client, first)
+        await _answer(editor_client, first, pump, left_on_site=True)
+        assert await _on_site(editor_client, test_event) == [("Tauchpumpe TP-4", str(first.id))]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_the_magazin_sees_the_unit_out_with_the_auftrag_and_then_left_at_the_address(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User
+    ):
+        async def pump_row() -> tuple[str, str | None]:
+            [row] = [r for r in await feld_crud.material_overview(db_session, test_event.id) if r["name"] == pump.name]
+            return row["state"], row["at"]
+
+        (first, last), pump, _ = await _route_with_pump(db_session, test_event, test_user)
+        assert await pump_row() == ("out", "Route Nord")
+        await _close(editor_client, first)
+        await _close(editor_client, last)
+        await _answer(editor_client, last, pump, left_on_site=True)
+        assert await pump_row() == ("left", last.location_address)
 
 
 class TestAbholliste:
