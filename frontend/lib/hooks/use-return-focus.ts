@@ -7,7 +7,8 @@ const openWindows: HTMLElement[][] = []
 /**
  * The focused control and, when it sits in a menu or in another window, what opened that: a menu
  * item and a button in a sheet that hands over («Links & QR» → Appell) are gone when the new
- * window closes.
+ * window closes. So is the ✕ of a thing the window deleted: its list carries `data-focus-home`
+ * (and `tabIndex={-1}`), and the next Tab goes on from there.
  */
 function openers(): HTMLElement[] {
   const control = document.activeElement
@@ -15,7 +16,8 @@ function openers(): HTMLElement[] {
   const menu = control.closest('[role="menu"]')
   const trigger = menu && document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
   const inWindow = (trigger ?? control).closest('[role="dialog"], [role="alertdialog"]')
-  return [control, ...(trigger ? [trigger] : []), ...(inWindow ? (openWindows.at(-1) ?? []) : [])]
+  const home = control.closest<HTMLElement>('[data-focus-home]')
+  return [control, ...(trigger ? [trigger] : []), ...(home ? [home] : []), ...(inWindow ? (openWindows.at(-1) ?? []) : [])]
 }
 
 /**

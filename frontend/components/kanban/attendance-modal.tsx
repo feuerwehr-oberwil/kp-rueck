@@ -47,7 +47,7 @@ import { PersonName } from "@/components/person-name"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { CheckCircle2, Circle, LogIn, LogOut, Trash2 } from 'lucide-react'
+import { CheckCircle2, Circle, LogIn, LogOut, RefreshCw, Trash2 } from 'lucide-react'
 import { SURFACE_ICONS } from '@/components/ui/surface-icons'
 import { apiClient, type ApiCheckInResponse, type ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
@@ -55,6 +55,7 @@ import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter, Respons
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { LoadingStatus } from '@/components/ui/shell-loader'
 import { Button } from '@/components/ui/button'
+import { ResourcesNotLoaded } from '@/components/board-load-error'
 import { SearchInput } from '@/components/ui/search-input'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CheckOutAssignedDialog } from '@/components/attendance/check-out-assigned-dialog'
@@ -196,10 +197,14 @@ export function AttendanceModal({
 }: AttendanceModalProps) {
   const t = useTranslations('kanban.attendance')
   const tCommon = useTranslations('kanban.common')
+  const tDash = useTranslations('kanban.dashboard')
+  const tLoadError = useTranslations('common.boardLoadError')
   const isMobile = useIsMobile()
   const [people, setPeople] = useState<ApiPersonnelListItem[]>([])
   const [search, setSearch] = useState('')
   const [isLoading, setIsLoading] = useState(true)
+  /** No list has come yet: «Keine Personen gefunden» would be a statement about the station. */
+  const [loadFailed, setLoadFailed] = useState(false)
   const held = useHeldHeight<HTMLDivElement>('kp-attendance-height', isLoading)
   const [confirmOut, setConfirmOut] = useState<{ person: ApiPersonnelListItem; where: string } | null>(null)
   const [confirmOutAll, setConfirmOutAll] = useState(false)
@@ -220,9 +225,12 @@ export function AttendanceModal({
         writes = writeSeq.current
         personnel = (await apiClient.getEventCheckInList(eventId)).personnel
       } while (read === readSeq.current && writes !== writeSeq.current)
-      if (read === readSeq.current) setPeople(personnel)
+      if (read !== readSeq.current) return
+      setPeople(personnel)
+      setLoadFailed(false)
     } catch (error) {
       console.error('Failed to load attendance:', error)
+      if (read === readSeq.current) setLoadFailed(true)
     } finally {
       if (read === readSeq.current) setIsLoading(false)
     }
@@ -382,7 +390,8 @@ export function AttendanceModal({
     people.some((person) => person.name.trim().toLowerCase() === name.trim().toLowerCase())
 
   const title = t('title', { event: eventName })
-  const summary = t('summary', { present: stats.present, left: stats.left, total: stats.total })
+  const notLoaded = loadFailed && people.length === 0
+  const summary = notLoaded ? tDash('notLoaded') : t('summary', { present: stats.present, left: stats.left, total: stats.total })
 
   const searchField = (
     <SearchInput
@@ -410,6 +419,14 @@ export function AttendanceModal({
       {isLoading ? (
         <div className="flex items-start justify-center py-6" style={held.style}>
           <LoadingStatus className="text-sm">{t('loading')}</LoadingStatus>
+        </div>
+      ) : notLoaded ? (
+        <div className="flex flex-col items-center">
+          <ResourcesNotLoaded label={tDash('notLoaded')} />
+          <Button variant="outline" onClick={() => { setIsLoading(true); void load() }}>
+            <RefreshCw aria-hidden="true" />
+            {tLoadError('retry')}
+          </Button>
         </div>
       ) : visible.length === 0 && search.trim() ? (
         <SearchEmptyState query={search} onClear={() => setSearch('')} />

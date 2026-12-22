@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/render-with-intl";
 import userEvent from "@testing-library/user-event";
 
@@ -268,6 +268,19 @@ describe("LoginPage without an answer to the session check", () => {
     // The options are read now, and the demo's own way in is offered.
     expect(await screen.findByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeInTheDocument();
     expect(mockGetDemoStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not let the read of the outage overrule the one after it", async () => {
+    let failFirst: (reason: Error) => void = () => {};
+    mockGetDemoStatus.mockReturnValueOnce(new Promise((_, reject) => { failFirst = reject; }));
+    const view = renderWithIntl(<LoginPage />);
+    mockSession.sessionUnknown = true;
+    view.rerender(<LoginPage />);
+    mockSession.sessionUnknown = false;
+    view.rerender(<LoginPage />);
+    expect(await screen.findByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeInTheDocument();
+    await act(async () => failFirst(new Error("timeout")));
+    expect(screen.getByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeInTheDocument();
   });
 });
 

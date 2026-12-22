@@ -90,6 +90,7 @@ export class FeldApi {
       `/api/feld/generate-link?event_id=${encodeURIComponent(eventId)}`,
       {
         method: 'POST',
+        skipToast: true, // every caller says the failure itself
       }
     )
   }

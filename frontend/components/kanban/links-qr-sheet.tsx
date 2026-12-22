@@ -189,8 +189,8 @@ function LinksQrSheetOfEvent({
     }
   }, [open, eventId])
 
-  /** «Erneut laden» in a row whose link did not come. After a failure the row still says so,
-   *  and the request's own toast says why. */
+  /** «Erneut laden» in a row whose link did not come. A failure leaves the row as it is; the
+   *  toast is the answer to the click. */
   const reload = async (key: LinkKey) => {
     if (!eventId) return
     setReloading(key)
@@ -199,6 +199,7 @@ function LinksQrSheetOfEvent({
       setUrls(current => ({ ...current, [key]: url }))
     } catch (error) {
       console.error(`Failed to generate the ${key} link:`, error)
+      toast.error(t("notLoaded"), { description: error instanceof Error ? error.message : undefined })
     } finally {
       setReloading(null)
     }

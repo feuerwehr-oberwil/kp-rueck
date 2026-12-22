@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -60,9 +61,12 @@ describe('PhotoUpload ✕', () => {
   it.each([{ dense: true }, { dense: false }])('asks before the file is deleted on the server ($dense)', async ({ dense }) => {
     const remove = vi.fn().mockRejectedValueOnce(new Error('502')).mockResolvedValue(undefined)
     const onPhotosChange = vi.fn()
-    renderWithIntl(
-      <PhotoUpload photos={['a.jpg']} incidentId="i-1" dense={dense} transport={{ upload: async () => '', remove }} onPhotosChange={onPhotosChange} />,
-    )
+    const Reko = () => {
+      const [photos, setPhotos] = useState(['a.jpg'])
+      onPhotosChange.mockImplementation(setPhotos)
+      return <PhotoUpload photos={photos} incidentId="i-1" dense={dense} transport={{ upload: async () => '', remove }} onPhotosChange={onPhotosChange} />
+    }
+    renderWithIntl(<Reko />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Foto 1 löschen' }))
     await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
@@ -76,5 +80,7 @@ describe('PhotoUpload ✕', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Löschen' }))
     await waitFor(() => expect(onPhotosChange).toHaveBeenCalled())
     expect(screen.queryByText('Foto löschen?')).not.toBeInTheDocument()
+    // The ✕ is gone with its photo: the focus stays at the photos, not on the page.
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-focus-home'))
   })
 })

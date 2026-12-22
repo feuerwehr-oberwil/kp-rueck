@@ -126,13 +126,18 @@ describe('LinksQrSheet – «Link neu erzeugen»', () => {
 
   it('says which link did not come, without an open button, and loads it again from the row', async () => {
     const user = userEvent.setup()
-    api.generateFeldLink.mockRejectedValueOnce(new Error('502'))
+    api.generateFeldLink.mockRejectedValueOnce(new Error('502')).mockRejectedValueOnce(new Error('503'))
     openSheet()
 
     expect(await screen.findByText('Link nicht geladen')).toBeInTheDocument()
     expect(rowLinks()).toHaveLength(3)
 
+    // The opening failed in the row's own words; a failed click is answered once.
+    expect(toast.error).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('Link nicht geladen', { description: '503' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Erneut laden' }))
     await waitFor(() => expect(rowLinks()[1]).toContain('/feld?token=feld-1'))
     expect(screen.queryByText('Link nicht geladen')).not.toBeInTheDocument()
   })

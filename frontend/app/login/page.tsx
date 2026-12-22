@@ -122,14 +122,20 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (sessionUnknown) return;
+    // The first read goes out beside the session check; its late failure must not overrule this one.
+    let current = true;
     void Promise.all([
-      apiClient.getDemoStatus().then((status) => {
-        setIsDemo(status?.demo ?? false);
-      }).catch(() => {
-        setIsDemo(false);
-      }),
-      getMicrosoftAuthConfig().then(setMsConfig),
-    ]).finally(() => setConfigLoading(false));
+      apiClient.getDemoStatus().then((status) => status?.demo ?? false).catch(() => false),
+      getMicrosoftAuthConfig(),
+    ]).then(([demo, microsoft]) => {
+      if (!current) return;
+      setIsDemo(demo);
+      setMsConfig(microsoft);
+      setConfigLoading(false);
+    });
+    return () => {
+      current = false;
+    };
   }, [sessionUnknown]);
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -63,6 +63,7 @@ export class PersonnelApi {
   async generateCheckInLink(eventId: string): Promise<ApiShareLink> {
     return httpRequest<ApiShareLink>(`/api/personnel/check-in/generate-link?event_id=${encodeURIComponent(eventId)}`, {
       method: 'POST',
+      skipToast: true, // every caller says the failure itself
     })
   }
 
@@ -131,8 +132,8 @@ export class PersonnelApi {
     )
   }
 
-  /** `onlyIfFree`: the person popover's check-out without a question – a 409 when an
-   *  assignment or a function binds the person after all. The Appell leaves it off. */
+  /** `onlyIfFree`: the check-out without a question (person popover, Appell) – a 409 when an
+   *  assignment or a function binds the person after all. */
   async checkOutPersonnelForEvent(
     personnelId: string,
     eventId: string,

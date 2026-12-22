@@ -282,6 +282,14 @@ describe('AttendanceModal', () => {
     expect(screen.getByRole('button', { name: /Bürgin Anton/ })).toHaveTextContent(`seit ${clockAt(present.checked_in_at!)}`)
   })
 
+  it('says that the list did not load, not that nobody is here, and loads it again', async () => {
+    getEventCheckInList.mockRejectedValueOnce(new Error('502')).mockResolvedValue({ personnel: [absent], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut laden' }))
+    expect(await screen.findByRole('button', { name: /Frey Marc/ })).toBeInTheDocument()
+    expect(screen.queryByText('Nicht geladen')).not.toBeInTheDocument()
+  })
+
   it('a list asked for before a check-in does not put the row back when it arrives late', async () => {
     const roster = (row: ApiPersonnelListItem) => ({ personnel: [row], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
     const here = { ...absent, checked_in: true, checked_in_at: '2026-08-10T18:47:00Z' }

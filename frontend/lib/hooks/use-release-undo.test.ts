@@ -127,25 +127,34 @@ describe("useReleaseUndo", () => {
   // Assigning a Reko releases the one before, and another desk's assign may not be on this board yet.
   it("puts a Reko back only while the server has nobody else there", async () => {
     const reko = { id: "p1", name: "Meier", assignmentId: "a1", purpose: "reko" }
+    let hook: { rerender: () => void } | undefined
     board.personnel = [
       { id: "p1", name: "Meier", role: "", status: "assigned", isReko: true },
       { id: "p2", name: "Hofer", role: "", status: "assigned", isReko: true },
     ]
-    const undoAReleaseWhile = async (rows: unknown[]) => {
-      getAssignmentsByEvent.mockResolvedValueOnce({ e1: rows })
+    const undoAReleaseWhile = async (rows: unknown[], meanwhile = () => {}) => {
+      getAssignmentsByEvent.mockImplementationOnce(async () => { meanwhile(); return { e1: rows } })
       board.operations = [{ ...incident("e1", "Hauptstrasse 5", []), assignedReko: reko }]
-      const hook = renderHook(() => useReleaseUndo())
-      await act(async () => { await hook.result.current.releaseReko("e1") })
+      const view = renderHook(() => useReleaseUndo())
+      hook = view
+      await act(async () => { await view.result.current.releaseReko("e1") })
       await act(async () => { vi.advanceTimersByTime(200) })
       const offer = toasts.calls.at(-1)!
       board.operations = [{ ...incident("e1", "Hauptstrasse 5", []), assignedReko: null }]
-      hook.rerender()
+      view.rerender()
       await act(async () => { offer.opts!.action!.onClick() })
     }
 
     await undoAReleaseWhile([{ purpose: "reko", resource_id: "p2", unassigned_at: null }])
     expect(board.assignRekoPersonToOperation).not.toHaveBeenCalled()
     expect(toasts.calls.at(-1)).toMatchObject({ kind: "error", opts: { description: expect.stringContaining("Hofer") } })
+
+    // Chosen on this desk while the read was out.
+    await undoAReleaseWhile([], () => {
+      board.operations = [{ ...incident("e1", "Hauptstrasse 5", []), assignedReko: { ...reko, id: "p2", name: "Hofer" } }]
+      hook!.rerender()
+    })
+    expect(board.assignRekoPersonToOperation).not.toHaveBeenCalled()
 
     await undoAReleaseWhile([])
     expect(board.assignRekoPersonToOperation).toHaveBeenCalledExactlyOnceWith("p1", "Meier", "e1")

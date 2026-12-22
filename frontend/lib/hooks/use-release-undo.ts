@@ -132,7 +132,8 @@ export function useReleaseUndo() {
         if (!block && item.kind === "reko") {
           try {
             const where = await otherRekoNow(item)
-            if (where !== null) block = { reason: "replaced", where }
+            // The board moved on while that read was out.
+            block = where !== null ? { reason: "replaced", where } : checkRestore(item, restoreState())
           } catch {
             return // The read has said why.
           }

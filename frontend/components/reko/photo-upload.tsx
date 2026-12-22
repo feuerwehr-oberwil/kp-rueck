@@ -487,7 +487,11 @@ export default function PhotoUpload({
 
   return (
     <div
+      // The ✕ that asked is gone with its photo: the focus stays here (`useReturnFocus`).
+      data-focus-home
+      tabIndex={-1}
       className={cn(
+        "outline-none",
         dense ? "space-y-1.5 rounded-md" : "space-y-4",
         dense && dragging && "outline-2 outline-offset-2 outline-dashed outline-sel-line",
       )}
