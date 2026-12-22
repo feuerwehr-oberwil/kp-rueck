@@ -17,7 +17,7 @@ from ..crud.active_resources import active_resource_ids
 from ..crud.holdings import vehicles_at
 from ..database import after_commit
 from ..environment import ROLE_STANDBY, deployment_role
-from ..models import Event, Incident, JournalEntry, Material, Notification, Personnel, Vehicle
+from ..models import Event, Incident, IncidentGroupAssignment, JournalEntry, Material, Notification, Personnel, Vehicle
 from ..schemas import NotificationSettings
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.failure_latch import FailureLatch
@@ -757,8 +757,10 @@ async def _check_geofence_alerts(
 ) -> list[Notification]:
     """
     Check if any GPS-tracked vehicle is within the geofence radius of its Einsatz – its own, or a
-    stop of its Auftrag. Within reach of several, it is at the nearest one: the stops of a storm
-    night are a few houses apart (the same rule as ``gps_automation._suppressed_arrival_keys``).
+    stop of its Auftrag. Within reach of several, it is at its own Einsatz first, then at the
+    nearest stop: the stops of a storm night are a few houses apart (``gps_automation.
+    _suppressed_arrival_keys``). The fact goes on the row it arrived with, and the Übung's Regie
+    reads it from the Einsatz's own row when the vehicle has both.
 
     Fires once per vehicle+incident assignment (deduplication handled by _deduplicate_and_save).
     """
@@ -798,7 +800,7 @@ async def _check_geofence_alerts(
                 .order_by(Incident.group_position, Incident.created_at)
             )
         ).all()
-        nearest: dict[UUID, tuple[float, Incident, Vehicle, UUID]] = {}
+        nearest: dict[UUID, tuple[tuple[bool, float], Incident, Vehicle, UUID]] = {}
         there = await vehicles_at(db, incidents)
         for incident in incidents:
             for vehicle, assignment in there[incident.id]:
@@ -811,10 +813,11 @@ async def _check_geofence_alerts(
                     float(incident.location_lat),
                     float(incident.location_lng),
                 )
+                rank = (isinstance(assignment, IncidentGroupAssignment), distance)
                 if distance <= settings.geofence_radius_meters and (
-                    vehicle.id not in nearest or distance < nearest[vehicle.id][0]
+                    vehicle.id not in nearest or rank < nearest[vehicle.id][0]
                 ):
-                    nearest[vehicle.id] = (distance, incident, vehicle, assignment.id)
+                    nearest[vehicle.id] = (rank, incident, vehicle, assignment.id)
 
         home_city = await get_home_city(db) if nearest else ""
         for _, incident, vehicle, assignment_id in nearest.values():
