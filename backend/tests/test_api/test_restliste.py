@@ -510,6 +510,12 @@ class TestAuftragMaterial:
         assert undone.status_code == 204, undone.text
         assert await _on_site(editor_client, test_event) == listed
 
+        # Fetched for good, then the Auftrag is deleted: the undo must not put the pump back on it.
+        released_at = (await editor_client.post(path)).json()["released_at"]
+        deleted = await editor_client.delete(f"/api/incident-groups/{on_route.incident_group_id}")
+        assert deleted.status_code == 204, deleted.text
+        assert (await editor_client.delete(path, params={"released_at": released_at})).status_code == 409
+
     @pytest.mark.asyncio
     @pytest.mark.api
     async def test_a_route_that_ends_again_elsewhere_lists_the_unit_once_at_the_new_last_stop(

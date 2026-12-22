@@ -489,7 +489,7 @@ async def _lock_material_assignment(
     """The material assignment ``assignment_id`` with the Einsatz ``incident_id`` the Restliste
     names it at and its (locked) material, locked in the order of ``crud/locking.py``: the
     Auftrag, the Einsatz, then the material row. The assignment is the Einsatz's own or an
-    Auftrag's in the same Ereignis – whether its unit was left at THIS stop is
+    live Auftrag's in the same Ereignis – whether its unit was left at THIS stop is
     ``_still_left_on_site``. None when there is no such row. The material is None when its row is
     gone (purged)."""
     group_id = await db.scalar(
@@ -503,7 +503,11 @@ async def _lock_material_assignment(
         assignment = await db.scalar(
             select(IncidentGroupAssignment)
             .join(IncidentGroup, IncidentGroup.id == IncidentGroupAssignment.incident_group_id)
-            .where(IncidentGroupAssignment.id == assignment_id, IncidentGroup.event_id == incident.event_id)
+            .where(
+                IncidentGroupAssignment.id == assignment_id,
+                IncidentGroup.event_id == incident.event_id,
+                IncidentGroup.deleted_at.is_(None),
+            )
             .execution_options(populate_existing=True)
         )
     else:

@@ -240,6 +240,11 @@ will keep holding.
 
 ### Fixed
 
+- **An Auftrag's unit left at the last stop is on the Restliste.** Material sent with an Auftrag
+  was asked about at the last stop, but the answer «Vor Ort» was lost: the pump was missing from
+  the Restliste, the printed Abholliste and the Magazin list on `/feld`. It stands there now with
+  the last stop's address, and «Abgeholt» takes it off.
+
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
     earliest of merged alarms) instead of when the card was made; the confirm calls the row
