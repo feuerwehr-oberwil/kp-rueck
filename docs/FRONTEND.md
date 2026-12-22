@@ -90,6 +90,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   `AlarmInboxNews`): an event that arrives before the chunk is lost. Keep the listener in the shell
   and make only the view lazy, as `useCommandPaletteOpen` and `useIncidentDialogs` do.
 - **Not `next/dynamic`**: a chunk that fails to load throws there into the page's error boundary.
+- **A late chunk brings no CSS of its own.** Next hands its stylesheet to React, and React holds every
+  update of the page until the file is in: on the board, the click that picked a card took effect
+  late and the next key was lost (22.12.2026). Import such a stylesheet in `app/layout.tsx` too;
+  `scripts/check-late-css.mjs` checks it after the build.
 
 ## Phone layout
 - **The phone frame (owner picks 1A + 2A, 24.11.2026)**: the pages about the open Ereignis

@@ -9,6 +9,11 @@ import { manifestLocale } from '@/lib/web-manifest'
 import { AVAILABLE_LOCALES } from '@/lib/i18n-catalogues'
 import { MessagesOutsideReact } from '@/components/messages-outside-react'
 import './globals.css'
+// The CSS that chunks loaded later bring along. Next hands such a file to React, and React holds
+// every update of the page until it is in: a click selected its card late, and the key pressed
+// meanwhile was lost. Listed here, the file is there from the start (scripts/check-late-css.mjs).
+import 'maplibre-gl/dist/maplibre-gl.css'
+import '@atlaskit/pragmatic-drag-and-drop-react-drop-indicator/dist/esm/internal/line.compiled.css'
 import { ThemeProvider } from '@/components/theme-provider'
 import { AuthProvider } from '@/lib/contexts/auth-context'
 import { QueryProvider } from '@/lib/query/provider'
