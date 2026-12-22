@@ -5,7 +5,7 @@
     "@typescript-eslint/switch-exhaustiveness-check": 5,
     "kp/disable-reason": 2,
     "kp/no-effect-read": 65,
-    "kp/no-literal-copy": 11,
+    "kp/no-literal-copy": 10,
     "kp/no-raw-effect": 319,
     "kp/no-raw-timer": 107
   },

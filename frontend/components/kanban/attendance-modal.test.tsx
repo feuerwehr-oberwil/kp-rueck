@@ -28,8 +28,9 @@ vi.mock('@/lib/api-client', async () => ({
     clearPersonnelAttendance: (...args: unknown[]) => clearPersonnelAttendance(...args),
   },
 }))
+let announce = () => {}
 vi.mock('@/lib/websocket-client', () => ({
-  wsClient: { on: () => () => {}, getStatus: () => 'disconnected', onStatusChange: () => () => {} },
+  wsClient: { on: (_event: string, listener: () => void) => { announce = listener; return () => {} }, getStatus: () => 'disconnected', onStatusChange: () => () => {} },
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 // The board: Bürgin Anton is crew of Einsatz 12 (the Appell search finds people there too).
@@ -279,6 +280,23 @@ describe('AttendanceModal', () => {
     await act(() => undoToast.mock.calls[0][1].onUndo())
     expect(checkInPersonnelForEvent).toHaveBeenLastCalledWith('Bürgin Anton', 'ev-1', { resume: '2026-08-10T19:30:00Z' })
     expect(screen.getByRole('button', { name: /Bürgin Anton/ })).toHaveTextContent(`seit ${clockAt(present.checked_in_at!)}`)
+  })
+
+  it('a list asked for before a check-in does not put the row back when it arrives late', async () => {
+    const roster = (row: ApiPersonnelListItem) => ({ personnel: [row], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    const here = { ...absent, checked_in: true, checked_in_at: '2026-08-10T18:47:00Z' }
+    getEventCheckInList.mockResolvedValue(roster(absent))
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
+    const row = await screen.findByRole('button', { name: /Frey Marc/ })
+
+    let answerLate: (value: unknown) => void = () => {}
+    getEventCheckInList.mockReturnValueOnce(new Promise((resolve) => { answerLate = resolve })).mockResolvedValue(roster(here))
+    act(() => announce())
+    checkInPersonnelForEvent.mockResolvedValueOnce(here)
+    await userEvent.click(row)
+    await waitFor(() => expect(row).toHaveTextContent('seit'))
+    await act(async () => answerLate(roster(absent)))
+    expect(row).toHaveTextContent('seit')
   })
 
   it('asks when the server knows the person is bound and the row did not', async () => {

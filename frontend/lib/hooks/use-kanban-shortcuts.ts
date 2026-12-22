@@ -184,7 +184,7 @@ const PANEL_CHARACTERS = new Set(["[", "]", "\\"])
  * the zoom, Ctrl+Backspace deletes a word), never a board key. Shift alone stays ours – Shift+1–3
  * set the priority.
  */
-function isBrowserCombo(e: KeyboardEvent): boolean {
+export function isBrowserCombo(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">): boolean {
   if (e.altKey && !e.metaKey && PANEL_CHARACTERS.has(e.key)) return false
   return e.ctrlKey || e.metaKey || e.altKey
 }

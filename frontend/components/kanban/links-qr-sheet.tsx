@@ -78,7 +78,12 @@ interface LinksQrSheetProps {
   onOpenAttendance?: () => void
 }
 
-export function LinksQrSheet({
+/** Per Ereignis: a link still on its way for the last one must not land in this one's rows. */
+export function LinksQrSheet(props: LinksQrSheetProps) {
+  return <LinksQrSheetOfEvent key={props.eventId} {...props} />
+}
+
+function LinksQrSheetOfEvent({
   open,
   onOpenChange,
   eventId,
@@ -184,7 +189,8 @@ export function LinksQrSheet({
     }
   }, [open, eventId])
 
-  /** «Erneut laden» in a row whose link did not come. A failure leaves the row as it is. */
+  /** «Erneut laden» in a row whose link did not come. After a failure the row still says so,
+   *  and the request's own toast says why. */
   const reload = async (key: LinkKey) => {
     if (!eventId) return
     setReloading(key)
@@ -193,7 +199,6 @@ export function LinksQrSheet({
       setUrls(current => ({ ...current, [key]: url }))
     } catch (error) {
       console.error(`Failed to generate the ${key} link:`, error)
-      toast.error(t("notLoaded"))
     } finally {
       setReloading(null)
     }

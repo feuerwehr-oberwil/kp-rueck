@@ -5,6 +5,7 @@ import { useEffect, type RefObject } from "react"
 import type { Operation } from "@/lib/contexts/operations-context"
 import { readJson, writeJson } from "@/lib/utils/safe-storage"
 import { isTypingTarget } from "@/lib/typing-target"
+import { isBrowserCombo } from "@/lib/hooks/use-kanban-shortcuts"
 
 const SHIFT_PRIORITY_KEYS: Record<string, Operation["priority"]> = {
   "1": "low",
@@ -112,10 +113,10 @@ export function rememberDetailTab(incidentId: string, tab: OperationDetailTab): 
  * themselves are the board's (`use-kanban-shortcuts.ts`).
  */
 export function resolveShortcutTab(
-  event: Pick<KeyboardEvent, "key" | "shiftKey" | "target">,
+  event: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey" | "target">,
   availableVehicleCount: number,
 ): OperationDetailTab | null {
-  if (isTypingTarget(event.target)) return null
+  if (isTypingTarget(event.target) || isBrowserCombo(event)) return null
 
   if (event.shiftKey && SHIFT_PRIORITY_KEYS[event.key]) return "overview"
 

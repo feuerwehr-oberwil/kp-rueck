@@ -28,6 +28,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ShellLoader } from '@/components/ui/shell-loader'
+import { LinkInvalidCard } from '@/components/link-page/link-page'
 import { clearCookie, readCookie, writeCookie } from '@/lib/cookie'
 import { decodeFeldCredential } from '@/lib/feld-assignment'
 import { queryKeys } from '@/lib/query/keys'
@@ -335,22 +336,23 @@ function FeldCodeScreen({
   // An expired link is its own screen: no field, no button. The digits
   // cannot fix a token that ran out, so asking for them again is the one
   // thing this page must stop doing.
-  // Same for an address that is not the poster's link (`reopen`): scan again.
-  if (codeError?.kind === 'expired' || codeError?.kind === 'reopen') {
-    const reopen = codeError.kind === 'reopen'
+  if (codeError?.kind === 'expired') {
+    return (
+      <div className="min-h-dvh bg-background flex flex-col justify-center p-4">
+        <div className="mx-auto w-full max-w-md"><LinkInvalidCard /></div>
+      </div>
+    )
+  }
+  // An address that is not the poster's link: scan again.
+  if (codeError?.kind === 'reopen') {
     return (
       <div className="min-h-dvh bg-background flex flex-col justify-center p-6">
         <div className="mx-auto w-full max-w-xs">
-          <h1 className="mb-6 text-center text-2xl font-semibold">
-            {t(reopen ? 'code.reopenTitle' : 'code.expiredTitle')}
-          </h1>
+          <h1 className="mb-6 text-center text-2xl font-semibold">{t('code.reopenTitle')}</h1>
           <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-foreground">
-            <p className="font-medium">{t(reopen ? 'code.reopenHeading' : 'code.expiredHeading')}</p>
-            <p className="mt-0.5">{t(reopen ? 'code.reopenBody' : 'code.expiredBody')}</p>
+            <p className="font-medium">{t('code.reopenHeading')}</p>
+            <p className="mt-0.5">{t('code.reopenBody')}</p>
           </div>
-          <p className="mt-3 rounded-lg border border-border bg-card px-3 py-2.5 text-xs text-muted-foreground">
-            {t('code.expiredFoot')}
-          </p>
         </div>
       </div>
     )

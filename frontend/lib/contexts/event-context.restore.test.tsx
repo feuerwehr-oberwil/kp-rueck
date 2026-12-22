@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ getEvent: vi.fn(), getEvents: vi.fn(), auth: { isAuthenticated: true, loading: false } }))
+const mocks = vi.hoisted(() => ({ getEvent: vi.fn(), getEvents: vi.fn(), auth: { isAuthenticated: true, loading: false, sessionUnknown: false } }))
 vi.mock('@/lib/api-client', async () => ({
   ...(await import('@/lib/api/types/common')),
   apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents },
@@ -28,7 +28,7 @@ beforeEach(() => {
   })
   mocks.getEvent.mockReset()
   mocks.getEvents.mockReset()
-  mocks.auth = { isAuthenticated: true, loading: false }
+  mocks.auth = { isAuthenticated: true, loading: false, sessionUnknown: false }
 })
 
 describe('EventProvider restoring the last Ereignis on launch', () => {
@@ -73,6 +73,17 @@ describe('EventProvider restoring the last Ereignis on launch', () => {
     const { result } = renderHook(() => useEvent(), { wrapper })
     await waitFor(() => expect(result.current.isEventLoaded).toBe(true))
     expect(result.current.selectedEvent).toBeNull()
+    expect(storage.has('kp-rueck-selected-event')).toBe(false)
+  })
+
+  it('keeps the stored one while the server does not say who is signed in, and lets go of it at a sign-out', async () => {
+    storage.set('kp-rueck-selected-event', ID)
+    mocks.auth = { isAuthenticated: false, loading: false, sessionUnknown: true }
+    const { rerender } = renderHook(() => useEvent(), { wrapper })
+    expect(storage.get('kp-rueck-selected-event')).toBe(ID)
+
+    mocks.auth = { isAuthenticated: false, loading: false, sessionUnknown: false }
+    rerender()
     expect(storage.has('kp-rueck-selected-event')).toBe(false)
   })
 
@@ -123,12 +134,12 @@ describe('EventProvider listing the Ereignisse', () => {
   })
 
   it('never reports «read, and empty» while the session is still being read', async () => {
-    mocks.auth = { isAuthenticated: false, loading: true }
+    mocks.auth = { isAuthenticated: false, loading: true, sessionUnknown: false }
     mocks.getEvents.mockReturnValue(new Promise(() => {}))
     const { result, rerender } = renderHook(() => useEvent(), { wrapper })
     expect(result.current.isLoading).toBe(true)
 
-    mocks.auth = { isAuthenticated: true, loading: false }
+    mocks.auth = { isAuthenticated: true, loading: false, sessionUnknown: false }
     rerender()
     expect(result.current.isLoading).toBe(true)
   })

@@ -33,13 +33,11 @@ import { useAuth } from '@/lib/contexts/auth-context';
 import { checkBackendHealth } from '@/lib/auth-client';
 import { useCallback, useEffect, useState } from 'react';
 import { BootScreen } from '@/components/boot-screen';
+import { SERVER_RETRY_MS, ServerUnreachable } from '@/components/server-unreachable';
 import { useBootGate, useLaunchCoverUp } from '@/lib/boot-cover';
 import { usePolling } from '@/lib/hooks/use-polling';
 import { homeFor, mayOpen } from '@/lib/role-home';
 import { isMobileViewport, useIsMobile } from '@/components/ui/use-mobile';
-
-/** The unreachable screen asks again this often; nobody has to press «Erneut versuchen». */
-const RETRY_MS = 5_000;
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const t = useTranslations('login.protectedRoute');
@@ -82,7 +80,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     // After `sessionUnknown` the effect above goes to the login form.
     if (found === null && !sessionUnknown) router.push('/login');
   }, [recheckSession, sessionUnknown, router]);
-  usePolling(retry, { intervalMs: RETRY_MS, enabled: unreachable, immediate: false, pauseWhenHidden: false });
+  usePolling(retry, { intervalMs: SERVER_RETRY_MS, enabled: unreachable, immediate: false, pauseWhenHidden: false });
 
   // The launch cover (components/boot-cover.tsx) waits for the session before anything else:
   // decided means signed in on a page this role may open, or the server-unreachable screen.
@@ -104,37 +102,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   // No answer from the server: say so, never a login form that cannot work
   if (unreachable) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="text-center max-w-md mx-auto p-6">
-          <div className="mb-4">
-            <svg
-              className="mx-auto h-12 w-12 text-destructive"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
-          </div>
-          <h2 className="text-xl font-bold mb-2">{t('serverUnreachableTitle')}</h2>
-          <p className="text-muted-foreground mb-4">
-            {t('serverUnreachableDescription')}
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-action text-action-foreground rounded-md hover:bg-action/90"
-          >
-            {t('retry')}
-          </button>
-        </div>
-      </div>
-    );
+    return <ServerUnreachable />;
   }
 
   // Signed out, or a viewer on its way home — don't flash the page it may not open

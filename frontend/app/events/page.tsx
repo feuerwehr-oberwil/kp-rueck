@@ -660,10 +660,11 @@ export default function EventsPage() {
             )}
 
             {/* The banner is search-immune by design, so a fruitless search
-                still needs its answer below it — only the "one event, and it
-                is selected" idle case renders nothing extra. */}
+                still needs its answer below it, and so does a list that did not
+                load — only the "one event, and it is selected" idle case renders
+                nothing extra. */}
             {rowEvents.length === 0 && filteredArchivedEvents.length === 0 &&
-            (!bannerEvent || searchQuery.trim() !== '') ? (
+            (!bannerEvent || searchQuery.trim() !== '' || (error !== null && events.length === 0)) ? (
               events.length > 0 && searchQuery.trim() ? (
                 <SearchEmptyState
                   query={searchQuery}

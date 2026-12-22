@@ -312,6 +312,13 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   (also shown on the quiet phone, `/feld` and `/display` surfaces). Every «Rückgängig» is
   `undoToast` (`lib/toast-undo.ts`: unmuted, one shot, and the target of ⌘Z / Ctrl+Z).
   Phone placement reads `--nav-reserve` / `--sheet-top` / `--kb-inset` on `<html>`.
+- **Failed reads say so**: «nichts da» only after an answer. The transport (`lib/api/http.ts`)
+  says a server fault once for all requests, so a caller adds no toast of its own unless it names
+  what was not saved. A share link is «ungültig» only when the server refused it (`isRefused`,
+  `LinkInvalidCard`); every other failure is `LinkUnreachableCard`.
+- **Focus goes back by itself**: `DialogContent`, `SheetContent` and `AlertDialogContent` carry
+  `ReturnFocus`. It also goes past a menu or a sheet that handed over. Write
+  `onCloseAutoFocus` only when the focus belongs somewhere else.
 - **Notification text**: toasts and the bell show a notification as line 1 = what is asked,
   line 2 = where · who, source as glyph (`lib/notification-format.ts`). The backend sends
   `type` + `params` (the facts, one shape per type) and a German `message`. One function in

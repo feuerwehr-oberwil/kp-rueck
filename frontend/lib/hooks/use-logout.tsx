@@ -16,7 +16,7 @@ import { subscribeFieldSave, unconfirmedFieldTextCount } from '@/lib/field-save'
  * every one asks the same question and lands on /login.
  *
  * A text the server has not confirmed is only in this window and goes with the sign-out: the
- * question says so and starts on «Abbrechen», like KP Front.
+ * question says so. It always starts on «Abbrechen», like KP Front: Enter signs nobody out.
  */
 export function useLogout() {
   const { logout } = useAuth();
@@ -36,7 +36,7 @@ export function useLogout() {
       description={t('logoutDescription')}
       confirmText={t('logout')}
       cancelText={t('cancel')}
-      initialFocus={lostTexts > 0 ? 'cancel' : 'confirm'}
+      initialFocus="cancel"
       onConfirm={async () => {
         await logout();
         setOpen(false);

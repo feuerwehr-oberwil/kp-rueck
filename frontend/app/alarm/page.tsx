@@ -307,7 +307,6 @@ function receiptPath(token: string, incidentId: string, receiptToken: string): s
 }
 
 function AlarmIntake() {
-  const t = useTranslations('intake.alarm')
   const searchParams = useSearchParams()
   const token = searchParams.get('token') ?? ''
 

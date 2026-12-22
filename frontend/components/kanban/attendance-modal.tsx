@@ -207,14 +207,24 @@ export function AttendanceModal({
   // not check somebody in and straight back out.
   const busyRef = useRef<Set<string>>(new Set())
 
+  // A list asked for before a write (or before a newer read) shows the row as it was: a late one
+  // must not put it back, or the next tap acts on it.
+  const readSeq = useRef(0)
+  const writeSeq = useRef(0)
   const load = useCallback(async () => {
+    const read = ++readSeq.current
     try {
-      const data = await apiClient.getEventCheckInList(eventId)
-      setPeople(data.personnel)
+      let writes: number
+      let personnel: ApiPersonnelListItem[]
+      do {
+        writes = writeSeq.current
+        personnel = (await apiClient.getEventCheckInList(eventId)).personnel
+      } while (read === readSeq.current && writes !== writeSeq.current)
+      if (read === readSeq.current) setPeople(personnel)
     } catch (error) {
       console.error('Failed to load attendance:', error)
     } finally {
-      setIsLoading(false)
+      if (read === readSeq.current) setIsLoading(false)
     }
   }, [eventId])
 
@@ -249,6 +259,7 @@ export function AttendanceModal({
   }, [sorted, search, matchesPerson, boardPersonnel])
 
   const applyLocally = (personId: string, patch: Partial<ApiPersonnelListItem>) => {
+    writeSeq.current++
     setPeople((previous) => previous.map((p) => (p.id === personId ? { ...p, ...patch } : p)))
   }
 

@@ -49,13 +49,14 @@ describe("account block + logout", () => {
     renderIt()
     await userEvent.click(screen.getByRole("button", { name: "Abmelden" }))
     expect(screen.getByText("Abmelden?")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Abbrechen" })).toHaveFocus()
     expect(auth.logout).not.toHaveBeenCalled()
     await userEvent.click(screen.getAllByRole("button", { name: "Abmelden" }).at(-1)!)
     expect(auth.logout).toHaveBeenCalledTimes(1)
     expect(push).toHaveBeenCalledWith("/login")
   })
 
-  it("names the texts the sign-out loses, and Enter does not sign out then", async () => {
+  it("names the texts the sign-out loses, and Enter does not sign out", async () => {
     auth.logout.mockClear()
     setFieldSaveScope(fieldSaveScope("user-a", "event-1"))
     noteFieldEdit("inc-1", "notes", "Keller unter Wasser", "")

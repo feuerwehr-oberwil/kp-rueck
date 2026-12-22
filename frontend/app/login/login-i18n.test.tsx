@@ -30,7 +30,7 @@ import { loadMessages } from '@/lib/i18n-catalogues'
 const fr = loadMessages('fr')
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
-vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ login: vi.fn() }) }))
+vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ login: vi.fn(), sessionUnknown: false }) }))
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({ setSelectedEvent: vi.fn() }),
   apiEventToEvent: (e: unknown) => e,

@@ -70,7 +70,7 @@ export const apiEventToEvent = (apiEvent: ApiEvent): Event => ({
 })
 
 export function EventProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, loading: authLoading } = useAuth()
+  const { isAuthenticated, loading: authLoading, sessionUnknown } = useAuth()
   const [selectedEvent, setSelectedEventState] = useState<Event | null>(null)
   const [events, setEvents] = useState<Event[]>([])
   const [eventsTotal, setEventsTotal] = useState(0)
@@ -148,15 +148,15 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
 
   // On logout, drop the selected event (state + localStorage) so the next user
   // on a shared command-post machine doesn't land inside the previous operator's
-  // event. Guarded by authLoading so it only fires on a real sign-out, not during
-  // the initial auth probe.
+  // event. Only on a real sign-out: not during the initial auth probe, and not while the
+  // server did not say who is signed in.
   useEffect(() => {
-    if (authLoading || isAuthenticated) return
+    if (authLoading || isAuthenticated || sessionUnknown) return
     showSelected(null)
     setRestoringEvent(null)
     localStorage.removeItem(SELECTED_EVENT_KEY)
     removeItem(SELECTED_EVENT_TITLE_KEY)
-  }, [authLoading, isAuthenticated, showSelected])
+  }, [authLoading, isAuthenticated, sessionUnknown, showSelected])
 
   // Save selected event to localStorage when it changes
   const setSelectedEvent = useCallback((event: Event | null) => {

@@ -17,6 +17,8 @@ import { toast } from "sonner"
 import { undoToast } from "@/lib/toast-undo"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
+import { useEvent } from "@/lib/contexts/event-context"
+import { apiClient } from "@/lib/api-client"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { getIncidentLocationLabel } from "@/lib/incident-types"
 import { checkRestore, type Released, type RestoreState } from "@/lib/release-undo"
@@ -35,6 +37,7 @@ function batchKey(r: Released): string {
 export function useReleaseUndo() {
   const ops = useOperations()
   const groupsCtx = useGroups()
+  const eventId = useEvent().selectedEvent?.id
 
   // The undo runs seconds later, from a toast: it must read the board as it is
   // THEN, not as it was when the chip was clicked (that render still has the
@@ -108,6 +111,16 @@ export function useReleaseUndo() {
     }
   }, [])
 
+  /** Who holds the Reko there by the server's own word. Assigning a Reko releases the one before,
+   *  and this board can be older than another desk's assign. */
+  const otherRekoNow = useCallback(async (r: Extract<Released, { kind: "reko" }>) => {
+    if (!eventId) return null
+    const rows = (await apiClient.getAssignmentsByEvent(eventId))[r.operationId] ?? []
+    const row = rows.find((a) => a.purpose === "reko" && !a.unassigned_at && a.resource_id !== r.personId)
+    if (!row) return null
+    return latest.current.ops.personnel.find((p) => p.id === row.resource_id)?.name ?? "…"
+  }, [eventId])
+
   const undo = useCallback(
     async (items: Released[]) => {
       const first = items[0]
@@ -115,7 +128,15 @@ export function useReleaseUndo() {
       const state = restoreState()
       let restored = 0
       for (const item of items) {
-        const block = checkRestore(item, state)
+        let block = checkRestore(item, state)
+        if (!block && item.kind === "reko") {
+          try {
+            const where = await otherRekoNow(item)
+            if (where !== null) block = { reason: "replaced", where }
+          } catch {
+            return // The read has said why.
+          }
+        }
         if (block) {
           if (block.reason === "alreadyBack") {
             toast.info(translateOutsideReact("notifications.release.reason.alreadyBack", values))
@@ -136,7 +157,7 @@ export function useReleaseUndo() {
       }
       if (restored > 0) toast.success(translateOutsideReact("notifications.release.restored", values))
     },
-    [restoreOne, restoreState],
+    [restoreOne, restoreState, otherRekoNow],
   )
 
   const offer = useCallback(

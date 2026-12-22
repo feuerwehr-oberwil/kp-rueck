@@ -9,14 +9,17 @@ import {
 
 describe("resolveShortcutTab", () => {
   it("sends every mutating shortcut to Übersicht, which is where all three controls now live", () => {
-    const at = (key: string, shiftKey = false) =>
-      resolveShortcutTab({ key, shiftKey, target: document.body }, 2);
+    const at = (key: string, shiftKey = false, ctrlKey = false) =>
+      resolveShortcutTab({ key, shiftKey, ctrlKey, metaKey: false, altKey: false, target: document.body }, 2);
 
     expect(at("3", true)).toBe("overview"); // priority
     expect(at("0")).toBe("overview"); // zu Fuss
     expect(at("2")).toBe("overview"); // second quick-assign vehicle
     // Nothing of ours: a vehicle slot the station has no vehicle for.
     expect(at("5")).toBeNull();
+    // The browser's: Ctrl+0 resets the zoom, Ctrl+2 goes to its second tab.
+    expect(at("0", false, true)).toBeNull();
+    expect(at("2", false, true)).toBeNull();
   });
 });
 
