@@ -121,7 +121,7 @@ export function PickupBadge({
       )}
       <span>{t('badge')}</span>
       {variant === 'default' && since && (
-        <span className="font-normal opacity-80">{t('since', { time: since })}</span>
+        <span className="font-normal">{t('since', { time: since })}</span>
       )}
     </>
   )

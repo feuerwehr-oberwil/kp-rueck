@@ -71,5 +71,7 @@ describe('the phone Einsatz card', () => {
     expect(screen.getByText('Am Warten · Eigentümer kommt 21:15')).toBeInTheDocument()
     rerender(card({ ...operation, amWarten: true, amWartenNote: 'Schlüssel fehlt' }))
     expect(screen.getByText('Am Warten · Schlüssel fehlt')).toBeInTheDocument()
+    rerender(card({ ...operation, amWarten: false, amWartenNote: 'Schlüssel fehlt' }))
+    expect(screen.queryByText(/Am Warten/)).not.toBeInTheDocument()
   })
 })
