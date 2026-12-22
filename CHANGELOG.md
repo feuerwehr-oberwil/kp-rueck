@@ -240,6 +240,11 @@ will keep holding.
 
 ### Fixed
 
+- **An alarm that gets its coordinates seconds later has a point on the map.** Divera's first
+  version of an alarm can come without a place; KP Rück took only that one. When the same alarm
+  comes again with coordinates – by webhook or in the next poll – a card without a point gets it.
+  A point somebody set, moved or removed is never changed, nor a card whose address was edited.
+
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the
     earliest of merged alarms) instead of when the card was made; the confirm calls the row

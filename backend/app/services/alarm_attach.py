@@ -20,6 +20,8 @@ import contextlib
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
 
 from fastapi import Request
 from sqlalchemy import select
@@ -28,12 +30,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..crud import divera as divera_crud
 from ..crud import incidents as incidents_crud
-from ..crud.locking import lock_incident_numbering
+from ..crud.locking import lock_incident, lock_incident_numbering
 from ..database import after_commit, after_rollback
 from ..websocket_manager import broadcast_divera_responses_update, broadcast_incident_update
 from . import duplicates, incident_display
 from .board_cards import board_response, broadcast_repointed
-from .divera_intake import incident_create_from_emergency
+from .divera_intake import incident_create_from_emergency, pin
 from .settings import ALARM_DESCRIPTION_FILTER_PREFIXES, ALARM_DESCRIPTION_LABEL_PREFIXES, read
 
 logger = logging.getLogger(__name__)
@@ -193,6 +195,39 @@ async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> m
         return None
     # The caller's commit stores card and link together – it is also what releases the row lock.
     return (await attach(db, emergency, event_id, actor=None)).incident
+
+
+async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload) -> None:
+    """A repeated Divera alarm brings the place its first version did not have: the pool alarm and
+    its card get it, silently. Flushes; the caller commits.
+
+    Called for every alarm the pool knows already (webhook and poll). Only the first place counts,
+    so a point somebody set or took off the card stays theirs. A card whose address was changed
+    since, and one that was deleted or merged away, keeps what it has.
+    """
+    place = pin(payload.lat, payload.lng)
+    known = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id) if place else None
+    if place is None or known is None or pin(known.latitude, known.longitude):
+        return
+    emergency = await divera_crud.lock_divera_emergency(db, known.id)
+    if emergency is None or pin(emergency.latitude, emergency.longitude):
+        return
+    emergency.latitude, emergency.longitude = Decimal(place[0]), Decimal(place[1])
+    card = await lock_incident(db, emergency.created_incident_id) if emergency.created_incident_id else None
+    if (
+        card is None
+        or card.deleted_at is not None
+        or card.location_lat is not None
+        or (card.location_address or "").strip() != (emergency.address or "").strip()
+    ):
+        await db.flush()
+        return
+    card.location_lat, card.location_lng = emergency.latitude, emergency.longitude
+    card.updated_at = datetime.now(UTC)
+    await db.flush()
+    response = await board_response(db, card)
+    after_commit(db, broadcast_incident_update, response.model_dump(mode="json"), "update")
+    logger.info("Alarm %s: late coordinates filled in on card %s", emergency.id, card.id)
 
 
 _LINK_CHANGES = "kp_alarm_link_changes"

@@ -16,9 +16,13 @@ from uuid import UUID, uuid4
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import DiveraEmergency, Event, Setting
+from app.database import AppSession
+from app.models import DiveraEmergency, Event, Incident, Setting
+from app.schemas import DiveraWebhookPayload
+from app.services import divera_poller
 
 WEBHOOK_SECRET = "test_secret"
 
@@ -878,6 +882,92 @@ async def test_webhook_auto_attaches_to_flagged_event(
     ).scalar_one()
     assert emergency.attached_to_event_id == auto_attach_event.id
     assert emergency.created_incident_id == incident.id
+
+
+class TestLateCoordinates:
+    """The first delivery of an alarm can come without a place on the map; the next one brings it."""
+
+    ALARM = {"id": 555020, "title": "STURM Baum auf Strasse", "address": "Hauptstrasse 1, 4104 Oberwil"}
+    PLACE = {"lat": 47.51, "lng": 7.55}
+
+    @staticmethod
+    async def _deliver(client: AsyncClient, payload: dict, via: str) -> None:
+        """The same alarm as a webhook, or in the list of a poll that knows it already."""
+        with patch("app.api.divera.broadcast_emergency_received", new_callable=AsyncMock):
+            if via == "webhook":
+                response = await client.post("/api/divera/webhook", json=payload, params={"secret": WEBHOOK_SECRET})
+                assert response.status_code == 200
+            else:
+                await divera_poller._fill_polled_pins([DiveraWebhookPayload(**payload)])
+
+    async def _card(self, client: AsyncClient, db: AsyncSession) -> Incident:
+        """The card of the first delivery, without a pin."""
+        await self._deliver(client, self.ALARM, "webhook")
+        card = (await db.scalars(select(Incident).where(Incident.title == self.ALARM["title"]))).one()
+        assert card.location_lat is None
+        return card
+
+    @staticmethod
+    async def _pin(db: AsyncSession, card: Incident) -> tuple[float, float] | None:
+        await db.refresh(card)
+        return None if card.location_lat is None else (float(card.location_lat), float(card.location_lng))
+
+    @pytest.fixture(autouse=True)
+    def _polls_in_the_test_db(self, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(
+            "app.services.divera_poller.async_session_maker",
+            async_sessionmaker(
+                bind=db_session.bind,
+                class_=AppSession,
+                expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            ),
+        )
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("via", ["webhook", "poll"])
+    async def test_they_reach_the_card(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        auto_attach_event: Event,
+        webhook_secret: str,
+        via: str,
+    ):
+        card = await self._card(client, db_session)
+        with patch("app.services.alarm_attach.broadcast_incident_update", new_callable=AsyncMock) as told:
+            await self._deliver(client, self.ALARM | self.PLACE, via)
+        assert await self._pin(db_session, card) == (47.51, 7.55)
+        assert [call.args[1] for call in told.await_args_list] == ["update"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_point_somebody_set_or_removed_stays(
+        self, client: AsyncClient, db_session: AsyncSession, auto_attach_event: Event, webhook_secret: str
+    ):
+        card = await self._card(client, db_session)
+        card.location_lat, card.location_lng = "47.40", "7.40"
+        await db_session.commit()
+        await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+        assert await self._pin(db_session, card) == (47.40, 7.40)
+
+        # Taken off the map by hand afterwards: the alarm's place was there to use once.
+        card.location_lat = card.location_lng = None
+        await db_session.commit()
+        await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+        assert await self._pin(db_session, card) is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_card_with_another_address_does_not_get_the_old_place(
+        self, client: AsyncClient, db_session: AsyncSession, auto_attach_event: Event, webhook_secret: str
+    ):
+        card = await self._card(client, db_session)
+        card.location_address = "Bahnhofstrasse 9, 4104 Oberwil"
+        await db_session.commit()
+        await self._deliver(client, self.ALARM | self.PLACE, "webhook")
+        assert await self._pin(db_session, card) is None
 
 
 @pytest.mark.asyncio
