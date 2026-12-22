@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
@@ -117,6 +117,27 @@ describe('AlarmPage', () => {
     // showed, so "war es 12 oder 21?" is answerable without phoning the KP.
     expect(screen.getByText('Baum auf der Fahrbahn')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Weiteren Alarm erfassen/ })).toBeInTheDocument()
+  })
+
+  it('the Meldung grows but stays one line: Shift+Enter goes to the review step, not a new line', async () => {
+    const user = userEvent.setup()
+    await renderForm()
+
+    await user.type(screen.getByLabelText('Ort'), 'Hauptstrasse 12')
+    await user.type(screen.getByLabelText(/Meldung/), 'Baum{Shift>}{Enter}{/Shift}')
+    expect(screen.getByText('Stimmt das so?')).toBeInTheDocument()
+    expect(screen.getByText('Baum')).toBeInTheDocument()
+  })
+
+  it('an Enter that confirms IME text (Safari: keyCode 229) does not send the Meldung', async () => {
+    const user = userEvent.setup()
+    await renderForm()
+
+    await user.type(screen.getByLabelText('Ort'), 'Hauptstrasse 12')
+    const meldung = screen.getByLabelText(/Meldung/)
+    await user.type(meldung, 'Baum')
+    fireEvent.keyDown(meldung, { key: 'Enter', keyCode: 229 })
+    expect(screen.queryByText('Stimmt das so?')).not.toBeInTheDocument()
   })
 
   // Phone sweep 24.11.2026: the back gesture on «Stimmt das so?» returned nowhere useful – it

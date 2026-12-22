@@ -271,6 +271,7 @@ export function useFeldDoor({
         codeFocused={codeFocused}
         setCodeFocused={setCodeFocused}
         doorContext={doorContext}
+        proofPending={contextQuery.isLoading}
         lockRemaining={lockRemaining}
         unlocking={unlocking}
         submitCode={() => void submitCode()}
@@ -309,6 +310,7 @@ function FeldCodeScreen({
   codeFocused,
   setCodeFocused,
   doorContext,
+  proofPending,
   lockRemaining,
   unlocking,
   submitCode,
@@ -323,6 +325,8 @@ function FeldCodeScreen({
   codeFocused: boolean
   setCodeFocused: Dispatch<SetStateAction<boolean>>
   doorContext: ApiFeldContextResponse | null
+  /** The proof of place is still on its way: its first line keeps its room. */
+  proofPending: boolean
   lockRemaining: number
   unlocking: boolean
   submitCode: () => void
@@ -371,9 +375,9 @@ function FeldCodeScreen({
             reached the right brigade — the heading falls back to the bare
             prompt only while the proof has not arrived. */}
         <div className="mb-6">
-          {doorContext?.station_name && (
+          {(proofPending || doorContext?.station_name) && (
             <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-              {doorContext.station_name}
+              {doorContext?.station_name ?? '\u00a0'}
             </p>
           )}
           <h1 id="feld-code-title" className="mt-1 text-3xl font-semibold">

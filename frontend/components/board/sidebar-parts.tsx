@@ -100,7 +100,7 @@ export function SidebarCounter({ summary }: { summary: ResourceSummary }) {
     summary.notReady ? t("rosterNotReady", { count: summary.notReady }) : null,
   ].filter((part) => part !== null)
   return (
-    <div className="flex items-center justify-center gap-2 text-xs">
+    <div className="flex items-center justify-center gap-2 text-xs tabular-nums">
       <span className="inline-flex items-center gap-1">
         <span className={cn("inline-flex items-center gap-1 type-caption", RESOURCE_FREE_TEXT_CLASS)}>
           <Check className="size-3.5" />

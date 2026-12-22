@@ -24,6 +24,7 @@ import { ImportBalanceCard } from '@/components/settings/import-balance-card';
 import { IMPORT_RESOURCES, buildImportBalance, emptySheetNotices } from '@/components/settings/import-balance';
 import { SettingCard } from '@/components/settings/setting-row';
 import type { ExcelImport } from '@/components/settings/use-excel-import';
+import { cn } from '@/lib/utils';
 
 /**
  * «Import / Export»: export everything, then import in three steps — mode
@@ -49,6 +50,7 @@ export function ExcelImportSection({
   const {
     preview,
     stock,
+    stockPending,
     importMode,
     selectImportMode,
     importError,
@@ -210,15 +212,16 @@ export function ExcelImportSection({
                       {destructive ? t('page.import.modeReplaceHint') : t('page.import.modeAppendHint')}
                     </p>
                     {/* The cost, before any file exists: `replace` deletes the
-                        whole stock, `append` deletes nothing. */}
-                    {stock && (
-                      <div className="mt-2 border-t pt-2">
+                        whole stock, `append` deletes nothing. Its room is kept while the
+                        stock is being counted, or steps 2 and 3 would move down for it. */}
+                    {(stock || stockPending) && (
+                      <div className={cn('mt-2 border-t pt-2', !stock && 'invisible')}>
                         <p className="text-xs font-semibold text-muted-foreground">
                           {t('page.import.modeCostHeading')}
                         </p>
                         <dl className="mt-1 space-y-0.5 text-xs tabular-nums">
                           {IMPORT_RESOURCES.map((resource) => {
-                            const count = destructive ? stock[resource] : 0;
+                            const count = destructive ? stock?.[resource] ?? 0 : 0;
                             return (
                               <div key={resource} className="flex items-baseline justify-between gap-2">
                                 <dt className="text-muted-foreground">{t(`page.sections.${resource}`)}</dt>

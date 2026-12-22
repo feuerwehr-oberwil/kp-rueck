@@ -212,41 +212,37 @@ export function RegieTimeline() {
 /**
  * The drill's clock and its Pause, in a strip that stays at the top of the page while the
  * trainer scrolls (owner 24.11.: not in the header bar). The page makes it sticky: the
- * wrapper must be a direct child of the scroll container, or it scrolls away with its parent. «Übung» before the first start, then
- * «Übung läuft · m:ss»; the button only once there is something to pause.
+ * wrapper must be a direct child of the scroll container, or it scrolls away with its parent.
+ * «Übung läuft · m:ss» or «Übung pausiert · m:ss», with the Pause toggle. Nothing at all before the
+ * clock starts (Feld-Autopilot or Automatik on): a strip that said only «Übung» read as an empty
+ * card (owner, 21.12.2026, pick 3A). The page's wrapper hides itself when empty.
  */
 export function RegieRunStrip() {
   const t = useTranslations('training.regie')
   const { state, clock, receivedAt, actions, isBusy } = useRegie()
-  if (!state) return null
+  if (state?.running_seconds == null) return null
   const paused = !!state.paused_at
   // The server's un-paused run time, ticking on from when it came (`clock` stands still while paused).
   // The page clock can lag the answer until its next tick: never count backwards from it.
-  const running = state.running_seconds == null ? null : state.running_seconds * 1000 + Math.max(0, clock - receivedAt)
-  const title =
-    running === null
-      ? t('titleIdle')
-      : paused
-        ? t('titlePaused', { time: formatClock(running) })
-        : t('titleRunning', { time: formatClock(running) })
+  const running = state.running_seconds * 1000 + Math.max(0, clock - receivedAt)
+  const title = paused ? t('titlePaused', { time: formatClock(running) }) : t('titleRunning', { time: formatClock(running) })
   return (
-    <div className="flex min-h-14 items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-sm">
+    // The page's card inset (`px-4 sm:px-6`, like every card on /training).
+    <div className="flex min-h-14 items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-sm sm:px-6">
       <p className="min-w-0 flex-1 truncate text-base font-semibold tabular-nums" title={title}>
         {title}
       </p>
-      {running !== null && (
-        <Button
-          variant={paused ? 'selected' : 'outline'}
-          aria-pressed={paused}
-          disabled={isBusy('regie')}
-          onClick={() => void actions.setRegie({ paused: !paused })}
-          aria-label={paused ? t('resume') : t('pause')}
-          className="shrink-0"
-        >
-          {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
-          {paused ? t('resumeShort') : t('pauseShort')}
-        </Button>
-      )}
+      <Button
+        variant={paused ? 'selected' : 'outline'}
+        aria-pressed={paused}
+        disabled={isBusy('regie')}
+        onClick={() => void actions.setRegie({ paused: !paused })}
+        aria-label={paused ? t('resume') : t('pause')}
+        className="shrink-0"
+      >
+        {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
+        {paused ? t('resumeShort') : t('pauseShort')}
+      </Button>
     </div>
   )
 }

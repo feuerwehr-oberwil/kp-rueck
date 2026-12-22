@@ -58,6 +58,7 @@ import { PlannedTimeClock, PlannedTimePicker, type PlanKind } from '@/components
 import { useMinuteTick } from '@/components/ui/incident-time'
 import { wsClient } from '@/lib/websocket-client'
 import { useOperations } from '@/lib/contexts/operations-context'
+import { useHeldHeight } from '@/lib/hooks/use-held-height'
 import { usePersonMatcher } from '@/lib/hooks/use-person-matcher'
 import { formatDuration } from '@/lib/duration'
 import { formatTime } from '@/lib/format-time'
@@ -181,6 +182,7 @@ export function AttendanceModal({
   const [people, setPeople] = useState<ApiPersonnelListItem[]>([])
   const [search, setSearch] = useState('')
   const [isLoading, setIsLoading] = useState(true)
+  const held = useHeldHeight<HTMLDivElement>('kp-attendance-height', isLoading)
   const [confirmOut, setConfirmOut] = useState<{ person: ApiPersonnelListItem; where: string } | null>(null)
   const [confirmOutAll, setConfirmOutAll] = useState(false)
   // Per-person in-flight guard, same reasoning as the phone's: a fast double-click must
@@ -367,7 +369,7 @@ export function AttendanceModal({
         />
       )}
       {isLoading ? (
-        <div className="flex justify-center py-6">
+        <div className="flex items-start justify-center py-6" style={held.style}>
           <LoadingStatus className="text-sm">{t('loading')}</LoadingStatus>
         </div>
       ) : visible.length === 0 && search.trim() ? (
@@ -380,7 +382,7 @@ export function AttendanceModal({
         // «Aebi» was «Ammann» two rows down and «Aebischer» sat on the
         // other side — read aloud from top to bottom, that is how somebody
         // gets skipped. A roll-call is a single list.
-        <div className="grid grid-cols-1 gap-1.5">
+        <div ref={held.ref} className="grid grid-cols-1 gap-1.5">
           {visible.map((person) => (
             <AttendanceRow
               key={person.id}

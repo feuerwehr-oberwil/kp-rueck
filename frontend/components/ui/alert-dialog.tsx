@@ -7,6 +7,7 @@ import type { VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 import { OVERLAY_CLASS } from '@/components/ui/overlay'
+import { RootFlag } from '@/components/ui/root-flag'
 import { dialogFrameClass, type DialogSize } from '@/components/ui/dialog-frame'
 
 function AlertDialog({
@@ -51,7 +52,9 @@ function AlertDialogOverlay({
         className,
       )}
       {...props}
-    />
+    >
+      <RootFlag name="data-modal" />
+    </AlertDialogPrimitive.Overlay>
   )
 }
 

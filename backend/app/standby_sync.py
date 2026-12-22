@@ -62,6 +62,10 @@ LINK_GENERATIONS = frozenset({"checkin_link_generation", "viewer_link_generation
 # a cleared stint came back in the hours with a member present and no arrival time.
 WHOLE_ROWS = frozenset({"event_attendance"})
 LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
+# A column that belongs to another: it comes from the side whose value of that column the merge
+# took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
+# archive time and the other side's name would name somebody who did not archive at that time.
+PAIRED = {"archived_by": "archived_at"}
 
 
 def merge_link_generations(a: int, b: int) -> int:
@@ -310,6 +314,16 @@ def _merge_row(base: Row, lead: Row, other: Row) -> tuple[Row, dict[str, dict[st
         else:
             merged[col] = m
             clashes[col] = {"kept": m, "lost": t}
+    for col, owner in PAIRED.items():
+        if col in merged and lead.get(owner, _MISSING) != other.get(owner, _MISSING):
+            side = lead if merged.get(owner) == lead.get(owner, _MISSING) else other
+            merged[col] = side.get(col)
+            clashes.pop(col, None)
+            # The owner clashed: the column joins its conflict – even with the same value on both
+            # sides, so the conflict names who goes with each time and «take the other side»
+            # takes both.
+            if owner in clashes:
+                clashes[col] = {"kept": lead.get(col), "lost": other.get(col)}
     return merged, clashes
 
 

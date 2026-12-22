@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, fireEvent, screen, within } from "@testing-library/react"
+import { act, fireEvent, screen } from "@testing-library/react"
 
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 import {
@@ -17,7 +17,7 @@ vi.mock("@/lib/utils", async (importOriginal) => ({
   copyToClipboard,
 }))
 
-import { FieldSaveStatus, SAVED_LINE_MS, useFieldSave, useUnsavedDraftLeaveGuard } from "./field-save-status"
+import { FieldSaveMarked, FieldSaveStatus, SAVED_LINE_MS, useFieldSave, useUnsavedDraftLeaveGuard } from "./field-save-status"
 
 function Closable({ onClose }: { onClose: () => void }) {
   const { guard, dialog } = useUnsavedDraftLeaveGuard("inc-1")
@@ -31,28 +31,16 @@ function Closable({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** A field the way the detail wires one: value from the hook, line under it. */
+/** A field the way the detail wires one: value from the hook, its mark inside, a failure under it. */
 function Field({ server, onRetry = () => {} }: { server: string; onRetry?: (draft: string) => void }) {
   const view = useFieldSave("inc-1", "notes", server)
   return (
     <div>
-      <textarea aria-label="Meldung" value={view.value} aria-invalid={view.failed || undefined} readOnly />
-      <FieldSaveStatus view={view} onRetry={onRetry} />
-    </div>
-  )
-}
-
-/** A toggle note: the state as a mark inside the field, only a failure below it. */
-function NoteField({ server }: { server: string }) {
-  const view = useFieldSave("inc-1", "notes", server)
-  return (
-    <div>
-      <div data-testid="row">
-        <input aria-label="Notiz" value={view.value} readOnly />
-        <FieldSaveStatus part="mark" view={view} onRetry={() => {}} />
-      </div>
+      <FieldSaveMarked view={view} multiline>
+        <textarea aria-label="Meldung" value={view.value} aria-invalid={view.failed || undefined} readOnly />
+      </FieldSaveMarked>
       <div data-testid="below">
-        <FieldSaveStatus part="failure" view={view} onRetry={() => {}} />
+        <FieldSaveStatus view={view} onRetry={onRetry} />
       </div>
     </div>
   )
@@ -73,41 +61,13 @@ function edit(value: string, server = "Keller") {
 }
 
 describe("FieldSaveStatus", () => {
-  it("part=mark keeps saving/saved inside the row and opens the line below only on failure", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
-    vi.setSystemTime(new Date(2026, 9, 2, 9, 41, 0))
-    renderWithIntl(<NoteField server="" />)
-    const row = screen.getByTestId("row")
-    const below = screen.getByTestId("below")
-
-    edit("FW Therwil", "")
-    expect(row.querySelector("[role=status]")).toHaveAttribute("title", "Wird synchronisiert …")
-    expect(below).toBeEmptyDOMElement()
-
-    let ticket!: ReturnType<typeof noteFieldSend>
-    act(() => {
-      ticket = noteFieldSend(noteFieldQueued("inc-1", { notes: "x" }))
-    })
-    act(() => noteFieldSettled(ticket, { ok: true }))
-    expect(row.querySelector("[role=status]")).toHaveAttribute("title", "Synchronisiert – 09:41")
-    expect(below).toBeEmptyDOMElement()
-
-    edit("FW Therwil, Kdt.", "FW Therwil")
-    act(() => {
-      ticket = noteFieldSend(noteFieldQueued("inc-1", { notes: "x" }))
-    })
-    act(() => noteFieldSettled(ticket, { ok: false, reason: "network" }))
-    expect(within(below).getByRole("button", { name: "Erneut synchronisieren" })).toBeInTheDocument()
-    expect(row.querySelector("[title='Nicht synchronisiert.']")).not.toBeNull()
-  })
-
   it("is quiet until something is edited", () => {
     const { container } = renderWithIntl(<Field server="Keller" />)
     expect(container.querySelector("[role=status]")).toBeNull()
     expect(screen.getByLabelText("Meldung")).toHaveValue("Keller")
   })
 
-  it("pending → saving → saved, and the saved line goes quiet again", () => {
+  it("pending → saving → saved, and the saved mark goes quiet again", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
     vi.setSystemTime(new Date(2026, 9, 2, 9, 41, 0))
     renderWithIntl(<Field server="Keller" />)
@@ -123,6 +83,8 @@ describe("FieldSaveStatus", () => {
 
     act(() => noteFieldSettled(ticket, { ok: true }))
     expect(screen.getByRole("status")).toHaveTextContent("Synchronisiert – 09:41")
+    // In the field, not under it: a line that comes and goes would move the rows below.
+    expect(screen.getByTestId("below")).toBeEmptyDOMElement()
 
     act(() => {
       vi.advanceTimersByTime(SAVED_LINE_MS + 10)
