@@ -530,9 +530,34 @@ class TestAuftragMaterial:
             f"/api/incidents/{first.id}/status", json={"from_status": "complete", "to_status": "active"}
         )
         assert reopened.status_code == 200, reopened.text
-        await _close(editor_client, first)
+        # The first stop marks it too, but runs again: the pump still stands at the last one.
         await _answer(editor_client, first, pump, left_on_site=True)
+        assert await _on_site(editor_client, test_event) == [("Tauchpumpe TP-4", str(last.id))]
+        await _close(editor_client, first)
         assert await _on_site(editor_client, test_event) == [("Tauchpumpe TP-4", str(first.id))]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_moved_onto_the_auftrag_with_its_einsatz_it_is_listed_once(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User
+    ):
+        (first, last), _, on_route = await _route_with_pump(db_session, test_event, test_user)
+        late = await _incident(db_session, test_event, test_user, "Übertragen")
+        own = await _material(db_session, "Tauchpumpe TP-9")
+        db_session.add(IncidentAssignment(incident_id=late.id, resource_type="material", resource_id=own.id))
+        await db_session.commit()
+        moved = await editor_client.post(
+            f"/api/incident-groups/{on_route.incident_group_id}/transfer", json={"incident_id": str(late.id)}
+        )
+        assert moved.status_code == 200, moved.text
+        for stop in (first, last, late):
+            await _close(editor_client, stop)
+
+        await _answer(editor_client, late, own, left_on_site=True)
+        assert await _on_site(editor_client, test_event) == [("Tauchpumpe TP-9", str(late.id))]
+        # The row of the assignment that ended with the transfer says nothing about now.
+        checklist = (await editor_client.get(f"/api/incidents/{late.id}/rapport")).json()["materials"]
+        assert sorted(row["left_on_site"] for row in checklist) == [False, True]
 
     @pytest.mark.asyncio
     @pytest.mark.api

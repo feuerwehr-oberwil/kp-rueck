@@ -27,7 +27,7 @@ from ...services.incident_display import get_home_city, location_display
 from ...services.journal import event_open_pendenzen
 from ...services.rapport_rows import left_on_site_assignment_ids
 from ..holdings import Holding, open_holdings
-from .rapport import _board_material_units, _names
+from .rapport import _board_material_units, _lock_live_incident, _names
 from .rapport_reconcile import (
     _is_answered,
     _jsonable_materials,
@@ -261,10 +261,11 @@ def _last_stop_naming(
 ) -> dict[uuid.UUID, uuid.UUID]:
     """Per assignment a filed rapport marks «vor Ort verblieben»: the Einsatz closed last of those
     that do. An Auftrag's unit is one row for all its stops, and a route reopened and closed again
-    can end at another stop – the unit stands at one address, the last."""
+    can end at another stop – the unit stands at one address, the last. A reopened stop comes
+    before the closed ones: its answer counts again once it is closed."""
     stops: dict[uuid.UUID, uuid.UUID] = {}
-    open_last = sorted(incidents, key=lambda i: (i.completed_at is None, i.completed_at or i.created_at))
-    for incident in open_last:
+    closed_last = sorted(incidents, key=lambda i: (i.completed_at is not None, i.completed_at or i.created_at))
+    for incident in closed_last:
         for assignment_id in left_on_site_assignment_ids(reports.get(incident.id)):
             stops[assignment_id] = incident.id
     return stops
@@ -395,8 +396,12 @@ async def apply_material_decisions(
     * The rapport's draft/filed state stays as it is — confirming material
       whereabouts is not filing a rapport on the crew's behalf.
     """
-    result = await db.execute(select(SchadenplatzReport).where(SchadenplatzReport.incident_id == incident.id))
-    report = result.scalar_one_or_none()
+    await _lock_live_incident(db, incident.id)
+    report = await db.scalar(
+        select(SchadenplatzReport)
+        .where(SchadenplatzReport.incident_id == incident.id)
+        .execution_options(populate_existing=True)
+    )
     if report is None:
         return False
 
@@ -410,10 +415,13 @@ async def apply_material_decisions(
     # on them. A stored checklist keeps every answer it already carries.
     board_units, board_by_assignment = await _board_material_units(db, incident.id, report.materials_json)
     rows = reconcile_materials(report.materials_json, board_units, board_by_assignment)
-    rows += await _auftrag_rows_left_here(db, incident, by_material, rows)
+    held = await _units_held_here(db, incident)
+    rows += await _missing_rows_left_here(db, held, by_material, rows)
     for row in rows:
         if row.get("consumable") or not row.get("material_id"):
             continue
+        if held.get(row["material_id"], row["assignment_id"]) != row["assignment_id"]:
+            continue  # an ended assignment of a unit that is here through another one
         wanted = by_material.get(str(row["material_id"]))
         if wanted is not None and bool(row.get("left_on_site")) != wanted:
             row["left_on_site"] = wanted
@@ -439,26 +447,30 @@ async def apply_material_decisions(
     return True
 
 
-async def _auftrag_rows_left_here(
-    db: AsyncSession, incident: Incident, by_material: dict[str, bool], rows: list[dict[str, Any]]
+async def _units_held_here(db: AsyncSession, incident: Incident) -> dict[uuid.UUID, uuid.UUID]:
+    """Material id → its open assignment at this stop: the stop's own, else its Auftrag's."""
+    holdings = await open_holdings(db, incident.event_id, "material")
+    of_auftrag = {h.row.resource_id: h.row.id for h in holdings if h.group and h.group.id == incident.group_id}
+    own = {h.row.resource_id: h.row.id for h in holdings if h.incident and h.incident.id == incident.id}
+    return of_auftrag | own
+
+
+async def _missing_rows_left_here(
+    db: AsyncSession,
+    held: dict[uuid.UUID, uuid.UUID],
+    by_material: dict[str, bool],
+    rows: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Checklist rows for the units of the stop's Auftrag that ``by_material`` leaves here and
-    ``rows`` does not have yet. A unit the stop holds itself keeps its one row."""
-    listed = {str(row.get("material_id")) for row in rows}
-    left_here = {
-        h.row.resource_id: h.row.id
-        for h in await open_holdings(db, incident.event_id, "material")
-        if h.group is not None
-        and h.group.id == incident.group_id
-        and by_material.get(str(h.row.resource_id))
-        and str(h.row.resource_id) not in listed
-    }
-    if not left_here:
+    """Checklist rows for the ``held`` units that ``by_material`` leaves here and ``rows`` does not
+    have yet – the Auftrag's; the stop's own are on every checklist."""
+    listed = {row["assignment_id"] for row in rows}
+    missing = [m for m, assignment_id in held.items() if by_material.get(str(m)) and assignment_id not in listed]
+    if not missing:
         return []
-    units = await db.scalars(select(Material).where(Material.id.in_(left_here)).order_by(Material.name))
+    units = await db.scalars(select(Material).where(Material.id.in_(missing)).order_by(Material.name))
     return [
         {
-            "assignment_id": left_here[unit.id],
+            "assignment_id": held[unit.id],
             "material_id": unit.id,
             "name": unit.name,
             "consumable": unit.consumable,
