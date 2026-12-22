@@ -271,6 +271,9 @@ will keep holding.
     «Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.» (409 `event_archived_no_new`).
     The same holds for a Meldung from `/feld`, the public alarm link and the Übungs-Generator.
     Corrections to what is there stay allowed.
+  - The same 409 for a check-in, a Pendenz, a new Abholung, a restored and an unmerged card.
+    They wait for an archive under way like a new card, so one sent in the same moment no longer
+    slips past its check. A plain Verlauf line, a check-out and clearing an Abholung stay allowed.
   - The archive dialog sends the check it showed (Restliste `revision`, new). Changed since – a
     new card, a late check-in, an open Pendenz – nothing is archived: the dialog shows the new
     check, «Seit der Prüfung geändert – bitte erneut prüfen.» (409 `event_archive_check_changed`).

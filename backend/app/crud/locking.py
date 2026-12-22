@@ -12,8 +12,13 @@ LOCK ORDER – every writer takes row locks in this order and never backwards:
 
 Every card INSERT takes the Ereignis' numbering lock (``lock_incident_numbering``) to the
 commit, so a writer that has created a card must not wait for an alarm row after it. A new
-Einsatz or Auftrag takes it right before its insert through ``events.ensure_event_open``, and the
-archive takes it after it has locked the Ereignis' alarms (its purge writes them). A single
+Einsatz or Auftrag takes it right before its insert through ``events.ensure_event_open``, and so
+do the other writes of new open work (reopen, restore, unmerge, check-in, Pendenz, Abholung):
+after their Auftrag and card locks, before any resource lock (a field takeover locks its reporter
+after its insert) and before they stamp the Ereignis row. One that holds a card while it waits
+for that lock holds it FOR NO KEY UPDATE or KEY SHARE where it can: the holder may key-share the
+card (a new card flagged as its duplicate). The archive takes it after it has locked the
+Ereignis' alarms (its purge writes them). A single
 attach holds its alarm while it waits for that lock; a bulk attach that took its alarms one by
 one held the lock while it waited for such an alarm. It locks all of them before its first card.
 
@@ -107,8 +112,13 @@ async def lock_incidents_with_groups(
     db: AsyncSession,
     incident_ids: Iterable[uuid.UUID],
     extra_group_ids: Iterable[uuid.UUID | None] = (),
+    *,
+    key_share: bool = False,
 ) -> dict[uuid.UUID, Incident]:
     """Lock the incidents' current Aufträge plus ``extra_group_ids``, then the incidents.
+
+    ``key_share``: the incidents FOR NO KEY UPDATE – for a writer that then waits for the
+    numbering lock, whose holder may key-share the card (a new card flagged as its duplicate).
 
     The Auftrag an incident belongs to is only known by reading the incident, which
     must not be locked yet (step 2 before step 1). So the membership is read without
@@ -133,7 +143,7 @@ async def lock_incidents_with_groups(
             incident = await db.scalar(
                 select(Incident)
                 .where(Incident.id == incident_id)
-                .with_for_update()
+                .with_for_update(key_share=key_share)
                 .execution_options(populate_existing=True)
             )
             if incident is not None:
@@ -149,9 +159,11 @@ async def lock_incident_with_group(
     db: AsyncSession,
     incident_id: uuid.UUID,
     extra_group_ids: Iterable[uuid.UUID | None] = (),
+    *,
+    key_share: bool = False,
 ) -> Incident | None:
     """``lock_incidents_with_groups`` for one incident: its Auftrag (if any) first, then it."""
-    return (await lock_incidents_with_groups(db, [incident_id], extra_group_ids)).get(incident_id)
+    return (await lock_incidents_with_groups(db, [incident_id], extra_group_ids, key_share=key_share)).get(incident_id)
 
 
 async def lock_incident_numbering(db: AsyncSession, event_id: uuid.UUID) -> None:

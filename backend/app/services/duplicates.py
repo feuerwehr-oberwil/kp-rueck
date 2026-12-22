@@ -562,6 +562,11 @@ async def unmerge_report(
             "Der Einsatz, in den diese Meldung zusammengeführt wurde, ist abgeschlossen und wird nicht getrennt."
         )
 
+    # The report is a card on the board again – not on an archived Ereignis
+    # (``events.ensure_event_open``). After the two cards' locks, before anything goes back
+    # (photo copies are files a rollback does not undo) and before the Ereignis row is stamped.
+    await events_crud.ensure_event_open(db, report.event_id)
+
     note_removed = False
     if target is not None:
         entry = await _last_merge_entry(db, target.id, report.id)

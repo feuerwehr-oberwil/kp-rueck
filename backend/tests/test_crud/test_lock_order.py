@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app import schemas
 from app.api import divera as divera_api
 from app.api import incidents as incidents_api
+from app.api import journal as journal_api
 from app.api import reko as reko_api
 from app.crud import assignments as assignments_crud
 from app.crud import auftrag_templates as auftrag_templates_crud
@@ -41,7 +42,13 @@ from app.crud import personnel as personnel_crud
 from app.crud import personnel_checkin as checkin_crud
 from app.crud import reko_assignment as reko_assignment_crud
 from app.crud.feld.melden import create_field_report
-from app.crud.locking import lock_groups, lock_incident, lock_incident_with_group, lock_resource
+from app.crud.locking import (
+    lock_groups,
+    lock_incident,
+    lock_incident_numbering,
+    lock_incident_with_group,
+    lock_resource,
+)
 from app.models import (
     AuditLog,
     AuftragTemplate,
@@ -773,6 +780,92 @@ async def test_a_reopen_waits_for_an_archive_under_way_and_is_refused(board: Boa
         await reopening.rollback()
 
     assert refused.value.code == ErrorCode.EVENT_ARCHIVED_NO_NEW
+
+
+async def test_a_check_in_waits_for_an_archive_under_way_and_is_refused(board: Board):
+    # q30: a check-in committing in the same moment as the archive slipped past its check-out of
+    # everyone present – the Ereignis closed with somebody «anwesend» forever.
+    async with board.sessions() as archiving, board.sessions() as arriving:
+        assert await events_crud.archive_event(archiving, board.event_id) is not None
+        check_in = asyncio.create_task(checkin_crud.check_in_personnel(arriving, board.event_id, board.person_id))
+        await wait_until_blocked(board.sessions)
+        await archiving.commit()
+
+        with pytest.raises(DomainError) as refused:
+            await asyncio.wait_for(check_in, timeout=10)
+        await arriving.rollback()
+
+    assert refused.value.code == ErrorCode.EVENT_ARCHIVED_NO_NEW
+
+
+def _crews_abholung(db: AsyncSession, board: Board) -> asyncio.Task[bool]:
+    """A crew's «Abholung nötig» on the loose card: card lock, numbering lock, then the reporter."""
+
+    async def ask() -> bool:
+        loose = await db.get(Incident, board.loose_id)
+        assert loose is not None
+        actor = feld_crud.FieldActor(personnel_id=board.person_id, personnel_name="Muster Max")
+        return await feld_crud.record_pickup(db, loose, actor=actor, needed=True)
+
+    return asyncio.create_task(ask())
+
+
+async def test_a_check_in_and_a_crews_abholung_do_not_deadlock(board: Board):
+    # Sol review: the Abholung holds the numbering lock and key-shares its reporter. A check-in
+    # that held the reporter FOR UPDATE while it waited for that lock deadlocked with it.
+    async with board.sessions() as holder, board.sessions() as asking, board.sessions() as arriving:
+        await lock_incident_numbering(holder, board.event_id)
+        pickup = _crews_abholung(asking, board)
+        await wait_until_blocked(board.sessions)
+        check_in = asyncio.create_task(checkin_crud.check_in_personnel(arriving, board.event_id, board.person_id))
+        await wait_until_blocked(board.sessions, count=2)
+        await holder.commit()
+
+        assert await asyncio.wait_for(pickup, timeout=10)
+        await asking.commit()
+        assert await asyncio.wait_for(check_in, timeout=10) is not None
+        await arriving.commit()
+
+
+async def test_a_check_in_and_a_solo_takeover_do_not_deadlock(board: Board):
+    # Sol review round 2: «Wir übernehmen» alone holds the numbering lock and then locks its
+    # reporter; a check-in that held the person while it waited for that lock deadlocked with it.
+    async with board.sessions() as holder, board.sessions() as reporting, board.sessions() as arriving:
+        await lock_incident_numbering(holder, board.event_id)
+        takeover = asyncio.create_task(_report_and_take_over(board, reporting))
+        await wait_until_blocked(board.sessions)
+        check_in = asyncio.create_task(checkin_crud.check_in_personnel(arriving, board.event_id, board.person_id))
+        await wait_until_blocked(board.sessions, count=2)
+        await holder.commit()
+
+        await asyncio.wait_for(takeover, timeout=10)
+        await reporting.commit()
+        assert await asyncio.wait_for(check_in, timeout=10) is not None
+        await arriving.commit()
+
+
+async def test_a_card_pendenz_and_a_crews_abholung_do_not_deadlock(board: Board):
+    # Sol review: a Pendenz on a card took the numbering lock and then key-shared the card, which
+    # the Abholung held while it waited for that lock. The Pendenz locks the card first now.
+    payload = schemas.JournalEntryCreate(
+        client_id="pendenz-1", text="Schlüssel zurück", incident_id=board.loose_id, due_at=datetime.now(UTC)
+    )
+    async with board.sessions() as holder, board.sessions() as writing, board.sessions() as asking:
+        await lock_incident_numbering(holder, board.event_id)
+        user = await writing.get(User, board.user_id)
+        assert user is not None
+        pendenz = asyncio.create_task(
+            journal_api.append_journal_line(board.event_id, payload, BackgroundTasks(), writing, user)
+        )
+        await wait_until_blocked(board.sessions)
+        pickup = _crews_abholung(asking, board)
+        await wait_until_blocked(board.sessions, count=2)
+        await holder.commit()
+
+        assert (await asyncio.wait_for(pendenz, timeout=10)).due_at is not None
+        await writing.commit()
+        assert await asyncio.wait_for(pickup, timeout=10)
+        await asking.commit()
 
 
 async def test_a_poll_that_read_before_an_archive_does_not_store_its_answers_again(board: Board):
