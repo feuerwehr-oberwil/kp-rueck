@@ -18,6 +18,9 @@ vi.mock("maplibre-gl", async (importOriginal) => ({
 
 describe("MapLibre worker", () => {
   it("is pointed at the same-origin copy before any map exists", async () => {
+    // The call happens when `base-map` is evaluated, one time per module graph: start from a
+    // fresh one, or a second run of this test imports a module that already ran.
+    vi.resetModules()
     const { MAPLIBRE_WORKER_URL } = await import("@/lib/map-view")
     await import("./base-map")
     expect(setWorkerUrl).toHaveBeenCalledWith(MAPLIBRE_WORKER_URL)
