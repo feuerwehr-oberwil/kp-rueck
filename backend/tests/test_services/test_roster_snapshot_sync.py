@@ -433,3 +433,23 @@ async def test_two_people_of_one_name_are_both_created(db_session, source):
     assert status["outcome"]["created"] == 3
     names = (await db_session.execute(select(Personnel.name))).scalars().all()
     assert sorted(names) == ["Beispiel Anna", "Muster Hans", "Muster Hans"]
+
+
+async def test_nobody_on_an_auftrag_is_taken_off_the_board(db_session, source, test_event):
+    from app.models import IncidentGroup, IncidentGroupAssignment
+
+    _crew(source)
+    await sync.run(db_session, trigger="manual")
+    leaver = (await _people(db_session))["Person09 Vorname"]
+    route = IncidentGroup(event_id=test_event.id, name="Sturmholz Nord")
+    db_session.add(route)
+    await db_session.flush()
+    db_session.add(
+        IncidentGroupAssignment(incident_group_id=route.id, resource_type="personnel", resource_id=leaver.id)
+    )
+    await db_session.commit()
+
+    _crew(source, keep=9, at="2026-08-03T04:00:00+00:00")
+    status = await sync.run(db_session, trigger="scheduled", skip_unchanged=True)
+    assert [p["display_name"] for p in status["postponed"]] == ["Person09 Vorname"]
+    assert (await _people(db_session))["Person09 Vorname"].status == "available"
