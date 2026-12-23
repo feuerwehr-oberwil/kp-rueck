@@ -3,6 +3,8 @@
 # check, mypy's blocking subset, frontend lint + types, shared files, frontend build). The test
 # suites stay GitHub CI's. Install once per clone with `just hooks`. A 3am hotfix skips it with
 # `git push --no-verify`. It checks the working tree, so uncommitted edits count too.
+# When this tree passed `just ci-static` already, the gates are skipped (scripts/tree-stamp.sh),
+# but only when no file is uncommitted: see the last lines.
 set -euo pipefail
 
 # git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
@@ -23,4 +25,10 @@ done
 $pushing || exit 0
 
 cd "$(git rev-parse --show-toplevel)"
+# A stamp is for a working tree, and a push sends commits. So a stamp counts only when the tree
+# is the pushed commit: no tracked change and no untracked file that git would track.
+# `git status` does not look at a file marked assume-unchanged or skip-worktree. `ls-files -v`
+# shows such a file with a small letter or an S, and it switches the stamp off too.
+uncommitted=$(git status --porcelain --untracked-files=normal && { git ls-files -v | LC_ALL=C grep '^[a-zS] ' || true; }) &&
+  [ -z "$uncommitted" ] || export TREE_STAMP=off
 exec just ci-static
