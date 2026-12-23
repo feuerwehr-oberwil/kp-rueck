@@ -431,15 +431,17 @@ describe('apiClient — the transport rules every method inherits', () => {
       expect((error as ApiError).message).not.toMatch(/502|Gateway/)
     }
     expect(toast.error).toHaveBeenCalledOnce()
-    const [title, options] = toast.error.mock.calls[0]
+    const [title] = toast.error.mock.calls[0]
     expect(title).not.toMatch(/502|Gateway/)
 
-    // A write that fails with them is said in the same card, also where the page speaks for the reads.
-    const release = claimOutageVoice({ reads: true })
+    // A write is said for itself: a page that takes over for its reads does not take it down.
     const write = expect(apiClient.deleteEvent('e1')).rejects.toBeInstanceOf(ApiError)
     await vi.runAllTimersAsync()
     await write
-    expect(toast.error).toHaveBeenLastCalledWith(title, { id: options.id })
+    expect(toast.error).toHaveBeenLastCalledWith(title, { id: `api-write-failed:${title}` })
+    const release = claimOutageVoice({ reads: true })
+    expect(toast.dismiss).toHaveBeenCalledWith(`api-read-failed:${title}`)
+    expect(toast.dismiss).not.toHaveBeenCalledWith(`api-write-failed:${title}`)
     release()
   })
 

@@ -290,11 +290,11 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
     // No toast for 401 (the session-expired event above says it once) nor for 409 (the
     // caller says it with context).
     if (!skipToast && isFault) {
-      // Every request of a page fails together: one card per sentence, not nine. A write is always
-      // said, in the card of the reads that failed with it.
+      // Every request of a page fails together: one card per sentence, not nine. A write has a card
+      // of its own: the page may speak for its reads, never for what was not saved.
       const [title, description] = ownSentence ? [translateOutsideReact('errors.api.title'), ownSentence] : [errorMessage]
       if (isGetRequest) showFailedRead(title, description)
-      else toast.error(title, { id: `${FAILED_READ}${description ?? title}`, description })
+      else toast.error(title, { id: `api-write-failed:${description ?? title}`, description })
     } else if (!skipToast && response.status !== 401 && !isConflict) {
       toast.error(translateOutsideReact('errors.api.title'), {
         description: errorMessage,
