@@ -28,6 +28,11 @@ test.describe('Alarm Intake - public token form', { tag: '@smoke' }, () => {
 
       await page.goto(link);
       const address = page.getByPlaceholder('Adresse suchen …');
+      // With a mouse, the form focuses the Einsatzort 150 ms after it mounts (`LocationInput`
+      // autoFocus). Typing before that races the timer: it took the focus back between this
+      // test's focus on «Meldung» and its text, and «Baum auf der Fahrbahn» landed in the
+      // Einsatzort. A person sees the caret first; so does the test.
+      await expect(address).toBeFocused();
       await address.fill('Hauptstrasse 12, Oberwil');
       await address.press('Enter');
       await page.getByLabel('Meldung *').fill('Baum auf der Fahrbahn');
@@ -81,6 +86,8 @@ test.describe('Alarm Intake - public token form', { tag: '@smoke' }, () => {
     const alarmTitle = `Wohnungsbrand ${Date.now()}`;
     // The gate requires an Einsatzort since the address-enforcement fix — a
     // Schadenplatz with no location is the one thing this form must not produce.
+    // The form's auto-focus has landed (see the test above): nothing takes the focus back now.
+    await expect(authenticatedPage.getByPlaceholder('Adresse suchen …')).toBeFocused();
     await authenticatedPage.getByPlaceholder('Adresse suchen …').fill('Hauptstrasse 12, Oberwil');
     // Enter commits the freetext — a blur with the geocoder dropdown open does not.
     await authenticatedPage.getByPlaceholder('Adresse suchen …').press('Enter');
