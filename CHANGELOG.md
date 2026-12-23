@@ -283,6 +283,10 @@ will keep holding.
 
 ### Fixed
 
+- **An alarm that gets its coordinates seconds later has a point on the map.** Divera's first
+  version of an alarm can come without a place; KP Rück took only that one. When the same alarm
+  comes again with coordinates – by webhook or in the next poll – a card without a point gets it.
+  A point somebody set or moved is never changed, nor a card whose address was edited.
 - **An Auftrag's unit left at the last stop is on the Restliste.** Material sent with an Auftrag
   was asked about at the last stop, but the answer «Vor Ort» was lost: the pump was missing from
   the Restliste, the printed Abholliste and the Magazin list on `/feld`. It stands there now with
