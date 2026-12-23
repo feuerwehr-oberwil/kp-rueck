@@ -4645,7 +4645,9 @@
       "requestLong": "Abholung anfordern",
       "reported": "Abholung gemeldet",
       "waitingShort": "wartet {duration}",
-      "noteLink": "Notiz zur Abholung"
+      "noteLink": "Notiz zur Abholung",
+      "archivedTitle": "Abholung nicht gemeldet",
+      "archived": "Das Ereignis ist archiviert. Abholung per Funk oder Telefon beim KP melden."
     },
     "pickupPrompt": {
       "title": "Abholung disponiert?",
