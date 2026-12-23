@@ -147,7 +147,10 @@ const stormy: ApiWeather = {
 describe('EventSelectionEmptyState with an orange MeteoSchweiz warning and no Ereignis open (block 32 C)', () => {
   it('offers «Ereignis vorbereiten» as the one ink button; one click creates and opens the Ereignis', async () => {
     wx.weather = stormy
-    const created = ev('Starker Regen 2026-12-04', 0, 0)
+    // The name carries the DEVICE's day (`preparedEventName`): at 15:00 UTC that is 04.12. at
+    // the station and already 05.12. east of UTC+9, so the expected day follows the zone.
+    const name = `Starker Regen ${new Intl.DateTimeFormat('sv-SE').format(wx.now)}`
+    const created = ev(name, 0, 0)
     ctx.createEvent.mockResolvedValue(created)
     renderWithIntl(<EventSelectionEmptyState />)
 
@@ -155,7 +158,7 @@ describe('EventSelectionEmptyState with an orange MeteoSchweiz warning and no Er
     expect(screen.getByText(/Orange – gefährlich.*MeteoSchweiz/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^Ereignis vorbereiten/ }))
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/'))
-    expect(ctx.createEvent).toHaveBeenCalledWith('Starker Regen 2026-12-04', false, true)
+    expect(ctx.createEvent).toHaveBeenCalledWith(name, false, true)
     expect(ctx.setSelectedEvent).toHaveBeenCalledWith(created)
   })
 
