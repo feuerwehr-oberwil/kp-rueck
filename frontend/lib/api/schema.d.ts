@@ -10708,6 +10708,11 @@ export interface components {
             correction?: boolean;
             /** Meldung */
             meldung: string;
+            /**
+             * Read Also
+             * @default []
+             */
+            read_also?: ("title" | "type" | "priority")[];
         };
         /**
          * KpFrontSend

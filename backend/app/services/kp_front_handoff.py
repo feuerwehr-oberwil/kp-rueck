@@ -123,6 +123,10 @@ class KpFrontAlarm(BaseModel):
     upstream_id: str | None = None
 
 
+#: The fields «Mit KP Front abgleichen» lists only when KP Front may have another value.
+ReadAlso = Literal["title", "type", "priority"]
+
+
 class KpFrontPreview(BaseModel):
     """What the confirm shows, and the fingerprint the send carries back (`hand_over`)."""
 
@@ -145,6 +149,8 @@ class KpFrontPreview(BaseModel):
     #: The card's Meldung alone, without the reference `alarm.text` ends with: what is read out by
     #: radio.
     meldung: str
+    #: What to read out besides place, pin and Meldung: where KP Front may have another one (`_read_also`).
+    read_also: list[ReadAlso] = []
 
 
 class KpFrontSend(BaseModel):
@@ -191,7 +197,18 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
         and bool(alarm.address)
         and previous.address != alarm.address,
         meldung=(incident.description or "").strip(),
+        read_also=_read_also(incident, alarm),
     )
+
+
+def _read_also(incident: Incident, alarm: KpFrontAlarm) -> list[ReadAlso]:
+    """What differs from the version KP Front opened – not from the last one sent: of a correction it
+    takes only the address. All three where that version is unknown, or where KP Front heard
+    another one by radio since. The title only where it says more than the place."""
+    sent = incident.kp_front_handoff_sent
+    opened = KpFrontAlarm.model_validate(sent) if sent and incident.kp_front_radio_at is None else None
+    fields: list[ReadAlso] = ["type", "priority"] if alarm.title == alarm.address else ["title", "type", "priority"]
+    return [field for field in fields if opened is None or getattr(opened, field) != getattr(alarm, field)]
 
 
 def _digest(alarm: KpFrontAlarm) -> str:
@@ -551,6 +568,9 @@ async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uu
         .order_by(Incident.kp_front_handoff_at)
         .limit(1)
     )
+    if source is not None and source.kp_front_handoff_at == target.kp_front_handoff_at:
+        # The hand-over it carries stays attached: a «per Funk abgeglichen» said on it since stays too.
+        return
     carry_mark(source, target)
 
 

@@ -1431,6 +1431,7 @@
       "notSetUp": "KP Front ist auf diesem System nicht eingerichtet – die Liste zeigt, was ginge.",
       "chipRadio": "per Funk {time}",
       "chipRadioTitle": "Per Funk mit KP Front abgeglichen. Klick: zurücknehmen",
+      "pinNone": "keine",
       "radioTitle": "Mit KP Front abgleichen",
       "radioHint": "Am Funk vorlesen und bestätigen lassen.",
       "radioClose": "Schliessen",

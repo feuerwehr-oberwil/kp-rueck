@@ -45,7 +45,8 @@ const preview = (meldung: string, fingerprint: string): ApiKpFrontPreview => ({
   fingerprint,
   meldung,
   alarm,
-  previous: { ...alarm, address: 'Hauptstrasse 10, 4104 Oberwil', priority: 'LOW' },
+  previous: { ...alarm, address: 'Hauptstrasse 10, 4104 Oberwil' },
+  read_also: ['priority'],
   sent: 'changed',
   handed_at: HANDED.toISOString(),
   correction: true,
@@ -73,7 +74,7 @@ beforeEach(() => {
 })
 
 describe('«per Funk abgeglichen» (owner pick 6A, 23.12.2026)', () => {
-  it('shows what to read out, what else changed since the last send, and confirms that version', async () => {
+  it('shows what to read out, what else KP Front may not have, and confirms that version', async () => {
     api.getKpFrontPreview.mockResolvedValue(preview('Wasser im Keller', 'fp-1'))
     api.markKpFrontRadio.mockResolvedValue({})
     const user = userEvent.setup()
@@ -111,6 +112,15 @@ describe('«per Funk abgeglichen» (owner pick 6A, 23.12.2026)', () => {
     await screen.findByText('Wasser steigt')
     await user.click(screen.getByRole('button', { name: 'Per Funk abgeglichen' }))
     expect(api.markKpFrontRadio).toHaveBeenLastCalledWith('op-14', 'fp-2')
+  })
+
+  it('says that there are no coordinates, for a pin KP Front may still show', async () => {
+    const shown = preview('Wasser im Keller', 'fp-1')
+    api.getKpFrontPreview.mockResolvedValue({ ...shown, alarm: { ...shown.alarm, lat: null, lng: null } })
+    const user = userEvent.setup()
+    renderWithIntl(<Card operation={card('changed')} />)
+    await user.click(screen.getByRole('button'))
+    expect((await screen.findByText('Koordinaten')).nextElementSibling).toHaveTextContent('keine')
   })
 
   it('is grey with the time once aligned, and takes it back', async () => {

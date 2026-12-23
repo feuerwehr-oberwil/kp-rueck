@@ -151,18 +151,19 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
   const shown = preview.isError ? undefined : preview.data
   const rows: Array<[label: string, value: string, className?: string]> = []
   if (shown) {
-    const { alarm, previous } = shown
+    const { alarm, read_also: also } = shown
     rows.push([t("place"), alarm.address ?? "–", "font-medium"])
-    if (alarm.lat != null && alarm.lng != null) {
-      rows.push([t("pin"), `${alarm.lat.toFixed(5)}, ${alarm.lng.toFixed(5)}`, "font-mono tabular-nums"])
-    }
+    rows.push(
+      alarm.lat != null && alarm.lng != null
+        ? [t("pin"), `${alarm.lat.toFixed(5)}, ${alarm.lng.toFixed(5)}`, "font-mono tabular-nums"]
+        : // Said, not left out: KP Front may still show a pin that was taken off here.
+          [t("pin"), t("pinNone")],
+    )
     rows.push([t("meldung"), shown.meldung || "–", "max-h-40 overflow-y-auto whitespace-pre-line"])
-    // The rest only where it differs from what was sent.
-    if (previous && previous.title !== alarm.title && alarm.title !== alarm.address) rows.push([t("titleRow"), alarm.title])
-    if (previous && previous.type !== alarm.type) rows.push([t("type"), alarm.type])
-    if (previous && previous.priority !== alarm.priority) {
-      rows.push([t("priority"), t(alarm.priority === "HIGH" ? "priorityHigh" : "priorityLow")])
-    }
+    // The rest only where KP Front may have something else.
+    if (also.includes("title")) rows.push([t("titleRow"), alarm.title])
+    if (also.includes("type")) rows.push([t("type"), alarm.type])
+    if (also.includes("priority")) rows.push([t("priority"), t(alarm.priority === "HIGH" ? "priorityHigh" : "priorityLow")])
   }
   return (
     <div className="space-y-2">

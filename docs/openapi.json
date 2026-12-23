@@ -28706,6 +28706,19 @@
           "meldung": {
             "type": "string",
             "title": "Meldung"
+          },
+          "read_also": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "title",
+                "type",
+                "priority"
+              ]
+            },
+            "type": "array",
+            "title": "Read Also",
+            "default": []
           }
         },
         "type": "object",

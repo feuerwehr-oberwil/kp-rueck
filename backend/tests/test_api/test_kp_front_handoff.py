@@ -1095,3 +1095,50 @@ async def test_a_correction_after_the_radio_counts_only_when_it_says_something_e
     # Back to the address heard by radio: KP Front may have the newer one by now.
     await _moved(db_session, test_incident)
     assert await _status(editor_client, test_incident) == "changed"
+
+
+@pytest.mark.asyncio
+async def test_the_list_to_read_out_names_what_kp_front_may_not_have(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    async def also() -> list[str]:
+        named: list[str] = (await editor_client.get(_url(test_incident))).json()["read_also"]
+        return named
+
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    assert await also() == []
+    # Of a correction KP Front takes only the address: the new type still goes by radio.
+    test_incident.type = "elementarereignis"
+    await _moved(db_session, test_incident)
+    assert (await _send(editor_client, test_incident)).json()["corrected"] is True
+    assert await also() == ["type"]
+    # KP Front heard it by radio: from then on the version it opened says nothing certain.
+    assert (await _by_radio(editor_client, test_incident)).status_code == 200
+    test_incident.type = "brandbekaempfung"
+    await db_session.commit()
+    assert await also() == ["title", "type", "priority"]
+
+
+@pytest.mark.asyncio
+async def test_trennen_of_another_card_keeps_per_funk_abgeglichen(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    survivor, other = (
+        Incident(
+            title=title, type="brandbekaempfung", priority="high", status="incoming", event_id=test_incident.event_id
+        )
+        for title in ("Rauch im Treppenhaus", "Brandgeruch")
+    )
+    db_session.add_all([survivor, other])
+    await db_session.commit()
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    for card in (test_incident, other):
+        merged = await editor_client.post(f"/api/incidents/{card.id}/merge", json={"target_id": str(survivor.id)})
+        assert merged.status_code == 200, merged.text
+    assert (await _by_radio(editor_client, survivor)).json()["kp_front_status"] == "radio"
+
+    assert (await editor_client.post(f"/api/incidents/{other.id}/unmerge")).status_code == 200
+    assert await _status(editor_client, survivor) == "radio"
+    # The hand-over leaves with the card it came from, and the mark with it.
+    assert (await editor_client.post(f"/api/incidents/{test_incident.id}/unmerge")).status_code == 200
+    assert await _status(editor_client, survivor) is None

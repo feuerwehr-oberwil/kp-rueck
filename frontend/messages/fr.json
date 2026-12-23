@@ -2897,6 +2897,7 @@
       "notSetUp": "KP Front n’est pas configuré sur ce système – la liste montre ce qui serait envoyé.",
       "chipRadio": "par radio {time}",
       "chipRadioTitle": "Comparé par radio avec KP Front. Clic : annuler",
+      "pinNone": "aucune",
       "radioTitle": "Comparer avec KP Front",
       "radioHint": "Lire à la radio et faire confirmer.",
       "radioClose": "Fermer",
