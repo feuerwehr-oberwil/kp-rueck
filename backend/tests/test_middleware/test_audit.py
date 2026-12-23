@@ -386,6 +386,11 @@ class TestAuditMiddlewareFireAndForget:
                 select(AuditLog).where(AuditLog.resource_type == "api", AuditLog.action_type == "post_request")
             )
             matching = [e for e in result.scalars().all() if e.changes_json.get("path") == "/api/auth/login"]
+            # This write is committed for real (a pool of its own, no rollback). Take it out
+            # again, or the next run of this test on the same database counts it too.
+            for entry in matching:
+                await session.delete(entry)
+            await session.commit()
 
         assert len(matching) == 1
         assert matching[0].changes_json["method"] == "POST"
