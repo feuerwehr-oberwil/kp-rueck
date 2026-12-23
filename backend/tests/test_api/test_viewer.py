@@ -425,7 +425,9 @@ async def test_viewer_data_says_who_went_home_but_not_when(
     rows = {row["resource_id"]: row for row in response.json()["assignments"][str(test_incident.id)]}
     assert (rows[str(gone.id)]["went_home"], rows[str(never.id)]["went_home"]) == (True, False)
     assert all("not_present" not in row for row in rows.values())
-    assert "01:31" not in response.text
+    # The whole instant, not only «01:31»: the payload also carries timestamps of the current
+    # clock, and «…T14:01:31…» or «…T01:31:07…» holds the same five characters.
+    assert departure.isoformat()[:16] not in response.text
 
 
 @pytest.mark.asyncio
