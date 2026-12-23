@@ -286,6 +286,10 @@ will keep holding.
 
 ### Fixed
 
+- **A save that lost against another one in the same moment is repeated by the server.** When two
+  people saved at once, the database could cancel one of them (a deadlock); the operator got an
+  error and had to save again. The server now repeats it once and logs it («cancelled by a database
+  deadlock»). Uploads and the standby sync are left out.
 - **A storm that runs longer than a day stays on the start screen.** An Ereignis is offered
   there when something happened in it in the last 24 hours, not only when it was opened in that
   time; an older one shows its date («eröffnet 20.12. 14:05»). With a storm warning in force KP

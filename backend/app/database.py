@@ -3,11 +3,13 @@
 import inspect
 import logging
 from collections.abc import AsyncGenerator, Callable
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
 from fastapi import Depends
-from sqlalchemy import Delete, Update
-from sqlalchemy.engine import CursorResult
+from sqlalchemy import Delete, Update, event
+from sqlalchemy.engine import CursorResult, Engine, ExceptionContext
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -31,6 +33,44 @@ _AFTER_COMMIT = "kp_after_commit"
 _AFTER_ROLLBACK = "kp_after_rollback"
 
 
+@dataclass
+class RequestRun:
+    """What ``middleware/deadlock_replay.py`` must know about the request it runs."""
+
+    #: Postgres cancelled one of its transactions because of a deadlock.
+    deadlocked: bool = False
+    #: It did something a rollback does not undo – it must not run a second time.
+    final: bool = False
+
+
+#: Set per request by ``middleware/deadlock_replay.py``.
+request_run: ContextVar[RequestRun | None] = ContextVar("request_run", default=None)
+
+
+def never_repeat() -> None:
+    """Call before an effect outside the database that is not queued with ``after_commit``: this
+    request is not repeated after a deadlock. Every ``AppSession.commit()`` does it too."""
+    if (run := request_run.get()) is not None:
+        run.final = True
+
+
+def deadlock_repeats() -> bool:
+    """For an ``except`` that goes on without the part that failed (one alarm of several): true when
+    a deadlock cancelled it and the whole request will run again – re-raise then. False on the
+    repeat itself, so a second deadlock costs only that part."""
+    run = request_run.get()
+    return run is not None and run.deadlocked and not run.final
+
+
+@event.listens_for(Engine, "handle_error")
+def _note_deadlock(context: ExceptionContext) -> None:
+    """Noted here and not from the exception a request ends with: routes catch it, answer their own
+    500, or run into the follow-up error of the cancelled transaction."""
+    run = request_run.get()
+    if run is not None and getattr(context.original_exception, "sqlstate", None) == "40P01":
+        run.deadlocked = True
+
+
 class AppSession(AsyncSession):
     """The app's session: `commit()` also runs what `after_commit()` queued on it – afterwards.
 
@@ -42,6 +82,7 @@ class AppSession(AsyncSession):
 
     async def commit(self) -> None:
         await super().commit()
+        never_repeat()
         self.info.pop(_AFTER_ROLLBACK, None)
         queued = self.info.pop(_AFTER_COMMIT, [])
         for emit in queued:

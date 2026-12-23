@@ -23,7 +23,7 @@ from ..crud import incidents as incidents_crud
 from ..crud import personnel as personnel_crud
 from ..crud import special_functions as special_functions_crud
 from ..crud.locking import lock_incident
-from ..database import async_session_maker, get_db
+from ..database import async_session_maker, deadlock_repeats, get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..services import alerting, divera_responses, duplicates, incident_display
 from ..services import settings as settings_service
@@ -464,6 +464,8 @@ async def bulk_attach_emergencies(
                 created_incidents.append(attached.incident)
 
         except Exception:
+            if deadlock_repeats():
+                raise  # nothing is committed yet: the repeat attaches them all
             # The operator reads a German line; the exception goes to the log only.
             logger.exception("Error attaching emergency %s", emergency_id)
             errors.append(
