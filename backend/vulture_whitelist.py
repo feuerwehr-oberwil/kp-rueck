@@ -479,6 +479,7 @@ _.current_event_id  # unused attribute (app/services/training_autogen_task.py:23
 scene  # unused variable (app/services/training_photos.py:35)
 _.data_type  # unused attribute (app/services/workbook_output.py:19)
 handed_at  # unused variable (app/services/kp_front_handoff.py:133)
+read_also  # unused variable (app/services/kp_front_handoff.py:153)
 taken_by  # unused variable (app/standby.py:107)
 written_there  # unused variable (app/standby_sync.py:701)
 uniqueId  # unused variable (app/traccar.py:29)
