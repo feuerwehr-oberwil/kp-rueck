@@ -505,19 +505,37 @@ class MaterialCollectRefusedError(Exception):
 
 async def _lock_material_assignment(
     db: AsyncSession, incident_id: uuid.UUID, assignment_id: uuid.UUID
-) -> tuple[Incident, IncidentAssignment, Material | None] | None:
-    """The material assignment ``assignment_id`` of ``incident_id`` with its incident and its
-    (locked) material, locked in the order of ``crud/locking.py``: the incident (with its
-    Auftrag), then the material row. None when the row is no material assignment of that
-    incident. The material is None when its row is gone (purged)."""
-    incident = await lock_incident_with_group(db, incident_id)
+) -> tuple[Incident, IncidentAssignment | IncidentGroupAssignment, Material | None] | None:
+    """The material assignment ``assignment_id`` with the Einsatz ``incident_id`` the Restliste
+    names it at and its (locked) material, locked in the order of ``crud/locking.py``: the
+    Auftrag, the Einsatz, then the material row. The assignment is the Einsatz's own or an
+    live Auftrag's in the same Ereignis – whether its unit was left at THIS stop is
+    ``_still_left_on_site``. None when there is no such row. The material is None when its row is
+    gone (purged)."""
+    group_id = await db.scalar(
+        select(IncidentGroupAssignment.incident_group_id).where(IncidentGroupAssignment.id == assignment_id)
+    )
+    incident = await lock_incident_with_group(db, incident_id, (group_id,))
     if incident is None:
         return None
-    assignment = await db.scalar(
-        select(IncidentAssignment)
-        .where(IncidentAssignment.id == assignment_id, IncidentAssignment.incident_id == incident_id)
-        .execution_options(populate_existing=True)
-    )
+    assignment: IncidentAssignment | IncidentGroupAssignment | None
+    if group_id is not None:
+        assignment = await db.scalar(
+            select(IncidentGroupAssignment)
+            .join(IncidentGroup, IncidentGroup.id == IncidentGroupAssignment.incident_group_id)
+            .where(
+                IncidentGroupAssignment.id == assignment_id,
+                IncidentGroup.event_id == incident.event_id,
+                IncidentGroup.deleted_at.is_(None),
+            )
+            .execution_options(populate_existing=True)
+        )
+    else:
+        assignment = await db.scalar(
+            select(IncidentAssignment)
+            .where(IncidentAssignment.id == assignment_id, IncidentAssignment.incident_id == incident_id)
+            .execution_options(populate_existing=True)
+        )
     if assignment is None or assignment.resource_type != "material":
         return None
     material = await lock_resource(db, "material", assignment.resource_id)
@@ -525,7 +543,10 @@ async def _lock_material_assignment(
 
 
 async def _still_left_on_site(
-    db: AsyncSession, incident: Incident, assignment: IncidentAssignment, material: Material | None
+    db: AsyncSession,
+    incident: Incident,
+    assignment: IncidentAssignment | IncidentGroupAssignment,
+    material: Material | None,
 ) -> bool:
     """The Restliste's test for this one open row (``crud/feld/material.event_restliste``):
     the card is on the board, the unit exists and is no consumable, and the FILED rapport
@@ -590,7 +611,12 @@ async def collect_material(
         raise MaterialCollectRefusedError("Dieses Material ist schon freigegeben.")
     if not await _still_left_on_site(db, incident, assignment, material):
         raise MaterialCollectRefusedError("Laut Rapport ist dieses Material nicht mehr vor Ort.")
-    await unassign_resource(db, assignment_id, current_user, request, incident_id=incident_id)
+    if isinstance(assignment, IncidentGroupAssignment):
+        from .group_assignments import unassign_group_resource  # that module imports this one
+
+        await unassign_group_resource(db, assignment.incident_group_id, assignment_id, current_user, request)
+    else:
+        await unassign_resource(db, assignment_id, current_user, request, incident_id=incident_id)
     released_at = assignment.unassigned_at
     if released_at is None:  # unassign_resource stamps it; this is for the type checker
         raise MaterialCollectRefusedError("Dieses Material ist schon freigegeben.")
@@ -620,7 +646,7 @@ async def undo_collect_material(
     released_at: datetime,
     current_user: User,
     request: Request | None,
-) -> IncidentAssignment | None:
+) -> IncidentAssignment | IncidentGroupAssignment | None:
     """The undo of ``collect_material``: re-opens the SAME row (``unassigned_at`` back to NULL).
 
     The same row, not a new assignment: the Schadenplatz-Rapport names this assignment as

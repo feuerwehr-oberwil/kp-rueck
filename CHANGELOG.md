@@ -283,6 +283,10 @@ will keep holding.
 
 ### Fixed
 
+- **An Auftrag's unit left at the last stop is on the Restliste.** Material sent with an Auftrag
+  was asked about at the last stop, but the answer «Vor Ort» was lost: the pump was missing from
+  the Restliste, the printed Abholliste and the Magazin list on `/feld`. It stands there now with
+  the last stop's address, and «Abgeholt» takes it off.
 - **A card handed over to KP Front stays handed over when it is merged into another card.**
   The surviving card keeps the mark («an KP Front hh:mm»), so «An KP Front übergeben» on it
   sends nothing a second time. «Trennen» takes the mark back off the surviving card, unless
