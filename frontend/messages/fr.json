@@ -2904,6 +2904,7 @@
       "radioConfirm": "Comparé par radio",
       "radioDone": "Comparé par radio à {time}",
       "radioUndo": "Annuler",
+      "radioUnsaved": "Le message n’est pas synchronisé – synchroniser d’abord, puis lire à la radio.",
       "doneRadio": "Transmis à {time} et comparé par radio depuis."
     },
     "abschnitt": {

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { makeOperation } from '@/test-utils/operation-fixtures'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { ApiError, type ApiKpFrontPreview } from '@/lib/api/types'
 import type { Operation } from '@/lib/contexts/operations-context'
+import { noteFieldEdit, resetFieldSaveForTests } from '@/lib/field-save'
 import { intlLocaleFor } from '@/lib/date-locale'
 import { formatTime } from '@/lib/format-time'
 
@@ -70,6 +71,7 @@ function Card({ operation }: { operation: Operation }) {
 }
 
 beforeEach(() => {
+  resetFieldSaveForTests()
   vi.resetAllMocks()
 })
 
@@ -112,6 +114,15 @@ describe('«per Funk abgeglichen» (owner pick 6A, 23.12.2026)', () => {
     await screen.findByText('Wasser steigt')
     await user.click(screen.getByRole('button', { name: 'Per Funk abgeglichen' }))
     expect(api.markKpFrontRadio).toHaveBeenLastCalledWith('op-14', 'fp-2')
+  })
+
+  it('waits for a Meldung typed here that the server does not have yet', async () => {
+    const user = userEvent.setup()
+    renderWithIntl(<Card operation={card('changed', { notes: 'Wasser im Keller' })} />)
+    act(() => noteFieldEdit('op-14', 'notes', 'Wasser steigt', 'Wasser im Keller'))
+    await user.click(screen.getByRole('button'))
+    expect(screen.getByRole('button', { name: 'Per Funk abgeglichen' })).toBeDisabled()
+    expect(api.getKpFrontPreview).not.toHaveBeenCalled()
   })
 
   it('says that there are no coordinates, for a pin KP Front may still show', async () => {

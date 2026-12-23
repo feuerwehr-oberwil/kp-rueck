@@ -1438,6 +1438,7 @@
       "radioConfirm": "Per Funk abgeglichen",
       "radioDone": "Per Funk abgeglichen um {time}",
       "radioUndo": "Zurücknehmen",
+      "radioUnsaved": "Die Meldung ist nicht synchronisiert – zuerst synchronisieren, dann vorlesen.",
       "doneRadio": "Übergeben um {time} und seither per Funk abgeglichen."
     },
     "abschnitt": {

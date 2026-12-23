@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FormMessage } from "@/components/ui/form-message"
 import { CardPopoverContent } from "@/components/kanban/card-flag-popover"
+import { useFieldSave } from "@/components/kanban/field-save-status"
 import { apiClient } from "@/lib/api-client"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { useIntlLocale } from "@/lib/date-locale"
@@ -142,13 +143,18 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
   const reader = useReader()
   const queryClient = useQueryClient()
   const { busy, error, answer } = useRadioAnswer(onDone)
+  // A Meldung typed here and not stored yet is not in the list: it waits for the save, and a
+  // Meldung that did not reach the server is not confirmed (as in the hand-over dialog).
+  const meldung = useFieldSave(operation.id, "notes", operation.notes)
+  const saving = meldung.entry?.status === "pending" || meldung.entry?.status === "saving"
   // The server's version, not the board's: the answer carries its fingerprint back, so nobody
   // confirms a card that changed while it was read out.
   const preview = useQuery({
     queryKey: queryKeys.kpFrontPreview.of(reader, operation.id),
     queryFn: () => apiClient.getKpFrontPreview(operation.id),
+    enabled: !saving,
   })
-  const shown = preview.isError ? undefined : preview.data
+  const shown = preview.isError || saving ? undefined : preview.data
   const rows: Array<[label: string, value: string, className?: string]> = []
   if (shown) {
     const { alarm, read_also: also } = shown
@@ -189,6 +195,7 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
         </dl>
       )}
       <p className="text-xs text-muted-foreground">{t("radioHint")}</p>
+      <FormMessage tone="advice">{meldung.failed ? t("radioUnsaved") : null}</FormMessage>
       <FormMessage>{error}</FormMessage>
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" size="xs" onClick={onDone}>
@@ -197,7 +204,7 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
         <Button
           type="button"
           size="xs"
-          disabled={busy || !shown || preview.isFetching}
+          disabled={busy || !shown || preview.isFetching || meldung.failed}
           onClick={() =>
             shown &&
             void answer(

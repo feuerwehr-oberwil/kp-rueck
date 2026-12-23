@@ -1112,11 +1112,15 @@ async def test_the_list_to_read_out_names_what_kp_front_may_not_have(
     await _moved(db_session, test_incident)
     assert (await _send(editor_client, test_incident)).json()["corrected"] is True
     assert await also() == ["type"]
+    # A title that became the place: KP Front still shows the first one.
+    test_incident.title = test_incident.location_address
+    await db_session.commit()
+    assert await also() == ["title", "type"]
     # KP Front heard it by radio: from then on the version it opened says nothing certain.
     assert (await _by_radio(editor_client, test_incident)).status_code == 200
     test_incident.type = "brandbekaempfung"
     await db_session.commit()
-    assert await also() == ["title", "type", "priority"]
+    assert await also() == ["type", "priority"]
 
 
 @pytest.mark.asyncio

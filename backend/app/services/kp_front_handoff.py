@@ -204,10 +204,11 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
 def _read_also(incident: Incident, alarm: KpFrontAlarm) -> list[ReadAlso]:
     """What differs from the version KP Front opened – not from the last one sent: of a correction it
     takes only the address. All three where that version is unknown, or where KP Front heard
-    another one by radio since. The title only where it says more than the place."""
+    another one by radio since. A title that is the place – there and here – is said with it."""
     sent = incident.kp_front_handoff_sent
     opened = KpFrontAlarm.model_validate(sent) if sent and incident.kp_front_radio_at is None else None
-    fields: list[ReadAlso] = ["type", "priority"] if alarm.title == alarm.address else ["title", "type", "priority"]
+    title_is_place = alarm.title == alarm.address and (opened is None or opened.title == opened.address)
+    fields: list[ReadAlso] = ["type", "priority"] if title_is_place else ["title", "type", "priority"]
     return [field for field in fields if opened is None or getattr(opened, field) != getattr(alarm, field)]
 
 
