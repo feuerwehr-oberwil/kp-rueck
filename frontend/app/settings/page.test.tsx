@@ -368,7 +368,9 @@ describe('Einstellungen › Audit — ein fehlgeschlagener Export sagt es', () =
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     api.exportEventAudit.mockRejectedValue(new Error('Audit export failed: Internal Server Error'))
     openSection('audit')
-    const [eventSelect] = screen.getAllByRole('combobox').filter((el) => el.textContent?.includes('Ereignis'))
+    // The section is a lazy chunk (`lazy-sections.tsx`): the first mount in this file shows
+    // «Wird geladen …». Wait for it – at once it is only there when an earlier test loaded it.
+    const [eventSelect] = (await screen.findAllByRole('combobox')).filter((el) => el.textContent?.includes('Ereignis'))
     await user.click(eventSelect)
     await user.click(await screen.findByRole('option', { name: 'Sturm Ost' }))
     await user.click(screen.getByRole('button', { name: 'Audit exportieren' }))
