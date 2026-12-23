@@ -220,7 +220,7 @@ async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload)
     if place is None or known is None or pin(known.latitude, known.longitude):
         return
     sent, stored = (payload.address or "").strip(), (known.address or "").strip()
-    if sent and stored and sent != stored and not duplicates.addresses_match(sent, stored):
+    if sent and stored and sent != stored:
         return
     emergency = await divera_crud.lock_divera_emergency(db, known.id)
     if emergency is None or pin(emergency.latitude, emergency.longitude):
