@@ -6,7 +6,7 @@ import type { ReactNode } from "react"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { usePlanned } from "@/lib/contexts/planned-context"
-import { drivenElsewhere } from "@/lib/driver-conflict"
+import { drivenElsewhere, fahrerMovingAlong } from "@/lib/driver-conflict"
 import { getIncidentRefParts } from "@/lib/incident-types"
 import { ChoiceDiagram, ChoiceDialog, type MiniCard, type MiniChipTone } from "@/components/ui/choice-dialog"
 
@@ -33,7 +33,8 @@ const strong = (chunks: ReactNode) => <strong className="font-semibold text-fore
  *
  * A Fahrer is also wherever the vehicle they drive stands: that Einsatz is a «from» card too
  * («fährt Mowa», added when the entry point only knew the crew rows), and the move sentence says
- * it releases the role (lib/driver-conflict.ts).
+ * it releases the role (lib/driver-conflict.ts). A vehicle whose Fahrer moves along is named with
+ * them («TLF 1 mit Fahrer Muster Pia»).
  *
  * Mounted once in the root layout.
  */
@@ -64,6 +65,12 @@ export function ResourceConflictPrompt() {
     .join(", ")
   const from = conflicts.map((c) => c.operationLabel).join(", ")
   const names = { name: resourceName, count, from, to: targetOperationLabel }
+  // Not on a custom move (the pickers and the Auftrag sheet): those free and assign the vehicle alone.
+  const fahrer =
+    resourceType === "vehicle" && !resourceConflict.customResolve
+      ? fahrerMovingAlong(resourceConflict.resourceId, conflicts.map((c) => c.operationId), targetOperationId, operations, personnel)
+      : null
+  const moving = fahrer ? t('withDriver', { vehicle: resourceName, driver: fahrer.name }) : resourceName
   // Where it is planned Danach already – a new plan goes to the end of that queue.
   const queued = queueOf(resourceType, resourceConflict.resourceId).map((plan) => {
     const holderId = plan.incident_id ?? plan.incident_group_id
@@ -103,7 +110,7 @@ export function ResourceConflictPrompt() {
           ),
           consequence: driving
             ? t.rich('moveConsequenceDriver', { ...names, vehicle: driving.vehicleName, strong })
-            : t.rich('moveConsequence', { ...names, strong }),
+            : t.rich('moveConsequence', { ...names, name: moving, strong }),
           onSelect: () => resolveResourceConflict("move"),
         },
         {

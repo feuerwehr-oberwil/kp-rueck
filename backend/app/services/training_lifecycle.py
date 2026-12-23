@@ -145,8 +145,12 @@ def kp_move(facts: IncidentFacts, *, reko_not_relevant: bool) -> KpMove | None:
             return "dispatch"
         case "reko_done":
             return "close" if reko_not_relevant else "dispatch"
-        case "enroute" if facts.vehicle_down and not facts.vehicle_ids:
+        case "enroute" if facts.field_arrived_at is None and facts.vehicle_down and not facts.vehicle_ids:
             return "replace"
+        case "enroute":
+            # The field is there: «Angekommen» (also when a vehicle broke down after it), or every
+            # vehicle reached the scene by GPS.
+            return "activate"
         case "returning" | "active":
             # «Einsatz beendet» is in and there is no drive home to simulate (demo, no
             # vehicles): moving the card on and closing it is left.
@@ -156,10 +160,13 @@ def kp_move(facts: IncidentFacts, *, reko_not_relevant: bool) -> KpMove | None:
 
 
 def kp_waiting_since(facts: IncidentFacts, move: KpMove, *, down_at: datetime | None) -> datetime | None:
-    """Since when the KP's `move` waits: the breakdown for «replace», «Einsatz beendet» on a
-    card still Im Einsatz, otherwise the last status change."""
+    """Since when the KP's `move` waits: the breakdown for «replace», «Angekommen» for «activate»
+    (None when only the GPS says so: that fact has no time here), «Einsatz beendet» on a card
+    still Im Einsatz, otherwise the last status change."""
     if move == "replace":
         return down_at
+    if move == "activate":
+        return facts.field_arrived_at
     if facts.status == "active" and facts.field_complete_reported_at is not None:
         return facts.field_complete_reported_at
     return facts.status_changed_at

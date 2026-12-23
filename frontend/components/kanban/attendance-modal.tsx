@@ -646,8 +646,8 @@ function AttendanceRow({
       >
         {twoLines ? (
           <>
-            {/* 2px down: the glyph sits on the name's line, not between the two lines. */}
-            <span className="mt-0.5 flex shrink-0">{glyph}</span>
+            {/* As high as the name's first line (text-base): the glyph sits on its middle. */}
+            <span className="flex h-6 shrink-0 items-center">{glyph}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-base break-words">
                 <PersonName name={person.name} personnelId={person.id} kennung={person.kennung} display={name} />

@@ -27,7 +27,7 @@ from sqlalchemy import ColumnElement, String, cast, func, select
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import AuditLog, Incident, IncidentAssignment, User
+from ..models import AuditLog, Event, Incident, IncidentAssignment, User, Vehicle
 from .audit import log_action
 
 VehicleFact = Literal["vehicle_on_site", "vehicle_returned", "vehicle_down"]
@@ -67,30 +67,26 @@ async def assignments_with_fact(
     return {uuid.UUID(value) for value in result.scalars() if value}
 
 
-async def broke_down_in_event(db: AsyncSession, vehicle_id: uuid.UUID, event_id: uuid.UUID) -> bool:
-    """Whether this vehicle broke down on any Einsatz of this Übung (any stint).
+async def vehicles_down_in(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> list[tuple[uuid.UUID, Vehicle]]:
+    """(event id, vehicle) for every vehicle that broke down in these Übungen, on any Einsatz and
+    any stint; nothing for a real Ereignis.
 
-    A new assignment of it in the same Übung is refused (`crud.assignments`): unassigning and
+    Such a vehicle takes no new assignment in the same Übung (`crud.assignments`): unassigning and
     assigning it again gave a fresh assignment key, and the vehicle drove again – «repaired»
-    within one click.
+    within one click. And it arrives nowhere (`_check_geofence_alerts`, `gps_automation`): it is
+    parked where it broke down, which can be a few houses from the address.
     """
-    return bool(
-        await db.scalar(
-            select(
-                select(AuditLog.id)
-                .join(
-                    IncidentAssignment,
-                    AuditLog.changes_json["assignment_id"].astext == cast(IncidentAssignment.id, String),
-                )
-                .join(Incident, Incident.id == IncidentAssignment.incident_id)
-                .where(AuditLog.resource_type == "incident")
-                .where(AuditLog.action_type == "vehicle_down")
-                .where(IncidentAssignment.resource_id == vehicle_id)
-                .where(Incident.event_id == event_id)
-                .exists()
-            )
-        )
+    result = await db.execute(
+        select(Incident.event_id, Vehicle)
+        .select_from(AuditLog)
+        .join(Incident, Incident.id == AuditLog.resource_id)
+        .join(Event, Event.id == Incident.event_id)
+        .join(IncidentAssignment, AuditLog.changes_json["assignment_id"].astext == cast(IncidentAssignment.id, String))
+        .join(Vehicle, Vehicle.id == IncidentAssignment.resource_id)
+        .where(Event.id.in_(event_ids), Event.training_flag.is_(True))
+        .where(AuditLog.resource_type == "incident", AuditLog.action_type == "vehicle_down")
     )
+    return list(result.tuples())
 
 
 async def latest_breakdown_at(db: AsyncSession, incident_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, datetime]:

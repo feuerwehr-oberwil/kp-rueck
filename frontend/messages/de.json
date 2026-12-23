@@ -1555,6 +1555,7 @@
       "moveKey": "V",
       "planKey": "D",
       "moveConsequence": "{count, plural, one {{name} verlässt <strong>{from}</strong> und ist danach nur noch auf {to}.} other {{name} verlassen <strong>{from}</strong> und sind danach nur noch auf {to}.}}",
+      "withDriver": "{vehicle} mit Fahrer {driver}",
       "moveConsequenceDriver": "{name} verlässt <strong>{from}</strong>, gibt die Fahrer-Rolle für {vehicle} ab und ist danach nur noch auf {to}.",
       "planConsequence": "{count, plural, one {{name} bleibt auf <strong>{from}</strong> und steht auf {to} als Danach.} other {{name} bleiben auf <strong>{from}</strong> und stehen auf {to} als Danach.}} Sobald frei, erscheint «Zuteilen» – nichts bewegt sich von selbst.",
       "queued": "Schon Danach für: {list}. Das hier kommt dahinter.",
@@ -4154,7 +4155,8 @@
       "kpMove": {
         "dispatch": "KP: disponieren",
         "close": "KP: abschliessen",
-        "replace": "KP: Ersatz disponieren"
+        "replace": "KP: Ersatz disponieren",
+        "activate": "KP: Im Einsatz setzen"
       },
       "kpWaiting": "{move} · wartet {time}",
       "injects": "Ins Feld",
