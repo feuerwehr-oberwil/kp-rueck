@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const path = vi.hoisted(() => ({ current: '/' }))
 vi.mock('next/navigation', () => ({ usePathname: () => path.current }))
@@ -7,6 +7,15 @@ vi.mock('next/navigation', () => ({ usePathname: () => path.current }))
 import { TopLoadingBar, topLoading } from './top-loading-bar'
 
 const bar = (container: HTMLElement) => container.querySelector<HTMLElement>('[aria-hidden] > div')!
+
+// Each test starts on «/» with real timers. The route tests move `path` and fake the timers;
+// without this a second run started on «/map», saw no route change, and its load never ended.
+beforeEach(() => {
+  path.current = '/'
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('TopLoadingBar suppression', () => {
   it('stays invisible during a load while suppressed, and shows it once released', () => {
