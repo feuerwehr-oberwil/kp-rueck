@@ -143,6 +143,13 @@ async def dismiss_pickup_bells(db: AsyncSession, incident_id: uuid.UUID, user: U
 
     Called when the Abholung is closed: the request is answered, so none of its
     announcements may linger in the bell. The caller commits.
+
+    No bell is spared for its time. The caller holds the incident's row lock and has closed
+    each open Abholung of it, so each bell this statement can see is answered – also one that
+    another request committed a moment ago. The bell of the close itself is written after this
+    call. A time condition can only keep a bell that looks newer than its close: ``created_at``
+    is the database's clock (the start of the transaction that wrote the bell), ``now`` the
+    app's, and the start of this transaction can be before a bell that is committed already.
     """
     result = await db.execute(
         update(Notification)
@@ -150,7 +157,6 @@ async def dismiss_pickup_bells(db: AsyncSession, incident_id: uuid.UUID, user: U
             Notification.incident_id == incident_id,
             Notification.type == "field_pickup",
             Notification.dismissed.is_(False),
-            Notification.created_at <= now,
         )
         .values(dismissed=True, dismissed_at=now, dismissed_by=user.id if user else None)
     )

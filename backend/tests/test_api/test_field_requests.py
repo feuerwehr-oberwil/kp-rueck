@@ -10,7 +10,7 @@ detail, the sidebar and the crew's phone all read:
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -468,6 +468,43 @@ class TestReviewHardening:
         needed = [b for b in bells if b.message.startswith("Abholung nötig")]
         assert len(needed) == 3
         assert all(b.dismissed for b in needed)
+
+    async def test_closing_an_abholung_clears_its_bell_when_the_app_clock_is_behind_the_database(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        """The database stamps a bell, the app stamps the close: a bell must not look newer than its close."""
+        from app.crud.feld import reports
+
+        incident, _person, params = await _setup(db_session, test_event, test_user)
+        url = f"/api/feld/incidents/{incident.id}/pickup"
+        await editor_client.post(url, params=params, json={"needed": True})
+
+        class AnHourBehind(datetime):
+            @classmethod
+            def now(cls, tz=None):  # type: ignore[override]
+                return datetime.now(tz) - timedelta(hours=1)
+
+        monkeypatch.setattr(reports, "datetime", AnHourBehind)
+        response = await editor_client.post(url, params=params, json={"needed": False})
+        assert response.status_code == 200
+
+        bell = (
+            await db_session.execute(
+                select(Notification)
+                .where(
+                    Notification.incident_id == incident.id,
+                    Notification.type == "field_pickup",
+                    Notification.message.startswith("Abholung nötig"),
+                )
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one()
+        assert bell.dismissed
 
     async def test_a_repeated_send_is_one_request(
         self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User
