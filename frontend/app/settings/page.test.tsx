@@ -20,6 +20,7 @@ import { renderWithIntl } from '@/test-utils/render-with-intl'
 const params = vi.hoisted(() => ({ current: new URLSearchParams() }))
 const push = vi.hoisted(() => vi.fn())
 // The board's refresh after a settings save (no board under this test).
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('@/lib/contexts/operations-context', () => ({ useOperations: () => ({ refreshOperations: async () => true }) }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
@@ -210,7 +211,8 @@ describe('Einstellungen › Telefon — nur Ansicht, ausser «Dieses Gerät»', 
     openSection('personnel')
     expect(screen.getByRole('note')).toBeInTheDocument()
     expect(document.querySelector('fieldset:disabled')).toBeNull()
-    expect(await screen.findByPlaceholderText('Person suchen …')).toBeEnabled()
+    // The first test to load this lazy section: on a busy machine that takes more than a second.
+    expect(await screen.findByPlaceholderText('Person suchen …', {}, { timeout: 4000 })).toBeEnabled()
   })
 
   it('changes nothing on the desk', async () => {

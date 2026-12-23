@@ -137,14 +137,18 @@
       "site": "kp-rueck.ch – l’exploiter soi-même",
       "siteUrl": "https://kp-rueck.ch/fr/#betrieb"
     },
-    "staleDataBanner": {
-      "connectionLost": "Liaison perdue – les données sont peut-être périmées.",
+    "connectionNotice": {
+      "connectionLost": "Liaison perdue",
+      "maybeOutdated": "les données sont peut-être périmées",
       "reconnect": "Se reconnecter",
-      "loadFailedAt": "État à {time} – échec de la mise à jour",
-      "showsLastLoaded": "Le tableau affiche le dernier état chargé.",
+      "loadFailed": "Échec de la mise à jour",
+      "showsLastLoaded": "le tableau affiche le dernier état chargé",
       "reload": "Recharger",
       "confirmedAt": "État à {time}",
-      "notConfirmed": "Liaison rétablie – l’état actuel n’est pas encore confirmé."
+      "connectionBack": "Liaison rétablie",
+      "unconfirmed": "Non confirmé",
+      "notConfirmed": "l’état actuel n’est pas encore confirmé",
+      "notLoaded": "Non chargé"
     },
     "boardLoadError": {
       "title": "Impossible de charger les interventions",
@@ -363,7 +367,7 @@
       "no": "Non",
       "personCount": "{count, plural, one {# personne} other {# personnes}}",
       "retrying": "Connexion interrompue. Un nouvel essai aura lieu automatiquement.",
-      "staleWarn": "Liaison perturbée – dernier état à {time}. L’actualisation continue.",
+      "staleWarn": "Liaison perturbée – l’actualisation continue",
       "staleAlert": "Pas de liaison · état à {time}",
       "moreBelow": "+{count} de plus ↓"
     },
@@ -790,6 +794,8 @@
       "title": "Événements",
       "newEvent": "Nouvel événement",
       "searchPlaceholder": "Rechercher un événement …",
+      "loadFailed": "Les événements n’ont pas pu être chargés",
+      "retry": "Recharger",
       "emptyNone": "Aucun événement. Crée un nouvel événement pour commencer.",
       "incidentCountShort": "{count, plural, one {# intervention} other {# interventions}}",
       "lastActivityRelative": "dernière activité {rel}",
@@ -888,6 +894,8 @@
     "restliste": {
       "missingRapport": "{count} sinistres sur {total} sans rapport",
       "stateDraft": "Brouillon",
+      "loadFailed": "Impossible de charger la liste des points ouverts",
+      "retry": "Recharger",
       "materialOnSite": "{count, plural, one {# pièce de matériel encore sur place} other {# pièces de matériel encore sur place}}",
       "untracked": "non saisi",
       "openPickups": "{count, plural, one {# groupe attend d’être récupéré} other {# groupes attendent d’être récupérés}}",
@@ -2093,6 +2101,8 @@
       "resetSearch": "Effacer la recherche",
       "noMaterialYet": "Aucun matériel enregistré",
       "createMaterialInSettings": "Créer dans les réglages",
+      "checkInQrFailed": "Code QR d’arrivée non chargé",
+      "checkInQrRetry": "Recharger",
       "scanCheckInQr": "Scanner le code QR d’arrivée",
       "boardPrintSent": "Travail d’impression du tableau envoyé",
       "materialReturned": "Matériel rendu",

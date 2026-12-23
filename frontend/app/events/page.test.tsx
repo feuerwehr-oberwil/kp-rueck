@@ -24,6 +24,8 @@ const createEvent = vi.hoisted(() => vi.fn())
 const role = vi.hoisted(() => ({ isAdmin: true }))
 /** What the server says it has; null = exactly the listed ones. */
 const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
+/** The first read of the list: still out, failed, or answered with nothing. */
+const list = vi.hoisted(() => ({ empty: false, loading: false, restoring: false, error: null as string | null, refresh: vi.fn() }))
 const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
   event_id: 'evt-active',
   missing_rapport: [],
@@ -37,6 +39,7 @@ const EMPTY_RESTLISTE = vi.hoisted((): ApiEventRestliste => ({
 }))
 
 const nav = vi.hoisted(() => ({ query: '', push: vi.fn(), select: vi.fn() }))
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.query),
@@ -47,7 +50,11 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/contexts/event-context', () => ({
   useEvent: () => ({
-    events: EVENTS,
+    events: list.empty ? [] : EVENTS,
+    isLoading: list.loading,
+    isEventLoaded: !list.restoring,
+    error: list.error,
+    refreshEvents: list.refresh,
     eventsTotal: serverTotal.current ?? EVENTS.length,
     selectedEvent: null,
     setSelectedEvent: nav.select,
@@ -90,6 +97,7 @@ vi.mock('@/components/mobile-bottom-navigation', () => ({ MobileBottomNavigation
 
 import EventsPage from '@/app/events/page'
 import { apiClient } from '@/lib/api-client'
+import { showFailedRead } from '@/lib/api/http'
 
 function event(overrides: Partial<Event> = {}): Event {
   return {
@@ -161,6 +169,48 @@ beforeEach(() => {
   role.isAdmin = true
   phone.current = false
   serverTotal.current = null
+})
+
+describe('Ereignisse — while the list is still read', () => {
+  afterEach(() => {
+    list.empty = false
+    list.loading = false
+    list.error = null
+    list.restoring = false
+  })
+
+  it('draws no row until it knows which one is open', () => {
+    list.restoring = true
+    renderWithIntl(<EventsPage />)
+    expect(screen.getByRole('status')).toHaveTextContent('Ereignisse werden geladen …')
+    expect(screen.queryByTestId('event-card')).toBeNull()
+  })
+
+  it('says that the read failed, with a retry, not that there are none', async () => {
+    list.empty = true
+    list.error = 'HTTP 500'
+    renderWithIntl(<EventsPage />)
+    expect(screen.queryByText(/Keine Ereignisse vorhanden/)).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent('Ereignisse konnten nicht geladen werden')
+    // the panel says it: no toast beside it
+    expect(showFailedRead('API Fehler')).toBe(false)
+    expect(toast.error).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    expect(list.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('does not say that there are none, until the answer says so', () => {
+    list.empty = true
+    list.loading = true
+    const { unmount } = renderWithIntl(<EventsPage />)
+    expect(screen.getByRole('status')).toHaveTextContent('Ereignisse werden geladen …')
+    expect(screen.queryByText(/Keine Ereignisse vorhanden/)).toBeNull()
+    unmount()
+
+    list.loading = false
+    renderWithIntl(<EventsPage />)
+    expect(screen.getByText(/Keine Ereignisse vorhanden/)).toBeInTheDocument()
+  })
 })
 
 describe('Ereignisse — a capped list says so', () => {

@@ -159,6 +159,13 @@ will keep holding.
 
 ### Changed
 
+- **«Verbindung verloren» stands in the page head.** The top row turns amber and says «Stand 09:55:12» with
+  the button beside it, on every page, the wall and the phone (there with the status bar). It was a band
+  above the page that pushed everything down when it came and up again when it went.
+
+- **A failed load gives one message, not a pile.** Lists that fail with the same error share one toast, and
+  none shows while the page itself says it, so «Erneut laden» on the phone board stays free.
+
 - **The Regie says what the KP owes, and a broken-down vehicle stays down.** Without a field
   step, a Regie row and its sheet name the KP's move and how long it waits («KP: disponieren ·
   wartet 6:20», «KP: abschliessen» after a Reko «nicht relevant», «KP: Ersatz disponieren»).

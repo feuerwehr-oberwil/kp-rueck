@@ -192,23 +192,23 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-background p-4">
+    <div className="flex min-h-svh items-center justify-center bg-background p-4 [@media(max-height:420px)]:py-1">
       {/* Subtle background pattern */}
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/[0.03] via-transparent to-transparent" />
 
       <div className="relative w-full max-w-sm">
         <Card className="border border-border bg-card/80 backdrop-blur-sm overflow-hidden">
-          <div className="p-8">
+          <div className="p-8 [@media(max-height:600px)]:p-5 [@media(max-height:420px)]:py-3">
             {/* Header */}
-            <div className="mb-8 text-center">
-              <BrandMark className="mx-auto mb-4" />
+            <div className="mb-8 text-center [@media(max-height:600px)]:mb-4 [@media(max-height:420px)]:mb-3 [@media(max-height:420px)]:flex [@media(max-height:420px)]:flex-wrap [@media(max-height:420px)]:items-center [@media(max-height:420px)]:justify-center [@media(max-height:420px)]:gap-x-3">
+              <BrandMark className="mx-auto mb-4 [@media(max-height:420px)]:mx-0 [@media(max-height:420px)]:mb-0 [@media(max-height:420px)]:size-9" />
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 KP Rück
               </h1>
               {/* Which station this board is, when the device knows it (XAPP-15 B, like the
                   boot screen) – not a product slogan. */}
               {stationName && (
-                <p className="mt-1.5 text-sm text-muted-foreground">{stationName}</p>
+                <p className="mt-1.5 min-w-0 wrap-anywhere text-sm text-muted-foreground">{stationName}</p>
               )}
               {options.demo && (
                 <span className={cn('mt-2 inline-block rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning-foreground border border-warning/30', configLoading && 'invisible')}>
@@ -299,7 +299,7 @@ export default function LoginPage() {
                         display, the shared editor account, anyone during an outage of the
                         identity provider. A login screen is not the place to save two rows
                         of height at the cost of a step. */}
-                    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+                    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5 [@media(max-height:420px)]:space-y-3">
                         {options.microsoft && (
                           <div className="relative">
                             <div className="absolute inset-0 flex items-center">

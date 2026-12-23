@@ -5,7 +5,7 @@
  * the one client object). Methods go through the shared transport in `../http`.
  */
 
-import { linkRequest, request as httpRequest, requestVoid } from '../http'
+import { linkRequest, request as httpRequest, requestVoid, type RequestOptions } from '../http'
 import type {
   BulkCategorySortOrderUpdate,
   ApiPersonnel,
@@ -60,9 +60,10 @@ export class PersonnelApi {
   }
 
   // Personnel Check-In
-  async generateCheckInLink(eventId: string): Promise<ApiShareLink> {
+  async generateCheckInLink(eventId: string, options?: Pick<RequestOptions, 'skipToast'>): Promise<ApiShareLink> {
     return httpRequest<ApiShareLink>(`/api/personnel/check-in/generate-link?event_id=${encodeURIComponent(eventId)}`, {
       method: 'POST',
+      ...options,
     })
   }
 

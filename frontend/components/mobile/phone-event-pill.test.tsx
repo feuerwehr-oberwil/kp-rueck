@@ -25,6 +25,9 @@ const ev = (id: string, name: string, training_flag: boolean, incident_count: nu
 const current = ev('e1', 'Demo-Lage #c7b4', true, 18, '2026-11-24T22:00:00')
 const others = [ev('e2', 'Sturm Ost', false, 12, '2026-11-24T20:00:00'), ev('e3', 'Probe Süd', true, 6, '2026-11-24T21:00:00')]
 
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
+const connectionLost = vi.hoisted(() => ({ current: false }))
+vi.mock('@/lib/hooks/use-connection-lost', () => ({ useConnectionLost: () => connectionLost.current }))
 vi.mock('next/navigation', () => ({ usePathname: () => pathname.current, useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/lib/contexts/auth-context', () => ({
   useAuth: () => ({
@@ -53,6 +56,7 @@ describe('PhoneEventPill', () => {
   beforeEach(() => {
     pathname.current = '/'
     role.current = 'editor'
+    connectionLost.current = false
     setSelectedEvent.mockClear()
     requestLogout.mockClear()
   })
@@ -91,5 +95,13 @@ describe('PhoneEventPill', () => {
     expect(screen.getByRole('menuitem', { name: 'Hilfe' })).toBeVisible()
     expect(screen.getByRole('menuitem', { name: 'Abmelden' })).toBeVisible()
     expect(screen.queryByRole('menuitem', { name: 'Einstellungen' })).toBeNull()
+  })
+
+  it('gives its room to the connection notice: the drill by its letter, the viewer by the eye', () => {
+    role.current = 'viewer'
+    connectionLost.current = true
+    renderWithIntl(<PhoneEventHead />)
+    expect(screen.getByRole('img', { name: 'Übung' })).toHaveTextContent('Ü')
+    expect(screen.getByText('Nur Ansicht')).toHaveClass('sr-only')
   })
 })

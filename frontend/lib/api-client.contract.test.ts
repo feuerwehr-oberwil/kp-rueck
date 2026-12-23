@@ -420,8 +420,8 @@ describe('apiClient — the transport rules every method inherits', () => {
     unsubscribe()
   })
 
-  // UX-DESKTOP-11: the stale banner already says it – a red sticky toast on top was a second voice.
-  it('stays quiet while the stale banner holds the outage, and a claim takes a raised toast down', async () => {
+  // UX-DESKTOP-11: the page head already says it – a red sticky toast on top was a second voice.
+  it('stays quiet while the page head holds the outage, and a claim takes a raised toast down', async () => {
     vi.useFakeTimers()
     fetchMock.mockImplementation(async () => {
       throw new TypeError('Failed to fetch')
@@ -432,7 +432,7 @@ describe('apiClient — the transport rules every method inherits', () => {
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error.mock.calls[0][0]).toBe('Server nicht erreichbar – angezeigt wird der letzte Stand')
 
-    const release = claimOutageVoice()
+    const release = claimOutageVoice({ reads: false })
     expect(toast.dismiss).toHaveBeenCalledWith('api-connection-lost')
     const again = expect(apiClient.getAllSettings()).rejects.toBeInstanceOf(NetworkError)
     await vi.runAllTimersAsync()
@@ -442,5 +442,33 @@ describe('apiClient — the transport rules every method inherits', () => {
     release()
     fetchMock.mockImplementation(async () => json())
     await apiClient.getAllSettings()
+  })
+  it('says one message once for all the reads that fail with it, and none while the page says that nothing was loaded', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockImplementation(async () => json({ detail: 'Datenbank nicht erreichbar' }, { status: 500 }))
+    const failAll = async () => {
+      const reads = [apiClient.getAllSettings(), apiClient.getAllPersonnel(), apiClient.getVehicles()].map((read) => expect(read).rejects.toBeInstanceOf(ApiError))
+      await vi.runAllTimersAsync()
+      await Promise.all(reads)
+    }
+    await failAll()
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('API Fehler', expect.objectContaining({ id: 'api-read-failed:Datenbank nicht erreichbar' }))
+    // its time is up: the next failure may speak again
+    toast.error.mock.calls[0][1].onAutoClose()
+
+    // an old board on screen: a read can still fail for a reason of its own
+    toast.error.mockClear()
+    const releaseOld = claimOutageVoice({ reads: false })
+    expect(toast.dismiss).not.toHaveBeenCalled()
+    await failAll()
+    expect(toast.error).toHaveBeenCalledOnce()
+    releaseOld()
+
+    toast.error.mockClear()
+    const release = claimOutageVoice({ reads: true })
+    expect(toast.dismiss).toHaveBeenCalledWith('api-read-failed:Datenbank nicht erreichbar')
+    await failAll()
+    expect(toast.error).not.toHaveBeenCalled()
+    release()
   })
 })

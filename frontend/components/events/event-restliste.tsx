@@ -32,12 +32,29 @@ import { PickupBadge } from '@/components/kanban/pickup-badge'
 import { apiClient, type ApiRestlisteIncident, type ApiRestlisteUnit } from '@/lib/api-client'
 import { queryKeys } from '@/lib/query/keys'
 import { useReader } from '@/lib/query/reader'
+import { useBootGate } from '@/lib/boot-cover'
+import { useLastKnown } from '@/lib/hooks/use-last-known'
 import { usePrintJobToast } from '@/lib/hooks/use-print-job-toast'
 import { getIncidentRefLabel } from '@/lib/incident-types'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { Reveal } from '@/components/ui/reveal'
+import { cn } from '@/lib/utils'
 
 type Section = 'rapport' | 'material' | 'pickup'
+
+const BOX = 'mt-3 space-y-1 rounded-lg border border-border/60 bg-muted/20 p-2'
+/** As tall as the print button, so a line keeps its height when that one is allowed; 44px to a finger. */
+const LINE_HEIGHT = 'min-h-8 pointer-coarse:min-h-11'
+/** One count. */
+const LINE = `flex ${LINE_HEIGHT} w-full items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-muted/60`
+
+/** How many lines the Ereignis this device last showed had: the room to keep while they are read. */
+interface LastLines {
+  eventId: string
+  lines: number
+}
+const isLastLines = (value: unknown): value is LastLines =>
+  typeof value === 'object' && value !== null && 'eventId' in value && 'lines' in value && Number.isInteger(value.lines)
 
 interface EventRestlisteProps {
   eventId: string
@@ -71,8 +88,8 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
   const tPrint = useTranslations('print.toasts')
   const trackPrint = usePrintJobToast()
 
-  // Silent on failure: the Restliste is an extra on a card that has to render regardless. An
-  // event list that fails to load because one roll-up query did is worse than a missing badge.
+  // Quiet on failure: the Restliste is an extra on a card that has to render regardless. Only
+  // where this device saw open work before does the card say that the read failed.
   const queryClient = useQueryClient()
   const reader = useReader()
   const restliste = useQuery({
@@ -105,10 +122,37 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
     }
   }, [eventId, t, tPrint, trackPrint])
 
-  if (!data) return null
+  const lines = data
+    ? [data.missing_rapport, data.material_on_site, data.open_pickups].filter((rows) => rows.length > 0).length
+    : undefined
+  const last = useLastKnown('kp-restliste-lines', lines === undefined ? undefined : { eventId, lines }, isLastLines)
+  const lastLines = last?.eventId === eventId ? last.lines : undefined
+  // A first visit has no room to keep: there the launch cover waits for the answer.
+  useBootGate('restliste', !restliste.isPending || lastLines !== undefined)
+
+  if (!data) {
+    if (!lastLines) return null
+    const failed = restliste.isError
+    return (
+      <div aria-hidden={!failed} className={cn(BOX, failed ? 'relative' : 'invisible')} data-testid="restliste-room">
+        {Array.from({ length: lastLines }, (_, i) => (
+          <div key={i} className={LINE_HEIGHT} />
+        ))}
+        {/* There was open work here: its room stays, and says that nobody knows it now. */}
+        {failed && (
+          <div className="absolute inset-0 flex items-center justify-between gap-2 px-3 text-xs text-muted-foreground">
+            <span role="status">{t('loadFailed')}</span>
+            <Button variant="ghost" size="xs" className={LINE_HEIGHT} disabled={restliste.isFetching} onClick={() => void restliste.refetch()}>
+              {t('retry')}
+            </Button>
+          </div>
+        )}
+      </div>
+    )
+  }
+  if (lines === 0) return null
 
   const { missing_rapport: missing, material_on_site: material, open_pickups: pickups } = data
-  if (missing.length === 0 && material.length === 0 && pickups.length === 0) return null
 
   const toggle = (section: Section) => setOpen(current => (current === section ? null : section))
 
@@ -144,14 +188,14 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
   )
 
   return (
-    <div className="mt-3 space-y-1 rounded-lg border border-border/60 bg-muted/20 p-2">
+    <div className={BOX}>
       {missing.length > 0 && (
         <div>
           <button
             type="button"
             onClick={() => toggle('rapport')}
             aria-expanded={open === 'rapport'}
-            className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-muted/60"
+            className={LINE}
           >
             {open === 'rapport' ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
             <FileWarning className="size-3.5 text-warning" />
@@ -174,7 +218,7 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
               type="button"
               onClick={() => toggle('material')}
               aria-expanded={open === 'material'}
-              className="flex flex-1 items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-muted/60"
+              className={cn(LINE, 'flex-1')}
             >
               {open === 'material' ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
               <Package className="size-3.5 text-muted-foreground" />
@@ -206,7 +250,7 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
             type="button"
             onClick={() => toggle('pickup')}
             aria-expanded={open === 'pickup'}
-            className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-muted/60"
+            className={LINE}
           >
             {open === 'pickup' ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
             <CarTaxiFront className="size-3.5 text-warning-foreground" />

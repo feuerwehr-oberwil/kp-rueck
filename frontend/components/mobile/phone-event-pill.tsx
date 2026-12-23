@@ -38,7 +38,9 @@ import {
 import { topLoading } from '@/components/ui/top-loading-bar'
 import { VersionLabel } from '@/components/version-label'
 import { useAuth } from '@/lib/contexts/auth-context'
+import { ConnectionNotice } from '@/components/connection-notice'
 import { useEvent } from '@/lib/contexts/event-context'
+import { useConnectionLost } from '@/lib/hooks/use-connection-lost'
 import { formatDateTime, formatTime } from '@/lib/format-time'
 import { useLogout } from '@/lib/hooks/use-logout'
 import { cn } from '@/lib/utils'
@@ -64,6 +66,8 @@ export function PhoneEventPill({ className }: { className?: string }) {
   const { isAuthenticated, isViewer, user } = useAuth()
   const { selectedEvent, isEventLoaded, restoringEvent, events, setSelectedEvent } = useEvent()
   const { requestLogout, logoutDialog } = useLogout()
+  // The head shares its row with the connection notice then: the drill is said by its letter.
+  const narrow = useConnectionLost()
   const pathname = usePathname()
 
   if (!isAuthenticated) return null
@@ -119,7 +123,7 @@ export function PhoneEventPill({ className }: { className?: string }) {
               {name}
             </span>
             {/* Its room only while the Ereignis is restored: «Übung» is said when it is known. */}
-            {training && <TrainingBadge label={t('training')} className={cn(!selectedEvent && 'invisible')} />}
+            {training && <TrainingBadge label={t('training')} square={narrow} className={cn(!selectedEvent && 'invisible')} />}
             <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-data-[state=open]:rotate-180" />
           </button>
         </DropdownMenuTrigger>
@@ -181,34 +185,41 @@ export function PhoneEventPill({ className }: { className?: string }) {
 }
 
 /** «Nur Ansicht» beside the pill, for a viewer (owner pick 4A, 24.11.2026): the phone shell
- *  is the editor's, so the head says why nothing on it writes. Nothing for an editor. */
+ *  is the editor's, so the head says why nothing on it writes. Nothing for an editor. While the
+ *  connection notice needs the room, the eye alone says it, and on the narrowest phones nothing. */
 export function ViewOnlyTag({ className }: { className?: string }) {
   const t = useTranslations('nav.eventPill')
   const { isViewer } = useAuth()
+  const narrow = useConnectionLost()
   if (!isViewer) return null
   return (
     <span
       className={cn(
         'inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-muted px-2 text-xs font-semibold text-muted-foreground md:hidden',
+        narrow && 'max-[359px]:hidden',
         className,
       )}
     >
       <Eye aria-hidden className="size-3.5" />
-      {t('viewOnly')}
+      <span className={cn(narrow && 'sr-only')}>{t('viewOnly')}</span>
     </span>
   )
 }
 
-/** The pill as a row of its own, above a page's header (Lagekarte, Ereignisse,
- *  Übungs-Steuerung), with «Nur Ansicht» for a viewer. `className` gives it the header's
+/** The pill as the first row of every phone page that has it (board, Lagekarte, Ereignisse,
+ *  Übungs-Steuerung), with «Nur Ansicht» for a viewer. It stands at the same place on all of
+ *  them, and it is the ONLY row that turns amber while the connection is lost (owner,
+ *  22.12.2026): the title or the search under it keeps its surface. Its bottom edge is there
+ *  all the time, invisible, so nothing moves when it shows. `className` gives it the page's
  *  surface. */
 export function PhoneEventHead({ className }: { className?: string }) {
   const { isAuthenticated } = useAuth()
   if (!isAuthenticated) return null
   return (
-    <div className={cn('flex items-center gap-2 px-4 demo:pl-14 pt-3 md:hidden', className)}>
+    <div data-page-head className={cn('flex shrink-0 items-center gap-2 border-b border-transparent px-4 demo:pl-14 pt-3 pb-[7px] md:hidden', className)}>
       <PhoneEventPill className="min-w-0" />
       <ViewOnlyTag className="ml-auto" />
+      <ConnectionNotice />
     </div>
   )
 }

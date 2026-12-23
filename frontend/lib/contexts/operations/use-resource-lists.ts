@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { apiClient, NetworkError, type ApiMaterialGroup, type ApiMaterialResource, type ApiPersonnel } from "@/lib/api-client"
+import { showFailedRead } from "@/lib/api/http"
 import { isValidUUID } from "@/lib/utils/validation"
 import type { Person, PersonRole } from "../personnel-context"
 import type { Material, MaterialGroup } from "../materials-context"
@@ -92,8 +93,9 @@ export function usePersonnelList(eventId: string | null) {
         return personnelList
       } catch (error) {
         console.error("Failed to load personnel:", error)
-        // No answer at all is the outage's to say (one voice: lib/api/http.ts).
-        if (!hasShownLoadErrorRef.current && !NetworkError.isNetworkError(error)) {
+        // The board's own load is the page head's or the error panel's to say, and no answer at
+        // all is the outage's (one voice: lib/api/http.ts).
+        if (!options?.skipStateUpdate && !hasShownLoadErrorRef.current && !NetworkError.isNetworkError(error)) {
           hasShownLoadErrorRef.current = true
           toast.error(translateOutsideReact("notifications.personnel.loadFailedTitle"), {
             description: translateOutsideReact("notifications.personnel.loadFailedDescription"),
@@ -156,8 +158,7 @@ export function useMaterialList(eventId: string | null) {
     } catch (error) {
       console.error("Failed to load material groups:", error)
       if (!hasShownGroupsErrorRef.current && !NetworkError.isNetworkError(error)) {
-        hasShownGroupsErrorRef.current = true
-        toast.error(translateOutsideReact("notifications.materials.groupsLoadFailed"))
+        hasShownGroupsErrorRef.current = showFailedRead(translateOutsideReact("notifications.materials.groupsLoadFailed"))
       }
       return null
     }
@@ -176,7 +177,7 @@ export function useMaterialList(eventId: string | null) {
         return materialsList
       } catch (error) {
         console.error("Failed to load materials:", error)
-        if (!hasShownMaterialsErrorRef.current && !NetworkError.isNetworkError(error)) {
+        if (!options?.skipStateUpdate && !hasShownMaterialsErrorRef.current && !NetworkError.isNetworkError(error)) {
           hasShownMaterialsErrorRef.current = true
           toast.error(translateOutsideReact("notifications.materials.loadFailedTitle"), {
             description: translateOutsideReact("notifications.materials.loadFailedDescription"),

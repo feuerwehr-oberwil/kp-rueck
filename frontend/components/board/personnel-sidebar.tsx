@@ -58,6 +58,8 @@ export interface PersonnelSidebarProps {
   boardNeverLoaded: boolean
   personnel: Person[]
   checkInUrl: string | null
+  /** Set when the check-in link did not come: fetches it again. */
+  retryCheckInUrl?: () => Promise<void>
   copied: boolean
   copyCheckInUrlToClipboard: () => void
   /** Who the search left; the filters narrow this further (`viewPersonnel`). */
@@ -115,6 +117,7 @@ export function PersonnelSidebar({
   boardNeverLoaded,
   personnel,
   checkInUrl,
+  retryCheckInUrl,
   copied,
   copyCheckInUrlToClipboard,
   filteredPersonnel,
@@ -265,6 +268,12 @@ export function PersonnelSidebar({
                     </ShortcutTooltip>
                   </div>
                 </div>
+              ) : retryCheckInUrl ? (
+                <SidebarEmpty
+                  message={tDash('checkInQrFailed')}
+                  action={tDash('checkInQrRetry')}
+                  onAction={() => void retryCheckInUrl()}
+                />
               ) : null}
             </div>
           ) : shown.length === 0 ? (

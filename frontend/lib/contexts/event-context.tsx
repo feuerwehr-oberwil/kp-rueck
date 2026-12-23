@@ -6,7 +6,7 @@ import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
 import { wsClient } from '@/lib/websocket-client'
-import { readItem, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
+import { readItem, readJson, removeItem, writeItem, writeJson } from '@/lib/utils/safe-storage'
 
 /** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
 type ArchiveOptions = Parameters<typeof apiClient.archiveEvent>[1]
@@ -109,12 +109,12 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
       return
     }
 
-    const savedEventId = localStorage.getItem(SELECTED_EVENT_KEY)
+    const savedEventId = readItem(SELECTED_EVENT_KEY)
     if (savedEventId) {
       // Validate that the saved ID is a valid UUID before making API call
       if (!isValidUUID(savedEventId)) {
         console.warn('Invalid event ID in localStorage, removing:', savedEventId)
-        localStorage.removeItem(SELECTED_EVENT_KEY)
+        removeItem(SELECTED_EVENT_KEY)
         setIsEventLoaded(true)
         return
       }
@@ -132,7 +132,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         })
         .catch(err => {
           console.warn('Stale event in localStorage, clearing:', err)
-          localStorage.removeItem(SELECTED_EVENT_KEY)
+          removeItem(SELECTED_EVENT_KEY)
           setIsEventLoaded(true)
         })
     } else {
@@ -148,7 +148,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     if (authLoading || isAuthenticated) return
     showSelected(null)
     setRestoringEvent(null)
-    localStorage.removeItem(SELECTED_EVENT_KEY)
+    removeItem(SELECTED_EVENT_KEY)
     removeItem(SELECTED_EVENT_TITLE_KEY)
   }, [authLoading, isAuthenticated, showSelected])
 
@@ -162,10 +162,10 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         return
       }
       showSelected(event)
-      localStorage.setItem(SELECTED_EVENT_KEY, event.id)
+      writeItem(SELECTED_EVENT_KEY, event.id)
     } else {
       showSelected(null)
-      localStorage.removeItem(SELECTED_EVENT_KEY)
+      removeItem(SELECTED_EVENT_KEY)
     }
   }, [showSelected])
 
