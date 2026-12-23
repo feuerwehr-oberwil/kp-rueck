@@ -17,7 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import (
     EventAttendance,
     Incident,
-    IncidentAssignment,
     Material,
     MaterialGroup,
     SchadenplatzReport,
@@ -27,7 +26,8 @@ from ...services.incident_dispatch import dispatched_incident_ids, rapport_appli
 from ...services.incident_display import get_home_city, location_display
 from ...services.journal import event_open_pendenzen
 from ...services.rapport_rows import left_on_site_assignment_ids
-from .rapport import _board_material_units, _names
+from ..holdings import Holding, open_holdings
+from .rapport import _board_material_units, _lock_live_incident, _names, _stored_assignment_ids
 from .rapport_reconcile import (
     _is_answered,
     _jsonable_materials,
@@ -92,24 +92,23 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
         )
     }
 
-    # Every material assignment in the event that is STILL open, in one query.
-    # An assignment the board has already released is not "vor Ort" any more, no
+    # Every material assignment in the event that is STILL open, a stop's own and its
+    # Auftrag's. An assignment the board has already released is not "vor Ort" any more, no
     # matter what the checklist says — the board is the authority on where a
     # unit is, the rapport only on what the crew did with it.
-    active_result = await db.execute(
-        select(IncidentAssignment, Material)
-        .join(Material, Material.id == IncidentAssignment.resource_id)
-        .join(Incident, Incident.id == IncidentAssignment.incident_id)
-        .where(
-            Incident.event_id == event_id,
-            Incident.deleted_at.is_(None),
-            IncidentAssignment.resource_type == "material",
-            IncidentAssignment.unassigned_at.is_(None),
+    holdings = await open_holdings(db, event_id, "material")
+    materials = {
+        material.id: material
+        for material in await db.scalars(
+            select(Material).where(Material.id.in_({holding.row.resource_id for holding in holdings}))
         )
-    )
-    active_units: dict[uuid.UUID, tuple[IncidentAssignment, Material]] = {
-        assignment.id: (assignment, material) for assignment, material in active_result.all()
     }
+    active_units: dict[uuid.UUID, tuple[Holding, Material]] = {
+        holding.row.id: (holding, materials[holding.row.resource_id])
+        for holding in holdings
+        if holding.row.resource_id in materials
+    }
+    last_stops = _last_stop_answering(incidents, reports)
 
     # How every row names its Schadenplatz on screen – number + short address, the
     # board's «12 · Hauptstrasse 8» (`getIncidentRefLabel`). `location_address`
@@ -188,7 +187,9 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
             unit = active_units.get(assignment_id)
             if unit is None:
                 continue
-            assignment, material = unit
+            holding, material = unit
+            if holding.group is not None and last_stops.get(assignment_id) != incident.id:
+                continue
             if material.consumable:
                 # A consumable that was used is gone (decision 26); nobody drives
                 # out to collect it.
@@ -198,7 +199,7 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
                     "incident_id": incident.id,
                     "incident_title": incident.title,
                     **ref(incident),
-                    "assignment_id": assignment.id,
+                    "assignment_id": assignment_id,
                     "material_id": material.id,
                     "name": material.name,
                     "location": material.location or None,
@@ -206,7 +207,7 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
                     # "seit wann steht das dort", and the column the Abholliste
                     # prints. The submit time would only say when somebody got
                     # round to writing it down.
-                    "since": assignment.assigned_at,
+                    "since": holding.row.assigned_at,
                 }
             )
 
@@ -253,6 +254,22 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
             open_pendenzen=[entry.id for entry in open_pendenzen],
         ),
     }
+
+
+def _last_stop_answering(
+    incidents: list[Incident], reports: dict[uuid.UUID, SchadenplatzReport]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Per assignment on a filed checklist: the Einsatz closed last of those that list it – only its
+    answer says where an Auftrag's unit is now. That unit is one row for all stops, and a route
+    reopened and closed again can end at another stop. A reopened stop comes before the closed
+    ones: its answer counts again once it is closed."""
+    stops: dict[uuid.UUID, uuid.UUID] = {}
+    closed_last = sorted(incidents, key=lambda i: (i.completed_at is not None, i.completed_at or i.created_at))
+    for incident in closed_last:
+        report = reports.get(incident.id)
+        if report is not None and not report.is_draft:
+            stops.update(dict.fromkeys(_stored_assignment_ids(report.materials_json), incident.id))
+    return stops
 
 
 def _restliste_revision(**facts: list[Any]) -> str:
@@ -314,22 +331,22 @@ async def material_return_units(
     if report is None or (report.is_draft and not include_draft):
         return [], []
 
-    active = await db.execute(
-        select(IncidentAssignment.id).where(
-            IncidentAssignment.incident_id == incident.id,
-            IncidentAssignment.resource_type == "material",
-            IncidentAssignment.unassigned_at.is_(None),
-        )
-    )
-    still_assigned = {row[0] for row in active.all()}
+    holdings = await open_holdings(db, incident.event_id, "material")
+    still_assigned = {h.row.id for h in holdings if h.incident is not None and h.incident.id == incident.id}
+    # An Auftrag's unit is never this stop's to release; left behind here, it is named.
+    of_auftrag = {h.row.id for h in holdings if h.group is not None}
 
-    board_units, board_by_assignment = await _board_material_units(db, incident.id)
+    board_units, board_by_assignment = await _board_material_units(db, incident.id, report.materials_json)
     rows = reconcile_materials(report.materials_json, board_units, board_by_assignment)
 
     returned: list[dict[str, Any]] = []
     left: list[dict[str, Any]] = []
     for row in rows:
-        if row["consumable"] or row["assignment_id"] not in still_assigned:
+        if row["consumable"]:
+            continue
+        if row["assignment_id"] not in still_assigned and not (
+            row["left_on_site"] and row["assignment_id"] in of_auftrag
+        ):
             continue
         unit = {
             "assignment_id": row["assignment_id"],
@@ -363,7 +380,9 @@ async def apply_material_decisions(
     nothing, so the Restliste kept showing whatever the crew's checklist said —
     or nothing at all when the crew never ticked it. This makes the operator's
     click the recorded answer: ``left_on_site`` on the matching checklist row
-    (by ``material_id``) or "Weiteres Material" entry (by ``name``).
+    (by ``material_id``) or "Weiteres Material" entry (by ``name``). At the last stop of an
+    Auftrag the gate asks about the Auftrag's units too: one left there gets a row of its own on
+    this stop's checklist, naming the Auftrag's assignment.
 
     Deliberately narrow:
 
@@ -378,8 +397,12 @@ async def apply_material_decisions(
     * The rapport's draft/filed state stays as it is — confirming material
       whereabouts is not filing a rapport on the crew's behalf.
     """
-    result = await db.execute(select(SchadenplatzReport).where(SchadenplatzReport.incident_id == incident.id))
-    report = result.scalar_one_or_none()
+    await _lock_live_incident(db, incident.id)
+    report = await db.scalar(
+        select(SchadenplatzReport)
+        .where(SchadenplatzReport.incident_id == incident.id)
+        .execution_options(populate_existing=True)
+    )
     if report is None:
         return False
 
@@ -391,11 +414,15 @@ async def apply_material_decisions(
     # Reconcile FIRST, then answer — same order as `save_rapport`, for the same
     # reason: the board's units have to exist as rows before a decision can land
     # on them. A stored checklist keeps every answer it already carries.
-    board_units, board_by_assignment = await _board_material_units(db, incident.id)
+    board_units, board_by_assignment = await _board_material_units(db, incident.id, report.materials_json)
     rows = reconcile_materials(report.materials_json, board_units, board_by_assignment)
+    held = await _units_held_here(db, incident)
+    rows += await _missing_rows_left_here(db, held, by_material, rows)
     for row in rows:
         if row.get("consumable") or not row.get("material_id"):
             continue
+        if held.get(row["material_id"], row["assignment_id"]) != row["assignment_id"]:
+            continue  # an ended assignment of a unit that is here through another one
         wanted = by_material.get(str(row["material_id"]))
         if wanted is not None and bool(row.get("left_on_site")) != wanted:
             row["left_on_site"] = wanted
@@ -419,6 +446,40 @@ async def apply_material_decisions(
     # True whenever a rapport row was there to answer to — a decision that
     # matches what the rapport already said is applied, not skipped.
     return True
+
+
+async def _units_held_here(db: AsyncSession, incident: Incident) -> dict[uuid.UUID, uuid.UUID]:
+    """Material id → its open assignment at this stop: the stop's own, else its Auftrag's."""
+    holdings = await open_holdings(db, incident.event_id, "material")
+    of_auftrag = {h.row.resource_id: h.row.id for h in holdings if h.group and h.group.id == incident.group_id}
+    own = {h.row.resource_id: h.row.id for h in holdings if h.incident and h.incident.id == incident.id}
+    return of_auftrag | own
+
+
+async def _missing_rows_left_here(
+    db: AsyncSession,
+    held: dict[uuid.UUID, uuid.UUID],
+    by_material: dict[str, bool],
+    rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Checklist rows for the ``held`` units that ``by_material`` leaves here and ``rows`` does not
+    have yet – the Auftrag's; the stop's own are on every checklist."""
+    listed = {row["assignment_id"] for row in rows}
+    missing = [m for m, assignment_id in held.items() if by_material.get(str(m)) and assignment_id not in listed]
+    if not missing:
+        return []
+    units = await db.scalars(select(Material).where(Material.id.in_(missing)).order_by(Material.name))
+    return [
+        {
+            "assignment_id": held[unit.id],
+            "material_id": unit.id,
+            "name": unit.name,
+            "consumable": unit.consumable,
+            "used": True,
+            "left_on_site": False,
+        }
+        for unit in units
+    ]
 
 
 async def material_left_on_site_named(
@@ -487,8 +548,9 @@ async def material_overview(db: AsyncSession, event_id: uuid.UUID) -> list[dict[
 
     Three states, and they come from two different authorities:
 
-    * ``out``  — an open assignment on a Schadenplatz. The *board* says so, and
-      the board is the authority on where a unit is.
+    * ``out``  — an open assignment on a Schadenplatz or an Auftrag. The *board*
+      says so, and the board is the authority on where a unit is. A unit on an
+      Auftrag is at no single address, so it reads the Auftrag's name.
     * ``left`` — the crew's rapport says it stayed behind. **Either** a tracked
       unit whose rapport row is ticked *vor Ort verblieben* (its assignment is
       still open, which is exactly what keeps it on the Abholliste), **or** a
@@ -504,28 +566,30 @@ async def material_overview(db: AsyncSession, event_id: uuid.UUID) -> list[dict[
 
     Sorted by name, because this list is read to find one thing.
     """
-    open_rows = await db.execute(
-        select(Material, Incident, IncidentAssignment.assigned_at)
-        .join(IncidentAssignment, IncidentAssignment.resource_id == Material.id)
-        .join(Incident, Incident.id == IncidentAssignment.incident_id)
-        .where(
-            Incident.event_id == event_id,
-            Incident.deleted_at.is_(None),
-            IncidentAssignment.resource_type == "material",
-            IncidentAssignment.unassigned_at.is_(None),
-        )
-    )
-    out_by_material: dict[uuid.UUID, tuple[Incident, datetime | None]] = {}
-    for material, incident, assigned_at in open_rows.all():
-        out_by_material[material.id] = (incident, assigned_at)
+    out_by_material: dict[uuid.UUID, tuple[uuid.UUID | None, str | None, datetime]] = {}
+    for holding in await open_holdings(db, event_id, "material"):
+        if holding.incident is not None:
+            at = holding.incident.location_address or holding.incident.title
+            out_by_material[holding.row.resource_id] = (holding.incident.id, at, holding.row.assigned_at)
+        elif holding.group is not None:
+            # A stop's own row names an address; the route's copy of it does not replace that.
+            out_by_material.setdefault(
+                holding.row.resource_id, (None, holding.group.name or "Auftrag", holding.row.assigned_at)
+            )
 
     # Which of those open assignments the crew's rapport says stayed BEHIND
     # rather than being in use. Same source as the Restliste, so the Magazin's
     # list and the Abholliste can never disagree about what has to be fetched.
     restliste = await event_restliste(db, event_id)
-    left_material_ids = {
-        row["material_id"] for row in restliste["material_on_site"] if row.get("material_id") is not None
-    }
+    left_material_ids: set[uuid.UUID] = set()
+    for row in restliste["material_on_site"]:
+        if (material_id := row.get("material_id")) is not None:
+            left_material_ids.add(material_id)
+            out_by_material[material_id] = (
+                row["incident_id"],
+                row["location_address"] or row["incident_title"],
+                row["since"],
+            )
 
     all_materials = await db.execute(
         select(Material, MaterialGroup.name)
@@ -542,9 +606,9 @@ async def material_overview(db: AsyncSession, event_id: uuid.UUID) -> list[dict[
                 "type": material.type or None,
                 "home_location": material.location or None,
                 "group": group_name,
-                "incident_id": placed[0].id if placed else None,
-                "at": (placed[0].location_address or placed[0].title) if placed else None,
-                "since": placed[1] if placed else None,
+                "incident_id": placed[0] if placed else None,
+                "at": placed[1] if placed else None,
+                "since": placed[2] if placed else None,
                 "state": ("left" if material.id in left_material_ids else "out") if placed else "in",
             }
         )

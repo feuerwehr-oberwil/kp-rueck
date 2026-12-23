@@ -644,6 +644,35 @@ class TestKorrektur:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_the_reporter_reads_which_vehicle_goes_with_the_auftrag_too(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        # «Disponiert · Pio» on the phone: the vehicle of the Einsatz or of its Auftrag, once.
+        person = await _person(db_session)
+        incident = await _report(client, test_event, db_session, person)
+        group = IncidentGroup(id=uuid.uuid4(), event_id=test_event.id, name="Sturmholz Nord")
+        tlf, pio = (
+            Vehicle(id=uuid.uuid4(), name=name, type=name, status="available", display_order=order)
+            for order, name in enumerate(["TLF 1", "Pio"])
+        )
+        db_session.add_all([group, tlf, pio])
+        await db_session.commit()
+        incident.group_id = group.id
+        db_session.add_all(
+            [
+                IncidentAssignment(incident_id=incident.id, resource_type="vehicle", resource_id=tlf.id),
+                IncidentGroupAssignment(incident_group_id=group.id, resource_type="vehicle", resource_id=tlf.id),
+                IncidentGroupAssignment(incident_group_id=group.id, resource_type="vehicle", resource_id=pio.id),
+            ]
+        )
+        await db_session.commit()
+
+        assert [row["vehicles"] for row in await _own_reports(client, test_event, db_session, person)] == [
+            ["TLF 1", "Pio"]
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_an_undispatch_does_not_reopen_the_window(
         self, client: AsyncClient, db_session: AsyncSession, test_event: Event
     ):

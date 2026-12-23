@@ -160,10 +160,10 @@ const emptyForm = () => ({
 type FormData = ReturnType<typeof emptyForm>
 
 /**
- * The typed part of a create on its way, kept for this tab (hunt follow-up 25.11.): a 401
- * signs out and unmounts the dialog, and the caller's address and number would go with it.
- * Written when a create or merge starts, removed when the form is reset (created, merged,
- * discarded) in that Ereignis; the next open there starts from it. One key per user and
+ * What is typed, kept for this tab (hunt follow-up 25.11.): a reload, or a 401 that signs out and
+ * unmounts the dialog, would take the caller's address and number with it. Written with every
+ * edit, removed when the form is blank again (emptied, created, merged, discarded) in that
+ * Ereignis; the next open there starts from it. One key per user and
  * Ereignis: whoever signs in next on this tab never gets another operator's caller and number.
  * sessionStorage: it never outlives the tab. The Auftrag is not kept: it comes from how the
  * dialog was opened («+ Stop» or not).
@@ -182,19 +182,13 @@ function hasTyped(form: Draft) {
   return [form.location, form.notes, form.contact, form.contactPhone].some((value) => value.trim() !== "")
 }
 
-function saveDraft(key: string, form: FormData) {
+function keepDraft(key: string, form: FormData) {
   try {
-    sessionStorage.setItem(key, JSON.stringify(pickDraft(form)))
+    const draft = JSON.stringify(pickDraft(form))
+    if (draft === JSON.stringify(pickDraft(emptyForm()))) sessionStorage.removeItem(key)
+    else sessionStorage.setItem(key, draft)
   } catch {
     // storage full or blocked: the open dialog still holds the form
-  }
-}
-
-function clearDraft(key: string) {
-  try {
-    sessionStorage.removeItem(key)
-  } catch {
-    // nothing to clear
   }
 }
 
@@ -246,11 +240,27 @@ export function NewEmergencyModal({
   // The form as of the last edit, ahead of the render that shows it. Ctrl ↵ in the
   // Einsatzort creates in the same key event the field commits the typed address in;
   // reading `formData` there sent the address committed before (hunt follow-up 25.11.).
-  // Every edit goes through `updateForm`, and create / merge read this.
+  // Every edit goes through `updateForm`, which keeps the draft too, and create / merge read this.
   const latestForm = useRef(formData)
+  const showForm = (form: FormData) => {
+    latestForm.current = form
+    setFormData(form)
+  }
+  // The form belongs to one Ereignis – the one it was last opened in, and so does its draft.
+  const formEventId = useRef(eventId)
   const updateForm = (change: (prev: FormData) => FormData) => {
-    latestForm.current = change(latestForm.current)
-    setFormData(latestForm.current)
+    showForm(change(latestForm.current))
+    keepDraft(draftKey(userId, formEventId.current), latestForm.current)
+  }
+
+  // The Einsatzort hands an address over only once it is taken (Enter, a hit, leaving the field);
+  // the draft has it from the first letter. The pin belongs to the address taken before.
+  const keepTypedLocation = (text: string) => {
+    const form = latestForm.current
+    keepDraft(
+      draftKey(userId, formEventId.current),
+      text.trim() === form.location.trim() ? form : { ...form, location: text, coordinates: null },
+    )
   }
 
   // Form validation state
@@ -261,22 +271,18 @@ export function NewEmergencyModal({
   // incident is attached at creation. Cleared again by the reset on submit/close.
   // An empty form starts from a draft a sign-out took away (`readDraft`) – on the first open
   // for this user and Ereignis only: a reopen keeps the form as it was left, emptied too.
-  // The form belongs to one Ereignis: opened in another, what was typed for the first is
-  // kept as ITS draft and the form starts from the new one's (never creates there).
-  const formEventId = useRef(eventId)
+  // Opened in another Ereignis, what was typed for the first waits as ITS draft and the form
+  // starts from the new one's (never creates there).
   const draftLoadedFor = useRef<string | null>(null)
   useEffect(() => {
     if (!open) return
     const switched = formEventId.current !== eventId
-    if (switched && hasTyped(latestForm.current)) saveDraft(draftKey(userId, formEventId.current), latestForm.current)
     formEventId.current = eventId
     const key = draftKey(userId, eventId)
     const draft = draftLoadedFor.current === key ? null : readDraft(key)
     draftLoadedFor.current = key
-    updateForm((prev) => {
-      const current = switched ? emptyForm() : prev
-      return { ...(draft && !hasTyped(current) ? { ...current, ...draft } : current), groupId: defaultGroupId }
-    })
+    const current = switched ? emptyForm() : latestForm.current
+    showForm({ ...(draft && !hasTyped(current) ? { ...current, ...draft } : current), groupId: defaultGroupId })
   }, [open, defaultGroupId, eventId, userId])
 
   // Validation rules
@@ -324,7 +330,6 @@ export function NewEmergencyModal({
     if (inFlight.current || !validateForSubmit()) return false
     setCreateFailed(false)
     const data = latestForm.current
-    saveDraft(draftKey(userId, eventId), data)
     const created = await whileLocked(() => onCreateOperation(data))
     setCreateFailed(!created)
     return created
@@ -358,7 +363,6 @@ export function NewEmergencyModal({
 
   const resetForm = (keep: Partial<Pick<FormData, "incidentType" | "source" | "groupId">> = {}) => {
     updateForm(() => ({ ...emptyForm(), ...keep }))
-    clearDraft(draftKey(userId, eventId))
     setTouched({})
     setShowValidationErrors(false)
     setDismissedKey(null)
@@ -408,7 +412,6 @@ export function NewEmergencyModal({
     setMergingId(candidate.id)
     try {
       const data = latestForm.current
-      saveDraft(draftKey(userId, eventId), data)
       if (await whileLocked(() => onMergeInto(data, candidate.id))) resetAndClose()
     } finally {
       setMergingId(null)
@@ -467,6 +470,7 @@ export function NewEmergencyModal({
                     coordinates: lat !== null && lon !== null ? [lat, lon] : null
                   }))
                 }
+                onTyping={keepTypedLocation}
                 // Desktop: straight into the Einsatzort. Phone: no keyboard until a field is
                 // tapped — the sheet itself does not focus a field either (ui/sheet.tsx).
                 autoFocus={open && !isMobile}

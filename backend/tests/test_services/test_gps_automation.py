@@ -804,6 +804,45 @@ async def test_clustered_stops_only_nearest_prompts_default(
 
 
 @pytest.mark.asyncio
+async def test_the_own_einsatz_comes_before_a_nearer_stop_of_the_auftrag(
+    db_session: AsyncSession, enroute_incident: Incident, assigned_vehicle, test_event: Event, test_user: User
+):
+    """A /feld takeover leaves the vehicle on its Einsatz and puts it on the Auftrag too. The
+    question names the same Einsatz as the «vor Ort» bell, not a stop next door."""
+    vehicle, _assignment = assigned_vehicle
+    route = IncidentGroup(id=uuid.uuid4(), event_id=test_event.id, name="Route", created_by=test_user.id)
+    db_session.add(route)
+    await db_session.flush()
+    next_door = Incident(
+        id=uuid.uuid4(),
+        title="Nachbar",
+        type="elementarereignis",
+        priority="medium",
+        location_lat=INC_LAT,
+        location_lng=INC_LNG,
+        status="enroute",
+        event_id=test_event.id,
+        group_id=route.id,
+        group_position=1,
+        created_by=test_user.id,
+    )
+    enroute_incident.group_id = route.id
+    enroute_incident.location_lat = INC_LAT + 0.0005  # about 55 m further
+    db_session.add_all(
+        [
+            next_door,
+            IncidentGroupAssignment(incident_group_id=route.id, resource_type="vehicle", resource_id=vehicle.id),
+        ]
+    )
+    await _enable_arrival(db_session, silent=False)
+    own = enroute_incident.id
+    clock = _Clock(datetime.now(UTC))
+    for _ in range(3):
+        await _tick(db_session, clock, _fresh_at_incident(clock.now()), advance=35)
+    assert await _arrival_todo_incidents(db_session) == [own]
+
+
+@pytest.mark.asyncio
 @patch("app.services.gps_automation.broadcast_incident_update", new_callable=AsyncMock)
 async def test_clustered_guard_noop_for_single_in_radius(
     _bc, db_session: AsyncSession, enroute_incident: Incident, assigned_vehicle, test_event: Event, test_user: User

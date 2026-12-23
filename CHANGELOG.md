@@ -30,6 +30,9 @@ will keep holding.
 
 ### Added
 
+- **«Lagemeldung» in Kennzahlen.** Four lines with the Lage – Ereignis and time, Einsätze by status and
+  priority, the oldest open «Hoch», people present and free – and a «Kopieren» button for a chat or to read
+  aloud. In an Übung the text starts with «ÜBUNG».
 - **KP Front's version on the board, a correction, and the Übung rehearsal.**
   - The card's chip «an KP Front 02:30» turns amber with «· seither geändert» once the card
     differs from the version KP Front opened; its hover says to align the rest by radio.
@@ -290,6 +293,28 @@ will keep holding.
 
 ### Fixed
 
+- **A save that lost against another one in the same moment is repeated by the server.** When two
+  people saved at once, the database could cancel one of them (a deadlock); the operator got an
+  error and had to save again. The server now repeats it once and logs it («cancelled by a database
+  deadlock»). Uploads and the standby sync are left out.
+- **A storm that runs longer than a day stays on the start screen.** An Ereignis is offered
+  there when something happened in it in the last 24 hours, not only when it was opened in that
+  time; an older one shows its date («eröffnet 20.12. 14:05»). With a storm warning in force KP
+  Rück no longer offers a second Ereignis for a running storm.
+- **«Angekommen» and the rest of an Auftrag count only once they are saved.** When the move
+  from the card or the bell is refused, the question comes back; «weitere Stopps disponiert»
+  shows after the save and counts only the saved stops.
+- **A half-typed «Neuer Einsatz» survives a reload.** The draft is kept in the tab with every
+  change and goes when the form is empty – an address emptied after a failed create no longer
+  comes back with the Ereignis.
+- **An alarm that gets its coordinates seconds later has a point on the map.** Divera's first
+  version of an alarm can come without a place; KP Rück took only that one. When the same alarm
+  comes again with coordinates – by webhook or in the next poll – a card without a point gets it.
+  A point somebody set or moved is never changed, nor a card whose address was edited.
+- **An Auftrag's unit left at the last stop is on the Restliste.** Material sent with an Auftrag
+  was asked about at the last stop, but the answer «Vor Ort» was lost: the pump was missing from
+  the Restliste, the printed Abholliste and the Magazin list on `/feld`. It stands there now with
+  the last stop's address, and «Abgeholt» takes it off.
 - **A card handed over to KP Front stays handed over when it is merged into another card.**
   The surviving card keeps the mark («an KP Front hh:mm»), so «An KP Front übergeben» on it
   sends nothing a second time. «Trennen» takes the mark back off the surviving card, unless
@@ -298,6 +323,14 @@ will keep holding.
   The attach flags the open card as «mögliches Duplikat» while the Meldung from the field is
   being merged into that card. Each waited for the other, and the database aborted one of the
   two writes. Now both go through.
+
+- **«TLF 1 vor Ort» also for a vehicle on an Auftrag.** The bell and the Verlauf line came only for
+  a vehicle on the Einsatz itself. It counts at the stop it is nearest to. And the roster sync no
+  longer switches off somebody who is out with an Auftrag.
+
+- **`/feld` names an Auftrag's vehicle where it named only the Einsatz's own.** «Von mir gemeldet»
+  says «Disponiert · Pio», and a crew waiting for its Abholung reads which vehicle is coming, also
+  when the KP put that vehicle on the Auftrag.
 
 - **Hand-over to KP Front: the alarm time, the version KP Front has, the Übung.**
   - KP Front gets the alarm's own time (Divera `ts_create`, the generic intake's `started_at`, the

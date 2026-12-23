@@ -79,8 +79,16 @@ describe('EventSelectionEmptyState', () => {
     expect(push).toHaveBeenCalledWith('/')
   })
 
-  it('falls back to the plain card when nothing was opened in the last 24 h', () => {
-    ctx.events = [ev('Alt', 30, 1)]
+  it('still offers a storm that runs since the day before yesterday, and says its date', () => {
+    const storm = ev('Langer Sturm', 60, 0.2)
+    ctx.events = [storm]
+    renderWithIntl(<EventSelectionEmptyState />)
+    const date = `${String(storm.created_at.getDate()).padStart(2, '0')}.${String(storm.created_at.getMonth() + 1).padStart(2, '0')}.`
+    expect(screen.getByRole('listitem').textContent).toContain(`eröffnet ${date} `)
+  })
+
+  it('falls back to the plain card when nothing happened in the last 24 h', () => {
+    ctx.events = [ev('Alt', 30, 25)]
     renderWithIntl(<EventSelectionEmptyState />)
 
     expect(screen.getByRole('heading', { name: 'Ereignis wählen' })).toBeInTheDocument()
@@ -94,7 +102,7 @@ describe('EventSelectionEmptyState', () => {
 describe('EventSelectionEmptyState on the phone – it switches, the desk opens a new one', () => {
   it('makes «Ereignisse anzeigen» the main action and says where a new one is opened', () => {
     phone.current = true
-    ctx.events = [ev('Alt', 30, 1)]
+    ctx.events = [ev('Alt', 30, 25)]
     renderWithIntl(<EventSelectionEmptyState />)
     expect(screen.queryByRole('button', { name: /Neues Ereignis/ })).toBeNull()
     expect(screen.getByText(/ein neues wird am Desktop eröffnet/)).toBeInTheDocument()
@@ -175,7 +183,7 @@ describe('EventSelectionEmptyState with an orange MeteoSchweiz warning and no Er
     expect(ctx.createEvent).not.toHaveBeenCalled()
   })
 
-  it('does not ask a viewer, a phone, or a board with an Ereignis opened today', () => {
+  it('does not ask a viewer, a phone, or a board with an Ereignis still running', () => {
     wx.weather = stormy
     auth.isEditor = false
     renderWithIntl(<EventSelectionEmptyState />)
@@ -189,7 +197,7 @@ describe('EventSelectionEmptyState with an orange MeteoSchweiz warning and no Er
     cleanup()
 
     phone.current = false
-    ctx.events = [ev('Unwetter Oberwil', 5, 0.2)]
+    ctx.events = [ev('Unwetter Oberwil', 30, 0.2)]
     renderWithIntl(<EventSelectionEmptyState />)
     expect(screen.queryByText('Ereignis vorbereiten?')).toBeNull()
   })

@@ -314,7 +314,8 @@ def _suppressed_arrival_keys(
     the arrival predicate on the SAME tick — which would advance / prompt every
     in-radius stop at once. Route order is only a SUGGESTION (there is no sequence
     gating), so we disambiguate purely by proximity: for a vehicle confirming arrival
-    at more than one of ITS stops this tick, only the single NEAREST stop may proceed;
+    at more than one of ITS stops this tick, only the single NEAREST stop may proceed –
+    its own Einsatz before a stop of its Auftrag, as the bell does (`_check_geofence_alerts`);
     the rest are returned here to be treated as not-confirming this tick (they neither
     advance nor latch, and can still fire on a later tick once they are the nearest).
 
@@ -322,8 +323,8 @@ def _suppressed_arrival_keys(
     are duplicated. The overwhelmingly common single-in-radius case produces an empty
     set and leaves behavior identical to before.
     """
-    # vehicle_id -> [(arrival_key, distance_m), ...] for stops confirming arrival this tick.
-    confirming: dict[uuid.UUID, list[tuple[tuple[uuid.UUID, uuid.UUID], float]]] = {}
+    # vehicle_id -> [(arrival_key, (on its Auftrag, distance_m)), ...] for stops confirming arrival this tick.
+    confirming: dict[uuid.UUID, list[tuple[tuple[uuid.UUID, uuid.UUID], tuple[bool, float]]]] = {}
     for t in targets:
         if (
             not _rule_active(cfg.rule_arrival_enabled, cfg, t["vehicle_name"], sim_names)
@@ -341,14 +342,16 @@ def _suppressed_arrival_keys(
             float(t["incident_lat"]),
             float(t["incident_lng"]),
         )
-        confirming.setdefault(t["vehicle_id"], []).append(((t["incident_id"], t["vehicle_id"]), distance))
+        confirming.setdefault(t["vehicle_id"], []).append(
+            ((t["incident_id"], t["vehicle_id"]), (t["is_group"], distance))
+        )
 
     suppressed: set[tuple[uuid.UUID, uuid.UUID]] = set()
     for stops in confirming.values():
         if len(stops) < 2:
             continue  # single in-radius stop — the common case, untouched
         nearest_key = min(stops, key=lambda s: s[1])[0]
-        suppressed.update(key for key, _distance in stops if key != nearest_key)
+        suppressed.update(key for key, _rank in stops if key != nearest_key)
     return suppressed
 
 

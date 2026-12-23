@@ -26,6 +26,7 @@ from ...models import (
     Vehicle,
 )
 from ...services.incident_dispatch import dispatched_incident_ids, rapport_applies
+from ..holdings import vehicles_at
 from ..reko_assignment import person_reko_rows
 from .reports import is_automation_user
 from .requests import requests_for_incidents
@@ -332,8 +333,8 @@ async def _pickup_acks(
 
     * ``pickup_seen`` — the `field_pickup` warning bell for the OPEN request was
       dismissed. Dismissing a warning is the KP saying "gesehen".
-    * ``pickup_vehicle`` — a vehicle was put on this Schadenplatz AFTER the
-      request. That is what dispatching a pickup looks like on the board, and
+    * ``pickup_vehicle`` — a vehicle was put on this Schadenplatz, or on its
+      Auftrag, AFTER the request. That is what dispatching a pickup looks like on the board, and
       «Mowa disponiert» is the sentence a waiting crew is actually after.
     * ``pickup_resolved_at`` — the KP cleared the flag, which its own UI words
       as «Abholung disponiert». Without this the request just vanished from the
@@ -363,22 +364,32 @@ async def _pickup_acks(
                 continue
             acks.setdefault(incident_id, {})["pickup_seen"] = True
 
-        vehicles = await db.execute(
-            select(IncidentAssignment.incident_id, IncidentAssignment.assigned_at, Vehicle.name)
-            .join(Vehicle, Vehicle.id == IncidentAssignment.resource_id)
+        there = await vehicles_at(db, [incidents[incident_id] for incident_id in open_requests])
+        # «Wir übernehmen» and «Übertragen» give the Auftrag a new row for a vehicle one of its
+        # stops has; «Übertragen» releases the stop's row, so released ones count too.
+        stop_rows = await db.execute(
+            select(Incident.group_id, IncidentAssignment)
+            .join(Incident, Incident.id == IncidentAssignment.incident_id)
             .where(
-                IncidentAssignment.incident_id.in_(list(open_requests)),
+                Incident.group_id.in_({incidents[i].group_id for i in open_requests if incidents[i].group_id}),
                 IncidentAssignment.resource_type == "vehicle",
-                IncidentAssignment.unassigned_at.is_(None),
             )
-            .order_by(IncidentAssignment.assigned_at)
         )
-        for incident_id, assigned_at, name in vehicles.all():
-            requested_at = open_requests.get(incident_id)
-            if requested_at is None or assigned_at < requested_at:
-                continue
-            # Earliest dispatched-after-the-request vehicle wins (ordered query).
-            acks.setdefault(incident_id, {}).setdefault("pickup_vehicle", name)
+        on_a_stop: dict[tuple[uuid.UUID | None, uuid.UUID], list[IncidentAssignment]] = {}
+        for group_id, stop_row in stop_rows.tuples():
+            on_a_stop.setdefault((group_id, stop_row.resource_id), []).append(stop_row)
+        for incident_id, requested_at in open_requests.items():
+            # The earliest vehicle put there after the request – not one that moved up to the
+            # Auftrag from another stop, or that was with this crew when they asked.
+            for vehicle, row in sorted(there[incident_id], key=lambda at: at[1].assigned_at):
+                moved_up = isinstance(row, IncidentGroupAssignment) and any(
+                    (before.incident_id != incident_id or before.assigned_at < requested_at)
+                    and (before.unassigned_at is None or before.unassigned_at >= row.assigned_at)
+                    for before in on_a_stop.get((row.incident_group_id, vehicle.id), [])
+                )
+                if row.assigned_at >= requested_at and not moved_up:
+                    acks.setdefault(incident_id, {})["pickup_vehicle"] = vehicle.name
+                    break
 
     cleared_candidates = [incident_id for incident_id, incident in incidents.items() if not incident.pickup_needed]
     if cleared_candidates:

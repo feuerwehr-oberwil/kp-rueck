@@ -1173,6 +1173,9 @@ jobs:
             echo "ADMIN_SEED_PASSWORD=$(openssl rand -hex 16)"
             echo "VIEWER_PASSWORD=$(openssl rand -hex 16)"
             echo "HTTP_PORT=8080"
+            # Not the default 443: another process on the runner sometimes holds it, and then the
+            # whole stack fails to start. Nothing here talks HTTPS.
+            echo "HTTPS_PORT=8443"
             echo "PUBLIC_URL=http://localhost:8080"
             # compose pulls ghcr.io/…:${KP_RUECK_TAG:-latest}; point it at the images built
             # below so the stack boots THIS commit instead of the last published release.

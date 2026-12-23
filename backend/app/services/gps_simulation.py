@@ -38,6 +38,8 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Literal
 
+from ..database import never_repeat
+
 if TYPE_CHECKING:
     from ..traccar import VehiclePosition
 
@@ -201,6 +203,7 @@ class GpsSimulation:
         return lat, lng
 
     async def start(self, drive: SimulatedDrive) -> None:
+        never_repeat()  # the drive runs, whatever becomes of the request
         async with self._lock:
             if self.paused_at is not None:
                 # Started during a pause: it waits at its start until the resume.

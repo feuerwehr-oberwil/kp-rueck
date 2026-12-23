@@ -23,11 +23,11 @@ from ..crud import incidents as incidents_crud
 from ..crud import personnel as personnel_crud
 from ..crud import special_functions as special_functions_crud
 from ..crud.locking import lock_incident
-from ..database import async_session_maker, get_db
+from ..database import async_session_maker, deadlock_repeats, get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..services import alerting, divera_responses, duplicates, incident_display
 from ..services import settings as settings_service
-from ..services.alarm_attach import attach, try_auto_attach
+from ..services.alarm_attach import attach, fill_late_pin, try_auto_attach
 from ..services.audit import log_action
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
 from ..services.divera_members import (
@@ -117,6 +117,9 @@ async def receive_divera_webhook(
        auto-attach enabled — otherwise it stays in the pool for manual attachment
     4. Broadcasts WebSocket notification to frontend
     5. Returns 200 OK to Divera
+
+    A repeat of a known alarm is ignored, except for coordinates its first version did not have
+    (``fill_late_pin``).
     """
     # Validate webhook secret — shared with POST /api/alarms so both inbound paths to the
     # same board answer identically, and both fail closed when no secret is configured.
@@ -127,6 +130,7 @@ async def receive_divera_webhook(
         existing = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id)
         if existing:
             logger.info(f"Duplicate Divera webhook ignored: ID {payload.id}")
+            await fill_late_pin(db, payload)
             return schemas.DiveraWebhookDuplicate(status="ok", message="Duplicate emergency ignored")
 
         # Create new emergency
@@ -460,6 +464,8 @@ async def bulk_attach_emergencies(
                 created_incidents.append(attached.incident)
 
         except Exception:
+            if deadlock_repeats():
+                raise  # nothing is committed yet: the repeat attaches them all
             # The operator reads a German line; the exception goes to the log only.
             logger.exception("Error attaching emergency %s", emergency_id)
             errors.append(
