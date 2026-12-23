@@ -3060,6 +3060,16 @@
       "menuItem": "Kennzahlen",
       "wallBadge": "{waiting} offen · {high} hoch",
       "definitionsButton": "Wie wird gerechnet?"
+    },
+    "lagemeldung": {
+      "title": "Lagemeldung",
+      "copy": "Kopieren",
+      "copied": "Lagemeldung kopiert",
+      "head": "{training, select, true {<b>ÜBUNG</b> – } other {}}Lage <b>«{event}»</b> · Stand <b>{at}</b>",
+      "counts": "{total, plural, one {<b>#</b> Einsatz} other {<b>#</b> Einsätze}}: <b>{waiting}</b> offen{waiting, plural, =0 {} other { ({high} hoch, {medium} mittel, {low} niedrig)}}, <b>{inProgress}</b> in Arbeit, <b>{done}</b> erledigt",
+      "oldestHigh": "Ältester offener «Hoch»-Einsatz: <b>{place}</b> – wartet seit <b>{age}</b>",
+      "noOpenHigh": "Kein «Hoch»-Einsatz offen",
+      "personnel": "Personal: <b>{present}</b> anwesend, <b>{free}</b> frei"
     }
   },
   "reko": {

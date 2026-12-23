@@ -30,6 +30,9 @@ will keep holding.
 
 ### Added
 
+- **«Lagemeldung» in Kennzahlen.** Four lines with the Lage – Ereignis and time, Einsätze by status and
+  priority, the oldest open «Hoch», people present and free – and a «Kopieren» button for a chat or to read
+  aloud. In an Übung the text starts with «ÜBUNG».
 - **KP Front's version on the board, a correction, and the Übung rehearsal.**
   - The card's chip «an KP Front 02:30» turns amber with «· seither geändert» once the card
     differs from the version KP Front opened; its hover says to align the rest by radio.
