@@ -4,13 +4,14 @@ import userEvent from "@testing-library/user-event"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 import type { Operation } from "@/lib/contexts/operations-context"
 
-const changeStatusToTop = vi.hoisted(() => vi.fn())
+// Resolves true: the server took the move.
+const changeStatusToTop = vi.hoisted(() => vi.fn(async (_id: string, _status: string) => true))
 
 vi.mock("@/lib/contexts/operations-context", () => ({
   useOperations: () => ({ changeStatusToTop }),
 }))
 
-import { FieldStatusNudge, FIELD_NUDGE_STORAGE_KEY } from "@/components/kanban/field-status-nudge"
+import { answerFieldNudge, FieldStatusNudge, FIELD_NUDGE_STORAGE_KEY } from "@/components/kanban/field-status-nudge"
 import { makeOperation } from "@/test-utils/operation-fixtures"
 
 function operation(overrides: Partial<Operation> = {}): Operation {
@@ -202,6 +203,24 @@ describe("FieldStatusNudge", () => {
     expect(screen.queryByTestId("field-nudge-complete")).toBeNull()
     // Answered by moving, not waved away: nothing is written to storage.
     expect(store[FIELD_NUDGE_STORAGE_KEY]).toBeUndefined()
+  })
+
+  it("asks again when the move was not saved", async () => {
+    const user = userEvent.setup()
+    changeStatusToTop.mockResolvedValueOnce(false)
+    renderWithIntl(<FieldStatusNudge operation={operation({ status: "enroute", fieldArrivedAt: new Date() })} />)
+
+    await user.click(screen.getByRole("button", { name: "Verschieben" }))
+
+    expect(await screen.findByTestId("field-nudge-arrived")).toBeInTheDocument()
+  })
+
+  it("still asks on the board after the same answer from the bell on the Karte was not saved", async () => {
+    // No nudge is mounted on the Karte, so nothing else would take the answer back.
+    expect(await answerFieldNudge("incident-1", "arrived", async () => false)).toBe(false)
+    renderWithIntl(<FieldStatusNudge operation={operation({ status: "enroute", fieldArrivedAt: new Date() })} />)
+
+    expect(screen.getByTestId("field-nudge-arrived")).toBeInTheDocument()
   })
 
   it("offers a viewer nothing to click", () => {

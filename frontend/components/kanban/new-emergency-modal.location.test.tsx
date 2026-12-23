@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
@@ -87,5 +87,35 @@ describe('NewEmergencyModal — Ctrl ↵ in the Einsatzort', () => {
     expect(onCreateOperation).not.toHaveBeenCalled()
     expect(ort.value).toBe('')
     expect(screen.getByText(/Einsatzort fehlt/)).toBeTruthy()
+  })
+})
+
+describe('NewEmergencyModal – a reload while the address is being typed', () => {
+  beforeEach(() => sessionStorage.clear())
+  const dialog = <NewEmergencyModal open onOpenChange={() => {}} onCreateOperation={vi.fn()} eventId="event-1" />
+  const ort = () => document.getElementById('location_address') as HTMLInputElement
+
+  it('brings the half-typed address back, without the pin of the one before', async () => {
+    const user = userEvent.setup()
+    const first = renderWithIntl(dialog)
+    await user.type(ort(), 'Hauptstrasse 12{Enter}')
+    await waitFor(() => expect(sessionStorage.getItem('kp-new-incident-draft:user-1:event-1')).toContain('47.51'))
+    await user.clear(ort())
+    await user.type(ort(), 'Bahnhofstr')
+    first.unmount()
+
+    renderWithIntl(dialog)
+    expect(ort()).toHaveValue('Bahnhofstr')
+    expect(sessionStorage.getItem('kp-new-incident-draft:user-1:event-1')).not.toContain('47.51')
+  })
+
+  it('forgets text that Escape threw away', async () => {
+    const user = userEvent.setup()
+    const first = renderWithIntl(dialog)
+    await user.type(ort(), 'Bahnhofstr{Escape}')
+    first.unmount()
+
+    renderWithIntl(dialog)
+    expect(ort()).toHaveValue('')
   })
 })

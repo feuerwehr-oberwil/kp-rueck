@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { storeFieldNudgeConfirmation } from "@/components/kanban/field-status-nudge"
+import { answerFieldNudge } from "@/components/kanban/field-status-nudge"
 import { useNotifications } from "@/lib/contexts/notification-context"
 import type { Operation } from "@/lib/contexts/operations/types"
 import type { DetailTarget } from "@/lib/detail-target"
@@ -28,7 +28,7 @@ export function useMapNotificationHandlers({
   isMobile: boolean
   isEditor: boolean
   openIncidentDetail: (incidentId: string, target?: DetailTarget) => void
-  changeStatusToTop: (operationId: string, newStatus: Operation["status"]) => unknown
+  changeStatusToTop: (operationId: string, newStatus: Operation["status"]) => Promise<boolean>
 }) {
   const { registerFieldActionHandler, registerNavigateHandler } = useNotifications()
   useEffect(() => {
@@ -38,10 +38,7 @@ export function useMapNotificationHandlers({
   }, [isMobile, registerNavigateHandler, openIncidentDetail])
   useEffect(() => {
     if (!isEditor) return
-    registerFieldActionHandler((incidentId, kind) => {
-      storeFieldNudgeConfirmation(incidentId, kind)
-      changeStatusToTop(incidentId, kind === "complete" ? "returning" : "active")
-    })
+    registerFieldActionHandler((incidentId, kind) => answerFieldNudge(incidentId, kind, changeStatusToTop))
     return () => registerFieldActionHandler(null)
   }, [isEditor, registerFieldActionHandler, changeStatusToTop])
 }

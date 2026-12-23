@@ -7,7 +7,7 @@ import { API_BASE, cookieHeaderFor, deleteEvent } from '../../helpers/api.helper
  * Tests the empty state component shown when no event is selected
  */
 
-// The start screen depends on which Ereignisse were opened in the last 24 h, and every other
+// The start screen depends on which Ereignisse were active in the last 24 h, and every other
 // spec creates some – so the list is stubbed here, never read from the shared database.
 async function stubEventList(page: Page, events: Array<{ name: string; openedHoursAgo: number; activeHoursAgo: number }>) {
   const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
@@ -30,7 +30,7 @@ async function stubEventList(page: Page, events: Array<{ name: string; openedHou
   );
 }
 
-test.describe('Event Selection Empty State – nothing opened in 24 h', () => {
+test.describe('Event Selection Empty State – nothing active in 24 h', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await stubEventList(authenticatedPage, [{ name: 'Altes Ereignis', openedHoursAgo: 30, activeHoursAgo: 26 }]);
     await authenticatedPage.goto('/');
@@ -38,7 +38,7 @@ test.describe('Event Selection Empty State – nothing opened in 24 h', () => {
 
   test('shows the fallback card with plain copy', async ({ authenticatedPage }) => {
     await expect(authenticatedPage.getByRole('heading', { name: 'Ereignis wählen' })).toBeVisible();
-    await expect(authenticatedPage.getByText('In den letzten 24 Stunden wurde kein Ereignis eröffnet.')).toBeVisible();
+    await expect(authenticatedPage.getByText('In den letzten 24 Stunden war kein Ereignis aktiv.')).toBeVisible();
     await expect(authenticatedPage.getByText(/Kein Problem/)).toHaveCount(0);
   });
 

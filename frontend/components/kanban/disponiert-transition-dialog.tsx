@@ -161,10 +161,12 @@ export function DisponierTransitionDialog({
     : false
   const offerBatch = !repeat && pendingStops.length > 0 && !siblingsAlreadyOut
 
-  const dispatchWholeAuftrag = () => {
-    for (const stop of pendingStops) void changeStatusToTop(stop.id, "enroute")
-    toast.success(t("disponiert.auftragBatchDone", { count: pendingStops.length }))
+  // «disponiert» counts what the server saved; a refused stop has said so itself.
+  const dispatchWholeAuftrag = async () => {
     onOpenChange(false)
+    const written = await Promise.all(pendingStops.map((stop) => changeStatusToTop(stop.id, "enroute")))
+    const count = written.filter(Boolean).length
+    if (count > 0) toast.success(t("disponiert.auftragBatchDone", { count }))
   }
 
   const stopIndex = auftrag ? auftrag.stopIds.indexOf(operation.id) : -1
@@ -309,7 +311,7 @@ export function DisponierTransitionDialog({
                   count: pendingStops.length,
                 })}
               </p>
-              <Button className="w-full justify-start gap-2" onClick={dispatchWholeAuftrag}>
+              <Button className="w-full justify-start gap-2" onClick={() => void dispatchWholeAuftrag()}>
                 <Waypoints className="h-4 w-4" />
                 {t("disponiert.auftragBatchAction", { count: pendingStops.length })}
               </Button>
