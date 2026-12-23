@@ -29,9 +29,12 @@ class Scratch:
     def __init__(self, tmp_path: Path) -> None:
         self.path = tmp_path / "repo"
         self.log = tmp_path / "runs.log"
-        # No hook, identity or ignore rule of this machine, and not the repository of a git hook
-        # that started the test run.
-        self.env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")} | {
+        # No hook, identity or ignore rule of this machine, not the repository of a git hook that
+        # started the test run, and not the TREE_STAMP of its shell.
+        inherited = {
+            key: value for key, value in os.environ.items() if not key.startswith("GIT_") and key != "TREE_STAMP"
+        }
+        self.env = inherited | {
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_SYSTEM": os.devnull,
             "GIT_AUTHOR_NAME": "Test",
@@ -229,6 +232,17 @@ def test_no_stamp_when_the_tree_changes_during_the_run(repo: Scratch) -> None:
 
     assert first.returncode == 0
     assert "no stamp" in first.stderr
+    assert repo.runs == 2
+
+
+def test_no_stamp_when_the_run_ends_without_a_key(repo: Scratch) -> None:
+    # The gate leaves a symlink in the named path: at the end of the run the tree has no key.
+    leaves_a_link = f"{COUNT}; mkdir generated; ln -s ../a.txt generated/link"
+
+    repo.gate("generated", command=leaves_a_link)
+    shutil.rmtree(repo.path / "generated")
+    repo.gate("generated", command=leaves_a_link)
+
     assert repo.runs == 2
 
 

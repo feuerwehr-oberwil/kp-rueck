@@ -8,7 +8,8 @@
 # A green run leaves a stamp. The next run with the same key prints one line and returns 0.
 # The key holds the name, the command and each file that git tracks or would track: its mode,
 # its bytes and its path. An edit, a new file, a deleted file, a rebase or a changed lockfile
-# changes the key. A commit, a push or another branch name does not.
+# changes the key. A commit, a push or another branch name does not. A symlink that git tracks
+# is in the key as a link, not as the file behind it.
 #
 # A file that git ignores is NOT in the key: installed packages (node_modules, .venv), caches,
 # build output. A changed lockfile changes the key; the install after it does not. If the
@@ -89,10 +90,11 @@ fi
 # ends last decides.
 "$@" || {
   status=$?
-  rm -f "$stamp"
+  rm -f "$stamp" || echo "tree-stamp: cannot remove $stamp" >&2
   exit "$status"
 }
-if [ "$(tree_key "$@")" = "$before" ]; then
+# A stamp only when the tree has a key at the end of the run, and it is the key from before.
+if after=$(tree_key "$@") && [ "$after" = "$before" ]; then
   mkdir -p "$dir" && date '+%Y-%m-%d %H:%M' > "$stamp" || echo "tree-stamp: cannot write $stamp" >&2
 else
   echo "tree-stamp: the tree changed during the run – no stamp." >&2
