@@ -29,12 +29,16 @@ matrix/run.sh C5 e2e repro -- tests/e2e/15-time-indicators
 - The Postgres image with libfaketime, and the library itself for the Next server:
 
   ```bash
-  printf 'FROM mirror.gcr.io/library/postgres:16\nRUN apt-get update && apt-get install -y --no-install-recommends libfaketime\n' \
-    | podman build -t localhost/p01-kp-rueck-pg-faketime:16 -
-  id=$(podman create localhost/p01-kp-rueck-pg-faketime:16)
-  podman cp "$id":/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 "$P01_OUT/tools/libfaketime.so.1"
-  podman rm "$id"
+  podman build -t localhost/p01-kp-rueck-pg-faketime:16 matrix/postgres
+  podman run --rm mirror.gcr.io/library/postgres:16 sh -c 'apt-get update >&2 \
+    && apt-get install -y --no-install-recommends libfaketime >&2 \
+    && cat /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1' > "$P01_OUT/tools/libfaketime.so.1"
   ```
+
+  Two builds of the library. `postgres/Containerfile` compiles it without its sleep, timer and
+  pthread wrappers (`FAKE_SLEEP`, `FAKE_TIMERS`, `FAKE_PTHREAD`): with Debian's packaged build
+  Postgres' `lock_timeout`, `deadlock_timeout` and `statement_timeout` never fire in a clock
+  cell, and a run hangs. The Next server takes the packaged build.
 
 Install all of it before the first run: a run has no network.
 
