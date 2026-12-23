@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit reviews a pull request one time, when it opens. A comment with
+# `@coderabbitai review` alone on a line starts a review of the commits pushed since.
+reviews:
+  # No status message in the summary comment, for example «review skipped».
+  review_status: false
+  # No fortune message while a review runs.
+  in_progress_fortune: false
+  auto_review:
+    # No new review on each push. A push above the hourly limit of the bot got a limit
+    # comment and no review.
+    auto_incremental_review: false
