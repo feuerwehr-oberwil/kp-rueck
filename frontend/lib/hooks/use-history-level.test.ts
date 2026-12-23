@@ -1,11 +1,23 @@
-import { describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, renderHook, waitFor } from '@testing-library/react'
 
 import { useHistoryLevel } from './use-history-level'
 
 const hasLevel = () => typeof window.history.state === 'object' && window.history.state !== null && 'kpLevel' in window.history.state
 
 describe('useHistoryLevel', () => {
+  // The tests of this file share one jsdom history, so each one starts on a plain entry at
+  // the tip and ends with its level walked back. Without both, a test that ends with its level
+  // open leaves a forward entry behind (the unmount walks back, late), and the next test's
+  // push replaces that entry instead of adding one – «length + 1» then depends on the order.
+  beforeEach(() => {
+    window.history.pushState({}, '')
+  })
+  afterEach(async () => {
+    cleanup()
+    await waitFor(() => expect(hasLevel()).toBe(false))
+  })
+
   it('pushes one entry when the level opens, and the native back calls onBack', async () => {
     const onBack = vi.fn()
     const before = window.history.length
