@@ -627,8 +627,9 @@ describe('/feld before the Schadenplatz was disponiert', () => {
       personnel_role: 'Offizier',
       event_id: 'e-1',
       event_name: 'Sturm Oberwil',
-      // Midday, so the header's day is Saturday 14.11. in any test machine's zone.
-      event_started_at: '2026-11-14T12:00:00Z',
+      // Local midday, so the header's day is Saturday 14.11. in any test machine's zone
+      // (midday UTC is already Sunday east of UTC+12).
+      event_started_at: new Date(2026, 10, 14, 12).toISOString(),
       assignments: [assignment({ incident_id: 'inc-1', ...overrides })],
       message_chips: [],
     })
