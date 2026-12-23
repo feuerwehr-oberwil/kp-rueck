@@ -1075,7 +1075,9 @@
       "requestLong": "Demander une récupération",
       "reported": "Récupération annoncée",
       "waitingShort": "attend {duration}",
-      "noteLink": "Note pour la récupération"
+      "noteLink": "Note pour la récupération",
+      "archivedTitle": "Récupération non annoncée",
+      "archived": "L’événement est archivé. Annonce la récupération au PC par radio ou par téléphone."
     },
     "pickupPrompt": {
       "title": "Récupération organisée ?",

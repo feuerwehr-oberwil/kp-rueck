@@ -58,7 +58,7 @@ describe('deliveryReducer', () => {
   })
 
   it('a retry from a failed state starts a fresh attempt', () => {
-    const failed: DeliveryState = { status: 'failed', action: 'message', label: 'Test', attempt: 1 }
+    const failed: DeliveryState = { status: 'failed', action: 'message', label: 'Test', attempt: 1, archived: false }
     const retry = deliveryReducer(failed, { type: 'send', action: 'message', label: 'Test', attempt: 2 })
     expect(retry).toMatchObject({ status: 'pending', attempt: 2 })
     // The stale answer of attempt 1 still cannot touch it.
