@@ -982,6 +982,22 @@ class TestLateCoordinates:
         await self._deliver(client, self.ALARM | self.PLACE, "webhook")
         assert await self._pin(db_session, card) is None
 
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_repeat_with_a_corrected_address_puts_no_point_beside_the_old_one(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        auto_attach_event: Event,
+        webhook_secret: str,
+    ):
+        card = await self._card(client, db_session)
+        await self._deliver(client, self.ALARM | self.PLACE | {"address": "Hauptstrasse 1, Therwil"}, "webhook")
+        assert await self._pin(db_session, card) is None
+        alarm = (await db_session.scalars(select(DiveraEmergency).where(DiveraEmergency.divera_id == 555020))).one()
+        await db_session.refresh(alarm)
+        assert (alarm.address, alarm.latitude) == (self.ALARM["address"], None)
+
 
 @pytest.mark.asyncio
 @pytest.mark.api

@@ -212,11 +212,15 @@ async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload)
 
     Called for every alarm the pool knows already (webhook and poll). Only the first place counts:
     a point somebody set stays, and one they took off after this filled it stays off. A card whose
-    address was changed since, and one that was deleted or merged away, keeps what it has.
+    address was changed since, and one that was deleted or merged away, keeps what it has. A repeat
+    that names another address brings no point: the pool and the card still show the first address.
     """
     place = pin(payload.lat, payload.lng)
     known = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id) if place else None
     if place is None or known is None or pin(known.latitude, known.longitude):
+        return
+    sent, stored = (payload.address or "").strip(), (known.address or "").strip()
+    if sent and stored and sent != stored:
         return
     emergency = await divera_crud.lock_divera_emergency(db, known.id)
     if emergency is None or pin(emergency.latitude, emergency.longitude):
