@@ -47,19 +47,24 @@ beforeEach(() => {
   push.mockReset()
 })
 
+let cacheRuns = 0
+
 describe("VehicleStatusSheet", () => {
   it("loads the fleet in one request and opens on the last data without a loading line", async () => {
+    // The sheet keeps the last fleet per Ereignis for the life of the page: an Ereignis of its
+    // own for each run, so the first mount is a first load also when the test runs again.
+    const eventId = `e-cache-${++cacheRuns}`
     api.getVehicleStatuses.mockResolvedValue([vehicle()])
-    const first = renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId="e-cache" />)
+    const first = renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId={eventId} />)
     expect(screen.getByText("Fahrzeuge werden geladen …")).toBeInTheDocument()
     expect(await screen.findByText("TLF")).toBeInTheDocument()
     expect(api.getVehicleStatuses).toHaveBeenCalledTimes(1)
-    expect(api.getVehicleStatuses).toHaveBeenCalledWith("e-cache")
+    expect(api.getVehicleStatuses).toHaveBeenCalledWith(eventId)
     first.unmount()
 
     // Reopened (a fresh mount): the TLF is there before the refresh answers.
     api.getVehicleStatuses.mockReturnValue(new Promise(() => {}))
-    renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId="e-cache" />)
+    renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId={eventId} />)
     expect(screen.getByText("TLF")).toBeInTheDocument()
     expect(screen.queryByText("Fahrzeuge werden geladen …")).not.toBeInTheDocument()
     await waitFor(() => expect(api.getVehicleStatuses).toHaveBeenCalledTimes(2))
