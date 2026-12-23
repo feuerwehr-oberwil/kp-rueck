@@ -172,7 +172,7 @@ will keep holding.
   assigned, removing a «Danach», signing out with unsaved text. A released Reko offers «Rückgängig».
   Ctrl, Cmd and Alt combos stay with the browser: `Ctrl+Backspace` no longer deletes an Einsatz.
 - **One word per thing**, on the screen and in the printed journal: frei / gebunden, disponiert,
-  zuweisen, Anforderung, übermittelt.
+  zuweisen, Anforderung, übermittelt. The notification says «Abholung geregelt», like the board.
 - **«Verbindung verloren» stands in the page head.** The top row turns amber and says «Stand 09:55:12» with
   the button beside it, on every page, the wall and the phone (there with the status bar). It was a band
   above the page that pushed everything down when it came and up again when it went.

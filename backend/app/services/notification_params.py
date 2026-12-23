@@ -283,7 +283,7 @@ def field_pickup(place: str, kind: str, name: str | None, *, needed: bool, note:
         detail = f" ({note})" if note else ""
         message = f"Abholung nötig: {place}{detail}{actor_suffix(kind, name)}"
     else:
-        message = f"Abholung erledigt: {place}{actor_suffix(kind, name)}"
+        message = f"Abholung geregelt: {place}{actor_suffix(kind, name)}"
     return (
         message,
         {"place": place, "needed": needed, "note": (note or None) if needed else None, **actor_params(kind, name)},

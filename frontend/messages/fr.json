@@ -2746,7 +2746,6 @@
       "title": "Clore l'intervention ?",
       "description": "<hl>{location}</hl> va être clos. Cela libère immédiatement :",
       "materialCount": "{count, plural, one {# matériel} other {# matériels}}",
-      "toAvailable": "→ disponible",
       "toDecision": "→ décision ci-dessous",
       "confirm": "Clore",
       "toastTitle": "{location} clos",

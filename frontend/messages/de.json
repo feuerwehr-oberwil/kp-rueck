@@ -1287,7 +1287,6 @@
       "title": "Einsatz abschliessen?",
       "description": "<hl>{location}</hl> wird abgeschlossen. Beim Abschliessen werden diese Kräfte freigegeben:",
       "materialCount": "{count, plural, one {# Gerät} other {# Geräte}}",
-      "toAvailable": "→ verfügbar",
       "toDecision": "→ Entscheid unten",
       "confirm": "Abschliessen",
       "toastTitle": "{location} abgeschlossen",
