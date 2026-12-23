@@ -51,6 +51,7 @@ function ev(name: string, openedHoursAgo: number, activeHoursAgo: number): Event
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.clearAllMocks()
   phone.current = false
   auth.isEditor = true
@@ -79,12 +80,12 @@ describe('EventSelectionEmptyState', () => {
     expect(push).toHaveBeenCalledWith('/')
   })
 
-  it('still offers a storm that runs since the day before yesterday, and says its date', () => {
-    const storm = ev('Langer Sturm', 60, 0.2)
-    ctx.events = [storm]
+  it('still offers a storm that runs since the day before yesterday, and says its date in station time', () => {
+    // Opened 19.12. 23:30 UTC, which is 20.12. 00:30 at the station.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-22T11:30:00Z') })
+    ctx.events = [ev('Langer Sturm', 60, 0.2)]
     renderWithIntl(<EventSelectionEmptyState />)
-    const date = `${String(storm.created_at.getDate()).padStart(2, '0')}.${String(storm.created_at.getMonth() + 1).padStart(2, '0')}.`
-    expect(screen.getByRole('listitem').textContent).toContain(`eröffnet ${date} `)
+    expect(screen.getByRole('listitem').textContent).toContain('eröffnet 20.12. ')
   })
 
   it('falls back to the plain card when nothing happened in the last 24 h', () => {

@@ -870,7 +870,7 @@
       "title": "Choisir un événement",
       "description": "Aucun événement n’a été actif au cours des dernières 24 heures. Ouvre-en un nouveau ou choisis-en un plus ancien.",
       "descriptionPhone": "Aucun événement n’a été actif au cours des dernières 24 heures. Choisis-en un plus ancien – un nouveau s’ouvre sur l’ordinateur.",
-      "recentDescription": "Actifs au cours des dernières 24 heures – le premier en dernier.",
+      "recentDescription": "Actifs au cours des dernières 24 heures – le plus récemment actif en haut.",
       "openedToday": "ouvert aujourd’hui à {time}",
       "openedYesterday": "ouvert hier à {time}",
       "openedOn": "ouvert le {date} à {time}",
