@@ -159,6 +159,17 @@ will keep holding.
 
 ### Changed
 
+- **Polish for wet hands, night and the wall.** Buttons on the phone are 44 px, also sideways; amber
+  and green stay readable at night. The wall map is drawn larger (18 px labels at 1920 px, 24 px at
+  2560 px); every pin keeps its Einsatz number, the address shows where it has room.
+- **A failed load says so.** «Nicht geladen» with «Erneut laden» instead of an empty list, and
+  «Server nicht erreichbar» instead of the login form.
+- **A question before something is lost.** Deleting a photo, checking out a person who is still
+  assigned, removing a «Danach», signing out with unsaved text. A released Reko offers «Rückgängig».
+  Ctrl, Cmd and Alt combos stay with the browser: `Ctrl+Backspace` no longer deletes an Einsatz.
+- **One word per thing**, on the screen and in the printed journal: frei / gebunden, disponiert,
+  zuweisen, Anforderung, übermittelt.
+
 - **The Regie says what the KP owes, and a broken-down vehicle stays down.** Without a field
   step, a Regie row and its sheet name the KP's move and how long it waits («KP: disponieren ·
   wartet 6:20», «KP: abschliessen» after a Reko «nicht relevant», «KP: Ersatz disponieren»).
