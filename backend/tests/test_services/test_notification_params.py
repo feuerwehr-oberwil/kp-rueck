@@ -153,7 +153,7 @@ CASES = [
     ),
     (
         texts.field_pickup("Bahnhofstrasse 1", "kp", "ignored", needed=False, note="stale"),
-        "Abholung erledigt: Bahnhofstrasse 1 · im KP erfasst",
+        "Abholung geregelt: Bahnhofstrasse 1 · im KP erfasst",
         {"place": "Bahnhofstrasse 1", "needed": False, "note": None, "actor_kind": "kp", "actor_name": None},
     ),
     (
