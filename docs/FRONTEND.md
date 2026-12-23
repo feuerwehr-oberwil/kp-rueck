@@ -316,6 +316,9 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   says a server fault once for all requests, so a caller adds no toast of its own unless it names
   what was not saved. A share link is «ungültig» only when the server refused it (`isRefused`,
   `LinkInvalidCard`); every other failure is `LinkUnreachableCard`.
+- **The wall map is one scaled layer** (`wallScale` on `MapView`, `lib/hooks/use-wall-scale.ts`):
+  write every size for the map's own px, and it grows with the wall. Compare a DOM box with
+  `map.project()` only through `boxInside` (`lib/map-view.ts`).
 - **Focus goes back by itself**: `DialogContent`, `SheetContent` and `AlertDialogContent` carry
   `ReturnFocus`. It also goes past a menu or a sheet that handed over. Write
   `onCloseAutoFocus` only when the focus belongs somewhere else.
