@@ -252,7 +252,8 @@ export interface WallLabel {
 const ADDRESS_PLACES: readonly LabelPlace[] = ['right', 'left']
 const NUMBER_PLACES: readonly LabelPlace[] = ['right', 'left', 'above', 'below']
 
-/** How often a number that steps aside may push the next one on (`placeWallLabels`). */
+/** How long one chain of pushes may get: a number steps aside, pushes the next one, and so on
+ *  (`placeWallLabels`). A place with two numbers in the way starts two chains. */
 const MAX_PUSHES = 3
 
 /**
