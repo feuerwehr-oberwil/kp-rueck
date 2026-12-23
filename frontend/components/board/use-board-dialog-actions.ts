@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { useNotifications } from "@/lib/contexts/notification-context"
 import { apiClient } from "@/lib/api-client"
 import { useCheckInLink } from "@/lib/hooks/use-check-in-link"
-import { getIncidentRefParts } from "@/lib/incident-types"
+import { usePersonHeldLabel } from "@/lib/hooks/use-person-held-label"
 import { answerFieldNudge } from "@/components/kanban/field-status-nudge"
 import type { useClosedStopGuard } from "@/lib/hooks/use-closed-stop-guard"
 import type { IncidentDialogsController } from "@/components/kanban/use-incident-dialogs"
@@ -83,16 +83,9 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
     setAttendanceOpen(true)
   }
 
-  /** Where this person is still assigned («14 · Talstrasse 25», the Einsatz as the card names
-   *  it), so a check-out can warn instead of surprising and the Appell row can say where.
-   *  Never used to block, and never to release the assignment. */
-  const assignmentLabelForPerson = useCallback(
-    (person: { id: string }) => {
-      const op = operations.find((o) => o.status !== 'complete' && o.crew.some((m) => m.personnelId === person.id))
-      return op ? getIncidentRefParts(op).head : null
-    },
-    [operations]
-  )
+  /** What still binds this person, so a check-out can ask instead of surprising and the Appell
+   *  row can say where. Never used to block, and never to release the assignment. */
+  const assignmentLabelForPerson = usePersonHeldLabel()
 
   /** Sidebar «Anrückend» → present: the ordinary check-in, then the roster reloads and the
    *  person moves from that block into «Frei». Errors surface in the block's own toast. */

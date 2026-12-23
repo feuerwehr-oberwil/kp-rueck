@@ -5,7 +5,7 @@
  * Manages user authentication state and provides auth methods
  */
 
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { translateOutsideReact } from '../i18n-messages';
 import { getCurrentUser, localLogin, login as apiLogin, microsoftLogin as apiMicrosoftLogin, logout as apiLogout, refreshToken, User } from '../auth-client';
@@ -14,6 +14,11 @@ import { onAppEvent } from '@/lib/app-events';
 export interface AuthContextType {
   user: User | null;
   loading: boolean;
+  /** The server did not say who is signed in (a fault, no connection). Not «signed out»: the
+   *  page asks again (`recheckSession`) instead of showing a login form. */
+  sessionUnknown: boolean;
+  /** Ask again. The user, `null` for «nobody», `undefined` while there is still no answer. */
+  recheckSession: () => Promise<User | null | undefined>;
   login: (username: string, password: string) => Promise<User>;
   microsoftLogin: (code: string, state: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -30,32 +35,39 @@ export const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionUnknown, setSessionUnknown] = useState(false);
+  const localAsked = useRef(false);
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
   // Mirror of `user` for the session-expired listener (registered once).
   const userRef = useRef<User | null>(null);
   userRef.current = user;
 
-  useEffect(() => {
-    // Check authentication status on mount. The catch matters: without it a
-    // rejection here is an unhandled promise rejection, and this provider sits
-    // in the root layout above every error boundary. Treat any failure as
-    // "not signed in" — ProtectedRoute then probes the backend and shows
-    // either the login page or the server-unreachable screen.
-    getCurrentUser()
+  const recheckSession = useCallback(async () => {
+    try {
+      let found = await getCurrentUser();
       // No session? This might be the machine the stack runs on. ONE silent attempt at the
       // passwordless local login before anyone sees a form (lib/auth-client.localLogin) —
-      // 404 everywhere it isn't configured, 403 everywhere that isn't that machine. It is
-      // tied to this mount on purpose: the provider sits in the root layout and does not
-      // re-mount on client navigation, so «Abmelden» → /login stays signed out until the
-      // next reload. No loop, no second attempt.
-      .then(async (existing) => existing ?? await localLogin())
-      .then(setUser)
-      .catch((error) => {
-        console.warn('[Auth] Session probe failed, treating as signed out:', error);
-        setUser(null);
-      })
-      .finally(() => setLoading(false));
-  }, []); // Only run once on mount
+      // 404 everywhere it isn't configured, 403 everywhere that isn't that machine. Once per
+      // page load on purpose: the provider sits in the root layout and does not re-mount on
+      // client navigation, so «Abmelden» → /login stays signed out until the next reload.
+      if (!found && !localAsked.current) {
+        localAsked.current = true;
+        found = await localLogin();
+      }
+      setUser(found);
+      setSessionUnknown(false);
+      return found;
+    } catch (error) {
+      // Caught here: this provider sits in the root layout above every error boundary.
+      console.warn('[Auth] No answer to the session check:', error);
+      setSessionUnknown(true);
+      return undefined;
+    }
+  }, []);
+
+  useEffect(() => {
+    void recheckSession().finally(() => setLoading(false));
+  }, [recheckSession]); // Only runs once, on mount
 
   useEffect(() => {
     // A cookie-authenticated request answered 401, e.g. after the laptop slept
@@ -137,6 +149,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider value={{
       user,
       loading,
+      sessionUnknown,
+      recheckSession,
       login,
       microsoftLogin,
       logout,

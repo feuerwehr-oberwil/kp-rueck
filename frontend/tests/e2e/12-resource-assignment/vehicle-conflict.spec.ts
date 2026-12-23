@@ -20,7 +20,7 @@ import {
  * («neu»), and the operator picks a card by hand (owner pick 2B, 24.11.2026 – never on two):
  * «Jetzt verschieben» takes it off the first card, «Danach vormerken» plans it for the second.
  * Once the first card lets it go, the second card's band says «DANACH · JETZT FREI» and
- * «Zuteilen» puts it there. Enter and Esc change nothing (owner pick #3, 23.11.2026).
+ * «Zuweisen» puts it there. Enter and Esc change nothing (owner pick #3, 23.11.2026).
  *
  * Pinned before the board page was split (2026-09-23): the quick-assign path
  * runs through the page's own conflict wrappers, not only the provider's.
@@ -56,7 +56,7 @@ function card(page: import('@playwright/test').Page, index: number) {
 async function quickAssignToSecondCard(page: import('@playwright/test').Page) {
   await card(page, 1).click();
   await page.keyboard.press(String(vehicle.display_order));
-  const prompt = page.getByRole('alertdialog', { name: `${vehicle.name} ist schon im Einsatz` });
+  const prompt = page.getByRole('alertdialog', { name: `${vehicle.name} ist schon gebunden` });
   await expect(prompt).toBeVisible();
   await expect(prompt).toContainText('Bisher');
   await expect(prompt).toContainText(`${board.address} 1`);
@@ -81,7 +81,7 @@ test('«Jetzt verschieben» moves the vehicle off the first card', async ({ auth
   await expect.poll(() => vehicleHolders(page)).toEqual([board.incidents[1].id]);
 });
 
-test('«Danach vormerken» plans it; once free, «Zuteilen» puts it on the second card', async ({
+test('«Danach vormerken» plans it; once free, «Zuweisen» puts it on the second card', async ({
   authenticatedPage: page,
 }) => {
   const prompt = await quickAssignToSecondCard(page);
@@ -104,7 +104,7 @@ test('«Danach vormerken» plans it; once free, «Zuteilen» puts it on the seco
   });
 
   await expect(band).toContainText('DANACH · JETZT FREI');
-  await band.getByRole('button', { name: 'Zuteilen' }).click();
+  await band.getByRole('button', { name: 'Zuweisen' }).click();
   await expect.poll(() => vehicleHolders(page)).toEqual([board.incidents[1].id]);
   await expect(card(page, 1).getByLabel(/Danach vorgemerkt/)).toHaveCount(0);
 });

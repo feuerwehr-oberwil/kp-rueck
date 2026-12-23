@@ -98,8 +98,9 @@ below; a deliberate exception goes into the rule's allow-list with its reason.
 | focus | `--ring` (= `--sel-line`) | red/amber only via the field-state helpers |
 | «this one» – landed, highlighted | `this-one-ring` (globals.css) | two beats of ink, then gone |
 | Hoch / Mittel / Niedrig | `--prio-high` / `--prio-medium` / `--prio-low` (`border-l-prio-*`, `text-prio-*`, `bg-prio-*`); hex mirror `PRIORITY_COLORS` | one value per priority, test-pinned |
+| an empty checkbox, a switch that is off | `--control-edge` | ≥ 3:1 on every surface; text fields keep `--input` |
 | danger / error | `destructive`, text `text-destructive` | |
-| «schau hin» | `warning` fill / edge, `text-warning` (= `warning-foreground`) | |
+| «schau hin» | `warning` fill / edge, `text-warning` (= `warning-foreground`); words on the solid fill `text-on-warning` | dark ink day and night, never amber on amber |
 | frei / verfügbar | `--free`, read only through `RESOURCE_STATE_*` / `RESOURCE_FREE_TEXT_CLASS` | |
 | ✓ bestätigt | `success`, `text-success` | always with ✓ or a word |
 | status with crews out | `STATUS_ACCENT` (lib/kanban-utils.ts) | the one table that keeps palette steps |
@@ -113,7 +114,9 @@ below; a deliberate exception goes into the rule's allow-list with its reason.
 Every semantic colour that is also written as TEXT has a text tone (`--destructive-text`,
 `--success-text`, `--warning-text`, `--free-text`, `--prio-*-text`), wired through
 `--text-color-*` in `@theme`: `text-success` reads the text tone, `bg-success` / `border-success`
-the fill. At night the fill tones measured ~2:1 as words.
+the fill. At night the red fill measures ~2:1 as a word; the amber and green fills are light at
+night (8:1 and 6.6:1 on a card), so words ON them are dark: `text-on-warning`, and `text-card` for
+a ✓ on green.
 
 ### The roles
 
@@ -146,18 +149,23 @@ the fill. At night the fill tones measured ~2:1 as words.
   the connection is lost (its top row only, `data-page-head`),
   an offline notice («not a fault, but look»), a non-blocking form advice. Never a plain fact
   and never «Übung» any more (2026-10-24, VISUAL-03 pick A; ENT-09).
+- **Grey is the quietest words get.** `text-muted-foreground`, never faded again (`/60`, or an
+  `opacity-*` parent): that measured 2.7:1. ESLint holds it for text elements; glyphs may be fainter.
+  A closed Meldung or an answered request says «done» with the grey stripe and grey words.
 - **Facts are ink.** «EL» is the neutral ink chip of the column count (`bg-foreground/10
   text-foreground`); «n gebunden» is plain `text-muted-foreground` beside the green «n frei»;
   an open-Reko count beside «frei» is muted too; the /feld source tags («Als Fahrer», «Reko»,
   «Magazin») are the muted chip; a material's «Standort», the wall's «Nur lesen» chip likewise.
   Card, dialog and menu icons are muted (training screens included, COL-07) – red stays only on
   «kritisch / eskalieren».
+- **One sign per place.** Verlauf, Appell, Checkliste and Hilfe open from several menus; each
+  takes its glyph from `SURFACE_ICONS` (`frontend/components/ui/surface-icons.ts`).
 - **Availability marks, three states** (`RESOURCE_STATE_DOT_CLASSES` in
   `lib/resource-status.ts` – use it, don't hand-roll): frei = green filled dot, gebunden =
   hollow ink ring (`inset-ring`, the dot keeps its size), nicht verfügbar = faint grey.
   The outline badge for gebunden is ink as well. A written «n frei» is `RESOURCE_FREE_TEXT_CLASS`.
 - **Green has two roles, told apart by shape** (ENT-11 A): **frei / verfügbar** – the dot and
-  badge above, via `--free` only; and **✓ bestätigt** – «Synchronisiert», Rapport erfasst,
+  badge above, via `--free` only; and **✓ bestätigt** – «Synchronisiert», Rapport abgeschlossen,
   Import abgeschlossen, Reko vor Ort, a sent Meldung – always with a ✓ or the word, only via the
   `success` token. On the Lagekarte a small green dot on a vehicle label says «sendet» (COL-04 A).
   Green is never «selected» (a toggled filter such as «Nur verfügbare» uses the selected state

@@ -403,7 +403,7 @@ function TemplateRow({
       <div className="flex items-center gap-2">
         <div
           ref={handleRef}
-          className={readOnly ? 'text-muted-foreground/40' : 'cursor-grab active:cursor-grabbing touch-none'}
+          className={readOnly ? undefined : 'cursor-grab active:cursor-grabbing touch-none'}
           aria-hidden="true"
         >
           <GripVertical className="h-4 w-4 text-muted-foreground" />

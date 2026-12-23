@@ -516,6 +516,10 @@ export const DroppableColumn = memo(function DroppableColumn({
       <div
         ref={bodyRef}
         data-board-scroll
+        // Takes the focus back when a card's ✕ goes with what it deleted (`useReturnFocus`) – not
+        // the card: a focused card reads as the selected one, and the keys act on that.
+        data-focus-home
+        tabIndex={-1}
         className={cn(
           // `overscroll-y-contain`, NOT `overscroll-contain`: a column body with
           // `overflow-y: auto` has its `overflow-x: visible` computed to `auto`,
@@ -530,7 +534,7 @@ export const DroppableColumn = memo(function DroppableColumn({
           // box-shadow never scrolls). The right 4px doubles as the scrollbar
           // gutter so the bar does not sit on the cards.
           // No bottom padding: the `ScrollEndFade` closing the list is its end room.
-          "flex-1 space-y-3 overflow-y-auto overscroll-y-contain pt-2 px-1 rounded-lg transition-all min-h-[200px] relative",
+          "flex-1 space-y-3 overflow-y-auto overscroll-y-contain pt-2 px-1 rounded-lg outline-none transition-all min-h-[200px] relative",
           isOver && operations.length === 0 && "drop-zone-active"
         )}
         role="region"
@@ -556,7 +560,7 @@ export const DroppableColumn = memo(function DroppableColumn({
         )}
         {isEmpty && !isOver && !(trainingEmptyHint && !searchActive) && (
           <div className="flex items-center justify-center h-32">
-            <p className="text-sm text-muted-foreground/70 select-none">
+            <p className="text-sm text-muted-foreground select-none">
               {searchActive ? t('column.noMatches') : t('column.empty')}
             </p>
           </div>

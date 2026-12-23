@@ -191,7 +191,7 @@ describe('Ereignisse — while the list is still read', () => {
     list.error = 'HTTP 500'
     renderWithIntl(<EventsPage />)
     expect(screen.queryByText(/Keine Ereignisse vorhanden/)).toBeNull()
-    expect(screen.getByRole('alert')).toHaveTextContent('Ereignisse konnten nicht geladen werden')
+    expect(screen.getByRole('alert')).toHaveTextContent('Ereignisse nicht geladen')
     // the panel says it: no toast beside it
     expect(showFailedRead('API Fehler')).toBe(false)
     expect(toast.error).not.toHaveBeenCalled()

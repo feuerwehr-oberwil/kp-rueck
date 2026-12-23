@@ -296,7 +296,7 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
           <button
             type="button"
             onClick={showAll}
-            className="inline-flex min-h-8 shrink-0 cursor-pointer items-center underline underline-offset-2 decoration-muted-foreground/50 hover:text-foreground"
+            className="inline-flex min-h-8 phone:min-h-11 shrink-0 cursor-pointer items-center underline underline-offset-2 decoration-muted-foreground/50 hover:text-foreground"
           >
             {t("showAll")}
           </button>
@@ -851,7 +851,7 @@ function JournalComposer({
           <button
             type="button"
             onClick={onCancelCorrection}
-            className="inline-flex min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-muted hover:text-foreground"
+            className="inline-flex min-h-8 min-w-8 phone:min-h-11 phone:min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-muted hover:text-foreground"
             aria-label={t("cancelCorrection")}
             title={t("cancelCorrection")}
           >

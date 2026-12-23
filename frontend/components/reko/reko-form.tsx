@@ -11,8 +11,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertCircle, Binoculars, MapPin, CircleCheck, CloudCheck, CloudOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { apiClient, type ApiDangersAssessment, type ApiEffortEstimation, type ApiRekoReportResponse } from '@/lib/api-client'
-import { ApiError } from '@/lib/api/types'
-import { LinkInvalidCard } from '@/components/link-page/link-page'
+import { isRefused } from '@/lib/api/types'
+import { LinkInvalidCard, LinkUnreachableCard } from '@/components/link-page/link-page'
 import {
   EMPTY_REKO_FORM,
   RekoReportForm,
@@ -45,12 +45,11 @@ function linkPhotoUrl(incidentId: string, token: string, filename: string): stri
 
 export default function RekoForm() {
   const params = useSearchParams()
-  const t = useTranslations('reko.form')
   const incidentId = params.get('incident_id')
   const token = params.get('token')
   const personnelId = params.get('personnel_id')
   // A link without its incident or token is dead before it loads: the /alarm card.
-  if (!incidentId || !token) return <LinkInvalidCard title={t('invalidTitle')} description={t('invalidLink')} />
+  if (!incidentId || !token) return <LinkInvalidCard />
   return <FieldReport key={JSON.stringify([incidentId, token, personnelId])} incidentId={incidentId}
     token={token} personnelId={personnelId} returnTo={params.get('return_to')} />
 }
@@ -110,7 +109,9 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   /** Whether this phone has a network at all — the difference between "es
    *  kommt nicht durch" (a fault) and "kein Netz" (a cellar, and normal). */
   const [online, setOnline] = useState(true)
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  /** Counts up with «Erneut versuchen», which reads the report again. */
+  const [loadRound, setLoadRound] = useState(0)
   // The server refused the link: the /alarm card (as for a link without a token) — one
   // message in the crew's words, not «Token» plus an «API Fehler» toast.
   const [linkInvalid, setLinkInvalid] = useState(false)
@@ -289,12 +290,10 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       } catch (error) {
         if (!active) return
         console.error('Failed to load form:', error)
-        // 4xx = the server refused this link (expired, revoked, wrong incident);
-        // anything else is the connection, which a new link would not fix.
-        if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        if (isRefused(error)) {
           setLinkInvalid(true)
         } else {
-          setValidationError(t('loadError'))
+          setLoadFailed(true)
         }
       } finally {
         if (active) setIsLoading(false)
@@ -304,7 +303,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     void init()
     return () => { active = false }
   })
-  useEffect(() => loadForm(), [incidentId, token, personnelId])
+  useEffect(() => loadForm(), [incidentId, token, personnelId, loadRound])
 
   function restore(version: RecoverableDraft, server: RekoFormData) {
     restored.current = version
@@ -490,15 +489,15 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   }
 
   if (linkInvalid) {
-    return <LinkInvalidCard title={t('invalidTitle')} description={t('invalidLink')} />
+    return <LinkInvalidCard />
   }
 
-  if (validationError) {
+  if (loadFailed) {
     return (
-      <Alert variant="destructive">
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>{validationError}</AlertDescription>
-      </Alert>
+      <LinkUnreachableCard
+        description={t('loadError')}
+        onRetry={() => { setLoadFailed(false); setIsLoading(true); setLoadRound(round => round + 1) }}
+      />
     )
   }
 

@@ -1,4 +1,5 @@
 import { LucideIcon, Binoculars, MessageCircle, Users, Truck, Package, Printer, Copy, LifeBuoy } from 'lucide-react'
+import { SURFACE_ICONS } from '@/components/ui/surface-icons'
 import { translateOutsideReact } from '@/lib/i18n-messages'
 import { LAGEBLATT_AUTODOWNLOAD_KEY } from '@/lib/lageblatt'
 import { isBooleanRecord, readJson } from '@/lib/utils/safe-storage'
@@ -228,7 +229,7 @@ export function generateChecklistTasks(params: {
         linkAction(params.onCopyCheckInLink, params.onPrintCheckInLink),
         {
           label: translateOutsideReact('checklist.actions.openAttendance'),
-          icon: Users,
+          icon: SURFACE_ICONS.appell,
           variant: 'outline',
           onClick: params.onOpenAttendance
         }

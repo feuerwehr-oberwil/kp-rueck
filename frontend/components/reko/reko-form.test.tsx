@@ -55,10 +55,14 @@ describe('RekoForm — a dead link', () => {
 
   it('a connection failure is not called a dead link', async () => {
     params.value = new URLSearchParams({ incident_id: 'inc-1', token: 'ok' })
-    getRekoForm.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    getRekoForm.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new ApiError('Forbidden', 403))
     renderWithIntl(<RekoForm />)
     expect(await screen.findByText(/konnte nicht geladen werden/)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Link ungültig oder abgelaufen' })).toBeNull()
+
+    // The button reads it again: this time the server answers, and refuses the link.
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(await screen.findByRole('heading', { name: 'Link ungültig oder abgelaufen' })).toBeInTheDocument()
   })
 })
 
@@ -339,7 +343,8 @@ describe('field report autosave', () => {
       // While the save is out: this phone deletes one photo and uploads another; the KP deletes
       // one and adds one – the answer was read before this phone's two landed.
       deleteRekoPhoto.mockResolvedValueOnce(undefined)
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Foto 1 verwerfen' })) })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Foto 1 löschen' })) })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Löschen' })) })
       uploadRekoPhoto.mockResolvedValueOnce({ filename: 'neu.jpg' })
       const input = container.querySelector('input[type="file"]:not([capture])') as HTMLInputElement
       await act(async () => {

@@ -13,7 +13,7 @@ import { getApiUrl } from '../env'
 import { emitAppEvent } from '../app-events'
 import { toast } from 'sonner'
 import { translateOutsideReact } from '../i18n-messages'
-import { ApiError, NetworkError } from './types'
+import { ApiError, isRefusedStatus, NetworkError } from './types'
 import { detailOf, errorCodeOf, errorParamsOf, messageForErrorCode } from './error-codes'
 
 /**
@@ -138,6 +138,9 @@ export function markRestReachable() {
   dismissOutageToast(CONNECTION_TOAST_ID)
 }
 
+/** The `detail` of the backend's catch-all 500 (backend/app/main.py): no sentence to show. */
+const UNHANDLED_DETAIL = 'Interner Serverfehler'
+
 /** What `request()` accepts on top of `fetch`'s own options. */
 export type RequestOptions = RequestInit & {
   auth?: 'session' | 'link'
@@ -245,7 +248,9 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
     // console.warn, not error: the Next.js error overlay must not take over the page.
     console.warn(`[API Error] ${method} ${endpoint}: ${response.status} ${response.statusText}`, errorText)
 
-    let errorMessage = `${response.status} ${response.statusText}`
+    // The operator reads a sentence, never the status line or a proxy's English text (that is
+    // in the console above): the backend's own one if it sent one, else what the class means.
+    let ownSentence: string | undefined
     let errorCode: string | undefined
     let errorParams: Record<string, string | number> | undefined
     try {
@@ -254,17 +259,21 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
       // fallback for a code this build does not know.
       errorCode = errorCodeOf(errorJson)
       errorParams = errorParamsOf(errorJson)
-      errorMessage = messageForErrorCode(errorJson) ?? detailOf(errorJson) ?? errorMessage
+      ownSentence = messageForErrorCode(errorJson) ?? detailOf(errorJson)
+      if (ownSentence === UNHANDLED_DETAIL) ownSentence = undefined
     } catch {
-      // Not JSON: the text itself, when it is short enough to be a message.
-      if (errorText && errorText.length < 200) errorMessage = errorText
+      // Not JSON: a proxy's page.
     }
 
-    const isRetryable = response.status >= 500 || response.status === 429 || response.status === 408
-    if (isRetryable && retryCount < maxRetries) {
+    // Not a refusal: the same request may pass in a moment.
+    const isFault = !isRefusedStatus(response.status)
+    if (isFault && retryCount < maxRetries) {
       await sleep(getBackoffDelay(retryCount))
       continue
     }
+    const errorMessage = ownSentence ?? translateOutsideReact(
+      response.status === 429 ? 'errors.api.tooManyRequests' : isFault ? 'errors.api.serverFault' : 'errors.api.unknown',
+    )
 
     const isConflict = response.status === 409
     const error = new ApiError(errorMessage, response.status, isConflict, errorCode, errorParams)
@@ -280,8 +289,13 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
 
     // No toast for 401 (the session-expired event above says it once) nor for 409 (the
     // caller says it with context).
-    if (!skipToast && isGetRequest && response.status >= 500) showFailedRead(translateOutsideReact('errors.api.title'), errorMessage)
-    else if (!skipToast && response.status !== 401 && !isConflict) {
+    if (!skipToast && isFault) {
+      // Every request of a page fails together: one card per sentence, not nine. A write has a card
+      // of its own: the page may speak for its reads, never for what was not saved.
+      const [title, description] = ownSentence ? [translateOutsideReact('errors.api.title'), ownSentence] : [errorMessage]
+      if (isGetRequest) showFailedRead(title, description)
+      else toast.error(title, { id: `api-write-failed:${description ?? title}`, description })
+    } else if (!skipToast && response.status !== 401 && !isConflict) {
       toast.error(translateOutsideReact('errors.api.title'), {
         description: errorMessage,
       })

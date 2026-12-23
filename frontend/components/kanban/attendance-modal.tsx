@@ -47,16 +47,19 @@ import { PersonName } from "@/components/person-name"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { CheckCircle2, Circle, LogIn, LogOut, Trash2, Users } from 'lucide-react'
+import { CheckCircle2, Circle, LogIn, LogOut, RefreshCw, Trash2 } from 'lucide-react'
+import { SURFACE_ICONS } from '@/components/ui/surface-icons'
 import { apiClient, type ApiCheckInResponse, type ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter, ResponsiveDialogToolbar } from '@/components/ui/responsive-dialog'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { LoadingStatus } from '@/components/ui/shell-loader'
 import { Button } from '@/components/ui/button'
+import { ResourcesNotLoaded } from '@/components/board-load-error'
 import { SearchInput } from '@/components/ui/search-input'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CheckOutAssignedDialog } from '@/components/attendance/check-out-assigned-dialog'
+import { useCheckOutUndo } from '@/components/attendance/use-check-out-undo'
 import { QuickAddPersonnel } from '@/components/quick-add-personnel'
 import { DiveraIncomingBlock } from '@/components/kanban/divera-incoming-block'
 import { PlannedTimeClock, PlannedTimePicker, type PlanKind } from '@/components/attendance/planned-time'
@@ -183,7 +186,13 @@ interface AttendanceModalProps {
   canCheckIn?: boolean
 }
 
-export function AttendanceModal({
+/** One instance per Ereignis: a list, a question or a failure of the last one never stands under
+ *  the next one's title. */
+export function AttendanceModal(props: AttendanceModalProps) {
+  return <AttendanceOfEvent key={props.eventId} {...props} />
+}
+
+function AttendanceOfEvent({
   open,
   onOpenChange,
   eventId,
@@ -194,10 +203,14 @@ export function AttendanceModal({
 }: AttendanceModalProps) {
   const t = useTranslations('kanban.attendance')
   const tCommon = useTranslations('kanban.common')
+  const tDash = useTranslations('kanban.dashboard')
+  const tLoadError = useTranslations('common.boardLoadError')
   const isMobile = useIsMobile()
   const [people, setPeople] = useState<ApiPersonnelListItem[]>([])
   const [search, setSearch] = useState('')
   const [isLoading, setIsLoading] = useState(true)
+  /** No list has come yet: «Keine Personen gefunden» would be a statement about the station. */
+  const [loadFailed, setLoadFailed] = useState(false)
   const held = useHeldHeight<HTMLDivElement>('kp-attendance-height', isLoading)
   const [confirmOut, setConfirmOut] = useState<{ person: ApiPersonnelListItem; where: string } | null>(null)
   const [confirmOutAll, setConfirmOutAll] = useState(false)
@@ -205,14 +218,27 @@ export function AttendanceModal({
   // not check somebody in and straight back out.
   const busyRef = useRef<Set<string>>(new Set())
 
+  // A list asked for before a write (or before a newer read) shows the row as it was: a late one
+  // must not put it back, or the next tap acts on it.
+  const readSeq = useRef(0)
+  const writeSeq = useRef(0)
   const load = useCallback(async () => {
+    const read = ++readSeq.current
     try {
-      const data = await apiClient.getEventCheckInList(eventId)
-      setPeople(data.personnel)
+      let writes: number
+      let personnel: ApiPersonnelListItem[]
+      do {
+        writes = writeSeq.current
+        personnel = (await apiClient.getEventCheckInList(eventId)).personnel
+      } while (read === readSeq.current && writes !== writeSeq.current)
+      if (read !== readSeq.current) return
+      setPeople(personnel)
+      setLoadFailed(false)
     } catch (error) {
       console.error('Failed to load attendance:', error)
+      if (read === readSeq.current) setLoadFailed(true)
     } finally {
-      setIsLoading(false)
+      if (read === readSeq.current) setIsLoading(false)
     }
   }, [eventId])
 
@@ -237,6 +263,7 @@ export function AttendanceModal({
   // board's roster row carries the functions; the Appell row's name, Grad and tags win.
   const matchesPerson = usePersonMatcher()
   const { personnel: boardPersonnel } = useOperations()
+  const offerUndo = useCheckOutUndo(eventId)
   const visible = useMemo(() => {
     if (!search.trim()) return sorted
     const boardById = new Map(boardPersonnel.map((p) => [p.id, p]))
@@ -246,6 +273,7 @@ export function AttendanceModal({
   }, [sorted, search, matchesPerson, boardPersonnel])
 
   const applyLocally = (personId: string, patch: Partial<ApiPersonnelListItem>) => {
+    writeSeq.current++
     setPeople((previous) => previous.map((p) => (p.id === personId ? { ...p, ...patch } : p)))
   }
 
@@ -268,15 +296,35 @@ export function AttendanceModal({
     try {
       applyAnswer(await request)
     } catch (error) {
-      console.error(`${what} failed:`, error)
-      toast.error(t('writeFailed'), { description: ApiError.archivedReason(error) })
-      void load()
+      writeFailed(what, error)
     }
+  }
+  const writeFailed = (what: string, error: unknown) => {
+    console.error(`${what} failed:`, error)
+    toast.error(t('writeFailed'), { description: ApiError.archivedReason(error) })
+    void load()
   }
 
   const checkIn = (person: ApiPersonnelListItem) => write(apiClient.checkInPersonnelForEvent(person.id, eventId), 'Check-in')
 
-  const checkOut = (person: ApiPersonnelListItem) => write(apiClient.checkOutPersonnelForEvent(person.id, eventId), 'Check-out')
+  /**
+   * `onlyIfFree`: the row's own click on somebody shown free – the server refuses (409) when they
+   * are bound after all, and the Appell asks. After the question it goes without it. The toast's
+   * «Rückgängig» puts the same stint back.
+   */
+  const checkOut = async (person: ApiPersonnelListItem, { onlyIfFree = false }: { onlyIfFree?: boolean } = {}) => {
+    try {
+      const answer = await apiClient.checkOutPersonnelForEvent(person.id, eventId, { onlyIfFree })
+      applyAnswer(answer)
+      offerUndo(person, answer, { key: 'appell-check-out', onBack: (row) => (row ? applyAnswer(row) : void load()) })
+    } catch (error) {
+      if (onlyIfFree && ApiError.isConflictError(error) && !ApiError.archivedReason(error)) {
+        setConfirmOut({ person, where: assignmentLabelFor?.(person) ?? '' })
+        return
+      }
+      writeFailed('Check-out', error)
+    }
+  }
 
   /** The bin: names the stint it shows by its departure, so a stale click takes nothing else. */
   const clearAttendance = (person: ApiPersonnelListItem) =>
@@ -314,7 +362,7 @@ export function AttendanceModal({
       const where = assignmentLabelFor?.(person)
       // Warn, then proceed — and never release the assignment behind their back.
       if (where) setConfirmOut({ person, where })
-      else await checkOut(person)
+      else await checkOut(person, { onlyIfFree: true })
     })
   }
 
@@ -348,7 +396,8 @@ export function AttendanceModal({
     people.some((person) => person.name.trim().toLowerCase() === name.trim().toLowerCase())
 
   const title = t('title', { event: eventName })
-  const summary = t('summary', { present: stats.present, left: stats.left, total: stats.total })
+  const notLoaded = loadFailed && people.length === 0
+  const summary = notLoaded ? tDash('notLoaded') : t('summary', { present: stats.present, left: stats.left, total: stats.total })
 
   const searchField = (
     <SearchInput
@@ -376,6 +425,14 @@ export function AttendanceModal({
       {isLoading ? (
         <div className="flex items-start justify-center py-6" style={held.style}>
           <LoadingStatus className="text-sm">{t('loading')}</LoadingStatus>
+        </div>
+      ) : notLoaded ? (
+        <div className="flex flex-col items-center">
+          <ResourcesNotLoaded label={tDash('notLoaded')} />
+          <Button variant="outline" onClick={() => { setIsLoading(true); void load() }}>
+            <RefreshCw aria-hidden="true" />
+            {tLoadError('retry')}
+          </Button>
         </div>
       ) : visible.length === 0 && search.trim() ? (
         <SearchEmptyState query={search} onClear={() => setSearch('')} />
@@ -438,7 +495,7 @@ export function AttendanceModal({
         title={
           isMobile ? title : (
             <>
-              <Users className="size-4" />
+              <SURFACE_ICONS.appell className="size-4" />
               {title}
             </>
           )

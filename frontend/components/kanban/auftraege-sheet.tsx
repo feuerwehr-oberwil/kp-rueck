@@ -646,11 +646,14 @@ function AuftragCard({
         cardRef.current = el
         registerRowRef(el)
       }}
+      // Takes the focus back when the ✕ of a Vormerkung goes with it (`useReturnFocus`).
+      data-focus-home
+      tabIndex={-1}
       // The Auftrag card is the ONE strong boundary: a raised card with a route-
       // coloured left accent. Its inner sub-sections are borderless peers, so the
       // primary visual split is always between Aufträge, not within one.
       className={cn(
-        "rounded-lg border border-l-[3px] bg-card transition-colors",
+        "rounded-lg border border-l-[3px] bg-card outline-none transition-colors",
         isDropOver && "ring-2 ring-sel-line bg-sel-wash",
       )}
       style={{ borderLeftColor: group.color ?? "var(--border)" }}

@@ -19,7 +19,7 @@ describe('ChoiceDialog', () => {
     renderWithIntl(
       <ChoiceDialog
         title="Doppelbelegung"
-        description="TLF ist schon im Einsatz."
+        description="TLF ist schon gebunden."
         choices={[choice('v', 'Jetzt verschieben'), choice('d', 'Danach vormerken')]}
         onCancel={vi.fn()}
       />,
@@ -42,7 +42,7 @@ describe('ChoiceDialog', () => {
     renderWithIntl(
       <ChoiceDialog
         title="Doppelbelegung"
-        description="TLF ist schon im Einsatz."
+        description="TLF ist schon gebunden."
         choices={[choice('v', 'Jetzt verschieben'), choice('d', 'Danach vormerken')]}
         onCancel={vi.fn()}
       />,
@@ -58,7 +58,7 @@ describe('ChoiceDialog', () => {
     renderWithIntl(
       <ChoiceDialog
         title="Doppelbelegung"
-        description="TLF ist schon im Einsatz."
+        description="TLF ist schon gebunden."
         choices={[choice('v', 'Jetzt verschieben'), choice('d', 'Danach vormerken')]}
         onCancel={vi.fn()}
       />,

@@ -7,6 +7,7 @@ const op = (id: string, over: Partial<RestoreState["operations"][number]> = {}) 
   crew: [] as { personnelId: string }[],
   vehicles: [] as { vehicleId: string }[],
   materials: [] as string[],
+  assignedReko: null as { id: string; name: string } | null,
   groupId: null as string | null,
   ...over,
 })
@@ -50,6 +51,19 @@ describe("checkRestore", () => {
     expect(checkRestore(person, state({ operations: [op("e1", { status: "complete" })] }))).toEqual({ reason: "targetClosed" })
     expect(checkRestore(person, state({ operations: [] }))).toEqual({ reason: "targetGone" })
     expect(checkRestore(person, state({ personnel: [] }))).toEqual({ reason: "resourceGone" })
+  })
+
+  it("puts a Reko back only while nobody else took it, and only with the function", () => {
+    const reko: Released = { kind: "reko", operationId: "e1", personId: "p1", name: "Meier", targetLabel: "x", purpose: "reko" }
+    const withReko = (isReko: boolean) => ({ personnel: [{ id: "p1", name: "Meier", status: "assigned", isReko }] })
+    // On another Reko at the same time is normal.
+    const other = op("e2", { assignedReko: { id: "p1", name: "Meier" } })
+    expect(checkRestore(reko, state({ ...withReko(true), operations: [op("e1"), other] }))).toBeNull()
+    expect(checkRestore(reko, state(withReko(false)))).toEqual({ reason: "notReko" })
+    const taken = op("e1", { assignedReko: { id: "p2", name: "Hofer" } })
+    expect(checkRestore(reko, state({ ...withReko(true), operations: [taken] }))).toEqual({ reason: "replaced", where: "Hofer" })
+    const back = op("e1", { assignedReko: { id: "p1", name: "Meier" } })
+    expect(checkRestore(reko, state({ ...withReko(true), operations: [back] }))).toEqual({ reason: "alreadyBack" })
   })
 
   it("respects «nicht einsatzbereit» for vehicles and material", () => {

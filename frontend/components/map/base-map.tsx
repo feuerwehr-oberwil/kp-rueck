@@ -27,6 +27,7 @@ import Map, {
 import { DARK_BASE_PAINT, DAY_BASE_PAINT, EMPTY_STYLE, MAPLIBRE_WORKER_URL, NIGHT_BASE_PAINT } from '@/lib/map-view'
 import { offlineBasemapFor, useMapMode } from '@/lib/hooks/use-map-mode'
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability'
+import { useEnlargedCanvas } from '@/lib/hooks/use-enlarged-canvas'
 import { useGlRecovery } from '@/lib/hooks/use-gl-recovery'
 import { useNightTheme } from '@/lib/hooks/use-night-theme'
 import { reportClientError } from '@/lib/report-error'
@@ -180,6 +181,12 @@ export interface BaseMapProps {
    * cannot undo this – `NIGHT_BASE_PAINT` is handed to the GL renderer, not to the canvas.
    */
   forceDayPaint?: boolean
+  /**
+   * How much a CSS transform around the map enlarges it (the wall map). The canvas gets that many
+   * more pixels and the raster basemap finer tiles, so both stay as sharp as without it – the
+   * raster's street names keep their size on screen.
+   */
+  enlarged?: number
   onClick?: (event: MapLayerMouseEvent) => void
   /** The live instance, for surfaces that drive it from outside (`fitBounds`, `flyTo`). */
   onLoad?: (map: MlMap) => void
@@ -279,9 +286,9 @@ export function baseLayerMoves(layers: OrderedLayer[]): LayerMove[] {
 /**
  * The live layer order, classified.
  *
- * The surfaces draw their overlays from GeoJSON sources they hand in as children; everything else
- * in the style – our raster basemap, and the offline vector style's own ~47 layers with their
- * `background` and vector sources – is basemap. Classifying by source type rather than by layer id
+ * The surfaces draw their overlays from GeoJSON sources they hand in as children, and the rain
+ * radar from an image source; everything else in the style – our raster basemap, and the offline
+ * vector style's own ~47 layers with their `background` and vector sources – is basemap. Classifying by source type rather than by layer id
  * keeps this true for overlays that do not exist yet, and needs no import of the overlay
  * components (which would be a cycle, and a list to keep in sync).
  */
@@ -291,7 +298,8 @@ function orderedLayers(map: MlMap): OrderedLayer[] {
   return (style.layers ?? []).map((layer) => {
     const id = 'source' in layer && typeof layer.source === 'string' ? layer.source : null
     const source = id ? sources[id] : undefined
-    return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || source?.type !== 'geojson' }
+    const overlay = source?.type === 'geojson' || source?.type === 'image'
+    return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || !overlay }
   })
 }
 
@@ -303,11 +311,20 @@ export function BaseMap({
   interactiveLayerIds,
   preserveDrawingBuffer,
   forceDayPaint,
+  enlarged = 1,
   onClick,
   onLoad,
   children,
 }: BaseMapProps) {
   const t = useTranslations('map')
+  const mapWords = {
+    'AttributionControl.ToggleAttribution': t('controls.attribution'),
+    'Map.Title': t('controls.map'),
+    'Marker.Title': t('controls.marker'),
+    'NavigationControl.ZoomIn': t('controls.zoomIn'),
+    'NavigationControl.ZoomOut': t('controls.zoomOut'),
+    'Popup.Close': t('controls.closePopup'),
+  }
   const { isOnline, getOnlineRasterBasemap, handleTileError } = useMapMode()
   const { availability } = useTileAvailability()
   // A paint spec is data handed to the renderer, so unlike a CSS class it has to be recomputed
@@ -396,7 +413,8 @@ export function BaseMap({
 
     const keepBaseBelowOverlays = () => {
       try {
-        if (!map.isStyleLoaded()) return
+        // Not only once `isStyleLoaded()`: that also waits for tiles, and a rebuilt basemap (another
+        // style, another `enlarged`) stayed on top of the lines until the next style change.
         for (const move of baseLayerMoves(orderedLayers(map))) {
           map.moveLayer(move.id, move.beforeId)
         }
@@ -411,6 +429,8 @@ export function BaseMap({
       map.off('styledata', keepBaseBelowOverlays)
     }
   }, [ready, gl.generation])
+
+  useEnlargedCanvas(mapRef, ready ? gl.generation : null, enlarged)
 
   const handleLoad = useCallback(
     (event: MapEvent) => {
@@ -461,6 +481,8 @@ export function BaseMap({
         // Zoom and gesture handling stay at MapLibre's defaults – continuous zoom is the point of
         // the migration, so nothing here re-imposes Leaflet's stepping.
         attributionControl={false}
+        // MapLibre's own words (zoom buttons, canvas, markers) in the app's language.
+        locale={mapWords}
       >
         <MapAttribution />
 
@@ -479,12 +501,13 @@ export function BaseMap({
             // `map_style` arrives one fetch after the first render – i.e. choosing a style in
             // Einstellungen did nothing until the page was reloaded twice. Keying on the tile URL
             // rebuilds source and layer instead. The re-added layer lands ON TOP of the overlays;
-            // the `styledata` guard above (`baseLayerMoves`) puts it back underneath.
-            key={raster.tiles[0]}
+            // the `styledata` guard above (`baseLayerMoves`) puts it back underneath. The tile size
+            // is in the key for the same reason: it changes with `enlarged`.
+            key={`${raster.tiles[0]} ${enlarged}`}
             id={BASE_SOURCE_ID}
             type="raster"
             tiles={raster.tiles}
-            tileSize={raster.tileSize}
+            tileSize={raster.tileSize / enlarged}
             maxzoom={raster.maxzoom}
             attribution={raster.attribution}
           >

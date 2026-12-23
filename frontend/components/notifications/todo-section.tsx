@@ -33,7 +33,7 @@ export function TodoSection({ state, readOnly = false }: { state: Pick<TodoState
       {state.open.length > 0 && (
         <h3 id="todo-heading" className="flex items-center gap-2 text-sm font-semibold text-warning-foreground">
           {t('heading')}
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-warning px-1.5 text-xs font-bold text-foreground">
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-warning px-1.5 text-xs font-bold text-on-warning">
             {state.open.length}
           </span>
         </h3>
@@ -189,7 +189,7 @@ function TodoRow({ todo, now, readOnly }: { todo: Todo; now: number; readOnly: b
       className={cn(
         'grid gap-1.5 rounded-lg border border-l-4 bg-card px-3 py-2 text-sm',
         todo.dismissed
-          ? 'border-border border-l-muted-foreground/40 opacity-70'
+          ? 'border-border border-l-muted-foreground/40 text-muted-foreground'
           : overdue
             ? 'border-destructive/50 border-l-destructive'
             : 'border-warning/60 border-l-warning',

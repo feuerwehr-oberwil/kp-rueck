@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/render-with-intl";
 import userEvent from "@testing-library/user-event";
 
@@ -13,6 +13,7 @@ const mockGetEvent = vi.fn();
 const mockGetSetupStatus = vi.fn();
 const mockGetDemoStatus = vi.fn();
 const mockGetMicrosoftAuthConfig = vi.fn();
+const mockSession = { sessionUnknown: false, recheckSession: vi.fn() };
 
 // Stable like the real Next router — the setup-status effect depends on it.
 const mockRouter = { push: mockPush, replace: mockReplace };
@@ -21,7 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/contexts/auth-context", () => ({
-  useAuth: () => ({ login: mockLogin, logout: mockLogout }),
+  useAuth: () => ({ login: mockLogin, logout: mockLogout, ...mockSession }),
 }));
 
 vi.mock("@/lib/contexts/event-context", () => ({
@@ -248,6 +249,38 @@ describe("LoginPage – beide Anmeldewege", () => {
     expect(
       screen.queryByRole("button", { name: /Mit Microsoft anmelden/i }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("LoginPage without an answer to the session check", () => {
+  it("says so instead of a form that cannot work, asks again, and reads the options once the server is back", async () => {
+    mockSession.sessionUnknown = true;
+    vi.useFakeTimers();
+    const view = renderWithIntl(<LoginPage />);
+    expect(screen.getByRole("heading", { name: "Server nicht erreichbar" })).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(mockSession.recheckSession).toHaveBeenCalledTimes(1);
+    expect(mockGetDemoStatus).not.toHaveBeenCalled();
+
+    vi.useRealTimers();
+    mockSession.sessionUnknown = false;
+    view.rerender(<LoginPage />);
+    // The options are read now, and the demo's own way in is offered.
+    expect(await screen.findByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeInTheDocument();
+    expect(mockGetDemoStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not let the read of the outage overrule the one after it", async () => {
+    let failFirst: (answer: null) => void = () => {};
+    mockGetDemoStatus.mockReturnValueOnce(new Promise((resolve) => { failFirst = resolve; }));
+    const view = renderWithIntl(<LoginPage />);
+    mockSession.sessionUnknown = true;
+    view.rerender(<LoginPage />);
+    mockSession.sessionUnknown = false;
+    view.rerender(<LoginPage />);
+    expect(await screen.findByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeInTheDocument();
+    await act(async () => failFirst(null));
+    expect(screen.getByRole("button", { name: /Anmelden als Bearbeiter/i })).toBeInTheDocument();
   });
 });
 

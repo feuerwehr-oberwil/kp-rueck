@@ -1,0 +1,23 @@
+import { act, renderHook } from "@testing-library/react"
+import { expect, it, vi } from "vitest"
+
+const getAllPersonnel = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/api-client", () => ({ apiClient: { getAllPersonnel }, NetworkError: { isNetworkError: () => false } }))
+
+import { usePersonnelList } from "./use-resource-lists"
+
+const E1 = "7920dc15-1f39-45f0-924a-ac144dafa878"
+const E2 = "0b0d0c56-6b0e-4d59-9b8f-0d6b3f1c2a11"
+
+it("a check-in that ends after a switch does not bring its Ereignis's roster to the next one", async () => {
+  getAllPersonnel.mockImplementation(async ({ event_id }) => [{ id: event_id, name: event_id, status: "available", tags: [] }])
+  const { result, rerender } = renderHook(({ id }) => usePersonnelList(id), { initialProps: { id: E1 } })
+  const refreshFirst = result.current.refreshPersonnel
+  await act(async () => void (await refreshFirst()))
+  expect(result.current.personnel.map((p) => p.id)).toEqual([E1])
+
+  rerender({ id: E2 })
+  await act(async () => void (await result.current.refreshPersonnel()))
+  await act(async () => void (await refreshFirst()))
+  expect(result.current.personnel.map((p) => p.id)).toEqual([E2])
+})

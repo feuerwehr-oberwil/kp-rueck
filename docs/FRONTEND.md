@@ -207,6 +207,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
     needs `relative` or its rows' sr-only labels stretch the page; a dialog/sheet header keeps
     2.5rem clear for the ✕ (globals.css); `ScrollArea` lays its content out at the viewport width
     (`[&>div]:!block`); at exactly 768px the board is desktop but the ≤768 44px touch rule applies.
+  - **44px on a phone, upright or sideways**: the `phone:` variant (`globals.css`: ≤768px, or a
+    coarse pointer on a window ≤500px high). The base rule sizes every control that sets no height
+    itself; a size class beats it, so a small control adds `phone:min-h-11` (`Button` does it for
+    all its sizes). A desk, a touch laptop included, stays dense.
   - `[data-overflow-ok]` exempts a deliberate case. Say why beside it.
 
 
@@ -308,6 +312,16 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   (also shown on the quiet phone, `/feld` and `/display` surfaces). Every «Rückgängig» is
   `undoToast` (`lib/toast-undo.ts`: unmuted, one shot, and the target of ⌘Z / Ctrl+Z).
   Phone placement reads `--nav-reserve` / `--sheet-top` / `--kb-inset` on `<html>`.
+- **Failed reads say so**: «nichts da» only after an answer. The transport (`lib/api/http.ts`)
+  says a server fault once for all requests, so a caller adds no toast of its own unless it names
+  what was not saved. A share link is «ungültig» only when the server refused it (`isRefused`,
+  `LinkInvalidCard`); every other failure is `LinkUnreachableCard`.
+- **The wall map is one scaled layer** (`wallScale` on `MapView`, `lib/hooks/use-wall-scale.ts`):
+  write every size for the map's own px, and it grows with the wall. Compare a DOM box with
+  `map.project()` only through `boxInside` (`lib/map-view.ts`).
+- **Focus goes back by itself**: `DialogContent`, `SheetContent` and `AlertDialogContent` carry
+  `ReturnFocus`. It also goes past a menu or a sheet that handed over. Write
+  `onCloseAutoFocus` only when the focus belongs somewhere else.
 - **Notification text**: toasts and the bell show a notification as line 1 = what is asked,
   line 2 = where · who, source as glyph (`lib/notification-format.ts`). The backend sends
   `type` + `params` (the facts, one shape per type) and a German `message`. One function in
@@ -355,7 +369,7 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   (`ClockSlot`), so the bar keeps every width. Who says the outage on screen claims it
   (`useOutageVoice`): then no toast repeats it. A failed read (5xx) still gets its toast, one per
   message – except while nothing was loaded at all (`reads: true`), where the head or
-  `BoardLoadErrorPanel` says it with the retry. The pages without a page head (/feld, /reko,
+  `BoardLoadErrorPanel` / `EventsNotLoaded` says it with the retry. The pages without a page head (/feld, /reko,
   /alarm, /check-in, login) have no claim: there the toast is the only voice (`lib/api/http.ts`).
 - **Form messages** (`components/ui/form-message.tsx`): say what is wrong with a field UNDER it.
   Red `error` blocks saving: `role="alert"`, the control gets `fieldMessageProps(id, 'error')`

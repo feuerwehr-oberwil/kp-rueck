@@ -41,13 +41,13 @@ import { PageNavigation } from '@/components/page-navigation'
 import { ProtectedRoute } from '@/components/protected-route'
 import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation"
 import { useIsMobile } from '@/components/ui/use-mobile'
+import { EventsNotLoaded } from '@/components/board-load-error'
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { ConnectionNotice } from '@/components/connection-notice'
 import { useBootGate } from '@/lib/boot-cover'
-import { useOutageVoice } from '@/lib/hooks/use-connection-lost'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
@@ -118,18 +118,6 @@ function downloadBlob(blob: Blob, filename: string) {
   document.body.removeChild(a)
 }
 
-/** In place of the list when it never came. It speaks for the failed read: no toast beside it. */
-function EventsLoadError({ onRetry }: { onRetry: () => void }) {
-  const t = useTranslations('events')
-  useOutageVoice({ reads: true })
-  return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-4 py-8 text-sm">
-      {t('page.loadFailed')}
-      <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={onRetry}>{t('page.retry')}</Button>
-    </div>
-  )
-}
-
 export default function EventsPage() {
   const t = useTranslations('events')
   // Anchor for the relative ages («vor 3d 4h», the board notation of
@@ -140,10 +128,10 @@ export default function EventsPage() {
   const tTraining = useTranslations('kanban')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { events, eventsTotal, isLoading, isEventLoaded, error, refreshEvents, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  const { events, eventsTotal, isLoading, isEventLoaded, error, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
   // Until the first list is in, and which one is open: no «Keine Ereignisse», and no list that
   // the banner of the open one then pushes down.
-  const listPending = !isEventLoaded || (isLoading && events.length === 0)
+  const listPending = !isEventLoaded || (isLoading && events.length === 0 && error === null)
   useBootGate('events', !listPending, t('emptyState.loading'))
   // Permanent delete is admin-only (DELETE /api/events/{id}); archiving stays with editors, and
   // so do the exports (CurrentEditor). A viewer reaches this page on a phone only, to switch.
@@ -602,13 +590,14 @@ export default function EventsPage() {
           <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
             {canCreate && (
               <>
-                <Button onClick={() => setShowCreateDialog(true)} size="sm" className="hidden sm:flex">
+                {/* One ink button per page: with an Ereignis open that is «Zum Board». */}
+                <Button variant={bannerEvent ? 'outline' : 'default'} onClick={() => setShowCreateDialog(true)} size="sm" className="hidden sm:flex">
                   <Plus className="size-3.5" />
                   {newEventLabel}
                 </Button>
                 {/* Phone (owner pick ENT-14 C): the header button keeps a WORD – «+ Neu», 44px –
                     instead of a bare «+»; the full label is its accessible name. */}
-                <Button onClick={() => setShowCreateDialog(true)} className="sm:hidden" aria-label={newEventLabel}>
+                <Button variant={bannerEvent ? 'outline' : 'default'} onClick={() => setShowCreateDialog(true)} className="sm:hidden" aria-label={newEventLabel}>
                   <Plus className="size-4" />
                   {t('page.newShort')}
                 </Button>
@@ -680,22 +669,23 @@ export default function EventsPage() {
             )}
 
             {/* The banner is search-immune by design, so a fruitless search
-                still needs its answer below it — only the "one event, and it
-                is selected" idle case renders nothing extra. */}
+                still needs its answer below it, and so does a list that did not
+                load — only the "one event, and it is selected" idle case renders
+                nothing extra. */}
             {listPending ? (
               <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm">
                 <LoadingStatus>{t('emptyState.loading')}</LoadingStatus>
               </div>
             ) : rowEvents.length === 0 && filteredArchivedEvents.length === 0 &&
-            (!bannerEvent || searchQuery.trim() !== '') ? (
+            (!bannerEvent || searchQuery.trim() !== '' || (error !== null && events.length === 0)) ? (
               events.length > 0 && searchQuery.trim() ? (
                 <SearchEmptyState
                   query={searchQuery}
                   onClear={() => setSearchQuery('')}
                   className="rounded-lg border border-border bg-card"
                 />
-              ) : error && events.length === 0 ? (
-                <EventsLoadError onRetry={() => void refreshEvents()} />
+              ) : error !== null && events.length === 0 ? (
+                <div className="flex justify-center pt-6"><EventsNotLoaded /></div>
               ) : (
                 <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
                   {t('page.emptyNone')}
@@ -759,7 +749,7 @@ export default function EventsPage() {
                       {t('page.archiveDisclosure', { count: filteredArchivedEvents.length })}
                     </button>
                     {archiveListOpen && (
-                      <div className="mt-3 divide-y divide-border/60 overflow-hidden rounded-lg border border-border bg-card opacity-70">
+                      <div className="mt-3 divide-y divide-border/60 overflow-hidden rounded-lg border border-border bg-card">
                         {filteredArchivedEvents.map((event) => (
                           <div
                             key={event.id}

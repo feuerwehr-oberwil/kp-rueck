@@ -36,10 +36,13 @@ export function AssignmentFilterControls({
   filters,
   resourceType,
   assignedVehicleNames,
+  focusSearch = false,
 }: {
   filters: AssignmentFilters
   resourceType: AssignmentResource | null
   assignedVehicleNames: string[]
+  /** Start in the search field: a step's focus rule would take «Zurück» (surface-step.tsx). */
+  focusSearch?: boolean
 }) {
   const t = useTranslations('kanban')
   const tEmpty = useTranslations('common.emptyState')
@@ -67,6 +70,7 @@ export function AssignmentFilterControls({
   const searchField = (
     <SearchInput
       ref={searchRef}
+      autoFocus={focusSearch}
       containerClassName={compactFilters ? "min-w-0 flex-1" : undefined}
       placeholder={
         resourceType === 'crew' ? t('assignmentDialog.searchCrew')

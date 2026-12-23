@@ -62,4 +62,16 @@ describe('the phone Einsatz card', () => {
     expect(row).toHaveTextContent('Sturmholz Oberwil')
     expect(row).toHaveTextContent('Stopp 2 von 2 · TLF · 1 Pers')
   })
+
+  it('says «Am Warten» with its reason, and follows a change on a mounted card', () => {
+    const card = (op: Operation) => <MobileIncidentCard operation={op} onClick={vi.fn()} formatLocation={(a) => a} />
+    const { rerender } = renderWithIntl(card(operation))
+    expect(screen.queryByText(/Am Warten/)).not.toBeInTheDocument()
+    rerender(card({ ...operation, amWarten: true, amWartenNote: 'Eigentümer kommt 21:15' }))
+    expect(screen.getByText('Am Warten · Eigentümer kommt 21:15')).toBeInTheDocument()
+    rerender(card({ ...operation, amWarten: true, amWartenNote: 'Schlüssel fehlt' }))
+    expect(screen.getByText('Am Warten · Schlüssel fehlt')).toBeInTheDocument()
+    rerender(card({ ...operation, amWarten: false, amWartenNote: 'Schlüssel fehlt' }))
+    expect(screen.queryByText(/Am Warten/)).not.toBeInTheDocument()
+  })
 })

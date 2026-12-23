@@ -222,10 +222,10 @@ test.describe('/feld: die Tür und der Magazin-Blick', { tag: '@smoke' }, () => 
 
       // …and NO toast. `unlockFeld` passes `skipToast` on purpose
       // (`lib/api-client.ts`): a mistyped PIN is the expected answer to a wet
-      // thumb, not a fault worth an "API Fehler" card sliding over the screen.
+      // thumb, not a fault worth a «Das hat nicht geklappt» card sliding over the screen.
       // Drop that flag and every typo becomes a report of something broken.
       await expect(phone.locator('[data-sonner-toast]')).toHaveCount(0);
-      await expect(phone.getByText('API Fehler')).toHaveCount(0);
+      await expect(phone.getByText('Das hat nicht geklappt')).toHaveCount(0);
     } finally {
       await phone.context().close();
     }

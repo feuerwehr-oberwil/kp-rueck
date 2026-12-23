@@ -7,7 +7,7 @@
  * `isPersonOccupied` flags — including special-function holders (Fahrer,
  * Telefondienst, …) who are on no incident at all, which claimed an Einsatz
  * that does not exist. This resolves the real engagement the same way the
- * assignment dialog's «Bereits im Einsatz» labels do: an incident's crew list
+ * assignment dialog's «Gebunden» labels do: an incident's crew list
  * names the incident (short address + type/Meldung), a route-level assignment
  * names the Auftrag. A person on neither is simply absent from the map — the
  * caller then falls back to the function name, never to a generic «Im Einsatz».

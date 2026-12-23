@@ -27,7 +27,7 @@ export function DeploymentBanner() {
       role="note"
       aria-label={t('ariaLabel', { label })}
       className={cn(
-        "flex shrink-0 items-center justify-center gap-2 border-b border-warning/50 bg-warning px-4 py-1 text-center text-xs font-extrabold tracking-[2px] text-warning-foreground uppercase",
+        "flex shrink-0 items-center justify-center gap-2 border-b border-warning/50 bg-warning px-4 py-1 text-center text-xs font-extrabold tracking-[2px] text-on-warning uppercase",
         // from the last visit: the room only, never the claim
         !confirmed && "invisible",
       )}

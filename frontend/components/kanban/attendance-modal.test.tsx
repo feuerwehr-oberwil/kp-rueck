@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { ApiError } from '@/lib/api/types'
 import type { ApiPersonnelListItem } from '@/lib/api-client'
 
 const getEventCheckInList = vi.fn()
@@ -12,7 +13,10 @@ const getEventDiveraResponses = vi.fn().mockResolvedValue(notConfigured)
 const setAttendancePlan = vi.fn()
 const clearPersonnelAttendance = vi.fn()
 
-vi.mock('@/lib/api-client', () => ({
+const undoToast = vi.fn()
+vi.mock('@/lib/toast-undo', () => ({ undoToast: (...args: unknown[]) => undoToast(...args) }))
+vi.mock('@/lib/api-client', async () => ({
+  ApiError: (await import('@/lib/api/types')).ApiError,
   apiClient: {
     getEventCheckInList: (...args: unknown[]) => getEventCheckInList(...args),
     checkInPersonnelForEvent: (...args: unknown[]) => checkInPersonnelForEvent(...args),
@@ -24,8 +28,9 @@ vi.mock('@/lib/api-client', () => ({
     clearPersonnelAttendance: (...args: unknown[]) => clearPersonnelAttendance(...args),
   },
 }))
+let announce = () => {}
 vi.mock('@/lib/websocket-client', () => ({
-  wsClient: { on: () => () => {}, getStatus: () => 'disconnected', onStatusChange: () => () => {} },
+  wsClient: { on: (_event: string, listener: () => void) => { announce = listener; return () => {} }, getStatus: () => 'disconnected', onStatusChange: () => () => {} },
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 // The board: Bürgin Anton is crew of Einsatz 12 (the Appell search finds people there too).
@@ -224,6 +229,7 @@ describe('AttendanceModal', () => {
     checkInPersonnelForEvent.mockClear()
     checkOutPersonnelForEvent.mockClear()
     clearPersonnelAttendance.mockReset()
+    undoToast.mockClear()
   })
 
   it('shows the three numbers and refuses to offer an action the backend would reject', async () => {
@@ -261,9 +267,64 @@ describe('AttendanceModal', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Frey Marc/ }))
     await waitFor(() => expect(checkInPersonnelForEvent).toHaveBeenCalledWith('Frey Marc', 'ev-1'))
 
+    checkOutPersonnelForEvent.mockResolvedValueOnce({
+      ...present, checked_in: false, checked_out_at: '2026-08-10T19:30:00Z', changed: true,
+    })
     await userEvent.click(screen.getByRole('button', { name: /Bürgin Anton/ }))
     await waitFor(() =>
-      expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1')
+      expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1', { onlyIfFree: true })
+    )
+    // «Rückgängig» puts the same stint back, by its departure.
+    await waitFor(() => expect(undoToast).toHaveBeenCalledWith('Bürgin Anton ausgecheckt', expect.anything()))
+    checkInPersonnelForEvent.mockResolvedValueOnce({ ...present, changed: true })
+    await act(() => undoToast.mock.calls[0][1].onUndo())
+    expect(checkInPersonnelForEvent).toHaveBeenLastCalledWith('Bürgin Anton', 'ev-1', { resume: '2026-08-10T19:30:00Z' })
+    expect(screen.getByRole('button', { name: /Bürgin Anton/ })).toHaveTextContent(`seit ${clockAt(present.checked_in_at!)}`)
+  })
+
+  it('says that the list did not load, not that nobody is here, and loads it again', async () => {
+    getEventCheckInList.mockRejectedValueOnce(new Error('502')).mockResolvedValue({ personnel: [absent], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut laden' }))
+    expect(await screen.findByRole('button', { name: /Frey Marc/ })).toBeInTheDocument()
+    expect(screen.queryByText('Nicht geladen')).not.toBeInTheDocument()
+  })
+
+  it('never shows the last Ereignis’s list under the next one’s title', async () => {
+    getEventCheckInList.mockResolvedValueOnce({ personnel: [absent], event_id: 'ev-1', event_name: 'Unwetter 08.08.' }).mockRejectedValueOnce(new Error('502'))
+    const view = renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
+    await screen.findByRole('button', { name: /Frey Marc/ })
+    view.rerender(<AttendanceModal open onOpenChange={() => {}} eventId="ev-2" eventName="Unwetter 09.08." />)
+    expect(await screen.findByRole('button', { name: 'Erneut laden' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Frey Marc/ })).not.toBeInTheDocument()
+  })
+
+  it('a list asked for before a check-in does not put the row back when it arrives late', async () => {
+    const roster = (row: ApiPersonnelListItem) => ({ personnel: [row], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    const here = { ...absent, checked_in: true, checked_in_at: '2026-08-10T18:47:00Z' }
+    getEventCheckInList.mockResolvedValue(roster(absent))
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
+    const row = await screen.findByRole('button', { name: /Frey Marc/ })
+
+    let answerLate: (value: unknown) => void = () => {}
+    getEventCheckInList.mockReturnValueOnce(new Promise((resolve) => { answerLate = resolve })).mockResolvedValue(roster(here))
+    act(() => announce())
+    checkInPersonnelForEvent.mockResolvedValueOnce(here)
+    await userEvent.click(row)
+    await waitFor(() => expect(row).toHaveTextContent('seit'))
+    await act(async () => answerLate(roster(absent)))
+    expect(row).toHaveTextContent('seit')
+  })
+
+  it('asks when the server knows the person is bound and the row did not', async () => {
+    getEventCheckInList.mockResolvedValue({ personnel: [present], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    checkOutPersonnelForEvent.mockRejectedValueOnce(new ApiError('bound', 409, true)).mockResolvedValueOnce({})
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
+
+    await userEvent.click(await screen.findByRole('button', { name: /Bürgin Anton/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Trotzdem auschecken' }))
+    await waitFor(() =>
+      expect(checkOutPersonnelForEvent).toHaveBeenLastCalledWith('Bürgin Anton', 'ev-1', { onlyIfFree: false })
     )
   })
 
@@ -381,7 +442,7 @@ describe('AttendanceModal', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Trotzdem auschecken' }))
     await waitFor(() =>
-      expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1')
+      expect(checkOutPersonnelForEvent).toHaveBeenCalledWith('Bürgin Anton', 'ev-1', { onlyIfFree: false })
     )
   })
 })

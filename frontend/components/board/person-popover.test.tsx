@@ -74,7 +74,7 @@ function person(extra: Partial<Person>): Person {
   return { id: 'p-sina', name: 'Unternährer Sina', role: 'Mannschaft', status: 'available', roleSortOrder: 1, checkedInAt: '2026-11-24T16:08:00Z', ...extra }
 }
 
-const release = { releaseCrew: vi.fn(), releaseRouteResource: vi.fn() }
+const release = { releaseCrew: vi.fn(), releaseReko: vi.fn(), releaseRouteResource: vi.fn() }
 
 /** Remounts the body, as the sidebar does when a person moves from «Frei» to «Gebunden». */
 let remount = () => {}

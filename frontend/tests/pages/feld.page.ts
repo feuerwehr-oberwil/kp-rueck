@@ -141,8 +141,8 @@ export class FeldPage extends BasePage {
     return this.page.locator('[data-slot="feld-leader-line"]', { hasText: name });
   }
 
-  /** The Rapport state chip: "kein Rapport" · "Entwurf" · "Rapport erfasst". */
-  rapportStateChip(state: 'kein Rapport' | 'Entwurf' | 'Rapport erfasst'): Locator {
+  /** The Rapport state chip: "kein Rapport" · "Entwurf" · "Rapport abgeschlossen". */
+  rapportStateChip(state: 'kein Rapport' | 'Entwurf' | 'Rapport abgeschlossen'): Locator {
     return this.page.getByText(state, { exact: true });
   }
 

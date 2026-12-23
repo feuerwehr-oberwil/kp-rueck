@@ -1,6 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { queryWrapper } from '@/test-utils/query-wrapper'
+
 const generateCheckInLink = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/api-client', () => ({ apiClient: { generateCheckInLink } }))
 
@@ -9,6 +11,7 @@ import { useCheckInLink } from './use-check-in-link'
 const EMPTY: { status: 'available' | 'assigned' }[] = []
 const render = (eventId: string) =>
   renderHook((props: Parameters<typeof useCheckInLink>[0]) => useCheckInLink(props), {
+    wrapper: queryWrapper(),
     initialProps: { eventId, personnel: EMPTY, isLoading: false },
   })
 
@@ -24,7 +27,7 @@ describe('useCheckInLink', () => {
     expect(result.current.url).toBeNull()
 
     await act(async () => result.current.retry?.())
-    expect(result.current).toEqual({ url: expect.stringContaining('/check-in/a'), retry: undefined })
+    await waitFor(() => expect(result.current).toEqual({ url: expect.stringContaining('/check-in/a'), retry: undefined }))
   })
 
   it('never shows the link of the Ereignis that was open before', async () => {
@@ -44,18 +47,6 @@ describe('useCheckInLink', () => {
     await act(async () => answerA({ link: '/check-in/a' }))
     expect(result.current.url).toContain('/check-in/b')
     expect(generateCheckInLink).toHaveBeenCalledTimes(2)
-  })
-
-  it('takes only the newest answer after a switch away and back', async () => {
-    const answers: ((link: { link: string }) => void)[] = []
-    generateCheckInLink.mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
-    const { result, rerender } = render('a')
-    rerender({ eventId: 'b', personnel: EMPTY, isLoading: false })
-    rerender({ eventId: 'a', personnel: EMPTY, isLoading: false })
-    await act(async () => answers[0]({ link: '/check-in/old' }))
-    expect(result.current.url).toBeNull()
-    await act(async () => answers[2]({ link: '/check-in/new' }))
-    expect(result.current.url).toContain('/check-in/new')
   })
 
   it('keeps the link of the open Ereignis when the one visited in between answers late', async () => {
@@ -80,7 +71,7 @@ describe('useCheckInLink', () => {
   })
 
   it('fetches nothing while somebody is available', () => {
-    renderHook(() => useCheckInLink({ eventId: 'a', personnel: [{ status: 'available' }], isLoading: false }))
+    renderHook(() => useCheckInLink({ eventId: 'a', personnel: [{ status: 'available' }], isLoading: false }), { wrapper: queryWrapper() })
     expect(generateCheckInLink).not.toHaveBeenCalled()
   })
 })

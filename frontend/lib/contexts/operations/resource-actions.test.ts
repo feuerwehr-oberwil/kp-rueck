@@ -138,11 +138,14 @@ describe('Reko assign and release', () => {
     expect(state.operations[0].assignedReko).not.toBeNull()
   })
 
-  it('releases exactly the known row', () => {
+  it('releases exactly the known row, and says whether it landed', async () => {
     api.unassignRekoPersonnel.mockResolvedValue(undefined)
-    const { actions } = board({ assignedReko: { id: 'p-sina', name: 'Unternährer Sina', assignmentId: 'a-1' } })
+    const { state, fresh } = board({ assignedReko: { id: 'p-sina', name: 'Unternährer Sina', assignmentId: 'a-1' } })
 
-    actions.removeReko('op-14')
+    api.unassignRekoPersonnel.mockRejectedValueOnce(new Error('502'))
+    expect(await fresh().removeReko('op-14')).toBe(false)
+    expect(state.operations[0].assignedReko?.id).toBe('p-sina')
+    expect(await fresh().removeReko('op-14')).toBe(true)
 
     expect(api.unassignRekoPersonnel).toHaveBeenCalledWith('op-14', 'p-sina', 'a-1')
   })

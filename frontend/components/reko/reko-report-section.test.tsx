@@ -121,7 +121,7 @@ describe('the Reko tab on the board: one live report, always editable', () => {
     renderWithIntl(<RekoReportSection incidentId="i-1" canEdit dense />)
 
     expect(await screen.findByDisplayValue('Keller halb voll')).toBeInTheDocument()
-    expect(screen.getByText('Entwurf – noch nicht eingereicht')).toBeInTheDocument()
+    expect(screen.getByText('Entwurf – noch nicht übermittelt')).toBeInTheDocument()
     expect(screen.getByText(/sobald «Einsatz relevant\?» beantwortet ist/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Nein' }))
 

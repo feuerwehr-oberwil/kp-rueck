@@ -36,8 +36,10 @@ export function BellButton({
         aria-label={t('bellAria', { count: state.count })}
         aria-pressed={pressed}
         className={cn(
-          'gap-1.5 border-2 border-warning bg-warning px-2.5 font-semibold text-foreground hover:bg-warning/85',
-          state.overdue && 'border-destructive bg-card text-destructive motion-safe:animate-pulse hover:bg-card',
+          // The `dark:` twins beat the outline variant's own night fill, which left the bell grey.
+          'gap-1.5 border-2 border-warning bg-warning px-2.5 font-semibold text-on-warning hover:bg-warning/85 hover:text-on-warning dark:border-warning dark:bg-warning dark:hover:bg-warning/85',
+          state.overdue &&
+            'border-destructive bg-card text-destructive motion-safe:animate-pulse hover:bg-card hover:text-destructive dark:border-destructive dark:bg-card dark:hover:bg-card',
           className,
         )}
         {...props}

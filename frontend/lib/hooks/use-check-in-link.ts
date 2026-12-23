@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { skipToken, useQuery } from '@tanstack/react-query'
 
 import { apiClient } from '@/lib/api-client'
 import type { Person } from '@/lib/contexts/personnel-context'
+import { queryKeys } from '@/lib/query/keys'
+import { useReader } from '@/lib/query/reader'
 
 /**
  * The check-in link behind the QR in the personnel sidebar, fetched once by itself while nobody is
  * available. Nobody pressed a button for it, so a failure is no toast: `retry` is set then, for the
- * place where the QR belongs.
+ * place where the QR belongs. «Link neu erzeugen» resets the query (`links-qr-sheet.tsx`), so the
+ * QR never stays on a link that has ended.
  */
 export function useCheckInLink({
   eventId,
@@ -17,30 +20,14 @@ export function useCheckInLink({
   eventId: string | undefined
   personnel: Pick<Person, 'status'>[]
   isLoading: boolean
-}): { url: string | null; retry?: () => Promise<void> } {
-  const [answer, setAnswer] = useState<{ eventId: string; url: string | null }>()
-  // A link of the Ereignis that was open before is no link for this one.
-  const current = answer?.eventId === eventId ? answer : undefined
-  const url = current?.url ?? null
-  /** The request under way for the open Ereignis. A change of Ereignis drops it: a late answer counts for nothing. */
-  const asked = useRef<symbol>(undefined)
-  useEffect(() => () => { asked.current = undefined }, [eventId])
-
-  const load = useCallback(async () => {
-    if (!eventId || asked.current) return
-    const request = Symbol(eventId)
-    asked.current = request
-    const link = await apiClient.generateCheckInLink(eventId, { skipToast: true }).then((answer) => answer.link, () => null)
-    if (asked.current !== request) return
-    asked.current = undefined
-    setAnswer({ eventId, url: link && `${window.location.origin}${link}` })
-  }, [eventId])
-
-  const answered = !!current
-  useEffect(() => {
-    if (!eventId || answered || isLoading || personnel.some((p) => p.status === 'available')) return
-    void load()
-  }, [eventId, answered, isLoading, personnel, load])
-
-  return { url, retry: current && !url ? load : undefined }
+}): { url: string | null; retry?: () => Promise<unknown> } {
+  const nobodyFree = !isLoading && !personnel.some((p) => p.status === 'available')
+  const { data, isError, refetch } = useQuery({
+    queryKey: queryKeys.checkInLink.of(useReader(), eventId ?? null),
+    queryFn: eventId && nobodyFree
+      ? async () => `${window.location.origin}${(await apiClient.generateCheckInLink(eventId)).link}`
+      : skipToken,
+    staleTime: Infinity,
+  })
+  return { url: data ?? null, retry: isError ? refetch : undefined }
 }

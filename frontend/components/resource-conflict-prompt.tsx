@@ -17,7 +17,7 @@ const strong = (chunks: ReactNode) => <strong className="font-semibold text-fore
  * only be in one place at a time. When an operator assigns one that is still on
  * another incident or Auftrag (see operations-context `resourceConflict`), this asks the
  * three questions that actually exist: move it here **Jetzt** (release it there), plan it
- * **Danach** here (it stays where it works; «Zuteilen» comes once it is free), or leave it
+ * **Danach** here (it stays where it works; «Zuweisen» comes once it is free), or leave it
  * alone. A resource is Jetzt on one holder only (owner pick 2B, 24.11.2026): «Auf beiden
  * führen» is gone, and the server refuses a second one (409 `resource_busy`).
  *

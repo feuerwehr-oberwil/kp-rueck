@@ -147,7 +147,7 @@ export function personMatchesQuery(
  *
  * Three axes, one precedence, and it is the same one the API documents:
  * `outOfService` («Nicht einsatzbereit») beats deployment («Im Einsatz»), which
- * beats «Verfügbar». Readiness is a station-wide fact and wins even for
+ * beats «Frei». Readiness is a station-wide fact and wins even for
  * consumables — a broken Ölbindemittel-Fass is not "unlimited", it is broken.
  *
  * Consumables (Ölbindemittel, Schaummittel, Bindevlies …) are otherwise stocked, not lent out:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardSide, estimateLabelWidth, focusOffset, labelMode, pickVisibleLabels, placeLabelSides, PHONE_LABEL_MIN_ZOOM, type LabelCandidate } from './map-labels'
+import { cardSide, estimateLabelWidth, focusOffset, labelMode, pickVisibleLabels, placeLabelSides, placeWallLabels, PHONE_LABEL_MIN_ZOOM, type LabelCandidate } from './map-labels'
 
 const GEOMETRY = { labelOffsetX: 20, labelHeight: 28, dotSize: 24 }
 
@@ -132,6 +132,83 @@ describe('placeLabelSides (desktop)', () => {
   it('flips a label that would hang off the map’s right edge', () => {
     const left = placeLabelSides([candidate('edge', 350, 100)], { ...GEOMETRY, viewport: { width: 390, height: 400 } })
     expect([...left]).toEqual(['edge'])
+  })
+})
+
+describe('placeWallLabels', () => {
+  const wall = (id: string, x: number, y: number, extra: Partial<LabelCandidate> = {}) => candidate(id, x, y, { shortWidth: 24, ...extra })
+  /** `id → «place»`, with a `#` where only the number is shown. */
+  const place = (candidates: LabelCandidate[], extra = {}) =>
+    Object.fromEntries(
+      [...placeWallLabels(candidates, { ...GEOMETRY, ...extra })].map(([id, label]) => [id, `${label.place}${label.short ? '#' : ''}`]),
+    )
+
+  it('keeps every address that has room', () => {
+    expect(place([wall('a', 200, 0), wall('b', 200, 100)])).toEqual({ a: 'right', b: 'right' })
+  })
+
+  it('gives the red Einsatz its address first, the other one goes left', () => {
+    expect(place([wall('mittel', 300, 0), wall('hoch', 300, 25, { priority: 'high' })])).toEqual({ hoch: 'right', mittel: 'left' })
+  })
+
+  it('shows only the number where the address fits on neither side', () => {
+    // Dots 75px to either side: the 100px address reaches both, the 24px number neither.
+    expect(place([wall('w', 125, 0), wall('c', 200, 0, { priority: 'high' }), wall('e', 275, 0)]).c).toBe('right#')
+  })
+
+  it('never lets an address cover another pin’s number', () => {
+    // The red address would fit on the right but for the number of the pin under it.
+    const { hoch, unten } = place([wall('hoch', 200, 0, { priority: 'high' }), wall('unten', 215, 26, { priority: 'low' })])
+    expect([hoch, unten]).toEqual(['left', 'right'])
+  })
+
+  it('moves a grey number out of the way of a red address', () => {
+    // A dot closes the red pin's left side; the grey pin's number reaches into its right one.
+    const { hoch, grau } = place([
+      wall('hoch', 200, 0, { priority: 'high' }),
+      wall('zu', 125, 0),
+      wall('grau', 240, 29, { priority: 'low' }),
+    ])
+    expect([hoch, grau]).toEqual(['right', 'below#'])
+  })
+
+  it('lets a number push the next one on, so that all of them fit', () => {
+    // Placed one by one, each on its first free side, two of these covered each other.
+    const size = { labelOffsetX: 24, labelHeight: 32, dotSize: 32 }
+    const pins = [wall('a', 538, 378), wall('b', 515, 297), wall('c', 563, 348), wall('d', 621, 373)]
+    const labels = placeWallLabels(pins.map((pin) => ({ ...pin, shortWidth: 30 })), size)
+    const boxes = [...labels].map(([id, { place: at, short }]) => {
+      const { x, y } = pins.find((pin) => pin.id === id) ?? { x: 0, y: 0 }
+      const width = short ? 30 : 100
+      const left = at === 'right' ? x + 24 : at === 'left' ? x - 24 - width : x - width / 2
+      const top = at === 'above' ? y - 56 : at === 'below' ? y + 24 : y - 16
+      return { left, top, right: left + width, bottom: top + 32 }
+    })
+    const overlap = boxes.some((a, i) =>
+      boxes.slice(i + 1).some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
+    )
+    expect(overlap).toBe(false)
+  })
+
+  it('puts a number with no free place where the least of it is covered', () => {
+    const dot = (x: number, y: number) => ({ x, y, width: 24, height: 24 })
+    // Right, left and above lie under a dot; below, a dot covers one corner.
+    expect(place([wall('c', 200, 0)], { obstacles: [dot(232, 0), dot(168, 0), dot(200, -34), dot(215, 40)] })).toEqual({ c: 'below#' })
+  })
+
+  it('hangs a number above its pin when dots take both sides, and below when the top is taken too', () => {
+    const sides = [wall('w', 160, 0), wall('e', 240, 0)]
+    expect(place([wall('c', 200, 0, { priority: 'high' }), ...sides]).c).toBe('above#')
+    expect(place([wall('c', 200, 0, { priority: 'high' }), ...sides, wall('n', 200, -40)]).c).toBe('below#')
+  })
+
+  it('moves a label out from under the open legend and off the map’s edge', () => {
+    expect(place([wall('a', 200, 100)], { obstacles: [{ x: 340, y: 100, width: 100, height: 200 }] })).toEqual({ a: 'left' })
+    expect(place([wall('a', 350, 100)], { viewport: { width: 390, height: 400 } })).toEqual({ a: 'left' })
+  })
+
+  it('keeps a pin off screen to its number', () => {
+    expect(place([wall('a', -10, 100)], { viewport: { width: 390, height: 400 } })).toEqual({ a: 'right#' })
   })
 })
 

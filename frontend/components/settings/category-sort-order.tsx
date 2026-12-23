@@ -97,7 +97,7 @@ function SortableItem({
     >
       <div
         ref={dragHandleRef}
-        className={readOnly ? 'text-muted-foreground/40' : 'cursor-grab active:cursor-grabbing touch-none'}
+        className={readOnly ? undefined : 'cursor-grab active:cursor-grabbing touch-none'}
       >
         <GripVertical className="h-5 w-5 text-muted-foreground" />
       </div>

@@ -530,6 +530,33 @@ describe("useKanbanShortcuts", () => {
   });
 
   describe("modifier-aware keys", () => {
+    it("leaves every browser combo alone, however much is selected", () => {
+      const gPrefix = makeGPrefix();
+      const operation = baseOp();
+      const vehicleTypes = [{ id: "v-3", key: "3", name: "Mowa" }];
+      renderHook(() =>
+        useKanbanShortcuts(baseState({ gPrefix, vehicleTypes, selectedOperationId: "op-1", operations: [operation] }), actions),
+      );
+      const pressed = ["0", "3", ".", ",", "Backspace", "Delete", "g", "a", "Enter"].flatMap((key) =>
+        [{ ctrlKey: true }, { metaKey: true }, { altKey: true }].map((held) => press(key, held)),
+      );
+      pressed.push(press("1", { ctrlKey: true, shiftKey: true, code: "Digit1" }), press("[", { ctrlKey: true }));
+
+      expect(pressed.every((evt) => !evt.defaultPrevented)).toBe(true);
+      expect(gPrefix.handleKey).not.toHaveBeenCalled();
+      for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
+    });
+
+    it("still takes [ ] and \\ typed with AltGr (Ctrl+Alt) or Option on a Swiss keyboard", () => {
+      renderHook(() => useKanbanShortcuts(baseState(), actions));
+      press("[", { ctrlKey: true, altKey: true });
+      press("]", { altKey: true });
+      press("\\", { ctrlKey: true, altKey: true });
+      expect(actions.onToggleLeftSidebar).toHaveBeenCalledTimes(1);
+      expect(actions.onToggleRightSidebar).toHaveBeenCalledTimes(1);
+      expect(actions.onToggleSidePanel).toHaveBeenCalledTimes(1);
+    });
+
     it("ignores 'n' when Cmd/Ctrl held (lets the browser handle Cmd+N)", () => {
       renderHook(() => useKanbanShortcuts(baseState(), actions));
       press("n", { metaKey: true });

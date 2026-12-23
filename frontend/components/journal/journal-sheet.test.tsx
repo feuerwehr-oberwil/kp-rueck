@@ -313,11 +313,11 @@ describe("JournalSheet", () => {
     expect(text.some((t) => t?.includes("Fehlalarm Schulhaus (gelöscht)"))).toBe(true)
     expect(text.some((t) => t?.includes("Meldung Gartenweg → Gartenweg 4") && t.includes("Zusammengeführt in «Gartenweg 4»"))).toBe(true)
     // A request from the field changing state (R13): what, and that it is done – no «im KP erfasst».
-    expect(text.some((t) => t?.includes("Anfrage erledigt: Material: Tauchpumpe Gr. ×2") && !t.includes("im KP erfasst"))).toBe(true)
+    expect(text.some((t) => t?.includes("Anforderung erledigt: Material: Tauchpumpe Gr. ×2") && !t.includes("im KP erfasst"))).toBe(true)
     // The merged card's work, moved over (owner decision 10.10.2026).
     expect(text.some((t) => t?.includes("Übernommen von Meldung Gartenweg: TLF 1, Meier Hans, Reko-Bericht"))).toBe(true)
     // A request that moved with a merge says where it came from.
-    expect(text.some((t) => t?.includes("Anfrage übernommen von Meldung Gartenweg: Verstärkung: 4 Personen"))).toBe(true)
+    expect(text.some((t) => t?.includes("Anforderung übernommen von Meldung Gartenweg: Verstärkung: 4 Personen"))).toBe(true)
   })
 
   it("an edited line after a failure is a new write with a new id", async () => {

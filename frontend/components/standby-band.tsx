@@ -110,7 +110,7 @@ export function StandbyBand() {
       role="note"
       className={cn(
         'flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-1.5 text-sm',
-        amber ? 'border-warning/50 bg-warning text-warning-foreground' : 'border-border bg-muted text-foreground',
+        amber ? 'border-warning/50 bg-warning text-on-warning' : 'border-border bg-muted text-foreground',
       )}
     >
       <span className="shrink-0 text-xs font-extrabold uppercase tracking-[2px]">{label}</span>
@@ -123,7 +123,7 @@ export function StandbyBand() {
         <Button
           size="sm"
           variant="outline"
-          className={cn(amber && 'border-warning/60 bg-warning/10 text-warning-foreground hover:bg-warning/20')}
+          className={cn(amber && 'border-on-warning/40 bg-transparent text-on-warning hover:bg-on-warning/10 hover:text-on-warning dark:border-on-warning/40 dark:bg-transparent dark:hover:bg-on-warning/10')}
           onClick={() => setConflictsOpen(true)}
         >
           {t('conflicts.open', { count: openConflicts })}

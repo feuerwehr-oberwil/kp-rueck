@@ -439,10 +439,10 @@ describe("special functions in the crew list", () => {
   })
 
   /**
-   * Who lands under «Verfügbar» and who under «Bereits im Einsatz».
+   * Who lands under «Frei» and who under «Gebunden».
    *
    * This has been wrong in both directions. Sorting only on «bound to another
-   * incident» put every Magaziner and Fahrer under «Verfügbar», which
+   * incident» put every Magaziner and Fahrer under «Frei», which
    * contradicted the sidebar's own «N frei» two panels away (both now read
    * `isPersonOccupied`). Sorting on `isPersonOccupied` alone then swallowed the
    * crew of the incident being edited, because they are `status: "assigned"`
@@ -471,7 +471,7 @@ describe("special functions in the crew list", () => {
     )
   }
 
-  it("sinks a person holding an Ereignis function under «Bereits im Einsatz»", () => {
+  it("sinks a person holding an Ereignis function under «Gebunden»", () => {
     renderCrewWithAssigned(
       [
         person({ name: "Egger Olivier", status: "assigned", isMagazin: true }),
@@ -480,11 +480,11 @@ describe("special functions in the crew list", () => {
       [],
     )
 
-    expect(screen.getByText(/Bereits im Einsatz · 1/)).toBeDefined()
-    expect(screen.getByText(/Verfügbar · 1/)).toBeDefined()
+    expect(screen.getByText(/Gebunden · 1/)).toBeDefined()
+    expect(screen.getByText(/Frei · 1/)).toBeDefined()
   })
 
-  it("draws «Bereits im Einsatz» quiet: neutral heading and tile, amber only in the note", () => {
+  it("draws «Gebunden» quiet: neutral heading and tile, amber only in the note", () => {
     // Owner decision 2026-10: no amber heading, no amber-tinted tiles — the
     // small amber note on the row names where the person is.
     renderCrewWithAssigned(
@@ -495,7 +495,7 @@ describe("special functions in the crew list", () => {
       [],
     )
 
-    const heading = screen.getByText(/Bereits im Einsatz · 1/).closest("h3") as HTMLElement
+    const heading = screen.getByText(/Gebunden · 1/).closest("h3") as HTMLElement
     expect(heading.className).toContain("text-muted-foreground")
     expect(heading.innerHTML).not.toMatch(/warning/)
 
@@ -531,11 +531,11 @@ describe("special functions in the crew list", () => {
     const tile = screen.getByRole("button", { name: /Egger Olivier/ })
     const lines = tile.querySelectorAll("p")
     expect(lines).toHaveLength(2)
-    expect(lines[1].textContent).toBe("Kpl·Im Einsatz·TLF")
-    expect(lines[1].getAttribute("title")).toBe("Korporal · Im Einsatz · TLF")
+    expect(lines[1].textContent).toBe("Kpl·Gebunden·TLF")
+    expect(lines[1].getAttribute("title")).toBe("Korporal · Gebunden · TLF")
     const amber = tile.querySelectorAll('[class*="text-warning-foreground"]')
     expect(amber).toHaveLength(1)
-    expect(amber[0].textContent).toBe("Im Einsatz")
+    expect(amber[0].textContent).toBe("Gebunden")
   })
 
   it("makes a place-like role the where-note of a person on no Einsatz", () => {
@@ -545,7 +545,7 @@ describe("special functions in the crew list", () => {
     expect(tile.querySelector('[class*="text-warning-foreground"]')?.textContent).toBe("Reko")
   })
 
-  it("keeps the crew of THIS incident under «Verfügbar», ticked", () => {
+  it("keeps the crew of THIS incident under «Frei», ticked", () => {
     renderCrewWithAssigned(
       [
         person({ name: "Egger Olivier", status: "assigned" }),
@@ -555,8 +555,8 @@ describe("special functions in the crew list", () => {
     )
 
     // Both free: the one on this incident is selected, not "busy elsewhere".
-    expect(screen.getByText(/Verfügbar · 2/)).toBeDefined()
-    expect(screen.queryByText(/Bereits im Einsatz/)).toBeNull()
+    expect(screen.getByText(/Frei · 2/)).toBeDefined()
+    expect(screen.queryByText(/Gebunden/)).toBeNull()
   })
 
   it("tells two people who share a name apart: the ticks move the right ids", async () => {
@@ -622,7 +622,7 @@ describe("special functions in the crew list", () => {
 
     await user.type(screen.getByPlaceholderText("Person suchen …"), "egger")
 
-    expect(screen.getByText(/Verfügbar · 0/)).toBeDefined()
+    expect(screen.getByText(/Frei · 0/)).toBeDefined()
     expect(screen.getByText("Keine Treffer für «egger»")).toBeDefined()
     expect(screen.queryByText(/Niemand ist frei/)).toBeNull()
   })

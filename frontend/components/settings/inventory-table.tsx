@@ -173,7 +173,7 @@ export function LifecycleCells<T extends ArchivableRow>({
           </span>
         ) : (
           <>
-            <Button variant="ghost" size="sm" onClick={() => onEdit(row)}>
+            <Button variant="ghost" size="sm" onClick={() => onEdit(row)} title={t('common.edit')} aria-label={`${t('common.edit')}: ${row.name}`}>
               <Pencil className="size-3.5" />
             </Button>
             <Button

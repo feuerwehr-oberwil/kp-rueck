@@ -91,7 +91,7 @@ describe("VehicleStatusSheet", () => {
     expect(push).toHaveBeenLastCalledWith("/?highlight=stop-1&detail=1&tab=overview")
   })
 
-  it("shows a vehicle that only drives an Auftrag as bound, not «Verfügbar»", async () => {
+  it("shows a vehicle that only drives an Auftrag as bound, not «Frei»", async () => {
     api.getVehicleStatuses.mockResolvedValue([vehicle({
       deployments: [{
         kind: "auftrag", group_id: "g1", name: "Nord", color: "#336699", incident_id: null,
@@ -101,7 +101,7 @@ describe("VehicleStatusSheet", () => {
     renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId="e-route-only" />)
 
     expect(await screen.findByRole("button", { name: "Auftrag «Nord»" })).toBeDisabled()
-    expect(screen.queryByText("Verfügbar")).not.toBeInTheDocument()
+    expect(screen.queryByText("Frei")).not.toBeInTheDocument()
   })
 
   it("lets a focused deployment link answer Enter after the arrows picked its row", async () => {

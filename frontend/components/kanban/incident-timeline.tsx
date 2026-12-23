@@ -76,7 +76,7 @@ export function IncidentTimeline({ events, isLoading, failed, onRetry, onUnmerge
       )}
 
       {!isLoading && !failed && events && events.length === 0 && (
-        <p className="py-1 text-xs italic text-muted-foreground/60">{t('timeline.empty')}</p>
+        <p className="py-1 text-xs italic text-muted-foreground">{t('timeline.empty')}</p>
       )}
 
       {!isLoading && !failed && events && events.length > 0 && (

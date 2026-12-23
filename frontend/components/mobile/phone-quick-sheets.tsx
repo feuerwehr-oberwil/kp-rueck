@@ -35,7 +35,7 @@ import { usePersonEngagements } from '@/lib/hooks/use-person-engagements'
 import { usePersonPlaces } from '@/lib/hooks/use-person-matcher'
 import { usePrintBoard } from '@/lib/hooks/use-print-board'
 import { useStationCapabilities } from '@/lib/hooks/use-station-capabilities'
-import { getIncidentRefParts } from '@/lib/incident-types'
+import { usePersonHeldLabel } from '@/lib/hooks/use-person-held-label'
 import { personNowLink } from '@/lib/detail-target'
 
 export type PhoneQuickSheet = 'links' | 'attendance' | 'journal' | 'personnel' | 'crew' | 'vehicles' | 'print'
@@ -74,14 +74,8 @@ export function PhoneQuickSheets({ open, onOpenChange, onPersonnelCloseFocus }: 
     if (!next && open === sheet) onOpenChange(null)
   }
 
-  /** Where this person is still assigned, for the Appell's row (same as the board's). */
-  const assignmentLabelFor = useCallback(
-    (person: { id: string }) => {
-      const op = operations.find((o) => o.status !== 'complete' && o.crew.some((m) => m.personnelId === person.id))
-      return op ? getIncidentRefParts(op).head : null
-    },
-    [operations],
-  )
+  /** What still binds this person, for the Appell's row (same as the board's). */
+  const assignmentLabelFor = usePersonHeldLabel()
 
   return (
     <>

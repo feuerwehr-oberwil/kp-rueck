@@ -160,6 +160,7 @@ export class ViewerApi {
       `/api/viewer/generate-link?event_id=${encodeURIComponent(eventId)}`,
       {
         method: 'POST',
+        skipToast: true, // every caller says the failure itself
       }
     )
   }
@@ -189,6 +190,7 @@ export class ViewerApi {
       `/api/intake/generate-link?event_id=${encodeURIComponent(eventId)}`,
       {
         method: 'POST',
+        skipToast: true, // every caller says the failure itself
       }
     )
   }

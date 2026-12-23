@@ -240,7 +240,7 @@ class TestHook:
 
         done = next(r for r in rows if r.data["type"] == "field_request_done")
         out = next(o for o in await journal_rows(db_session, test_incident.event_id) if o.id == done.id)
-        assert journal_row_text(out) == "Anfrage erledigt: Material: Pumpe"
+        assert journal_row_text(out) == "Anforderung erledigt: Material: Pumpe"
 
     async def test_gps_arrival_says_gps(self, db_session: AsyncSession, test_incident: Incident):
         from app.services.gps_automation import GPS_SYSTEM_USER_ID

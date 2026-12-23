@@ -40,6 +40,16 @@ export class ApiError extends Error {
   }
 }
 
+/** 4xx = the server refused this request for good. 408 and 429 pass in a moment, like a 5xx. */
+export const isRefusedStatus = (status: number): boolean =>
+  status >= 400 && status < 500 && status !== 408 && status !== 429
+
+/**
+ * Did the server refuse a share link or code (expired, revoked, wrong)? Only then may a page say
+ * «Link ungültig»: a fault or a lost connection is not cured by a new link.
+ */
+export const isRefused = (error: unknown): boolean => error instanceof ApiError && isRefusedStatus(error.status)
+
 /**
  * Thrown when a request never reached the server (offline, DNS, refused, timed
  * out) after its retries – a read as well as a write. A write's caller rolls back

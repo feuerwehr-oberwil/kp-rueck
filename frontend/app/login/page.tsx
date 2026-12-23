@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { LogIn, Shield, Eye } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
+import { SERVER_RETRY_MS, ServerUnreachable } from '@/components/server-unreachable';
 import { DemoSiteLink } from '@/components/demo-banner';
 import {
   LOCALE_NAMES,
@@ -34,6 +35,7 @@ import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader';
 import { launchCover, useBootGate } from '@/lib/boot-cover';
 import { useStationName } from '@/lib/station-name';
 import { useLastKnown } from '@/lib/hooks/use-last-known';
+import { usePolling } from '@/lib/hooks/use-polling';
 import { useSpentSearchParam } from '@/lib/hooks/use-spent-search-param';
 import { isRecord } from '@/lib/utils/safe-storage';
 import { homeFor } from '@/lib/role-home';
@@ -77,7 +79,7 @@ export default function LoginPage() {
   // switcher can only be rendered after mount – otherwise the server marks DE
   // active and the client disagrees.
   const [mounted, setMounted] = useState(false);
-  const { login, logout, user, loading: authLoading } = useAuth();
+  const { login, logout, user, loading: authLoading, sessionUnknown, recheckSession } = useAuth();
   const { setSelectedEvent } = useEvent();
   const router = useRouter();
 
@@ -92,7 +94,7 @@ export default function LoginPage() {
   // whoever is typing in it.
   const sessionAnswered = useRef(false);
   useEffect(() => {
-    if (authLoading || sessionAnswered.current) return;
+    if (authLoading || sessionUnknown || sessionAnswered.current) return;
     sessionAnswered.current = true;
     // There was already a session when this page opened: on the station machine that is the
     // silent passwordless local login having answered (lib/auth-client.localLogin), anywhere
@@ -102,9 +104,12 @@ export default function LoginPage() {
     if (!user) return;
     launchCover.arm(window.location.pathname);
     router.replace(homeFor(user.role, isMobileViewport()));
-  }, [authLoading, user, router]);
+  }, [authLoading, sessionUnknown, user, router]);
+  usePolling(recheckSession, { intervalMs: SERVER_RETRY_MS, enabled: sessionUnknown, immediate: false, pauseWhenHidden: false });
 
+  // Both reads below run again once a server that gave no answer is back.
   useEffect(() => {
+    if (sessionUnknown) return;
     // An unclaimed board has no accounts to log into — the first visit belongs
     // to the setup wizard. Checked only when this page mounts (not on every app
     // boot), and failing open: an unreachable backend keeps this a login page.
@@ -113,18 +118,25 @@ export default function LoginPage() {
         router.replace('/setup');
       }
     });
-  }, [router]);
+  }, [router, sessionUnknown]);
 
   useEffect(() => {
+    if (sessionUnknown) return;
+    // The first read goes out beside the session check; its late failure must not overrule this one.
+    let current = true;
     void Promise.all([
-      apiClient.getDemoStatus().then((status) => {
-        setIsDemo(status?.demo ?? false);
-      }).catch(() => {
-        setIsDemo(false);
-      }),
-      getMicrosoftAuthConfig().then(setMsConfig),
-    ]).finally(() => setConfigLoading(false));
-  }, []);
+      apiClient.getDemoStatus(),
+      getMicrosoftAuthConfig(),
+    ]).then(([status, microsoft]) => {
+      if (!current) return;
+      setIsDemo(status?.demo ?? false);
+      setMsConfig(microsoft);
+      setConfigLoading(false);
+    });
+    return () => {
+      current = false;
+    };
+  }, [sessionUnknown]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,6 +202,8 @@ export default function LoginPage() {
       setPending(null);
     }
   };
+
+  if (sessionUnknown) return <ServerUnreachable />;
 
   return (
     <div className="flex min-h-svh items-center justify-center bg-background p-4 [@media(max-height:420px)]:py-1">

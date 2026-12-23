@@ -26,6 +26,10 @@ vi.mock('@/components/feld/feld-access-card', () => ({
 }))
 
 import { LinksQrSheet } from '@/components/kanban/links-qr-sheet'
+import { useCheckInLink } from '@/lib/hooks/use-check-in-link'
+
+/** The QR an empty Personal sidebar shows beside the sheet. */
+const SidebarQr = () => <output>{useCheckInLink({ eventId: 'event-1', personnel: [], isLoading: false }).url}</output>
 
 const REGENERATE = 'Link neu erzeugen'
 
@@ -93,6 +97,18 @@ describe('LinksQrSheet – «Link neu erzeugen»', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
+  it('gives the sidebar the new check-in link too, not the ended one', async () => {
+    const user = userEvent.setup()
+    renderWithIntl(<><SidebarQr /><LinksQrSheet open onOpenChange={() => {}} eventId="event-1" eventName="Sturm Musterdorf" /></>)
+    await waitFor(() => expect(rowLinks()).toHaveLength(4))
+    const old = screen.getByRole('status', { hidden: true }).textContent
+    expect(old).toContain('/check-in?token=checkin-')
+
+    await user.click(screen.getAllByRole('button', { name: REGENERATE })[0])
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Neu erzeugen' }))
+    await waitFor(() => expect(screen.getByRole('status', { hidden: true }).textContent).toMatch(/checkin-[34]$/))
+  })
+
   it('says the server\'s sentence when the Ereignis is led elsewhere, and keeps the row as it was', async () => {
     const user = userEvent.setup()
     const refusal = 'Dieses Ereignis wird auf KP Rück Online geführt. Den Link dort neu erzeugen.'
@@ -122,6 +138,24 @@ describe('LinksQrSheet – «Link neu erzeugen»', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Neuer Link nicht erzeugt', expect.anything()))
     expect(rowLinks().some(href => href?.includes('checkin-1'))).toBe(false)
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  it('says which link did not come, without an open button, and loads it again from the row', async () => {
+    const user = userEvent.setup()
+    api.generateFeldLink.mockRejectedValueOnce(new Error('502')).mockRejectedValueOnce(new Error('503'))
+    openSheet()
+
+    expect(await screen.findByText('Link nicht geladen')).toBeInTheDocument()
+    expect(rowLinks()).toHaveLength(3)
+
+    // The opening failed in the row's own words; a failed click is answered once.
+    expect(toast.error).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('Link nicht geladen', { description: '503' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Erneut laden' }))
+    await waitFor(() => expect(rowLinks()[1]).toContain('/feld?token=feld-1'))
+    expect(screen.queryByText('Link nicht geladen')).not.toBeInTheDocument()
   })
 
   it('waits until the opening\'s links have come, so none of them lands after a new one', async () => {

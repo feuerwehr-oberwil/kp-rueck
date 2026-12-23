@@ -250,6 +250,13 @@
     "choiceDialog": {
       "cancel": "Abbrechen",
       "cancelHint": "Esc oder Enter: nichts ändern"
+    },
+    "link": {
+      "invalidTitle": "Link ungültig oder abgelaufen",
+      "invalidHint": "Beim KP einen neuen Link verlangen.",
+      "unreachableTitle": "Keine Verbindung",
+      "unreachableHint": "Der Link konnte nicht geprüft werden. Netz prüfen, dann erneut versuchen.",
+      "retry": "Erneut versuchen"
     }
   },
   "nav": {
@@ -260,7 +267,7 @@
       "statusOffline": "Offline",
       "statusError": "Fehler",
       "wsConnecting": "Verbindet",
-      "wsRealtime": "Echtzeit",
+      "wsRealtime": "Aktiv",
       "wsFailed": "Fehlgeschlagen",
       "printerUnavailable": "Nicht verfügbar",
       "printerDisabled": "Deaktiviert",
@@ -276,8 +283,8 @@
       "vehicleStatus": "Fahrzeugstatus",
       "print": "Drucken",
       "connection": "Verbindung",
-      "apiLabel": "API",
-      "websocketLabel": "WebSocket",
+      "apiLabel": "Server",
+      "websocketLabel": "Laufende Aktualisierung",
       "printerLabel": "Drucker",
       "diveraLabel": "Divera",
       "display": "Anzeige",
@@ -340,7 +347,8 @@
       "logoutDescription": "Dieses Gerät ist danach abgemeldet. Zum Weiterarbeiten meldet sich jemand wieder an.",
       "cancel": "Abbrechen",
       "version": "Version {label}",
-      "versionHint": "Stand dieser Installation: Version · Commit · Build-Datum"
+      "versionHint": "Stand dieser Installation: Version · Commit · Build-Datum",
+      "logoutUnsaved": "{count, plural, one {1 Text ist nicht gespeichert und geht verloren.} other {# Texte sind nicht gespeichert und gehen verloren.}}"
     }
   },
   "kanban": {
@@ -468,9 +476,9 @@
       "noEventSelected": "Kein Ereignis ausgewählt.",
       "removeNamed": "{name} freigeben",
       "rekoStillSaving": "{name} wird noch als Reko gespeichert – gleich nochmals versuchen",
-      "available": "Verfügbar",
-      "inUse": "Im Einsatz",
-      "counterLoading": "–/– verfügbar",
+      "available": "Frei",
+      "inUse": "Gebunden",
+      "counterLoading": "–/– frei",
       "visibleCounter": "{shown} von {total} sichtbar",
       "zuFuss": "Zu Fuss",
       "removeZuFuss": "Zu Fuss entfernen",
@@ -492,7 +500,7 @@
       "priority": "Priorität",
       "status": "Status",
       "phoneReported": "Telefonisch",
-      "phoneReportedDescription": "Meldung kam per Telefon oder durch Laufkundschaft ins KP",
+      "phoneReportedDescription": "Meldung kam per Telefon oder durch Laufkundschaft in den KP",
       "feldReported": "Vom Feld",
       "feldReportedDescription": "Meldung kam von einem Trupp, der davor stand",
       "merkmale": "Merkmale",
@@ -658,13 +666,13 @@
         "description": "älteste zuerst",
         "descriptionFiled": "neueste zuerst",
         "tabOpen": "Offen ({count})",
-        "tabFiled": "Erfasst ({count})",
+        "tabFiled": "Abgeschlossen ({count})",
         "draft": "Entwurf",
-        "completedAt": "Abgeschlossen {time}",
+        "completedAt": "Einsatz abgeschlossen {time}",
         "changedAt": "Stand {time}",
         "since": "seit {duration}",
-        "empty": "Alle Rapporte sind erfasst.",
-        "emptyFiled": "Noch kein Rapport erfasst."
+        "empty": "Alle Rapporte sind abgeschlossen.",
+        "emptyFiled": "Noch kein Rapport abgeschlossen."
       },
       "materialOnSite": {
         "toggle": "{count, plural, one {# Gerät vor Ort} other {# Geräte vor Ort}}",
@@ -724,11 +732,11 @@
       "pickerLine": "Die Karte wandert mit der Zuweisung nach «Reko».",
       "moveWithout": "Ohne Reko-Person verschieben",
       "reportTitle": "Reko-Bericht · {location}",
-      "reportLine": "Reko: <hl>{name}</hl> · noch nichts übermittelt. Jedes Feld wird sofort gespeichert; die Antwort auf «Einsatz relevant?» reicht den Bericht ein.",
-      "reportLineNoPerson": "Keine Reko-Person zugewiesen. Jedes Feld wird sofort gespeichert; die Antwort auf «Einsatz relevant?» reicht den Bericht ein.",
+      "reportLine": "Reko: <hl>{name}</hl> · noch nichts übermittelt. Jedes Feld wird sofort gespeichert; die Antwort auf «Einsatz relevant?» übermittelt den Bericht.",
+      "reportLineNoPerson": "Keine Reko-Person zugewiesen. Jedes Feld wird sofort gespeichert; die Antwort auf «Einsatz relevant?» übermittelt den Bericht.",
       "finish": "Reko abschliessen",
       "finishWithout": "Ohne Bericht abschliessen",
-      "finishWaits": "Eingereicht wird mit der Antwort auf «Einsatz relevant?» – erst dann geht «Reko abschliessen».",
+      "finishWaits": "Übermittelt wird mit der Antwort auf «Einsatz relevant?» – erst dann geht «Reko abschliessen».",
       "draftStays": "«Ohne Bericht abschliessen» lässt das Erfasste als Entwurf.",
       "loadError": "Der Reko-Bericht konnte nicht geladen werden.",
       "retry": "Erneut versuchen"
@@ -795,7 +803,7 @@
       "priorityLowAria": "Niedrige Priorität",
       "intakeTooltip": "Per Telefon / Laufkundschaft erfasst – bitte prüfen",
       "feldTooltip": "Von einem Trupp im Feld gemeldet – bitte prüfen",
-      "rekoDoneTooltip": "Reko-Bericht ausgefüllt",
+      "rekoDoneTooltip": "Reko-Bericht übermittelt",
       "showOnMap": "Auf Karte anzeigen",
       "onSiteSince": "vor Ort {time}",
       "doubleBookedTooltip": "{name} ist auf mehreren Einsätzen – Doppelbelegung",
@@ -840,7 +848,7 @@
     },
     "column": {
       "ariaLabelWithCount": "Spalte {title} ({count, plural, one {# Einsatz} other {# Einsätze}})",
-      "ariaLabel": "{title} column",
+      "ariaLabel": "Spalte {title}",
       "collapse": "Spalte einklappen",
       "dropHere": "Einsatz hier ablegen",
       "empty": "Noch keine Einsätze.",
@@ -963,7 +971,7 @@
       "assignFailed": "Funktion konnte nicht zugewiesen werden",
       "unassignFailed": "Funktion konnte nicht entfernt werden",
       "driver": "Fahrer",
-      "conflictTitle": "{name} ist schon im Einsatz",
+      "conflictTitle": "{name} ist schon gebunden",
       "conflictDescription": "<strong>{name}</strong> ist aktuell {assignment}. Als {function} kann die Person nicht gleichzeitig einem Einsatz zugewiesen sein.",
       "conflictAssignedOne": "dem Einsatz «{location}» zugewiesen",
       "conflictAssignedMany": "{count} Einsätzen zugewiesen",
@@ -1007,11 +1015,11 @@
       "vehicleOnSceneHint": "{name} ist bereits diesem Einsatz zugewiesen",
       "driverBadge": "Fahrer",
       "specialFnConfirmTitle": "{name} ist schon {func}",
-      "specialFnConfirmBody": "{name} ist bereits im Einsatz ({func}). Trotzdem der Mannschaft zuweisen?",
+      "specialFnConfirmBody": "{name} ist bereits gebunden ({func}). Trotzdem der Mannschaft zuweisen?",
       "specialFnConfirmAction": "Trotzdem zuweisen",
-      "occupiedElsewhere": "Im Einsatz",
-      "sectionFree": "Verfügbar · {count}",
-      "sectionBusy": "Bereits im Einsatz · {count}",
+      "occupiedElsewhere": "Gebunden",
+      "sectionFree": "Frei · {count}",
+      "sectionBusy": "Gebunden · {count}",
       "occupiedConfirmTitle": "{name} ist schon zugewiesen",
       "occupiedConfirmBody": "{name} ist bereits zugewiesen: {label}. Trotzdem zuweisen?",
       "occupiedConfirmAction": "Trotzdem zuweisen",
@@ -1040,9 +1048,9 @@
       "noneVehiclesBody": "Fahrzeuge werden in den Einstellungen erfasst.",
       "noneMaterialsTitle": "Kein Material erfasst",
       "noneMaterialsBody": "Material wird in den Einstellungen erfasst.",
-      "allBusyCrew": "Niemand ist frei – alle unten sind schon im Einsatz oder haben eine Funktion. Nehmen geht, mit Rückfrage.",
-      "allBusyVehicles": "Kein Fahrzeug ist frei – die unten sind im Einsatz oder nicht einsatzbereit.",
-      "allBusyMaterials": "Kein Material ist frei – was unten steht, ist anderswo im Einsatz oder nicht einsatzbereit.",
+      "allBusyCrew": "Niemand ist frei – alle unten sind schon gebunden oder haben eine Funktion. Nehmen geht, mit Rückfrage.",
+      "allBusyVehicles": "Kein Fahrzeug ist frei – die unten sind gebunden oder nicht einsatzbereit.",
+      "allBusyMaterials": "Kein Material ist frei – was unten steht, ist anderswo gebunden oder nicht einsatzbereit.",
       "filterButton": "Filtern",
       "filterActiveCount": "{count, plural, one {# Filter aktiv} other {# Filter aktiv}}",
       "filterSummary": "Gefiltert: {filters}",
@@ -1066,7 +1074,7 @@
     "person": {
       "doubleBookedTooltip": "Auf {count} Einsätzen – Doppelbelegung",
       "driverFunction": "Fahrer {vehicle}",
-      "engagedTooltip": "Im Einsatz: {label}"
+      "engagedTooltip": "Gebunden: {label}"
     },
     "material": {
       "consumable": "Verbrauchsmaterial",
@@ -1101,7 +1109,7 @@
       "routenEditor": "Auftrags-Editor",
       "stopsCount": "Zugewiesene Einsätze ({count})",
       "deleteTitle": "Auftrag «{name}» löschen?",
-      "deleteDescription": "Die Einsätze bleiben auf dem Board. Nur der Auftrag wird gelöscht.",
+      "deleteDescription": "Mannschaft, Fahrzeuge und Material werden frei, die Reihenfolge der Stopps geht verloren. Die Einsätze bleiben auf dem Board.",
       "deleteConfirm": "Löschen",
       "map": "Karte",
       "dragStop": "Stopp verschieben",
@@ -1271,7 +1279,9 @@
       "regeneratedNote": "Der bisherige Link gilt nicht mehr.",
       "regenerateFailed": "Link nicht neu erzeugt",
       "regenerateHalf": "Neuer Link nicht erzeugt",
-      "regenerateHalfNote": "Der bisherige Link gilt nicht mehr. Links & QR schliessen und wieder öffnen, dann steht der neue bereit."
+      "regenerateHalfNote": "Der bisherige Link gilt nicht mehr. In der Zeile «Erneut laden» drücken, dann steht der neue bereit.",
+      "notLoaded": "Link nicht geladen",
+      "reload": "Erneut laden"
     },
     "completion": {
       "title": "Einsatz abschliessen?",
@@ -1362,8 +1372,8 @@
       "empty": "Niemand anwesend.",
       "openButton": "Dienstzeiten",
       "openTitle": "Dienstzeiten – wer ist wie lange da",
-      "onDutyTooltip": "Seit {time} im Einsatz – {duration}",
-      "onDutyTooltipOver": "Seit {time} im Einsatz – {duration}, über {hours}h",
+      "onDutyTooltip": "Seit {time} anwesend – {duration}",
+      "onDutyTooltipOver": "Seit {time} anwesend – {duration}, über {hours}h",
       "colAssigned": "Eingesetzt",
       "colPause": "Pause",
       "pauseTitle": "Pause: anwesend, aber auf keinem Einsatz und keinem Auftrag",
@@ -1373,7 +1383,7 @@
       "filterOn": "Gefiltert: {filter}",
       "filterAll": "Alle",
       "filterFree": "Frei",
-      "filterBusy": "Im Einsatz",
+      "filterBusy": "Gebunden",
       "showAll": "Alle zeigen",
       "searchPlaceholder": "Person suchen …",
       "sortBy": "Sortieren nach",
@@ -1496,7 +1506,7 @@
       "recommended": "Empfohlen",
       "openCount": "{count} offen",
       "noOpenWork": "frei",
-      "doneCount": "{count} erledigt",
+      "doneCount": "{count} übermittelt",
       "distanceOpenTooltip": "Luftlinie zur nächstgelegenen offenen Reko",
       "distanceLastTooltip": "Luftlinie zum zuletzt zugewiesenen Einsatz",
       "distanceLastSuffix": "(zuletzt)",
@@ -1505,7 +1515,7 @@
       "pickLine": "Wer macht die Reko?"
     },
     "card": {
-      "rekoCompleted": "Reko-Bericht ausgefüllt",
+      "rekoCompleted": "Reko-Bericht übermittelt",
       "rekoOnSite": "Reko vor Ort",
       "showOnMap": "Auf Karte anzeigen",
       "assignReko": "Reko zuweisen",
@@ -1542,7 +1552,7 @@
       "loading": "Fahrer werden geladen …",
       "loadFailed": "Die Fahrer konnten nicht geladen werden.",
       "retry": "Erneut versuchen",
-      "conflictTitle": "{name} ist schon im Einsatz",
+      "conflictTitle": "{name} ist schon gebunden",
       "conflictDescription": "<strong>{name}</strong> ist aktuell {count, plural, one {dem Einsatz «{location}» zugewiesen} other {# Einsätzen zugewiesen}}. Als Fahrer kann die Person nicht gleichzeitig einem Einsatz zugewiesen sein.",
       "conflictConfirm": "Vom Einsatz freigeben & zuweisen",
       "drivesVehicle": "Fährt {vehicle}",
@@ -1566,7 +1576,7 @@
     "resourceConflict": {
       "moveHere": "Jetzt verschieben",
       "planNext": "Danach vormerken",
-      "titleNamed": "{count, plural, one {{name} ist schon im Einsatz} other {{name} sind schon im Einsatz}}",
+      "titleNamed": "{count, plural, one {{name} ist schon gebunden} other {{name} sind schon gebunden}}",
       "drives": "fährt {vehicle}",
       "description": "Bisher auf <strong>{from}</strong>, neu auf <strong>{to}</strong>. Was soll gelten?",
       "moveKey": "V",
@@ -1574,7 +1584,7 @@
       "moveConsequence": "{count, plural, one {{name} verlässt <strong>{from}</strong> und ist danach nur noch auf {to}.} other {{name} verlassen <strong>{from}</strong> und sind danach nur noch auf {to}.}}",
       "withDriver": "{vehicle} mit Fahrer {driver}",
       "moveConsequenceDriver": "{name} verlässt <strong>{from}</strong>, gibt die Fahrer-Rolle für {vehicle} ab und ist danach nur noch auf {to}.",
-      "planConsequence": "{count, plural, one {{name} bleibt auf <strong>{from}</strong> und steht auf {to} als Danach.} other {{name} bleiben auf <strong>{from}</strong> und stehen auf {to} als Danach.}} Sobald frei, erscheint «Zuteilen» – nichts bewegt sich von selbst.",
+      "planConsequence": "{count, plural, one {{name} bleibt auf <strong>{from}</strong> und steht auf {to} als Danach.} other {{name} bleiben auf <strong>{from}</strong> und stehen auf {to} als Danach.}} Sobald frei, erscheint «Zuweisen» – nichts bewegt sich von selbst.",
       "queued": "Schon Danach für: {list}. Das hier kommt dahinter.",
       "danachChip": "{name} · Danach"
     },
@@ -1591,11 +1601,11 @@
       "addAsStopConsequence": "<strong>{incident}</strong> wird letzter Stopp im Auftrag «{auftrag}», {vehicle} fährt ihn dort an.",
       "planKey": "D",
       "danachChip": "{vehicle} · Danach",
-      "planConsequence": "{vehicle} fährt den Auftrag «{auftrag}» weiter und steht auf <strong>{incident}</strong> als Danach. Sobald frei, erscheint «Zuteilen» – nichts bewegt sich von selbst."
+      "planConsequence": "{vehicle} fährt den Auftrag «{auftrag}» weiter und steht auf <strong>{incident}</strong> als Danach. Sobald frei, erscheint «Zuweisen» – nichts bewegt sich von selbst."
     },
     "vehicleStatus": {
       "bound": "Gebunden",
-      "available": "Verfügbar",
+      "available": "Frei",
       "unavailable": "Nicht verfügbar",
       "loadError": "Fahrzeugstatus konnten nicht geladen werden",
       "title": "Fahrzeugstatus",
@@ -1687,13 +1697,13 @@
     },
     "mobilePersonnel": {
       "title": "Personal",
-      "availableCount": "{available}/{total} verfügbar",
+      "availableCount": "{available}/{total} frei",
       "searchPlaceholder": "Personal suchen …",
       "roleOther": "Andere",
       "rekoBadge": "Reko",
       "state": {
-        "available": "verfügbar",
-        "assigned": "zugewiesen",
+        "available": "frei",
+        "assigned": "gebunden",
         "unavailable": "nicht verfügbar"
       },
       "noResults": "Keine Personen gefunden"
@@ -1701,10 +1711,12 @@
     "danach": {
       "label": "DANACH",
       "readyLabel": "DANACH · JETZT FREI",
-      "assign": "Zuteilen",
+      "assign": "Zuweisen",
       "remove": "Vormerkung löschen",
       "queuePos": "{position}. Danach",
-      "bandAria": "Danach vorgemerkt: {names}"
+      "bandAria": "Danach vorgemerkt: {names}",
+      "removeTitle": "Vormerkung von {name} löschen?",
+      "removeDescription": "Eine neue Vormerkung kommt ans Ende der Reihe."
     }
   },
   "map": {
@@ -2011,6 +2023,14 @@
       "removeFailed": "Sperrung konnte nicht entfernt werden",
       "saveFailed": "Sperrung konnte nicht gespeichert werden",
       "textMissing": "Ein kurzer Text fehlt noch."
+    },
+    "controls": {
+      "map": "Karte",
+      "marker": "Markierung",
+      "zoomIn": "Vergrössern",
+      "zoomOut": "Verkleinern",
+      "closePopup": "Schliessen",
+      "attribution": "Quellen der Karte"
     }
   },
   "settings": {
@@ -2862,7 +2882,7 @@
     },
     "callback": {
       "microsoftError": "Microsoft-Fehler: {error}",
-      "noAuthCode": "Kein Autorisierungscode erhalten",
+      "noAuthCode": "Microsoft-Anmeldung unvollständig – nochmals anmelden.",
       "microsoftLoginFailed": "Microsoft-Anmeldung fehlgeschlagen",
       "loginFailed": "Anmeldung fehlgeschlagen",
       "backToLogin": "Zurück zur Anmeldung",
@@ -2872,7 +2892,7 @@
       "preparingLogin": "Anmeldung wird vorbereitet …",
       "checkingServer": "Serververbindung wird geprüft …",
       "serverUnreachableTitle": "Server nicht erreichbar",
-      "serverUnreachableDescription": "Der Backend-Server ist momentan nicht verfügbar. Bitte stelle sicher, dass der Server läuft.",
+      "serverUnreachableDescription": "KP Rück ist gerade nicht erreichbar. Netz prüfen – die Seite versucht es von selbst weiter.",
       "retry": "Erneut versuchen"
     }
   },
@@ -2934,8 +2954,6 @@
       "title": "Ereignisse",
       "newEvent": "Neues Ereignis",
       "searchPlaceholder": "Ereignis suchen …",
-      "loadFailed": "Ereignisse konnten nicht geladen werden",
-      "retry": "Erneut laden",
       "emptyNone": "Keine Ereignisse vorhanden. Erstelle ein neues Ereignis, um zu beginnen.",
       "incidentCountShort": "{count, plural, one {# Einsatz} other {# Einsätze}}",
       "lastActivityRelative": "zuletzt {rel}",
@@ -3092,6 +3110,10 @@
       "oldestHigh": "Ältester offener «Hoch»-Einsatz: <b>{place}</b> – wartet seit <b>{age}</b>",
       "noOpenHigh": "Kein «Hoch»-Einsatz offen",
       "personnel": "Personal: <b>{present}</b> anwesend, <b>{free}</b> frei"
+    },
+    "notLoaded": {
+      "title": "Ereignisse nicht geladen",
+      "body": "Der Server hat nicht geantwortet oder einen Fehler gemeldet. Es kann trotzdem ein Ereignis offen sein. Wird automatisch erneut versucht."
     }
   },
   "reko": {
@@ -3112,7 +3134,7 @@
       "title": "Reko",
       "noPersonnel": "Keine Reko-Personen verfügbar",
       "openCount": "{count} offen",
-      "doneCount": "{count} fertig",
+      "doneCount": "{count} übermittelt",
       "totalCount": "{count, plural, one {# Einsatz insgesamt} other {# Einsätze insgesamt}}",
       "completed": "Abgeschlossen"
     },
@@ -3126,10 +3148,10 @@
       "uploading": "Wird hochgeladen …",
       "noPhotos": "Noch keine Fotos hochgeladen",
       "loadFailed": "Bild konnte nicht geladen werden",
-      "canvasUnavailable": "Canvas nicht verfügbar",
-      "conversionFailed": "Konvertierung fehlgeschlagen",
+      "canvasUnavailable": "Foto konnte nicht verarbeitet werden – nochmals aufnehmen.",
+      "conversionFailed": "Foto konnte nicht verarbeitet werden – nochmals aufnehmen.",
       "rowWaiting": "Wartet",
-      "rowUploading": "{percent} % · verkleinert auf 1920 px",
+      "rowUploading": "{percent} % · verkleinert",
       "rowRetrying": "{percent} % · Versuch {attempt} von {total}",
       "rowSent": "Gesendet",
       "rowFailed": "{count, plural, one {Abgebrochen nach # Versuch} other {Abgebrochen nach # Versuchen}}",
@@ -3142,12 +3164,12 @@
       "chooseFile": "Datei wählen",
       "denseHint": "ziehen, einfügen oder Datei wählen",
       "photoNumber": "Foto {number}",
-      "removePhoto": "Foto {number} verwerfen"
+      "removePhoto": "Foto {number} löschen",
+      "removeTitle": "Foto löschen?",
+      "removeDescription": "Das lässt sich nicht rückgängig machen."
     },
     "form": {
       "arrivalError": "Ankunft melden fehlgeschlagen",
-      "invalidLink": "Dieser Reko-Link ist nicht mehr gültig. Bitte fordere einen neuen Link an.",
-      "invalidTitle": "Link ungültig oder abgelaufen",
       "unknownIncident": "Unbekannt",
       "draftVersions": "Mehrere Entwürfe für diesen Bericht sind auf dem Gerät gespeichert. Wähle eine Fassung zum Weiterbearbeiten. Die anderen bleiben auf diesem Gerät.",
       "draftAt": "Entwurf von {time}",
@@ -3156,7 +3178,7 @@
       "keepServer": "Fassung vom KP behalten",
       "localRestored": "Lokale Änderungen wiederhergestellt",
       "localRestoredDescription": "Deine zuvor eingegebenen Daten wurden geladen.",
-      "loadError": "Das Formular konnte nicht geladen werden. Verbindung prüfen und die Seite neu laden.",
+      "loadError": "Das Formular konnte nicht geladen werden. Netz prüfen, dann erneut versuchen.",
       "relevantRequired": "Bitte «Einsatz relevant?» beantworten",
       "submitError": "Nicht übermittelt – der Bericht bleibt im Formular.",
       "contactLabel": "Kontakt / Melder: ",
@@ -3260,14 +3282,14 @@
       "relevanceOpen": "Relevanz nicht beantwortet",
       "relevanceOpenShort": "Relevanz offen",
       "radioHint": "Was der Trupp über Funk meldet, hier erfassen. Wird als KP-Erfassung vermerkt.",
-      "draftHint": "Wird laufend synchronisiert. Wird eingereicht, sobald «Einsatz relevant?» beantwortet ist – wie ein Bericht des Trupps, der Einsatz kommt dann auf «Reko abgeschlossen».",
+      "draftHint": "Wird laufend synchronisiert. Wird übermittelt, sobald «Einsatz relevant?» beantwortet ist – wie ein Bericht des Trupps, der Einsatz kommt dann auf «Reko abgeschlossen».",
       "submittedShort": "Übermittelt {time}",
       "updatedShort": "aktualisiert {time}",
       "findingLabel": "Befund",
       "notesShort": "Notizen",
       "reportLabel": "Reko-Bericht",
       "noReportShort": "noch keiner",
-      "draftShort": "Entwurf – noch nicht eingereicht"
+      "draftShort": "Entwurf – noch nicht übermittelt"
     },
     "dummyGenerator": {
       "title": "Übungsmodus",
@@ -3283,14 +3305,14 @@
       "failedRetry": "Druck fehlgeschlagen – neuer Versuch läuft",
       "unknownError": "Grund unbekannt",
       "notPickedUp": "Druckdienst antwortet nicht",
-      "notPickedUpHint": "Der Druckauftrag wartet in der Warteschlange – läuft der Print-Agent?",
+      "notPickedUpHint": "Der Druckauftrag wartet in der Warteschlange – Drucker-PC eingeschaltet?",
       "offline": "Druckergebnis unbekannt",
-      "offlineHint": "Keine Echtzeitverbindung zum Server – bitte am Drucker nachsehen.",
+      "offlineHint": "Keine Verbindung – bitte am Drucker nachsehen.",
       "noResult": "Keine Rückmeldung vom Drucker",
       "noResultHint": "Der Druckauftrag wurde abgeholt, aber nicht bestätigt – bitte am Drucker nachsehen.",
       "checkPrinter": "Drucker prüfen",
       "subjectSlip": "Einsatzzettel",
-      "subjectBoard": "Board-Snapshot",
+      "subjectBoard": "Board-Ausdruck",
       "subjectTest": "Testdruck",
       "subjectAbholliste": "Abholliste"
     },
@@ -3313,7 +3335,7 @@
     },
     "thermoSheet": {
       "title": "Thermodruck",
-      "description": "Board-Snapshot auf Thermodrucker drucken.",
+      "description": "Das Board auf dem Thermodrucker drucken.",
       "personnelOverview": "Personal-Übersicht",
       "printing": "Wird gedruckt …"
     },
@@ -3604,7 +3626,7 @@
       "reopenKeptTitle": "{place} wieder offen",
       "reopenKeptAuftrag": "{count, plural, one {{names} bleibt bei Auftrag «{holder}» – nicht zurückgeholt.} other {{names} bleiben bei Auftrag «{holder}» – nicht zurückgeholt.}}",
       "reopenKeptEinsatz": "{count, plural, one {{names} bleibt bei Einsatz «{holder}» – nicht zurückgeholt.} other {{names} bleiben bei Einsatz «{holder}» – nicht zurückgeholt.}}",
-      "reopenKeptElsewhere": "{count, plural, one {{names} ist anderswo eingeteilt – nicht zurückgeholt.} other {{names} sind anderswo eingeteilt – nicht zurückgeholt.}}",
+      "reopenKeptElsewhere": "{count, plural, one {{names} ist anderswo zugewiesen – nicht zurückgeholt.} other {{names} sind anderswo zugewiesen – nicht zurückgeholt.}}",
       "reopenKeptToAuftrag": "Zum Auftrag",
       "reopenKeptToEinsatz": "Zum Einsatz",
       "assignFailedFollowupTitle": "Nicht zugewiesen",
@@ -3730,14 +3752,15 @@
       "severityCritical": "Kritisch",
       "severityWarning": "Warnung",
       "severityInfo": "Info",
-      "moveToActive": "Nach Einsatz verschieben",
-      "moveToComplete": "Nach Rückfahrt"
+      "moveToActive": "Nach «Im Einsatz» verschieben",
+      "moveToComplete": "Nach Rückfahrt",
+      "ariaLabel": "Meldung: {severity}"
     },
     "messages": {
       "feldCodeRotated": "Feld-Code für {event} nach zu vielen Fehlversuchen neu erzeugt",
       "feldCodeBudgetSpent": "Zu viele falsche Feld-Codes für {event}: neue Telefone sind bis zu einer Stunde gesperrt. Ein neuer Feld-Code hebt die Sperre auf.",
-      "fatigueOne": "Seit über {hours}h im Einsatz",
-      "fatigueMany": "{count} Personen seit über {hours}h im Einsatz",
+      "fatigueOne": "Seit über {hours}h anwesend",
+      "fatigueMany": "{count} Personen seit über {hours}h anwesend",
       "fatiguePerson": "{name} ({hours}h)",
       "fatigueMore": "{names} und {count} weitere",
       "leavingAt": "Geht um {time}",
@@ -3746,7 +3769,7 @@
       "noPersonnel": "Kein Personal mehr verfügbar – alle anwesenden Personen sind zugewiesen",
       "materialsNone": "Keine Geräte von «{location}» mehr verfügbar",
       "materialsLow": "Nur noch {count, plural, one {# Gerät} other {# Geräte}} von «{location}» verfügbar",
-      "missingLocation": "Einsatz «{title}» hat keine geokodierte Position",
+      "missingLocation": "Einsatz «{title}» hat keinen Punkt auf der Karte",
       "storageDatabase": "Datenbank: {used, number} GB belegt – Limit von {limit, number} GB überschritten",
       "storagePhotos": "Foto-Speicher: {used, number} GB belegt – Limit von {limit, number} GB überschritten",
       "vehicleOnSite": "{vehicle} vor Ort",
@@ -3761,8 +3784,8 @@
       "movedTo": "{what} – Karte in «{column}» verschoben",
       "pickupNeeded": "Abholung nötig",
       "pickupNeededNote": "Abholung nötig – {note}",
-      "pickupDone": "Abholung erledigt",
-      "rapportSubmitted": "Rapport erfasst",
+      "pickupDone": "Abholung geregelt",
+      "rapportSubmitted": "Rapport abgeschlossen",
       "fieldReport": "Neuer Schadenplatz",
       "fieldReportDirect": "Neuer Schadenplatz – Trupp fährt direkt hin",
       "fieldReportMerged": "Nachtrag vom Feld",
@@ -3790,15 +3813,17 @@
         "outOfService": "{resource} ist nicht einsatzbereit.",
         "resourceGone": "{resource} ist nicht mehr auf dem Board.",
         "unavailable": "{resource} ist als nicht verfügbar gemeldet.",
-        "changedMeanwhile": "Inzwischen anderswo eingeteilt oder entfernt – die neuere Einteilung bleibt."
+        "changedMeanwhile": "Inzwischen anderswo zugewiesen oder entfernt – die neuere Zuweisung bleibt.",
+        "replaced": "Inzwischen ist {where} auf Reko – diese neuere Zuweisung bleibt.",
+        "notReko": "{resource} hat die Reko-Funktion nicht mehr."
       }
     },
     "planned": {
       "planFailed": "Nicht vorgemerkt",
-      "promoteFailed": "Nicht zugeteilt",
+      "promoteFailed": "Nicht zugewiesen",
       "saveFailed": "Nicht gespeichert",
       "plannedTitle": "{name} ist Danach vorgemerkt",
-      "plannedDescription": "Für {target}. «Zuteilen» erscheint, sobald frei."
+      "plannedDescription": "Für {target}. «Zuweisen» erscheint, sobald frei."
     },
     "todo": {
       "heading": "Zu erledigen",
@@ -3809,7 +3834,7 @@
       "dismissedHeading": "Verworfen",
       "danachTitle": "Danach frei",
       "danachText": "{names} → {holder}",
-      "assign": "Zuteilen",
+      "assign": "Zuweisen",
       "gpsArrivalTitle": "GPS vor Ort",
       "toActive": "Im Einsatz",
       "gpsReleaseTitle": "GPS zurück"
@@ -3827,12 +3852,14 @@
   },
   "errors": {
     "api": {
-      "title": "API Fehler",
+      "title": "Das hat nicht geklappt",
       "noErrorDetails": "Keine Fehlerdetails verfügbar",
       "connectionTitle": "Server nicht erreichbar – angezeigt wird der letzte Stand",
       "unknown": "Unbekannter Fehler",
       "photoUploadFailed": "Foto-Upload fehlgeschlagen",
-      "uploadTimeout": "Upload dauerte zu lange – nichts hochgeladen"
+      "uploadTimeout": "Upload dauerte zu lange – nichts hochgeladen",
+      "serverFault": "Der Server hat gerade eine Störung. In einem Moment erneut versuchen.",
+      "tooManyRequests": "Zu viele Anfragen. Kurz warten, dann erneut versuchen."
     },
     "appError": {
       "title": "Ein Fehler ist aufgetreten",
@@ -3883,9 +3910,9 @@
       "feld_form_token_invalid": "Ungültiger Zugriffscode",
       "feld_event_not_found": "Ereignis nicht gefunden",
       "feld_person_not_found": "Person nicht gefunden",
-      "feld_person_no_access": "Für diese Person ist in diesem Ereignis keine Einsatzstelle erfasst.",
+      "feld_person_no_access": "Für diese Person ist in diesem Ereignis kein Schadenplatz erfasst.",
       "feld_not_magazin": "Diese Person führt in diesem Ereignis nicht das Magazin.",
-      "feld_incident_not_assigned": "Diese Einsatzstelle ist dir nicht zugewiesen.",
+      "feld_incident_not_assigned": "Dieser Schadenplatz ist dir nicht zugewiesen.",
       "feld_report_not_yours": "Diese Meldung ist nicht deine.",
       "feld_report_taken_over": "Der KP hat diese Meldung bereits übernommen. Änderungen bitte per Funk.",
       "feld_merge_target_closed": "Dieser Einsatz ist nicht mehr offen. Bitte neu melden.",
@@ -3896,7 +3923,7 @@
       "photo_invalid_extension": "Dieses Dateiformat wird nicht unterstützt. Erlaubt: {allowed}.",
       "photo_invalid": "Das Bild ist beschädigt oder kann nicht gelesen werden.",
       "photo_too_large": "Datei zu gross – höchstens {max_mb} MB.",
-      "photo_too_many_pixels": "Bild zu gross (Pixelmasse).",
+      "photo_too_many_pixels": "Bild zu gross.",
       "photo_limit": "Höchstens {max} Fotos pro Bericht.",
       "feld_token_other_person": "Der Zugriffscode gehört zu einer anderen Person.",
       "feld_plan_invalid": "Diese Zeit geht nicht. Bitte neu wählen.",
@@ -3914,7 +3941,7 @@
       "incident_restore_resource_conflict": "«{name}» ist nicht verfügbar. Die aktuelle Zuweisung bleibt bestehen.",
       "incident_not_merged": "Diese Meldung ist nicht zusammengeführt.",
       "checkin_guest_ask_kp": "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden.",
-      "resource_busy": "Schon im Einsatz: {holders}. Dort freigeben oder «Danach» vormerken.",
+      "resource_busy": "Schon gebunden: {holders}. Dort freigeben oder «Danach» vormerken.",
       "plan_refused": "Hier nicht vormerkbar: schon dort, Einsatz abgeschlossen oder Verbrauchsmaterial.",
       "standby_read_only": "Dieses System ist ein Spiegel von KP Rück Online – hier wird nur angesehen. Erst ein offline übernommenes Ereignis kann hier bearbeitet werden.",
       "resource_archived": "«{name}» ist archiviert und kann nicht zugewiesen werden.",
@@ -3956,7 +3983,7 @@
       "field_message_empty": "Leere Meldung",
       "field_request_not_found": "Anforderung nicht gefunden",
       "field_request_changed": "Diese Anforderung wurde inzwischen geändert – bitte neu laden.",
-      "pickup_done": "Eine erledigte Abholung wird nicht wieder geöffnet – neu anfordern («Abholung nötig»).",
+      "pickup_done": "Eine disponierte Abholung wird nicht wieder geöffnet – neu anfordern («Abholung nötig»).",
       "unmerge_conflict": "Konflikt bei der Verarbeitung",
       "alarm_exists": "Alarm existiert bereits",
       "alarm_webhook_failed": "Webhook konnte nicht verarbeitet werden",
@@ -4080,9 +4107,9 @@
       "injectEscalate": "Lage verschärft sich",
       "injectEscalateDesc": "Lagemeldung vom Feld: es wird schlimmer – Priorität geht auf hoch.",
       "injectReinforcement": "Verstärkung anfordern",
-      "injectReinforcementDesc": "Der Trupp fordert Leute oder Material an – was kommt, entscheidet das KP.",
+      "injectReinforcementDesc": "Der Trupp fordert Leute oder Material an – was kommt, entscheidet der KP.",
       "injectBreakdown": "Fahrzeug fällt aus",
-      "injectBreakdownDesc": "Ein zugewiesenes Fahrzeug fällt aus – das KP muss Ersatz disponieren.",
+      "injectBreakdownDesc": "Ein zugewiesenes Fahrzeug fällt aus – der KP muss Ersatz disponieren.",
       "escalated": "Lage verschärft",
       "escalatedDescription": "Priorität hoch – Lagemeldung ist auf der Karte und in den Meldungen.",
       "reinforcementRequested": "Verstärkung angefordert",
@@ -4091,16 +4118,16 @@
       "injectArrived": "Angekommen melden",
       "injectArrivedDesc": "Der Trupp meldet sich am Schadenplatz – setzt die Ankunftszeit.",
       "injectRapport": "Rapport eingetroffen",
-      "injectRapportDesc": "Ein ausgefüllter Schadenplatz-Rapport trifft ein.",
+      "injectRapportDesc": "Ein abgeschlossener Schadenplatz-Rapport trifft ein.",
       "injectFieldMessage": "Meldung vom Feld",
-      "injectFieldMessageDesc": "Kurze Meldung des Trupps ans KP – Glocke und Verlauf.",
+      "injectFieldMessageDesc": "Kurze Meldung des Trupps an den KP – Glocke und Verlauf.",
       "injectPickupNeeded": "Abholung nötig",
       "injectPickupNeededDesc": "Der Trupp steht ohne Fahrzeug da und braucht eine Abholung.",
       "injectPickupDone": "Abholung disponiert",
-      "injectPickupDoneDesc": "Die Abholung ist erfolgt – die Warnung wird aufgehoben.",
+      "injectPickupDoneDesc": "Der Transport ist organisiert – die Warnung wird aufgehoben.",
       "arrivedReported": "Angekommen gemeldet",
       "pickupCleared": "Abholung disponiert",
-      "rapportFiled": "Rapport erfasst",
+      "rapportFiled": "Rapport abgeschlossen",
       "rapportFiledBy": "Erfasst von {name} (Feld)",
       "rapportFiledByPhotos": "Erfasst von {name} (Feld) · {count, plural, one {# Foto} other {# Fotos}}",
       "fieldMessageSent": "Meldung vom Feld eingetroffen",
@@ -4148,7 +4175,7 @@
       "noDue": "wartet auf «Jetzt»",
       "rapportWithheld": "Rapport bleibt aus",
       "nothingNext": "Nichts geplant",
-      "nothingNextHint": "Reko aufbieten und disponieren macht das KP am Board – danach geht es hier weiter.",
+      "nothingNextHint": "Reko aufbieten und disponieren macht der KP am Board – danach geht es hier weiter.",
       "now": "Jetzt",
       "hold": "Halten",
       "holdHint": "Der Autopilot lässt diesen Einsatz in Ruhe, bis du ihn wieder loslässt.",
@@ -4212,7 +4239,7 @@
       "injectReinforcementShort": "Trupp fordert an",
       "injectStranded": "Abholung nötig",
       "injectStrandedShort": "Trupp ohne Fahrzeug",
-      "injectFieldMessageShort": "kurze Meldung ans KP",
+      "injectFieldMessageShort": "kurze Meldung an den KP",
       "rapportBulkShort": "80 % der fehlenden Rapporte",
       "scenario": "Szenario",
       "scenarioSearch": "Szenario suchen",
@@ -4282,16 +4309,16 @@
         "title": "Drucker bereit",
         "detailsDisabled": "Drucker deaktiviert",
         "detailsOnline": "Drucker erreichbar",
-        "detailsOffline": "Print-Service offline",
+        "detailsOffline": "Drucker nicht erreichbar",
         "testPrint": "Testdruck",
         "description": "Testdruck bestätigt, dass Einsatzzettel gedruckt werden können"
       },
       "fallback-ready": {
-        "title": "Papier-Fallback aktivieren",
-        "detailsActive": "Snapshot-Routine aktiv",
-        "detailsInactive": "Kein automatischer Board-Snapshot eingerichtet",
+        "title": "Papier für den Ausfall",
+        "detailsActive": "Automatischer Ausdruck aktiv",
+        "detailsInactive": "Kein automatischer Ausdruck eingerichtet",
         "setup": "Einrichten",
-        "description": "Auto-Druck (Thermo) oder Lageblatt Auto-Download für den Ausfall"
+        "description": "Automatischer Ausdruck oder Lageblatt als Datei, falls das System ausfällt"
       }
     },
     "actions": {
@@ -4420,7 +4447,7 @@
       "pagesNav": "Ansichten"
     },
     "map": {
-      "authRequired": "Bitte melde dich an oder verwende einen Zugangscode (?token=xxx)"
+      "authRequired": "Bitte melde dich an oder verwende einen Zugangslink."
     },
     "status": {
       "accessRequired": "Zugang erforderlich",
@@ -4444,9 +4471,8 @@
       "unknown": "Unbekannt",
       "incidentCount": "{count, plural, one {# Einsatz} other {# Einsätze}}",
       "training": "Übung",
-      "rekoCompleted": "Reko-Bericht ausgefüllt",
+      "rekoCompleted": "Reko-Bericht übermittelt",
       "rekoOnSite": "Reko vor Ort",
-      "invalidLink": "Ungültiger oder abgelaufener Link. Bitte einen neuen Link anfordern.",
       "readOnly": "Nur Ansicht",
       "showCompleted": "Abgeschlossen anzeigen"
     },
@@ -4467,8 +4493,6 @@
   },
   "intake": {
     "alarm": {
-      "invalidTitle": "Link ungültig oder abgelaufen",
-      "invalidDescription": "Dieser Alarm-Link ist nicht mehr gültig. Bitte fordere einen neuen Link an.",
       "another": "Weiteren Alarm erfassen",
       "submitError": "Der Alarm ist nicht bestätigt – die Angaben bleiben im Formular.",
       "submitErrorHint": "Bitte per Funk oder Telefon an den KP melden.",
@@ -4510,16 +4534,13 @@
       "hintsCorrectionHelp": "Ergänzungen werden hinzugefügt – was bereits beim KP steht, bleibt stehen."
     },
     "checkin": {
-      "retrying": "Verbindung unterbrochen",
       "willRetry": "Die Anwesenheitsliste wird automatisch erneut geladen.",
       "lastKnown": "Letzter Stand. Die Anwesenheitsliste wird automatisch erneut geladen.",
-      "invalidCode": "Ungültiger oder abgelaufener Code. Bitte QR-Code erneut scannen.",
       "missingCode": "Zugriffscode fehlt. Bitte QR-Code scannen.",
       "checkoutBlocked": "Auschecken nicht möglich",
       "checkoutBlockedDescription": "Diese Person ist einem Einsatz zugewiesen und kann nicht ausgecheckt werden.",
       "statusError": "Status ändern fehlgeschlagen",
       "statusErrorDescription": "Bitte versuche es erneut.",
-      "accessRequired": "Zugriff erforderlich",
       "title": "Personal-Check-in",
       "eventLabel": "Ereignis:",
       "statsTotal": "Gesamt: {count}",
@@ -4528,7 +4549,7 @@
       "searchPlaceholder": "Personal suchen …",
       "loading": "Wird geladen …",
       "noneFound": "Keine Personen gefunden",
-      "badgeAssigned": "Im Einsatz",
+      "badgeAssigned": "Gebunden",
       "badgeCheckedIn": "Anwesend",
       "badgeNotCheckedIn": "Nicht anwesend",
       "checkedOut": "{name} ausgecheckt.",
@@ -4541,9 +4562,7 @@
   },
   "feld": {
     "title": "Feld",
-    "accessRequired": "Zugriff erforderlich",
     "missingCode": "Zugriffscode fehlt. Bitte QR-Code scannen.",
-    "invalidCode": "Ungültiger oder abgelaufener Code. Bitte QR-Code erneut scannen.",
     "sync": {
       "stale": "Keine Verbindung – Stand {time}",
       "failedTitle": "Keine Verbindung",
@@ -4598,7 +4617,7 @@
     "rapportState": {
       "none": "kein Rapport",
       "draft": "Entwurf",
-      "submitted": "Rapport erfasst"
+      "submitted": "Rapport abgeschlossen"
     },
     "leader": {
       "none": "kein EL erfasst",
@@ -4634,7 +4653,7 @@
       "arrivedAction": "Angekommen melden",
       "completeAction": "Einsatz beendet melden",
       "rapportNext": "danach: Rapport erfassen",
-      "rapportDone": "Rapport erfasst",
+      "rapportDone": "Rapport abgeschlossen",
       "reportNow": "melden",
       "rapportAction": "Rapport erfassen",
       "messageRequired": "Meldung fehlt.",
@@ -4682,10 +4701,10 @@
       "fallbackVehicle": "Ein Fahrzeug"
     },
     "board": {
-      "cardRapportTooltip": "Schadenplatz-Rapport erfasst",
-      "cardNoRapportTooltip": "Kein Rapport erfasst",
-      "nudgeCompleteText": "Feld meldet beendet – nach Rückfahrt verschieben?",
-      "nudgeArrivedText": "Feld meldet angekommen – nach Einsatz verschieben?",
+      "cardRapportTooltip": "Schadenplatz-Rapport abgeschlossen",
+      "cardNoRapportTooltip": "Rapport noch nicht abgeschlossen",
+      "nudgeCompleteText": "Feld meldet beendet – nach «Rückfahrt» verschieben?",
+      "nudgeArrivedText": "Feld meldet angekommen – nach «Im Einsatz» verschieben?",
       "nudgeConfirm": "Verschieben",
       "nudgeDismiss": "Hinweis ausblenden"
     },
@@ -4721,7 +4740,7 @@
     },
     "rapport": {
       "sectionTitle": "Schadenplatz-Rapport",
-      "stateSubmitted": "erfasst",
+      "stateSubmitted": "abgeschlossen",
       "stateMissing": "kein Rapport",
       "stateNotDispatched": "noch nicht disponiert",
       "notDispatched": "Ein Rapport wird erst erfasst, wenn der Schadenplatz disponiert wurde.",
@@ -4801,7 +4820,7 @@
         "back": "Zurück zum Rapport"
       },
       "autosaveHint": "Wird laufend gespeichert – kein Abschliessen nötig.",
-      "submitted": "Rapport erfasst.",
+      "submitted": "Rapport abgeschlossen.",
       "submittedBadge": "Abgeschlossen {at}",
       "submitError": "Rapport konnte nicht abgeschlossen werden. Erneut versuchen.",
       "unsentChanges": "Änderungen noch nicht übermittelt",
@@ -4858,10 +4877,6 @@
       "lockedBody": "Zu viele Fehlversuche von diesem Telefon oder Netz.",
       "lockedEventTitle": "Gesperrt – {time}",
       "lockedEventBody": "Zu viele Fehlversuche bei diesem Ereignis. Neue Telefone sind gesperrt – bitte beim KP melden.",
-      "expiredTitle": "Link abgelaufen",
-      "expiredHeading": "Dieser QR-Code ist nicht mehr gültig",
-      "expiredBody": "Feld-Links laufen nach 30 Tagen ab.",
-      "expiredFoot": "Kein Code nötig – der Link muss neu sein.",
       "reopenTitle": "QR-Code neu öffnen",
       "reopenHeading": "Diese Adresse ist nicht der Feld-Link",
       "reopenBody": "Bitte den QR-Code auf dem Plakat erneut scannen.",
@@ -4969,7 +4984,7 @@
       "kommandopostenTitle": "Du bist im Kommandoposten",
       "kommandopostenBody": "Du führst die Lage auf dem Board. Hier steht nur, was im Feld passiert.",
       "driverTitle": "Du fährst {vehicle}",
-      "driverBody": "Sobald {vehicle} disponiert wird, erscheint die Einsatzstelle hier.",
+      "driverBody": "Sobald {vehicle} disponiert wird, erscheint der Schadenplatz hier.",
       "rekoTitle": "Dir ist die Reko zugewiesen",
       "rekoBody": "Sobald dir der KP eine Reko zuweist, erscheint sie hier."
     },
@@ -5083,7 +5098,7 @@
       "workMaterial": "Material",
       "workReko": "Reko-Bericht",
       "workRapport": "Rapport",
-      "workRequests": "Anfragen vom Feld",
+      "workRequests": "Anforderungen vom Feld",
       "confirmTitle": "Mit {label} zusammenführen?",
       "confirmBody": "Mit diesem Einsatz ziehen um: {items}. «Trennen» in der Chronik macht es rückgängig."
     },
@@ -5143,7 +5158,7 @@
       "restored": "Einsatz wiederhergestellt",
       "assigned": "{name} zugewiesen",
       "unassigned": "{name} vom Einsatz freigegeben",
-      "reko": "Reko-Bericht eingegangen",
+      "reko": "Reko-Bericht übermittelt",
       "rekoWith": "Reko-Bericht eingegangen: {text}",
       "alarm": "Divera-Alarm ausgelöst ({count} Empfänger)",
       "alarmPlain": "Divera-Alarm ausgelöst",
@@ -5162,15 +5177,15 @@
         "field_complete": "Einsatz beendet gemeldet",
         "field_complete_cleared": "Meldung «beendet» zurückgenommen",
         "field_pickup_requested": "Abholung nötig",
-        "field_pickup_cleared": "Abholung erledigt",
-        "rapport_submitted": "Schadenplatz-Rapport erfasst",
+        "field_pickup_cleared": "Abholung disponiert",
+        "rapport_submitted": "Schadenplatz-Rapport abgeschlossen",
         "reko_arrived": "Reko vor Ort",
         "reko_arrived_cleared": "Reko-Ankunft zurückgenommen",
-        "field_request_in_progress": "Anfrage in Arbeit",
-        "field_request_done": "Anfrage erledigt",
-        "field_request_open": "Anfrage wieder offen",
-        "field_request_moved": "Anfrage übernommen von {other}",
-        "field_request_returned": "Anfrage zurück von {other}",
+        "field_request_in_progress": "Anforderung in Arbeit",
+        "field_request_done": "Anforderung erledigt",
+        "field_request_open": "Anforderung wieder offen",
+        "field_request_moved": "Anforderung übernommen von {other}",
+        "field_request_returned": "Anforderung zurück von {other}",
         "field_pickup_self": "Fährt selbst zurück",
         "field_reported": "Vom Feld gemeldet",
         "vehicle_on_site": "Fahrzeug am Einsatzort",
@@ -5329,7 +5344,7 @@
         "journal_entries": "Verlauf",
         "event_attendance": "Anwesenheit",
         "events": "Ereignis",
-        "field_requests": "Anfrage vom Feld",
+        "field_requests": "Anforderung vom Feld",
         "incident_field_messages": "Meldung vom Feld",
         "status_transitions": "Statuswechsel",
         "notifications": "Hinweis"

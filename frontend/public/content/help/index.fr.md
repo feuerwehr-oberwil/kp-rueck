@@ -19,7 +19,7 @@ Vue principale au chargement de l’application. Affiche toutes les intervention
 
 **« Temps de service » au pied de la barre latérale du personnel.** Qui est là, depuis quand et combien il a déjà fait – toutes les personnes présentes, celle qui est là depuis le plus longtemps en haut. Colonnes : **Nom · Depuis · Présent · Engagé · Pause · Interventions · Actuellement**. *Présent* compte depuis l’arrivée (jaune à partir du réglage « Fatigue du personnel », 4 h par défaut, rouge à partir d’une fois et demie cette durée), *Engagé* le temps passé sur une intervention ou une mission, *Pause* le temps de présence sans intervention ni mission ; *Interventions* compte les interventions de cet événement (une mission une fois, un glisser annulé dans les deux minutes pas du tout). Un clic sur un en-tête de colonne trie selon celle-ci, un second clic inverse – « qui en a fait le plus, qui le moins » tient en un clic. **Tous · Libres · Engagés** et une recherche par nom ou lieu restreignent la liste. Aussi via `Cmd/Ctrl+K` et, sur le téléphone, dans la feuille Personnel (champ de recherche et un menu entonnoir qui contient aussi le tri). Une vue, pas un plan de service – depuis ici, personne n’est affecté ni alarmé.
 
-**« Rapports » dans la barre du bas (`O`).** Compte les places sinistrées terminées pour lesquelles aucun rapport de place sinistrée n’a encore été saisi, et ouvre la liste – **En attente** (le plus ancien en haut, car à la fin plus personne ne s’en souvient) et **Saisis**. Un clic sur une ligne saute à l’intervention.
+**« Rapports » dans la barre du bas (`O`).** Compte les places sinistrées terminées pour lesquelles le rapport de place sinistrée n’est pas encore clôturé, et ouvre la liste – **En attente** (le plus ancien en haut, car à la fin plus personne ne s’en souvient) et **Clôturés**. Un clic sur une ligne saute à l’intervention.
 
 **« Journal » dans la barre du bas (`J`).** Le journal de l’événement (le « Verlauf » de KP Front), le plus récent en haut. Changements de statut, attributions et retraits, messages du terrain et vers l’équipe, rapports de reconnaissance, alarmes Divera, « sur place », « terminé » et récupérations s’y inscrivent d’eux-mêmes ; une intervention supprimée ou fusionnée garde ses lignes, marquées ; une intervention supprimée s’y [restaure](#restaurer-une-intervention-supprimée). En bas, une ligne pour tout ce qui n’appartient à aucune carte (« Syndic informé », « Courant coupé quartier nord ») – `#` suivi des premières lettres de l’adresse, ou le symbole de chaîne devant la ligne, lie une intervention ; elle s’affiche alors en tête de ligne, `⌫` dans la ligne vide la retire. **`E`** (« entrée », comme dans KP Front) ouvre le journal avec le curseur déjà dans la ligne, et si une carte est sélectionnée, elle est déjà liée (dans la palette de commandes : « Écrire dans le journal »). Chaque ligne porte la date et l’heure. Rien n’est effacé : une entrée erronée se corrige avec le crayon, la ligne indique alors « corrigé hh:mm » et, sur clic, l’ancien libellé. Filtres : Info (écrit à la main), Terrain, Statut, Ressources. Le journal PDF imprime exactement ces entrées. Ce qui est arrivé à une seule intervention se trouve dans son détail, onglet **Chronologie**. Sur le téléphone sous « Plus ».
 
@@ -245,7 +245,7 @@ doit se passer dans les premières minutes :
 7. **Attribuer les conducteurs aux véhicules** – se coche toute seule quand chaque véhicule a un conducteur
 8. **Attribuer le personnel de la caserne** – le cas échéant ; se coche toute seule dès la première personne
 9. **Imprimante prête** – se coche toute seule quand l’imprimante thermique est joignable ou désactivée dans les réglages
-10. **Activer le repli papier** – se coche toute seule dès qu’il est configuré
+10. **Papier en cas de panne** – se coche toute seule dès qu’il est configuré
 
 - **Certaines lignes se cochent toutes seules** dès que la situation le montre (voir
   ci-dessus). Toute autre ligne se coche et se décoche **à la main** – chaque
@@ -366,7 +366,7 @@ le même rapport est saisi au PC – voir
 **État de la reconnaissance sur les cartes** (bloc « Reconnaissance » dans « Vue ») :
 - Pas de ligne reconnaissance : aucune reconnaissance attribuée
 - Ligne reconnaissance avec jumelles et nom : reconnaissance attribuée ; une fois sur place, « sur place HH:MM » suit le nom
-- Bouton jumelles dans la ligne du temps : rapport de reconnaissance remis (« Rapport de reconnaissance rempli ») ; un clic l’ouvre
+- Bouton jumelles dans la ligne du temps : rapport de reconnaissance transmis (« Rapport de reconnaissance transmis ») ; un clic l’ouvre
 
 ### Attribuer des ressources et envoyer
 
@@ -766,7 +766,7 @@ Pour qu’aucune étape ne soit oubliée dans les moments agités, le système a
 | Situation | Question |
 |-----------|---------|
 | **Attribuer un véhicule sans conducteur** | Le choix du conducteur apparaît directement à l’attribution – aussi pour une mission. Toucher une personne la coche, « Valider » en fait le conducteur ; le conducteur actuel porte « actuel », et le décocher propose « Sans conducteur ». « Annuler » laisse sciemment le véhicule sans conducteur ; la mission affiche alors « Pas de conducteur · Choisir un conducteur », et le texte d’engagement, le texte WhatsApp et l’impression A4 indiquent « sans conducteur ». |
-| **Déjà en intervention** (double affectation) | Une personne, un véhicule ou un appareil n’existe qu’une fois – lors d’une nouvelle attribution, choisir une carte à la main : **Déplacer maintenant** (`D`, le retirer de l’autre carte ; un véhicule pris d’une seule intervention emmène son conducteur, le reste de l’équipe reste) ou **Planifier ensuite** (`P`, il reste où il est ; la nouvelle carte le montre en pointillés sous « Ensuite », et dès qu’il est libre, « Attribuer » y apparaît). Entrée et Échap ne changent rien. |
+| **Déjà engagé** (double affectation) | Une personne, un véhicule ou un appareil n’existe qu’une fois – lors d’une nouvelle attribution, choisir une carte à la main : **Déplacer maintenant** (`D`, le retirer de l’autre carte ; un véhicule pris d’une seule intervention emmène son conducteur, le reste de l’équipe reste) ou **Planifier ensuite** (`P`, il reste où il est ; la nouvelle carte le montre en pointillés sous « Ensuite », et dès qu’il est libre, « Attribuer » y apparaît). Entrée et Échap ne changent rien. |
 | **Vers la colonne Reconnaissance sans personne de reconnaissance** | Si une intervention est déplacée vers « Reconnaissance » sans qu’une personne de reconnaissance soit attribuée, le choix « Attribuer la reconnaissance » s’ouvre aussitôt : choisir une personne et **Attribuer** – la carte reste en « Reconnaissance », la personne reçoit le formulaire. La ligne en pointillés « Déplacer sans personne de reconnaissance » laisse la carte sans attribution ; « Annuler » ou `Échap` la remet en place. |
 | **Vers « Reconnaissance terminée » sans rapport** | La carte attend et le formulaire « Rapport de reconnaissance · … » s’ouvre ; chaque champ est enregistré aussitôt. Le rapport est transmis avec la réponse à « Intervention pertinente ? » – c’est seulement ensuite que **Terminer la reconnaissance** déplace la carte en « Reconnaissance terminée ». Tant que la question est ouverte, « Terminer sans rapport » la déplace sans rapport ; ce qui a été saisi reste un brouillon. « Annuler » ou `Échap` laisse la carte où elle était. |
 | **Engager sans ressources** | S’il manque du **personnel, des véhicules ou des moyens** lors du passage à « Engagé » (les véhicules ne comptent pas en mode « à pied »), la question « Il manque des ressources » apparaît – s’il n’en manque qu’une sorte, elle s’appelle « Il manque l’effectif », « Il manque un véhicule » ou « Il manque du matériel ». Chaque ligne nomme ce qui est déjà là : l’équipe avec le CI en premier, chaque véhicule avec son conducteur et « reste sur place » ou « rentre à la caserne » à basculer, le matériel par son nom ; « Ajouter » ouvre l’attribution. Après l’attribution, la question revient ; s’il ne manque plus rien, elle s’appelle « Tout est prêt », et **Engager** mène à la fenêtre radio/alarme. Sans véhicule, la ligne propose **Attribuer** et **À pied** : « À pied » marque l’intervention « à pied », ce qui compte comme réponse. S’il ne manque plus que du matériel, **Engager** continue sans question. S’il manque de l’effectif ou un véhicule, le premier clic sur **Engager** demande confirmation : la ligne passe au jaune (« Aucun effectif – vraiment partir ainsi ? » ou « Aucun véhicule – vraiment partir ainsi ? »), et le bouton dit ce qu’il va faire – « Engager sans effectif », « Engager sans véhicule » ou « Engager sans effectif ni véhicule ». Seul le deuxième clic (ou `Entrée`) engage sous-doté. **Retour** ou `Échap` annule la question. |
@@ -866,8 +866,6 @@ qui modifie quelque chose agit uniquement sur la carte sélectionnée, jamais su
 | `>` / `.` | Statut suivant |
 | `<` / `,` | Statut précédent |
 | `Delete` / `Backspace` | Supprimer – tout de suite, « Annuler » dans le toast rétablit l’intervention, plus tard « Restaurer l’intervention » dans le journal |
-
-`Shift+1-3`, `0` et `1-9` fonctionnent aussi dans la fenêtre de détail ouverte.
 
 ### Tableau kanban – vue
 | Raccourci | Action |
@@ -1007,8 +1005,8 @@ Dans le menu utilisateur (en haut à droite), la section « Liaison » montre 
 
 | Système | Signification |
 |--------|-----------|
-| **Backend** | Liaison au serveur d’API |
-| **WebSocket** | Mises à jour en temps réel (repli sur l’interrogation si hors ligne) |
+| **Serveur** | Liaison avec KP Rück |
+| **Mise à jour en direct** | Les changements des autres apparaissent aussitôt (sinon toutes les quelques secondes) |
 | **Imprimante** | État de l’imprimante thermique : désactivée / prête / erreur |
 
 **Nouvelle version disponible.** Si le serveur fait tourner une version plus récente que la page ouverte, « Nouvelle version disponible · Recharger » apparaît discrètement – recharger quand cela convient. Les écrans muraux se rechargent d’eux-mêmes, une fois par nouvelle version. L’indication de version (« v‹version› · ‹commit› · ‹date› ») figure dans le menu utilisateur sous « Se déconnecter ».

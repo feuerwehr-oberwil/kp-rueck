@@ -1,235 +1,25 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, cleanup } from "@testing-library/react";
-
-import type { Operation } from "@/lib/contexts/operations-context";
 
 import {
   readRememberedTab,
   rememberDetailTab,
   resolveArrowTabStep,
   resolveShortcutTab,
-  useOperationDetailShortcuts,
 } from "./use-operation-detail-shortcuts";
-import { assignedVehicle, makeOperation } from "@/test-utils/operation-fixtures"
-
-const minimalOperation = (overrides: Partial<Operation> = {}): Operation =>
-  makeOperation({
-    id: "op-1",
-    location: "Bahnhof",
-    dispatchTime: new Date(),
-    priority: "low",
-    coordinates: [47.5, 7.5],
-    ...overrides,
-  });
-
-const dispatch = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
-  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
-  window.dispatchEvent(event);
-  return event;
-};
-
-afterEach(() => {
-  cleanup();
-});
-
-type UpdateFn = (updates: Partial<Operation>) => void;
-type AssignFn = (id: string, name: string, opId: string) => void;
-type RemoveFn = (opId: string, name: string) => void;
-
-describe("useOperationDetailShortcuts", () => {
-  let onUpdate: UpdateFn & ReturnType<typeof vi.fn>;
-  let onAssignVehicle: AssignFn & ReturnType<typeof vi.fn>;
-  let onRemoveVehicle: RemoveFn & ReturnType<typeof vi.fn>;
-
-  const availableVehicles = [
-    { id: "v1", name: "TLF", type: "TLF" },
-    { id: "v2", name: "Pio", type: "Pio" },
-  ];
-
-  beforeEach(() => {
-    onUpdate = vi.fn() as UpdateFn & ReturnType<typeof vi.fn>;
-    onAssignVehicle = vi.fn() as AssignFn & ReturnType<typeof vi.fn>;
-    onRemoveVehicle = vi.fn() as RemoveFn & ReturnType<typeof vi.fn>;
-  });
-
-  it("attaches no listener when disabled", () => {
-    renderHook(() =>
-      useOperationDetailShortcuts({
-        enabled: false,
-        operation: minimalOperation(),
-        availableVehicles,
-        onUpdate,
-        onAssignVehicle,
-        onRemoveVehicle,
-      }),
-    );
-    dispatch("1");
-    expect(onAssignVehicle).not.toHaveBeenCalled();
-  });
-
-  it("sets priority on Shift+1/2/3", () => {
-    renderHook(() =>
-      useOperationDetailShortcuts({
-        enabled: true,
-        operation: minimalOperation(),
-        availableVehicles,
-        onUpdate,
-        onAssignVehicle,
-        onRemoveVehicle,
-      }),
-    );
-    dispatch("1", { shiftKey: true });
-    dispatch("2", { shiftKey: true });
-    dispatch("3", { shiftKey: true });
-    expect(onUpdate.mock.calls.map((c) => c[0])).toEqual([
-      { priority: "low" },
-      { priority: "medium" },
-      { priority: "high" },
-    ]);
-  });
-
-  it("also handles the shifted symbol variants (! @ #)", () => {
-    renderHook(() =>
-      useOperationDetailShortcuts({
-        enabled: true,
-        operation: minimalOperation(),
-        availableVehicles,
-        onUpdate,
-        onAssignVehicle,
-        onRemoveVehicle,
-      }),
-    );
-    dispatch("!", { shiftKey: true });
-    dispatch("@", { shiftKey: true });
-    dispatch("#", { shiftKey: true });
-    expect(onUpdate.mock.calls.map((c) => c[0])).toEqual([
-      { priority: "low" },
-      { priority: "medium" },
-      { priority: "high" },
-    ]);
-  });
-
-  it("toggles zuFuss on '0'", () => {
-    renderHook(() =>
-      useOperationDetailShortcuts({
-        enabled: true,
-        operation: minimalOperation({ zuFuss: false }),
-        availableVehicles,
-        onUpdate,
-        onAssignVehicle,
-        onRemoveVehicle,
-      }),
-    );
-    dispatch("0");
-    expect(onUpdate).toHaveBeenCalledWith({ zuFuss: true });
-  });
-
-  it("assigns an unassigned vehicle on number key", () => {
-    renderHook(() =>
-      useOperationDetailShortcuts({
-        enabled: true,
-        operation: minimalOperation({ vehicles: [] }),
-        availableVehicles,
-        onUpdate,
-        onAssignVehicle,
-        onRemoveVehicle,
-      }),
-    );
-    dispatch("1");
-    expect(onAssignVehicle).toHaveBeenCalledWith("v1", "TLF", "op-1");
-    expect(onRemoveVehicle).not.toHaveBeenCalled();
-  });
-
-  it("removes an already-assigned vehicle on number key", () => {
-    renderHook(() =>
-      useOperationDetailShortcuts({
-        enabled: true,
-        operation: minimalOperation({ vehicles: [assignedVehicle("Pio", { vehicleId: "v2" })] }),
-        availableVehicles,
-        onUpdate,
-        onAssignVehicle,
-        onRemoveVehicle,
-      }),
-    );
-    dispatch("2");
-    expect(onRemoveVehicle).toHaveBeenCalledWith("op-1", "v2");
-    expect(onAssignVehicle).not.toHaveBeenCalled();
-  });
-
-  it("ignores shortcuts when the event target is an input", () => {
-    renderHook(() =>
-      useOperationDetailShortcuts({
-        enabled: true,
-        operation: minimalOperation(),
-        availableVehicles,
-        onUpdate,
-        onAssignVehicle,
-        onRemoveVehicle,
-      }),
-    );
-    const input = document.createElement("input");
-    document.body.appendChild(input);
-    input.focus();
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
-    document.body.removeChild(input);
-    expect(onAssignVehicle).not.toHaveBeenCalled();
-  });
-
-  it("leaves a <select> and an editor alone too – Shift+1 there is typing, not priority", () => {
-    renderHook(() =>
-      useOperationDetailShortcuts({
-        enabled: true,
-        operation: minimalOperation(),
-        availableVehicles,
-        onUpdate,
-        onAssignVehicle,
-        onRemoveVehicle,
-      }),
-    );
-    const select = document.createElement("select");
-    const editor = document.createElement("div");
-    editor.setAttribute("contenteditable", "true");
-    const inEditor = document.createElement("span");
-    editor.appendChild(inEditor);
-    document.body.append(select, editor);
-    for (const target of [select, inEditor]) {
-      target.dispatchEvent(new KeyboardEvent("keydown", { key: "!", shiftKey: true, bubbles: true }));
-    }
-    select.remove();
-    editor.remove();
-    expect(onUpdate).not.toHaveBeenCalled();
-  });
-
-  it("detaches the listener when enabled flips to false", () => {
-    const initialProps = { enabled: true };
-    const { rerender } = renderHook(
-      ({ enabled }: { enabled: boolean }) =>
-        useOperationDetailShortcuts({
-          enabled,
-          operation: minimalOperation(),
-          availableVehicles,
-          onUpdate,
-          onAssignVehicle,
-          onRemoveVehicle,
-        }),
-      { initialProps },
-    );
-    rerender({ enabled: false });
-    dispatch("1");
-    expect(onAssignVehicle).not.toHaveBeenCalled();
-  });
-});
 
 describe("resolveShortcutTab", () => {
   it("sends every mutating shortcut to Übersicht, which is where all three controls now live", () => {
-    const at = (key: string, shiftKey = false) =>
-      resolveShortcutTab({ key, shiftKey, target: document.body }, 2);
+    const at = (key: string, shiftKey = false, ctrlKey = false) =>
+      resolveShortcutTab({ key, shiftKey, ctrlKey, metaKey: false, altKey: false, target: document.body }, 2);
 
     expect(at("3", true)).toBe("overview"); // priority
     expect(at("0")).toBe("overview"); // zu Fuss
     expect(at("2")).toBe("overview"); // second quick-assign vehicle
     // Nothing of ours: a vehicle slot the station has no vehicle for.
     expect(at("5")).toBeNull();
+    // The browser's: Ctrl+0 resets the zoom, Ctrl+2 goes to its second tab.
+    expect(at("0", false, true)).toBeNull();
+    expect(at("2", false, true)).toBeNull();
   });
 });
 

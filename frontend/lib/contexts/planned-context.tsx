@@ -16,7 +16,7 @@ import { useEvent } from "./event-context"
  *
  * A resource is Jetzt where it has an assignment and Danach where it has a plan here: a queue
  * per resource (`position`, 1 = next). `ready` = the resource is free and this is its first
- * Danach – the board shows it as «Danach · jetzt frei» with «Zuteilen»; nothing moves by itself.
+ * Danach – the board shows it as «Danach · jetzt frei» with «Zuweisen»; nothing moves by itself.
  * The rules live on the server (`backend/app/crud/planned_assignments.py`); this only reads the
  * list and sends three writes; planning itself is `planNext` (`lib/planned-actions.ts`). Readiness changes whenever any assignment is released, so the
  * list reloads on assignment, incident and group broadcasts as well as its own.
@@ -31,7 +31,7 @@ interface PlannedContextType {
   plannedFor: (holderId: string) => PlannedAssignment[]
   /** A resource's queue, first Danach first. */
   queueOf: (resourceType: ResourceType, resourceId: string) => PlannedAssignment[]
-  /** «Zuteilen». False after a toast (still busy, gone). */
+  /** «Zuweisen». False after a toast (still busy, gone). */
   promote: (plannedId: string) => Promise<boolean>
   /** «Verwerfen» of the «Danach frei» to-do (true) or its undo. */
   setDismissed: (plannedId: string, dismissed: boolean) => Promise<boolean>

@@ -25,12 +25,12 @@ const EVENTS_LIMIT = 500
 export class EventsApi {
   /** The `EVENTS_LIMIT` most recently active Ereignisse, in one request (the server's default
    *  page is 100). `total` counts all of them: the list says when it shows fewer. */
-  async getEvents(includeArchived: boolean = false): Promise<ApiEventListResponse> {
+  async getEvents(includeArchived: boolean = false, options?: { skipToast?: boolean }): Promise<ApiEventListResponse> {
     const params = new URLSearchParams({ limit: String(EVENTS_LIMIT) })
     if (includeArchived) {
       params.append('include_archived', 'true')
     }
-    return httpRequest<ApiEventListResponse>(`/api/events/?${params.toString()}`)
+    return httpRequest<ApiEventListResponse>(`/api/events/?${params.toString()}`, options)
   }
 
   async getEvent(eventId: string, options?: { skipToast?: boolean }): Promise<ApiEvent> {

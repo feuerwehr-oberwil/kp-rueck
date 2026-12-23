@@ -2,6 +2,13 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone in the hand, upright or sideways (then it is wider than 768px): 44px targets. A size
+   class beats the base-layer rule below, so a small control says it itself: `phone:min-h-11`. */
+@custom-variant phone {
+  @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+    @slot;
+  }
+}
 /* While the public demo's corner ribbon shows (`<RootFlag>` in components/demo-banner.tsx). A head
    in the top-left corner moves its start 40px right with `demo:pl-…`, so the ribbon covers no
    Ereignis name. */
@@ -32,6 +39,9 @@
   --destructive-text: var(--destructive);
   --border: oklch(0.90 0.003 60);
   --input: oklch(0.92 0.003 60);
+  /* An empty checkbox and the track of a switch that is off: the edge is all there is to see, so
+     it holds ≥ 3:1 on every surface, muted included (--input measured 1.2:1; sweep 22.12.2026). */
+  --control-edge: oklch(0.62 0.01 60);
   /* Focus = the selection blue, not the red primary: a red ring reads as an error. */
   --ring: var(--sel-line);
   /* Corners (review step C2): 12px on every box, 8px on controls under 32px
@@ -73,7 +83,8 @@
      below), because a fill that reads as a wash is too faint as a word – at night
      `text-success` on the fill tone measured 2.2:1 (sweep 17.11., COL-01).
        success  ✓ bestätigt – the second green role, always with ✓ or a word (ENT-11)
-       warning  «schau hin»
+       warning  «schau hin». `text-on-warning` is the ink ON a solid `bg-warning`: the amber
+                is bright in both themes, so that ink is dark in both
        free     frei / verfügbar – read ONLY through `RESOURCE_STATE_*`
                 (lib/resource-status.ts) */
   --success: oklch(0.55 0.15 145);
@@ -82,6 +93,7 @@
   --warning: oklch(0.70 0.15 85);
   --warning-foreground: oklch(0.30 0.10 85);
   --warning-text: var(--warning-foreground);
+  --on-warning: oklch(0.18 0.01 60);
   --free: oklch(0.696 0.149 162.5);
   --free-text: oklch(0.508 0.105 165.6);
 
@@ -175,15 +187,20 @@
      climb r3). 0.40 puts the edge plainly off the card and lifts the /30 fill
      a step (≈0.30) above it – still neutral, still under --muted. */
   --input: oklch(0.40 0.012 250);
+  --control-edge: oklch(0.60 0.012 250);
   --ring: var(--sel-line);
 
   /* Semantic feedback colours (see :root). The text tones are light steps that
-     hold ≥ 4.5:1 on --card and --muted. */
-  --success: oklch(0.45 0.12 145);
+     hold ≥ 4.5:1 on --card and --muted. Green and amber are KP Front's night hues: as dark
+     fills an anwesend edge was fainter than an absent one and «Am Warten» read as brown. */
+  --success: #38c172;
   --success-foreground: oklch(0.85 0.08 145);
   --success-text: oklch(0.78 0.14 145);
-  --warning: oklch(0.45 0.12 85);
-  --warning-foreground: oklch(0.90 0.08 85);
+  --warning: #f4b033;
+  /* The amber that fills a whole bar in the dark (the page head without a connection): white and
+     grey signs stay readable on its mix. */
+  --warning-deep: oklch(0.45 0.12 85);
+  --warning-foreground: #f0b04a;
   --warning-text: var(--warning-foreground);
   --free: oklch(0.696 0.149 162.5);
   --free-text: oklch(0.773 0.153 163.2);
@@ -241,6 +258,7 @@
   --text-color-destructive: var(--destructive-text);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-control-edge: var(--control-edge);
   --color-ring: var(--ring);
   /* One box corner (12px) for md/lg/xl alike — buttons, inputs, popovers,
      cards and dialogs used to sit at 6/8/12px and read as three families.
@@ -265,6 +283,7 @@
   --text-color-success: var(--success-text);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-on-warning: var(--on-warning);
   --text-color-warning: var(--warning-text);
   --color-free: var(--free);
   --text-color-free: var(--free-text);
@@ -715,7 +734,8 @@
     }
   }
 
-  @media (max-width: 768px) {
+  /* The `phone` variant's query (top of this file): a phone turned sideways stays a finger. */
+  @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
     /* …and give them the same 44px the buttons below get. A field is a tap
        target too, and without this a text input (h-9) sat 8px shorter than the
        icon buttons beside it — which is what the address row in every location
@@ -1526,8 +1546,8 @@ html[data-modal] footer {
   border-color: color-mix(in oklab, var(--warning) 60%, var(--background));
 }
 :where(.dark):root[data-connection-lost] [data-page-head] {
-  background-color: color-mix(in oklab, var(--warning) 45%, var(--background));
-  border-color: var(--warning);
+  background-color: color-mix(in oklab, var(--warning-deep) 45%, var(--background));
+  border-color: var(--warning-deep);
 }
 @media (width < 48rem) {
   :root[data-connection-lost] body [data-page-head='md'] {

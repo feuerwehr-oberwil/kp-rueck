@@ -146,14 +146,15 @@ export function createResourceActions(board: BoardMutationContext) {
   /** Releases exactly the row the board shows. No release before its id is known (an
    *  optimistic assign whose POST has not answered): that POST may still be refused, and a
    *  release without an id would take whatever active row the person has there.
-   *  `expectedAssignmentId` (⌘K's undo): only while the card still shows that row. */
-  const removeReko = (operationId: string, expectedAssignmentId?: string) => {
+   *  `expectedAssignmentId` (⌘K's undo): only while the card still shows that row. Resolves
+   *  whether the release landed. */
+  const removeReko = (operationId: string, expectedAssignmentId?: string): Promise<boolean> => {
     const operation = operations.find(op => op.id === operationId)
-    if (!operation || !operation.assignedReko) return
+    if (!operation || !operation.assignedReko) return Promise.resolve(false)
 
     const { id: rekoPersonId, assignmentId } = operation.assignedReko
-    if (isLoaded && !assignmentId) return
-    if (expectedAssignmentId !== undefined && assignmentId !== expectedAssignmentId) return
+    if (isLoaded && !assignmentId) return Promise.resolve(false)
+    if (expectedAssignmentId !== undefined && assignmentId !== expectedAssignmentId) return Promise.resolve(false)
 
     armAssignmentCooldown()
 
@@ -163,7 +164,8 @@ export function createResourceActions(board: BoardMutationContext) {
     )
 
     if (isLoaded && assignmentId) {
-      apiClient.unassignRekoPersonnel(operationId, rekoPersonId, assignmentId)
+      return apiClient.unassignRekoPersonnel(operationId, rekoPersonId, assignmentId)
+        .then(() => true)
         .catch(err => {
           console.error("Failed to unassign reko:", err)
           toast.error(translateOutsideReact('notifications.operations.removeFailedTitle'), { description: translateOutsideReact('notifications.operations.removeRekoFailedDescription') })
@@ -171,13 +173,14 @@ export function createResourceActions(board: BoardMutationContext) {
           setOperations((ops) =>
             ops.map((op) => (op.id === operationId ? { ...op, assignedReko: operation.assignedReko } : op))
           )
+          return false
         })
         .finally(() => {
           releaseAssignmentCooldown()
         })
-    } else {
-      releaseAssignmentCooldown(3000)
     }
+    releaseAssignmentCooldown(3000)
+    return Promise.resolve(true)
   }
 
   /** Returns whether the release actually landed — the "move" branch of a
@@ -347,18 +350,18 @@ export function createResourceActions(board: BoardMutationContext) {
     }
   }
 
-  const assignRekoPersonToOperation = async (personId: string, personName: string, operationId: string) => {
+  const assignRekoPersonToOperation = async (personId: string, personName: string, operationId: string): Promise<boolean> => {
     const operation = operations.find(op => op.id === operationId)
     const person = personnel.find(p => p.id === personId)
 
     // Only allow reko personnel to be assigned via this function
     if (!operation || !person || !person.isReko) {
-      return
+      return false
     }
 
     // If same person already assigned, do nothing
     if (operation.assignedReko?.id === personId) {
-      return
+      return false
     }
 
     armAssignmentCooldown()
@@ -401,6 +404,7 @@ export function createResourceActions(board: BoardMutationContext) {
               : op
           )
         )
+        return true
       } catch (err) {
         console.error("Failed to assign reko person:", err)
         toast.error(translateOutsideReact('notifications.operations.assignFailedTitle'), {
@@ -429,6 +433,7 @@ export function createResourceActions(board: BoardMutationContext) {
         toast.error(translateOutsideReact('notifications.operations.assignRekoFailedTitle'), {
           description: translateOutsideReact('notifications.operations.assignRekoFailedDescription', { name: personName }),
         })
+        return false
       } finally {
         settled()
         releaseAssignmentCooldown()
@@ -439,6 +444,7 @@ export function createResourceActions(board: BoardMutationContext) {
       }
     } else {
       releaseAssignmentCooldown(3000)
+      return true
     }
   }
 
@@ -811,7 +817,7 @@ export function createResourceActions(board: BoardMutationContext) {
     const { resourceType, resourceId, resourceName, targetOperationId } = conflict
 
     // «Danach vormerken» (owner pick 2B, 24.11.2026): nothing leaves where it is now; the
-    // board offers «Zuteilen» once it is free.
+    // board offers «Zuweisen» once it is free.
     if (action === "plan") {
       await planNext(resourceType, resourceId, resourceName, {
         kind: "incident",

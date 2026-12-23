@@ -34,7 +34,7 @@ import { CheckOutAssignedDialog } from "@/components/attendance/check-out-assign
 import { PlannedTimeChip, PlannedTimePicker, type PlanKind } from "@/components/attendance/planned-time"
 import { STATION_FUNCTION_ICONS, stationFunctionLabel } from "@/components/kanban/person-function-labels"
 import { usePersonFunctions } from "@/components/kanban/use-person-functions"
-import { apiClient } from "@/lib/api-client"
+import { apiClient, type ApiCheckInResponse } from "@/lib/api-client"
 import { ApiError } from "@/lib/api/types"
 import type { ResourceBinding } from "@/lib/board-sidebar"
 import { useOperations, type Person } from "@/lib/contexts/operations-context"
@@ -44,7 +44,7 @@ import { formatTime } from "@/lib/format-time"
 import type { useReleaseUndo } from "@/lib/hooks/use-release-undo"
 import { getIncidentRefLabel, getIncidentRefParts } from "@/lib/incident-types"
 import { personChecklist, type ChecklistRow } from "@/lib/person-functions"
-import { undoToast } from "@/lib/toast-undo"
+import { useCheckOutUndo } from "@/components/attendance/use-check-out-undo"
 import { cn } from "@/lib/utils"
 
 export interface PersonPopoverBodyProps {
@@ -58,7 +58,7 @@ export interface PersonPopoverBodyProps {
   canEdit: boolean
   eventId: string | null
   /** The board's own release-with-undo (app/page.tsx), so the toast outlives this popover. */
-  release: Pick<ReturnType<typeof useReleaseUndo>, "releaseCrew" | "releaseRouteResource">
+  release: Pick<ReturnType<typeof useReleaseUndo>, "releaseCrew" | "releaseReko" | "releaseRouteResource">
   /**
    * The check-out question, held by the sidebar (per person and Ereignis): a refused
    * check-out refreshes the board, which moves the person from «Frei» to «Gebunden» and
@@ -84,8 +84,9 @@ export function PersonPopoverBody({
   const tCommon = useTranslations("kanban.common")
   const tAttendance = useTranslations("kanban.attendance")
   const tPlan = useTranslations("common.attendancePlan")
-  const { operations, removeReko, refreshOperations } = useOperations()
+  const { operations, refreshOperations } = useOperations()
   const { getGroupResources } = useGroups()
+  const offerUndo = useCheckOutUndo(eventId)
   const { items, toggle, busy, dialogs } = usePersonFunctions({
     personnelId: person.id,
     personnelName: person.name,
@@ -106,9 +107,9 @@ export function PersonPopoverBody({
   const releasePlace = (binding: ResourceBinding) => {
     if (!binding.targetId) return
     if (binding.kind === "incident") {
-      // Reko on an Einsatz: the card chip's ✕, which has no undo either. It names the row
-      // the board loaded (`assignedReko.assignmentId`), so it releases that row and no other.
-      if (binding.target === REKO_TARGET) removeReko(binding.targetId)
+      // Reko on an Einsatz: the card chip's ✕. It names the row the board loaded
+      // (`assignedReko.assignmentId`), so it releases that row and no other.
+      if (binding.target === REKO_TARGET) void release.releaseReko(binding.targetId)
       else void release.releaseCrew(binding.targetId, person.id)
     } else if (binding.kind === "route") {
       const assignmentId = getGroupResources(binding.targetId).personnel.find((p) => p.resourceId === person.id)?.assignmentId
@@ -139,12 +140,9 @@ export function PersonPopoverBody({
    */
   const checkOut = async ({ onlyIfFree = false }: { onlyIfFree?: boolean } = {}) => {
     if (!eventId) return
-    const name = person.name
-    let checkedOutAt: string | null
+    let result: ApiCheckInResponse
     try {
-      const result = await apiClient.checkOutPersonnelForEvent(person.id, eventId, { onlyIfFree })
-      // Somebody else had already checked them out (`changed` false): not ours to take back.
-      checkedOutAt = result.changed ? (result.checked_out_at ?? null) : null
+      result = await apiClient.checkOutPersonnelForEvent(person.id, eventId, { onlyIfFree })
     } catch (error) {
       if (onlyIfFree && ApiError.isConflictError(error)) {
         // The question names what binds them once the board has the new state – Einsätze
@@ -159,36 +157,7 @@ export function PersonPopoverBody({
     }
     onClose()
     void refreshOperations()
-    if (!checkedOutAt) {
-      toast.success(tp("checkedOut", { name }))
-      return
-    }
-    const resume = checkedOutAt
-    undoToast(tp("checkedOut", { name }), {
-      onUndo: async () => {
-        try {
-          // The same stint again: «anwesend seit» and the plan stay (backend `resume`) – but
-          // only this departure; a later check-in or check-out answers 409.
-          await apiClient.checkInPersonnelForEvent(person.id, eventId, { resume })
-          void refreshOperations()
-        } catch (error) {
-          const archived = ApiError.archivedReason(error)
-          if (archived) {
-            // Not «somebody changed it»: the Ereignis was archived meanwhile.
-            toast.error(tAttendance("writeFailed"), { description: archived })
-            void refreshOperations()
-            return
-          }
-          if (ApiError.isConflictError(error)) {
-            toast.error(tp("undoGone", { name }))
-            void refreshOperations()
-            return
-          }
-          console.error("Undo check-out failed:", error)
-          toast.error(tAttendance("writeFailed"))
-        }
-      },
-    })
+    offerUndo(person, result, { onBack: () => void refreshOperations() })
   }
 
   const setPlan = async (kind: PlanKind, iso: string | null) => {

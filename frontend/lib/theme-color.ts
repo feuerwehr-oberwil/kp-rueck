@@ -8,7 +8,7 @@
  * page's theme-color.
  *
  * `…Lost`: the amber of a page head whose data may be old (`data-connection-lost`, globals.css):
- * `--warning` in the background, 20 % by day and 45 % by night. The strip belongs to the head under it.
+ * 20 % `--warning` in the background by day, 45 % `--warning-deep` by night. The strip belongs to the head under it.
  */
 export const THEME_COLOR = {
   light: '#fbfaf9', // --background: oklch(0.985 0.002 60)

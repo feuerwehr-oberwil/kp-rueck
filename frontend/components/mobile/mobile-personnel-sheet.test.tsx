@@ -38,13 +38,13 @@ describe('MobilePersonnelSheet', () => {
     )
     const name = screen.getByText('Bendik-Dimitrijević Alexandra')
     expect(name).not.toHaveClass('truncate')
-    expect(screen.getByText('Mühlemattstrasse 18 · zugewiesen · Reko · Atemschutz')).toBeInTheDocument()
+    expect(screen.getByText('Mühlemattstrasse 18 · gebunden · Reko · Atemschutz')).toBeInTheDocument()
     expect(screen.getByText('nicht verfügbar')).toBeInTheDocument()
   })
 
   // A route crew is held on its Auftrag, not on an incident: `status` stays «available», and the
   // sheet called them frei while the board's sidebar drew them gebunden.
-  it('counts nobody on an Auftrag or a Reko as verfügbar', () => {
+  it('counts nobody on an Auftrag or a Reko as frei', () => {
     renderWithIntl(
       <MobilePersonnelSheet
         open
@@ -57,8 +57,8 @@ describe('MobilePersonnelSheet', () => {
         ]}
       />,
     )
-    expect(screen.getByText('1/3 verfügbar')).toBeInTheDocument()
-    expect(screen.getAllByText(/zugewiesen/)).toHaveLength(2)
+    expect(screen.getByText('1/3 frei')).toBeInTheDocument()
+    expect(screen.getAllByText(/gebunden/)).toHaveLength(2)
   })
 
   // Phone sweep 24.11.2026 #23: the row named the Einsatz but led nowhere.

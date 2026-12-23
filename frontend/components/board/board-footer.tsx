@@ -13,7 +13,8 @@
 import type { ComponentProps, Dispatch, SetStateAction } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { BookOpenText, ClipboardCheck, FileText, Plus, Printer, QrCode, Sparkles, Truck, Waypoints } from "lucide-react"
+import { FileText, Plus, Printer, QrCode, Sparkles, Truck, Waypoints } from "lucide-react"
+import { SURFACE_ICONS } from "@/components/ui/surface-icons"
 import type { LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -52,7 +53,7 @@ export type FooterSheet = 'links' | 'vehicles' | 'print' | 'auftraege' | 'rappor
  * reachable as a tooltip and as the accessible name, which is unchanged for a
  * screen reader either way.
  */
-function ToolbarToggle({
+export function ToolbarToggle({
   icon: Icon,
   label,
   active,
@@ -92,9 +93,14 @@ function ToolbarToggle({
         // priority/danger here, the selection blue means «chosen» (DESIGN.md → Colour roles).
         active ? "bg-foreground/[0.09] text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
+      // The finger or the left mouse button acts on the way down. Enter, Space and a screen
+      // reader send a click without a pointer (`detail` 0), which no pointerdown came before.
       onPointerDown={(e) => {
         e.stopPropagation()
-        onActivate()
+        if (e.button === 0) onActivate()
+      }}
+      onClick={(e) => {
+        if (e.detail === 0) onActivate()
       }}
       disabled={disabled}
       // The tooltip carries the name (and the key) at every width, so the icon-only
@@ -288,7 +294,7 @@ export function BoardFooter({
               title={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
               aria-label={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
             >
-              <ClipboardCheck {...TOOLBAR_ICON} />
+              <SURFACE_ICONS.checkliste {...TOOLBAR_ICON} />
               {/* The word collapses like every other footer label; the
                   badge never does — `n/m` is the informative half, and
                   the clipboard icon alone does not carry a count. */}
@@ -403,7 +409,7 @@ export function BoardFooter({
               key: 'journal',
               node: (
                 <ToolbarToggle
-                  icon={BookOpenText}
+                  icon={SURFACE_ICONS.verlauf}
                   label={tDash('journal')}
                   shortcut="J"
                   active={journalSheetOpen}

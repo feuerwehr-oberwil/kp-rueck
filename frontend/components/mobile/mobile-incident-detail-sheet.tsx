@@ -40,6 +40,7 @@ import { MelderLink } from "@/components/ui/melder-link"
 import { DriverStayGlyph } from "@/components/ui/driver-stay-glyph"
 import { LeaderBadge } from "@/components/kanban/leader-badge"
 import { DetailGroupHeading } from "@/components/kanban/detail-field"
+import { AmWartenChip } from "@/components/mobile/am-warten-chip"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
 import { ScrollEndFade } from "@/components/ui/scroll-end-fade"
@@ -351,6 +352,8 @@ export function MobileIncidentDetailSheet({
               </Badge>
             )}
           </div>
+
+          <AmWartenChip operation={operation} />
 
           {/* The Meldung, as text. Nothing when there is none: an empty grey box read as a
               field waiting for input. */}

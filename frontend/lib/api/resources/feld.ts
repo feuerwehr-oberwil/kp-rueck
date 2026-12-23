@@ -13,6 +13,7 @@ import { errorCodeOf } from '../error-codes'
 import { isRecord } from '../../utils/safe-storage'
 import {
   ApiError,
+  isRefusedStatus,
   NetworkError,
   type ApiFeldDuplicateCandidatesResponse,
   type ApiFieldRequestCreate,
@@ -51,7 +52,7 @@ export type FeldUnlockFailure =
   | { kind: 'expired' }
   /** The address is not the poster's link any more (backend `feld_reopen_qr`): scan the QR again. */
   | { kind: 'reopen' }
-  /** The request never reached the server, so nothing was checked. */
+  /** The request never reached the server, or it had a fault: nothing was checked. */
   | { kind: 'offline' }
   /** Not a refusal: the code has another number of digits (backend 409 `code_length`, no try
    *  spent) – the door redraws its boxes. */
@@ -89,6 +90,7 @@ export class FeldApi {
       `/api/feld/generate-link?event_id=${encodeURIComponent(eventId)}`,
       {
         method: 'POST',
+        skipToast: true, // every caller says the failure itself
       }
     )
   }
@@ -225,6 +227,8 @@ export class FeldApi {
     if (errorCodeOf(body) === 'feld_reopen_qr') throw new FeldUnlockError({ kind: 'reopen' })
     const codeLength = field('code_length')
     if (response.status === 409 && codeLength !== null) throw new FeldUnlockError({ kind: 'length', codeLength })
+    // A server fault checked no code: «Falscher Code» would send people typing it again.
+    if (!isRefusedStatus(response.status)) throw new FeldUnlockError({ kind: 'offline' })
     throw new FeldUnlockError({ kind: 'wrong', attemptsLeft: field('attempts_left') })
   }
 

@@ -1,7 +1,17 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState, type RefObject } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import { incidentPinSize } from "@/lib/map-colors"
-import { estimateLabelWidth, type LabelCandidate, type pickVisibleLabels } from "@/lib/map-labels"
+import {
+  estimateLabelWidth,
+  estimateNumberWidth,
+  placeWallLabels,
+  type LabelCandidate,
+  type pickVisibleLabels,
+  type WallLabel,
+} from "@/lib/map-labels"
+import type { ScreenBox } from "@/lib/map-vehicles"
+import { useMapRelayout } from "@/lib/hooks/use-map-relayout"
+import { REVEAL_MS } from "@/components/ui/reveal"
 import { CLUSTER_BUBBLE_SIZE } from "./cluster-bubble"
 import { LABEL_HEIGHT, LABEL_OFFSET_X } from "./incident-label"
 import type { IncidentCluster } from "./use-pin-clusters"
@@ -22,9 +32,44 @@ export interface LabelSource {
   latitude: number
   longitude: number
   text: string
+  /** The number(s) in `text`, '' without one – all a wall label shows where it has no room. */
+  number: string
   crewCounters: number
   priority: string | null | undefined
 }
+
+/** What a pass gets at the current view: the pins' places and widths, and the marks – count
+ *  bubbles, vehicle pills where they stand – that no label may cover. */
+function labelInput(map: MlMap, sources: LabelSource[], bubbles: IncidentCluster[], pills: PlacedPill[]) {
+  const container = map.getContainer()
+  const candidates = sources.map((source): LabelCandidate => {
+    const point = map.project([source.longitude, source.latitude])
+    return {
+      id: source.id,
+      x: point.x,
+      y: point.y,
+      width: estimateLabelWidth(source.text, source.crewCounters),
+      priority: source.priority,
+    }
+  })
+  const geometry = {
+    labelOffsetX: LABEL_OFFSET_X,
+    labelHeight: LABEL_HEIGHT,
+    dotSize: INCIDENT_DOT_SIZE,
+    viewport: { width: container.clientWidth, height: container.clientHeight },
+    obstacles: [
+      ...bubbles.map((bubble) => ({
+        ...map.project([bubble.longitude, bubble.latitude]),
+        width: CLUSTER_BUBBLE_SIZE,
+        height: CLUSTER_BUBBLE_SIZE,
+      })),
+      ...pillBoxes(map, pills),
+    ],
+  }
+  return { candidates, geometry }
+}
+
+const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...b].every((id) => a.has(id))
 
 /**
  * Runs a label pass (`lib/map-labels.ts`) at the current view – the phone's collision-checked
@@ -45,40 +90,48 @@ export function useLabelPass(
   useEffect(() => {
     if (!map || !active) return
     const compute = () => {
-      const container = map.getContainer()
-      const candidates = sources.map((source): LabelCandidate => {
-        const point = map.project([source.longitude, source.latitude])
-        return {
-          id: source.id,
-          x: point.x,
-          y: point.y,
-          width: estimateLabelWidth(source.text, source.crewCounters),
-          priority: source.priority,
-        }
-      })
-      const next = pass(candidates, {
-        labelOffsetX: LABEL_OFFSET_X,
-        labelHeight: LABEL_HEIGHT,
-        dotSize: INCIDENT_DOT_SIZE,
-        viewport: { width: container.clientWidth, height: container.clientHeight },
-        obstacles: [
-          ...bubbles.map((bubble) => ({
-            ...map.project([bubble.longitude, bubble.latitude]),
-            width: CLUSTER_BUBBLE_SIZE,
-            height: CLUSTER_BUBBLE_SIZE,
-          })),
-          ...pillBoxes(map, pills),
-        ],
-      })
+      const { candidates, geometry } = labelInput(map, sources, bubbles, pills)
+      const next = pass(candidates, geometry)
       // Same answer, same object: the incident list is a new array on every poll (and every
       // render of the context), so a fresh Set each time would re-render forever.
-      setIds((previous) =>
-        previous.size === next.size && [...next].every((id) => previous.has(id)) ? previous : next,
-      )
+      setIds((previous) => (sameIds(previous, next) ? previous : next))
     }
     compute()
     map.on("moveend", compute)
     return () => { map.off("moveend", compute) }
   }, [map, active, pass, sources, bubbles, pills])
   return active ? ids : NO_LABELS
+}
+
+const NO_WALL_LABELS: ReadonlyMap<string, WallLabel> = new Map()
+
+/**
+ * The wall map's pass (`placeWallLabels`): like `useLabelPass`, and the labels also keep clear of
+ * what floats over the map (`chrome`, under `root`) – re-run when that changes, e.g. the legend
+ * opens. Nobody stands at a wall to pan a label out from under it.
+ */
+export function useWallLabels(
+  map: MlMap | null,
+  active: boolean,
+  sources: LabelSource[],
+  bubbles: IncidentCluster[],
+  pills: PlacedPill[],
+  chrome: () => ScreenBox[],
+  root: RefObject<HTMLElement | null>,
+): ReadonlyMap<string, WallLabel> {
+  const [labels, setLabels] = useState(NO_WALL_LABELS)
+  const measure = useCallback(() => {
+    if (!map) return
+    const { candidates, geometry } = labelInput(map, sources, bubbles, pills)
+    const withNumbers = candidates.map((c, i) => ({ ...c, shortWidth: estimateNumberWidth(sources[i].number) }))
+    const next = placeWallLabels(withNumbers, { ...geometry, obstacles: [...geometry.obstacles, ...chrome()] })
+    setLabels((previous) =>
+      previous.size === next.size &&
+      [...next].every(([id, label]) => previous.get(id)?.place === label.place && previous.get(id)?.short === label.short)
+        ? previous
+        : next,
+    )
+  }, [map, sources, bubbles, pills, chrome])
+  useMapRelayout(active ? map : null, measure, { root, settleMs: REVEAL_MS + 50 })
+  return active ? labels : NO_WALL_LABELS
 }

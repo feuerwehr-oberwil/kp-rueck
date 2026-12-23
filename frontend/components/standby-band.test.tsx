@@ -39,6 +39,8 @@ function authAs(role: 'editor' | 'viewer'): AuthContextType {
   return {
     user: { id: 'u1', username: 'u', role, display_name: 'U' } as AuthContextType['user'],
     loading: false,
+    sessionUnknown: false,
+    recheckSession: vi.fn(),
     login: vi.fn(),
     microsoftLogin: vi.fn(),
     logout: vi.fn(),

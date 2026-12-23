@@ -163,6 +163,16 @@ will keep holding.
 
 ### Changed
 
+- **Polish for wet hands, night and the wall.** Buttons on the phone are 44 px, also sideways; amber
+  and green stay readable at night. The wall map is drawn larger (18 px labels at 1920 px, 24 px at
+  2560 px); every pin keeps its Einsatz number, the address shows where it has room.
+- **A failed load says so.** «Nicht geladen» with «Erneut laden» instead of an empty list, and
+  «Server nicht erreichbar» instead of the login form.
+- **A question before something is lost.** Deleting a photo, checking out a person who is still
+  assigned, removing a «Danach», signing out with unsaved text. A released Reko offers «Rückgängig».
+  Ctrl, Cmd and Alt combos stay with the browser: `Ctrl+Backspace` no longer deletes an Einsatz.
+- **One word per thing**, on the screen and in the printed journal: frei / gebunden, disponiert,
+  zuweisen, Anforderung, übermittelt.
 - **«Verbindung verloren» stands in the page head.** The top row turns amber and says «Stand 09:55:12» with
   the button beside it, on every page, the wall and the phone (there with the status bar). It was a band
   above the page that pushed everything down when it came and up again when it went.

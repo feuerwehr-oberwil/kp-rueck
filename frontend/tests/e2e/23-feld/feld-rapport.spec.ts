@@ -203,7 +203,7 @@ test.describe('Schadenplatz-Rapport: das Feld und der KP', { tag: '@smoke' }, ()
     await openBoard(authenticatedPage, fixture);
     await expect(card(authenticatedPage, incident)).toBeVisible();
     await expect(
-      card(authenticatedPage, incident).locator('[title="Schadenplatz-Rapport erfasst"]'),
+      card(authenticatedPage, incident).locator('[title="Schadenplatz-Rapport abgeschlossen"]'),
     ).toHaveCount(0);
 
     const { page: phone, feld } = await fieldPhone(browser, fixture.link, fixture.code);
@@ -218,7 +218,7 @@ test.describe('Schadenplatz-Rapport: das Feld und der KP', { tag: '@smoke' }, ()
       await expect(feld.rapportStateChip('kein Rapport').first()).toBeVisible();
 
       await feld.fileRapport('Keller ausgepumpt, Wasser stand 20 cm.');
-      await expect(feld.rapportStateChip('Rapport erfasst').first()).toBeVisible();
+      await expect(feld.rapportStateChip('Rapport abgeschlossen').first()).toBeVisible();
     } finally {
       await phone.context().close();
     }
@@ -226,7 +226,7 @@ test.describe('Schadenplatz-Rapport: das Feld und der KP', { tag: '@smoke' }, ()
     // …and the board catches up by itself: the rapport save broadcasts an
     // incident update (`crud/feld.py::_broadcast`).
     await expect(
-      card(authenticatedPage, incident).locator('[title="Schadenplatz-Rapport erfasst"]'),
+      card(authenticatedPage, incident).locator('[title="Schadenplatz-Rapport abgeschlossen"]'),
     ).toBeVisible({ timeout: SMOKE_TIMEOUT });
   });
 

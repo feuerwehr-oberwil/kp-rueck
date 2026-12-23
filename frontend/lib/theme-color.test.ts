@@ -48,13 +48,13 @@ describe('theme-color', () => {
 
   it('is the amber of the page head under it while the connection is lost', () => {
     const css = readFileSync(resolve(FRONTEND, 'app/globals.css'), 'utf8')
-    const shares = [...css.matchAll(/data-page-head\] \{\s*background-color: color-mix\(in oklab, var\(--warning\) (\d+)%/g)].map((m) => Number(m[1]) / 100)
-    const amber = (selector: string, share: number) => {
+    const shares = [...css.matchAll(/data-page-head\] \{\s*background-color: color-mix\(in oklab, var\(--warning(?:-deep)?\) (\d+)%/g)].map((m) => Number(m[1]) / 100)
+    const amber = (selector: string, share: number, name = 'warning') => {
       const page = colorOf(css, selector, 'background')
-      return oklabToHex(colorOf(css, selector, 'warning').map((x, i) => x * share + page[i] * (1 - share)))
+      return oklabToHex(colorOf(css, selector, name).map((x, i) => x * share + page[i] * (1 - share)))
     }
     expect(THEME_COLOR.lightLost).toBe(amber(':root', shares[0]))
-    expect(THEME_COLOR.darkLost).toBe(amber('.dark', shares[1]))
+    expect(THEME_COLOR.darkLost).toBe(amber('.dark', shares[1], 'warning-deep'))
   })
 
   it('is ONE meta, set before first paint, with Front\'s installed-app tags and no status-bar-style', () => {

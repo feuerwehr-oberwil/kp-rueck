@@ -525,7 +525,7 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
             type="button"
             variant="outline"
             size="sm"
-            className="-mt-2 min-h-10"
+            className="-mt-2 min-h-10 phone:min-h-11"
             onClick={() => void locate()}
             disabled={locating || sending}
           >

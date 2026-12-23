@@ -195,7 +195,7 @@ export default function RekoReportSection({
           <RekoReportCard report={filed} incidentId={incidentId} onRequestComplete={onRequestComplete} dense={dense} />
         ) : dense ? (
           <DetailField label={t('reportLabel')}>
-            <span className="text-sm italic text-muted-foreground/60">{t('noReportShort')}</span>
+            <span className="text-sm italic text-muted-foreground">{t('noReportShort')}</span>
           </DetailField>
         ) : (
           <div className="rounded-lg border border-dashed p-3 flex items-center justify-center gap-2 text-muted-foreground">

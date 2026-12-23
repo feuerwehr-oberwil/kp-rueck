@@ -2,7 +2,7 @@
 
 import { SearchEmptyState } from "@/components/ui/empty-state"
 import { PersonName } from "@/components/person-name"
-import { LinkPageHeader } from '@/components/link-page/link-page'
+import { LinkInvalidCard, LinkPageHeader, LinkUnreachableCard } from '@/components/link-page/link-page'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -207,11 +207,10 @@ function CheckInKiosk({ token }: { token: string | null }) {
   if (!token || invalid || (retrying && loading)) {
     return (
       <div className="min-h-dvh bg-background flex items-center justify-center p-4">
-        <div className="max-w-md text-center">
-          <div className="text-destructive text-xl font-semibold mb-2">
-            {retrying && !invalid && token ? t('retrying') : t('accessRequired')}
-          </div>
-          <div className="text-muted-foreground">{!token ? t('missingCode') : invalid ? t('invalidCode') : t('willRetry')}</div>
+        <div className="w-full max-w-md">
+          {!token ? <LinkInvalidCard description={t('missingCode')} />
+            : invalid ? <LinkInvalidCard />
+            : <LinkUnreachableCard description={t('willRetry')} />}
         </div>
       </div>
     )

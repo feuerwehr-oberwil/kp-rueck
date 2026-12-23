@@ -40,7 +40,7 @@ describe('SchadenplatzRapportSection', () => {
 
     rerender(<SchadenplatzRapportSection incidentId="inc-1" applies hasRapport />)
 
-    expect(screen.getByText('erfasst')).toBeInTheDocument()
+    expect(screen.getByText('abgeschlossen')).toBeInTheDocument()
     expect(useMaterialRelease).toHaveBeenLastCalledWith('inc-1', expect.objectContaining({ enabled: true }))
   })
 })

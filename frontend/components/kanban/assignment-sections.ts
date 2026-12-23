@@ -68,7 +68,7 @@ export function useAssignmentSections({
       //
       // EXCEPT on THIS target, which is never «busy» — it is selected. Somebody
       // already on this Einsatz is `status: "assigned"` like anyone else, so
-      // without this they sank under «Bereits im Einsatz» and the dialog hid the
+      // without this they sank under «Gebunden» and the dialog hid the
       // crew it was opened to edit. `assignedPersonnelIds`, not the live checkbox
       // set: ticking somebody must not make their row jump between blocks under
       // the pointer.

@@ -17,9 +17,18 @@ import { toast } from "sonner"
 import { undoToast } from "@/lib/toast-undo"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
+import { useEvent } from "@/lib/contexts/event-context"
+import { apiClient } from "@/lib/api-client"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { getIncidentLocationLabel } from "@/lib/incident-types"
 import { checkRestore, type Released, type RestoreState } from "@/lib/release-undo"
+
+/** The other person who holds the Reko there by the server's own word, asked at the click: an
+ *  assign releases the one before, and this board can be older than another desk's. */
+async function otherRekoNow(eventId: string, r: Extract<Released, { kind: "reko" }>): Promise<string | undefined> {
+  const rows = (await apiClient.getAssignmentsByEvent(eventId))[r.operationId] ?? []
+  return rows.find((a) => a.purpose === "reko" && !a.unassigned_at && a.resource_id !== r.personId)?.resource_id
+}
 
 /** Releases of the same thing from the same place within this window share one toast. */
 const BATCH_MS = 120
@@ -35,6 +44,7 @@ function batchKey(r: Released): string {
 export function useReleaseUndo() {
   const ops = useOperations()
   const groupsCtx = useGroups()
+  const eventId = useEvent().selectedEvent?.id
 
   // The undo runs seconds later, from a toast: it must read the board as it is
   // THEN, not as it was when the chip was clicked (that render still has the
@@ -72,6 +82,10 @@ export function useReleaseUndo() {
     switch (r.kind) {
       case "personnel":
         return o.assignPersonToOperation(r.personId, r.name, r.operationId)
+      case "reko":
+        return r.purpose === "crew"
+          ? o.assignPersonToOperation(r.personId, r.name, r.operationId)
+          : o.assignRekoPersonToOperation(r.personId, r.name, r.operationId)
       case "vehicle":
         return o.assignVehicleToOperation(r.vehicleId, r.name, r.operationId)
       case "material":
@@ -111,7 +125,18 @@ export function useReleaseUndo() {
       const state = restoreState()
       let restored = 0
       for (const item of items) {
-        const block = checkRestore(item, state)
+        let block = checkRestore(item, state)
+        if (!block && item.kind === "reko") {
+          try {
+            const other = eventId && (await otherRekoNow(eventId, item))
+            // The board moved on while that read was out.
+            block = other
+              ? { reason: "replaced", where: latest.current.ops.personnel.find((p) => p.id === other)?.name ?? "…" }
+              : checkRestore(item, restoreState())
+          } catch {
+            return // The read has said why.
+          }
+        }
         if (block) {
           if (block.reason === "alreadyBack") {
             toast.info(translateOutsideReact("notifications.release.reason.alreadyBack", values))
@@ -120,7 +145,7 @@ export function useReleaseUndo() {
           toast.error(translateOutsideReact("notifications.release.restoreFailedTitle", values), {
             description: translateOutsideReact(`notifications.release.reason.${block.reason}`, {
               ...values,
-              where: block.reason === "elsewhere" ? block.where : "",
+              where: "where" in block ? block.where : "",
             }),
           })
           return
@@ -132,7 +157,7 @@ export function useReleaseUndo() {
       }
       if (restored > 0) toast.success(translateOutsideReact("notifications.release.restored", values))
     },
-    [restoreOne, restoreState],
+    [eventId, restoreOne, restoreState],
   )
 
   const offer = useCallback(
@@ -168,6 +193,20 @@ export function useReleaseUndo() {
       const targetLabel = incidentLabel(operationId)
       const ok = await ops.removeCrew(operationId, personnelId)
       if (ok && member) offer({ kind: "personnel", operationId, personId: personnelId, name: member.name, targetLabel })
+      return ok
+    },
+    [offer, incidentLabel],
+  )
+
+  const releaseReko = useCallback(
+    async (operationId: string): Promise<boolean> => {
+      const ops = latest.current.ops
+      const reko = ops.operations.find((op) => op.id === operationId)?.assignedReko
+      const targetLabel = incidentLabel(operationId)
+      const ok = await ops.removeReko(operationId)
+      if (ok && reko) {
+        offer({ kind: "reko", operationId, personId: reko.id, name: reko.name, targetLabel, purpose: reko.purpose ?? "reko" })
+      }
       return ok
     },
     [offer, incidentLabel],
@@ -252,7 +291,7 @@ export function useReleaseUndo() {
   const restore = useCallback((item: Released) => undo([item]), [undo])
 
   return useMemo(
-    () => ({ releaseCrew, releaseMaterial, releaseVehicle, releaseStop, releaseRouteResource, restore }),
-    [releaseCrew, releaseMaterial, releaseVehicle, releaseStop, releaseRouteResource, restore],
+    () => ({ releaseCrew, releaseReko, releaseMaterial, releaseVehicle, releaseStop, releaseRouteResource, restore }),
+    [releaseCrew, releaseReko, releaseMaterial, releaseVehicle, releaseStop, releaseRouteResource, restore],
   )
 }

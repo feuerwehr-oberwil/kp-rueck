@@ -17,6 +17,10 @@
  *   keeps a label only if it overlaps neither an already kept label nor another incident's dot.
  *   High priority wins a contested spot, then whatever is higher up on the screen.
  *
+ * The wall map (`/display/map`, `placeWallLabels`) is read from across a room and drawn larger, so
+ * its labels must not cover each other: right of the pin, else left, and where neither side has
+ * room only the Einsatz number (owner pick C, 23.12.2026). Zooming in brings the address back.
+ *
  * The selected incident is never subject to any of this – its label is always drawn.
  */
 
@@ -53,6 +57,8 @@ export interface LabelCandidate {
   y: number
   /** Estimated bubble width, px. */
   width: number
+  /** The same for the number alone (`placeWallLabels`). */
+  shortWidth?: number
   priority: string | null | undefined
 }
 
@@ -70,6 +76,14 @@ const GAP = 2
 
 function intersects(a: Rect, b: Rect): boolean {
   return a.left < b.right + GAP && b.left < a.right + GAP && a.top < b.bottom + GAP && b.top < a.bottom + GAP
+}
+
+/** The area two boxes share, px². */
+function sharedArea(a: Rect, b: Rect): number {
+  return (
+    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+  )
 }
 
 /** Every on-screen anchor, as the dot no label may cover – plus the count bubbles and vehicle pills. */
@@ -99,7 +113,7 @@ function byClaim(a: LabelCandidate, b: LabelCandidate): number {
 }
 
 interface LabelGeometry {
-  /** Anchor → the bubble's near edge, px (the pin's half width + the arrow). */
+  /** Anchor → the bubble's near edge, px (the pin's half width + the arrow), at every place. */
   labelOffsetX: number
   labelHeight: number
   /** The incident dot, which no label may cover – a label on somebody else's dot names the
@@ -119,11 +133,13 @@ interface Viewport {
   height: number
 }
 
-/** The bubble's box on one side of its anchor. */
-function labelRect(c: LabelCandidate, side: LabelSide, { labelOffsetX, labelHeight }: LabelGeometry): Rect {
-  const top = c.y - labelHeight / 2
-  const left = side === 'right' ? c.x + labelOffsetX : c.x - labelOffsetX - c.width
-  return { left, top, right: left + c.width, bottom: top + labelHeight }
+/** The bubble's box at one place around its anchor. */
+function labelRect(c: LabelCandidate, place: LabelPlace, { labelOffsetX, labelHeight }: LabelGeometry, width = c.width): Rect {
+  const top =
+    place === 'above' ? c.y - labelOffsetX - labelHeight : place === 'below' ? c.y + labelOffsetX : c.y - labelHeight / 2
+  const left =
+    place === 'right' ? c.x + labelOffsetX : place === 'left' ? c.x - labelOffsetX - width : c.x - width / 2
+  return { left, top, right: left + width, bottom: top + labelHeight }
 }
 
 function offViewport(rect: Rect, viewport?: Viewport): boolean {
@@ -180,16 +196,13 @@ export function cardSide({
   viewport: Viewport
 }): LabelSide {
   const top = anchor.y - card.height / 2
-  const shared = (a: Rect, b: Rect) =>
-    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
-    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
   const map: Rect = { left: 0, top: 0, right: viewport.width, bottom: viewport.height }
   const covered = (left: number) => {
     const rect = { left, top, right: left + card.width, bottom: top + card.height }
-    const offMap = card.width * card.height - shared(rect, map)
+    const offMap = card.width * card.height - sharedArea(rect, map)
     const underChrome = chrome.reduce(
       (sum, c) =>
-        sum + shared(rect, { left: c.x - c.width / 2, top: c.y - c.height / 2, right: c.x + c.width / 2, bottom: c.y + c.height / 2 }),
+        sum + sharedArea(rect, { left: c.x - c.width / 2, top: c.y - c.height / 2, right: c.x + c.width / 2, bottom: c.y + c.height / 2 }),
       0,
     )
     return offMap + underChrome
@@ -224,6 +237,93 @@ export function placeLabelSides(candidates: LabelCandidate[], geometry: LabelGeo
     }
   }
   return left
+}
+
+/** Where a wall label hangs. Above and below are for a number alone – an address there would lie
+ *  across the pins next to it. */
+export type LabelPlace = LabelSide | 'above' | 'below'
+
+export interface WallLabel {
+  place: LabelPlace
+  /** Only the Einsatz number: the address has no room. */
+  short: boolean
+}
+
+const ADDRESS_PLACES: readonly LabelPlace[] = ['right', 'left']
+const NUMBER_PLACES: readonly LabelPlace[] = ['right', 'left', 'above', 'below']
+
+/** How long one chain of pushes may get: a number steps aside, pushes the next one, and so on
+ *  (`placeWallLabels`). A place with two numbers in the way starts two chains. */
+const MAX_PUSHES = 3
+
+/**
+ * The wall map: every pin keeps its Einsatz number, and an address never covers one. First the
+ * numbers alone take one of `NUMBER_PLACES`, then each address fills the room beside its pin, Hoch
+ * first – so a red Einsatz does not lose its address to a grey one's number. A number in the way
+ * steps to another place, and may push the next one on; an address, once placed, stays. A number
+ * with no place at all takes the one where the least of it is covered. Pins off screen keep to
+ * their number: no address reaches in from the edge.
+ */
+export function placeWallLabels(candidates: LabelCandidate[], geometry: LabelGeometry): Map<string, WallLabel> {
+  const { onScreen, dots } = onScreenDots({ ...geometry, candidates })
+  const claims = [...onScreen].sort(byClaim)
+  type Placed = ReadonlyMap<string, WallLabel & { rect: Rect }>
+  const options = (c: LabelCandidate, short: boolean) =>
+    (short ? NUMBER_PLACES : ADDRESS_PLACES).map((place) => ({
+      place,
+      short,
+      rect: labelRect(c, place, geometry, short ? c.shortWidth : c.width),
+    }))
+
+  /** `placed` with a label for `c`, or null when there is no room. `held`: the labels of this push
+   *  that may not move again. */
+  const settle = (placed: Placed, c: LabelCandidate, short: boolean, held: readonly string[] = []): Placed | null => {
+    const tries = options(c, short)
+      .filter(({ rect }) => !offViewport(rect, geometry.viewport) && !collides(rect, c, [], dots))
+      .map((label) => ({
+        label,
+        inTheWay: claims.filter((other) => {
+          const rect = placed.get(other.id)?.rect
+          return other.id !== c.id && rect && intersects(label.rect, rect)
+        }),
+      }))
+      // The place that disturbs the fewest first; the sort is stable, so the right wins a draw.
+      .sort((a, b) => a.inTheWay.length - b.inTheWay.length)
+    for (const { label, inTheWay } of tries) {
+      const stuck = inTheWay.some(({ id }) => held.includes(id) || !placed.get(id)?.short)
+      if (stuck || (inTheWay.length > 0 && held.length >= MAX_PUSHES)) continue
+      const next = inTheWay.reduce<Placed | null>(
+        (moved, other) => moved && settle(moved, other, true, [...held, c.id]),
+        new Map(placed).set(c.id, label),
+      )
+      if (next) return next
+    }
+    return null
+  }
+
+  /** How much of a box lies off the map, under a dot or on another label, px². */
+  const covered = (rect: Rect, c: LabelCandidate, placed: Placed) => {
+    const { width, height } = geometry.viewport ?? { width: Infinity, height: Infinity }
+    const others = [...dots.filter((dot) => dot.id !== c.id), ...placed.values()]
+    const offMap = sharedArea(rect, rect) - sharedArea(rect, { left: 0, top: 0, right: width, bottom: height })
+    return others.reduce((sum, other) => sum + sharedArea(rect, other.rect), offMap)
+  }
+
+  let placed: Placed = new Map()
+  for (const c of claims) {
+    const before = placed
+    placed =
+      settle(before, c, true) ??
+      new Map(before).set(
+        c.id,
+        options(c, true).reduce((a, b) => (covered(b.rect, c, before) < covered(a.rect, c, before) ? b : a)),
+      )
+  }
+  for (const c of claims) placed = settle(placed, c, false) ?? placed
+  return new Map(candidates.map(({ id }) => {
+    const { place, short } = placed.get(id) ?? { place: 'right', short: true }
+    return [id, { place, short }]
+  }))
 }
 
 let measureContext: OffscreenCanvasRenderingContext2D | null | undefined
@@ -271,6 +371,12 @@ export function estimateLabelWidth(text: string, crewCounters: number): number {
   const textWidth = measurer() ? measureTextWidth(text, { weight: 600, size: 12 }) : text.length * 7
   // Each counter: 6px gap + 12px icon + 3px + ~7px digit (the label in components/map/incident-spot-marker.tsx).
   return Math.ceil(textWidth + 12 + 2 + crewCounters * 28)
+}
+
+/** Width of a bubble that shows only the Einsatz number (`placeWallLabels`): 12px/600 mono in the
+ *  same padding and border. 0 without a number – then there is no bubble. */
+export function estimateNumberWidth(number: string): number {
+  return number ? Math.ceil(measureTextWidth(number, { weight: 600, size: 12, mono: true }) + 12 + 2) : 0
 }
 
 /** A box relative to some origin, px – `left`/`top` usually negative. */

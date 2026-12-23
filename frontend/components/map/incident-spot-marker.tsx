@@ -8,13 +8,18 @@ import type { GroupResources, IncidentGroup } from "@/lib/types/groups"
 import { shortAddressOf } from "@/lib/map-incident"
 import { incidentZ } from "@/lib/map-view"
 import { spotNumberText } from "@/lib/map-spots"
-import type { LabelMode } from "@/lib/map-labels"
+import type { LabelMode, WallLabel } from "@/lib/map-labels"
 import type { ScreenBox } from "@/lib/map-vehicles"
 import { IncidentLabel } from "./incident-label"
 import { IncidentMarker } from "./incident-marker"
 import { OperationHoverCard } from "./operation-hover-card"
 import { SpotList } from "./spot-list"
 import type { IncidentSpot } from "./use-pin-clusters"
+
+/** A wall label without room for its address. `estimateNumberWidth` assumes this type. */
+function ShortLabel({ number }: { number: string }) {
+  return <span className="font-mono font-semibold">{number}</span>
+}
 
 /**
  * One address on the Lagekarte (`lib/map-spots.ts`): its pin and, when one shows, its label.
@@ -34,6 +39,7 @@ export function IncidentSpotMarker({
   permanentLabels,
   fitLabelIds,
   leftLabelIds,
+  wallLabel,
   effectiveMarkerAccents,
   openSpotKey,
   setOpenSpotKey,
@@ -62,6 +68,8 @@ export function IncidentSpotMarker({
   permanentLabels: LabelMode
   fitLabelIds: ReadonlySet<string>
   leftLabelIds: ReadonlySet<string>
+  /** The wall map: where this pin's label hangs and whether it has room for the address. */
+  wallLabel?: WallLabel
   effectiveMarkerAccents: Map<string, string> | undefined
   openSpotKey: string | null
   setOpenSpotKey: Dispatch<SetStateAction<string | null>>
@@ -88,11 +96,14 @@ export function IncidentSpotMarker({
   }, undefined)
   const pointedAt = hoveredSpotKey === spot.key
   const shortAddress = shortAddressOf(incident)
+  const number = shared ? spotNumberText(spot.incidents) : String(incident.number ?? "")
+  const short = wallLabel?.short ?? false
   // A permanent label by the surface's rule — or this pin's own, because it is the
-  // selected one (a phone's only way to read a label at the default zoom).
+  // selected one (a phone's only way to read a label at the default zoom). On the wall, an
+  // Einsatz without a number has nothing to shorten to: its pin stands alone.
   const permanent =
-    permanentLabels === "all" || (permanentLabels === "fit" && fitLabelIds.has(spot.key))
-  const side = permanent && leftLabelIds.has(spot.key) ? "left" : "right"
+    (permanentLabels === "all" && !(short && !number)) || (permanentLabels === "fit" && fitLabelIds.has(spot.key))
+  const side = wallLabel?.place ?? (permanent && leftLabelIds.has(spot.key) ? "left" : "right")
   const hoverStart = () => handleHoverStart(spot.key)
   const hoverEnd = () => handleHoverEnd(spot.key)
   const accentColor = effectiveMarkerAccents?.get(incident.id) ?? null
@@ -103,7 +114,6 @@ export function IncidentSpotMarker({
     // a mouse, while pointed at or while one of them is selected. The phone's list is
     // docked at the map's foot (rendered by MapView, outside the map).
     const open = openSpotKey === spot.key || (!compactMap && (selectedHere || pointedAt))
-    const numbers = spotNumberText(spot.incidents)
     const allNumbers = spot.incidents.flatMap((member) => (member.number != null ? [member.number] : []))
     const ariaLabel =
       allNumbers.length > 0
@@ -154,8 +164,14 @@ export function IncidentSpotMarker({
               )
             }
           >
-            {numbers && <span className="mr-1 font-mono text-2xs font-medium text-muted-foreground">{numbers}</span>}
-            <span className="font-semibold">{shortAddress}</span>
+            {short && !open && !selectedHere ? (
+              <ShortLabel number={number} />
+            ) : (
+              <>
+                {number && <span className="mr-1 font-mono text-2xs font-medium text-muted-foreground">{number}</span>}
+                <span className="font-semibold">{shortAddress}</span>
+              </>
+            )}
           </IncidentLabel>
         )}
       </>
@@ -176,8 +192,6 @@ export function IncidentSpotMarker({
   const hoverGroup = hoverOperation?.groupId
     ? groups?.find((g) => g.id === hoverOperation.groupId)
     : undefined
-  // A share-link payload has no number; the board's incidents do.
-  const incidentNumber = "number" in incident ? incident.number : null
   // Split, not summed: a bare "(3)" hid whether that was three people,
   // three vehicles or a mix — an icon each answers it without a click.
   const vehicleCount = incident.assigned_vehicles.length
@@ -228,12 +242,12 @@ export function IncidentSpotMarker({
               routeName={hoverGroup?.name}
               routeResources={hoverGroup && groupResourcesFor?.(hoverGroup.id)}
             />
+          ) : short && !hovered ? (
+            <ShortLabel number={number} />
           ) : (
             <>
               {/* Mono 11 number, Sora 12/600 address – the list rail's pairing. */}
-              {incidentNumber != null && (
-                <span className="mr-1 font-mono text-2xs font-medium text-muted-foreground">{incidentNumber}</span>
-              )}
+              {number && <span className="mr-1 font-mono text-2xs font-medium text-muted-foreground">{number}</span>}
               {/* Its own element: the address is what a label is found by. */}
               <span className="font-semibold">{shortAddress}</span>
               {/* Crew counters: 12px glyph + 11/500 count, 3px inside a pair, 6px

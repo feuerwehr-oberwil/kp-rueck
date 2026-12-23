@@ -93,7 +93,7 @@ function GreyToken({ token }: { token: DispatchToken }) {
   const t = useTranslations("common.commandPalette.dispatch")
   return (
     <span
-      className={cn(CHIP, "border-dashed border-border font-mono text-muted-foreground/70")}
+      className={cn(CHIP, "border-dashed border-border font-mono text-muted-foreground")}
       title={token.state === "ignored" ? t("ignored") : t("unknown")}
       data-dispatch-token="grey"
     >

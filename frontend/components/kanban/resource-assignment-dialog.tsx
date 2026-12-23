@@ -148,7 +148,7 @@ export function ResourceAssignmentDialog({
   const [confirmOccupiedPerson, setConfirmOccupiedPerson] = useState<Person | null>(null)
 
   // Everyone checked in is selectable. People bound to another incident/Auftrag
-  // or holding a special function sink into the «Bereits im Einsatz» block below
+  // or holding a special function sink into the «Gebunden» block below
   // (amber-flagged, confirm-guarded) instead of being hidden — the old
   // «Alle anzeigen» toggle predated that split and is gone with it.
   const selectablePersonnel = personnel
@@ -600,7 +600,12 @@ export function ResourceAssignmentDialog({
 
   // The search and the filters above the list — the same on the dialog and the phone sheet.
   const filterControls = (
-    <AssignmentFilterControls filters={filters} resourceType={resourceType} assignedVehicleNames={assignedVehicleNames} />
+    <AssignmentFilterControls
+      filters={filters}
+      resourceType={resourceType}
+      assignedVehicleNames={assignedVehicleNames}
+      focusSearch={stepHost !== null}
+    />
   )
 
   // «Abbrechen» and «3 Änderungen übernehmen» while ticks wait (crew, material); with no change

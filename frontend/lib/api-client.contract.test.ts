@@ -424,6 +424,31 @@ describe('apiClient — the transport rules every method inherits', () => {
     unsubscribe()
   })
 
+  // Sweep 22.12.2026: a restart of the server stacked nine «API Fehler – 502 Bad Gateway».
+  it('a server with a fault raises one toast in words, never the proxy\'s page or its code', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockImplementation(async () => new Response('<html>502 Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' }))
+    const failures = [1, 2, 3].map(() => apiClient.getAllSettings().catch((error: unknown) => error))
+    await vi.runAllTimersAsync()
+    for (const error of await Promise.all(failures)) {
+      expect(error).toBeInstanceOf(ApiError)
+      expect((error as ApiError).message).not.toMatch(/502|Gateway/)
+    }
+    expect(toast.error).toHaveBeenCalledOnce()
+    const [title] = toast.error.mock.calls[0]
+    expect(title).not.toMatch(/502|Gateway/)
+
+    // A write is said for itself: a page that takes over for its reads does not take it down.
+    const write = expect(apiClient.deleteEvent('e1')).rejects.toBeInstanceOf(ApiError)
+    await vi.runAllTimersAsync()
+    await write
+    expect(toast.error).toHaveBeenLastCalledWith(title, { id: `api-write-failed:${title}` })
+    const release = claimOutageVoice({ reads: true })
+    expect(toast.dismiss).toHaveBeenCalledWith(`api-read-failed:${title}`)
+    expect(toast.dismiss).not.toHaveBeenCalledWith(`api-write-failed:${title}`)
+    release()
+  })
+
   // UX-DESKTOP-11: the page head already says it – a red sticky toast on top was a second voice.
   it('stays quiet while the page head holds the outage, and a claim takes a raised toast down', async () => {
     vi.useFakeTimers()
@@ -456,7 +481,7 @@ describe('apiClient — the transport rules every method inherits', () => {
       await Promise.all(reads)
     }
     await failAll()
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith('API Fehler', expect.objectContaining({ id: 'api-read-failed:Datenbank nicht erreichbar' }))
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Das hat nicht geklappt', expect.objectContaining({ id: 'api-read-failed:Datenbank nicht erreichbar' }))
     // its time is up: the next failure may speak again
     toast.error.mock.calls[0][1].onAutoClose()
 

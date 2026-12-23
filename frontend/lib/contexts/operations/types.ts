@@ -304,7 +304,7 @@ export interface OperationsContextType {
   /** Same result contract as removeCrew. */
   removeVehicle: (operationId: string, vehicleId: string) => Promise<boolean>
   /** `expectedAssignmentId`: release only while the card still shows that row. */
-  removeReko: (operationId: string, expectedAssignmentId?: string) => void
+  removeReko: (operationId: string, expectedAssignmentId?: string) => Promise<boolean>
   /** The one funnel for incident edits. A status edit is sent with the status this board
    *  showed (`from_status`); `confirm` is only for «Trotzdem …» in «Gerade geändert»
    *  (lib/status-conflict.ts): the stale view it was made from and the server's status
@@ -345,7 +345,7 @@ export interface OperationsContextType {
    *  (they toast that themselves). Fire-and-forget callers can ignore it. */
   assignPersonToOperation: (personId: string, personName: string, operationId: string, force?: boolean) => Promise<boolean>
   /** Never rejects: a failed assign rolls back and toasts. */
-  assignRekoPersonToOperation: (personId: string, personName: string, operationId: string) => Promise<void>
+  assignRekoPersonToOperation: (personId: string, personName: string, operationId: string) => Promise<boolean>
   assignMaterialToOperation: (materialId: string, operationId: string, force?: boolean) => Promise<boolean>
   assignVehicleToOperation: (vehicleId: string, vehicleName: string, operationId: string, force?: boolean) => Promise<boolean>
   /** The vehicle the driver prompt is asking about: set when a vehicle is assigned

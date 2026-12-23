@@ -1,9 +1,11 @@
+import type { AssignmentPurpose } from "@/lib/api/types"
+
 /**
  * Release undo — «<Ressource> von <Einsatz> freigegeben · Rückgängig».
  *
  * A mis-tap on a small chip used to mean finding the resource in the sidebar
  * and assigning it again. Now every deliberate release (crew, vehicle,
- * material, a route stop, a route-owned resource) offers a one-shot undo.
+ * material, Reko, a route stop, a route-owned resource) offers a one-shot undo.
  *
  * The undo is a NEW assignment through the ordinary assign functions — never a
  * snapshot restore — so it runs every check an assignment runs (availability,
@@ -20,6 +22,15 @@ export type Released =
   | { kind: "personnel"; operationId: string; personId: string; name: string; targetLabel: string }
   | { kind: "material"; operationId: string; materialId: string; name: string; targetLabel: string }
   | { kind: "vehicle"; operationId: string; vehicleId: string; name: string; targetLabel: string }
+  | {
+      kind: "reko"
+      operationId: string
+      personId: string
+      name: string
+      targetLabel: string
+      /** The released row's own: a Reko person's crew row is drawn as the Reko, too. */
+      purpose: AssignmentPurpose
+    }
   | {
       kind: "stop"
       groupId: string
@@ -46,6 +57,7 @@ export interface RestoreState {
     crew: readonly { personnelId: string }[]
     vehicles: readonly { vehicleId: string }[]
     materials: readonly string[]
+    assignedReko: { id: string; name: string } | null
     groupId: string | null
   }[]
   groups: readonly {
@@ -54,7 +66,7 @@ export interface RestoreState {
     stopIds: readonly string[]
     assignments: readonly { resourceType: string; resourceId: string }[]
   }[]
-  personnel: readonly { id: string; name: string; status: string }[]
+  personnel: readonly { id: string; name: string; status: string; isReko?: boolean }[]
   materials: readonly { id: string; consumable: boolean; outOfService: boolean }[]
   outOfServiceVehicleIds: ReadonlySet<string>
   /** Short label of an incident for «inzwischen bei …». */
@@ -66,6 +78,9 @@ export type RestoreBlock =
   | { reason: "targetClosed" }
   | { reason: "alreadyBack" }
   | { reason: "elsewhere"; where: string }
+  /** Somebody else is the Reko here now: assigning ours would release them. */
+  | { reason: "replaced"; where: string }
+  | { reason: "notReko" }
   | { reason: "outOfService" }
   | { reason: "resourceGone" }
   | { reason: "unavailable" }
@@ -122,6 +137,16 @@ export function checkRestore(released: Released, state: RestoreState): RestoreBl
       if (!person) return { reason: "resourceGone" }
       if (person.status === "unavailable") return { reason: "unavailable" }
       return elsewhere((o) => o.crew.some(isPerson))
+    }
+    case "reko": {
+      if (op.assignedReko?.id === released.personId) return { reason: "alreadyBack" }
+      if (op.assignedReko) return { reason: "replaced", where: op.assignedReko.name }
+      const person = state.personnel.find((p) => p.id === released.personId)
+      if (!person) return { reason: "resourceGone" }
+      if (person.status === "unavailable") return { reason: "unavailable" }
+      if (released.purpose === "reko" && !person.isReko) return { reason: "notReko" }
+      // One person has several Rekos at once: never «elsewhere».
+      return null
     }
     case "vehicle": {
       const isVehicle = (v: { vehicleId: string }) => v.vehicleId === released.vehicleId

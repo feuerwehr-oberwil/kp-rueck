@@ -662,7 +662,7 @@ export function StopListRow({
           </div>
         )}
         {!isLocated(op) && (
-          <span className="flex-shrink-0 text-xs text-muted-foreground/70" title={rowText.noCoords}>
+          <span className="flex-shrink-0 text-xs text-muted-foreground" title={rowText.noCoords}>
             {t("noCoordsBadge")}
           </span>
         )}
@@ -821,7 +821,7 @@ function TimelineStopRow({
               {!located && (
                 <>
                   {(number !== null || address) && " · "}
-                  <span className="text-muted-foreground/80">{t("noCoordsBadge")}</span>
+                  <span className="text-muted-foreground">{t("noCoordsBadge")}</span>
                 </>
               )}
               {/* The Meldung only once the list is wide enough to carry it (≥ 24rem). */}

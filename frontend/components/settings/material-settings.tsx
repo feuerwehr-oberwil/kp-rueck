@@ -691,13 +691,21 @@ function MaterialGroupSettings({
                   }
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(group)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleOpenEdit(group)}
+                    title={t('common.edit')}
+                    aria-label={`${t('common.edit')}: ${group.name}`}
+                  >
                     <Pencil className="size-3.5" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => { setGroupToDelete(group); setDeleteDialogOpen(true); }}
+                    title={t('common.delete')}
+                    aria-label={`${t('common.delete')}: ${group.name}`}
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
                     <Trash2 className="size-3.5" />

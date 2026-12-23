@@ -9,13 +9,15 @@ import { act, renderHook } from "@testing-library/react"
 
 const board = vi.hoisted(() => ({
   operations: [] as unknown[],
-  personnel: [{ id: "p1", name: "Meier", role: "", status: "assigned" }],
+  personnel: [{ id: "p1", name: "Meier", role: "", status: "assigned" }] as { id: string; name: string; role: string; status: string; isReko?: boolean }[],
   materials: [] as unknown[],
   vehicles: [] as unknown[],
   outOfServiceVehicleIds: new Set<string>(),
   removeCrew: vi.fn(async () => true),
   removeMaterial: vi.fn(async () => true),
   removeVehicle: vi.fn(async () => true),
+  removeReko: vi.fn(async () => true),
+  assignRekoPersonToOperation: vi.fn(async () => true),
   assignPersonToOperation: vi.fn(async () => true),
   assignMaterialToOperation: vi.fn(async () => true),
   assignVehicleToOperation: vi.fn(async () => true),
@@ -31,6 +33,9 @@ const routes = vi.hoisted(() => ({
 }))
 vi.mock("@/lib/contexts/operations-context", () => ({ useOperations: () => board }))
 vi.mock("@/lib/contexts/groups-context", () => ({ useGroups: () => routes }))
+vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => ({ selectedEvent: { id: "ev1" } }) }))
+const getAssignmentsByEvent = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/api-client", () => ({ apiClient: { getAssignmentsByEvent } }))
 
 type ToastOpts = { description?: string; action?: { label: string; onClick: () => void } }
 const toasts = vi.hoisted(() => ({ calls: [] as { kind: string; message: string; opts?: ToastOpts }[] }))
@@ -117,6 +122,42 @@ describe("useReleaseUndo", () => {
     await act(async () => { offer.opts!.action!.onClick() })
 
     expect(board.assignPersonToOperation).toHaveBeenCalledExactlyOnceWith("p1", "Meier", "e1")
+  })
+
+  // Assigning a Reko releases the one before, and another desk's assign may not be on this board yet.
+  it("puts a Reko back only while the server has nobody else there", async () => {
+    const reko = { id: "p1", name: "Meier", assignmentId: "a1", purpose: "reko" }
+    let hook: { rerender: () => void } | undefined
+    board.personnel = [
+      { id: "p1", name: "Meier", role: "", status: "assigned", isReko: true },
+      { id: "p2", name: "Hofer", role: "", status: "assigned", isReko: true },
+    ]
+    const undoAReleaseWhile = async (rows: unknown[], meanwhile = () => {}) => {
+      getAssignmentsByEvent.mockImplementationOnce(async () => { meanwhile(); return { e1: rows } })
+      board.operations = [{ ...incident("e1", "Hauptstrasse 5", []), assignedReko: reko }]
+      const view = renderHook(() => useReleaseUndo())
+      hook = view
+      await act(async () => { await view.result.current.releaseReko("e1") })
+      await act(async () => { vi.advanceTimersByTime(200) })
+      const offer = toasts.calls.at(-1)!
+      board.operations = [{ ...incident("e1", "Hauptstrasse 5", []), assignedReko: null }]
+      view.rerender()
+      await act(async () => { offer.opts!.action!.onClick() })
+    }
+
+    await undoAReleaseWhile([{ purpose: "reko", resource_id: "p2", unassigned_at: null }])
+    expect(board.assignRekoPersonToOperation).not.toHaveBeenCalled()
+    expect(toasts.calls.at(-1)).toMatchObject({ kind: "error", opts: { description: expect.stringContaining("Hofer") } })
+
+    // Chosen on this desk while the read was out.
+    await undoAReleaseWhile([], () => {
+      board.operations = [{ ...incident("e1", "Hauptstrasse 5", []), assignedReko: { ...reko, id: "p2", name: "Hofer" } }]
+      hook!.rerender()
+    })
+    expect(board.assignRekoPersonToOperation).not.toHaveBeenCalled()
+
+    await undoAReleaseWhile([])
+    expect(board.assignRekoPersonToOperation).toHaveBeenCalledExactlyOnceWith("p1", "Meier", "e1")
   })
 
   it("offers nothing when the release itself failed", async () => {

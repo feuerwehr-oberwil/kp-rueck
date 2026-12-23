@@ -49,9 +49,9 @@ export function FeldReportsList({
         return (
           <div
             key={report.incident_id}
-            className={`rounded-xl p-4 ${report.editable ? 'bg-secondary/50' : 'bg-muted/30 opacity-70'}`}
+            className={`rounded-xl p-4 ${report.editable ? 'bg-secondary/50' : 'bg-muted/30'}`}
           >
-            <h3 className="font-medium leading-tight">{address || report.title}</h3>
+            <h3 className={`leading-tight ${report.editable ? 'font-medium' : 'text-muted-foreground'}`}>{address || report.title}</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               {[formatTime(report.created_at), getIncidentTypeLabel(asIncidentType(report.type)), report.description]
                 .filter(Boolean)

@@ -113,7 +113,7 @@ export function FieldRequestItem({
 
   const text = (
     <>
-      <p className="flex items-start gap-1.5 text-sm font-medium leading-snug text-foreground">
+      <p className={cn('flex items-start gap-1.5 text-sm leading-snug', request.status === 'done' ? 'text-muted-foreground' : 'font-medium text-foreground')}>
         <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="min-w-0 break-words">{label}</span>
       </p>
@@ -125,7 +125,7 @@ export function FieldRequestItem({
 
   return (
     <li
-      className={cn('rounded-lg border border-border/70 bg-card p-2.5', request.status === 'done' && 'opacity-70')}
+      className={cn('rounded-lg border border-border/70 p-2.5', request.status === 'done' ? 'bg-muted/30' : 'bg-card')}
       data-request-status={request.status}
     >
       <div className="flex items-start justify-between gap-2">
@@ -334,7 +334,7 @@ export function FieldRequestList({
         </p>
       )}
       {rows !== null && list.length === 0 && (
-        <p className="text-xs italic text-muted-foreground/60">{t('detailEmpty')}</p>
+        <p className="text-xs italic text-muted-foreground">{t('detailEmpty')}</p>
       )}
 
       {list.length > 0 && (

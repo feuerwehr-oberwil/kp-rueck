@@ -97,6 +97,18 @@ describe('AlarmPage', () => {
     vi.useRealTimers()
   })
 
+  it('calls a link invalid only when the server refused it; a fault offers another try', async () => {
+    const user = userEvent.setup()
+    getIntakeContext.mockRejectedValueOnce(new ApiError('Bad Gateway', 502))
+    renderWithIntl(<AlarmPage />)
+    expect(await screen.findByRole('heading', { name: 'Keine Verbindung' })).toBeInTheDocument()
+
+    getIntakeContext.mockRejectedValueOnce(new ApiError('Der Link ist abgelaufen.', 403))
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(await screen.findByRole('heading', { name: 'Link ungültig oder abgelaufen' })).toBeInTheDocument()
+    expect(screen.getByText('Beim KP einen neuen Link verlangen.')).toBeInTheDocument()
+  })
+
   it('sends nothing until the review step has been read', async () => {
     const user = userEvent.setup()
     await renderForm()

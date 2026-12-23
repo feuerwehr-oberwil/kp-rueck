@@ -3,7 +3,7 @@ import { OPERATION_DETAIL_TABS, type OperationDetailTab } from "@/lib/hooks/use-
 /**
  * Which tab of the incident detail a notification is about.
  *
- * Clicking "Rapport erfasst: Hauptstrasse 1" used to open the detail on
+ * Clicking "Rapport abgeschlossen: Hauptstrasse 1" used to open the detail on
  * Übersicht — the operator was told about one specific thing and then had to go
  * and find it. The bell is a pointer; it should point.
  *
