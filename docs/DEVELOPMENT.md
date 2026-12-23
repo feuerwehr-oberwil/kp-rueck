@@ -34,7 +34,7 @@ cd backend && uv run ruff check . && uv run ruff format .
 cd frontend && pnpm install && pnpm dev              # app on :3000
 cd frontend && pnpm lint                             # ratchet per rule on warnings AND eslint-disable comments: eslint-ratchet.json
 cd frontend && pnpm build
-just hooks                                           # once per clone: every push runs `just ci-static` first
+just hooks                                           # once per clone: every push runs `just ci-static` first; a commit still runs your own global pre-commit hook
 ```
 
 ## Tests
