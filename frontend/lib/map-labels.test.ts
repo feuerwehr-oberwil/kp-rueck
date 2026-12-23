@@ -172,6 +172,24 @@ describe('placeWallLabels', () => {
     expect([hoch, grau]).toEqual(['right', 'below#'])
   })
 
+  it('lets a number push the next one on, so that all of them fit', () => {
+    // Placed one by one, each on its first free side, two of these covered each other.
+    const size = { labelOffsetX: 24, labelHeight: 32, dotSize: 32 }
+    const pins = [wall('a', 538, 378), wall('b', 515, 297), wall('c', 563, 348), wall('d', 621, 373)]
+    const labels = placeWallLabels(pins.map((pin) => ({ ...pin, shortWidth: 30 })), size)
+    const boxes = [...labels].map(([id, { place: at, short }]) => {
+      const { x, y } = pins.find((pin) => pin.id === id) ?? { x: 0, y: 0 }
+      const width = short ? 30 : 100
+      const left = at === 'right' ? x + 24 : at === 'left' ? x - 24 - width : x - width / 2
+      const top = at === 'above' ? y - 56 : at === 'below' ? y + 24 : y - 16
+      return { left, top, right: left + width, bottom: top + 32 }
+    })
+    const overlap = boxes.some((a, i) =>
+      boxes.slice(i + 1).some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
+    )
+    expect(overlap).toBe(false)
+  })
+
   it('puts a number with no free place where the least of it is covered', () => {
     const dot = (x: number, y: number) => ({ x, y, width: 24, height: 24 })
     // Right, left and above lie under a dot; below, a dot covers one corner.

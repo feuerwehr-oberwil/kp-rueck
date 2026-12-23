@@ -252,69 +252,73 @@ export interface WallLabel {
 const ADDRESS_PLACES: readonly LabelPlace[] = ['right', 'left']
 const NUMBER_PLACES: readonly LabelPlace[] = ['right', 'left', 'above', 'below']
 
+/** How often a number that steps aside may push the next one on (`placeWallLabels`). */
+const MAX_PUSHES = 3
+
 /**
  * The wall map: every pin keeps its Einsatz number, and an address never covers one. First the
- * numbers alone take the first free of `NUMBER_PLACES`; one with no free place takes the place
- * where the least of it is covered. Then each address fills the room beside its pin, Hoch first –
- * and a number in its way steps to another free place, so a red Einsatz does not lose its address
- * to a grey one's number. Pins off screen keep to their number: no address reaches in from the edge.
+ * numbers alone take one of `NUMBER_PLACES`, then each address fills the room beside its pin, Hoch
+ * first – so a red Einsatz does not lose its address to a grey one's number. A number in the way
+ * steps to another place, and may push the next one on; an address, once placed, stays. A number
+ * with no place at all takes the one where the least of it is covered. Pins off screen keep to
+ * their number: no address reaches in from the edge.
  */
 export function placeWallLabels(candidates: LabelCandidate[], geometry: LabelGeometry): Map<string, WallLabel> {
   const { onScreen, dots } = onScreenDots({ ...geometry, candidates })
   const claims = [...onScreen].sort(byClaim)
-  type Placed = WallLabel & { rect: Rect }
-  const at = (c: LabelCandidate, place: LabelPlace, short: boolean): Placed => ({
-    place,
-    short,
-    rect: labelRect(c, place, geometry, short ? c.shortWidth : c.width),
-  })
-  const rectsBut = (placed: ReadonlyMap<string, Placed>, id: string) =>
-    [...placed].flatMap(([other, { rect }]) => (other === id ? [] : [rect]))
-  const free = ({ rect }: Placed, c: LabelCandidate, taken: Rect[]) =>
-    !offViewport(rect, geometry.viewport) && !collides(rect, c, taken, dots)
-  const freeNumber = (c: LabelCandidate, taken: Rect[]) =>
-    NUMBER_PLACES.map((place) => at(c, place, true)).find((label) => free(label, c, taken))
-  /** How much of a label lies off the map, under a dot or on another label, px². */
-  const covered = ({ rect }: Placed, c: LabelCandidate, taken: Rect[]) => {
-    const { width, height } = geometry.viewport ?? { width: Infinity, height: Infinity }
-    const visible = sharedArea(rect, { left: 0, top: 0, right: width, bottom: height })
-    const others = [...taken, ...dots.flatMap((dot) => (dot.id === c.id ? [] : [dot.rect]))]
-    return sharedArea(rect, rect) - visible + others.reduce((sum, other) => sum + sharedArea(rect, other), 0)
-  }
+  type Placed = ReadonlyMap<string, WallLabel & { rect: Rect }>
+  const options = (c: LabelCandidate, short: boolean) =>
+    (short ? NUMBER_PLACES : ADDRESS_PLACES).map((place) => ({
+      place,
+      short,
+      rect: labelRect(c, place, geometry, short ? c.shortWidth : c.width),
+    }))
 
-  let placed = new Map<string, Placed>()
-  for (const c of claims) {
-    const taken = rectsBut(placed, c.id)
-    const leastCovered = () =>
-      NUMBER_PLACES.map((place) => at(c, place, true)).reduce((a, b) => (covered(b, c, taken) < covered(a, c, taken) ? b : a))
-    placed.set(c.id, freeNumber(c, taken) ?? leastCovered())
-  }
-
-  for (const c of claims) {
-    const options = ADDRESS_PLACES.map((place) => at(c, place, false))
-      .filter((address) => free(address, c, []))
-      .map((address) => ({
-        address,
-        inTheWay: claims.flatMap((other) => {
-          const label = placed.get(other.id)
-          return label && other.id !== c.id && intersects(address.rect, label.rect) ? [{ other, label }] : []
+  /** `placed` with a label for `c`, or null when there is no room. `held`: the labels of this push
+   *  that may not move again. */
+  const settle = (placed: Placed, c: LabelCandidate, short: boolean, held: readonly string[] = []): Placed | null => {
+    const tries = options(c, short)
+      .filter(({ rect }) => !offViewport(rect, geometry.viewport) && !collides(rect, c, [], dots))
+      .map((label) => ({
+        label,
+        inTheWay: claims.filter((other) => {
+          const rect = placed.get(other.id)?.rect
+          return other.id !== c.id && rect && intersects(label.rect, rect)
         }),
       }))
-      // The side that disturbs nobody first; `sort` is stable, so the right wins a draw.
+      // The place that disturbs the fewest first; the sort is stable, so the right wins a draw.
       .sort((a, b) => a.inTheWay.length - b.inTheWay.length)
-    for (const { address, inTheWay } of options) {
-      const next = new Map(placed).set(c.id, address)
-      const allStepAside = inTheWay.every(({ other, label }) => {
-        // Only a number steps aside: an address that is already placed had the better claim.
-        const number = label.short ? freeNumber(other, rectsBut(next, other.id)) : undefined
-        if (number) next.set(other.id, number)
-        return !!number
-      })
-      if (!allStepAside) continue
-      placed = next
-      break
+    for (const { label, inTheWay } of tries) {
+      const stuck = inTheWay.some(({ id }) => held.includes(id) || !placed.get(id)?.short)
+      if (stuck || (inTheWay.length > 0 && held.length >= MAX_PUSHES)) continue
+      const next = inTheWay.reduce<Placed | null>(
+        (moved, other) => moved && settle(moved, other, true, [...held, c.id]),
+        new Map(placed).set(c.id, label),
+      )
+      if (next) return next
     }
+    return null
   }
+
+  /** How much of a box lies off the map, under a dot or on another label, px². */
+  const covered = (rect: Rect, c: LabelCandidate, placed: Placed) => {
+    const { width, height } = geometry.viewport ?? { width: Infinity, height: Infinity }
+    const others = [...dots.filter((dot) => dot.id !== c.id), ...placed.values()]
+    const offMap = sharedArea(rect, rect) - sharedArea(rect, { left: 0, top: 0, right: width, bottom: height })
+    return others.reduce((sum, other) => sum + sharedArea(rect, other.rect), offMap)
+  }
+
+  let placed: Placed = new Map()
+  for (const c of claims) {
+    const before = placed
+    placed =
+      settle(before, c, true) ??
+      new Map(before).set(
+        c.id,
+        options(c, true).reduce((a, b) => (covered(b.rect, c, before) < covered(a.rect, c, before) ? b : a)),
+      )
+  }
+  for (const c of claims) placed = settle(placed, c, false) ?? placed
   return new Map(candidates.map(({ id }) => {
     const { place, short } = placed.get(id) ?? { place: 'right', short: true }
     return [id, { place, short }]

@@ -411,14 +411,10 @@ export function BaseMap({
     const map = mapRef.current
     if (!map || !ready) return
 
-    // A basemap that is still fetching its tiles cannot be moved yet. `idle` comes once they are
-    // there – without it a rebuilt basemap (another style, another `enlarged`) stayed on top of
-    // the lines until the next style change.
-    let waiting = false
     const keepBaseBelowOverlays = () => {
       try {
-        waiting = !map.isStyleLoaded()
-        if (waiting) return
+        // Not only once `isStyleLoaded()`: that also waits for tiles, and a rebuilt basemap (another
+        // style, another `enlarged`) stayed on top of the lines until the next style change.
         for (const move of baseLayerMoves(orderedLayers(map))) {
           map.moveLayer(move.id, move.beforeId)
         }
@@ -427,16 +423,10 @@ export function BaseMap({
       }
     }
 
-    const keepOnceIdle = () => {
-      if (waiting) keepBaseBelowOverlays()
-    }
-
     map.on('styledata', keepBaseBelowOverlays)
-    map.on('idle', keepOnceIdle)
     keepBaseBelowOverlays()
     return () => {
       map.off('styledata', keepBaseBelowOverlays)
-      map.off('idle', keepOnceIdle)
     }
   }, [ready, gl.generation])
 
