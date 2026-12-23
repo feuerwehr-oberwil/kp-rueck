@@ -83,6 +83,9 @@ The `dev-` prefix is deliberate. `just up` / `just down` / `just doctor` / `just
   build has none. After a deploy, the live check reads `curl -s <url>/health` and compares
   `commit` with the commit it expects: the merged commit for a Railway deploy, the release
   tag's commit (`git rev-list -n 1 v<version>`) for a station release.
+- A merge to `main` deploys, and the deploy restarts the live board. Merge only while no real
+  Einsatz is open (owner, 24.12.2026). An Übung does not block. The check before each merge is
+  in the owner's `ship` skill (phase 2), not in this repository.
 
 ## Shared with KP Front
 
