@@ -967,9 +967,17 @@ visual-accept run_id:
     git status --short -- "$dir"
     echo "Review the changed PNGs, then commit them alone: git add $dir && git commit -s -m 'test(visual): accept baselines – <why the screen changed>'"
 
+# (A run on a tree that passed already is skipped: scripts/tree-stamp.sh. TREE_STAMP=off runs it
+# always. tsc reads generated types that git ignores: the three paths in the recipe, from
+# `include` in frontend/tsconfig.json. The build and the dev server write them, and the same
+# tree can pass with one state of them and fail with another. So the recipe names them, and
+# their files are in the key of the stamp.)
 # The fast gates CI runs, in one command and without the dev stack: format, lint, types,
 # shared files. Run it before a push; the test suites are `just test`.
 check:
+    bash scripts/tree-stamp.sh check frontend/next-env.d.ts frontend/.next/types frontend/.next/dev/types -- just _check
+
+_check:
     cd backend && uv run ruff format --check . && uv run ruff check .
     cd backend && uv run mypy app/auth app/middleware app/schemas app/services app/crud app/background app/api app/seeds app/websocket_manager.py app/models.py app/json_columns.py app/traccar.py app/standby.py app/standby_sync.py app/demo_scope.py app/demo_station.py app/demo_activity.py --ignore-missing-imports
     cd frontend && pnpm lint && pnpm typecheck
@@ -980,8 +988,13 @@ check:
 # alone (22.11.2026) – so pytest, Vitest and E2E stay `just test`'s and GitHub CI's.)
 # The build goes first: it regenerates .next/types, which `check`'s tsc reads – stale route types
 # from the previous push's build would fail it after a page is deleted.
+# A run on a tree that passed already is skipped, as for `check`. The build writes next-env.d.ts
+# and .next/types new from the tree, so the stamp names only the types of the dev server.
 # Run the frontend build plus `check` – what .githooks/pre-push runs
 ci-static:
+    bash scripts/tree-stamp.sh ci-static frontend/.next/dev/types -- just _ci-static
+
+_ci-static:
     cd frontend && pnpm build
     just check
 
