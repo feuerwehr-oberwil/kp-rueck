@@ -8,12 +8,13 @@ its next change (``planned_assignments.jetzt_holders`` is one).
 """
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import Incident, IncidentAssignment, IncidentGroup, IncidentGroupAssignment
+from ..models import Incident, IncidentAssignment, IncidentGroup, IncidentGroupAssignment, Vehicle
 
 
 @dataclass(frozen=True)
@@ -54,3 +55,42 @@ async def open_holdings(db: AsyncSession, event_id: uuid.UUID, resource_type: st
         *(Holding(row, incident=incident) for row, incident in on_incidents.tuples()),
         *(Holding(row, group=group) for row, group in on_groups.tuples()),
     ]
+
+
+async def vehicles_at(
+    db: AsyncSession, incidents: Collection[Incident]
+) -> dict[uuid.UUID, list[tuple[Vehicle, IncidentAssignment | IncidentGroupAssignment]]]:
+    """Per Einsatz the vehicles at it now, each with the row that puts it there: the Einsatz's own
+    first, then its Auftrag's, which covers every stop – both in board order. A vehicle at both
+    levels is in the list twice (``group_assignments.mirror_to_auftrag``); the caller says which row
+    counts."""
+    found: dict[uuid.UUID, list[tuple[Vehicle, IncidentAssignment | IncidentGroupAssignment]]] = {
+        incident.id: [] for incident in incidents
+    }
+    own = await db.execute(
+        select(Vehicle, IncidentAssignment)
+        .join(IncidentAssignment, IncidentAssignment.resource_id == Vehicle.id)
+        .where(
+            IncidentAssignment.incident_id.in_(found),
+            IncidentAssignment.resource_type == "vehicle",
+            IncidentAssignment.unassigned_at.is_(None),
+        )
+        .order_by(Vehicle.display_order, Vehicle.name)
+    )
+    for vehicle, row in own.tuples():
+        found[row.incident_id].append((vehicle, row))
+    on_route = await db.execute(
+        select(Vehicle, IncidentGroupAssignment)
+        .join(IncidentGroupAssignment, IncidentGroupAssignment.resource_id == Vehicle.id)
+        .where(
+            IncidentGroupAssignment.incident_group_id.in_({i.group_id for i in incidents if i.group_id}),
+            IncidentGroupAssignment.resource_type == "vehicle",
+            IncidentGroupAssignment.unassigned_at.is_(None),
+        )
+        .order_by(Vehicle.display_order, Vehicle.name)
+    )
+    for vehicle, route_row in on_route.tuples():
+        for incident in incidents:
+            if incident.group_id == route_row.incident_group_id:
+                found[incident.id].append((vehicle, route_row))
+    return found
