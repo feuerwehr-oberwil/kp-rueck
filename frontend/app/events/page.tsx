@@ -46,6 +46,8 @@ import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
+import { ConnectionNotice } from '@/components/connection-notice'
+import { useBootGate } from '@/lib/boot-cover'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
@@ -126,7 +128,11 @@ export default function EventsPage() {
   const tTraining = useTranslations('kanban')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { events, eventsTotal, isLoading, error, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  const { events, eventsTotal, isLoading, isEventLoaded, error, selectedEvent, setSelectedEvent, createEvent, archiveEvent, unarchiveEvent, deleteEvent } = useEvent()
+  // Until the first list is in, and which one is open: no «Keine Ereignisse», and no list that
+  // the banner of the open one then pushes down.
+  const listPending = !isEventLoaded || (isLoading && events.length === 0 && error === null)
+  useBootGate('events', !listPending, t('emptyState.loading'))
   // Permanent delete is admin-only (DELETE /api/events/{id}); archiving stays with editors, and
   // so do the exports (CurrentEditor). A viewer reaches this page on a phone only, to switch.
   const { isAdmin, isViewer } = useAuth()
@@ -573,10 +579,13 @@ export default function EventsPage() {
       <div className="flex h-full flex-col bg-background text-foreground">
         {/* Header */}
         <PhoneEventHead className="bg-header" />
-        <header className="flex items-center justify-between border-b border-border/50 bg-header px-4 md:px-6 md:demo:pl-16 py-2 min-h-14">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+        <header data-page-head="md" className="flex items-center justify-between gap-4 border-b border-border/50 bg-header px-4 md:px-6 md:demo:pl-16 py-1 min-h-12 md:py-2 md:min-h-14">
+          <div className="flex items-center gap-3 min-w-0">
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
           </div>
+
+          {/* On a phone it stands in the row above, beside the Ereignis pill. */}
+          <ConnectionNotice className="max-md:hidden" />
 
           <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
             {canCreate && (
@@ -663,7 +672,11 @@ export default function EventsPage() {
                 still needs its answer below it, and so does a list that did not
                 load — only the "one event, and it is selected" idle case renders
                 nothing extra. */}
-            {rowEvents.length === 0 && filteredArchivedEvents.length === 0 &&
+            {listPending ? (
+              <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm">
+                <LoadingStatus>{t('emptyState.loading')}</LoadingStatus>
+              </div>
+            ) : rowEvents.length === 0 && filteredArchivedEvents.length === 0 &&
             (!bannerEvent || searchQuery.trim() !== '' || (error !== null && events.length === 0)) ? (
               events.length > 0 && searchQuery.trim() ? (
                 <SearchEmptyState
@@ -673,8 +686,6 @@ export default function EventsPage() {
                 />
               ) : error !== null && events.length === 0 ? (
                 <div className="flex justify-center pt-6"><EventsNotLoaded /></div>
-              ) : isLoading && events.length === 0 ? (
-                <LoadingStatus size="surface" className="justify-center py-8 text-sm">{t('emptyState.loading')}</LoadingStatus>
               ) : (
                 <div className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
                   {t('page.emptyNone')}

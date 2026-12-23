@@ -33,7 +33,7 @@ import {
 import { MobileIncidentCard } from "./mobile-incident-card"
 import { type DetailTarget } from "@/lib/detail-target"
 import { MobileIncidentDetailSheet } from "@/components/lazy-surfaces"
-import { PhoneEventPill, ViewOnlyTag } from "./phone-event-pill"
+import { PhoneEventHead } from "./phone-event-pill"
 import { ArchivedEventStrip } from "@/components/archived-event-strip"
 import { useEvent } from "@/lib/contexts/event-context"
 import { PhoneIntakeFooter } from "./phone-intake-footer"
@@ -215,25 +215,21 @@ export function MobileIncidentListView({
     // so the footer and the list's end sit on the nav's top edge, never behind it.
     <div ref={rootRef} className="flex flex-col h-full pb-[var(--nav-reserve,0px)]">
       {/* Fixed Header with Search */}
-      <div className="flex-shrink-0 px-4 pt-4 pb-3 bg-background sticky top-0 z-raised border-b border-border/50">
+      <div className="flex-shrink-0 px-4 pb-3 bg-background sticky top-0 z-raised border-b border-border/50">
         {/* The Ereignis pill: the phone frame's head on every page, and its menu (owner picks
             1A + 2A, phone sweep 24.11.2026). The Übung intake is in the footer (5B). */}
-        <div className="mb-3 flex items-center gap-2 demo:pl-10">
-          <PhoneEventPill className="min-w-0" />
-          {/* A viewer's head says why nothing here writes (owner pick 4A, 24.11.2026). */}
-          <ViewOnlyTag className="ml-auto" />
-        </div>
+        <PhoneEventHead className="-mx-4" />
         {/* Archived while open (another desk): the strip's first line, under the head as on
             the desk (mock pick 14). */}
         {selectedEvent?.archived_at && (
-          <ArchivedEventStrip archivedAt={selectedEvent.archived_at} className="-mx-4 mb-3 border-t" />
+          <ArchivedEventStrip archivedAt={selectedEvent.archived_at} className="-mx-4 mb-1 border-t" />
         )}
 
         {/* Search + ONE funnel (owner, 02.10.2026 — like KP Front's Verlauf): the chip row it
             replaces ran off the right edge at 390px. The funnel is a square that never changes
             width; an active filter is the selection choice state, and WHAT is ticked is in its name
             and in the line below — never printed on the button. */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pt-2">
           <SearchInput
             ref={searchRef}
             containerClassName="min-w-0 flex-1"

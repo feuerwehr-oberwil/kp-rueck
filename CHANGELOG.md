@@ -169,6 +169,12 @@ will keep holding.
   Ctrl, Cmd and Alt combos stay with the browser: `Ctrl+Backspace` no longer deletes an Einsatz.
 - **One word per thing**, on the screen and in the printed journal: frei / gebunden, disponiert,
   zuweisen, Anforderung, übermittelt.
+- **«Verbindung verloren» stands in the page head.** The top row turns amber and says «Stand 09:55:12» with
+  the button beside it, on every page, the wall and the phone (there with the status bar). It was a band
+  above the page that pushed everything down when it came and up again when it went.
+
+- **A failed load gives one message, not a pile.** Lists that fail with the same error share one toast, and
+  none shows while the page itself says it, so «Erneut laden» on the phone board stays free.
 
 - **The Regie says what the KP owes, and a broken-down vehicle stays down.** Without a field
   step, a Regie row and its sheet name the KP's move and how long it waits («KP: disponieren ·
@@ -368,6 +374,8 @@ will keep holding.
   - The same 409 for a check-in, a Pendenz, a new Abholung, a restored and an unmerged card.
     They wait for an archive under way like a new card, so one sent in the same moment no longer
     slips past its check. A plain Verlauf line, a check-out and clearing an Abholung stay allowed.
+    A crew whose Abholung is refused reads «Abholung nicht gemeldet» and asks by radio or phone,
+    without an «Erneut senden» that fails the same way.
   - The archive dialog sends the check it showed (Restliste `revision`, new). Changed since – a
     new card, a late check-in, an open Pendenz – nothing is archived: the dialog shows the new
     check, «Seit der Prüfung geändert – bitte erneut prüfen.» (409 `event_archive_check_changed`).

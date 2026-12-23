@@ -17,11 +17,12 @@ export type DeliveryState =
   | { status: 'idle' }
   | { status: 'pending'; action: FeldActionKind; label: string; attempt: number }
   | { status: 'sent'; action: FeldActionKind; label: string; attempt: number }
-  | { status: 'failed'; action: FeldActionKind; label: string; attempt: number }
+  /** `archived`: the KP refused it because the Ereignis is archived – the same report never goes through. */
+  | { status: 'failed'; action: FeldActionKind; label: string; attempt: number; archived: boolean }
 
 export type DeliveryEvent =
   | { type: 'send'; action: FeldActionKind; label: string; attempt: number }
-  | { type: 'settled'; ok: boolean; attempt: number }
+  | { type: 'settled'; ok: boolean; attempt: number; archived?: boolean }
   | { type: 'clear' }
 
 export const IDLE: DeliveryState = { status: 'idle' }
@@ -48,12 +49,10 @@ export function deliveryReducer(state: DeliveryState, event: DeliveryEvent): Del
       return { status: 'pending', action: event.action, label: event.label, attempt: event.attempt }
     case 'settled': {
       if (state.status !== 'pending' || state.attempt !== event.attempt) return state
-      return {
-        status: event.ok ? 'sent' : 'failed',
-        action: state.action,
-        label: state.label,
-        attempt: state.attempt,
-      }
+      const { action, label, attempt } = state
+      return event.ok
+        ? { status: 'sent', action, label, attempt }
+        : { status: 'failed', action, label, attempt, archived: event.archived ?? false }
     }
     case 'clear':
       return IDLE

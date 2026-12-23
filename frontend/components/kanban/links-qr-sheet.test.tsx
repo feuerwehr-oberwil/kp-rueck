@@ -29,7 +29,7 @@ import { LinksQrSheet } from '@/components/kanban/links-qr-sheet'
 import { useCheckInLink } from '@/lib/hooks/use-check-in-link'
 
 /** The QR an empty Personal sidebar shows beside the sheet. */
-const SidebarQr = () => <output>{useCheckInLink('event-1').data}</output>
+const SidebarQr = () => <output>{useCheckInLink({ eventId: 'event-1', personnel: [], isLoading: false }).url}</output>
 
 const REGENERATE = 'Link neu erzeugen'
 

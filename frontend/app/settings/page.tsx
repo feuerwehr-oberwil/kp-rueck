@@ -114,6 +114,7 @@ import {
 import { useAfterFirstScreen } from '@/lib/first-screen';
 import { prefetchOn } from '@/lib/lazy-surface';
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability';
+import { ConnectionNotice } from '@/components/connection-notice';
 import { BrandingSettings } from '@/components/settings/branding-settings';
 import { useIsMobile } from '@/components/ui/use-mobile';
 import { LoadingStatus } from '@/components/ui/shell-loader';
@@ -887,10 +888,9 @@ export default function SettingsPage() {
       <div className="flex h-full flex-col bg-background">
         {/* Header – no Ereignis pill on a phone: nothing here belongs to the open Ereignis
             (owner, sign-off 24.11.2026). */}
-        <header className="flex items-center justify-between border-b px-4 md:px-6 demo:pl-16 py-2 min-h-14">
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
-          </div>
+        <header data-page-head className="flex items-center justify-between gap-4 border-b px-4 md:px-6 demo:pl-16 py-2 min-h-14">
+          <h1 className="min-w-0 truncate text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
+          <ConnectionNotice />
           {!isMobile && <PageNavigation currentPage="settings" />}
         </header>
 

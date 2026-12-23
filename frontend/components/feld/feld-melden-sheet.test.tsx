@@ -6,6 +6,7 @@ import { renderWithIntl } from '@/test-utils/render-with-intl'
 const createFeldIncident = vi.hoisted(() => vi.fn())
 const updateFeldReport = vi.hoisted(() => vi.fn())
 
+vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))
 vi.mock('@/lib/api-client', () => ({ apiClient: { createFeldIncident, updateFeldReport } }))
 // The sheet this mounts in asks the viewport; matchMedia is unimplemented in jsdom.
 // `/feld` is a phone surface, so the mobile answer is the one worth testing against.

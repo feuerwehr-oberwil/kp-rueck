@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { ApiError } from '@/lib/api/types/common'
 import type { ApiFeldAssignment, ApiFieldReportState, ApiFieldRequest } from '@/lib/api/types'
 
 const feldReportArrived = vi.hoisted(() => vi.fn())
@@ -498,6 +499,20 @@ describe('delivery feedback (a phone on a bad connection)', () => {
 
     await waitFor(() => expect(screen.getByText(/nicht übermittelt/)).toBeInTheDocument())
     expect(screen.getByRole('button', { name: /Erneut senden/ })).toBeInTheDocument()
+  })
+
+  it('sends the crew to the radio when the archived Ereignis takes no Abholung – no retry that fails again', async () => {
+    feldReportPickup.mockRejectedValueOnce(
+      new ApiError('Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.', 409, true, 'event_archived_no_new'),
+    )
+    const user = userEvent.setup()
+    render({ field_complete_reported_at: '2026-08-09T21:00:00Z' })
+    await user.click(screen.getByRole('button', { name: 'Abholung anfordern' }))
+    await user.click(screen.getByRole('button', { name: 'Wir müssen abgeholt werden' }))
+
+    expect(await screen.findByText('Abholung nicht gemeldet')).toBeInTheDocument()
+    expect(screen.getByText(/Abholung per Funk oder Telefon beim KP melden/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Erneut senden/ })).toBeNull()
   })
 })
 

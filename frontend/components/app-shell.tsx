@@ -9,7 +9,6 @@ import { useCommandPaletteOpen } from '@/lib/hooks/use-command-palette-open'
 import { DemoBanner } from '@/components/demo-banner'
 import { DeploymentBanner } from '@/components/deployment-banner'
 import { StandbyBand } from '@/components/standby-band'
-import { StaleDataBanner } from '@/components/stale-data-banner'
 import { PersistentNotificationSidebar } from '@/components/notifications/persistent-notification-sidebar'
 import { isDisplayPath } from '@/lib/utils/display-retry'
 
@@ -33,7 +32,7 @@ function Palette() {
 /**
  * AppShell wraps the main content. The notification sidebar renders as a flex
  * sibling of <main>, below the banners, so it makes room for itself (no overlay
- * margin hack) and never slides under the demo/stale banners. On mobile the
+ * margin hack) and never slides under the demo banner. On mobile the
  * sidebar renders nothing (a Sheet overlay is used instead). Also includes the
  * global CommandPalette for keyboard shortcuts, and — once, for every signed-in
  * page — the global G-chords (`GlobalShortcuts`, which knows the pages that
@@ -65,7 +64,6 @@ export function AppShell({ children }: AppShellProps) {
         <DeploymentBanner />
         <StandbyBand />
         <DemoBanner />
-        <StaleDataBanner />
         {children}
         {isAuthenticated && !isViewer && <Palette />}
         {isAuthenticated && <GlobalShortcuts />}
@@ -88,7 +86,6 @@ export function AppShell({ children }: AppShellProps) {
       <DeploymentBanner />
       <StandbyBand />
       <DemoBanner />
-      <StaleDataBanner />
       <div className="flex flex-1 min-h-0">
         <main className="flex-1 min-h-0 overflow-auto">
           {children}

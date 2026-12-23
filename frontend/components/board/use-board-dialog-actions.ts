@@ -56,11 +56,12 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   const [rekoAssignDialogOpen, setRekoAssignDialogOpen] = useState(false)
   const [rekoAssignOperationId, setRekoAssignOperationId] = useState<string | null>(null)
 
-  // The check-in QR of the Personal sidebar, while nobody is available – never for a viewer:
-  // the link is a credential (POST, CurrentEditor), and a viewer's phone shows no QR.
-  const nobodyFree = !isLoading && !personnel.some((p) => p.status === "available")
-  const checkInLink = useCheckInLink(!isViewer && nobodyFree ? selectedEvent?.id ?? null : null)
-  const checkInUrl = checkInLink.data ?? null
+  // Never for a viewer: the link is a credential (POST, CurrentEditor), and a viewer's phone shows no QR.
+  const { url: checkInUrl, retry: retryCheckInUrl } = useCheckInLink({
+    eventId: isViewer ? undefined : selectedEvent?.id,
+    personnel,
+    isLoading,
+  })
 
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
@@ -184,8 +185,7 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
     stopPickerGroupId,
     setStopPickerGroupId,
     checkInUrl,
-    checkInLinkFailed: checkInLink.isError,
-    retryCheckInLink: () => void checkInLink.refetch(),
+    retryCheckInUrl,
     copied,
     attendanceOpen,
     setAttendanceOpen,

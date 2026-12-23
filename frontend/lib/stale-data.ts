@@ -1,14 +1,14 @@
 import type { WebSocketStatus } from "@/lib/websocket-client";
 
 /**
- * Default threshold for showing the stale-data banner: 15 seconds since the
+ * Default threshold for showing the connection notice in the page head: 15 seconds since the
  * last successful operations load. Picked to be comfortably above the
  * 5-second polling base interval so a single missed poll cycle doesn't
- * flash the banner — but well under the audit-cited 2-minute worst case.
+ * flash the notice — but well under the audit-cited 2-minute worst case.
  */
-export const STALE_BANNER_THRESHOLD_MS = 15_000;
+export const STALE_AFTER_MS = 15_000;
 
-export interface ShouldShowStaleBannerInput {
+export interface ConnectionNoticeInput {
   wsStatus: WebSocketStatus;
   lastSyncAt: Date | null;
   now: Date;
@@ -35,7 +35,7 @@ export interface ShouldShowStaleBannerInput {
 }
 
 /**
- * Pure visibility logic for the stale-data banner. Show the banner when:
+ * Pure visibility logic for the connection notice. Show it when:
  *  - REST is known to be unreachable (repeated api-client connection
  *    failures) — even if the WebSocket still claims to be connected, because
  *    a socket that pings while every fetch dies is still a dead board; OR
@@ -45,15 +45,15 @@ export interface ShouldShowStaleBannerInput {
  *  - the last board load FAILED and the last good sync is older than the
  *    threshold — whatever the WebSocket says. A connected socket only proves
  *    events can arrive; it says nothing about whether the reload they trigger
- *    got through, and it used to hide the banner over a board that had not
+ *    got through, and it used to hide the notice over a board that had not
  *    loaded since the failure;
  *  - the FIRST board load failed (`lastSyncAt` null, `loadFailed`): there is
  *    no good state at all, and an empty board must not pass for an empty
  *    Ereignis.
  *
  * If `lastSyncAt` is null and nothing failed, we have nothing to sync against
- * yet (initial load or no event selected), so the banner stays hidden — that
- * case is the job of the loading state, not this banner.
+ * yet (initial load or no event selected), so the notice stays hidden — that
+ * case is the job of the loading state, not this notice.
  *
  * «Connected» and «connecting» no longer hide it on their own (review idea #4,
  * 2026-10-02). A socket that is still dialling after the threshold delivers
@@ -63,23 +63,23 @@ export interface ShouldShowStaleBannerInput {
  * (`lastSyncAt >= liveSince`); until then the board ages like any other. A
  * successful poll moves `lastSyncAt` too, so the board recovers without a
  * socket and without the browser's «online» event. The threshold still keeps
- * one missed request from flashing the banner (Front's lesson: no status that
+ * one missed request from flashing the notice (Front's lesson: no status that
  * flickers on a single failed request).
  */
-export function shouldShowStaleBanner({
+export function shouldShowConnectionNotice({
   wsStatus,
   lastSyncAt,
   now,
-  thresholdMs = STALE_BANNER_THRESHOLD_MS,
+  thresholdMs = STALE_AFTER_MS,
   restReachable = true,
   loadFailed = false,
   liveSince,
-}: ShouldShowStaleBannerInput): boolean {
+}: ConnectionNoticeInput): boolean {
   if (lastSyncAt === null) return loadFailed;
   const ageMs = now.getTime() - lastSyncAt.getTime();
   if (loadFailed && ageMs > thresholdMs) return true;
   // A REST outage is already debounced by the api-client's retry/backoff, so
-  // it raises the banner immediately — no extra threshold wait.
+  // it raises the notice immediately — no extra threshold wait.
   if (!restReachable) return true;
   if (isLiveConfirmed({ wsStatus, lastSyncAt, liveSince })) return false;
   return ageMs > thresholdMs;

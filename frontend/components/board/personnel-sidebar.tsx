@@ -15,7 +15,7 @@
 import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { useTranslations } from "next-intl"
 import { QRCodeSVG } from "qrcode.react"
-import { Check, ChevronLeft, Copy, RefreshCw } from "lucide-react"
+import { Check, ChevronLeft, Copy } from "lucide-react"
 import { SURFACE_ICONS } from "@/components/ui/surface-icons"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
@@ -59,8 +59,8 @@ export interface PersonnelSidebarProps {
   boardNeverLoaded: boolean
   personnel: Person[]
   checkInUrl: string | null
-  checkInLinkFailed: boolean
-  retryCheckInLink: () => void
+  /** Set when the check-in link did not come: fetches it again. */
+  retryCheckInUrl?: () => Promise<unknown>
   copied: boolean
   copyCheckInUrlToClipboard: () => void
   /** Who the search left; the filters narrow this further (`viewPersonnel`). */
@@ -118,8 +118,7 @@ export function PersonnelSidebar({
   boardNeverLoaded,
   personnel,
   checkInUrl,
-  checkInLinkFailed,
-  retryCheckInLink,
+  retryCheckInUrl,
   copied,
   copyCheckInUrlToClipboard,
   filteredPersonnel,
@@ -140,7 +139,6 @@ export function PersonnelSidebar({
 }: PersonnelSidebarProps) {
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
-  const tLinks = useTranslations('kanban.links')
   // The popover's check-out question, per person and Ereignis: held here, above the
   // «Frei» / «Gebunden» groups, so it survives the move a refused check-out causes.
   const [confirmOutFor, setConfirmOutFor] = useState<string | null>(null)
@@ -271,14 +269,12 @@ export function PersonnelSidebar({
                     </ShortcutTooltip>
                   </div>
                 </div>
-              ) : checkInLinkFailed ? (
-                <div className="flex flex-col items-center gap-2">
-                  <p className="text-xs text-muted-foreground">{tLinks('notLoaded')}</p>
-                  <Button variant="outline" size="sm" onClick={retryCheckInLink}>
-                    <RefreshCw aria-hidden="true" />
-                    {tLinks('reload')}
-                  </Button>
-                </div>
+              ) : retryCheckInUrl ? (
+                <SidebarEmpty
+                  message={tDash('checkInQrFailed')}
+                  action={tDash('checkInQrRetry')}
+                  onAction={() => void retryCheckInUrl()}
+                />
               ) : null}
             </div>
           ) : shown.length === 0 ? (

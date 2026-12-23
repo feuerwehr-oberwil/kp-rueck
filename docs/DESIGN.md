@@ -145,7 +145,8 @@ a ✓ on green.
   Edge, glyph, picker chevron, dot, map pin and print map all read the `--prio-*` tokens or their
   test-pinned hex mirror `PRIORITY_COLORS`. On the Hoch pin the glyph is white.
 - **Amber = «schau hin»** – something needs a look: Mittel (edge, «–»), Am Warten, age ≥60′,
-  a double booking / conflict, Abholung, /feld «kein Rapport» and «Entwurf», the stale banner,
+  a double booking / conflict, Abholung, /feld «kein Rapport» and «Entwurf», the page head while
+  the connection is lost (its top row only, `data-page-head`),
   an offline notice («not a fault, but look»), a non-blocking form advice. Never a plain fact
   and never «Übung» any more (2026-10-24, VISUAL-03 pick A; ENT-09).
 - **Grey is the quietest words get.** `text-muted-foreground`, never faded again (`/60`, or an

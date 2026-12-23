@@ -28,14 +28,18 @@
       "site": "kp-rueck.ch – selbst betreiben",
       "siteUrl": "https://kp-rueck.ch/#betrieb"
     },
-    "staleDataBanner": {
-      "connectionLost": "Verbindung verloren – Daten sind möglicherweise veraltet.",
+    "connectionNotice": {
+      "connectionLost": "Verbindung verloren",
+      "maybeOutdated": "Daten sind möglicherweise veraltet",
       "reconnect": "Neu verbinden",
-      "loadFailedAt": "Stand {time} – Aktualisierung fehlgeschlagen",
-      "showsLastLoaded": "Das Board zeigt den letzten geladenen Stand.",
+      "loadFailed": "Aktualisierung fehlgeschlagen",
+      "showsLastLoaded": "das Board zeigt den letzten geladenen Stand",
       "reload": "Erneut laden",
       "confirmedAt": "Stand {time}",
-      "notConfirmed": "Verbindung steht wieder – der aktuelle Stand ist noch nicht bestätigt."
+      "connectionBack": "Verbindung steht wieder",
+      "unconfirmed": "Nicht bestätigt",
+      "notConfirmed": "der aktuelle Stand ist noch nicht bestätigt",
+      "notLoaded": "Nicht geladen"
     },
     "boardLoadError": {
       "title": "Einsätze konnten nicht geladen werden",
@@ -639,6 +643,8 @@
       "resetSearch": "Suche leeren",
       "noMaterialYet": "Noch kein Material erfasst",
       "createMaterialInSettings": "In den Einstellungen anlegen",
+      "checkInQrFailed": "Check-in-QR-Code nicht geladen",
+      "checkInQrRetry": "Erneut laden",
       "scanCheckInQr": "Check-in-QR-Code scannen",
       "boardPrintSent": "Board-Druckauftrag gesendet",
       "materialReturned": "Material zurückgegeben",
@@ -3035,6 +3041,8 @@
     "restliste": {
       "missingRapport": "{count} von {total} Schadenplätzen ohne Rapport",
       "stateDraft": "Entwurf",
+      "loadFailed": "Restliste konnte nicht geladen werden",
+      "retry": "Erneut laden",
       "materialOnSite": "{count, plural, one {# Gerät noch vor Ort} other {# Geräte noch vor Ort}}",
       "untracked": "nicht erfasst",
       "openPickups": "{count, plural, one {# Trupp wartet auf Abholung} other {# Trupps warten auf Abholung}}",
@@ -4357,7 +4365,7 @@
       "no": "Nein",
       "personCount": "{count, plural, one {# Person} other {# Personen}}",
       "retrying": "Verbindung unterbrochen. Die Anzeige versucht es automatisch erneut.",
-      "staleWarn": "Verbindung gestört – Stand {time}. Aktualisierung läuft weiter.",
+      "staleWarn": "Verbindung gestört – Aktualisierung läuft weiter",
       "staleAlert": "Keine Verbindung · Stand {time}",
       "moreBelow": "+{count} weiter ↓"
     },
@@ -4668,7 +4676,9 @@
       "requestLong": "Abholung anfordern",
       "reported": "Abholung gemeldet",
       "waitingShort": "wartet {duration}",
-      "noteLink": "Notiz zur Abholung"
+      "noteLink": "Notiz zur Abholung",
+      "archivedTitle": "Abholung nicht gemeldet",
+      "archived": "Das Ereignis ist archiviert. Abholung per Funk oder Telefon beim KP melden."
     },
     "pickupPrompt": {
       "title": "Abholung disponiert?",

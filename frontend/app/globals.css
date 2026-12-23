@@ -197,6 +197,9 @@
   --success-foreground: oklch(0.85 0.08 145);
   --success-text: oklch(0.78 0.14 145);
   --warning: #f4b033;
+  /* The amber that fills a whole bar in the dark (the page head without a connection): white and
+     grey signs stay readable on its mix. */
+  --warning-deep: oklch(0.45 0.12 85);
   --warning-foreground: #f0b04a;
   --warning-text: var(--warning-foreground);
   --free: oklch(0.696 0.149 162.5);
@@ -1529,6 +1532,28 @@ html[data-modal] footer {
    03.10.) — iOS shows the system bar in the theme-color, then a frosted band right under it. */
 @utility bg-header {
   background-color: color-mix(in oklab, var(--card) 50%, var(--background));
+}
+
+/* While what is on screen may be old, EVERY page head turns amber, on a phone together with the
+   system bar above it (lib/theme-color.ts holds the same mix). The words are in the head
+   (components/connection-notice.tsx). Amber, never red: old data is «schau hin», not danger.
+   Only the TOP row: a search, a filter or a title in a second row keeps its surface.
+   `data-page-head="md"` is a header that is the top row from 768 px up only: on a phone it stands
+   under the Ereignis row (PhoneEventHead). `:where(.dark)` weighs nothing, so that the phone rule
+   at the end wins in the dark too. */
+:root[data-connection-lost] [data-page-head] {
+  background-color: color-mix(in oklab, var(--warning) 20%, var(--background));
+  border-color: color-mix(in oklab, var(--warning) 60%, var(--background));
+}
+:where(.dark):root[data-connection-lost] [data-page-head] {
+  background-color: color-mix(in oklab, var(--warning-deep) 45%, var(--background));
+  border-color: var(--warning-deep);
+}
+@media (width < 48rem) {
+  :root[data-connection-lost] body [data-page-head='md'] {
+    background-color: revert-layer;
+    border-color: revert-layer;
+  }
 }
 
 @utility pb-nav-reserve {

@@ -7,7 +7,7 @@ import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
 import { wsClient } from '@/lib/websocket-client'
 import { usePolling } from '@/lib/hooks/use-polling'
-import { readItem, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
+import { readItem, readJson, removeItem, writeItem, writeJson } from '@/lib/utils/safe-storage'
 
 /** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
 type ArchiveOptions = Parameters<typeof apiClient.archiveEvent>[1]
@@ -116,13 +116,13 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
    *  or no network is no proof that it is gone, and in a storm a forgotten Ereignis is opened a
    *  second time (sweep 22.12.2026). */
   const restoreSelected = useCallback(async () => {
-    const savedEventId = localStorage.getItem(SELECTED_EVENT_KEY)
+    const savedEventId = readItem(SELECTED_EVENT_KEY)
     // An answer counts only while nobody chose another Ereignis meanwhile.
-    const stillAsked = () => selectedIdRef.current === undefined && localStorage.getItem(SELECTED_EVENT_KEY) === savedEventId
+    const stillAsked = () => selectedIdRef.current === undefined && readItem(SELECTED_EVENT_KEY) === savedEventId
     let failed = false
     if (savedEventId && !isValidUUID(savedEventId)) {
       console.warn('Invalid event ID in localStorage, removing:', savedEventId)
-      localStorage.removeItem(SELECTED_EVENT_KEY)
+      removeItem(SELECTED_EVENT_KEY)
     } else if (savedEventId) {
       // «Loaded» and the restored Ereignis land in ONE step (below), never as two: a render
       // that saw «loaded, no Ereignis» even once would let the board declare itself loaded and
@@ -133,7 +133,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         if (stillAsked()) showSelected(event)
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
-          if (stillAsked()) localStorage.removeItem(SELECTED_EVENT_KEY)
+          if (stillAsked()) removeItem(SELECTED_EVENT_KEY)
         } else if (!isRefused(err)) { // Another refusal (403) will not pass by asking again.
           // The list may name it although the read by id had a fault: «kein Ereignis» beside a
           // list that has it would invite a second one.
@@ -159,7 +159,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     if (authLoading || isAuthenticated || sessionUnknown) return
     showSelected(null)
     setRestoringEvent(null)
-    localStorage.removeItem(SELECTED_EVENT_KEY)
+    removeItem(SELECTED_EVENT_KEY)
     removeItem(SELECTED_EVENT_TITLE_KEY)
   }, [authLoading, isAuthenticated, sessionUnknown, showSelected])
 
@@ -173,10 +173,10 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         return
       }
       showSelected(event)
-      localStorage.setItem(SELECTED_EVENT_KEY, event.id)
+      writeItem(SELECTED_EVENT_KEY, event.id)
     } else {
       showSelected(null)
-      localStorage.removeItem(SELECTED_EVENT_KEY)
+      removeItem(SELECTED_EVENT_KEY)
     }
   }, [showSelected])
 

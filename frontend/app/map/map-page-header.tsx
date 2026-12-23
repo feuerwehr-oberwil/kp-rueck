@@ -1,6 +1,7 @@
 "use client"
 
 import { useTranslations } from "next-intl"
+import { ClockSlot, ConnectionNotice } from "@/components/connection-notice"
 import { PageNavigation } from "@/components/page-navigation"
 import { TrainingBadge } from "@/components/training-mode-chrome"
 import { Badge } from "@/components/ui/badge"
@@ -25,7 +26,7 @@ export function MapPageHeader({
   const t = useTranslations('map')
   const tKanban = useTranslations('kanban')
   return (
-    <header className="hidden md:flex items-center justify-between border-b border-border bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
+    <header data-page-head className="hidden md:flex items-center justify-between border-b border-border bg-header px-4 md:px-6 demo:pl-16 py-2 min-h-14">
       <div className="flex items-center gap-3">
         <h1 className="text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
         {/* The word next to the page title, in the same warning colour the
@@ -42,7 +43,9 @@ export function MapPageHeader({
       {!isMobile && (
         <div className="flex items-center gap-4">
           {/* Ticks inside its own component — see WallClock. */}
-          <WallClock />
+          <ClockSlot clock={<WallClock />}>
+            <ConnectionNotice compact />
+          </ClockSlot>
           <PageNavigation
             currentPage="map"
             hasSelectedEvent={hasSelectedEvent}

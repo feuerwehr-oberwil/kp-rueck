@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { ShellLoader } from "@/components/ui/shell-loader"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations } from "@/lib/contexts/operations-context"
+import { useOutageVoice } from "@/lib/hooks/use-connection-lost"
 
 /**
  * What the board area shows when the board has NEVER loaded (`boardNeverLoaded`:
@@ -17,11 +18,11 @@ import { useOperations } from "@/lib/contexts/operations-context"
  * columns under a notice still read as «no Einsätze» at a glance — and a KP that
  * believes the Ereignis is quiet does not pick up the phone to find out. Once
  * there IS a last good board, this never shows: that board stays usable and the
- * stale-data banner says how old it is (decision 26 A, 2026-09-23).
+ * page head says how old it is (decision 26 A, 2026-09-23).
  *
  * The body names both causes (no answer / an error) on purpose. The first cut
  * said «Der Server antwortet nicht», which a 500 disproves — the same wrong
- * claim the banner's «Verbindung verloren» used to make.
+ * claim the old banner's «Verbindung verloren» used to make.
  *
  * ⚠️ No «next automatic attempt in N s» line although the mockup had one: the
  * poll fallback retries, but it keeps no due time anyone could count down to.
@@ -49,6 +50,7 @@ function LoadErrorCard({ title, body, onRetry }: { title: string; body: string; 
   const t = useTranslations("common.boardLoadError")
   const titleId = useId()
   const [retrying, setRetrying] = useState(false)
+  useOutageVoice({ reads: true })
 
   const retry = async () => {
     setRetrying(true)

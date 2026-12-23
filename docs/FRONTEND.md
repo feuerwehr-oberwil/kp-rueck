@@ -357,9 +357,20 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
     previous user is not sent – nor a queued text across a sign-out and back in.
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's
     `IncidentTextField`.
-- **Stale banner**: a connected WebSocket vouches for the board only after a load got through
+- **Connection notice** (`components/connection-notice.tsx`): it stands IN the page head, never as a
+  band above the page, which pushed everything down. Every page has one head with a
+  `<ConnectionNotice />`. The head's TOP row carries `data-page-head`; a search, a filter, a title
+  or a picker in a row under it does not (owner, 22.12.2026). `data-page-head="md"` marks a header
+  that is the top row from 768 px up only: on a phone it stands under `PhoneEventHead`. While the
+  notice shows, the top row and the phone's system bar turn amber
+  (`data-connection-lost`, globals.css; `lib/theme-color.ts`). A connected WebSocket vouches for the board only after a load got through
   AFTER the socket came up (`BoardSyncStatus.liveSince`). «connected»/«connecting» alone never
-  hide the warning.
+  hide the warning. In a bar with a clock (board, Lagekarte, wall) it takes the clock's place
+  (`ClockSlot`), so the bar keeps every width. Who says the outage on screen claims it
+  (`useOutageVoice`): then no toast repeats it. A failed read (5xx) still gets its toast, one per
+  message – except while nothing was loaded at all (`reads: true`), where the head or
+  `BoardLoadErrorPanel` / `EventsNotLoaded` says it with the retry. The pages without a page head (/feld, /reko,
+  /alarm, /check-in, login) have no claim: there the toast is the only voice (`lib/api/http.ts`).
 - **Form messages** (`components/ui/form-message.tsx`): say what is wrong with a field UNDER it.
   Red `error` blocks saving: `role="alert"`, the control gets `fieldMessageProps(id, 'error')`
   = `aria-invalid` + `aria-describedby`, and a submit focuses the first blocking field via

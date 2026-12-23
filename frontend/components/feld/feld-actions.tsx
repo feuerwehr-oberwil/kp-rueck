@@ -50,6 +50,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { apiClient, type ApiFeldAssignment, type ApiFieldReportState, type ApiFieldRequestCreate } from '@/lib/api-client'
+import { ApiError } from '@/lib/api/types/common'
 import { fieldRequestLabel, fieldSideState } from '@/lib/field-requests'
 import { randomUuid } from '@/lib/utils/validation'
 import { deliveryReducer, IDLE, isBusy, type FeldActionKind } from '@/lib/feld-delivery'
@@ -176,6 +177,9 @@ export function FeldActions({
   // 23.11.2026, #7; the simulator follows the same rule, `crud.feld.vehicle_on_site`).
   const vehiclesOnSite = assignment.vehicles.filter(vehicle => vehicle.stays !== false).map(vehicle => vehicle.name)
   const suggestSelfDrive = vehiclesOnSite.length > 0
+  // The KP takes no new Abholung on an archived Ereignis: a retry fails the same way, so the
+  // red box names the way that works instead (owner, 23.12.2026, mock 7A).
+  const pickupRefused = delivery.status === 'failed' && delivery.action === 'pickup' && delivery.archived
 
   // The confirmation is a receipt, not a permanent banner — but it has to stay
   // long enough to be read by somebody holding a hose. A failure never expires:
@@ -201,7 +205,7 @@ export function FeldActions({
         return true
       } catch (err) {
         console.error('Field action failed:', err)
-        dispatch({ type: 'settled', ok: false, attempt })
+        dispatch({ type: 'settled', ok: false, attempt, archived: ApiError.archivedReason(err) !== undefined })
         return false
       }
     },
@@ -619,19 +623,21 @@ export function FeldActions({
             <p className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
               <span className="min-w-0 break-words">
-                {t('failedTitle', { label: delivery.label })}
-                <span className="block text-xs opacity-90">{t('failed')}</span>
+                {pickupRefused ? tPickup('archivedTitle') : t('failedTitle', { label: delivery.label })}
+                <span className="block text-xs opacity-90">{pickupRefused ? tPickup('archived') : t('failed')}</span>
               </span>
             </p>
-            <Button
-              size="lg"
-              variant="outline"
-              className="w-full"
-              onClick={() => retryRef.current?.()}
-            >
-              <RefreshCw className="size-4" />
-              {t('retry')}
-            </Button>
+            {!pickupRefused && (
+              <Button
+                size="lg"
+                variant="outline"
+                className="w-full"
+                onClick={() => retryRef.current?.()}
+              >
+                <RefreshCw className="size-4" />
+                {t('retry')}
+              </Button>
+            )}
           </div>
         )}
       </div>
