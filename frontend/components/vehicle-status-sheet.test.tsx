@@ -191,7 +191,9 @@ describe("VehicleStatusSheet – the row's ⋯ menu (owner pick 3B)", () => {
 
   it("a flagged vehicle says since when, and the box is ticked", async () => {
     api.getVehicleStatuses.mockResolvedValue([
-      vehicle({ status: "unavailable", out_of_service: true, out_of_service_since: "2026-11-23T21:51:00Z" }),
+      // Late evening LOCAL time: «seit 23.11.» is the device's day in any test machine's zone
+      // (21:51 UTC is already the 24th east of UTC+2).
+      vehicle({ status: "unavailable", out_of_service: true, out_of_service_since: new Date(2026, 10, 23, 21, 51).toISOString() }),
     ])
     renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId="e-menu-flagged" canEdit />)
     expect(await screen.findByText("Nicht einsatzbereit · seit 23.11.")).toBeInTheDocument()
