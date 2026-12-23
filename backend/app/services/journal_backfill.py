@@ -231,7 +231,8 @@ SELECTS: tuple[str, ...] = (
         END AS other_id) x
     LEFT JOIN incidents o ON o.id::text = x.other_id
     WHERE l.resource_type = 'incident'
-      AND l.action_type IN ('archive', 'delete', 'restore', 'merge', 'merged_into', 'unmerge', 'kp_front_handoff')
+      AND l.action_type IN ('archive', 'delete', 'restore', 'merge', 'merged_into', 'unmerge', 'kp_front_handoff',
+                            'kp_front_radio', 'kp_front_radio_undone')
     """,
 )
 

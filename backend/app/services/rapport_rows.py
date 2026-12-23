@@ -109,6 +109,8 @@ LABELS: dict[str, str] = {
     "journal_incident_kp_front_handoff": "An KP Front übergeben",
     "journal_incident_kp_front_correction": "Korrektur an KP Front gesendet, nicht bestätigt: {old} → {new}",
     "journal_incident_kp_front_handoff_kept_earlier": "An KP Front gesendet, nicht bestätigt – KP Front hatte den Einsatz schon",
+    "journal_incident_kp_front_radio": "Per Funk mit KP Front abgeglichen",
+    "journal_incident_kp_front_radio_undone": "«Per Funk abgeglichen» zurückgenommen",
     "journal_message_from_field": "Meldung vom Feld ({name}): {text}",
     "journal_message_to_field": "Meldung an den Trupp ({name}): {text}",
     "journal_unknown_author": "unbekannt",

@@ -1428,7 +1428,18 @@
       "doneChanged": "Seit dem letzten Senden geändert. Adresse und Meldung per Funk abgleichen.",
       "doneUnconfirmed": "Gesendet, nicht bestätigt – KP Front hatte den Einsatz schon. Adresse und Meldung per Funk abgleichen.",
       "doneCorrectionUnconfirmed": "Übergeben um {time}. Korrektur gesendet, nicht bestätigt – Adresse und andere Änderungen per Funk an KP Front.",
-      "notSetUp": "KP Front ist auf diesem System nicht eingerichtet – die Liste zeigt, was ginge."
+      "notSetUp": "KP Front ist auf diesem System nicht eingerichtet – die Liste zeigt, was ginge.",
+      "chipRadio": "per Funk {time}",
+      "chipRadioTitle": "Per Funk mit KP Front abgeglichen. Klick: zurücknehmen",
+      "pinNone": "keine",
+      "radioTitle": "Mit KP Front abgleichen",
+      "radioHint": "Am Funk vorlesen und bestätigen lassen.",
+      "radioClose": "Schliessen",
+      "radioConfirm": "Per Funk abgeglichen",
+      "radioDone": "Per Funk abgeglichen um {time}",
+      "radioUndo": "Zurücknehmen",
+      "radioUnsaved": "Die Meldung ist nicht synchronisiert – zuerst synchronisieren, dann vorlesen.",
+      "doneRadio": "Übergeben um {time} und seither per Funk abgeglichen."
     },
     "abschnitt": {
       "label": "Abschnitt",
@@ -5173,6 +5184,8 @@
       "itemsReturned": "Zurück von {other}",
       "kpFrontHandoff": "An KP Front übergeben",
       "kpFrontHandoffKept": "An KP Front gesendet, nicht bestätigt – KP Front hatte den Einsatz schon",
+      "kpFrontRadio": "Per Funk mit KP Front abgeglichen",
+      "kpFrontRadioUndone": "«Per Funk abgeglichen» zurückgenommen",
       "kpFrontCorrection": "Korrektur an KP Front gesendet, nicht bestätigt: {old} → {new}",
       "done": "Erledigt:"
     },

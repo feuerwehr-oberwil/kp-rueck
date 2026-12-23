@@ -502,6 +502,13 @@ async def _seed_history(db: AsyncSession, event: Event, user: User) -> Incident:
                 },
                 timestamp=at(62),
             ),
+            # «Per Funk abgeglichen» (owner pick 6A) and «Zurücknehmen»: a line each
+            *(
+                AuditLog(
+                    action_type=action, resource_type="incident", resource_id=inc.id, user_id=user.id, timestamp=at(t)
+                )
+                for action, t in (("kp_front_radio", 64), ("kp_front_radio_undone", 65))
+            ),
             # the bell is not a source — neither for the hook nor for the backfill
             Notification(
                 type="vehicle_arrived",
@@ -520,8 +527,8 @@ async def _seed_history(db: AsyncSession, event: Event, user: User) -> Incident:
 
 # 2 created, status, 3 assignment lines, Reko + its arrival, 2 Meldungen, alarm,
 # arrival, pickup, «fährt selbst», a vehicle on site, «Lage verschärft», a field request done,
-# merge + merged_into, the hand-over to KP Front and its correction
-ROWS_PER_HISTORY = 21
+# merge + merged_into, the hand-over to KP Front, its correction, aligned by radio and taken back
+ROWS_PER_HISTORY = 23
 
 
 def _shape(rows: list[JournalEntry]) -> list[tuple]:

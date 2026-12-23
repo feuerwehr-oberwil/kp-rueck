@@ -74,6 +74,8 @@ export function JournalText({ entry, text }: { entry: JournalFact; text: string 
         return <span>{t("kpFrontCorrection", { old: str("correction_from") || t("unknown"), new: str("correction_to") || t("unknown") })}</span>
       if (action === "kp_front_handoff")
         return <span>{t(data.kept_earlier === true ? "kpFrontHandoffKept" : "kpFrontHandoff")}</span>
+      if (action === "kp_front_radio") return <span>{t("kpFrontRadio")}</span>
+      if (action === "kp_front_radio_undone") return <span>{t("kpFrontRadioUndone")}</span>
       // The merged card's work moving over (owner decision 10.10.2026): what, from where.
       if (action === "items_moved" || action === "items_returned") {
         const other = str("other_title") || t("unknown")

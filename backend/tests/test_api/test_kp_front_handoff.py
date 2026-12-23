@@ -1012,3 +1012,150 @@ async def test_a_retried_send_after_the_mark_is_a_no_op_not_a_refusal(
     again = await editor_client.post(_url(test_incident), json={"fingerprint": shown["fingerprint"]})
     assert (again.status_code, again.json()["created"]) == (200, None)
     assert len(front.requests) == 1
+
+
+async def _by_radio(client: AsyncClient, incident: Incident) -> Response:
+    """The chip's «Per Funk abgeglichen»: read the preview out, confirm that version."""
+    shown = (await client.get(_url(incident))).json()
+    return await client.post(f"{_url(incident)}/radio", json={"fingerprint": shown["fingerprint"]})
+
+
+async def _reads(db_session: AsyncSession, incident: Incident, meldung: str) -> None:
+    incident.description = meldung
+    await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_per_funk_abgeglichen_holds_for_the_version_read_out(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """Owner pick 6A, 23.12.2026: the KP reads the card out to KP Front and says so. The chip is
+    grey until the card changes again – also when it goes back to the version KP Front opened."""
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    first = test_incident.description or ""
+    await _reads(db_session, test_incident, "Wasser steigt, Heizung betroffen.")
+    shown = (await editor_client.get(_url(test_incident))).json()
+    assert (shown["sent"], shown["meldung"]) == ("changed", "Wasser steigt, Heizung betroffen.")
+
+    aligned = await _by_radio(editor_client, test_incident)
+    assert aligned.status_code == 200, aligned.text
+    assert aligned.json()["kp_front_status"] == "radio"
+    at = aligned.json()["kp_front_radio_at"]
+    assert at is not None
+    # A second desk's click changes nothing.
+    assert (await _by_radio(editor_client, test_incident)).json()["kp_front_radio_at"] == at
+
+    await _reads(db_session, test_incident, "Wasser steigt weiter.")
+    assert await _status(editor_client, test_incident) == "changed"
+    await _reads(db_session, test_incident, first)
+    assert await _status(editor_client, test_incident) == "changed"
+    await _reads(db_session, test_incident, "Wasser steigt, Heizung betroffen.")
+    assert await _status(editor_client, test_incident) == "radio"
+
+    for _ in range(2):
+        undone = await editor_client.delete(f"{_url(test_incident)}/radio")
+        assert undone.json()["kp_front_status"] == "changed"
+    # Not grey either at the version KP Front opened: it may have the one it heard.
+    await _reads(db_session, test_incident, first)
+    assert await _status(editor_client, test_incident) == "changed"
+    rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
+    actions = [(row.data or {}).get("action") for row in rows]
+    assert (actions.count("kp_front_radio"), actions.count("kp_front_radio_undone")) == (1, 1)
+    assert len(front.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_per_funk_abgeglichen_is_refused_when_the_card_changed_while_it_was_read(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    before = (await editor_client.get(_url(test_incident))).json()["fingerprint"]
+    never_sent = await editor_client.post(f"{_url(test_incident)}/radio", json={"fingerprint": before})
+    assert never_sent.status_code == 409
+
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    await _moved(db_session, test_incident)
+    read_out = (await editor_client.get(_url(test_incident))).json()["fingerprint"]
+    await _moved(db_session, test_incident, "Hauptstrasse 14, 4104 Oberwil")
+    refused = await editor_client.post(f"{_url(test_incident)}/radio", json={"fingerprint": read_out})
+    assert (refused.status_code, refused.json()["code"]) == (409, "kp_front_changed")
+    assert await _status(editor_client, test_incident) == "changed"
+
+
+@pytest.mark.asyncio
+async def test_a_correction_after_the_radio_counts_only_when_it_says_something_else(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    await _moved(db_session, test_incident)
+    assert (await _by_radio(editor_client, test_incident)).status_code == 200
+    # The address KP Front heard already: still aligned.
+    assert (await _send(editor_client, test_incident)).json()["corrected"] is True
+    assert await _status(editor_client, test_incident) == "radio"
+
+    await _moved(db_session, test_incident, "Hauptstrasse 14, 4104 Oberwil")
+    assert (await _send(editor_client, test_incident)).json()["corrected"] is True
+    assert await _status(editor_client, test_incident) == "correction_unconfirmed"
+    # Back to the address heard by radio: KP Front may have the newer one by now.
+    await _moved(db_session, test_incident)
+    assert await _status(editor_client, test_incident) == "changed"
+
+
+@pytest.mark.asyncio
+async def test_the_list_to_read_out_names_what_kp_front_may_not_have(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    async def also() -> list[str]:
+        named: list[str] = (await editor_client.get(_url(test_incident))).json()["read_also"]
+        return named
+
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    assert await also() == []
+    # Of a correction KP Front takes only the address: the new type still goes by radio.
+    test_incident.type = "elementarereignis"
+    await _moved(db_session, test_incident)
+    assert (await _send(editor_client, test_incident)).json()["corrected"] is True
+    assert await also() == ["type"]
+    # A title that became the place: KP Front still shows the first one.
+    test_incident.title = test_incident.location_address
+    await db_session.commit()
+    assert await also() == ["title", "type"]
+    # KP Front heard it by radio: from then on the version it opened says nothing certain.
+    assert (await _by_radio(editor_client, test_incident)).status_code == 200
+    # The title too when it is the place: KP Front may have another one.
+    test_incident.type = "brandbekaempfung"
+    await db_session.commit()
+    assert await also() == ["title", "type", "priority"]
+    # Still so once a correction or «Zurücknehmen» made the chip amber: KP Front heard another type.
+    await _moved(db_session, test_incident, "Hauptstrasse 14, 4104 Oberwil")
+    assert (await _send(editor_client, test_incident)).json()["corrected"] is True
+    assert await _status(editor_client, test_incident) == "correction_unconfirmed"
+    assert await also() == ["title", "type", "priority"]
+    assert (await _by_radio(editor_client, test_incident)).status_code == 200
+    assert (await editor_client.delete(f"{_url(test_incident)}/radio")).status_code == 200
+    assert await _status(editor_client, test_incident) == "correction_unconfirmed"
+    assert await also() == ["title", "type", "priority"]
+
+
+@pytest.mark.asyncio
+async def test_trennen_of_another_card_keeps_per_funk_abgeglichen(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    survivor, other = (
+        Incident(
+            title=title, type="brandbekaempfung", priority="high", status="incoming", event_id=test_incident.event_id
+        )
+        for title in ("Rauch im Treppenhaus", "Brandgeruch")
+    )
+    db_session.add_all([survivor, other])
+    await db_session.commit()
+    assert (await _send(editor_client, test_incident)).status_code == 200
+    for card in (test_incident, other):
+        merged = await editor_client.post(f"/api/incidents/{card.id}/merge", json={"target_id": str(survivor.id)})
+        assert merged.status_code == 200, merged.text
+    assert (await _by_radio(editor_client, survivor)).json()["kp_front_status"] == "radio"
+
+    assert (await editor_client.post(f"/api/incidents/{other.id}/unmerge")).status_code == 200
+    assert await _status(editor_client, survivor) == "radio"
+    # The hand-over leaves with the card it came from, and the mark with it.
+    assert (await editor_client.post(f"/api/incidents/{test_incident.id}/unmerge")).status_code == 200
+    assert await _status(editor_client, survivor) is None
