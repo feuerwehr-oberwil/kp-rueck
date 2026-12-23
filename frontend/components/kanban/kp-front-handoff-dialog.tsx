@@ -51,6 +51,7 @@ const DONE = {
   changed: 'doneChanged',
   unconfirmed: 'doneUnconfirmed',
   correction_unconfirmed: 'doneCorrectionUnconfirmed',
+  radio: 'doneRadio',
 } as const satisfies Record<NonNullable<ApiKpFrontPreview['sent']>, string>
 
 /**

@@ -56,6 +56,7 @@ const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
   correction: false,
   source_priority: 'high',
   alarm_time_known: true,
+  meldung: text,
   alarm: {
     source: 'kp-rueck',
     source_id: 'op-14',

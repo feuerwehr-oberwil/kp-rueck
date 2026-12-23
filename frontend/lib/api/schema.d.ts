@@ -2327,6 +2327,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/kp-front/radio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Kp Front Radio
+         * @description «Per Funk abgeglichen»: the KP read a handed-over card out to KP Front (`kp_front_radio_at`,
+         *     `kp_front_status` `radio`). A later change of the card makes it `changed` again. 409
+         *     `kp_front_changed` when the card no longer matches the preview read out (`body.fingerprint`).
+         */
+        post: operations["mark_kp_front_radio_api_incidents__incident_id__kp_front_radio_post"];
+        /**
+         * Clear Kp Front Radio
+         * @description «Zurücknehmen» of «Per Funk abgeglichen»: the card says again how the last send stands.
+         */
+        delete: operations["clear_kp_front_radio_api_incidents__incident_id__kp_front_radio_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/incidents/{incident_id}/transfer": {
         parameters: {
             query?: never;
@@ -9912,7 +9938,9 @@ export interface components {
             /** Kp Front Handoff At */
             kp_front_handoff_at?: string | null;
             /** Kp Front Status */
-            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
+            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown" | "radio") | null;
+            /** Kp Front Radio At */
+            kp_front_radio_at?: string | null;
             /**
              * Field Requests
              * @default []
@@ -10230,7 +10258,9 @@ export interface components {
             /** Kp Front Handoff At */
             kp_front_handoff_at?: string | null;
             /** Kp Front Status */
-            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
+            kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown" | "radio") | null;
+            /** Kp Front Radio At */
+            kp_front_radio_at?: string | null;
             /**
              * Field Requests
              * @default []
@@ -10667,7 +10697,7 @@ export interface components {
             /** Alarm Time Known */
             alarm_time_known: boolean;
             /** Sent */
-            sent?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown") | null;
+            sent?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown" | "radio") | null;
             /** Handed At */
             handed_at?: string | null;
             previous?: components["schemas"]["KpFrontAlarm"] | null;
@@ -10676,10 +10706,13 @@ export interface components {
              * @default false
              */
             correction?: boolean;
+            /** Meldung */
+            meldung: string;
         };
         /**
          * KpFrontSend
-         * @description The send's body: the fingerprint of the preview the operator confirmed.
+         * @description The body of a send and of «Per Funk abgeglichen»: the fingerprint of the preview the
+         *     operator confirmed or read out.
          */
         KpFrontSend: {
             /** Fingerprint */
@@ -18099,6 +18132,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KpFrontHandoffResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_kp_front_radio_api_incidents__incident_id__kp_front_radio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KpFrontSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_kp_front_radio_api_incidents__incident_id__kp_front_radio_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentResponse"];
                 };
             };
             /** @description Validation Error */

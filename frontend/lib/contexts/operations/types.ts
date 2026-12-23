@@ -176,8 +176,10 @@ export interface Operation {
   pickupRequestedBy?: string | null
   /** When KP Front confirmed it has this Einsatz («an KP Front hh:mm»). */
   kpFrontHandoffAt?: Date | null
-  /** How the card stands to KP Front: the chip is amber for all but `same` and `unknown`. */
+  /** How the card stands to KP Front: the chip is amber for all but `same`, `unknown` and `radio`. */
   kpFrontStatus?: ApiIncident["kp_front_status"]
+  /** When the KP last read the card out to KP Front («per Funk hh:mm», on `radio`). */
+  kpFrontRadioAt?: Date | null
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]

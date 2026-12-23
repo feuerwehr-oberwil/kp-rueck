@@ -28,7 +28,9 @@ that the journal hook turns into the Verlauf line.
 version, offers a new address to its crew while the Einsatz is open there, does nothing on a closed
 one – and answers the same each time. So only a `created: true` payload counts as KP Front's
 version (`kp_front_handoff_sent`); any other stays `kp_front_handoff_unconfirmed`, and the card says
-«gesendet, nicht bestätigt», amber: the KP settles it by radio.
+«gesendet, nicht bestätigt», amber: the KP settles it by radio and says so on the card («per Funk
+abgeglichen», `mark_radio`; owner pick 6A, 23.12.2026). That holds for the version read out: a later
+change of the card, or a send of another version, makes the chip amber again.
 
 Off in the demo, in an Übung, on a deployment role that refuses `handoff` (staging), and on
 the system that does not lead the Ereignis (app/services/event_lead.py): while a standby box
@@ -64,6 +66,9 @@ from .rapport_rows import LOCAL_TZ, TYPE_LABELS
 SOURCE = "kp-rueck"
 #: The audit action whose row is the Verlauf line (services/journal.py, INCIDENT_AUDIT_ACTIONS).
 AUDIT_ACTION = "kp_front_handoff"
+#: «Per Funk abgeglichen» and its «Zurücknehmen», each a Verlauf line of its own.
+RADIO_ACTION = "kp_front_radio"
+RADIO_UNDONE_ACTION = "kp_front_radio_undone"
 #: One try per click, and the deadline for the WHOLE exchange (connect, send, answer) – httpx's
 #: own timeout counts per network step, so a slow trickle could outlast the board's request and
 #: mark the card later. A request that takes longer is answered «Keine Antwort von KP Front»; the
@@ -137,10 +142,14 @@ class KpFrontPreview(BaseModel):
     #: KP Front offers the new address and pin to the crew (kp-front #995). Only the address:
     #: KP Front compares nothing else on a repeat, the rest goes by radio.
     correction: bool = False
+    #: The card's Meldung alone, without the reference `alarm.text` ends with: what is read out by
+    #: radio.
+    meldung: str
 
 
 class KpFrontSend(BaseModel):
-    """The send's body: the fingerprint of the preview the operator confirmed."""
+    """The body of a send and of «Per Funk abgeglichen»: the fingerprint of the preview the
+    operator confirmed or read out."""
 
     fingerprint: str
 
@@ -181,6 +190,7 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
         and previous.source_id == str(incident.id)
         and bool(alarm.address)
         and previous.address != alarm.address,
+        meldung=(incident.description or "").strip(),
     )
 
 
@@ -207,6 +217,13 @@ def _as_sent(incident: Incident, previous: KpFrontAlarm) -> KpFrontAlarm:
     return alarm_payload(incident, pair, started_at=previous.started_at)
 
 
+def _as_read(incident: Incident) -> str:
+    """The fingerprint of what the card says now, for `mark_radio`: the same for the same card
+    whichever version went to KP Front."""
+    previous = _last_sent(incident)
+    return _digest(_as_sent(incident, previous) if previous else alarm_payload(incident))
+
+
 def handoff_status(incident: Incident) -> KpFrontStatus | None:
     """How the card stands to KP Front, for the board's chip (mock pick 18 A) and the confirm;
     None before a hand-over. Read without a query: the alarm time and upstream pair come from the
@@ -214,6 +231,9 @@ def handoff_status(incident: Incident) -> KpFrontStatus | None:
     Einsatzart, Priorität, number)."""
     if incident.kp_front_handoff_at is None:
         return None
+    if incident.kp_front_radio_at is not None:
+        # What KP Front heard last counts, also when the card went back to the version sent.
+        return "radio" if incident.kp_front_radio_fingerprint == _as_read(incident) else "changed"
     previous = _last_sent(incident)
     if previous is None:
         # Marked before the versions were stored: a fingerprint says that KP Front opened it.
@@ -428,6 +448,9 @@ async def _record_correction(
     """
     if _last_sent(locked) != now.alarm:
         locked.kp_front_handoff_unconfirmed = now.alarm.model_dump(mode="json")
+        if locked.kp_front_radio_fingerprint != _digest(now.alarm):
+            # KP Front has now been sent something else than it heard by radio.
+            _clear_radio(locked)
         await log_action(
             db=db,
             action_type=AUDIT_ACTION,
@@ -444,12 +467,63 @@ async def _record_correction(
     return HandedOver(locked, False, corrected=True)
 
 
+def _clear_radio(incident: Incident) -> None:
+    incident.kp_front_radio_at = None
+    incident.kp_front_radio_fingerprint = None
+
+
+async def mark_radio(
+    db: AsyncSession, incident_id: uuid.UUID, fingerprint: str, user: User, request: Request
+) -> Incident | None:
+    """«Per Funk abgeglichen»: the KP read the card out and KP Front has it now. Returns the
+    Einsatz, or None when it does not exist. Works also where the hand-over is off: nothing is sent.
+
+    ``fingerprint``: the one of the `preview` the operator read from; another one means the card
+    changed meanwhile – 409 `kp_front_changed`, nothing marked. Two desks at once write one line.
+    """
+    incident = await lock_incident(db, incident_id)
+    if incident is None or incident.deleted_at is not None:
+        return None
+    if incident.kp_front_handoff_at is None:
+        raise DomainError(ErrorCode.KP_FRONT_CHANGED, "Dieser Einsatz ging nicht an KP Front.")
+    if (await preview(db, incident)).fingerprint != fingerprint:
+        raise DomainError(
+            ErrorCode.KP_FRONT_CHANGED,
+            "Der Einsatz wurde inzwischen geändert – die neue Fassung am Funk vorlesen.",
+        )
+    if handoff_status(incident) != "radio":
+        incident.kp_front_radio_at = datetime.now(UTC)
+        incident.kp_front_radio_fingerprint = _as_read(incident)
+        await _log_radio(db, incident, RADIO_ACTION, user, request)
+    return incident
+
+
+async def clear_radio(db: AsyncSession, incident_id: uuid.UUID, user: User, request: Request) -> Incident | None:
+    """«Zurücknehmen»: the card says again how the last send stands. None when it does not exist."""
+    incident = await lock_incident(db, incident_id)
+    if incident is None or incident.deleted_at is not None:
+        return None
+    if incident.kp_front_radio_at is not None:
+        _clear_radio(incident)
+        await _log_radio(db, incident, RADIO_UNDONE_ACTION, user, request)
+    return incident
+
+
+async def _log_radio(db: AsyncSession, incident: Incident, action: str, user: User, request: Request) -> None:
+    """The audit row; the journal hook writes the Verlauf line from it."""
+    await log_action(
+        db=db, action_type=action, resource_type="incident", resource_id=incident.id, user=user, request=request
+    )
+
+
 def carry_mark(source: Incident | None, target: Incident) -> None:
     """Put the hand-over mark of `source` on `target`, or take the mark off (None)."""
     target.kp_front_handoff_at = source.kp_front_handoff_at if source else None
     target.kp_front_handoff_fingerprint = source.kp_front_handoff_fingerprint if source else None
     target.kp_front_handoff_sent = source.kp_front_handoff_sent if source else None
     target.kp_front_handoff_unconfirmed = source.kp_front_handoff_unconfirmed if source else None
+    target.kp_front_radio_at = source.kp_front_radio_at if source else None
+    target.kp_front_radio_fingerprint = source.kp_front_radio_fingerprint if source else None
 
 
 async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uuid.UUID) -> None:
@@ -561,6 +635,7 @@ async def hand_over(
     locked.kp_front_handoff_fingerprint = _digest(now.alarm) if answer.created else None
     locked.kp_front_handoff_sent = version if answer.created else None
     locked.kp_front_handoff_unconfirmed = None if answer.created else version
+    _clear_radio(locked)
     # Flushes the mark with it; the journal hook writes the Verlauf line from this row.
     await log_action(
         db=db,

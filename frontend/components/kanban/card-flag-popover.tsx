@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -33,18 +33,12 @@ const COPY = {
 } as const satisfies Record<CardFlag, { title: string; without: string }>
 
 /**
- * The one-line popover on a card for a flag's note (owner pick 5A, 24.11.2026). Enter saves
- * (an empty line too), Esc closes and writes nothing. It opens beside the card, not over its
- * Meldung: right of the flag row, past the card's own padding (`px-4` + border), and on the
- * left when the board ends there. Mounted inside the card's `<Popover>`;
- * its content – and with it the board subscription – exists only while it is open. Writes go
- * through `updateOperation`, the funnel the detail's note field uses (text base, conflicts).
+ * The popover of a chip on a card. It opens beside the card, not over its Meldung: right of the
+ * flag row, past the card's own padding (`px-4` + border), and on the left when the board ends
+ * there. Mounted inside the card's `<Popover>`; its content – and with it the board
+ * subscription – exists only while it is open.
  */
-export function CardFlagPopoverContent({ operation, edit, onDone }: {
-  operation: Operation
-  edit: FlagEdit
-  onDone: () => void
-}) {
+export function CardPopoverContent({ children }: { children: ReactNode }) {
   return (
     <PopoverContent
       side="right"
@@ -56,8 +50,25 @@ export function CardFlagPopoverContent({ operation, edit, onDone }: {
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <FlagNoteForm operation={operation} edit={edit} onDone={onDone} />
+      {children}
     </PopoverContent>
+  )
+}
+
+/**
+ * The one-line popover on a card for a flag's note (owner pick 5A, 24.11.2026). Enter saves
+ * (an empty line too), Esc closes and writes nothing. Writes go through `updateOperation`, the
+ * funnel the detail's note field uses (text base, conflicts).
+ */
+export function CardFlagPopoverContent({ operation, edit, onDone }: {
+  operation: Operation
+  edit: FlagEdit
+  onDone: () => void
+}) {
+  return (
+    <CardPopoverContent>
+      <FlagNoteForm operation={operation} edit={edit} onDone={onDone} />
+    </CardPopoverContent>
   )
 }
 

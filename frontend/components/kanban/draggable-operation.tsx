@@ -16,12 +16,13 @@ import { CardResources } from "@/components/kanban/card-resources"
 import { DanachBand } from "@/components/kanban/danach-band"
 import { CardContextMenu } from "@/components/kanban/card-context-menu"
 import { CardFlagPopoverContent, type CardFlag, type FlagEdit } from "@/components/kanban/card-flag-popover"
+import { KpFrontChip, KpFrontRadioPopover } from "@/components/kanban/kp-front-chip"
 import { Popover, PopoverAnchor } from "@/components/ui/popover"
 import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { Siren, AlertTriangle, Binoculars, Map, Building2, Timer, Phone, Axe, Waypoints, FileText, FileCheck, XCircle, Forward } from 'lucide-react'
+import { Siren, AlertTriangle, Binoculars, Map, Building2, Timer, Phone, Axe, Waypoints, FileText, FileCheck, XCircle } from 'lucide-react'
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { attachClosestEdge, extractClosestEdge, type Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
@@ -43,8 +44,6 @@ import type { OperationDetailSection, OperationDetailTab } from "@/lib/hooks/use
 import { telHref } from "@/lib/phone"
 import { isContextMenuKey, openContextMenuAt } from "@/lib/keyboard-context-menu"
 import { cn } from "@/lib/utils"
-import { useIntlLocale } from "@/lib/date-locale"
-import { formatTime } from "@/lib/format-time"
 import { WALL_TEXT_WRAP } from "@/lib/kanban-utils"
 import { formatDurationHours } from "@/lib/duration"
 import { metaFacts } from "@/lib/meta-line"
@@ -140,15 +139,6 @@ interface DraggableOperationProps {
 // the Auftrag, an incident without a Reko) then takes its rule with it and
 // cannot leave an orphan line above nothing.
 const SECTION_RULE = 'border-t pt-2'
-
-/** The KP Front chip while KP Front may not have this version: what it says, and on hover what to do. */
-const KP_FRONT_AMBER = {
-  same: null,
-  unknown: null,
-  changed: { label: 'kpFront.chipChanged', title: 'kpFront.chipChangedTitle' },
-  unconfirmed: { label: 'kpFront.chipUnconfirmed', title: 'kpFront.chipUnconfirmedTitle' },
-  correction_unconfirmed: { label: 'kpFront.chipCorrectionUnconfirmed', title: 'kpFront.chipCorrectionUnconfirmedTitle' },
-} as const satisfies Record<NonNullable<Operation['kpFrontStatus']>, { label: string; title: string } | null>
 
 // One of the card's 24px buttons in the age row (map, Reko, Rapport, and the
 // source tiles drawn the same size beside them). `relative hit-area` pads the
@@ -312,11 +302,6 @@ function DraggableOperationBase({
   // to be a bare Building2 glyph whose only label was a hover `title` — which on
   // a board driven at speed is no label at all, and the note the operator had
   // typed was invisible on the card entirely.
-  const locale = useIntlLocale()
-  // «an KP Front 21:04»: KP Front confirmed it has this Einsatz (kp-front-handoff-dialog.tsx).
-  const kpFrontTime = operation.kpFrontHandoffAt ? formatTime(operation.kpFrontHandoffAt, locale) : null
-  const kpFrontAmber = operation.kpFrontStatus ? KP_FRONT_AMBER[operation.kpFrontStatus] : null
-  const kpFrontLabel = kpFrontTime ? t(kpFrontAmber?.label ?? 'kpFront.chip', { time: kpFrontTime }) : null
   const nachbarhilfeNote = operation.nachbarhilfeNote?.trim()
   const nachbarhilfeLabel = nachbarhilfeNote
     ? `${t('common.nachbarhilfe')} · ${nachbarhilfeNote}`
@@ -325,6 +310,8 @@ function DraggableOperationBase({
   // The note popover of «Am Warten» / «Nachbarhilfe» (owner pick 5A, 24.11.2026): opened by
   // the menu row that sets the flag, or by a click on the chip. Editors only (`canDrag`).
   const [flagEdit, setFlagEdit] = useState<FlagEdit | null>(null)
+  // The popover of the KP Front chip, in the same place («per Funk abgeglichen»).
+  const [kpFrontOpen, setKpFrontOpen] = useState(false)
   // The menu row only queues it: the menu hands focus back to the card as it closes, which
   // would close a popover opened in the same click. `onCloseAutoFocus` opens it instead.
   const pendingFlagEdit = useRef<FlagEdit | null>(null)
@@ -674,8 +661,15 @@ function DraggableOperationBase({
               typed on. The reason wraps to a second line (12/16, the glyph level
               with the first) and only then clamps, full text in `title`: one line
               ended «bis Kräft…» exactly where the reason starts to matter. */}
-          {(operation.amWarten || operation.nachbarhilfe || kpFrontLabel) && (
-            <Popover open={!!flagEdit && operation[flagEdit.flag]} onOpenChange={(open) => !open && setFlagEdit(null)}>
+          {(operation.amWarten || operation.nachbarhilfe || operation.kpFrontHandoffAt) && (
+            <Popover
+              open={kpFrontOpen || (!!flagEdit && operation[flagEdit.flag])}
+              onOpenChange={(open) => {
+                if (open) return
+                setFlagEdit(null)
+                setKpFrontOpen(false)
+              }}
+            >
             <PopoverAnchor asChild>
             <div className="flex flex-wrap items-start gap-1 text-xs">
               {operation.amWarten && (
@@ -730,29 +724,15 @@ function DraggableOperationBase({
                   )}
                 </Badge>
               )}
-              {/* Neutral like Nachbarhilfe: a fact about where else the Einsatz lives, not a
-                  state that costs something. Not a button – nothing on the card changes it.
-                  Amber like «Am Warten» while KP Front may not have this version
-                  (KP_FRONT_AMBER): somebody must say it by radio. */}
-              {kpFrontLabel && (
-                <Badge
-                  variant="secondary"
-                  data-kp-front-status={operation.kpFrontStatus ?? undefined}
-                  title={kpFrontAmber ? t(kpFrontAmber.title) : undefined}
-                  className={cn(
-                    "min-w-0 max-w-full shrink border text-xs px-1.5 py-0.5 font-normal leading-4 whitespace-normal flex items-start gap-1 text-left",
-                    kpFrontAmber
-                      ? "border-warning/60 bg-warning/15 text-warning-foreground"
-                      : "border-border bg-muted/60 text-muted-foreground",
-                  )}
-                >
-                  <Forward className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden />
-                  <span className="min-w-0 line-clamp-2 break-words">{kpFrontLabel}</span>
-                </Badge>
-              )}
+              <KpFrontChip
+                operation={operation}
+                onOpen={canDrag ? () => setKpFrontOpen(true) : undefined}
+                expanded={kpFrontOpen}
+              />
             </div>
             </PopoverAnchor>
             {flagEdit && <CardFlagPopoverContent operation={operation} edit={flagEdit} onDone={() => setFlagEdit(null)} />}
+            {kpFrontOpen && <KpFrontRadioPopover operation={operation} onDone={() => setKpFrontOpen(false)} />}
             </Popover>
           )}
 
@@ -1206,6 +1186,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     // The «an KP Front hh:mm» chip.
     prevProps.operation.kpFrontHandoffAt?.getTime() === nextProps.operation.kpFrontHandoffAt?.getTime() &&
     prevProps.operation.kpFrontStatus === nextProps.operation.kpFrontStatus &&
+    prevProps.operation.kpFrontRadioAt?.getTime() === nextProps.operation.kpFrontRadioAt?.getTime() &&
     prevProps.operation.abschnitt === nextProps.operation.abschnitt &&
     prevProps.operation.source === nextProps.operation.source &&
     // Server-derived and fixed at creation today, but it draws a badge — so it

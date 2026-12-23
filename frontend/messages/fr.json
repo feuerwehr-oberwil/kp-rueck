@@ -2894,7 +2894,16 @@
       "doneChanged": "Modifié depuis le dernier envoi. Comparer l’adresse et le message par radio.",
       "doneUnconfirmed": "Envoyé, non confirmé – KP Front avait déjà l’intervention. Comparer l’adresse et le message par radio.",
       "doneCorrectionUnconfirmed": "Transmis à {time}. Correction envoyée, non confirmée – adresse et autres modifications par radio à KP Front.",
-      "notSetUp": "KP Front n’est pas configuré sur ce système – la liste montre ce qui serait envoyé."
+      "notSetUp": "KP Front n’est pas configuré sur ce système – la liste montre ce qui serait envoyé.",
+      "chipRadio": "par radio {time}",
+      "chipRadioTitle": "Comparé par radio avec KP Front. Clic : annuler",
+      "radioTitle": "Comparer avec KP Front",
+      "radioHint": "Lire à la radio et faire confirmer.",
+      "radioClose": "Fermer",
+      "radioConfirm": "Comparé par radio",
+      "radioDone": "Comparé par radio à {time}",
+      "radioUndo": "Annuler",
+      "doneRadio": "Transmis à {time} et comparé par radio depuis."
     },
     "abschnitt": {
       "label": "Secteur",
@@ -5173,6 +5182,8 @@
       "itemsReturned": "Revenu de {other}",
       "kpFrontHandoff": "Transmis à KP Front",
       "kpFrontHandoffKept": "Envoyé à KP Front, non confirmé – KP Front avait déjà l’intervention",
+      "kpFrontRadio": "Comparé par radio avec KP Front",
+      "kpFrontRadioUndone": "« Comparé par radio » annulé",
       "kpFrontCorrection": "Correction envoyée à KP Front, non confirmée : {old} → {new}",
       "done": "Fait :"
     },

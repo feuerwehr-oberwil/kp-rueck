@@ -184,6 +184,21 @@ export class IncidentsApi {
     })
   }
 
+  /** «Per Funk abgeglichen»: the version of the preview (`fingerprint`) was read out to KP Front. A
+   *  card changed since answers 409 `kp_front_changed`. The popover says a refusal itself. */
+  async markKpFrontRadio(incidentId: string, fingerprint: string): Promise<ApiIncident> {
+    return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/kp-front/radio`, {
+      method: 'POST',
+      body: JSON.stringify({ fingerprint }),
+      skipToast: true,
+    })
+  }
+
+  /** «Zurücknehmen» of «Per Funk abgeglichen». */
+  async clearKpFrontRadio(incidentId: string): Promise<ApiIncident> {
+    return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/kp-front/radio`, { method: 'DELETE', skipToast: true })
+  }
+
   async restoreIncident(id: string): Promise<ApiIncident> {
     return httpRequest<ApiIncident>(`/api/incidents/${id}/restore`, {
       method: 'POST',
