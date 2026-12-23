@@ -48,6 +48,7 @@ import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { ConnectionNotice } from '@/components/connection-notice'
 import { useBootGate } from '@/lib/boot-cover'
+import { localDay } from '@/lib/local-day'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { slugifyEventName } from '@/components/print/event-export'
@@ -405,8 +406,7 @@ export default function EventsPage() {
     setReportLoadingId(event.id)
     try {
       const blob = await apiClient.exportEventReport(event.id)
-      const date = new Date().toISOString().slice(0, 10)
-      downloadBlob(blob, `einsatztagebuch-${slugifyEventName(event.name)}-${date}.pdf`)
+      downloadBlob(blob, `einsatztagebuch-${slugifyEventName(event.name)}-${localDay()}.pdf`)
     } catch (err) {
       // German first, technical detail second. `apiClient` ALWAYS throws an Error, so the
       // old `err instanceof Error ? err.message : t(…)` never reached the translation — the
@@ -424,8 +424,7 @@ export default function EventsPage() {
     setAuditLoadingId(event.id)
     try {
       const blob = await apiClient.exportEventAudit(event.id)
-      const date = new Date().toISOString().slice(0, 10)
-      downloadBlob(blob, `audit-${slugifyEventName(event.name)}-${date}.xlsx`)
+      downloadBlob(blob, `audit-${slugifyEventName(event.name)}-${localDay()}.xlsx`)
     } catch (err) {
       // Same reasoning as the report export above.
       toast.error(t('page.auditExportFailed'), {
@@ -445,8 +444,7 @@ export default function EventsPage() {
     setEinsaetzeLoadingId(event.id)
     try {
       const blob = await apiClient.exportEventEinsaetze(event.id)
-      const date = new Date().toISOString().slice(0, 10)
-      downloadBlob(blob, `einsaetze-${slugifyEventName(event.name)}-${date}.xlsx`)
+      downloadBlob(blob, `einsaetze-${slugifyEventName(event.name)}-${localDay()}.xlsx`)
     } catch (err) {
       toast.error(t('page.einsaetzeExportFailed'), {
         description: err instanceof Error ? err.message : undefined,

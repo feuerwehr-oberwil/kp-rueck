@@ -11,6 +11,7 @@
  * to its level until it expires. A new kind, or a higher level, asks again.
  */
 
+import { localDay } from '@/lib/local-day'
 import { activeWarnings, warningIsStale, warningText, type ApiWeather, type WeatherWarning } from '@/lib/weather'
 
 /** MeteoAlarm's orange: from here on a warning is worth an Ereignis before the first call. */
@@ -88,6 +89,5 @@ export function declineWarning(list: readonly DeclinedWarning[], warning: Weathe
  *  German like every Ereignis name: it is data the whole station reads, not the device's UI. */
 export function preparedEventName(warning: WeatherWarning, today: Date): string {
   const text = warningText(warning, 'de')
-  const day = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-')
-  return `${text.event || text.headline} ${day}`.trim()
+  return `${text.event || text.headline} ${localDay(today)}`.trim()
 }

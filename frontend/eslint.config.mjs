@@ -63,6 +63,12 @@ const SYNTAX = [
     selector: "CallExpression[callee.name='translateOutsideReact']:not(:function *)",
     message: "translateOutsideReact while the module loads returns the key path: the messages come with the page's first render. Call it inside the function that needs the text – for a zod message `{ error: () => translateOutsideReact(…) }`.",
   },
+  // 24.12.2026: seven export file names took their day from `toISOString().slice(0, 10)`. That
+  // is the UTC day: an export in the first hour after midnight (two in summer) got yesterday's.
+  {
+    selector: "CallExpression[callee.property.name='slice'][arguments.0.value=0][arguments.1.value=10][callee.object.callee.property.name='toISOString']",
+    message: "toISOString().slice(0, 10) is the UTC day. The day on this device is localDay() from '@/lib/local-day'.",
+  },
 ];
 // Every map goes through components/map/base-map.tsx: its `isolate` wrapper keeps markers and
 // controls below the page's overlays, and it sets MapLibre's worker URL (docs/FRONTEND.md › Maps).
