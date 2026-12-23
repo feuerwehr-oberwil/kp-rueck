@@ -172,8 +172,14 @@ const PREVIEW = {
   },
 }
 
+// The import section is a lazy chunk (`lazy-sections.tsx`): on the first mount in this file
+// the file input is there only after the chunk has loaded, so this waits for it.
 async function chooseFile(user: ReturnType<typeof userEvent.setup>) {
-  const input = document.getElementById('file-upload') as HTMLInputElement
+  const input = await waitFor(() => {
+    const el = document.getElementById('file-upload')
+    if (!(el instanceof HTMLInputElement)) throw new Error('the file input is not there yet')
+    return el
+  })
   await user.upload(input, new File(['x'], 'roster.xlsx'))
   expect(await screen.findByText('roster.xlsx')).toBeInTheDocument()
 }
