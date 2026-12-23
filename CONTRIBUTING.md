@@ -102,6 +102,8 @@ chore: update dependencies
    byte-identical copy of KP Front's. Change it there and here on branches with the same name,
    as described in [`shared/README.md`](shared/README.md). CI's «Shared files match KP Front»
    fails otherwise.
+8. **CodeRabbit reviews a pull request once, when it opens** (`.coderabbit.yaml`). A comment
+   with `@coderabbitai review` alone on a line starts another review.
 
 ## Releases (maintainers)
 
