@@ -162,6 +162,22 @@ describe('placeWallLabels', () => {
     expect([hoch, unten]).toEqual(['left', 'right'])
   })
 
+  it('moves a grey number out of the way of a red address', () => {
+    // A dot closes the red pin's left side; the grey pin's number reaches into its right one.
+    const { hoch, grau } = place([
+      wall('hoch', 200, 0, { priority: 'high' }),
+      wall('zu', 125, 0),
+      wall('grau', 240, 29, { priority: 'low' }),
+    ])
+    expect([hoch, grau]).toEqual(['right', 'below#'])
+  })
+
+  it('puts a number with no free place where the least of it is covered', () => {
+    const dot = (x: number, y: number) => ({ x, y, width: 24, height: 24 })
+    // Right, left and above lie under a dot; below, a dot covers one corner.
+    expect(place([wall('c', 200, 0)], { obstacles: [dot(232, 0), dot(168, 0), dot(200, -34), dot(215, 40)] })).toEqual({ c: 'below#' })
+  })
+
   it('hangs a number above its pin when dots take both sides, and below when the top is taken too', () => {
     const sides = [wall('w', 160, 0), wall('e', 240, 0)]
     expect(place([wall('c', 200, 0, { priority: 'high' }), ...sides]).c).toBe('above#')

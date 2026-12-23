@@ -49,7 +49,6 @@ function labelInput(map: MlMap, sources: LabelSource[], bubbles: IncidentCluster
       x: point.x,
       y: point.y,
       width: estimateLabelWidth(source.text, source.crewCounters),
-      shortWidth: estimateNumberWidth(source.number),
       priority: source.priority,
     }
   })
@@ -124,7 +123,8 @@ export function useWallLabels(
   const measure = useCallback(() => {
     if (!map) return
     const { candidates, geometry } = labelInput(map, sources, bubbles, pills)
-    const next = placeWallLabels(candidates, { ...geometry, obstacles: [...geometry.obstacles, ...chrome()] })
+    const withNumbers = candidates.map((c, i) => ({ ...c, shortWidth: estimateNumberWidth(sources[i].number) }))
+    const next = placeWallLabels(withNumbers, { ...geometry, obstacles: [...geometry.obstacles, ...chrome()] })
     setLabels((previous) =>
       previous.size === next.size &&
       [...next].every(([id, label]) => previous.get(id)?.place === label.place && previous.get(id)?.short === label.short)

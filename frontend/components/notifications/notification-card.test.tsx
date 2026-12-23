@@ -35,7 +35,7 @@ describe('NotificationCard – «angekommen» answered in the bell', () => {
         onDismiss={onDismiss}
       />,
     )
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Nach Einsatz verschieben' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Nach «Im Einsatz» verschieben' }))
     expect(fieldAction).toHaveBeenLastCalledWith('i1', 'arrived')
     expect(onDismiss).not.toHaveBeenCalled()
 

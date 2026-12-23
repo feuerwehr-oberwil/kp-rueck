@@ -27,6 +27,7 @@ import Map, {
 import { DARK_BASE_PAINT, DAY_BASE_PAINT, EMPTY_STYLE, MAPLIBRE_WORKER_URL, NIGHT_BASE_PAINT } from '@/lib/map-view'
 import { offlineBasemapFor, useMapMode } from '@/lib/hooks/use-map-mode'
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability'
+import { useEnlargedCanvas } from '@/lib/hooks/use-enlarged-canvas'
 import { useGlRecovery } from '@/lib/hooks/use-gl-recovery'
 import { useNightTheme } from '@/lib/hooks/use-night-theme'
 import { reportClientError } from '@/lib/report-error'
@@ -285,9 +286,9 @@ export function baseLayerMoves(layers: OrderedLayer[]): LayerMove[] {
 /**
  * The live layer order, classified.
  *
- * The surfaces draw their overlays from GeoJSON sources they hand in as children; everything else
- * in the style – our raster basemap, and the offline vector style's own ~47 layers with their
- * `background` and vector sources – is basemap. Classifying by source type rather than by layer id
+ * The surfaces draw their overlays from GeoJSON sources they hand in as children, and the rain
+ * radar from an image source; everything else in the style – our raster basemap, and the offline
+ * vector style's own ~47 layers with their `background` and vector sources – is basemap. Classifying by source type rather than by layer id
  * keeps this true for overlays that do not exist yet, and needs no import of the overlay
  * components (which would be a cycle, and a list to keep in sync).
  */
@@ -297,7 +298,8 @@ function orderedLayers(map: MlMap): OrderedLayer[] {
   return (style.layers ?? []).map((layer) => {
     const id = 'source' in layer && typeof layer.source === 'string' ? layer.source : null
     const source = id ? sources[id] : undefined
-    return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || source?.type !== 'geojson' }
+    const overlay = source?.type === 'geojson' || source?.type === 'image'
+    return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || !overlay }
   })
 }
 
@@ -409,9 +411,14 @@ export function BaseMap({
     const map = mapRef.current
     if (!map || !ready) return
 
+    // A basemap that is still fetching its tiles cannot be moved yet. `idle` comes once they are
+    // there – without it a rebuilt basemap (another style, another `enlarged`) stayed on top of
+    // the lines until the next style change.
+    let waiting = false
     const keepBaseBelowOverlays = () => {
       try {
-        if (!map.isStyleLoaded()) return
+        waiting = !map.isStyleLoaded()
+        if (waiting) return
         for (const move of baseLayerMoves(orderedLayers(map))) {
           map.moveLayer(move.id, move.beforeId)
         }
@@ -420,21 +427,20 @@ export function BaseMap({
       }
     }
 
+    const keepOnceIdle = () => {
+      if (waiting) keepBaseBelowOverlays()
+    }
+
     map.on('styledata', keepBaseBelowOverlays)
+    map.on('idle', keepOnceIdle)
     keepBaseBelowOverlays()
     return () => {
       map.off('styledata', keepBaseBelowOverlays)
+      map.off('idle', keepOnceIdle)
     }
   }, [ready, gl.generation])
 
-  // A fixed pixel ratio stops MapLibre from following the screen's own, so an ordinary map never
-  // gets one – and one that is no longer enlarged goes back to the screen's.
-  const wasEnlarged = useRef(false)
-  useEffect(() => {
-    if (!ready || (enlarged === 1 && !wasEnlarged.current)) return
-    wasEnlarged.current = true
-    mapRef.current?.setPixelRatio(window.devicePixelRatio * enlarged)
-  }, [ready, enlarged, gl.generation])
+  useEnlargedCanvas(mapRef, ready ? gl.generation : null, enlarged)
 
   const handleLoad = useCallback(
     (event: MapEvent) => {

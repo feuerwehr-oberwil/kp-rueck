@@ -38,6 +38,7 @@ import { useTranslations } from "next-intl"
 import { useInitialStationView } from "@/lib/hooks/use-initial-station-view"
 import { useEaseIntoView } from "@/lib/hooks/use-ease-into-view"
 import { useCompactMap } from "@/lib/hooks/use-compact-map"
+import { useIsMobile } from "@/components/ui/use-mobile"
 import { labelMode, pickVisibleLabels, placeLabelSides } from "@/lib/map-labels"
 import { useWeather } from "@/lib/hooks/use-weather"
 import { activeWarnings, radarIsStale } from "@/lib/weather"
@@ -419,7 +420,10 @@ export default function MapView({
   )
   // …except on a phone, where thirty permanent bubbles are a heap: no permanent labels at the
   // default zoom (a tap shows the one you want), collision-checked ones from street level.
-  const permanentLabels = labelMode({ showLabels, compact: compactMap, zoom: mapZoom })
+  // A wall you can touch is still read from across the room: only a phone-sized one has no labels.
+  const onWall = wallScale !== undefined
+  const phoneWidth = useIsMobile()
+  const permanentLabels = labelMode({ showLabels, compact: onWall ? phoneWidth : compactMap, zoom: mapZoom })
   // The same-address pin whose list was opened by a click / tap (hover opens it too, desktop).
   // A click on empty map, Escape or a row closes it.
   const [openSpotKey, setOpenSpotKey] = useState<string | null>(null)
@@ -521,7 +525,6 @@ export default function MapView({
   // Labels last: they avoid the pins, the bubbles and the pills where they finally stand.
   const fitLabelIds = useLabelPass(map, permanentLabels === "fit", pickVisibleLabels, labelSources, clusters, placedPills)
   // Desktop: every label, flipped to the left of its pin where the right is taken.
-  const onWall = wallScale !== undefined
   const leftLabelIds = useLabelPass(map, permanentLabels === "all" && !onWall, placeLabelSides, labelSources, clusters, placedPills)
   // The wall: the address only where it has room.
   const wallLabels = useWallLabels(map, permanentLabels === "all" && onWall, labelSources, clusters, placedPills, chromeBoxes, rootRef)
