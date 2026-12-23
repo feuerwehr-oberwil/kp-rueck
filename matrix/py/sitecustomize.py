@@ -1,0 +1,23 @@
+"""The cell clock of a matrix run, for every Python process that inherits its environment.
+
+Python imports `sitecustomize` at start-up when it is on the path. matrix/run.sh puts this
+folder on PYTHONPATH and sets P01_CLOCK_OFFSET_S: the difference in seconds between the cell
+clock and the real clock. pytest, its xdist workers, alembic, the seed and uvicorn then all
+read the same clock, and it ticks: fake = real + offset (time-machine, `tick=True`).
+
+Faked: `datetime.now()`, `datetime.utcnow()`, `date.today()`, `time.time()`, `time.time_ns()`,
+`time.localtime()`, `time.gmtime()`, `time.strftime()`. Not faked: `time.monotonic()`,
+`time.perf_counter()` (timeouts and asyncio keep their real pace), and a child process that
+starts with another interpreter or a cleaned environment.
+"""
+
+import os
+
+_offset = float(os.environ.get("P01_CLOCK_OFFSET_S") or 0)
+if _offset:
+    import datetime
+    import time
+
+    import time_machine
+
+    time_machine.travel(datetime.datetime.fromtimestamp(time.time() + _offset, datetime.UTC), tick=True).start()
