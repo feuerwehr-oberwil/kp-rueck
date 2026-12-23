@@ -43,6 +43,10 @@ will keep holding.
     and the Einsatztagebuch say the same with «alt → neu».
   - A first hand-over onto an Einsatz KP Front has already (the Divera alarm both apps got) says
     «gesendet, nicht bestätigt» the same way.
+  - The amber chip is a button: it lists Einsatzort, Koordinaten and Meldung to read out, and «Per
+    Funk abgeglichen» turns it grey with «✓ per Funk 02:41». A later change of the card makes it
+    amber again; «Zurücknehmen» takes it back. Both are lines in the Verlauf. Automatic migration:
+    `incidents.kp_front_radio_at` and `kp_front_radio_fingerprint`.
   - Automatic migration: `incidents.kp_front_handoff_sent` (the alarm KP Front opened) and
     `kp_front_handoff_unconfirmed` (what it got without confirming).
   - Every Übung offers the hand-over, also where KP Front is not set up: the confirm shows the

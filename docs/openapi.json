@@ -6241,6 +6241,134 @@
         }
       }
     },
+    "/api/incidents/{incident_id}/kp-front/radio": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Mark Kp Front Radio",
+        "description": "«Per Funk abgeglichen»: the KP read a handed-over card out to KP Front (`kp_front_radio_at`,\n`kp_front_status` `radio`). A later change of the card makes it `changed` again. 409\n`kp_front_changed` when the card no longer matches the preview read out (`body.fingerprint`).",
+        "operationId": "mark_kp_front_radio_api_incidents__incident_id__kp_front_radio_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KpFrontSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Clear Kp Front Radio",
+        "description": "«Zurücknehmen» of «Per Funk abgeglichen»: the card says again how the last send stands.",
+        "operationId": "clear_kp_front_radio_api_incidents__incident_id__kp_front_radio_delete",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/incidents/{incident_id}/transfer": {
       "post": {
         "tags": [
@@ -26423,7 +26551,8 @@
                   "changed",
                   "unconfirmed",
                   "correction_unconfirmed",
-                  "unknown"
+                  "unknown",
+                  "radio"
                 ]
               },
               {
@@ -26431,6 +26560,18 @@
               }
             ],
             "title": "Kp Front Status"
+          },
+          "kp_front_radio_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Radio At"
           },
           "field_requests": {
             "items": {
@@ -27480,7 +27621,8 @@
                   "changed",
                   "unconfirmed",
                   "correction_unconfirmed",
-                  "unknown"
+                  "unknown",
+                  "radio"
                 ]
               },
               {
@@ -27488,6 +27630,18 @@
               }
             ],
             "title": "Kp Front Status"
+          },
+          "kp_front_radio_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kp Front Radio At"
           },
           "field_requests": {
             "items": {
@@ -28512,7 +28666,8 @@
                   "changed",
                   "unconfirmed",
                   "correction_unconfirmed",
-                  "unknown"
+                  "unknown",
+                  "radio"
                 ]
               },
               {
@@ -28547,6 +28702,23 @@
             "type": "boolean",
             "title": "Correction",
             "default": false
+          },
+          "meldung": {
+            "type": "string",
+            "title": "Meldung"
+          },
+          "read_also": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "title",
+                "type",
+                "priority"
+              ]
+            },
+            "type": "array",
+            "title": "Read Also",
+            "default": []
           }
         },
         "type": "object",
@@ -28554,7 +28726,8 @@
           "alarm",
           "fingerprint",
           "source_priority",
-          "alarm_time_known"
+          "alarm_time_known",
+          "meldung"
         ],
         "title": "KpFrontPreview",
         "description": "What the confirm shows, and the fingerprint the send carries back (`hand_over`)."
@@ -28571,7 +28744,7 @@
           "fingerprint"
         ],
         "title": "KpFrontSend",
-        "description": "The send's body: the fingerprint of the preview the operator confirmed."
+        "description": "The body of a send and of «Per Funk abgeglichen»: the fingerprint of the preview the\noperator confirmed or read out."
       },
       "LogoutResponse": {
         "properties": {

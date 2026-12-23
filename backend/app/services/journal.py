@@ -126,6 +126,9 @@ INCIDENT_AUDIT_ACTIONS: dict[str, str] = {
     "unmerge": "unmerge",
     # «An KP Front übergeben», once KP Front confirmed it (services/kp_front_handoff)
     "kp_front_handoff": "kp_front_handoff",
+    # «Per Funk abgeglichen» on the hand-over's chip, and its «Zurücknehmen»
+    "kp_front_radio": "kp_front_radio",
+    "kp_front_radio_undone": "kp_front_radio_undone",
 }
 
 #: Every audit action that is a journal fact (incident-scoped only).

@@ -213,6 +213,12 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   bestätigte Übergaben von vor der Speicherung), amber «· seither geändert» (`changed`),
   «· gesendet, nicht bestätigt» (`unconfirmed`: KP Front hatte den Einsatz schon, etwa den Divera-Alarm in beiden
   Apps) und «· Korrektur gesendet, nicht bestätigt» (`correction_unconfirmed`).
+- **Per Funk abgeglichen:** der ambere Chip ist ein Knopf (Editoren, Desktop). Er zeigt Einsatzort,
+  Koordinaten und Meldung zum Vorlesen; «Per Funk abgeglichen» (`POST …/kp-front/radio` mit dem
+  Fingerabdruck der gezeigten Fassung) macht ihn grau: «· ✓ per Funk 21:15» (`radio`). Das gilt
+  für die vorgelesene Fassung: jede spätere Änderung der Karte (`changed`) und eine Korrektur mit
+  anderem Inhalt machen ihn wieder amber. «Zurücknehmen» am grauen Chip (`DELETE`) auch. Beides steht im Verlauf;
+  an KP Front geht nichts.
 - **Korrektur der Adresse:** hat sich die Adresse seit dem letzten Senden geändert, öffnet derselbe
   Knopf «Korrektur an KP Front senden?» mit alter und neuer Adresse und Koordinate. Das Senden
   wiederholt Referenz, Alarmzeit und Alarm-Paar der letzten Fassung mit dem jetzigen Stand: KP Front

@@ -38,7 +38,8 @@ EditorIncidentSource = Literal["operator", "intake", "feld"]
 #: last send. `unconfirmed` / `correction_unconfirmed` – sent, and KP Front answered without opening
 #: anything: it does not say what became of it (owner, 22.12.2026: «Gesendet, nicht bestätigt»).
 #: `unknown` – KP Front opened it, before the versions were stored: nothing to compare with.
-KpFrontStatus = Literal["same", "changed", "unconfirmed", "correction_unconfirmed", "unknown"]
+#: `radio` – the KP read this version out to KP Front by radio («per Funk abgeglichen»).
+KpFrontStatus = Literal["same", "changed", "unconfirmed", "correction_unconfirmed", "unknown", "radio"]
 
 # Sources that are NOT a delivered alarm: somebody at the KP, at a Schadenplatz
 # or in an import wrote this card. Every other slug belongs to a sending system
@@ -387,9 +388,12 @@ class IncidentResponse(IncidentBase):
     pickup_requested_by: UUID | None = None
     # When KP Front confirmed it has this Einsatz («an KP Front hh:mm», services/kp_front_handoff).
     kp_front_handoff_at: datetime | None = None
-    # How the card stands to KP Front (`KpFrontStatus`): the chip is grey only for `same` and
-    # `unknown`; None before a hand-over.
+    # How the card stands to KP Front (`KpFrontStatus`): the chip is grey only for `same`,
+    # `unknown` and `radio`; None before a hand-over.
     kp_front_status: KpFrontStatus | None = None
+    # When the KP last aligned the card with KP Front by radio. It counts only while the status is
+    # `radio`: a card changed since, sent again or taken back keeps the time.
+    kp_front_radio_at: datetime | None = None
     # The field's requests that are still to be worked (R13): open and «in
     # Arbeit», oldest first. Done ones live in the detail's list
     # (`GET /incidents/{id}/field-requests`) — the card shows only what is owed.

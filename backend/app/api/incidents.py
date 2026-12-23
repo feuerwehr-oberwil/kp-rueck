@@ -1391,6 +1391,50 @@ async def hand_over_to_kp_front(
     return schemas.KpFrontHandoffResponse(incident=response, created=handed.created, corrected=handed.corrected)
 
 
+@router.post("/{incident_id}/kp-front/radio", response_model=schemas.IncidentResponse)
+async def mark_kp_front_radio(
+    incident_id: uuid.UUID,
+    body: kp_front_handoff.KpFrontSend,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentEditor,
+) -> schemas.IncidentResponse:
+    """«Per Funk abgeglichen»: the KP read a handed-over card out to KP Front (`kp_front_radio_at`,
+    `kp_front_status` `radio`). A later change of the card makes it `changed` again. 409
+    `kp_front_changed` when the card no longer matches the preview read out (`body.fingerprint`)."""
+    return await _radio_answer(
+        db,
+        background_tasks,
+        await kp_front_handoff.mark_radio(db, incident_id, body.fingerprint, current_user, request),
+    )
+
+
+@router.delete("/{incident_id}/kp-front/radio", response_model=schemas.IncidentResponse)
+async def clear_kp_front_radio(
+    incident_id: uuid.UUID,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentEditor,
+) -> schemas.IncidentResponse:
+    """«Zurücknehmen» of «Per Funk abgeglichen»: the card says again how the last send stands."""
+    return await _radio_answer(
+        db, background_tasks, await kp_front_handoff.clear_radio(db, incident_id, current_user, request)
+    )
+
+
+async def _radio_answer(
+    db: AsyncSession, background_tasks: BackgroundTasks, incident: models.Incident | None
+) -> schemas.IncidentResponse:
+    """The card for the desk that asked, and for every other board."""
+    if incident is None:
+        raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
+    response = await board_response(db, incident)
+    background_tasks.add_task(broadcast_incident_update, response.model_dump(mode="json"), "update")
+    return response
+
+
 @router.post("/{incident_id}/transfer", response_model=schemas.TransferAssignmentsResponse)
 async def transfer_assignments(
     incident_id: uuid.UUID,
