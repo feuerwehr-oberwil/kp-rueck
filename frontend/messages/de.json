@@ -474,7 +474,7 @@
       "rekoStillSaving": "{name} wird noch als Reko gespeichert – gleich nochmals versuchen",
       "available": "Frei",
       "inUse": "Gebunden",
-      "counterLoading": "–/– verfügbar",
+      "counterLoading": "–/– frei",
       "visibleCounter": "{shown} von {total} sichtbar",
       "zuFuss": "Zu Fuss",
       "removeZuFuss": "Zu Fuss entfernen",

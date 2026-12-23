@@ -1929,7 +1929,7 @@
       "rekoStillSaving": "{name} est encore en cours d’enregistrement comme reconnaissance – réessayez dans un instant",
       "available": "Libre",
       "inUse": "Engagé",
-      "counterLoading": "–/– disponibles",
+      "counterLoading": "–/– libres",
       "visibleCounter": "{shown} sur {total} affichés",
       "zuFuss": "À pied",
       "removeZuFuss": "Retirer « à pied »",
