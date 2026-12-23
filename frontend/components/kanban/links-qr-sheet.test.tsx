@@ -26,6 +26,10 @@ vi.mock('@/components/feld/feld-access-card', () => ({
 }))
 
 import { LinksQrSheet } from '@/components/kanban/links-qr-sheet'
+import { useCheckInLink } from '@/lib/hooks/use-check-in-link'
+
+/** The QR an empty Personal sidebar shows beside the sheet. */
+const SidebarQr = () => <output>{useCheckInLink('event-1').data}</output>
 
 const REGENERATE = 'Link neu erzeugen'
 
@@ -91,6 +95,18 @@ describe('LinksQrSheet – «Link neu erzeugen»', () => {
     expect(rowLinks().filter((href, index) => href !== before[index])).toHaveLength(1)
     expect(toast.success).toHaveBeenCalledWith(done, { description: 'Der bisherige Link gilt nicht mehr.' })
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  it('gives the sidebar the new check-in link too, not the ended one', async () => {
+    const user = userEvent.setup()
+    renderWithIntl(<><SidebarQr /><LinksQrSheet open onOpenChange={() => {}} eventId="event-1" eventName="Sturm Musterdorf" /></>)
+    await waitFor(() => expect(rowLinks()).toHaveLength(4))
+    const old = screen.getByRole('status', { hidden: true }).textContent
+    expect(old).toContain('/check-in?token=checkin-')
+
+    await user.click(screen.getAllByRole('button', { name: REGENERATE })[0])
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Neu erzeugen' }))
+    await waitFor(() => expect(screen.getByRole('status', { hidden: true }).textContent).toMatch(/checkin-[34]$/))
   })
 
   it('says the server\'s sentence when the Ereignis is led elsewhere, and keeps the row as it was', async () => {

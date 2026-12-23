@@ -77,6 +77,11 @@ export function usePersonnelList(eventId: string | null) {
   // runs on every poll and broadcast, so an outage would fire it dozens of
   // times a minute.
   const hasShownLoadErrorRef = useRef(false)
+  /** The Ereignis on screen: a check-in that ends after a switch must not bring its own roster. */
+  const shownEventId = useRef(eventId)
+  useEffect(() => {
+    shownEventId.current = eventId
+  }, [eventId])
 
   const refreshPersonnel = useCallback(
     async (options?: RefreshOptions): Promise<Person[]> => {
@@ -87,7 +92,7 @@ export function usePersonnelList(eventId: string | null) {
       try {
         const apiPersonnel = await apiClient.getAllPersonnel({ checked_in_only: true, event_id: eventId })
         const personnelList = apiPersonnel.map(apiPersonToPerson)
-        if (!options?.skipStateUpdate) setPersonnel(personnelList)
+        if (!options?.skipStateUpdate && shownEventId.current === eventId) setPersonnel(personnelList)
         hasShownLoadErrorRef.current = false
         return personnelList
       } catch (error) {

@@ -36,6 +36,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { QRCodeSVG } from "qrcode.react"
 import { useTranslations } from "next-intl"
 import { Check, Copy, ExternalLink, Printer, RefreshCw } from "lucide-react"
@@ -47,6 +48,7 @@ import { SurfaceStep, useOpenSurface } from "@/components/ui/surface-step"
 import { SheetBody, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { queryKeys } from "@/lib/query/keys"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FeldAccessCard, prefetchFeldAccess } from "@/components/feld/feld-access-card"
 import { apiClient } from "@/lib/api-client"
@@ -117,6 +119,7 @@ function LinksQrSheetOfEvent({
   // refreshes it on every write.
   const [attendance, setAttendance] = useState<{ present: number; total: number } | null>(null)
 
+  const queryClient = useQueryClient()
   const generate = useCallback(async (key: LinkKey, id: string): Promise<string> => {
     if (key === "display") {
       // The read-only share token, pointed at the /display OVERVIEW rather than
@@ -233,6 +236,8 @@ function LinksQrSheetOfEvent({
       toast.error(t("regenerateFailed"), { description: error instanceof Error ? error.message : undefined })
       throw error
     }
+    // The QR of an empty Personal sidebar is this link too.
+    if (key === "checkin") void queryClient.resetQueries({ predicate: queryKeys.checkInLink.byId(eventId) })
     try {
       const url = await generate(key, eventId)
       setUrls(current => ({ ...current, [key]: url }))

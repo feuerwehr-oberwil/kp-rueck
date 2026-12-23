@@ -21,12 +21,12 @@ import { DanachBand } from "@/components/kanban/danach-band"
 
 describe("DanachBand", () => {
   it("asks before the ✕ gives up the place in the queue", async () => {
-    const card = () => <div data-testid="card" data-focus-home tabIndex={-1}><DanachBand holderId="op-1" /></div>
-    const view = renderWithIntl(card())
+    const list = () => <div data-testid="list" data-focus-home tabIndex={-1}><DanachBand holderId="op-1" /></div>
+    const view = renderWithIntl(list())
     // As in the app: the list is read again before the answer comes back.
     remove.mockImplementation(async () => {
       planned.gone = true
-      act(() => view.rerender(card()))
+      act(() => view.rerender(list()))
       return true
     })
     const x = screen.getByRole("button", { name: "Vormerkung löschen: Meier Tim" })
@@ -39,7 +39,7 @@ describe("DanachBand", () => {
     await userEvent.click(x)
     await userEvent.click(screen.getByRole("button", { name: "Löschen" }))
     expect(remove).toHaveBeenCalledWith("plan-1")
-    // The band went with its ✕ and the question: the focus stays at the card.
-    await waitFor(() => expect(screen.getByTestId("card")).toHaveFocus())
+    // The band went with its ✕ and the question: the focus stays in the list around it.
+    await waitFor(() => expect(screen.getByTestId("list")).toHaveFocus())
   })
 })
