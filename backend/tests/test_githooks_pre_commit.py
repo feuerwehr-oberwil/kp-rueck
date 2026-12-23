@@ -4,6 +4,7 @@ the commit, and when the recipe stops.
 The user's real config is neither read nor changed.
 """
 
+import functools
 import os
 import shutil
 import subprocess
@@ -50,6 +51,13 @@ def global_hooks(tmp_path: Path, code: int) -> Path:
     return folder
 
 
+def in_repo(repo: Path, env: dict[str, str], *command: str) -> subprocess.CompletedProcess[str]:
+    """Run git, or the text of a recipe, in a disposable repository."""
+    return subprocess.run(  # noqa: S603 — git and the recipe's own text in a disposable repository
+        command, cwd=repo, env=env, capture_output=True, text=True, timeout=30, check=False
+    )
+
+
 def test_runs_the_users_pre_commit_with_the_same_arguments_and_returns_its_exit_code(tmp_path: Path) -> None:
     folder = global_hooks(tmp_path, 7)
 
@@ -75,12 +83,7 @@ def test_just_hooks_stops_while_a_worktree_has_no_pre_commit_that_passes_a_commi
     env = git_env(tmp_path, str(global_hooks(tmp_path, 0)))
     repo, older = tmp_path / "repo", tmp_path / "older"
     repo.mkdir()
-
-    def run(*command: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # noqa: S603 — git and the recipe's own text in a disposable repository
-            command, cwd=repo, env=env, capture_output=True, text=True, timeout=30, check=False
-        )
-
+    run = functools.partial(in_repo, repo, env)
     identity = ("-c", "user.name=Test", "-c", "user.email=test@example.invalid")
     for command in (
         ("git", "init", "--quiet"),
@@ -99,3 +102,22 @@ def test_just_hooks_stops_while_a_worktree_has_no_pre_commit_that_passes_a_commi
     shutil.copytree(ROOT / ".githooks", older / ".githooks")
     assert run("bash", "-c", recipe).returncode == 0
     assert run("git", "config", "--local", "core.hooksPath").stdout == ".githooks\n"
+
+
+def test_just_hooks_keeps_the_hook_path_of_a_clone_that_only_the_users_config_trusts(tmp_path: Path) -> None:
+    # The folder has another owner (a container mount, a shared checkout), and git trusts the
+    # clone only through `safe.directory` of the user's config. Without that config git shows
+    # no value of the clone, and the recipe would replace the one it has.
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    env = git_env(tmp_path, None) | {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}
+    (tmp_path / "gitconfig").write_text(f"[safe]\n\tdirectory = {repo.resolve()}\n")
+    run = functools.partial(in_repo, repo, env)
+    assert run("git", "init", "--quiet").returncode == 0
+    assert run("git", "config", "core.hooksPath", "own-hooks").returncode == 0
+
+    stopped = run("bash", "-c", textwrap.dedent(recipe_body("hooks")))
+
+    assert stopped.returncode == 1
+    assert "own-hooks" in stopped.stderr
+    assert run("git", "config", "--local", "core.hooksPath").stdout == "own-hooks\n"
