@@ -813,8 +813,9 @@ class Incident(Base):
     # The last payload KP Front answered without opening an Einsatz (`created: false`): a correction,
     # or a hand-over of an Einsatz it had already. KP Front does not say what became of it.
     kp_front_handoff_unconfirmed: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    # «Per Funk abgeglichen»: when the KP read the card out to KP Front, and the fingerprint of the
-    # version it read. Both or neither; a send of another version takes them off.
+    # «Per Funk abgeglichen»: when the KP last read the card out to KP Front, and the fingerprint of
+    # the version it read. A time without a fingerprint: taken back, or another version was sent
+    # since – KP Front may still have what it heard then.
     kp_front_radio_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     kp_front_radio_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
 

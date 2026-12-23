@@ -148,13 +148,14 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
   const meldung = useFieldSave(operation.id, "notes", operation.notes)
   const saving = meldung.entry?.status === "pending" || meldung.entry?.status === "saving"
   // The server's version, not the board's: the answer carries its fingerprint back, so nobody
-  // confirms a card that changed while it was read out.
+  // confirms a card that changed while it was read out. No rows while it is read anew: the ones
+  // from an earlier opening may be old, and somebody would start to read them out.
   const preview = useQuery({
     queryKey: queryKeys.kpFrontPreview.of(reader, operation.id),
     queryFn: () => apiClient.getKpFrontPreview(operation.id),
     enabled: !saving,
   })
-  const shown = preview.isError || saving ? undefined : preview.data
+  const shown = preview.isError || preview.isFetching || saving ? undefined : preview.data
   const rows: Array<[label: string, value: string, className?: string]> = []
   if (shown) {
     const { alarm, read_also: also } = shown
@@ -204,7 +205,7 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
         <Button
           type="button"
           size="xs"
-          disabled={busy || !shown || preview.isFetching || meldung.failed}
+          disabled={busy || !shown || meldung.failed}
           onClick={() =>
             shown &&
             void answer(

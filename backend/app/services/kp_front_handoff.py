@@ -204,7 +204,8 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
 def _read_also(incident: Incident, alarm: KpFrontAlarm) -> list[ReadAlso]:
     """What differs from the version KP Front opened – not from the last one sent: of a correction it
     takes only the address. All three where that version is unknown, or where KP Front heard
-    another one by radio since. A title that is the place – there and here – is said with it."""
+    another one by radio since, also when that no longer counts (`_forget_radio_version`). A title
+    that is the place – there and here – is said with it."""
     sent = incident.kp_front_handoff_sent
     opened = KpFrontAlarm.model_validate(sent) if sent and incident.kp_front_radio_at is None else None
     title_is_place = alarm.title == alarm.address and (opened is None or opened.title == opened.address)
@@ -249,7 +250,7 @@ def handoff_status(incident: Incident) -> KpFrontStatus | None:
     Einsatzart, Priorität, number)."""
     if incident.kp_front_handoff_at is None:
         return None
-    if incident.kp_front_radio_at is not None:
+    if incident.kp_front_radio_fingerprint is not None:
         # What KP Front heard last counts, also when the card went back to the version sent.
         return "radio" if incident.kp_front_radio_fingerprint == _as_read(incident) else "changed"
     previous = _last_sent(incident)
@@ -468,7 +469,7 @@ async def _record_correction(
         locked.kp_front_handoff_unconfirmed = now.alarm.model_dump(mode="json")
         if locked.kp_front_radio_fingerprint != _digest(now.alarm):
             # KP Front has now been sent something else than it heard by radio.
-            _clear_radio(locked)
+            _forget_radio_version(locked)
         await log_action(
             db=db,
             action_type=AUDIT_ACTION,
@@ -485,8 +486,9 @@ async def _record_correction(
     return HandedOver(locked, False, corrected=True)
 
 
-def _clear_radio(incident: Incident) -> None:
-    incident.kp_front_radio_at = None
+def _forget_radio_version(incident: Incident) -> None:
+    """The version read out no longer counts: another one was sent, or «Zurücknehmen». The time
+    stays: KP Front may still have the title, Einsatzart or Priorität it heard then (`_read_also`)."""
     incident.kp_front_radio_fingerprint = None
 
 
@@ -521,8 +523,8 @@ async def clear_radio(db: AsyncSession, incident_id: uuid.UUID, user: User, requ
     incident = await lock_incident(db, incident_id)
     if incident is None or incident.deleted_at is not None:
         return None
-    if incident.kp_front_radio_at is not None:
-        _clear_radio(incident)
+    if incident.kp_front_radio_fingerprint is not None:
+        _forget_radio_version(incident)
         await _log_radio(db, incident, RADIO_UNDONE_ACTION, user, request)
     return incident
 
@@ -656,7 +658,9 @@ async def hand_over(
     locked.kp_front_handoff_fingerprint = _digest(now.alarm) if answer.created else None
     locked.kp_front_handoff_sent = version if answer.created else None
     locked.kp_front_handoff_unconfirmed = None if answer.created else version
-    _clear_radio(locked)
+    # KP Front opened its Einsatz just now: it heard nothing about it by radio yet.
+    locked.kp_front_radio_at = None
+    locked.kp_front_radio_fingerprint = None
     # Flushes the mark with it; the journal hook writes the Verlauf line from this row.
     await log_action(
         db=db,

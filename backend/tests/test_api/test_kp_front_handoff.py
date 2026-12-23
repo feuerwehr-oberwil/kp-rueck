@@ -1054,7 +1054,7 @@ async def test_per_funk_abgeglichen_holds_for_the_version_read_out(
 
     for _ in range(2):
         undone = await editor_client.delete(f"{_url(test_incident)}/radio")
-        assert (undone.json()["kp_front_status"], undone.json()["kp_front_radio_at"]) == ("changed", None)
+        assert undone.json()["kp_front_status"] == "changed"
     rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
     actions = [(row.data or {}).get("action") for row in rows]
     assert (actions.count("kp_front_radio"), actions.count("kp_front_radio_undone")) == (1, 1)
@@ -1121,6 +1121,15 @@ async def test_the_list_to_read_out_names_what_kp_front_may_not_have(
     test_incident.type = "brandbekaempfung"
     await db_session.commit()
     assert await also() == ["type", "priority"]
+    # Still so once a correction or «Zurücknehmen» made the chip amber: KP Front heard another type.
+    await _moved(db_session, test_incident, "Hauptstrasse 14, 4104 Oberwil")
+    assert (await _send(editor_client, test_incident)).json()["corrected"] is True
+    assert await _status(editor_client, test_incident) == "correction_unconfirmed"
+    assert await also() == ["title", "type", "priority"]
+    assert (await _by_radio(editor_client, test_incident)).status_code == 200
+    assert (await editor_client.delete(f"{_url(test_incident)}/radio")).status_code == 200
+    assert await _status(editor_client, test_incident) == "correction_unconfirmed"
+    assert await also() == ["title", "type", "priority"]
 
 
 @pytest.mark.asyncio

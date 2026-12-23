@@ -391,8 +391,8 @@ class IncidentResponse(IncidentBase):
     # How the card stands to KP Front (`KpFrontStatus`): the chip is grey only for `same`,
     # `unknown` and `radio`; None before a hand-over.
     kp_front_status: KpFrontStatus | None = None
-    # When the KP last aligned the card with KP Front by radio. It holds while the status is
-    # `radio`; on a card changed since, the status says `changed`.
+    # When the KP last aligned the card with KP Front by radio. It counts only while the status is
+    # `radio`: a card changed since, sent again or taken back keeps the time.
     kp_front_radio_at: datetime | None = None
     # The field's requests that are still to be worked (R13): open and «in
     # Arbeit», oldest first. Done ones live in the detail's list

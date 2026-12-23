@@ -116,6 +116,28 @@ describe('«per Funk abgeglichen» (owner pick 6A, 23.12.2026)', () => {
     expect(api.markKpFrontRadio).toHaveBeenLastCalledWith('op-14', 'fp-2')
   })
 
+  it('shows no rows from an earlier opening while it reads the current version', async () => {
+    let arrive = (_: ApiKpFrontPreview) => {}
+    api.getKpFrontPreview
+      .mockResolvedValueOnce(preview('Wasser im Keller', 'fp-1'))
+      .mockReturnValue(new Promise<ApiKpFrontPreview>((resolve) => (arrive = resolve)))
+    api.markKpFrontRadio.mockResolvedValue({})
+    const user = userEvent.setup()
+    renderWithIntl(<Card operation={card('changed')} />)
+    const chip = screen.getByRole('button', { name: /seither geändert/ })
+    await user.click(chip)
+    await screen.findByText('Wasser im Keller')
+    await user.click(screen.getByRole('button', { name: 'Schliessen' }))
+    await user.click(chip)
+
+    expect(screen.getByRole('button', { name: 'Per Funk abgeglichen' })).toBeDisabled()
+    expect(screen.queryByText('Wasser im Keller')).toBeNull()
+    await act(async () => arrive(preview('Wasser steigt', 'fp-2')))
+    expect(await screen.findByText('Wasser steigt')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Per Funk abgeglichen' }))
+    expect(api.markKpFrontRadio).toHaveBeenCalledWith('op-14', 'fp-2')
+  })
+
   it('waits for a Meldung typed here that the server does not have yet', async () => {
     const user = userEvent.setup()
     renderWithIntl(<Card operation={card('changed', { notes: 'Wasser im Keller' })} />)
