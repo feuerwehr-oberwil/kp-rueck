@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import { PILL_HEIGHT, placeVehiclePills, vehicleStackScale, type PillOffset, type ScreenBox } from "@/lib/map-vehicles"
+import { boxInside } from "@/lib/map-view"
 import { REVEAL_MS } from "@/components/ui/reveal"
 import { CLUSTER_BUBBLE_SIZE } from "./cluster-bubble"
 import type { IncidentCluster } from "./use-pin-clusters"
@@ -44,11 +45,10 @@ const MAP_CHROME =
  *  pill and its list keep clear of, because it draws above them. */
 export function mapChromeBoxes(root: HTMLElement | null, container: HTMLElement): ScreenBox[] {
   if (!root) return []
-  const origin = container.getBoundingClientRect()
   return [...root.querySelectorAll(MAP_CHROME)].flatMap((element) => {
-    const r = element.getBoundingClientRect()
-    if (r.width === 0 || r.height === 0) return []
-    return [{ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2, width: r.width, height: r.height }]
+    const box = boxInside(container, element)
+    if (box.width === 0 || box.height === 0) return []
+    return [{ x: box.left + box.width / 2, y: box.top + box.height / 2, width: box.width, height: box.height }]
   })
 }
 

@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useViewerSituation } from "@/lib/hooks/use-viewer-situation"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
+import { useWallScale } from "@/lib/hooks/use-wall-scale"
 import { useTranslations } from "next-intl"
 import { useSearchParams } from "next/navigation"
 import dynamic from "next/dynamic"
@@ -394,6 +395,7 @@ function AuthenticatedDisplayMap({
   weatherAvailable,
   onWeatherAvailabilityChange,
 }: DisplayMapVariantProps) {
+  const wallScale = useWallScale()
   const { incidents, refreshIncidents } = useIncidents()
   const { operations, specialFunctions } = useOperations()
   const { groups } = useGroups()
@@ -425,6 +427,7 @@ function AuthenticatedDisplayMap({
   return (
     <div className="relative w-full h-full">
       <MapView
+        wallScale={wallScale}
         selectedIncidentId={selectedIncidentId}
         onMarkerClick={onMarkerClick}
         panTrigger={panTrigger}
@@ -485,6 +488,7 @@ function TokenDisplayMap({
   weatherAvailable,
   onWeatherAvailabilityChange,
 }: DisplayMapVariantProps & { token: string }) {
+  const wallScale = useWallScale()
   const { payload: data, data: situation, groups } = useViewerSituation()
 
   // Full operation view-model (crew/materials/reko from the payload's
@@ -509,6 +513,7 @@ function TokenDisplayMap({
     <div className="flex w-full h-full flex-col">
       <div className="relative min-h-0 flex-1">
       <MapView
+        wallScale={wallScale}
         selectedIncidentId={selectedIncidentId}
         onMarkerClick={onMarkerClick}
         panTrigger={panTrigger}

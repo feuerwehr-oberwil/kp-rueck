@@ -28,7 +28,7 @@ import { MapLegend } from "@/components/map-legend"
 import { GpsSimBanner } from "@/components/gps-sim-banner"
 import { colorAccent, type ColorByDimension, type ColorGroup } from "@/lib/kanban-utils"
 import { incidentPinSize } from "@/lib/map-colors"
-import { chromeFitPadding, DEFAULT_CENTER_LATLNG, type LatLngPoint } from "@/lib/map-view"
+import { boxInside, chromeFitPadding, DEFAULT_CENTER_LATLNG, type LatLngPoint } from "@/lib/map-view"
 import { groupSpots, spotNumberText } from "@/lib/map-spots"
 import { Warehouse } from "lucide-react"
 import { usePathname } from "next/navigation"
@@ -52,7 +52,7 @@ import { FitAllButton, MissingLocationsWarning } from "./map-controls"
 import { GroupRoutes } from "./group-routes"
 import { RekoRouteLine, type RekoRoute } from "./reko-route"
 import { SpotList } from "./spot-list"
-import { useLabelPass, type LabelSource } from "./use-label-pass"
+import { useLabelPass, useWallLabels, type LabelSource } from "./use-label-pass"
 import { pad, useFitBoundsOnce, useMapZoom, usePanToSelected, usePanToVehicle, useResetZoom, type FitPadding } from "./use-map-camera"
 import { usePinClusters } from "./use-pin-clusters"
 import { useVehicleMarks } from "./use-vehicle-marks"
@@ -97,6 +97,9 @@ const FLOATING_FAMILY =
   '[&_.maplibregl-ctrl-bottom-right_.maplibregl-ctrl-attrib-button]:rounded-md!'
 
 interface MapViewProps {
+  /** The wall map (`useWallScale`): the whole map – pins, labels, vehicles, lines, legend – is
+   *  drawn this much larger, and its labels follow the wall's own rule (`placeWallLabels`). */
+  wallScale?: number
   /** Once, when the map has drawn its first complete frame (MapLibre `idle`): style, the
    *  visible tiles and the overlays. The Lagekarte's launch cover waits for it. */
   onFirstIdle?: () => void
@@ -183,6 +186,7 @@ const NO_CLOSURES: readonly ApiClosure[] = []
 const NO_VEHICLES: ApiVehicle[] = []
 
 export default function MapView({
+  wallScale,
   selectedIncidentId,
   onMarkerClick,
   onMarkerDoubleClick,
@@ -406,6 +410,7 @@ export default function MapView({
             latitude: spot.latitude,
             longitude: spot.longitude,
             text: `${numbers} ${shortAddressOf(spot.lead)}`.trim(),
+            number: numbers,
             crewCounters: single ? (spot.lead.assigned_vehicles.length > 0 ? 1 : 0) + (personnel > 0 ? 1 : 0) : 0,
             priority: spot.lead.priority,
           }
@@ -473,12 +478,12 @@ export default function MapView({
     if (!root) return pad(base)
     // The phone: the chip row stands under the floating search row – the lower of the two that
     // holds anything is the top cover.
-    const chipRow = topRowRef.current?.getBoundingClientRect()
-    const floatTop = root.querySelector("[data-map-float-top]")?.getBoundingClientRect()
-    return chromeFitPadding(base, root.getBoundingClientRect(), {
-      legend: root.querySelector("[data-map-legend-panel]")?.getBoundingClientRect(),
-      topRow: chipRow && chipRow.height > 0 ? chipRow : floatTop,
-      foot: root.querySelector("[data-map-foot]")?.getBoundingClientRect(),
+    const box = (element: Element | null) => element && boxInside(root, element)
+    const chipRow = box(topRowRef.current)
+    return chromeFitPadding(base, boxInside(root, root), {
+      legend: box(root.querySelector("[data-map-legend-panel]")),
+      topRow: chipRow && chipRow.height > 0 ? chipRow : box(root.querySelector("[data-map-float-top]")),
+      foot: box(root.querySelector("[data-map-foot]")),
     })
   }, [])
   useFitBoundsOnce(map, mappableIncidents, fitPadding)
@@ -516,7 +521,10 @@ export default function MapView({
   // Labels last: they avoid the pins, the bubbles and the pills where they finally stand.
   const fitLabelIds = useLabelPass(map, permanentLabels === "fit", pickVisibleLabels, labelSources, clusters, placedPills)
   // Desktop: every label, flipped to the left of its pin where the right is taken.
-  const leftLabelIds = useLabelPass(map, permanentLabels === "all", placeLabelSides, labelSources, clusters, placedPills)
+  const onWall = wallScale !== undefined
+  const leftLabelIds = useLabelPass(map, permanentLabels === "all" && !onWall, placeLabelSides, labelSources, clusters, placedPills)
+  // The wall: the address only where it has room.
+  const wallLabels = useWallLabels(map, permanentLabels === "all" && onWall, labelSources, clusters, placedPills, chromeBoxes, rootRef)
 
   // Weather: one poll of our own backend per minute (it does the feed polling). Token mode reads
   // it with the viewer token; without one there is nothing it may read.
@@ -545,10 +553,18 @@ export default function MapView({
       // The legend keeps clear of the top-right chip row while that row holds anything – on the
       // phone Lagekarte of the zoom buttons and fit-all on its own right edge.
       className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} [--legend-top:17rem]` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
+      // One transform for the wall instead of a larger size for each mark: MapLibre and every
+      // placement pass keep working in the map's own px (`boxInside`).
+      style={
+        wallScale !== undefined && wallScale !== 1
+          ? { width: `${100 / wallScale}%`, height: `${100 / wallScale}%`, transform: `scale(${wallScale})`, transformOrigin: "0 0" }
+          : undefined
+      }
       role="region"
       aria-label={t('view.mapAria')}
     >
       <BaseMap
+        enlarged={wallScale}
         initialViewState={initialViewState}
         onLoad={setMap}
         onClick={onMapClick ? handleMapClick : undefined}
@@ -674,6 +690,7 @@ export default function MapView({
               permanentLabels={permanentLabels}
               fitLabelIds={fitLabelIds}
               leftLabelIds={leftLabelIds}
+              wallLabel={wallLabels.get(spot.key)}
               effectiveMarkerAccents={effectiveMarkerAccents}
               openSpotKey={openSpotKey}
               setOpenSpotKey={setOpenSpotKey}

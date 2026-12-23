@@ -17,6 +17,10 @@
  *   keeps a label only if it overlaps neither an already kept label nor another incident's dot.
  *   High priority wins a contested spot, then whatever is higher up on the screen.
  *
+ * The wall map (`/display/map`, `placeWallLabels`) is read from across a room and drawn larger, so
+ * its labels must not cover each other: right of the pin, else left, and where neither side has
+ * room only the Einsatz number (owner pick C, 23.12.2026). Zooming in brings the address back.
+ *
  * The selected incident is never subject to any of this – its label is always drawn.
  */
 
@@ -53,6 +57,8 @@ export interface LabelCandidate {
   y: number
   /** Estimated bubble width, px. */
   width: number
+  /** The same for the number alone (`placeWallLabels`). */
+  shortWidth?: number
   priority: string | null | undefined
 }
 
@@ -99,7 +105,7 @@ function byClaim(a: LabelCandidate, b: LabelCandidate): number {
 }
 
 interface LabelGeometry {
-  /** Anchor → the bubble's near edge, px (the pin's half width + the arrow). */
+  /** Anchor → the bubble's near edge, px (the pin's half width + the arrow), at every place. */
   labelOffsetX: number
   labelHeight: number
   /** The incident dot, which no label may cover – a label on somebody else's dot names the
@@ -119,11 +125,13 @@ interface Viewport {
   height: number
 }
 
-/** The bubble's box on one side of its anchor. */
-function labelRect(c: LabelCandidate, side: LabelSide, { labelOffsetX, labelHeight }: LabelGeometry): Rect {
-  const top = c.y - labelHeight / 2
-  const left = side === 'right' ? c.x + labelOffsetX : c.x - labelOffsetX - c.width
-  return { left, top, right: left + c.width, bottom: top + labelHeight }
+/** The bubble's box at one place around its anchor. */
+function labelRect(c: LabelCandidate, place: LabelPlace, { labelOffsetX, labelHeight }: LabelGeometry, width = c.width): Rect {
+  const top =
+    place === 'above' ? c.y - labelOffsetX - labelHeight : place === 'below' ? c.y + labelOffsetX : c.y - labelHeight / 2
+  const left =
+    place === 'right' ? c.x + labelOffsetX : place === 'left' ? c.x - labelOffsetX - width : c.x - width / 2
+  return { left, top, right: left + width, bottom: top + labelHeight }
 }
 
 function offViewport(rect: Rect, viewport?: Viewport): boolean {
@@ -226,6 +234,51 @@ export function placeLabelSides(candidates: LabelCandidate[], geometry: LabelGeo
   return left
 }
 
+/** Where a wall label hangs. Above and below are for a number alone – an address there would lie
+ *  across the pins next to it. */
+export type LabelPlace = LabelSide | 'above' | 'below'
+
+export interface WallLabel {
+  place: LabelPlace
+  /** Only the Einsatz number: the address has no room. */
+  short: boolean
+}
+
+const ADDRESS_PLACES: readonly LabelPlace[] = ['right', 'left']
+const NUMBER_PLACES: readonly LabelPlace[] = ['right', 'left', 'above', 'below']
+
+/**
+ * The wall map: every pin keeps its Einsatz number, and an address never covers one. First the
+ * numbers alone take the first free of `NUMBER_PLACES`, then each address fills the room that is
+ * left beside its pin – Hoch first, so a red Einsatz gets its address before the others. A number
+ * with no free place stays on the right. Pins off screen keep to their number, so that no address
+ * reaches in from the edge.
+ */
+export function placeWallLabels(candidates: LabelCandidate[], geometry: LabelGeometry): Map<string, WallLabel> {
+  const { onScreen, dots } = onScreenDots({ ...geometry, candidates })
+  const claims = [...onScreen].sort(byClaim)
+  const labels = new Map(candidates.map((c): [string, WallLabel] => [c.id, { place: 'right', short: true }]))
+  const rects = new Map<string, Rect>()
+  /** Puts the label in the first free place; false when there is none. */
+  const put = (c: LabelCandidate, places: readonly LabelPlace[], width: number, short: boolean) => {
+    const others = [...rects].flatMap(([id, rect]) => (id === c.id ? [] : [rect]))
+    const place = places.find((option) => {
+      const rect = labelRect(c, option, geometry, width)
+      return !offViewport(rect, geometry.viewport) && !collides(rect, c, others, dots)
+    })
+    if (!place) return false
+    labels.set(c.id, { place, short })
+    rects.set(c.id, labelRect(c, place, geometry, width))
+    return true
+  }
+  for (const c of claims) {
+    const width = c.shortWidth ?? c.width
+    if (!put(c, NUMBER_PLACES, width, true)) rects.set(c.id, labelRect(c, 'right', geometry, width))
+  }
+  for (const c of claims) put(c, ADDRESS_PLACES, c.width, false)
+  return labels
+}
+
 let measureContext: OffscreenCanvasRenderingContext2D | null | undefined
 
 /** The canvas the widths are measured on – null where there is none (tests, very old engines). */
@@ -271,6 +324,12 @@ export function estimateLabelWidth(text: string, crewCounters: number): number {
   const textWidth = measurer() ? measureTextWidth(text, { weight: 600, size: 12 }) : text.length * 7
   // Each counter: 6px gap + 12px icon + 3px + ~7px digit (the label in components/map/incident-spot-marker.tsx).
   return Math.ceil(textWidth + 12 + 2 + crewCounters * 28)
+}
+
+/** Width of a bubble that shows only the Einsatz number (`placeWallLabels`): 12px/600 mono in the
+ *  same padding and border. 0 without a number – then there is no bubble. */
+export function estimateNumberWidth(number: string): number {
+  return number ? Math.ceil(measureTextWidth(number, { weight: 600, size: 12, mono: true }) + 12 + 2) : 0
 }
 
 /** A box relative to some origin, px – `left`/`top` usually negative. */

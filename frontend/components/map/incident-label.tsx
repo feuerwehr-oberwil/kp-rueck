@@ -5,7 +5,7 @@ import { useCallback, useState, type CSSProperties, type ReactNode, type RefObje
 import type { Map as MlMap } from "maplibre-gl"
 import { Marker } from "react-map-gl/maplibre"
 import { incidentPinSize } from "@/lib/map-colors"
-import { cardSide, type LabelSide } from "@/lib/map-labels"
+import { cardSide, type LabelPlace, type LabelSide } from "@/lib/map-labels"
 import type { ScreenBox } from "@/lib/map-vehicles"
 import { useSettledAfter } from "@/lib/hooks/use-settled-after"
 import { useMapRelayout } from "@/lib/hooks/use-map-relayout"
@@ -15,7 +15,7 @@ import { useOpenOnDoubleClick } from "./use-open-on-double-click"
 // Permanent incident labels: the bubble sits to the RIGHT of the dot (on the desktop, the left when
 // the right is taken – `placeLabelSides`), its near edge this far from it — the arrow's tip at
 // `LABEL_ANCHOR_X`, 2px clear of the 32px pin at rest (desktop and phone alike, STATUS_RING), plus
-// the 6px arrow.
+// the 6px arrow. A wall label may also hang above or below its pin, at the same distance.
 export const LABEL_HEIGHT = 32
 const LABEL_ANCHOR_X = incidentPinSize(false, false) / 2 + 2
 export const LABEL_OFFSET_X = LABEL_ANCHOR_X + 6
@@ -39,7 +39,25 @@ const LABEL_BUBBLE =
   "font-sans text-xs leading-[18px] text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.25)]"
 
 /** The 6px triangle on the bubble's near edge, pointing back at the dot – in the bubble's fill. */
-const LABEL_ARROW: Record<LabelSide, CSSProperties> = {
+const LABEL_ARROW: Record<LabelPlace, CSSProperties> = {
+  above: {
+    position: "absolute",
+    left: "50%",
+    bottom: -12,
+    marginLeft: -6,
+    border: "6px solid transparent",
+    borderTopColor: "var(--card)",
+    pointerEvents: "none",
+  },
+  below: {
+    position: "absolute",
+    left: "50%",
+    top: -12,
+    marginLeft: -6,
+    border: "6px solid transparent",
+    borderBottomColor: "var(--card)",
+    pointerEvents: "none",
+  },
   right: {
     position: "absolute",
     top: "50%",
@@ -58,6 +76,14 @@ const LABEL_ARROW: Record<LabelSide, CSSProperties> = {
     borderLeftColor: "var(--card)",
     pointerEvents: "none",
   },
+}
+
+/** The bubble's place around the pin's anchor, and where the list under it (`below`) starts. */
+const LABEL_PLACE: Record<LabelPlace, { x: string; y: string; listTop: number }> = {
+  right: { x: `${LABEL_OFFSET_X}px`, y: "-50%", listTop: LABEL_HEIGHT / 2 + 6 },
+  left: { x: `calc(-100% - ${LABEL_OFFSET_X}px)`, y: "-50%", listTop: LABEL_HEIGHT / 2 + 6 },
+  above: { x: "-50%", y: `calc(-100% - ${LABEL_OFFSET_X}px)`, listTop: LABEL_OFFSET_X },
+  below: { x: "-50%", y: `${LABEL_OFFSET_X}px`, listTop: LABEL_OFFSET_X + LABEL_HEIGHT + 6 },
 }
 
 /** What an open incident card needs to keep clear of the map chrome (`useCardSide`). */
@@ -140,8 +166,9 @@ export function IncidentLabel({
 }: {
   latitude: number
   longitude: number
-  /** Which side of the pin the bubble hangs on (`placeLabelSides`). */
-  side: LabelSide
+  /** Where the bubble hangs: a side of the pin (`placeLabelSides`), on the wall also above or
+   *  below it (`placeWallLabels`). */
+  side: LabelPlace
   /** Desktop, a pinned (selected) incident card: once a double-click can no longer land, hang
    *  it on the side the map chrome covers least (`useCardSide`) instead of `side`. Never a hover
    *  card – it must stay under the pointer. */
@@ -163,7 +190,7 @@ export function IncidentLabel({
 }) {
   const doubleClickRef = useOpenOnDoubleClick(onOpen)
   const shown = useCardSide(fit, doubleClickRef, latitude, longitude) ?? side
-  const shift = shown === "right" ? `${LABEL_OFFSET_X}px` : `calc(-100% - ${LABEL_OFFSET_X}px)`
+  const { x, y, listTop } = LABEL_PLACE[shown]
   return (
     <Marker
       longitude={longitude}
@@ -177,7 +204,7 @@ export function IncidentLabel({
         <div
           ref={doubleClickRef}
           className={LABEL_BUBBLE}
-          style={{ transform: `translate(${shift}, -50%)` }}
+          style={{ transform: `translate(${x}, ${y})` }}
           {...(selected && { [SELECTED_LABEL_ATTR]: "" })}
           onClick={onSelect}
           onMouseEnter={onHoverStart}
@@ -189,7 +216,7 @@ export function IncidentLabel({
         {below && (
           <div
             className="absolute left-0"
-            style={{ top: LABEL_HEIGHT / 2 + 6, transform: `translateX(${shift})` }}
+            style={{ top: listTop, transform: `translateX(${x})` }}
             onMouseEnter={onHoverStart}
             onMouseLeave={onHoverEnd}
           >

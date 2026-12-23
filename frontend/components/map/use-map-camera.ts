@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import type { ApiVehiclePosition } from "@/lib/api-client"
 import { isLocatedIncident, type MapIncident } from "@/lib/map-incident"
-import { fitTo, type LatLngPoint } from "@/lib/map-view"
+import { boxInside, fitTo, type LatLngPoint } from "@/lib/map-view"
 import { focusOffset } from "@/lib/map-labels"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { SELECTED_LABEL_ATTR } from "./incident-label"
@@ -76,14 +76,13 @@ function selectedLabelBox(map: MlMap, lngLat: [number, number]) {
   const box = { left: -half, top: -half, right: half, bottom: half }
   const bubble = map.getContainer().querySelector(`[${SELECTED_LABEL_ATTR}]`)
   if (!bubble) return box
-  const container = map.getContainer().getBoundingClientRect()
-  const rect = bubble.getBoundingClientRect()
+  const rect = boxInside(map.getContainer(), bubble)
   const anchor = map.project(lngLat)
   return {
-    left: Math.min(box.left, rect.left - container.left - anchor.x),
-    top: Math.min(box.top, rect.top - container.top - anchor.y),
-    right: Math.max(box.right, rect.right - container.left - anchor.x),
-    bottom: Math.max(box.bottom, rect.bottom - container.top - anchor.y),
+    left: Math.min(box.left, rect.left - anchor.x),
+    top: Math.min(box.top, rect.top - anchor.y),
+    right: Math.max(box.right, rect.right - anchor.x),
+    bottom: Math.max(box.bottom, rect.bottom - anchor.y),
   }
 }
 

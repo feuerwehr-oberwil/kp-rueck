@@ -180,6 +180,12 @@ export interface BaseMapProps {
    * cannot undo this – `NIGHT_BASE_PAINT` is handed to the GL renderer, not to the canvas.
    */
   forceDayPaint?: boolean
+  /**
+   * How much a CSS transform around the map enlarges it (the wall map). The canvas gets that many
+   * more pixels and the raster basemap finer tiles, so both stay as sharp as without it – the
+   * raster's street names keep their size on screen.
+   */
+  enlarged?: number
   onClick?: (event: MapLayerMouseEvent) => void
   /** The live instance, for surfaces that drive it from outside (`fitBounds`, `flyTo`). */
   onLoad?: (map: MlMap) => void
@@ -303,6 +309,7 @@ export function BaseMap({
   interactiveLayerIds,
   preserveDrawingBuffer,
   forceDayPaint,
+  enlarged = 1,
   onClick,
   onLoad,
   children,
@@ -420,6 +427,15 @@ export function BaseMap({
     }
   }, [ready, gl.generation])
 
+  // A fixed pixel ratio stops MapLibre from following the screen's own, so an ordinary map never
+  // gets one – and one that is no longer enlarged goes back to the screen's.
+  const wasEnlarged = useRef(false)
+  useEffect(() => {
+    if (!ready || (enlarged === 1 && !wasEnlarged.current)) return
+    wasEnlarged.current = true
+    mapRef.current?.setPixelRatio(window.devicePixelRatio * enlarged)
+  }, [ready, enlarged, gl.generation])
+
   const handleLoad = useCallback(
     (event: MapEvent) => {
       mapRef.current = event.target
@@ -489,12 +505,13 @@ export function BaseMap({
             // `map_style` arrives one fetch after the first render – i.e. choosing a style in
             // Einstellungen did nothing until the page was reloaded twice. Keying on the tile URL
             // rebuilds source and layer instead. The re-added layer lands ON TOP of the overlays;
-            // the `styledata` guard above (`baseLayerMoves`) puts it back underneath.
-            key={raster.tiles[0]}
+            // the `styledata` guard above (`baseLayerMoves`) puts it back underneath. The tile size
+            // is in the key for the same reason: it changes with `enlarged`.
+            key={`${raster.tiles[0]} ${enlarged}`}
             id={BASE_SOURCE_ID}
             type="raster"
             tiles={raster.tiles}
-            tileSize={raster.tileSize}
+            tileSize={raster.tileSize / enlarged}
             maxzoom={raster.maxzoom}
             attribution={raster.attribution}
           >

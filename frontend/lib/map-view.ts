@@ -194,8 +194,27 @@ export function fitTo(map: MlMap, points: readonly LatLngPoint[], options: FitTo
   map.fitBounds(bounds, fitOptions)
 }
 
-/** A rectangle in client pixels – what `getBoundingClientRect()` returns, minus the methods. */
+/** A rectangle – what `getBoundingClientRect()` returns, minus the methods. */
 export type ClientBox = Pick<DOMRectReadOnly, 'top' | 'right' | 'bottom' | 'left' | 'width' | 'height'>
+
+/**
+ * `element`'s box in `container`'s own px, measured from the container's top-left corner – the px
+ * `map.project()` answers in. The two differ from client px on the wall map, which a CSS transform
+ * enlarges as a whole (`wallScale` in components/map/map-view.tsx).
+ */
+export function boxInside(container: HTMLElement, element: Element): ClientBox {
+  const outer = container.getBoundingClientRect()
+  const scale = (container.offsetWidth > 0 && outer.width / container.offsetWidth) || 1
+  const rect = element.getBoundingClientRect()
+  return {
+    top: (rect.top - outer.top) / scale,
+    right: (rect.right - outer.left) / scale,
+    bottom: (rect.bottom - outer.top) / scale,
+    left: (rect.left - outer.left) / scale,
+    width: rect.width / scale,
+    height: rect.height / scale,
+  }
+}
 
 /** Clear space between map chrome and the nearest fitted point. */
 const CHROME_FIT_GAP = 16
