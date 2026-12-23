@@ -205,12 +205,14 @@ def _read_also(incident: Incident, alarm: KpFrontAlarm) -> list[ReadAlso]:
     """What differs from the version KP Front opened – not from the last one sent: of a correction it
     takes only the address. All three where that version is unknown, or where KP Front heard
     another one by radio since, also when that no longer counts (`_forget_radio_version`). A title
-    that is the place – there and here – is said with it."""
-    sent = incident.kp_front_handoff_sent
-    opened = KpFrontAlarm.model_validate(sent) if sent and incident.kp_front_radio_at is None else None
-    title_is_place = alarm.title == alarm.address and (opened is None or opened.title == opened.address)
-    fields: list[ReadAlso] = ["type", "priority"] if title_is_place else ["title", "type", "priority"]
-    return [field for field in fields if opened is None or getattr(opened, field) != getattr(alarm, field)]
+    that is the place in both versions is said with it."""
+    fields: list[ReadAlso] = ["title", "type", "priority"]
+    if incident.kp_front_handoff_sent is None or incident.kp_front_radio_at is not None:
+        return fields
+    opened = KpFrontAlarm.model_validate(incident.kp_front_handoff_sent)
+    if alarm.title == alarm.address and opened.title == opened.address:
+        fields.remove("title")
+    return [field for field in fields if getattr(opened, field) != getattr(alarm, field)]
 
 
 def _digest(alarm: KpFrontAlarm) -> str:
@@ -260,7 +262,8 @@ def handoff_status(incident: Incident) -> KpFrontStatus | None:
     if _as_sent(incident, previous) != previous:
         return "changed"
     if incident.kp_front_handoff_unconfirmed is None:
-        return "same"
+        # Not `same` once KP Front heard a version by radio, also when that was taken back.
+        return "same" if incident.kp_front_radio_at is None else "changed"
     return "unconfirmed" if incident.kp_front_handoff_sent is None else "correction_unconfirmed"
 
 
