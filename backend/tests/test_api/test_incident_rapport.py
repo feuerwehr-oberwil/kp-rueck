@@ -892,10 +892,16 @@ class TestRapportParity:
         person = await _make_person(db_session, "Meier Anna")
         await _assign(db_session, incident, person)
         pump = Material(id=uuid4(), name="Tauchpumpe TP-4", type="Sonstiges", location="Depot", status="available")
-        db_session.add(pump)
+        binder = Material(
+            id=uuid4(), name="Ölbindemittel", type="Sonstiges", location="Depot", status="available", consumable=True
+        )
+        db_session.add_all([pump, binder])
         await db_session.commit()
-        assignment = IncidentAssignment(incident_id=incident.id, resource_type="material", resource_id=pump.id)
-        db_session.add(assignment)
+        units = [pump, binder]
+        assignments = [
+            IncidentAssignment(incident_id=incident.id, resource_type="material", resource_id=unit.id) for unit in units
+        ]
+        db_session.add_all(assignments)
         await db_session.commit()
         if door == "board":
             url, params = f"/api/incidents/{incident.id}/rapport", {}
@@ -905,25 +911,31 @@ class TestRapportParity:
                 "token": await feld_device_token(db_session, test_event.id, person.id),
                 "personnel_id": str(person.id),
             }
-        tick = {"assignment_id": str(assignment.id), "used": True}
-        draft = await editor_client.put(url, params=params, json={"is_draft": True, "materials": [tick]})
+        pump_id, binder_id = [str(assignment.id) for assignment in assignments]
+        prefilled = [{"assignment_id": pump_id, "used": True}, {"assignment_id": binder_id, "used": True}]
+        draft = await editor_client.put(url, params=params, json={"is_draft": True, "materials": prefilled})
         assert draft.status_code == 200, draft.text
-        await db_session.delete(assignment)
-        await db_session.delete(pump)
+        for row in [*assignments, *units]:
+            await db_session.delete(row)
         await db_session.commit()
 
-        never_seen = {"assignment_id": str(uuid4()), "used": False}
-        saved = await editor_client.put(
-            url, params=params, json={"is_draft": False, "materials": [{**tick, "left_on_site": True}, never_seen]}
-        )
+        answers = [
+            {"assignment_id": pump_id, "used": True, "left_on_site": True},
+            {"assignment_id": binder_id, "used": False, "left_on_site": True},
+            {"assignment_id": str(uuid4()), "used": False},
+        ]
+        saved = await editor_client.put(url, params=params, json={"is_draft": False, "materials": answers})
 
         assert saved.status_code == 200, saved.text
         read = await editor_client.get(url, params=params)
         for answer in (saved, read):
             rows = answer.json()["materials"]
-            assert [(row["name"], row["material_id"], row["used"], row["left_on_site"]) for row in rows] == [
-                ("Tauchpumpe TP-4", None, True, True),
-                ("Unbekannt", None, False, False),
+            assert [
+                (row["name"], row["material_id"], row["consumable"], row["used"], row["left_on_site"]) for row in rows
+            ] == [
+                ("Tauchpumpe TP-4", None, False, True, True),
+                ("Ölbindemittel", None, True, False, False),
+                ("Unbekannt", None, False, False, False),
             ]
 
     @pytest.mark.asyncio
