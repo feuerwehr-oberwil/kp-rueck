@@ -580,7 +580,8 @@ class RapportMaterialRow(BaseModel):
     """
 
     assignment_id: UUID
-    material_id: UUID
+    # None for a unit that was removed from the station while the crew filled the list.
+    material_id: UUID | None
     name: str
     # The depot the unit lives in, so a crew with fourteen units reads them in
     # the order it knows. None for a unit whose material row has gone.
@@ -1005,7 +1006,7 @@ class MaterialReturnUnit(BaseModel):
     """
 
     assignment_id: UUID
-    material_id: UUID
+    material_id: UUID | None  # as on `RapportMaterialRow`
     name: str
     location: str | None = None
     used: bool | None = None

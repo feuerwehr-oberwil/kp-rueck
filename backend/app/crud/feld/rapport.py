@@ -33,6 +33,7 @@ from ...services import notification_params as texts
 from ...services.audit import log_action
 from ...services.notification_service import create_field_notification
 from ...services.photo_storage import photo_storage
+from ...services.rapport_rows import material_checklist_rows
 from ...utils.error_codes import CodedHTTPException, ErrorCode
 from ..locking import lock_incident_with_group
 from .rapport_reconcile import (
@@ -657,6 +658,7 @@ async def save_rapport(
         # row the crew just filled in. "Answered" means contradicting the board
         # (§18.32): a still-ticked `gebraucht` is the default, not a report.
         answered_ids = {row["assignment_id"] for row in merged}
+        seen_names = {row["assignment_id"]: row["name"] for row in material_checklist_rows(report)}
         for assignment_id, tick in ticks.items():
             if assignment_id in answered_ids or assignment_id in board_by_assignment:
                 continue
@@ -666,7 +668,7 @@ async def save_rapport(
                 {
                     "assignment_id": assignment_id,
                     "material_id": None,
-                    "name": "Unbekannt",
+                    "name": seen_names.get(str(assignment_id)) or "Unbekannt",
                     "location": None,
                     "consumable": False,
                     "used": bool(tick.used),

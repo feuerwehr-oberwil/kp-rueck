@@ -878,6 +878,56 @@ class TestRapportParity:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    @pytest.mark.parametrize("door", ["board", "feld"])
+    async def test_a_tick_for_material_that_is_gone_is_kept(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+        door: str,
+    ):
+        """The KP removes the unit while the crew types: its answer stays, under the name it saw."""
+        incident = await _make_incident(db_session, test_event, test_user)
+        person = await _make_person(db_session, "Meier Anna")
+        await _assign(db_session, incident, person)
+        pump = Material(id=uuid4(), name="Tauchpumpe TP-4", type="Sonstiges", location="Depot", status="available")
+        db_session.add(pump)
+        await db_session.commit()
+        assignment = IncidentAssignment(incident_id=incident.id, resource_type="material", resource_id=pump.id)
+        db_session.add(assignment)
+        await db_session.commit()
+        if door == "board":
+            url, params = f"/api/incidents/{incident.id}/rapport", {}
+        else:
+            url = f"/api/feld/incidents/{incident.id}/rapport"
+            params = {
+                "token": await feld_device_token(db_session, test_event.id, person.id),
+                "personnel_id": str(person.id),
+            }
+        tick = {"assignment_id": str(assignment.id), "used": True}
+        draft = await editor_client.put(url, params=params, json={"is_draft": True, "materials": [tick]})
+        assert draft.status_code == 200, draft.text
+        await db_session.delete(assignment)
+        await db_session.delete(pump)
+        await db_session.commit()
+
+        never_seen = {"assignment_id": str(uuid4()), "used": False}
+        saved = await editor_client.put(
+            url, params=params, json={"is_draft": False, "materials": [{**tick, "left_on_site": True}, never_seen]}
+        )
+
+        assert saved.status_code == 200, saved.text
+        read = await editor_client.get(url, params=params)
+        for answer in (saved, read):
+            rows = answer.json()["materials"]
+            assert [(row["name"], row["material_id"], row["used"], row["left_on_site"]) for row in rows] == [
+                ("Tauchpumpe TP-4", None, True, True),
+                ("Unbekannt", None, False, False),
+            ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_the_counts_are_corrected_the_same_way(
         self,
         editor_client: AsyncClient,
