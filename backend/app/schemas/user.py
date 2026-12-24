@@ -4,7 +4,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .fields import reject_null
 
 
 class MicrosoftLoginRequest(BaseModel):
@@ -68,6 +70,8 @@ class UserUpdate(BaseModel):
     role: UserRole | None = None
     display_name: str | None = None
     is_active: bool | None = None
+
+    _not_null = field_validator("username", "role", "display_name", "is_active")(reject_null)
 
 
 class UserPasswordReset(BaseModel):

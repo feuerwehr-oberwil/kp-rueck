@@ -124,6 +124,8 @@ class MaterialGroupUpdate(BaseModel):
     location_sort_order: int | None = None
     material_ids: list[UUID] | None = None  # If provided, replaces all group members
 
+    _not_null = field_validator("name", "location", "location_sort_order")(reject_null)
+
 
 class MaterialGroupResponse(MaterialGroupBase):
     """Full material group schema with database fields."""

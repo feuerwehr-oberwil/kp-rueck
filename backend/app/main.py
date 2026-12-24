@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy.exc import DBAPIError
 
 from .logging_config import get_logger, setup_logging
 
@@ -85,6 +86,7 @@ from .services.alerting import AlarmBlockedError
 from .services.journal_backfill import backfill_on_boot
 from .services.settings import initialize_default_settings
 from .utils.error_codes import CodedHTTPException, DomainError, coded_error_handler
+from .value_refusal import refuse_value
 from .websocket_manager import sio as socket_server
 
 # Read the deployment role once, here, at import – the same place and the same moment a missing
@@ -229,6 +231,9 @@ app.add_exception_handler(AlarmBlockedError, alarm_blocked_handler)
 # Looked up by class, so it wins over FastAPI's HTTPException handler for this subclass.
 app.add_exception_handler(CodedHTTPException, coded_error_handler)
 app.add_exception_handler(DomainError, coded_error_handler)
+# A value that does not fit the database answers 422; each other database error goes on as it
+# came (`value_refusal.py`).
+app.add_exception_handler(DBAPIError, refuse_value)
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:

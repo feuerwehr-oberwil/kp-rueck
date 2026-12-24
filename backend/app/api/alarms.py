@@ -19,7 +19,7 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
@@ -30,6 +30,7 @@ from ..schemas.alarms import RESERVED_ALARM_SOURCES
 from ..services.alarm_attach import try_auto_attach
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
 from ..utils.errors import ErrorMessages
+from ..value_refusal import refusal_for
 
 logger = logging.getLogger(__name__)
 
@@ -120,8 +121,12 @@ async def receive_alarm(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ErrorMessages.ALARM_EXISTS) from None
     except HTTPException:
         raise
-    except Exception:
+    except Exception as error:
         logger.exception("Error processing generic alarm")
+        # A value that cannot be stored is the sender's to correct: the refusal of each route
+        # answers, with its reason (`value_refusal.py`).
+        if isinstance(error, DBAPIError) and refusal_for(error) is not None:
+            raise
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Alarm konnte nicht verarbeitet werden"
         ) from None

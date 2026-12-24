@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..models import (
+    Event,
     EventAttendance,
     EventSpecialFunction,
     Personnel,
@@ -17,6 +18,7 @@ from ..models import (
 )
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
+from ..utils.errors import ErrorMessages
 from . import events as events_crud
 from .active_resources import active_resource_ids
 from .personnel import name_key
@@ -42,6 +44,13 @@ def still_assigned_error() -> DomainError:
 def unavailable_error() -> DomainError:
     """Check-in or a plan for a person marked «nicht verfügbar» (409)."""
     return DomainError(ErrorCode.PERSON_UNAVAILABLE, "Diese Person ist als nicht verfügbar gemeldet.")
+
+
+async def _require_event(db: AsyncSession, event_id: uuid.UUID) -> None:
+    """Before the first attendance row of a person at an Ereignis: 404 when the Ereignis is gone.
+    The board can ask with the id of an Ereignis that another desk deleted a moment before."""
+    if await db.scalar(select(Event.id).where(Event.id == event_id)) is None:
+        raise DomainError(ErrorCode.EVENT_NOT_FOUND, ErrorMessages.EVENT_NOT_FOUND, status_code=404)
 
 
 def _response(
@@ -260,6 +269,7 @@ async def check_in_personnel(
         attendance.updated_at = now
     else:
         # Create new attendance record
+        await _require_event(db, event_id)
         attendance = EventAttendance(
             event_id=event_id,
             personnel_id=personnel_id,
@@ -440,6 +450,7 @@ async def check_out_personnel(
     else:
         # Create new attendance record marked as checked out
         # (This handles the case where someone was never checked in but we want to explicitly mark them as out)
+        await _require_event(db, event_id)
         attendance = EventAttendance(
             event_id=event_id,
             personnel_id=personnel_id,
@@ -594,6 +605,7 @@ async def set_attendance_plan(
         )
     )
     if attendance is None:
+        await _require_event(db, event_id)
         attendance = EventAttendance(event_id=event_id, personnel_id=personnel_id, checked_in=False)
         db.add(attendance)
 

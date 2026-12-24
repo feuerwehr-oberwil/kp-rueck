@@ -7,9 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
-from ..models import EventSpecialFunction, SpecialFunctionType, User
+from ..models import Event, EventSpecialFunction, SpecialFunctionType, User, Vehicle
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
+from ..utils.errors import ErrorMessages
 from .locking import lock_resource
 
 
@@ -76,7 +77,7 @@ async def create_special_function(
         PersonnelNotInEventError: unknown person, or a guest of another Ereignis
             (``Personnel.in_scope``) – nobody this Ereignis lists.
         DomainError: unknown function (422), a driver without a vehicle (422), a vehicle
-            that has a driver (409).
+            that has a driver (409), an Ereignis or a vehicle that is gone (404).
     """
     person = await lock_resource(db, "personnel", assignment.personnel_id)
     if person is None or person.guest_event_id not in (None, event_id):
@@ -119,6 +120,13 @@ async def create_special_function(
         existing = await check_vehicle_driver_exists(db, event_id, assignment.vehicle_id)
         if existing:
             raise DomainError(ErrorCode.VEHICLE_HAS_DRIVER, "Dieses Fahrzeug hat bereits einen Fahrer.")
+
+    # The two rows that the new row points at. One can be gone since the page loaded: another
+    # desk deleted it.
+    if await db.scalar(select(Event.id).where(Event.id == event_id)) is None:
+        raise DomainError(ErrorCode.EVENT_NOT_FOUND, ErrorMessages.EVENT_NOT_FOUND, status_code=404)
+    if assignment.vehicle_id and await db.scalar(select(Vehicle.id).where(Vehicle.id == assignment.vehicle_id)) is None:
+        raise DomainError(ErrorCode.RESOURCE_NOT_FOUND, ErrorMessages.VEHICLE_NOT_FOUND, status_code=404)
 
     # Create the assignment
     db_assignment = EventSpecialFunction(

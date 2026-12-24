@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .common import ResourceType
+from .fields import reject_null
 
 
 class GroupProgress(BaseModel):
@@ -76,6 +77,8 @@ class IncidentGroupUpdate(BaseModel):
         if v and len(v) > 2000:
             raise ValueError("Notes must be 2000 characters or less")
         return v.strip() if v else v
+
+    _not_null = field_validator("name")(reject_null)
 
 
 class GroupAssignmentCreate(BaseModel):

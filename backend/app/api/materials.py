@@ -35,6 +35,12 @@ def _count(number: int) -> str:
     return "" if settings.demo_mode else f"{number} "
 
 
+async def _require_group(db: AsyncSession, group_id: uuid.UUID | None) -> None:
+    """404 when a material names a group that is gone (another desk deleted it a moment before)."""
+    if group_id is not None and await db.scalar(select(MaterialGroup.id).where(MaterialGroup.id == group_id)) is None:
+        raise HTTPException(status_code=404, detail=ErrorMessages.MATERIAL_GROUP_NOT_FOUND)
+
+
 async def _with_usage(db: AsyncSession, rows: Sequence[Material]) -> list[schemas.Material]:
     """Serialise materials and attach their Einsatz history in one extra query.
 
@@ -88,6 +94,7 @@ async def create_material(
     db: AsyncSession = Depends(get_db),
 ) -> schemas.Material:
     """Create new material (editor only)."""
+    await _require_group(db, material.group_id)
     new_material = await crud.create_material(db, material, current_user, request)
 
     # Convert to Pydantic and broadcast WebSocket update
@@ -111,6 +118,7 @@ async def update_material(
     This is also the write path for «Nicht einsatzbereit»: `{"out_of_service": true}`
     from the board's right-click menu or from the settings row, nothing else needed.
     """
+    await _require_group(db, material.group_id)
     updated = await crud.update_material(db, material_id, material, current_user, request)
     if not updated:
         raise HTTPException(status_code=404, detail=ErrorMessages.MATERIAL_NOT_FOUND)

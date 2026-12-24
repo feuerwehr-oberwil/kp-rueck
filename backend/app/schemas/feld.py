@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ..json_columns import CostSnapshotEntry
 from .field_requests import FieldRequestResponse
 from .fields import OptionalText50
-from .incidents import IncidentFields, IncidentPriority, IncidentType, LocationFields
+from .incidents import IncidentFields, IncidentPriority, IncidentType, LocationFields, both_coordinates_or_none
 from .journal import JournalEntryOut
 
 # 'none'      – no schadenplatz_reports row for this incident yet
@@ -1107,6 +1107,8 @@ class FeldIncidentCreate(IncidentFields):
     # the Meldung becomes a Nachtrag on that open card instead of a new one, and
     # `take_over` is ignored (services/duplicates.py; the KP can «Trennen»).
     merge_into_incident_id: UUID | None = None
+
+    _whole_location = model_validator(mode="after")(both_coordinates_or_none)
 
 
 class FeldIncidentUpdate(LocationFields):

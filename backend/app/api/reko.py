@@ -39,7 +39,7 @@ from ..crud.manual_order import OrderChangedError
 from ..database import after_commit, after_rollback, get_db
 from ..logging_config import get_logger
 from ..middleware.rate_limit import RateLimits, limiter
-from ..models import Event, Incident, IncidentAssignment, RekoReport, User
+from ..models import Event, Incident, IncidentAssignment, Personnel, RekoReport, User
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
@@ -584,6 +584,8 @@ async def generate_reko_link(
         # dependency — the two doors stay strangers except for this mint.
         from ..crud import feld as feld_crud
 
+        if await db.scalar(select(Personnel.id).where(Personnel.id == personnel_id)) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
         claim = await feld_crud.create_claim(db, incident.event_id, personnel_id)
         token = generate_feld_token(
             incident.event_id,

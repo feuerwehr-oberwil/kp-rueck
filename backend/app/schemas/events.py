@@ -5,7 +5,9 @@ from enum import Enum
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from .fields import reject_null
 
 
 class EventBase(BaseModel):
@@ -27,6 +29,8 @@ class EventUpdate(BaseModel):
     training_flag: bool | None = None
     auto_attach_divera: bool | None = None
     archived_at: datetime | None = None
+
+    _not_null = field_validator("name", "training_flag", "auto_attach_divera")(reject_null)
 
 
 class EventResponse(EventBase):
