@@ -48,13 +48,14 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Security, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, OptionalUser
+from ..auth.schemes import link_token
 from ..crud import events as events_crud
 from ..crud import feld as crud
 from ..crud import personnel_checkin as personnel_checkin_crud
@@ -84,12 +85,17 @@ from ..services.tokens import (
     generate_form_token,
     validate_feld_token,
 )
+from ..utils.answers import EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, PHOTO_FILE, FeldDoorRefusal, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..websocket_manager import broadcast_incident_update, broadcast_personnel_update
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/feld", tags=["feld"])
+
+# The reasons of these routes, for the API description.
+_OTHER_PERSON = "The link is not of this person, or the person has nothing in this Ereignis."
+_NOT_YOURS = "The link is not of this person, or the Einsatz is not theirs."
 
 #: How long the poster link is good for. Named here rather than left to the
 #: token default because the same number is printed on the paper — the date and
@@ -100,6 +106,7 @@ FELD_LINK_VALID_HOURS = 720  # 30 days
 async def require_feld_claims(
     token: str = Query(..., description="Access token from the generated /feld link"),
     db: AsyncSession = Depends(get_db),
+    _scheme: Annotated[str | None, Security(link_token)] = None,
 ) -> FeldTokenClaims:
     """Step 1: the token must be a valid, unexpired `feld` token.
 
@@ -206,7 +213,7 @@ async def generate_feld_link(
     return schemas.ShareLinkResponse.for_link(token, f"/feld?token={token}", valid_until)
 
 
-@router.get("/access", response_model=schemas.FeldAccessState)
+@router.get("/access", response_model=schemas.FeldAccessState, responses=refusals({404: NO_EVENT}))
 async def get_feld_access(
     current_user: CurrentEditor,  # Editor only — the code is a credential
     event_id: uuid.UUID = Query(..., description="Event ID"),
@@ -220,7 +227,7 @@ async def get_feld_access(
     )
 
 
-@router.post("/access/regenerate", response_model=schemas.FeldAccessState)
+@router.post("/access/regenerate", response_model=schemas.FeldAccessState, responses=refusals({404: NO_EVENT}))
 async def regenerate_feld_code(
     current_user: CurrentEditor,  # Editor only
     event_id: uuid.UUID = Query(..., description="Event ID"),
@@ -242,7 +249,7 @@ async def regenerate_feld_code(
     )
 
 
-@router.post("/access/revoke-devices", response_model=schemas.FeldAccessState)
+@router.post("/access/revoke-devices", response_model=schemas.FeldAccessState, responses=refusals({404: NO_EVENT}))
 async def revoke_feld_devices(
     current_user: CurrentEditor,  # Editor only
     event_id: uuid.UUID = Query(..., description="Event ID"),
@@ -262,7 +269,7 @@ async def revoke_feld_devices(
     )
 
 
-@router.get("/context", response_model=schemas.FeldContextResponse)
+@router.get("/context", response_model=schemas.FeldContextResponse, responses=refusals({404: NO_EVENT}))
 @limiter.limit(RateLimits.FELD)
 async def get_feld_context(
     request: Request,
@@ -284,7 +291,19 @@ async def get_feld_context(
     )
 
 
-@router.post("/unlock", response_model=schemas.FeldUnlockResponse)
+@router.post(
+    "/unlock",
+    response_model=schemas.FeldUnlockResponse,
+    responses=refusals({404: NO_EVENT})
+    | refusals(
+        {
+            403: "The code is needed (`code_required`) or wrong (`wrong_code`), or the link was used already.",
+            409: "The code has another number of digits (`code_length`).",
+            429: "Too many wrong codes on this phone (`locked`) or in this Ereignis (`event_locked`).",
+        },
+        FeldDoorRefusal,
+    ),
+)
 @limiter.limit(RateLimits.FELD_UNLOCK)
 async def unlock_feld(
     request: Request,
@@ -436,7 +455,11 @@ async def _unlocked_response(db: AsyncSession, event: Event, claims: FeldTokenCl
     )
 
 
-@router.post("/claim", response_model=schemas.FeldClaimResponse)
+@router.post(
+    "/claim",
+    response_model=schemas.FeldClaimResponse,
+    responses=refusals({403: "The code comes first, or this person has nothing in this Ereignis.", 404: NO_EVENT}),
+)
 @limiter.limit(RateLimits.FELD)
 async def claim_feld_person(
     request: Request,
@@ -493,7 +516,7 @@ async def claim_feld_person(
     "/logout",
     status_code=204,
     response_class=Response,
-    responses={401: {"description": "Field credential is invalid, expired or already revoked"}},
+    responses=refusals({403: "This device is not signed in."}),
 )
 @limiter.limit(RateLimits.FELD)
 async def logout_feld(request: Request, claims: FeldClaims, db: AsyncSession = Depends(get_db)) -> Response:
@@ -504,7 +527,11 @@ async def logout_feld(request: Request, claims: FeldClaims, db: AsyncSession = D
     return Response(status_code=204)
 
 
-@router.get("/personnel", response_model=schemas.FeldPersonnelListResponse)
+@router.get(
+    "/personnel",
+    response_model=schemas.FeldPersonnelListResponse,
+    responses=refusals({403: "The code comes first.", 404: NO_EVENT}),
+)
 @limiter.limit(RateLimits.FELD)
 async def list_feld_personnel(
     request: Request,
@@ -579,7 +606,11 @@ async def _feld_planned(
     return out
 
 
-@router.get("/assignments/{personnel_id}", response_model=schemas.FeldAssignmentsResponse)
+@router.get(
+    "/assignments/{personnel_id}",
+    response_model=schemas.FeldAssignmentsResponse,
+    responses=refusals({403: _OTHER_PERSON, 404: NO_EVENT}),
+)
 @limiter.limit(RateLimits.FELD)
 async def get_feld_assignments(
     request: Request,
@@ -648,7 +679,11 @@ async def get_feld_assignments(
     )
 
 
-@router.get("/material", response_model=schemas.FeldMaterialResponse)
+@router.get(
+    "/material",
+    response_model=schemas.FeldMaterialResponse,
+    responses=refusals({403: "The link is not of this person, or the person does not run the Magazin.", 404: NO_EVENT}),
+)
 @limiter.limit(RateLimits.FELD)
 async def get_feld_material(
     request: Request,
@@ -727,7 +762,11 @@ def _actor(person: Personnel) -> crud.FieldActor:
     return crud.FieldActor(personnel_id=person.id, personnel_name=person.name)
 
 
-@router.post("/incidents/{incident_id}/arrived", response_model=schemas.FieldReportState)
+@router.post(
+    "/incidents/{incident_id}/arrived",
+    response_model=schemas.FieldReportState,
+    responses=refusals({403: _NOT_YOURS, 409: EVENT_ARCHIVED}),
+)
 @limiter.limit(RateLimits.FELD)
 async def report_arrived(
     request: Request,
@@ -759,7 +798,11 @@ async def report_arrived(
     return schemas.FieldReportState(**await crud.field_report_state(db, incident))
 
 
-@router.post("/incidents/{incident_id}/complete", response_model=schemas.FieldReportState)
+@router.post(
+    "/incidents/{incident_id}/complete",
+    response_model=schemas.FieldReportState,
+    responses=refusals({403: _NOT_YOURS, 409: EVENT_ARCHIVED}),
+)
 @limiter.limit(RateLimits.FELD)
 async def report_field_complete(
     request: Request,
@@ -793,7 +836,11 @@ async def report_field_complete(
     return schemas.FieldReportState(**await crud.field_report_state(db, incident))
 
 
-@router.post("/incidents/{incident_id}/pickup", response_model=schemas.FieldReportState)
+@router.post(
+    "/incidents/{incident_id}/pickup",
+    response_model=schemas.FieldReportState,
+    responses=refusals({403: _NOT_YOURS, 409: EVENT_ARCHIVED}),
+)
 @limiter.limit(RateLimits.FELD)
 async def report_pickup(
     request: Request,
@@ -832,6 +879,13 @@ async def report_pickup(
     "/attendance/{personnel_id}",
     response_model=schemas.PersonnelCheckInResponse,
     response_model_exclude={"earlier_stints"},
+    responses=refusals(
+        {
+            403: _OTHER_PERSON,
+            404: "The Ereignis or the person does not exist.",
+            409: "The person is still assigned or not available, or the Ereignis is archived.",
+        }
+    ),
 )
 @limiter.limit(RateLimits.FELD)
 async def set_own_attendance(
@@ -884,6 +938,14 @@ async def set_own_attendance(
     "/attendance/{personnel_id}/plan",
     response_model=schemas.PersonnelCheckInResponse,
     response_model_exclude={"earlier_stints"},
+    responses=refusals(
+        {
+            400: "The time is not possible.",
+            403: _OTHER_PERSON,
+            404: "The Ereignis or the person does not exist.",
+            409: "The person is not available.",
+        }
+    ),
 )
 @limiter.limit(RateLimits.FELD)
 async def set_own_attendance_plan(
@@ -918,7 +980,9 @@ async def set_own_attendance_plan(
 FELD_ADDRESS_MATCH_RADIUS_M = 150
 
 
-@router.get("/duplicates", response_model=schemas.FeldDuplicateCandidatesResponse)
+@router.get(
+    "/duplicates", response_model=schemas.FeldDuplicateCandidatesResponse, responses=refusals({403: _OTHER_PERSON})
+)
 @limiter.limit(RateLimits.FELD)
 async def feld_duplicate_candidates(
     request: Request,
@@ -964,7 +1028,19 @@ async def feld_duplicate_candidates(
     )
 
 
-@router.post("/incidents", response_model=schemas.FeldIncidentCreated, status_code=201)
+@router.post(
+    "/incidents",
+    response_model=schemas.FeldIncidentCreated,
+    status_code=201,
+    responses=refusals(
+        {
+            400: "The report cannot be merged into this Einsatz.",
+            403: _OTHER_PERSON,
+            404: NO_EVENT,
+            409: "The Einsatz to merge into is closed, the Ereignis is archived, or the person cannot be assigned.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.INTAKE)
 async def report_new_incident(
     request: Request,
@@ -1036,7 +1112,13 @@ async def report_new_incident(
     return schemas.FeldIncidentCreated(incident_id=incident.id, takeover=mode)
 
 
-@router.put("/incidents/{incident_id}/report", response_model=schemas.FeldOwnReport)
+@router.put(
+    "/incidents/{incident_id}/report",
+    response_model=schemas.FeldOwnReport,
+    responses=refusals(
+        {403: "The link is not of this person, or the report is not theirs.", 409: "The KP has taken the report over."}
+    ),
+)
 @limiter.limit(RateLimits.FELD)
 async def correct_own_report(
     request: Request,
@@ -1119,7 +1201,11 @@ async def correct_own_report(
     )
 
 
-@router.post("/incidents/{incident_id}/reko-link", response_model=schemas.ShareLinkResponse)
+@router.post(
+    "/incidents/{incident_id}/reko-link",
+    response_model=schemas.ShareLinkResponse,
+    responses=refusals({403: _NOT_YOURS}),
+)
 @limiter.limit(RateLimits.FELD)
 async def mint_reko_link(
     request: Request,
@@ -1158,7 +1244,11 @@ async def mint_reko_link(
     )
 
 
-@router.get("/incidents/{incident_id}/rapport", response_model=schemas.SchadenplatzRapport)
+@router.get(
+    "/incidents/{incident_id}/rapport",
+    response_model=schemas.SchadenplatzRapport,
+    responses=refusals({403: _NOT_YOURS}),
+)
 @limiter.limit(RateLimits.FELD)
 async def get_rapport(
     request: Request,
@@ -1180,7 +1270,11 @@ async def get_rapport(
     return schemas.SchadenplatzRapport(**await crud.get_rapport(db, incident, actor=_actor(person)))
 
 
-@router.put("/incidents/{incident_id}/rapport", response_model=schemas.SchadenplatzRapport)
+@router.put(
+    "/incidents/{incident_id}/rapport",
+    response_model=schemas.SchadenplatzRapport,
+    responses=refusals({403: _NOT_YOURS, 404: NO_INCIDENT}),
+)
 @limiter.limit(RateLimits.FELD)
 async def save_rapport(
     request: Request,
@@ -1208,7 +1302,18 @@ async def save_rapport(
     )
 
 
-@router.post("/incidents/{incident_id}/photos", response_model=schemas.RapportPhotosResponse)
+@router.post(
+    "/incidents/{incident_id}/photos",
+    response_model=schemas.RapportPhotosResponse,
+    responses=refusals(
+        {
+            400: "The Rapport has its number of photos.",
+            403: "The link is not of this person, the Einsatz is not theirs, or the photo is too much for the public demo.",
+            404: NO_INCIDENT,
+            413: "The photo is larger than the station allows.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.PHOTO_UPLOAD)
 async def upload_photo(
     request: Request,
@@ -1243,7 +1348,11 @@ async def upload_photo(
     )
 
 
-@router.delete("/incidents/{incident_id}/photos/{filename}", response_model=schemas.RapportPhotosResponse)
+@router.delete(
+    "/incidents/{incident_id}/photos/{filename}",
+    response_model=schemas.RapportPhotosResponse,
+    responses=refusals({403: _NOT_YOURS, 404: "The Einsatz or the photo does not exist."}),
+)
 @limiter.limit(RateLimits.PHOTO_UPLOAD)
 async def delete_photo(
     request: Request,
@@ -1262,7 +1371,8 @@ async def delete_photo(
 @router.get(
     "/incidents/{incident_id}/photos/{filename}",
     response_class=FileResponse,
-    responses={200: {"content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}}},
+    responses=PHOTO_FILE
+    | refusals({400: "The file name is not valid.", 403: _NOT_YOURS, 404: "The photo does not exist."}),
 )
 @limiter.limit(RateLimits.FELD)
 async def serve_feld_photo(
@@ -1324,7 +1434,7 @@ async def serve_feld_photo(
     )
 
 
-@router.post("/incidents/{incident_id}/message", status_code=204)
+@router.post("/incidents/{incident_id}/message", status_code=204, responses=refusals({403: _NOT_YOURS}))
 @limiter.limit(RateLimits.FELD)
 async def report_message(
     request: Request,

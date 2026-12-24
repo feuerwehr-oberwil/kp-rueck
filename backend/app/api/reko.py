@@ -13,13 +13,13 @@ from typing import Any, Literal
 from fastapi import (
     APIRouter,
     BackgroundTasks,
-    Cookie,
     Depends,
     File,
     Header,
     HTTPException,
     Query,
     Request,
+    Security,
     UploadFile,
     status,
 )
@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser, get_current_user
+from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken, link_token, reko_header
 from ..config import settings
 from ..crud import assignments as assignments_crud
 from ..crud import incidents as incidents_crud
@@ -60,8 +61,16 @@ from ..services.tokens import (
     generate_form_token,
     validate_form_token,
 )
+from ..utils.answers import NO_INCIDENT, NOT_ASSIGNABLE, PHOTO_FILE, refusals
 
 router = APIRouter(prefix="/reko", tags=["reko"])
+
+# The reasons of these routes, for the API description.
+_WRONG_LINK = "The Reko link is not valid."
+_DEVICE_OUT = "The device behind the link was signed out."
+_NO_DOOR = "No session and no valid link, or the device behind the link was signed out."
+_OTHER_PERSON = "The token is of another person."
+_READ_ONLY = "The account may only read."
 
 
 async def _require_form_token(
@@ -198,7 +207,12 @@ def _response(report: RekoReport, incident: Incident | None) -> schemas.RekoRepo
     return response_data
 
 
-@router.get("/form", response_model=schemas.RekoReportResponse)
+@router.get(
+    "/form",
+    response_model=schemas.RekoReportResponse,
+    dependencies=[Security(link_token)],
+    responses=refusals({400: _WRONG_LINK, 401: _DEVICE_OUT, 403: _OTHER_PERSON, 404: NO_INCIDENT}),
+)
 async def get_reko_form(
     incident_id: uuid.UUID = Query(...),
     token: str = Query(...),
@@ -254,13 +268,20 @@ _EMPTY_LEGACY_DRAFT = schemas.RekoReportUpdate(
 )
 
 
-@router.post("/", response_model=schemas.RekoReportResponse)
+@router.post(
+    "/",
+    response_model=schemas.RekoReportResponse,
+    openapi_extra=NO_LOGIN_NEEDED,
+    responses=refusals(
+        {400: _WRONG_LINK, 401: _NO_DOOR, 403: _READ_ONLY, 404: "The Einsatz or the report does not exist."}
+    ),
+)
 async def submit_reko_report(
     report_data: schemas.RekoReportCreate,
     background_tasks: BackgroundTasks,
     request: Request,
     submit: bool = Query(default=True, description="Mark as submitted (not draft)"),
-    access_token: str | None = Cookie(None),
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.RekoReportResponse:
     """
@@ -333,7 +354,20 @@ async def submit_reko_report(
     return response_data
 
 
-@router.patch("/{report_id}", response_model=schemas.RekoReportResponse)
+@router.patch(
+    "/{report_id}",
+    response_model=schemas.RekoReportResponse,
+    dependencies=[Security(reko_header)],
+    responses=refusals(
+        {
+            400: _WRONG_LINK,
+            401: _NO_DOOR,
+            403: _READ_ONLY,
+            404: "The report does not exist.",
+            409: "The Einsatz was merged meanwhile.",
+        }
+    ),
+)
 async def update_report(
     report_id: uuid.UUID,
     update_data: schemas.RekoReportUpdate,
@@ -341,7 +375,7 @@ async def update_report(
     request: Request,
     submit: bool = Query(default=False),
     x_reko_token: str | None = Header(None),
-    access_token: str | None = Cookie(None),
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.RekoReportResponse:
     """Edit THE incident's Reko report – the field's later answers, the KP's in place.
@@ -405,12 +439,17 @@ async def update_report(
     return response_data
 
 
-@router.get("/{report_id}", response_model=schemas.RekoReportResponse)
+@router.get(
+    "/{report_id}",
+    response_model=schemas.RekoReportResponse,
+    dependencies=[Security(link_token)],
+    responses=refusals({400: _WRONG_LINK, 401: _NO_DOOR, 404: "The report does not exist."}),
+)
 async def get_report(
     report_id: uuid.UUID,
     request: Request,
     token: str | None = Query(None),
-    access_token: str | None = Cookie(None),
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.RekoReportResponse:
     """Get Reko report by ID (for viewing on incident card).
@@ -477,7 +516,12 @@ async def get_incident_reports(
     return response_list
 
 
-@router.post("/{incident_id}/arrived", response_model=schemas.RekoReportResponse)
+@router.post(
+    "/{incident_id}/arrived",
+    response_model=schemas.RekoReportResponse,
+    dependencies=[Security(link_token)],
+    responses=refusals({400: _WRONG_LINK, 401: _DEVICE_OUT, 404: NO_INCIDENT}),
+)
 async def mark_reko_arrived(
     incident_id: uuid.UUID,
     background_tasks: BackgroundTasks,
@@ -540,13 +584,23 @@ async def mark_reko_arrived(
 REKO_DIRECT_LINK_HOURS = 72
 
 
-@router.post("/generate-link", response_model=schemas.ShareLinkResponse)
+@router.post(
+    "/generate-link",
+    response_model=schemas.ShareLinkResponse,
+    responses=refusals(
+        {
+            401: "Not signed in, or the session has ended.",
+            403: "The account may only read.",
+            404: "The Einsatz or the person does not exist.",
+        }
+    ),
+)
 async def generate_reko_link(
     request: Request,
     incident_id: uuid.UUID = Query(...),
     form_type: str = Query("reko"),
     personnel_id: uuid.UUID | None = Query(None),
-    access_token: str | None = Cookie(None),
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.ShareLinkResponse:
     """
@@ -667,7 +721,20 @@ async def _record_photo_change(
     await reko_history.record_changes(db, report, before, author)
 
 
-@router.post("/{incident_id}/photos", response_model=schemas.RekoPhotoUploaded)
+@router.post(
+    "/{incident_id}/photos",
+    response_model=schemas.RekoPhotoUploaded,
+    dependencies=[Security(reko_header)],
+    responses=refusals(
+        {
+            400: "The Reko link is not valid, or the report has its number of photos.",
+            401: _NO_DOOR,
+            403: "The account may only read, or the photo is too much for the public demo.",
+            404: NO_INCIDENT,
+            413: "The photo is larger than the station allows.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.PHOTO_UPLOAD)
 async def upload_photo(
     request: Request,
@@ -675,7 +742,7 @@ async def upload_photo(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     x_reko_token: str | None = Header(None),
-    access_token: str | None = Cookie(None),
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     """
@@ -729,14 +796,21 @@ async def upload_photo(
     return {"filename": filename}
 
 
-@router.delete("/{incident_id}/photos/{filename}", response_model=schemas.RekoPhotoDeleted)
+@router.delete(
+    "/{incident_id}/photos/{filename}",
+    response_model=schemas.RekoPhotoDeleted,
+    dependencies=[Security(reko_header)],
+    responses=refusals(
+        {400: _WRONG_LINK, 401: _NO_DOOR, 403: _READ_ONLY, 404: "The Einsatz or the photo does not exist."}
+    ),
+)
 async def delete_photo(
     request: Request,
     incident_id: uuid.UUID,
     filename: str,
     background_tasks: BackgroundTasks,
     x_reko_token: str | None = Header(None),
-    access_token: str | None = Cookie(None),
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
     """
@@ -830,12 +904,15 @@ async def _viewer_token_may_see_photo(
 @photos_router.get(
     "/{incident_id}/{filename}",
     response_class=FileResponse,
-    responses={
-        200: {"content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}},
-        400: {"description": "Invalid or expired Reko form credential."},
-        401: {"description": "Authentication required, invalid session, or revoked field device."},
-        404: {"description": "Photo not found or outside the supplied token's scope."},
-    },
+    dependencies=[Security(link_token)],
+    responses=PHOTO_FILE
+    | refusals(
+        {
+            400: "The Reko link or the file name is not valid.",
+            401: _NO_DOOR,
+            404: "The photo does not exist, or the token does not reach it.",
+        }
+    ),
 )
 async def serve_photo(
     incident_id: uuid.UUID,
@@ -846,7 +923,7 @@ async def serve_photo(
     view: Literal["full"] | None = Query(
         None, description="`full`: the in-app viewer – never cached, so every open is a logged view"
     ),
-    access_token: str | None = Cookie(None),
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> FileResponse:
     """
@@ -994,6 +1071,13 @@ async def get_available_reko_personnel(
     "/incidents/{incident_id}/assign-reko",
     response_model=schemas.AssignmentResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {
+            400: "The person is on this Einsatz already.",
+            404: "The Einsatz or the person does not exist.",
+            409: f"The Einsatz is not on the board any more. {NOT_ASSIGNABLE}",
+        }
+    ),
 )
 async def assign_reko_personnel(
     incident_id: uuid.UUID,
@@ -1109,6 +1193,7 @@ async def assign_reko_personnel(
 @router.delete(
     "/incidents/{incident_id}/unassign-reko/{personnel_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The person has no Reko on this Einsatz."}),
 )
 async def unassign_reko_personnel(
     incident_id: uuid.UUID,
@@ -1152,6 +1237,7 @@ async def unassign_reko_personnel(
     "/transfer-rekos",
     status_code=status.HTTP_200_OK,
     response_model=schemas.RekoTransferResult,
+    responses=refusals({404: "The Ereignis or the person does not exist.", 409: NOT_ASSIGNABLE}),
 )
 async def transfer_reko_assignments(
     request: Request,
@@ -1229,6 +1315,7 @@ async def transfer_reko_assignments(
 @router.post(
     "/personnel/{personnel_id}/order",
     status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The person does not exist.", 409: "The order changed meanwhile."}),
 )
 async def reorder_reko_assignments(
     personnel_id: uuid.UUID,

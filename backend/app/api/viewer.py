@@ -3,11 +3,12 @@
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Security
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor
+from ..auth.schemes import link_token
 from ..crud import assignments as assignments_crud
 from ..crud import events as events_crud
 from ..crud import groups as groups_crud
@@ -24,6 +25,7 @@ from ..services.gps_simulation import gps_simulation
 from ..services.reaction_times import load_event_figures
 from ..services.settings import GPS_STALE_AFTER_MINUTES, read
 from ..traccar import traccar_client
+from ..utils.answers import LINK_ENDED, NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 from .special_functions import _enrich_assignments
 
@@ -48,7 +50,7 @@ async def _viewer_vehicle_positions() -> list[schemas.ViewerVehiclePosition]:
         return []
 
 
-@router.post("/generate-link", response_model=schemas.ShareLinkResponse)
+@router.post("/generate-link", response_model=schemas.ShareLinkResponse, responses=refusals({404: NO_EVENT}))
 async def generate_viewer_link(
     current_user: CurrentEditor,  # Editor only
     event_id: uuid.UUID = Query(..., description="Event ID for viewer access"),
@@ -69,7 +71,12 @@ async def generate_viewer_link(
     return schemas.ShareLinkResponse.for_link(token, f"/display?token={token}")
 
 
-@router.get("/data", response_model=schemas.ViewerData)
+@router.get(
+    "/data",
+    response_model=schemas.ViewerData,
+    dependencies=[Security(link_token)],
+    responses=refusals({401: LINK_ENDED, 404: NO_EVENT}),
+)
 async def get_viewer_data(
     token: str = Query(..., description="Access token from generated link"),
     db: AsyncSession = Depends(get_db),

@@ -18,17 +18,19 @@ See docs/ALARM-INTEGRATIONS.md for the integration guide.
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Security, status
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..auth.schemes import webhook_header, webhook_query
 from ..crud import divera as divera_crud
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..schemas.alarms import RESERVED_ALARM_SOURCES
 from ..services.alarm_attach import try_auto_attach
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
+from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 from ..value_refusal import refusal_for
 
@@ -42,7 +44,20 @@ async def _check_webhook_secret(db: AsyncSession, request: Request) -> None:
     await check_webhook_secret(db, request, label="Generic alarm")
 
 
-@router.post("", response_model=schemas.AlarmAck, status_code=status.HTTP_200_OK)
+@router.post(
+    "",
+    response_model=schemas.AlarmAck,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Security(webhook_header), Security(webhook_query)],
+    responses=refusals(
+        {
+            403: "The alarm secret is missing or wrong.",
+            409: "Two deliveries of one alarm met, or the Ereignis was archived meanwhile.",
+            422: "The source name is reserved.",
+            500: "The alarm could not be stored.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.WEBHOOK)
 async def receive_alarm(
     alarm: schemas.AlarmIn,

@@ -13,15 +13,17 @@ in the development setup is cross-origin and would not carry the session cookie.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, Security, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_optional_user
+from app.auth.schemes import link_token
 from app.database import get_db
 from app.models import User
 from app.services import share_links
 from app.services.weather.service import weather_enabled, weather_service
+from app.utils.answers import refusals
 from app.utils.errors import ErrorMessages
 
 router = APIRouter(prefix="/weather", tags=["weather"])
@@ -133,7 +135,7 @@ async def require_board_or_viewer_token(
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=detail)
 
 
-@router.get("/", response_model=WeatherOut, dependencies=[Depends(require_board_or_viewer_token)])
+@router.get("/", response_model=WeatherOut, dependencies=[Depends(require_board_or_viewer_token), Security(link_token)])
 async def get_weather() -> WeatherOut:
     """Radar frames, the river gauge and warnings for the station, as last polled. `enabled: false` when the
     deployment switched the layer off (WEATHER_ENABLED=false)."""
@@ -145,7 +147,7 @@ async def get_weather() -> WeatherOut:
 @router.get(
     "/radar/{key}.png",
     response_class=Response,
-    responses={200: {"content": {"image/png": {}}}, 404: {"description": "Frame not (or no longer) cached"}},
+    responses=refusals({404: "The frame is not, or no longer, cached."}) | {200: {"content": {"image/png": {}}}},
 )
 async def get_radar_frame(key: str) -> Response:
     """One radar frame as a transparent PNG in Web Mercator. Immutable: a key is a 5-minute slot."""
