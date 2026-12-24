@@ -61,7 +61,7 @@ from ..services.tokens import (
     generate_form_token,
     validate_form_token,
 )
-from ..utils.answers import NO_INCIDENT, NOT_ASSIGNABLE, PHOTO_FILE, refusals
+from ..utils.answers import NO_INCIDENT, NOT_ASSIGNABLE, photo_file, refusals
 
 router = APIRouter(prefix="/reko", tags=["reko"])
 
@@ -294,7 +294,8 @@ async def submit_reko_report(
     incident's form token; the board sends none and is identified by its session.
     The alternative — a `…-by-editor` twin — would be two handlers that have to
     be kept in step forever, which is the drift this is here to prevent. Neither
-    a token nor a session is still a 401.
+    a token nor a session is still a 401. The API description shows the token
+    door as «no login»: a scheme cannot name a field of the body.
 
     A token that is *present but wrong* stays a 400 no matter who is logged in,
     exactly as before: a leaked link must not become a way to write into another
@@ -905,8 +906,7 @@ async def _viewer_token_may_see_photo(
     "/{incident_id}/{filename}",
     response_class=FileResponse,
     dependencies=[Security(link_token)],
-    responses=PHOTO_FILE
-    | refusals(
+    responses=photo_file(
         {
             400: "The Reko link or the file name is not valid.",
             401: _NO_DOOR,

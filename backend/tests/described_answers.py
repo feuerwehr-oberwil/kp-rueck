@@ -8,6 +8,7 @@ form of an answer, fails the first test that sees it. Name the answer on the rou
 from typing import Any, TypedDict
 
 from pydantic import TypeAdapter, ValidationError
+from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.utils.answers import FeldDoorRefusal, RateLimited, Refusal
@@ -42,12 +43,13 @@ class DescribedAnswers:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        status, body = 0, b""
+        status, body, media_type = 0, b"", ""
 
         async def watch(message: Message) -> None:
-            nonlocal status, body
+            nonlocal status, body, media_type
             if message["type"] == "http.response.start":
                 status = message["status"]
+                media_type = Headers(raw=message["headers"]).get("content-type", "").partition(";")[0]
             elif message["type"] == "http.response.body" and status >= 400:
                 body += message.get("body", b"")
             await send(message)
@@ -61,5 +63,8 @@ class DescribedAnswers:
         answer = operation["responses"].get(str(status))
         assert answer is not None, f"{name}, which its description does not name: {body[:300]!r}"
         if status >= 400 and "content" in answer:
-            schema = answer["content"]["application/json"]["schema"]
-            assert _fits(schema, body), f"{name} in a form its description does not name: {body[:300]!r}"
+            form = answer["content"].get(media_type)
+            assert form is not None, f"{name} as {media_type!r}, which its description does not name"
+            assert media_type != "application/json" or _fits(form["schema"], body), (
+                f"{name} in a form its description does not name: {body[:300]!r}"
+            )

@@ -85,7 +85,7 @@ from ..services.tokens import (
     generate_form_token,
     validate_feld_token,
 )
-from ..utils.answers import EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, PHOTO_FILE, FeldDoorRefusal, refusals
+from ..utils.answers import EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, FeldDoorRefusal, photo_file, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..websocket_manager import broadcast_incident_update, broadcast_personnel_update
 
@@ -1371,8 +1371,7 @@ async def delete_photo(
 @router.get(
     "/incidents/{incident_id}/photos/{filename}",
     response_class=FileResponse,
-    responses=PHOTO_FILE
-    | refusals({400: "The file name is not valid.", 403: _NOT_YOURS, 404: "The photo does not exist."}),
+    responses=photo_file({400: "The file name is not valid.", 403: _NOT_YOURS, 404: "The photo does not exist."}),
 )
 @limiter.limit(RateLimits.FELD)
 async def serve_feld_photo(

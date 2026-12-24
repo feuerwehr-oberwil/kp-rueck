@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal, NotRequired, TypedDict, cast
 
 import jwt
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, Security, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +17,7 @@ from ..auth import local_autologin
 from ..auth.config import auth_settings
 from ..auth.dependencies import CurrentUser, get_current_user
 from ..auth.login_throttle import login_throttle
-from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken
+from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken, refresh_cookie
 from ..auth.security import (
     WS_TOKEN_EXPIRE_SECONDS,
     create_access_token,
@@ -275,6 +275,7 @@ async def local_login(
 @router.post(
     "/refresh",
     response_model=schemas.UserResponse,
+    dependencies=[Security(refresh_cookie)],
     responses=refusals({401: "The refresh token is missing, has ended or was revoked, or the account is deactivated."}),
 )
 @limiter.limit(RateLimits.DEFAULT)

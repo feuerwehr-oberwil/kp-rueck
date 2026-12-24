@@ -23,6 +23,12 @@ session_cookie = APIKeyCookie(
 #: The session cookie as a route parameter; None when the caller sends none.
 SessionToken = Annotated[str | None, Security(session_cookie)]
 
+refresh_cookie = APIKeyCookie(
+    name="refresh_token",
+    scheme_name="RefreshCookie",
+    description="Renews the session. A sign-in sets it.",
+    auto_error=False,
+)
 link_token = APIKeyQuery(
     name="token",
     scheme_name="LinkToken",
@@ -54,5 +60,6 @@ webhook_query = APIKeyQuery(
     auto_error=False,
 )
 
-#: `openapi_extra=` of a route that also answers without any of its credentials.
+#: `openapi_extra=` of a route that also answers without any of its schemes (`logout`), or
+#: that takes a token in its body (the Reko report).
 NO_LOGIN_NEEDED: dict[str, Any] = {"security": [{}]}

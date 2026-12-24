@@ -56,12 +56,22 @@ def refusals(reasons: Mapping[int, str], form: Any = Refusal) -> Answers:
     return {status: {"model": form, "description": reason} for status, reason in reasons.items()}
 
 
-#: `responses=` of a photo download. The file response also answers a part of the file.
-PHOTO_FILE: Answers = {
-    200: {"content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}},
-    206: {"description": "The part of the photo that `Range` asked for."},
-    416: {"description": "The photo has no such part."},
-}
+def photo_file(reasons: Mapping[int, str]) -> Answers:
+    """`responses=` of a photo download: its refusals, and what the file response does with a
+    `Range` header. A `Range` that cannot be read is a 400 in plain text."""
+    binary = {"schema": {"type": "string", "format": "binary"}}
+    text = {"text/plain": {"schema": {"type": "string"}}}
+    answers = refusals(reasons)
+    answers[400] |= {"description": f"{reasons[400]} Or `Range` cannot be read.", "content": text}
+    return answers | {
+        200: {"content": {"image/jpeg": binary}},
+        206: {
+            "description": "The part or parts of the photo that `Range` asked for.",
+            "content": {"image/jpeg": binary, "multipart/byteranges": binary},
+        },
+        416: {"description": "The photo has no such part.", "content": text},
+    }
+
 
 # The reasons many routes share.
 NO_EVENT = "The Ereignis does not exist."

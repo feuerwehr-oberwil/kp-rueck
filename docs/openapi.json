@@ -861,6 +861,11 @@
         "summary": "Refresh Token",
         "description": "Refresh access token using refresh token.\n\nFrontend calls this when access token is about to expire (8 hours).",
         "operationId": "refresh_token_api_auth_refresh_post",
+        "security": [
+          {
+            "RefreshCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "refresh_token",
@@ -17748,7 +17753,7 @@
           "reko"
         ],
         "summary": "Submit Reko Report",
-        "description": "Submit or update Reko report.\n\nUse submit=false for draft saves (auto-save).\nUse submit=true for final submission.\n\n**One route, two doors** (plan 26 §5.1, decision 11). A field crew sends the\nincident's form token; the board sends none and is identified by its session.\nThe alternative — a `…-by-editor` twin — would be two handlers that have to\nbe kept in step forever, which is the drift this is here to prevent. Neither\na token nor a session is still a 401.\n\nA token that is *present but wrong* stays a 400 no matter who is logged in,\nexactly as before: a leaked link must not become a way to write into another\nincident, and that guarantee has to survive the auth change.",
+        "description": "Submit or update Reko report.\n\nUse submit=false for draft saves (auto-save).\nUse submit=true for final submission.\n\n**One route, two doors** (plan 26 §5.1, decision 11). A field crew sends the\nincident's form token; the board sends none and is identified by its session.\nThe alternative — a `…-by-editor` twin — would be two handlers that have to\nbe kept in step forever, which is the drift this is here to prevent. Neither\na token nor a session is still a 401. The API description shows the token\ndoor as «no login»: a scheme cannot name a field of the body.\n\nA token that is *present but wrong* stays a 400 no matter who is logged in,\nexactly as before: a leaked link must not become a way to write into another\nincident, and that guarantee has to survive the auth change.",
         "operationId": "submit_reko_report_api_reko__post",
         "security": [
           {
@@ -22235,11 +22240,30 @@
             }
           },
           "206": {
-            "description": "The part of the photo that `Range` asked for."
+            "description": "The part or parts of the photo that `Range` asked for.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "multipart/byteranges": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           },
           "400": {
-            "description": "The file name is not valid.",
+            "description": "The file name is not valid. Or `Range` cannot be read.",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
@@ -22278,7 +22302,14 @@
             }
           },
           "416": {
-            "description": "The photo has no such part."
+            "description": "The photo has no such part.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
@@ -22547,11 +22578,30 @@
             }
           },
           "206": {
-            "description": "The part of the photo that `Range` asked for."
+            "description": "The part or parts of the photo that `Range` asked for.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "multipart/byteranges": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           },
           "400": {
-            "description": "The Reko link or the file name is not valid.",
+            "description": "The Reko link or the file name is not valid. Or `Range` cannot be read.",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
@@ -22580,7 +22630,14 @@
             }
           },
           "416": {
-            "description": "The photo has no such part."
+            "description": "The photo has no such part.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
@@ -25047,7 +25104,8 @@
                   "type": "string",
                   "enum": [
                     "normal",
-                    "critical"
+                    "critical",
+                    ""
                   ]
                 },
                 {
@@ -48025,6 +48083,12 @@
         "description": "The station's shared alarm secret, for a sender that cannot set a header.",
         "in": "query",
         "name": "secret"
+      },
+      "RefreshCookie": {
+        "type": "apiKey",
+        "description": "Renews the session. A sign-in sets it.",
+        "in": "cookie",
+        "name": "refresh_token"
       },
       "GeocodingSessionCookie": {
         "type": "apiKey",

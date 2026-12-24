@@ -3943,7 +3943,8 @@ export interface paths {
          *     incident's form token; the board sends none and is identified by its session.
          *     The alternative — a `…-by-editor` twin — would be two handlers that have to
          *     be kept in step forever, which is the drift this is here to prevent. Neither
-         *     a token nor a session is still a 401.
+         *     a token nor a session is still a 401. The API description shows the token
+         *     door as «no login»: a scheme cannot name a field of the body.
          *
          *     A token that is *present but wrong* stays a 400 no matter who is logged in,
          *     exactly as before: a leaked link must not become a way to write into another
@@ -29542,19 +29543,23 @@ export interface operations {
                     "image/jpeg": string;
                 };
             };
-            /** @description The part of the photo that `Range` asked for. */
+            /** @description The part or parts of the photo that `Range` asked for. */
             206: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "image/jpeg": string;
+                    "multipart/byteranges": string;
+                };
             };
-            /** @description The file name is not valid. */
+            /** @description The file name is not valid. Or `Range` cannot be read. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "text/plain": string;
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
@@ -29590,7 +29595,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/plain": string;
+                };
             };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
@@ -29796,19 +29803,23 @@ export interface operations {
                     "image/jpeg": string;
                 };
             };
-            /** @description The part of the photo that `Range` asked for. */
+            /** @description The part or parts of the photo that `Range` asked for. */
             206: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "image/jpeg": string;
+                    "multipart/byteranges": string;
+                };
             };
-            /** @description The Reko link or the file name is not valid. */
+            /** @description The Reko link or the file name is not valid. Or `Range` cannot be read. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "text/plain": string;
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
@@ -29835,7 +29846,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/plain": string;
+                };
             };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
@@ -31561,7 +31574,7 @@ export interface operations {
     list_templates_api_training_templates__get: {
         parameters: {
             query?: {
-                category?: ("normal" | "critical") | null;
+                category?: ("normal" | "critical" | "") | null;
             };
             header?: never;
             path?: never;
