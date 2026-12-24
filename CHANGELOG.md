@@ -314,6 +314,13 @@ will keep holding.
 
 ### Fixed
 
+- **After «Trennen», the Restliste no longer shows a unit at the other card's address.** When a
+  merge is undone, the material goes back to its own Einsatz, and the other card's «Vor Ort» answer
+  no longer counts for it.
+- **A Rapport saves when one of its materials left the station in the meantime**, on the board and
+  on `/feld`. The answer stays, with the name of the material.
+- **Users: a blank user name and the deletion of a used account are refused with the reason.** An
+  account that the history names can be deactivated, but not deleted for good.
 - **A save that lost against another one in the same moment is repeated by the server.** When two
   people saved at once, the database could cancel one of them (a deadlock); the operator got an
   error and had to save again. The server now repeats it once and logs it («cancelled by a database
@@ -685,6 +692,8 @@ will keep holding.
   and default settings. The pre-upgrade backup holds the old history and connection setting.
 - **Railway:** set `CLIENT_ADDRESS_SECRET` (`openssl rand -hex 32`) to the same value on the
   backend and the frontend service and restart both (docs/RAILWAY.md §5).
+- **Rolling back:** older code cannot open a Rapport that was saved with a material that left the
+  station. See [`docs/RAILWAY.md` §8](docs/RAILWAY.md).
 - `FELD_CODE_MAX_FAILED_ATTEMPTS` and `FELD_CODE_FAILED_WINDOW_SECONDS` are no longer read;
   remove them from `.env` if you set them. The migration drops the two counter columns on
   `events` and adds `feld_code_attempts`; it has a downgrade.
