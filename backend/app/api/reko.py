@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser, get_current_user
-from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken, link_token, reko_header
+from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken, link_token, reko_header, reko_query
 from ..config import settings
 from ..crud import assignments as assignments_crud
 from ..crud import incidents as incidents_crud
@@ -905,7 +905,7 @@ async def _viewer_token_may_see_photo(
 @photos_router.get(
     "/{incident_id}/{filename}",
     response_class=FileResponse,
-    dependencies=[Security(link_token)],
+    dependencies=[Security(link_token), Security(reko_query)],
     responses=photo_file(
         {
             400: "The Reko link or the file name is not valid.",

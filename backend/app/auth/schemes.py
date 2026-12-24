@@ -41,6 +41,12 @@ reko_header = APIKeyHeader(
     description="The token of a Reko form link, in a header.",
     auto_error=False,
 )
+reko_query = APIKeyQuery(
+    name="reko_token",
+    scheme_name="RekoFormQuery",
+    description="The token of a Reko form link, for a photo.",
+    auto_error=False,
+)
 agent_header = APIKeyHeader(
     name="X-Agent-Token",
     scheme_name="PrintAgentHeader",

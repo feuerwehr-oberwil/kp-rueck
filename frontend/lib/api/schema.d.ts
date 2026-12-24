@@ -10108,7 +10108,7 @@ export interface components {
          */
         IncidentUpdate: {
             /** Title */
-            title?: string | null;
+            title?: string;
             type?: components["schemas"]["IncidentType"];
             priority?: components["schemas"]["IncidentPriority"];
             /** Location Address */

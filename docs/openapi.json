@@ -22486,6 +22486,9 @@
             "LinkToken": []
           },
           {
+            "RekoFormQuery": []
+          },
+          {
             "SessionCookie": []
           }
         ],
@@ -37147,17 +37150,10 @@
       "IncidentUpdate": {
         "properties": {
           "title": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200,
-                "minLength": 1,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
             "title": "Title"
           },
           "type": {
@@ -48131,6 +48127,12 @@
         "description": "The token of a Reko form link, in a header.",
         "in": "header",
         "name": "X-Reko-Token"
+      },
+      "RekoFormQuery": {
+        "type": "apiKey",
+        "description": "The token of a Reko form link, for a photo.",
+        "in": "query",
+        "name": "reko_token"
       }
     }
   }

@@ -312,7 +312,10 @@ class IncidentUpdate(IncidentFields):
     # instead of silently overwriting their text. Absent = not checked (scripts, intake).
     text_base: dict[IncidentTextField, str] | None = None
 
-    _not_null = field_validator("type", "priority", "status", "nachbarhilfe", "am_warten", "zu_fuss")(reject_null)
+    # `validate_title` runs first, so a null title keeps its own sentence.
+    _not_null = field_validator("title", "type", "priority", "status", "nachbarhilfe", "am_warten", "zu_fuss")(
+        reject_null
+    )
 
 
 class IncidentReorder(BaseModel):
