@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { setViewportWidth } from '@/test-utils/viewport'
 import { onIncidentHighlight, type IncidentHighlightOptions } from '@/lib/notification-highlight'
 
 /**
@@ -38,11 +39,8 @@ vi.mock('@/components/event-figures', () => ({
 
 import { FiguresDialog, toggleFigures } from '@/components/figures-dialog'
 
-const width = window.innerWidth
-afterEach(() => Object.defineProperty(window, 'innerWidth', { configurable: true, value: width }))
-
 async function openOldestHoch(viewportWidth: number) {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewportWidth })
+  setViewportWidth(viewportWidth)
   const requests: [string, IncidentHighlightOptions][] = []
   const stop = onIncidentHighlight((id, options) => requests.push([id, options]))
   renderWithIntl(<FiguresDialog />)
@@ -61,7 +59,7 @@ describe('Kennzahlen › the oldest «Hoch» opens its Einsatz', () => {
   // After-shots 14.11.2026: a centred dialog with the title wrapping beside a ✕ that wore a
   // focus ring from the first frame. The phone gets the bottom sheet, focus on the sheet.
   it('opens on the phone as a bottom sheet with nothing focused inside it', async () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 393 })
+    setViewportWidth(393)
     renderWithIntl(<FiguresDialog />)
     act(() => toggleFigures())
     const sheet = await screen.findByRole('dialog')
@@ -71,7 +69,7 @@ describe('Kennzahlen › the oldest «Hoch» opens its Einsatz', () => {
   })
 
   it('stays a dialog on the desk', async () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 })
+    setViewportWidth(1440)
     renderWithIntl(<FiguresDialog />)
     act(() => toggleFigures())
     expect(await screen.findByRole('dialog')).toHaveAttribute('data-slot', 'dialog-content')

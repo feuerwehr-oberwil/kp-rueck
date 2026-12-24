@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/react'
 
 import { SettingRow } from '@/components/settings/setting-row'
@@ -6,16 +6,12 @@ import { DetailField } from '@/components/kanban/detail-field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { setViewportWidth } from '@/test-utils/viewport'
 
 /**
  * Owner rule (02.10.2026): on the phone a label sits ABOVE its field. `SettingRow` and
  * `DetailField` decide that themselves (`useStackedFields`, < 768px); the callers pass nothing.
- * jsdom has no matchMedia, so the hook reads `innerWidth` — set per test.
  */
-const setWidth = (w: number) => {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: w })
-}
-afterEach(() => setWidth(1024))
 
 const row = () => document.querySelector<HTMLElement>('[data-slot="setting-row"]')!
 const control = () => row().querySelector<HTMLElement>('[data-slot="setting-control"]')!
@@ -30,7 +26,7 @@ function GeneralRow() {
 
 describe('SettingRow on the phone', () => {
   it('stacks label → hint → full-width control at 390px', () => {
-    setWidth(390)
+    setViewportWidth(390)
     renderWithIntl(<GeneralRow />)
     expect(row()).toHaveAttribute('data-stacked')
     // DOM order is reading order: label, hint, then the control
@@ -42,7 +38,7 @@ describe('SettingRow on the phone', () => {
   })
 
   it('keeps a switch beside its label (the phone settings norm)', () => {
-    setWidth(390)
+    setViewportWidth(390)
     renderWithIntl(
       <SettingRow label="Ton bei neuen Einsätzen" htmlFor="sound">
         <Switch id="sound" />
@@ -55,7 +51,7 @@ describe('SettingRow on the phone', () => {
   })
 
   it('keeps the side-by-side row on desktop', () => {
-    setWidth(1440)
+    setViewportWidth(1440)
     renderWithIntl(<GeneralRow />)
     expect(row()).not.toHaveAttribute('data-stacked')
   })
@@ -63,7 +59,7 @@ describe('SettingRow on the phone', () => {
 
 describe('DetailField on the phone', () => {
   it('puts the label above the control without the caller asking', () => {
-    setWidth(390)
+    setViewportWidth(390)
     renderWithIntl(
       <DetailField label="Name" htmlFor="name">
         <Input id="name" />
@@ -75,7 +71,7 @@ describe('DetailField on the phone', () => {
   })
 
   it('keeps the label beside the control on desktop, and an explicit `stacked` wins', () => {
-    setWidth(1440)
+    setViewportWidth(1440)
     const { unmount } = renderWithIntl(
       <DetailField label="Name" htmlFor="name">
         <Input id="name" />

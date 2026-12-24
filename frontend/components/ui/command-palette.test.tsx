@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { CommandPaletteHandlers } from "@/lib/contexts/command-palette-context"
 import type { DispatchVocabulary } from "@/lib/command-dispatch"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
+import { setViewportWidth } from "@/test-utils/viewport"
 
 let handlers: CommandPaletteHandlers = {}
 
@@ -304,14 +305,9 @@ describe("CommandPalette — ⇥ completes", () => {
   // At 360px the field (16px on a phone) has ~226px; the long placeholder needs 250 and was
   // clipped (WebKit scan 14.11.2026). Shorter words, never a smaller font.
   it("on a phone says the same in fewer words", () => {
-    const width = window.innerWidth
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 360 })
-    try {
-      setup()
-      expect(input()).toHaveAttribute("placeholder", "Suchen oder zuweisen …")
-    } finally {
-      Object.defineProperty(window, "innerWidth", { configurable: true, value: width })
-    }
+    setViewportWidth(360)
+    setup()
+    expect(input()).toHaveAttribute("placeholder", "Suchen oder zuweisen …")
   })
 
   it("invites nobody to assign who cannot: no onDispatch (viewer, standby mirror) → no hint", () => {

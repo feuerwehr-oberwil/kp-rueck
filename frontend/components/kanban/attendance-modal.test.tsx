@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { setViewportWidth } from '@/test-utils/viewport'
 import { ApiError } from '@/lib/api/types'
 import type { ApiPersonnelListItem } from '@/lib/api-client'
 
@@ -178,10 +179,7 @@ describe('what a row says besides the name', () => {
 })
 
 describe('AttendanceModal on a phone', () => {
-  beforeEach(() => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 393 })
-    return () => Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
-  })
+  beforeEach(() => setViewportWidth(393))
 
   it('is a bottom sheet whose rows keep the full name and put the facts on line 2', async () => {
     const longName = 'Birrer-Abdullahi Maximilian Alexander'
