@@ -14,12 +14,17 @@ from ..database import get_db
 from ..schemas import RegieHoldRequest, RegieStateResponse, RegieStepRequest, RegieUpdateRequest
 from ..services import training_regie
 from ..services.training_steps import StepRefusedError
+from ..utils.answers import EVENT_OR_INCIDENT, NO_EVENT, TRAINING_ONLY, refusals
 from .training_simulate import get_event_incident, require_training_event
 
 router = APIRouter(prefix="/training", tags=["training"])
 
 
-@router.get("/events/{event_id}/regie", response_model=RegieStateResponse)
+@router.get(
+    "/events/{event_id}/regie",
+    response_model=RegieStateResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: NO_EVENT}),
+)
 async def get_regie(
     event_id: UUID, current_user: CurrentUser, db: AsyncSession = Depends(get_db)
 ) -> RegieStateResponse:
@@ -28,7 +33,11 @@ async def get_regie(
     return await training_regie.build_state(db, event_id)
 
 
-@router.put("/events/{event_id}/regie", response_model=RegieStateResponse)
+@router.put(
+    "/events/{event_id}/regie",
+    response_model=RegieStateResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: NO_EVENT}),
+)
 async def put_regie(
     event_id: UUID,
     payload: RegieUpdateRequest,
@@ -40,7 +49,11 @@ async def put_regie(
     return await training_regie.update_regie(db, event_id, payload, current_user)
 
 
-@router.put("/events/{event_id}/regie/hold/{incident_id}", response_model=RegieStateResponse)
+@router.put(
+    "/events/{event_id}/regie/hold/{incident_id}",
+    response_model=RegieStateResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: EVENT_OR_INCIDENT}),
+)
 async def put_regie_hold(
     event_id: UUID,
     incident_id: UUID,
@@ -54,7 +67,17 @@ async def put_regie_hold(
     return await training_regie.set_held(db, event_id, incident_id, payload.held, current_user)
 
 
-@router.post("/events/{event_id}/regie/step/{incident_id}", response_model=RegieStateResponse)
+@router.post(
+    "/events/{event_id}/regie/step/{incident_id}",
+    response_model=RegieStateResponse,
+    responses=refusals(
+        {
+            400: TRAINING_ONLY,
+            404: EVENT_OR_INCIDENT,
+            409: "The step is not the current one, is not possible now, or the Ereignis is archived.",
+        }
+    ),
+)
 async def post_regie_step(
     event_id: UUID,
     incident_id: UUID,
