@@ -428,6 +428,11 @@ required, MINOR means new features and automatic migrations, PATCH means fixes.
 To roll back, redeploy an earlier deployment from the Railway dashboard. **A database dump from
 a newer version will not restore into an older one** – migrations only run forwards.
 
+**Rolling back past `c5967099` (24.12.2026, #555):** keep `material_id` nullable in
+`RapportMaterialRow` and `MaterialReturnUnit` (`backend/app/schemas/feld.py`). Since that commit a
+saved Rapport can hold a material that left the station, without an id. Older code answers 500 for
+such a Rapport, on the board and on `/feld`. No migration is involved, so the boot does not warn.
+
 ### 8.1 Rolling back code leaves the database ahead – and the app will not start
 
 This one has bitten this project, so it is written down rather than learned twice.

@@ -208,6 +208,33 @@ class TestCrewAndStatus:
         assert [r.id for r in await _active(db_session, dup_id)] == [doubled]
         assert [r.id for r in await _active(db_session, target_id)] == [kept]
 
+    async def test_an_undone_merge_takes_the_unit_off_the_other_cards_restliste(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ) -> None:
+        """The Restliste names a unit only at the Einsatz that holds it."""
+        target = await _card(db_session, test_event, "Hauptstrasse 5", status="active")
+        dup = await _card(db_session, test_event, "Hauptstrasse 7")
+        target_id, dup_id, restliste = target.id, dup.id, f"/api/events/{test_event.id}/restliste"
+        pump = Material(id=uuid4(), name="Tauchpumpe TP-4", type="Sonstiges", location="Depot", status="available")
+        db_session.add(pump)
+        await db_session.commit()
+        held = await _assign(db_session, dup_id, "material", pump.id)
+        await _merge(editor_client, dup_id, target_id)
+        filed = await editor_client.put(
+            f"/api/incidents/{target_id}/rapport",
+            json={
+                "is_draft": False,
+                "materials": [{"assignment_id": str(held), "used": True, "left_on_site": True}],
+            },
+        )
+        assert filed.status_code == 200, filed.text
+        listed = (await editor_client.get(restliste)).json()["material_on_site"]
+        assert [(row["name"], row["incident_id"]) for row in listed] == [("Tauchpumpe TP-4", str(target_id))]
+
+        await _unmerge(editor_client, dup_id)
+
+        assert (await editor_client.get(restliste)).json()["material_on_site"] == []
+
     async def test_two_leaders_the_survivors_stays(
         self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
     ) -> None:

@@ -188,6 +188,9 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
             if unit is None:
                 continue
             holding, material = unit
+            if holding.incident is not None and holding.incident.id != incident.id:
+                # An undone merge gave the unit back to its own Einsatz; the answer stayed here.
+                continue
             if holding.group is not None and last_stops.get(assignment_id) != incident.id:
                 continue
             if material.consumable:
