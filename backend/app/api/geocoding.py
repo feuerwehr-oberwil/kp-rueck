@@ -18,11 +18,12 @@ from ..schemas.geocoding import AddressReverse, AddressSearch, AddressSuggestion
 from ..services import share_links
 from ..services.geocoding import GeocodingBusyError, GeocodingUnavailableError, geocoder
 from ..services.tokens import validate_feld_token
+from ..utils.answers import refusals
 
 router = APIRouter(
     prefix="/geocoding",
     tags=["geocoding"],
-    responses={401: {"description": "Missing, invalid, expired or revoked authentication."}},
+    responses=refusals({401: "No live session, field device or alarm link."}),
 )
 
 session_cookie = APIKeyCookie(
@@ -81,7 +82,12 @@ async def require_geocoding_access(
     await get_current_user(request, access_token=access_token, db=db)
 
 
-@router.get("/search", response_model=list[AddressSuggestion], dependencies=[Depends(require_geocoding_access)])
+@router.get(
+    "/search",
+    response_model=list[AddressSuggestion],
+    dependencies=[Depends(require_geocoding_access)],
+    responses=refusals({429: "The address search is busy.", 503: "The address search does not answer."}),
+)
 @limiter.limit(RateLimits.FELD)
 async def search_address(
     request: Request,
@@ -100,7 +106,12 @@ async def search_address(
         raise HTTPException(503, "Adresssuche ist vorübergehend nicht verfügbar") from None
 
 
-@router.get("/reverse", response_model=ReversedAddress, dependencies=[Depends(require_geocoding_access)])
+@router.get(
+    "/reverse",
+    response_model=ReversedAddress,
+    dependencies=[Depends(require_geocoding_access)],
+    responses=refusals({429: "The address search is busy.", 503: "The address search does not answer."}),
+)
 @limiter.limit(RateLimits.FELD)
 async def reverse_address(
     request: Request,

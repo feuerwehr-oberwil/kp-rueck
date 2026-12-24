@@ -26,6 +26,7 @@ from app.database import get_db
 from app.services.demo_positions import demo_positions_active, demo_vehicle_positions
 from app.services.gps_simulation import gps_simulation
 from app.traccar import traccar_client
+from app.utils.answers import refusals
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,11 @@ async def get_traccar_status(current_user: CurrentUser) -> TraccarStatusResponse
     )
 
 
-@router.get("/positions", response_model=list[VehiclePositionResponse])
+@router.get(
+    "/positions",
+    response_model=list[VehiclePositionResponse],
+    responses=refusals({502: "The GPS service does not answer.", 503: "The GPS service is not configured."}),
+)
 async def get_vehicle_positions(
     current_user: CurrentUser, db: Annotated[AsyncSession, Depends(get_db)]
 ) -> list[VehiclePositionResponse]:
@@ -125,7 +130,11 @@ class VehicleTrailResponse(BaseModel):
     points: list[TrailPointResponse]
 
 
-@router.get("/trails", response_model=list[VehicleTrailResponse])
+@router.get(
+    "/trails",
+    response_model=list[VehicleTrailResponse],
+    responses=refusals({502: "The GPS service does not answer.", 503: "The GPS service is not configured."}),
+)
 async def get_vehicle_trails(
     current_user: CurrentUser,
     minutes: int = Query(default=30, ge=5, le=120, description="Trail duration in minutes"),

@@ -24,6 +24,7 @@ from ..environment import blocked_domains, blocked_reason, deployment_role, depl
 from ..schemas.integrations import RosterSnapshotResponse, RosterSnapshotStatus
 from ..services import alerting
 from ..services.kp_front_handoff import HandoffState, handoff_state
+from ..utils.answers import refusals
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
 
@@ -248,7 +249,11 @@ class RosterSnapshotSyncBody(BaseModel):
     force: bool = False
 
 
-@router.post("/roster-snapshot/sync", response_model=RosterSnapshotStatus)
+@router.post(
+    "/roster-snapshot/sync",
+    response_model=RosterSnapshotStatus,
+    responses=refusals({503: "No roster source is configured."}),
+)
 async def sync_roster_snapshot(
     current_user: CurrentAdmin,
     body: RosterSnapshotSyncBody | None = None,

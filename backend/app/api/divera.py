@@ -7,13 +7,14 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, Security, status
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
+from ..auth.schemes import webhook_header, webhook_query
 from ..config import settings
 from ..crud import assignments as assignments_crud
 from ..crud import divera as divera_crud
@@ -38,6 +39,7 @@ from ..services.divera_members import (
 )
 from ..services.divera_poller import divera_poller
 from ..services.rapport_rows import TYPE_LABELS
+from ..utils.answers import DEMO_OFF, EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..value_refusal import refusal_for
@@ -100,7 +102,19 @@ def _upstream_error(e: Exception) -> str:
 # poller and attach endpoints share one source.
 
 
-@router.post("/webhook", status_code=status.HTTP_200_OK, response_model=schemas.DiveraWebhookAck)
+@router.post(
+    "/webhook",
+    status_code=status.HTTP_200_OK,
+    response_model=schemas.DiveraWebhookAck,
+    dependencies=[Security(webhook_header), Security(webhook_query)],
+    responses=refusals(
+        {
+            403: "The alarm secret is missing or wrong.",
+            409: "Two deliveries of one alarm met.",
+            500: "The alarm could not be stored.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.WEBHOOK)
 async def receive_divera_webhook(
     payload: schemas.DiveraWebhookPayload,
@@ -232,7 +246,11 @@ async def list_divera_emergencies(
     )
 
 
-@router.get("/emergencies/{emergency_id}", response_model=schemas.DiveraEmergencyResponse)
+@router.get(
+    "/emergencies/{emergency_id}",
+    response_model=schemas.DiveraEmergencyResponse,
+    responses=refusals({404: "The alarm does not exist."}),
+)
 async def get_divera_emergency(
     emergency_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -250,6 +268,14 @@ async def get_divera_emergency(
     "/emergencies/{emergency_id}/attach",
     response_model=schemas.IncidentResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {
+            400: "The alarm was on this Ereignis before and its Einsatz is gone (`alarm_already_attached`), a simulated alarm goes only into an Übung (`alarm_training_only`), or the two cannot be merged.",
+            404: "The alarm, the Ereignis or the Einsatz to merge into does not exist.",
+            409: "The Ereignis is archived, or the Einsatz to merge into is closed.",
+        }
+    )
+    | {200: {"model": schemas.IncidentResponse, "description": "The alarm is on this Ereignis already: its Einsatz."}},
 )
 async def attach_emergency_to_event(
     emergency_id: UUID,
@@ -346,7 +372,11 @@ async def attach_emergency_to_event(
     return attached.card
 
 
-@router.post("/emergencies/{emergency_id}/detach", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/emergencies/{emergency_id}/detach",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The alarm does not exist.", 409: "Its Einsatz was changed meanwhile."}),
+)
 async def detach_emergency_from_event(
     emergency_id: UUID,
     request_data: schemas.DetachEmergencyRequest,
@@ -402,7 +432,11 @@ async def detach_emergency_from_event(
     logger.info("Divera emergency %s detached from event %s (undo of attach)", emergency_id, event_id)
 
 
-@router.post("/emergencies/bulk-attach", response_model=schemas.BulkAttachEmergenciesResponse)
+@router.post(
+    "/emergencies/bulk-attach",
+    response_model=schemas.BulkAttachEmergenciesResponse,
+    responses=refusals({404: NO_EVENT, 409: EVENT_ARCHIVED}),
+)
 async def bulk_attach_emergencies(
     request_data: schemas.BulkAttachEmergenciesRequest,
     request: Request,
@@ -496,7 +530,11 @@ async def bulk_attach_emergencies(
     )
 
 
-@router.delete("/emergencies/{emergency_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/emergencies/{emergency_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The alarm does not exist."}),
+)
 async def archive_divera_emergency(
     emergency_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -512,7 +550,11 @@ async def archive_divera_emergency(
     logger.info(f"Divera emergency {emergency_id} archived by {current_user.username}")
 
 
-@router.get("/personnel-sync/preview", response_model=schemas.DiveraSyncPreview)
+@router.get(
+    "/personnel-sync/preview",
+    response_model=schemas.DiveraSyncPreview,
+    responses=refusals({400: "Divera is not configured.", 403: DEMO_OFF, 502: "Divera does not answer."}),
+)
 async def get_personnel_sync_preview(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
@@ -555,7 +597,17 @@ async def get_personnel_sync_preview(
     )
 
 
-@router.post("/personnel-sync/execute", response_model=schemas.DiveraSyncResult)
+@router.post(
+    "/personnel-sync/execute",
+    response_model=schemas.DiveraSyncResult,
+    responses=refusals(
+        {
+            400: "Divera is not configured.",
+            403: "Not available in the public demo. To remove people needs an admin.",
+            502: "Divera does not answer.",
+        }
+    ),
+)
 async def execute_personnel_sync(
     request_data: schemas.DiveraSyncExecute,
     request: Request,
@@ -684,7 +736,18 @@ async def _record_accepted_send(what: str, record: Callable[[AsyncSession], Awai
         logger.exception("Divera accepted the %s, but recording it here failed", what)
 
 
-@router.post("/incidents/{incident_id}/alarm", response_model=schemas.DiveraAlarmResponse)
+@router.post(
+    "/incidents/{incident_id}/alarm",
+    response_model=schemas.DiveraAlarmResponse,
+    responses=refusals(
+        {
+            400: "No alerting provider is configured.",
+            403: "Alerting is off, or this deployment does not send.",
+            404: NO_INCIDENT,
+            502: "The provider did not take the alarm.",
+        }
+    ),
+)
 async def send_incident_alarm(
     incident_id: UUID,
     request_data: schemas.DiveraAlarmRequest,
@@ -890,7 +953,11 @@ async def send_incident_alarm(
     )
 
 
-@router.get("/members", response_model=list[schemas.DiveraMemberPreview])
+@router.get(
+    "/members",
+    response_model=list[schemas.DiveraMemberPreview],
+    responses=refusals({400: "Divera is not configured.", 502: "Divera does not answer."}),
+)
 async def list_divera_members(
     current_user: CurrentEditor,
 ) -> list[schemas.DiveraMemberPreview]:
@@ -913,7 +980,11 @@ async def list_divera_members(
     return [schemas.DiveraMemberPreview(**m) for m in members]
 
 
-@router.get("/groups", response_model=list[schemas.DiveraGroupPreview])
+@router.get(
+    "/groups",
+    response_model=list[schemas.DiveraGroupPreview],
+    responses=refusals({400: "Divera is not configured.", 502: "Divera does not answer."}),
+)
 async def list_divera_groups(
     current_user: CurrentEditor,
 ) -> list[schemas.DiveraGroupPreview]:
@@ -935,7 +1006,17 @@ async def list_divera_groups(
     return [schemas.DiveraGroupPreview(**g) for g in groups]
 
 
-@router.post("/message", response_model=schemas.DiveraMessageResponse)
+@router.post(
+    "/message",
+    response_model=schemas.DiveraMessageResponse,
+    responses=refusals(
+        {
+            400: "No alerting provider is configured, or a Divera group is unknown.",
+            403: "Alerting is off, or this deployment does not send.",
+            502: "The provider did not take the message, or did not name its groups.",
+        }
+    ),
+)
 async def send_divera_message(
     request_data: schemas.DiveraMessageRequest,
     request: Request,
@@ -1040,7 +1121,17 @@ async def send_divera_message(
     )
 
 
-@router.post("/test-alarm", response_model=schemas.DiveraAlarmResponse)
+@router.post(
+    "/test-alarm",
+    response_model=schemas.DiveraAlarmResponse,
+    responses=refusals(
+        {
+            400: "No alerting provider is configured.",
+            403: "Alerting is off, or this deployment does not send.",
+            502: "The provider did not take the alarm.",
+        }
+    ),
+)
 async def send_test_alarm(
     request_data: schemas.DiveraTestAlarmRequest,
     request: Request,
@@ -1118,7 +1209,9 @@ async def _responses_summary(
     )
 
 
-@router.get("/events/{event_id}/responses", response_model=schemas.DiveraResponsesSummary)
+@router.get(
+    "/events/{event_id}/responses", response_model=schemas.DiveraResponsesSummary, responses=refusals({404: NO_EVENT})
+)
 async def get_event_divera_responses(
     event_id: UUID,
     current_user: CurrentEditor,
