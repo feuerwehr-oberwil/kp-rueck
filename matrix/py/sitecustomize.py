@@ -15,12 +15,13 @@ import os
 
 _offset = float(os.environ.get("P01_CLOCK_OFFSET_S") or 0)
 if _offset:
-    import datetime
     import time
 
     import time_machine
 
-    time_machine.travel(datetime.datetime.fromtimestamp(time.time() + _offset, datetime.UTC), tick=True).start()
+    # The destination is a plain time stamp. For a datetime in UTC, time-machine also sets TZ=UTC
+    # for this process and each child of it, and the cell's time zone is lost.
+    time_machine.travel(time.time() + _offset, tick=True).start()
     # A ticking time-machine clock starts to tick at its first read, not at `.start()`. Without
     # this read the Python clock stays behind the database's and the browser's by the time the
     # process takes to its first read: 0.6 to 2 s under pytest.
