@@ -17,6 +17,7 @@ from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import auftrag_templates as crud
 from ..database import get_db
+from ..utils.answers import refusals
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +56,11 @@ async def reorder_templates(
     await crud.reorder_templates(db, reorder.template_ids)
 
 
-@router.patch("/{template_id}", response_model=schemas.AuftragTemplateResponse)
+@router.patch(
+    "/{template_id}",
+    response_model=schemas.AuftragTemplateResponse,
+    responses=refusals({404: "The Standard-Auftrag does not exist."}),
+)
 async def update_template(
     template_id: uuid.UUID,
     payload: schemas.AuftragTemplateUpdate,
@@ -70,7 +75,11 @@ async def update_template(
     return schemas.AuftragTemplateResponse.model_validate(template)
 
 
-@router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{template_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The Standard-Auftrag does not exist."}),
+)
 async def delete_template(
     template_id: uuid.UUID,
     request: Request,

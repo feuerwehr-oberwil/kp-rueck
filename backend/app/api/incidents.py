@@ -40,6 +40,7 @@ from ..services import duplicates, incident_display, incident_history, kp_front_
 from ..services.audit import log_action
 from ..services.board_cards import board_response, broadcast_repointed
 from ..services.rapport_rows import STATUS_LABELS
+from ..utils.answers import EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
@@ -385,7 +386,17 @@ async def merge_and_broadcast(
     return schemas.MergeResponse(target=target_response, merged_incident_id=report_id)
 
 
-@router.post("/merge-report", response_model=schemas.MergeResponse)
+@router.post(
+    "/merge-report",
+    response_model=schemas.MergeResponse,
+    responses=refusals(
+        {
+            400: "The Auftrag does not exist or is of another Ereignis.",
+            404: "The Einsatz to merge into does not exist in this Ereignis.",
+            409: "The Ereignis is archived, or the Einsatz to merge into is closed or gone.",
+        }
+    ),
+)
 async def merge_new_report(
     payload: schemas.MergeReportRequest,
     request: Request,
@@ -417,7 +428,7 @@ async def merge_new_report(
     return await merge_and_broadcast(db, background_tasks, result)
 
 
-@router.get("/{incident_id}", response_model=schemas.IncidentResponse)
+@router.get("/{incident_id}", response_model=schemas.IncidentResponse, responses=refusals({404: NO_INCIDENT}))
 async def get_incident(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -430,7 +441,14 @@ async def get_incident(
     return await incident_display.incident_with_display(db, incident)
 
 
-@router.post("/", response_model=schemas.IncidentResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=schemas.IncidentResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {400: "The Auftrag does not exist or is of another Ereignis.", 404: NO_EVENT, 409: EVENT_ARCHIVED}
+    ),
+)
 async def create_incident(
     incident: schemas.IncidentCreate,
     request: Request,
@@ -467,7 +485,18 @@ async def create_incident(
     return incident_response
 
 
-@router.patch("/{incident_id}", response_model=schemas.IncidentUpdateResponse)
+@router.patch(
+    "/{incident_id}",
+    response_model=schemas.IncidentUpdateResponse,
+    responses=refusals(
+        {
+            400: "The Auftrag does not exist or is of another Ereignis.",
+            404: NO_INCIDENT,
+            409: "Somebody else changed the status (`incident_status_changed`) or this text (`text_conflict`) first, or the Ereignis is archived.",
+            422: "Only one coordinate of the pair was sent.",
+        }
+    ),
+)
 async def update_incident(
     incident_id: uuid.UUID,
     incident_update: schemas.IncidentUpdate,
@@ -590,7 +619,11 @@ def _text_conflict(error: crud.TextConflictError) -> CodedHTTPException:
     )
 
 
-@router.post("/{incident_id}/status", response_model=schemas.IncidentUpdateResponse)
+@router.post(
+    "/{incident_id}/status",
+    response_model=schemas.IncidentUpdateResponse,
+    responses=refusals({404: NO_INCIDENT, 409: "Somebody else changed the status first, or the Ereignis is archived."}),
+)
 async def update_status(
     incident_id: uuid.UUID,
     status_update: schemas.StatusTransitionCreate,
@@ -638,7 +671,9 @@ async def update_status(
     return _with_kept_elsewhere(incident_response, incident)
 
 
-@router.get("/{incident_id}/field-report", response_model=schemas.FieldReportState)
+@router.get(
+    "/{incident_id}/field-report", response_model=schemas.FieldReportState, responses=refusals({404: NO_INCIDENT})
+)
 async def get_field_report(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -651,7 +686,11 @@ async def get_field_report(
     return schemas.FieldReportState(**await feld_crud.field_report_state(db, incident))
 
 
-@router.post("/{incident_id}/field-report", response_model=schemas.FieldReportState)
+@router.post(
+    "/{incident_id}/field-report",
+    response_model=schemas.FieldReportState,
+    responses=refusals({404: NO_INCIDENT, 409: EVENT_ARCHIVED}),
+)
 async def set_field_report(
     incident_id: uuid.UUID,
     payload: schemas.FieldReportUpdate,
@@ -712,7 +751,9 @@ async def set_field_report(
     return schemas.FieldReportState(**await feld_crud.field_report_state(db, incident))
 
 
-@router.get("/{incident_id}/field-messages", response_model=list[schemas.KpFieldMessage])
+@router.get(
+    "/{incident_id}/field-messages", response_model=list[schemas.KpFieldMessage], responses=refusals({404: NO_INCIDENT})
+)
 async def list_field_messages(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -725,7 +766,12 @@ async def list_field_messages(
     return await kp_messages_crud.messages_for_incident(db, incident_id)
 
 
-@router.post("/{incident_id}/field-messages", response_model=schemas.KpFieldMessage, status_code=201)
+@router.post(
+    "/{incident_id}/field-messages",
+    response_model=schemas.KpFieldMessage,
+    status_code=201,
+    responses=refusals({404: NO_INCIDENT, 422: "The message is empty."}),
+)
 async def send_field_message(
     incident_id: uuid.UUID,
     payload: schemas.KpFieldMessageCreate,
@@ -771,7 +817,11 @@ async def send_field_message(
 _REQUEST_MOVED_ON = "Diese Anforderung wurde inzwischen geändert – bitte neu laden."
 
 
-@router.get("/{incident_id}/field-requests", response_model=list[schemas.FieldRequestResponse])
+@router.get(
+    "/{incident_id}/field-requests",
+    response_model=list[schemas.FieldRequestResponse],
+    responses=refusals({404: NO_INCIDENT}),
+)
 async def list_field_requests(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -788,7 +838,12 @@ async def list_field_requests(
     return (await feld_crud.requests_for_incidents(db, [incident_id])).get(incident_id, [])
 
 
-@router.post("/{incident_id}/field-requests", response_model=schemas.FieldRequestResponse, status_code=201)
+@router.post(
+    "/{incident_id}/field-requests",
+    response_model=schemas.FieldRequestResponse,
+    status_code=201,
+    responses=refusals({404: NO_INCIDENT, 422: "The message is empty."}),
+)
 async def create_field_request(
     incident_id: uuid.UUID,
     payload: schemas.FeldMessageRequest,
@@ -822,7 +877,16 @@ async def create_field_request(
     return created[0]
 
 
-@router.patch("/{incident_id}/field-requests/{request_id}", response_model=schemas.FieldRequestResponse)
+@router.patch(
+    "/{incident_id}/field-requests/{request_id}",
+    response_model=schemas.FieldRequestResponse,
+    responses=refusals(
+        {
+            404: "The Einsatz or the request does not exist.",
+            409: "The request moved on meanwhile, a finished pickup does not open again, or the Ereignis is archived.",
+        }
+    ),
+)
 async def update_field_request(
     incident_id: uuid.UUID,
     request_id: uuid.UUID,
@@ -892,7 +956,9 @@ async def update_field_request(
     return row
 
 
-@router.post("/{incident_id}/reko-arrived", response_model=schemas.RekoArrivedState)
+@router.post(
+    "/{incident_id}/reko-arrived", response_model=schemas.RekoArrivedState, responses=refusals({404: NO_INCIDENT})
+)
 async def set_reko_arrived(
     incident_id: uuid.UUID,
     payload: schemas.RekoArrivedUpdate,
@@ -961,7 +1027,9 @@ async def set_reko_arrived(
     )
 
 
-@router.get("/{incident_id}/rapport", response_model=schemas.SchadenplatzRapport)
+@router.get(
+    "/{incident_id}/rapport", response_model=schemas.SchadenplatzRapport, responses=refusals({404: NO_INCIDENT})
+)
 async def get_incident_rapport(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -985,7 +1053,9 @@ async def get_incident_rapport(
     return schemas.SchadenplatzRapport(**await feld_crud.get_rapport(db, incident, actor=actor))
 
 
-@router.put("/{incident_id}/rapport", response_model=schemas.SchadenplatzRapport)
+@router.put(
+    "/{incident_id}/rapport", response_model=schemas.SchadenplatzRapport, responses=refusals({404: NO_INCIDENT})
+)
 async def save_incident_rapport(
     incident_id: uuid.UUID,
     payload: schemas.RapportUpdate,
@@ -1009,7 +1079,17 @@ async def save_incident_rapport(
     )
 
 
-@router.post("/{incident_id}/rapport/photos", response_model=schemas.RapportPhotosResponse)
+@router.post(
+    "/{incident_id}/rapport/photos",
+    response_model=schemas.RapportPhotosResponse,
+    responses=refusals(
+        {
+            400: "The Rapport has its number of photos.",
+            404: NO_INCIDENT,
+            413: "The photo is larger than the station allows.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.PHOTO_UPLOAD)
 async def upload_rapport_photo(
     incident_id: uuid.UUID,
@@ -1036,7 +1116,11 @@ async def upload_rapport_photo(
     )
 
 
-@router.delete("/{incident_id}/rapport/photos/{filename}", response_model=schemas.RapportPhotosResponse)
+@router.delete(
+    "/{incident_id}/rapport/photos/{filename}",
+    response_model=schemas.RapportPhotosResponse,
+    responses=refusals({404: "The Einsatz or the photo does not exist."}),
+)
 @limiter.limit(RateLimits.PHOTO_UPLOAD)
 async def delete_rapport_photo(
     incident_id: uuid.UUID,
@@ -1054,7 +1138,11 @@ async def delete_rapport_photo(
     return schemas.RapportPhotosResponse(incident_id=incident.id, photos=photos)
 
 
-@router.get("/{incident_id}/rapport/material-return", response_model=schemas.MaterialReturnResponse)
+@router.get(
+    "/{incident_id}/rapport/material-return",
+    response_model=schemas.MaterialReturnResponse,
+    responses=refusals({404: NO_INCIDENT}),
+)
 async def get_rapport_material_return(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -1107,7 +1195,11 @@ async def get_rapport_material_return(
     )
 
 
-@router.patch("/{incident_id}/rapport/material-return", response_model=schemas.RapportMaterialDecisionsResponse)
+@router.patch(
+    "/{incident_id}/rapport/material-return",
+    response_model=schemas.RapportMaterialDecisionsResponse,
+    responses=refusals({404: NO_INCIDENT}),
+)
 async def apply_rapport_material_decisions(
     incident_id: uuid.UUID,
     payload: schemas.RapportMaterialDecisionsRequest,
@@ -1134,7 +1226,11 @@ async def apply_rapport_material_decisions(
     return schemas.RapportMaterialDecisionsResponse(applied=applied)
 
 
-@router.get("/{incident_id}/participants", response_model=schemas.IncidentParticipantsResponse)
+@router.get(
+    "/{incident_id}/participants",
+    response_model=schemas.IncidentParticipantsResponse,
+    responses=refusals({404: NO_INCIDENT}),
+)
 async def get_incident_participants(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -1157,7 +1253,9 @@ async def get_incident_participants(
     return schemas.IncidentParticipantsResponse(participants=await incident_history.participants(db, incident))
 
 
-@router.get("/{incident_id}/timeline", response_model=schemas.IncidentTimelineResponse)
+@router.get(
+    "/{incident_id}/timeline", response_model=schemas.IncidentTimelineResponse, responses=refusals({404: NO_INCIDENT})
+)
 async def get_incident_timeline(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -1176,7 +1274,7 @@ async def get_incident_timeline(
     return schemas.IncidentTimelineResponse(events=await incident_history.timeline(db, incident))
 
 
-@router.delete("/{incident_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{incident_id}", status_code=status.HTTP_204_NO_CONTENT, responses=refusals({404: NO_INCIDENT}))
 async def delete_incident(
     incident_id: uuid.UUID,
     request: Request,
@@ -1199,7 +1297,16 @@ async def delete_incident(
     background_tasks.add_task(broadcast_incident_update, {"id": str(incident_id)}, "delete")
 
 
-@router.post("/{incident_id}/restore", response_model=schemas.IncidentResponse)
+@router.post(
+    "/{incident_id}/restore",
+    response_model=schemas.IncidentResponse,
+    responses=refusals(
+        {
+            404: NO_INCIDENT,
+            409: "The Einsatz is there already, changed meanwhile or was merged, one of its resources is taken, or the Ereignis is archived.",
+        }
+    ),
+)
 async def restore_incident(
     incident_id: uuid.UUID,
     request: Request,
@@ -1244,7 +1351,17 @@ async def restore_incident(
     return incident_response
 
 
-@router.post("/{incident_id}/merge", response_model=schemas.MergeResponse)
+@router.post(
+    "/{incident_id}/merge",
+    response_model=schemas.MergeResponse,
+    responses=refusals(
+        {
+            400: "The two are one Einsatz, or of two Ereignisse.",
+            404: NO_INCIDENT,
+            409: "One of the two is closed, merged or gone, or their work cannot be joined.",
+        }
+    ),
+)
 async def merge_incident_into(
     incident_id: uuid.UUID,
     payload: schemas.MergeIntoRequest,
@@ -1272,7 +1389,13 @@ async def merge_incident_into(
     return await merge_and_broadcast(db, background_tasks, result)
 
 
-@router.post("/{incident_id}/unmerge", response_model=schemas.UnmergeResponse)
+@router.post(
+    "/{incident_id}/unmerge",
+    response_model=schemas.UnmergeResponse,
+    responses=refusals(
+        {404: NO_INCIDENT, 409: "The Einsatz is not merged, cannot be separated any more, or the Ereignis is archived."}
+    ),
+)
 async def unmerge_incident(
     incident_id: uuid.UUID,
     request: Request,
@@ -1323,7 +1446,9 @@ async def unmerge_incident(
     return schemas.UnmergeResponse(restored=restored, target=target_response, note_removed=note_removed)
 
 
-@router.post("/{incident_id}/not-duplicate", response_model=schemas.IncidentResponse)
+@router.post(
+    "/{incident_id}/not-duplicate", response_model=schemas.IncidentResponse, responses=refusals({404: NO_INCIDENT})
+)
 async def dismiss_duplicate(
     incident_id: uuid.UUID,
     request: Request,
@@ -1346,7 +1471,9 @@ async def dismiss_duplicate(
     return response
 
 
-@router.get("/{incident_id}/kp-front", response_model=kp_front_handoff.KpFrontPreview)
+@router.get(
+    "/{incident_id}/kp-front", response_model=kp_front_handoff.KpFrontPreview, responses=refusals({404: NO_INCIDENT})
+)
 async def kp_front_preview(
     incident_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -1362,7 +1489,19 @@ async def kp_front_preview(
     return await kp_front_handoff.preview(db, incident)
 
 
-@router.post("/{incident_id}/kp-front", response_model=schemas.KpFrontHandoffResponse)
+@router.post(
+    "/{incident_id}/kp-front",
+    response_model=schemas.KpFrontHandoffResponse,
+    responses=refusals(
+        {
+            400: "KP Front is not configured.",
+            403: "Off in the demo, in an Übung, or on this deployment.",
+            404: NO_INCIDENT,
+            409: "The other system leads the Ereignis, or the Einsatz changed after the preview.",
+            502: "KP Front does not answer or did not take the Einsatz.",
+        }
+    ),
+)
 async def hand_over_to_kp_front(
     incident_id: uuid.UUID,
     body: kp_front_handoff.KpFrontSend,
@@ -1391,7 +1530,11 @@ async def hand_over_to_kp_front(
     return schemas.KpFrontHandoffResponse(incident=response, created=handed.created, corrected=handed.corrected)
 
 
-@router.post("/{incident_id}/kp-front/radio", response_model=schemas.IncidentResponse)
+@router.post(
+    "/{incident_id}/kp-front/radio",
+    response_model=schemas.IncidentResponse,
+    responses=refusals({404: NO_INCIDENT, 409: "The Einsatz did not go to KP Front, or changed after the preview."}),
+)
 async def mark_kp_front_radio(
     incident_id: uuid.UUID,
     body: kp_front_handoff.KpFrontSend,
@@ -1410,7 +1553,9 @@ async def mark_kp_front_radio(
     )
 
 
-@router.delete("/{incident_id}/kp-front/radio", response_model=schemas.IncidentResponse)
+@router.delete(
+    "/{incident_id}/kp-front/radio", response_model=schemas.IncidentResponse, responses=refusals({404: NO_INCIDENT})
+)
 async def clear_kp_front_radio(
     incident_id: uuid.UUID,
     request: Request,
@@ -1435,7 +1580,16 @@ async def _radio_answer(
     return response
 
 
-@router.post("/{incident_id}/transfer", response_model=schemas.TransferAssignmentsResponse)
+@router.post(
+    "/{incident_id}/transfer",
+    response_model=schemas.TransferAssignmentsResponse,
+    responses=refusals(
+        {
+            404: NO_INCIDENT,
+            409: "There is nothing to transfer, the source is closed, a resource is held elsewhere or changed meanwhile, or the target cannot take it.",
+        }
+    ),
+)
 async def transfer_assignments(
     incident_id: uuid.UUID,
     transfer_request: schemas.TransferAssignmentsRequest,

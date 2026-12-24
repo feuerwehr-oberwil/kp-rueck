@@ -29,6 +29,7 @@ from ..crud import events as events_crud
 from ..database import get_db
 from ..models import Event, Incident, JournalEntry, Notification, User
 from ..services.journal import entry_out, event_open_pendenzen, journal_rows
+from ..utils.answers import NO_EVENT, refusals
 from ..utils.error_codes import DomainError
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_journal_update, broadcast_notification_update
@@ -121,7 +122,9 @@ async def _write_once(db: AsyncSession, event_id: uuid.UUID, entry: JournalEntry
     return existing
 
 
-@router.get("/{event_id}/journal/pendenzen", response_model=list[schemas.JournalEntryOut])
+@router.get(
+    "/{event_id}/journal/pendenzen", response_model=list[schemas.JournalEntryOut], responses=refusals({404: NO_EVENT})
+)
 async def read_open_pendenzen(
     event_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -133,7 +136,7 @@ async def read_open_pendenzen(
     return await event_open_pendenzen(db, event_id)
 
 
-@router.get("/{event_id}/journal", response_model=schemas.JournalPage)
+@router.get("/{event_id}/journal", response_model=schemas.JournalPage, responses=refusals({404: NO_EVENT}))
 async def read_journal(
     event_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -150,7 +153,18 @@ async def read_journal(
     return schemas.JournalPage(entries=entries, latest_seq=latest)
 
 
-@router.post("/{event_id}/journal", response_model=schemas.JournalEntryOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{event_id}/journal",
+    response_model=schemas.JournalEntryOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {
+            404: NO_EVENT,
+            409: "The Ereignis is archived, or the client id belongs to another entry.",
+            422: "The text is empty, «due» has no time zone or is not in the next 24 hours, or the Einsatz is not in this Ereignis.",
+        }
+    ),
+)
 async def append_journal_line(
     event_id: uuid.UUID,
     payload: schemas.JournalEntryCreate,
@@ -205,6 +219,13 @@ async def append_journal_line(
     "/{event_id}/journal/{entry_id}/corrections",
     response_model=schemas.JournalEntryOut,
     status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {
+            404: "The Ereignis or the entry does not exist.",
+            409: "The client id belongs to another entry.",
+            422: "The text is empty, or this entry is not yours to correct.",
+        }
+    ),
 )
 async def correct_journal_line(
     event_id: uuid.UUID,
@@ -257,6 +278,13 @@ async def _done_row(db: AsyncSession, pendenz_id: uuid.UUID) -> JournalEntry | N
     "/{event_id}/journal/{entry_id}/done",
     response_model=schemas.JournalEntryOut,
     status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {
+            404: "The Ereignis or the entry does not exist.",
+            409: "The client id belongs to another entry.",
+            422: "The entry is not a Pendenz.",
+        }
+    ),
 )
 async def tick_off_pendenz(
     event_id: uuid.UUID,
