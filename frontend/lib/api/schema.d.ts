@@ -15252,7 +15252,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description «Ersetzen» is refused while resources are assigned, or while a sheet is missing or not readable. */
+            /** @description «Ersetzen» is refused while resources are assigned or a sheet is missing, «Anfügen» for a person who is there already. */
             409: {
                 headers: {
                     [name: string]: unknown;

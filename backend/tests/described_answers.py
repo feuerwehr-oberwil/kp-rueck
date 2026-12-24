@@ -7,8 +7,10 @@ form of an answer, fails the first test that sees it. Name the answer on the rou
 
 from typing import Any, TypedDict
 
+import pytest
 from pydantic import TypeAdapter, ValidationError
 from starlette.datastructures import Headers
+from starlette.routing import compile_path
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.utils.answers import FeldDoorRefusal, RateLimited, Refusal
@@ -31,6 +33,19 @@ def _fits(schema: dict[str, Any], body: bytes) -> bool:
     return False
 
 
+def _problem(operation: dict[str, Any], status: int, media_type: str, body: bytes) -> str | None:
+    answer = operation["responses"].get(str(status))
+    if answer is None:
+        return "which its description does not name"
+    if status >= 400 and "content" in answer:
+        form = answer["content"].get(media_type)
+        if form is None:
+            return f"as {media_type!r}, which its description does not name"
+        if media_type == "application/json" and not _fits(form["schema"], body):
+            return "in a form its description does not name"
+    return None
+
+
 class DescribedAnswers:
     """Compare each answer of a described route with its operation. An error of the test's own
     making (an exception out of a route) has no answer and passes through."""
@@ -38,6 +53,8 @@ class DescribedAnswers:
     def __init__(self, app: ASGIApp, described: dict[str, Any]) -> None:
         self.app = app
         self.described = described
+        # The path with the fewest parameters first, as the routes are declared.
+        self.paths = [(compile_path(path)[0], path) for path in sorted(described, key=lambda path: path.count("{"))]
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -56,15 +73,14 @@ class DescribedAnswers:
 
         await self.app(scope, receive, watch)
         context = scope.get("fastapi", {}).get("effective_route_context") or scope.get("route")
-        operation = self.described.get(getattr(context, "path_format", None), {}).get(scope["method"].lower())
+        # A middleware can refuse before the router has found the route.
+        path = context.path_format if context else self._described_path(scope["path"])
+        operation = self.described.get(path, {}).get(scope["method"].lower())
         if operation is None:  # no route, or a hidden one
             return
-        name = f"{scope['method']} {context.path_format} answered {status}"
-        answer = operation["responses"].get(str(status))
-        assert answer is not None, f"{name}, which its description does not name: {body[:300]!r}"
-        if status >= 400 and "content" in answer:
-            form = answer["content"].get(media_type)
-            assert form is not None, f"{name} as {media_type!r}, which its description does not name"
-            assert media_type != "application/json" or _fits(form["schema"], body), (
-                f"{name} in a form its description does not name: {body[:300]!r}"
-            )
+        problem = _problem(operation, status, media_type, body)
+        if problem:  # `pytest.fail`: a client with `raise_app_exceptions=False` would swallow an assertion
+            pytest.fail(f"{scope['method']} {path} answered {status}, {problem}: {body[:300]!r}")
+
+    def _described_path(self, path: str) -> str:
+        return next((template for regex, template in self.paths if regex.match(path)), "")

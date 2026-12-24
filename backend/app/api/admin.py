@@ -350,7 +350,7 @@ async def preview_excel_import(
         {
             400: "The file is not an Excel file this import reads, or the mode is missing or unknown.",
             403: "Not available in the public demo. «Ersetzen» needs an admin.",
-            409: "«Ersetzen» is refused while resources are assigned, or while a sheet is missing or not readable.",
+            409: "«Ersetzen» is refused while resources are assigned or a sheet is missing, «Anfügen» for a person who is there already.",
             413: "The file is larger than the import allows.",
         }
     ),

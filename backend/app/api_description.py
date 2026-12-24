@@ -20,6 +20,7 @@ from .api.feld import require_feld_claims
 from .api.print import require_print_agent
 from .api.weather import require_board_or_viewer_token
 from .auth.dependencies import get_current_admin, get_current_editor, get_current_user
+from .auth.schemes import link_token
 from .demo_station import refuse_station_writes
 from .middleware.rate_limit import limiter
 from .middleware.standby_readonly import WRITE_METHODS, is_mirror_write
@@ -109,6 +110,10 @@ class DescribedAPI(FastAPI):
                     operation = schema["paths"][route.path_format][method.lower()]
                     for status, reason, form in list(_wired_answers(route, method, operation)):
                         _add_answer(operation, status, reason, form)
+                    if require_feld_claims in _dependencies(route.dependant):
+                        # Beside the link, never in its place: a session replaces only the Feld-Code.
+                        link: dict[str, list[str]] = {link_token.scheme_name: []}
+                        operation["security"] = [link | way for way in operation["security"]]
                     operation["responses"] = dict(sorted(operation["responses"].items()))
             schema["components"]["schemas"][RateLimited.__name__] = TypeAdapter(RateLimited).json_schema()
             self._described = schema

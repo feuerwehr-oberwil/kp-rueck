@@ -496,7 +496,7 @@
             }
           },
           "409": {
-            "description": "«Ersetzen» is refused while resources are assigned, or while a sheet is missing or not readable.",
+            "description": "«Ersetzen» is refused while resources are assigned or a sheet is missing, «Anfügen» for a person who is there already.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19740,6 +19740,7 @@
             "LinkToken": []
           },
           {
+            "LinkToken": [],
             "SessionCookie": []
           }
         ],
@@ -48089,7 +48090,7 @@
       },
       "AlarmSecretQuery": {
         "type": "apiKey",
-        "description": "The station's shared alarm secret, for a sender that cannot set a header.",
+        "description": "The station's shared alarm secret, for a sender that cannot set a header. It is read before the header.",
         "in": "query",
         "name": "secret"
       },

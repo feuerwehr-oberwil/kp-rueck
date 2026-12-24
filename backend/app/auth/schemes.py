@@ -62,7 +62,7 @@ webhook_header = APIKeyHeader(
 webhook_query = APIKeyQuery(
     name="secret",
     scheme_name="AlarmSecretQuery",
-    description="The station's shared alarm secret, for a sender that cannot set a header.",
+    description="The station's shared alarm secret, for a sender that cannot set a header. It is read before the header.",
     auto_error=False,
 )
 
