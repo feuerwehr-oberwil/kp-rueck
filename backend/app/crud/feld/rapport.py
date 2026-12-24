@@ -658,7 +658,7 @@ async def save_rapport(
         # row the crew just filled in. "Answered" means contradicting the board
         # (§18.32): a still-ticked `gebraucht` is the default, not a report.
         answered_ids = {row["assignment_id"] for row in merged}
-        seen = {row["assignment_id"]: row for row in material_checklist_rows(report)}
+        seen = {row.get("assignment_id"): row for row in material_checklist_rows(report)}
         for assignment_id, tick in ticks.items():
             if assignment_id in answered_ids or assignment_id in board_by_assignment:
                 continue
@@ -671,7 +671,7 @@ async def save_rapport(
                 {
                     "assignment_id": assignment_id,
                     "material_id": None,
-                    "name": (stored and stored["name"]) or "Unbekannt",
+                    "name": (stored and stored.get("name")) or "Unbekannt",
                     "location": None,
                     "consumable": consumable,
                     "used": bool(tick.used),
