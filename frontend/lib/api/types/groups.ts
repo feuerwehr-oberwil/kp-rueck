@@ -11,9 +11,6 @@ import type { In, Out, SentOrOmitted } from '../wire'
 /** Resource kinds a route can own (drives the assign body `resource_type`). */
 export type GroupResourceType = Out<'GroupAssignmentResponse'>['resource_type']
 
-/** Derived checklist roll-up of an Auftrag's member stops. */
-export type ApiGroupProgress = Out<'GroupProgress'>
-
 /** A single resource attached to an Auftrag (route-owned, not per-stop). */
 export type ApiGroupAssignment = Out<'GroupAssignmentResponse'>
 

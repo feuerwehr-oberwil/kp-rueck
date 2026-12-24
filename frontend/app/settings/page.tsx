@@ -484,7 +484,7 @@ export default function SettingsPage() {
         }
       }
       if (!found) return;
-      const row = (found.closest('[data-slot="setting-row"]') ?? found) as HTMLElement;
+      const row = found.closest('[data-slot="setting-row"]') ?? found;
       row.scrollIntoView({ block: 'center', behavior: 'smooth' });
       // The shared «this one» ring (globals.css), inside the row: the settings scroller would
       // clip a ring drawn outside it.

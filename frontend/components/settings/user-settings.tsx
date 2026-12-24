@@ -194,7 +194,7 @@ export function UserSettings() {
       const updateData: ApiUserUpdate = {
         username: formData.username,
         display_name: formData.display_name || undefined,
-        role: formData.role as 'admin' | 'editor' | 'viewer',
+        role: formData.role,
       };
       await apiClient.updateUser(selectedUser.id, updateData);
       setEditDialogOpen(false);

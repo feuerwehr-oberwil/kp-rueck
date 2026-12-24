@@ -8,20 +8,6 @@
 
 import type { In, Out } from '../wire'
 
-/** 'none' – no rapport row yet · 'draft' – started · 'submitted' – filed. */
-export type ApiFeldRapportState = Out<'FeldAssignment'>['rapport_state']
-
-/**
- * Why a Schadenplatz is in somebody's list (plan 26 §2.2). The rule itself lives
- * server-side in `crud/feld/visibility.py`; this is only the shape the phone
- * receives.
- *
- * The page labels the unusual ones and says nothing about `crew` — an own
- * assignment needs no explanation, and the absence of a label is what reads as
- * "meins". Only `crew` can owe a Schadenplatz-Rapport.
- */
-export type ApiFeldSourceKind = Out<'FeldAssignment'>['source']
-
 /** The Feld-Code and how many devices redeemed it. Editor only. */
 export type ApiFeldAccessState = Out<'FeldAccessState'>
 
@@ -55,11 +41,6 @@ export type ApiFeldMaterialLine = Out<'FeldMaterialLine'>
  * with the board's own `reko.reportSection.dangerBadges` labels.
  */
 export type ApiFeldReko = Out<'FeldReko'>
-
-/** One «Meldung an den Trupp» — KP → field (sweep 27 §P3.2). `author_name` is
- *  the sender's display name, denormalised server-side: the login-less phone
- *  never resolves users. */
-export type ApiFeldKpMessage = Out<'KpFieldMessage'>
 
 /** What a request from the field asks for (R13). `pickup` mirrors the Abholung flag. */
 export type ApiFieldRequestKind = Out<'FieldRequestResponse'>['kind']
@@ -125,8 +106,6 @@ export type ApiFieldReportUpdate = In<'FieldReportUpdate'>
  */
 export type ApiRapportMaterialRow = Out<'RapportMaterialRow'>
 
-export type ApiRapportMaterialUpdate = In<'RapportMaterialUpdate'>
-
 /**
  * One vehicle on the confirmation list — **only what the board disponiert here**,
  * arriving ticked. The whole fleet used to get a row, which made the rapport a
@@ -134,8 +113,6 @@ export type ApiRapportMaterialUpdate = In<'RapportMaterialUpdate'>
  * and gets a row (`on_board: false`) only once the crew adds it.
  */
 export type ApiRapportVehicleRow = Out<'RapportVehicleRow'>
-
-export type ApiRapportVehicleUpdate = In<'RapportVehicleUpdate'>
 
 /**
  * One name on the crew confirmation list (§18.36) — **only who the board
@@ -145,8 +122,6 @@ export type ApiRapportVehicleUpdate = In<'RapportVehicleUpdate'>
  * only once the crew adds them.
  */
 export type ApiRapportPersonnelRow = Out<'RapportPersonnelRow'>
-
-export type ApiRapportPersonnelUpdate = In<'RapportPersonnelUpdate'>
 
 /**
  * Somebody on no roster of this station — a neighbouring brigade, the Werkhof.
@@ -166,9 +141,6 @@ export type ApiRapportExtraPersonnel = Out<'RapportExtraPersonnelRow'>
  */
 export type ApiRapportExtraMaterial = Out<'RapportExtraMaterialRow'>
 
-/** "Frey Marc bearbeitet diesen Rapport gerade" — visibility, never a lock. */
-export type ApiRapportConcurrentEditor = Out<'ConcurrentEditor'>
-
 /**
  * Somebody the crew can ADD to the rapport, as opposed to confirm: everybody on
  * the roster the board did not send here. `checked_in` marks the Appell so the
@@ -183,9 +155,6 @@ export type ApiRapportPersonnelCandidate = Out<'RapportPersonnelCandidate'>
 
 /** A vehicle the crew can add: the rest of the fleet, behind one fold. */
 export type ApiRapportVehicleCandidate = Out<'RapportVehicleCandidate'>
-
-/** What the board knows. Computed on every GET, never written (§4). */
-export type ApiRapportPrefill = Out<'RapportPrefill'>
 
 export type ApiSchadenplatzRapport = Out<'SchadenplatzRapport'>
 

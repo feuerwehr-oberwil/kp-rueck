@@ -206,7 +206,7 @@ async function readDetail(response: Response): Promise<string | null> {
   try {
     const body: unknown = await response.json()
     if (body && typeof body === 'object' && 'detail' in body) {
-      const detail = (body as { detail: unknown }).detail
+      const detail = body.detail
       if (typeof detail === 'string') return detail
     }
   } catch {

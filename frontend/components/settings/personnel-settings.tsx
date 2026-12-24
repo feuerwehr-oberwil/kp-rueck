@@ -320,7 +320,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
       .getAllSettings()
       .then((allSettings) => {
         try {
-          const parsed: unknown = JSON.parse((allSettings as Record<string, string>)[RANK_ABBREVIATIONS_KEY] || '{}');
+          const parsed: unknown = JSON.parse(allSettings[RANK_ABBREVIATIONS_KEY] || '{}');
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
             setRoleAbbreviations(parsed as Record<string, string>);
           }
