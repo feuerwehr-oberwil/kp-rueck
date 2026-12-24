@@ -250,12 +250,15 @@ def test_a_stamp_is_good_for_7_days(repo: Scratch) -> None:
     repo.gate()
     (stamp,) = (repo.path / repo.git("rev-parse", "--git-path", "tree-stamps")).iterdir()
     day = 24 * 3600
+    # Aged from the stamp's own time, not from this process's clock: the script wrote the stamp and
+    # `find` reads its age on the system clock, which a clock cell of the matrix does not move.
+    written = stamp.stat().st_mtime
 
-    os.utime(stamp, (time.time() - 6 * day, time.time() - 6 * day))
+    os.utime(stamp, (written - 6 * day, written - 6 * day))
     repo.gate()
     assert repo.runs == 1
 
-    os.utime(stamp, (time.time() - 8 * day, time.time() - 8 * day))
+    os.utime(stamp, (written - 8 * day, written - 8 * day))
     repo.gate()
     assert repo.runs == 2
 
