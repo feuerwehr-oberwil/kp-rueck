@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api-client"
+import { localDay } from "@/lib/local-day"
 
 /** The per-event export formats the board offers: after-action report, paper
  *  fallback Lageblatt, and the audit trail. */
@@ -42,7 +43,7 @@ export async function downloadEventExport(
 
   const slug = slugifyEventName(eventName)
   const now = new Date()
-  const date = now.toISOString().slice(0, 10)
+  const date = localDay(now)
   const time = now.toTimeString().slice(0, 5).replace(":", "")
   const filename =
     kind === "report"

@@ -317,25 +317,24 @@ function FeldSurface() {
     }
     // Logged in to Rück on this phone? Then the session counts instead of the Feld-Code
     // (server-side, /unlock without a code) and the door goes straight to the picker. Anything
-    // else — no session, an expired one, no network — lands on the code screen as before,
+    // else — no session, an expired one, no network — stays on the code screen as before,
     // without that attempt counting. `loading` stays up meanwhile, so the code screen does
     // not flash for somebody who never needed it.
+    //
+    // Only a «yes» moves the page. A «no» or a failure must not set the code screen: a phone
+    // without a token is on it already (`viewMode` starts there, and `forget` goes back to it).
+    // On a weak link the answer can come after the cover has lifted and after a typed Feld-Code
+    // was accepted. Setting the code screen then put the crew back at six empty boxes (12.2026).
     let alive = true
     apiClient
       .unlockFeldWithSession(linkToken)
       .then((data) => {
-        if (!alive) return
-        if (data) {
-          admit(data.token)
-          showPicker(data)
-        } else {
-          setViewMode('code')
-        }
+        if (!alive || !data) return
+        admit(data.token)
+        showPicker(data)
       })
       .catch((err) => {
-        if (!alive) return
-        refuse(err instanceof FeldUnlockError ? err.failure : null)
-        setViewMode('code')
+        if (alive) refuse(err instanceof FeldUnlockError ? err.failure : null)
       })
       .finally(() => {
         if (alive) setLoading(false)

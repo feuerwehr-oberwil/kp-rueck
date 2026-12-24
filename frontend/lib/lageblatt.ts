@@ -14,6 +14,7 @@
  */
 
 import { apiClient } from '@/lib/api-client'
+import { localDay } from '@/lib/local-day'
 
 /** localStorage key for the per-device Lageblatt auto-download. */
 export const LAGEBLATT_AUTODOWNLOAD_KEY = 'kp-lageblatt-autodownload'
@@ -41,7 +42,7 @@ export function downloadLageblatt(eventId: string, eventName: string) {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'ereignis'
     const now = new Date()
-    const stamp = `${now.toISOString().slice(0, 10)}-${now.toTimeString().slice(0, 5).replace(':', '')}`
+    const stamp = `${localDay(now)}-${now.toTimeString().slice(0, 5).replace(':', '')}`
     const url = window.URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

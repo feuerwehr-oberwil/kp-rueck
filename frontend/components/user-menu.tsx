@@ -49,6 +49,7 @@ import {
 } from '@/lib/lageblatt';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/components/ui/hover-card';
 import { onAppEvent, openCommandPalette } from '@/lib/app-events';
+import { localDay } from '@/lib/local-day';
 
 interface UserMenuProps {
   // Quick action callbacks (optional, for pages that support them)
@@ -92,8 +93,9 @@ export function UserMenu({
         .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'ereignis';
-      const date = new Date().toISOString().slice(0, 10);
-      const time = new Date().toTimeString().slice(0, 5).replace(':', '');
+      const now = new Date();
+      const date = localDay(now);
+      const time = now.toTimeString().slice(0, 5).replace(':', '');
       const filename = kind === 'pdf'
         ? `einsatztagebuch-${slug}-${date}.pdf`
         : kind === 'lageblatt'

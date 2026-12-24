@@ -19,6 +19,7 @@
 
 import type { Sparse } from '@/lib/api/wire'
 import { getApiUrl } from '@/lib/env'
+import { localDay } from '@/lib/local-day'
 
 /** What the server hands back (`GET /api/diag/export`); an error entry carries `release` and
  *  `device` only when the client sent them. */
@@ -26,9 +27,11 @@ export type DiagnosticsBundle = Sparse<'DiagnosticsExport'>
 
 /** `kp-rueck-diagnose-2026-09-10.json` — dated, so two of them in a Downloads folder are
  *  distinguishable, and prefixed with the app so a maintainer holding both apps' files can
- *  tell them apart before opening either. */
+ *  tell them apart before opening either. The day is the one of the server's stamp (UTC) as
+ *  this device counts it, and today when the stamp is missing or does not parse. */
 function diagnosticsFilename(bundle: Pick<DiagnosticsBundle, 'app' | 'generatedAt'>): string {
-  const day = bundle.generatedAt.slice(0, 10) || new Date().toISOString().slice(0, 10)
+  const generated = new Date(bundle.generatedAt)
+  const day = localDay(Number.isNaN(generated.getTime()) ? new Date() : generated)
   return `${bundle.app}-diagnose-${day}.json`
 }
 

@@ -67,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 /** Fill in the description — «Weiter» hands nothing over without one. */
@@ -90,6 +91,9 @@ describe("TelemetrySettings — handing a report over", () => {
   });
 
   it("opens the prefilled GitHub form and saves the Diagnose-Datei in the same click", async () => {
+    // The server stamped the bundle at 22:30 UTC on 9 September: 00:30 on the 10th in Zurich.
+    vi.stubEnv("TZ", "Europe/Zurich");
+    stubFetch({ ...A_BUNDLE, generatedAt: "2026-09-09T22:30:00Z" });
     const user = userEvent.setup();
     renderWithIntl(<TelemetrySettings isAdmin={false} />);
     await waitFor(() => expect(document.body.textContent).toContain("1 Fehlerprotokoll"));
@@ -104,7 +108,8 @@ describe("TelemetrySettings — handing a report over", () => {
     expect(url.searchParams.get("what")).toBe("Karte leer");
     // The diagnostics field carries the block the operator just read.
     expect(url.searchParams.get("diagnostics")).toContain(navigator.userAgent);
-    // The file is named in the confirmation, so «anhängen» points at something findable.
+    // The file is named in the confirmation, so «anhängen» points at something findable. Its
+    // day is the one on the device, not the UTC day of the stamp.
     expect(String(toastSuccess.mock.calls[0][0])).toContain("kp-rueck-diagnose-2026-09-10.json");
   });
 

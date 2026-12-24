@@ -1422,6 +1422,29 @@ describe('/feld on a phone that is logged in to Rück', () => {
     expect(await screen.findByRole('heading', { name: 'Code eingeben' })).toBeInTheDocument()
     expect(unlockFeldWithSession).toHaveBeenCalledWith('poster-token')
   })
+
+  // On a weak link the session door can take longer than the cover stays: the code screen is
+  // up, the Feld-Code is typed and accepted, and the session door answers after that.
+  it.each([
+    { answer: '«no»', settle: (door: PromiseWithResolvers<null>) => door.resolve(null) },
+    { answer: 'failure', settle: (door: PromiseWithResolvers<null>) => door.reject(new Error('no answer')) },
+  ])('a late $answer of the session door does not close a door the code has opened', async ({ settle }) => {
+    const sessionDoor = Promise.withResolvers<null>()
+    unlockFeldWithSession.mockReturnValueOnce(sessionDoor.promise)
+    unlockFeld.mockResolvedValue({ token: 'picker-token', personnel: [PERSON], event_name: 'Sturm' })
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+
+    await user.type(await screen.findByRole('textbox'), '471302')
+    // The code was right: the page has left the code screen for the picker.
+    await waitFor(() => expect(screen.queryByTestId('feld-code-screen')).not.toBeInTheDocument())
+
+    await act(async () => settle(sessionDoor))
+
+    expect(screen.queryByTestId('feld-code-screen')).not.toBeInTheDocument()
+    expect(await screen.findByText('Muster Hans')).toBeInTheDocument()
+  })
 })
 
 /** #3: the person's own plan – «Ich komme um …» before they are in; no «bis» on /feld (20.11.2026). */
