@@ -1,0 +1,13 @@
+# Postgres 16 plus libfaketime 0.9.10 built WITHOUT its sleep, timer and pthread wrappers.
+# With them, a Postgres backend that waits in epoll_wait gets the REAL time in its SIGALRM
+# handler (libfaketime's `dont_fake` guard), so lock_timeout, deadlock_timeout and
+# statement_timeout look days away and never fire. The matrix moves the clock by an offset
+# only, so the wrappers have no other use here.
+FROM mirror.gcr.io/library/postgres:16
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates curl \
+ && curl -fsSL https://github.com/wolfcw/libfaketime/archive/refs/tags/v0.9.10.tar.gz | tar -xz -C /tmp \
+ && cd /tmp/libfaketime-0.9.10/src \
+ && sed -i 's/-DFAKE_SLEEP//; s/-DFAKE_TIMERS//; s/-DFAKE_PTHREAD//' Makefile \
+ && make libfaketime.so.1 \
+ && install -D -m 644 libfaketime.so.1 /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 \
+ && apt-get purge -y build-essential curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* /tmp/libfaketime-0.9.10

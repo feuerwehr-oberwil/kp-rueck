@@ -47,19 +47,24 @@ beforeEach(() => {
   push.mockReset()
 })
 
+let cacheRuns = 0
+
 describe("VehicleStatusSheet", () => {
   it("loads the fleet in one request and opens on the last data without a loading line", async () => {
+    // The sheet keeps the last fleet per Ereignis for the life of the page: an Ereignis of its
+    // own for each run, so the first mount is a first load also when the test runs again.
+    const eventId = `e-cache-${++cacheRuns}`
     api.getVehicleStatuses.mockResolvedValue([vehicle()])
-    const first = renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId="e-cache" />)
+    const first = renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId={eventId} />)
     expect(screen.getByText("Fahrzeuge werden geladen …")).toBeInTheDocument()
     expect(await screen.findByText("TLF")).toBeInTheDocument()
     expect(api.getVehicleStatuses).toHaveBeenCalledTimes(1)
-    expect(api.getVehicleStatuses).toHaveBeenCalledWith("e-cache")
+    expect(api.getVehicleStatuses).toHaveBeenCalledWith(eventId)
     first.unmount()
 
     // Reopened (a fresh mount): the TLF is there before the refresh answers.
     api.getVehicleStatuses.mockReturnValue(new Promise(() => {}))
-    renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId="e-cache" />)
+    renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId={eventId} />)
     expect(screen.getByText("TLF")).toBeInTheDocument()
     expect(screen.queryByText("Fahrzeuge werden geladen …")).not.toBeInTheDocument()
     await waitFor(() => expect(api.getVehicleStatuses).toHaveBeenCalledTimes(2))
@@ -191,7 +196,9 @@ describe("VehicleStatusSheet – the row's ⋯ menu (owner pick 3B)", () => {
 
   it("a flagged vehicle says since when, and the box is ticked", async () => {
     api.getVehicleStatuses.mockResolvedValue([
-      vehicle({ status: "unavailable", out_of_service: true, out_of_service_since: "2026-11-23T21:51:00Z" }),
+      // Late evening LOCAL time: «seit 23.11.» is the device's day in any test machine's zone
+      // (21:51 UTC is already the 24th east of UTC+2).
+      vehicle({ status: "unavailable", out_of_service: true, out_of_service_since: new Date(2026, 10, 23, 21, 51).toISOString() }),
     ])
     renderWithIntl(<VehicleStatusSheet open onOpenChange={() => {}} eventId="e-menu-flagged" canEdit />)
     expect(await screen.findByText("Nicht einsatzbereit · seit 23.11.")).toBeInTheDocument()

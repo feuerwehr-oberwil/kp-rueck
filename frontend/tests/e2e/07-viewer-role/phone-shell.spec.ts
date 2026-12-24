@@ -53,6 +53,23 @@ function watchApi(page: Page) {
   return { writes, refused };
 }
 
+/** A flat 1×1 PNG, as in tests/visual/visual.fixture.ts. */
+const FLAT_TILE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mN48ewhAAVpArBGH6AzAAAAAElFTkSuQmCC',
+  'base64',
+);
+
+/**
+ * The Lagekarte's basemap from this box, not from the internet (the tile hosts of
+ * lib/hooks/use-map-mode.ts). A tile that does not load is reported with
+ * `POST /api/diag/client-error`, which `watchApi` counts as a write: without this the spec
+ * passed or failed with the tile server's answer.
+ */
+const stubBasemap = (page: Page) =>
+  page.route(/^https:\/\/([^/]+\.)?(tile\.openstreetmap\.org|basemaps\.cartocdn\.com|server\.arcgisonline\.com)\//, (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: FLAT_TILE }),
+  );
+
 /** Open the «Mehr» sheet and return the names of its entries. */
 async function moreEntries(page: Page) {
   await bottomNav(page).getByRole('button', { name: 'Mehr Optionen' }).click();
@@ -77,6 +94,8 @@ test.describe('Viewer role — the phone shell', () => {
     await checkInForEvent(request, cookie, person.id, fixture.eventId);
     await authenticatedPage.setViewportSize(MOBILE_VIEWPORT);
     await viewerPage.setViewportSize(MOBILE_VIEWPORT);
+    await stubBasemap(authenticatedPage);
+    await stubBasemap(viewerPage);
   });
 
   test('a phone viewer gets the phone board, read only, and sends no write', { tag: '@smoke' }, async ({

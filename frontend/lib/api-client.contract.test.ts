@@ -335,6 +335,9 @@ describe('apiClient — the transport rules every method inherits', () => {
     await assertion
     expect(fetchMock).toHaveBeenCalledTimes(4)
     expect(toast.error).toHaveBeenCalledTimes(1)
+    // Its time is up. The mocked toast never closes by itself, and while «kaputt» counts as on
+    // screen the next failure with that text stays silent – also a second run of this test.
+    toast.error.mock.calls[0][1].onAutoClose()
   })
 
   // A 502 from the proxy says nothing about whether the backend committed (review F07).

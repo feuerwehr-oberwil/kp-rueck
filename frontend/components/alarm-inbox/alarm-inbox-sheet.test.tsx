@@ -106,6 +106,10 @@ const renderInbox = () =>
   )
 
 beforeEach(() => {
+  // A fixed local noon, Date only: the fixture's «3 minutes ago» is then always after local
+  // midnight, so that alarm is in «Heute zugewiesen» whenever the suite runs. On the real clock
+  // it was in «Früher» for the first three minutes of every day.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 8, 12, 0) })
   auth.current = { user: { role: 'editor' }, isAuthenticated: true, isEditor: true, isViewer: false }
   pool.fail = false
   pool.events = [{ id: 'ev', name: 'Unwetter Oberwil', training_flag: false }]
@@ -126,7 +130,10 @@ beforeEach(() => {
     alarm('a4', 'BMA Alarm Schulhaus', { received_at: minutesAgo(60 * 24 * 17) }),
   ]
 })
-afterEach(() => resetAlarmInboxForTests())
+afterEach(() => {
+  resetAlarmInboxForTests()
+  vi.useRealTimers()
+})
 
 describe('AlarmInboxSheet', () => {
   it('groups the pool, names the Einsatz an alarm became and folds «Früher»', async () => {

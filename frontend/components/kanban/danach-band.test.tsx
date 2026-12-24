@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { act, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
@@ -18,6 +18,12 @@ vi.mock("@/lib/contexts/operations-context", () => ({
 }))
 
 import { DanachBand } from "@/components/kanban/danach-band"
+
+// The list is back before each test: the test below empties it (`planned.gone`), and a second
+// run in the same module would start on an empty band.
+beforeEach(() => {
+  planned.gone = false
+})
 
 describe("DanachBand", () => {
   it("asks before the ✕ gives up the place in the queue", async () => {

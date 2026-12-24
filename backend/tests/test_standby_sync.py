@@ -847,6 +847,10 @@ async def test_the_sidecar_round_counts_what_waits_offline_and_sends_it_once_onl
     """`sync_once` as the box's sidecar runs it: its own connections, the hosted board over HTTP."""
     box = await asyncpg.connect(box_database, server_settings={"timezone": "UTC"})
     try:
+        # The box database lives for the whole module and this test commits to it. Guards left
+        # by an earlier run would make the rows below «neu offline» – led here from their first
+        # row, with no agreed state – instead of rows the mirror holds.
+        await box.execute("DROP SCHEMA IF EXISTS standby CASCADE")
         event_id, incident_id = await _same_on_both(box, hosted)
         await install_guards(box)
         async with box.transaction():
