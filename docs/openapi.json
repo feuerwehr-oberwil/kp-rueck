@@ -20075,6 +20075,8 @@
           },
           "sort_order": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
             "title": "Sort Order"
           }
         },

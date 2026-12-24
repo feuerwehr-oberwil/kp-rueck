@@ -441,6 +441,20 @@ async def test_update_category_sort_order_success(editor_client: AsyncClient, te
     assert data["updated_categories"] == 2
 
 
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_negative_location_sort_order_is_refused_and_the_list_still_answers(
+    editor_client: AsyncClient, test_material: Material
+):
+    """A material in a list has a sort order of 0 and above, so the request takes no other."""
+    saved = await editor_client.post(
+        "/api/materials/categories/sort-order",
+        json={"categories": [{"category": test_material.location, "sort_order": -1}]},
+    )
+    listed = await editor_client.get("/api/materials/")
+    assert (saved.status_code, listed.status_code) == (422, 200)
+
+
 # ============================================
 # Response Structure Tests
 # ============================================
