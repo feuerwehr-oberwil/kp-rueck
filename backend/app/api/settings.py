@@ -14,6 +14,7 @@ from ..services import branding
 from ..services import settings as settings_service
 from ..services.audit import log_action
 from ..services.settings import DEFAULT_SETTINGS
+from ..utils.answers import refusals
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -39,10 +40,8 @@ async def get_all_settings(current_user: CurrentUser, db: AsyncSession = Depends
 @router.get(
     "/branding/logo",
     response_class=Response,
-    responses={
-        200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}},
-        404: {"description": "No logo set"},
-    },
+    responses=refusals({404: "No logo is set."})
+    | {200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}},
 )
 async def get_report_logo(current_user: CurrentUser, db: AsyncSession = Depends(get_db)) -> Response:
     """The station logo as a PNG, or 404 when none is set."""
@@ -54,7 +53,11 @@ async def get_report_logo(current_user: CurrentUser, db: AsyncSession = Depends(
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
-@router.put("/branding/logo", response_model=dict[str, int])
+@router.put(
+    "/branding/logo",
+    response_model=dict[str, int],
+    responses=refusals({400: "The file is not a PNG, JPEG or WebP image.", 413: "The image is too large."}),
+)
 @limiter.limit(RateLimits.PHOTO_UPLOAD)
 async def upload_report_logo(
     request: Request,
@@ -144,7 +147,11 @@ async def reveal_alarm_webhook_secret(
     )
 
 
-@router.post("/alarm-webhook-secret/rotate", response_model=schemas.AlarmWebhookSecret)
+@router.post(
+    "/alarm-webhook-secret/rotate",
+    response_model=schemas.AlarmWebhookSecret,
+    responses=refusals({409: "The secret is set in the environment and cannot be rotated here."}),
+)
 @limiter.limit(RateLimits.SECRET_REVEAL)
 async def rotate_alarm_webhook_secret(
     current_user: CurrentAdmin,
@@ -180,7 +187,11 @@ async def rotate_alarm_webhook_secret(
     return schemas.AlarmWebhookSecret(secret=new_secret, source="database", configured=True)
 
 
-@router.get("/{key}", response_model=schemas.Setting)
+@router.get(
+    "/{key}",
+    response_model=schemas.Setting,
+    responses=refusals({403: "The value is a credential.", 404: "The setting does not exist."}),
+)
 async def get_setting(key: str, current_user: CurrentUser, db: AsyncSession = Depends(get_db)) -> Setting:
     """Get single setting. Credential-valued keys are not served here."""
     if key in settings_service.SECRET_SETTING_KEYS:
@@ -206,7 +217,11 @@ async def get_setting(key: str, current_user: CurrentUser, db: AsyncSession = De
     return setting
 
 
-@router.patch("/{key}", response_model=schemas.Setting)
+@router.patch(
+    "/{key}",
+    response_model=schemas.Setting,
+    responses=refusals({403: "The setting has a route of its own.", 404: "The setting does not exist."}),
+)
 async def update_setting(
     key: str,
     update: schemas.SettingUpdate,

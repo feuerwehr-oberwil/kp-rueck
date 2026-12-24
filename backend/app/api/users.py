@@ -16,11 +16,16 @@ from ..config import settings
 from ..database import get_db
 from ..models import User
 from ..services.audit import log_action
+from ..utils.answers import DEMO_OFF, refusals
 from ..utils.errors import ErrorMessages
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+# The reasons of these routes, for the API description.
+_NO_USER = "The account does not exist."
+_PW_RULES = "The password does not meet the rules."
 
 
 async def _hash_user_password(password: str) -> str:
@@ -49,7 +54,7 @@ async def list_users(
     return users
 
 
-@router.get("/{user_id}", response_model=schemas.UserResponse)
+@router.get("/{user_id}", response_model=schemas.UserResponse, responses=refusals({404: _NO_USER}))
 async def get_user(
     user_id: uuid.UUID,
     current_user: CurrentAdmin,
@@ -67,7 +72,12 @@ async def get_user(
     return user
 
 
-@router.post("/", response_model=schemas.UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=schemas.UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({400: _PW_RULES, 403: DEMO_OFF, 409: "The user name is taken."}),
+)
 async def create_user(
     user_data: schemas.UserCreate,
     current_user: CurrentAdmin,
@@ -118,7 +128,18 @@ async def create_user(
     return user
 
 
-@router.put("/{user_id}", response_model=schemas.UserResponse)
+@router.put(
+    "/{user_id}",
+    response_model=schemas.UserResponse,
+    responses=refusals(
+        {
+            400: "You cannot deactivate yourself or take your own admin role away.",
+            403: DEMO_OFF,
+            404: _NO_USER,
+            409: "The user name is taken.",
+        }
+    ),
+)
 async def update_user(
     user_id: uuid.UUID,
     user_data: schemas.UserUpdate,
@@ -189,7 +210,11 @@ async def update_user(
     return user
 
 
-@router.post("/{user_id}/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{user_id}/reset-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({400: _PW_RULES, 403: DEMO_OFF, 404: _NO_USER}),
+)
 async def reset_user_password(
     user_id: uuid.UUID,
     password_data: schemas.UserPasswordReset,
@@ -236,7 +261,11 @@ async def reset_user_password(
     logger.info("Password reset for user %s by admin %s", user.username, current_user.username)
 
 
-@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({400: "You cannot delete yourself.", 403: DEMO_OFF, 404: _NO_USER}),
+)
 async def delete_user(
     user_id: uuid.UUID,
     current_user: CurrentAdmin,
@@ -247,7 +276,8 @@ async def delete_user(
     """
     Deactivate or permanently delete a user (admin only).
 
-    By default, soft-deletes by setting is_active=False.
+    By default, soft-deletes by setting is_active=False: a read by id still answers 200,
+    and the account cannot sign in.
     With permanent=true, permanently removes the user from the database.
     """
     if settings.demo_mode:

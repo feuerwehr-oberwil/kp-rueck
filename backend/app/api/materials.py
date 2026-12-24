@@ -15,10 +15,15 @@ from ..config import settings
 from ..crud import materials as crud
 from ..database import get_db
 from ..models import Material, MaterialGroup
+from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_material_update
 
 router = APIRouter(prefix="/materials", tags=["materials"])
+
+# The reasons of these routes, for the API description.
+_NO_MATERIAL = "The material does not exist."
+_NO_GROUP = "The material group does not exist."
 
 
 def _archive_refused_detail(refused: crud.ArchiveRefused) -> str:
@@ -72,7 +77,7 @@ async def list_materials(
     return await _with_usage(db, await crud.get_all_materials(db, include_archived=include_archived))
 
 
-@router.get("/{material_id}", response_model=schemas.Material)
+@router.get("/{material_id}", response_model=schemas.Material, responses=refusals({404: _NO_MATERIAL}))
 async def get_material(
     material_id: uuid.UUID,
     current_user: CurrentUser,
@@ -85,7 +90,9 @@ async def get_material(
     return (await _with_usage(db, [material]))[0]
 
 
-@router.post("/", response_model=schemas.Material, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/", response_model=schemas.Material, status_code=status.HTTP_201_CREATED, responses=refusals({404: _NO_GROUP})
+)
 async def create_material(
     material: schemas.MaterialCreate,
     request: Request,
@@ -104,7 +111,11 @@ async def create_material(
     return material_response
 
 
-@router.put("/{material_id}", response_model=schemas.Material)
+@router.put(
+    "/{material_id}",
+    response_model=schemas.Material,
+    responses=refusals({404: "The material or its group does not exist."}),
+)
 async def update_material(
     material_id: uuid.UUID,
     material: schemas.MaterialUpdate,
@@ -130,7 +141,11 @@ async def update_material(
     return material_response
 
 
-@router.post("/{material_id}/archive", response_model=schemas.Material)
+@router.post(
+    "/{material_id}/archive",
+    response_model=schemas.Material,
+    responses=refusals({404: _NO_MATERIAL, 409: "The material is assigned."}),
+)
 async def archive_material(
     material_id: uuid.UUID,
     request: Request,
@@ -157,7 +172,7 @@ async def archive_material(
     return material_response
 
 
-@router.post("/{material_id}/restore", response_model=schemas.Material)
+@router.post("/{material_id}/restore", response_model=schemas.Material, responses=refusals({404: _NO_MATERIAL}))
 async def restore_material(
     material_id: uuid.UUID,
     request: Request,
@@ -176,7 +191,16 @@ async def restore_material(
     return material_response
 
 
-@router.delete("/{material_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{material_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals(
+        {
+            404: _NO_MATERIAL,
+            409: "The material is assigned. With `permanent`: it is not archived yet, or the history of an Einsatz names it.",
+        }
+    ),
+)
 async def delete_material(
     material_id: uuid.UUID,
     request: Request,
@@ -192,7 +216,8 @@ async def delete_material(
     """Delete material (editor only).
 
     Default is an archive — reversible, and the row really does leave every list;
-    it refuses with 409 while the material stands on a live Einsatz.
+    it refuses with 409 while the material stands on a live Einsatz. A read by id still
+    answers 200 after it, with `archived_at` set.
     `?permanent=true` is the purge for test entries and typos; it refuses with 409
     unless the material is archived and has no live Einsatz history.
     """
@@ -297,7 +322,7 @@ async def create_material_group(
     return db_group
 
 
-@groups_router.put("/{group_id}", response_model=schemas.MaterialGroupResponse)
+@groups_router.put("/{group_id}", response_model=schemas.MaterialGroupResponse, responses=refusals({404: _NO_GROUP}))
 async def update_material_group(
     group_id: uuid.UUID,
     group_update: schemas.MaterialGroupUpdate,
@@ -335,7 +360,11 @@ async def update_material_group(
     return db_group
 
 
-@groups_router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+@groups_router.delete(
+    "/{group_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: _NO_GROUP, 409: "Material is still in the group."}),
+)
 async def delete_material_group(
     group_id: uuid.UUID,
     current_user: CurrentEditor,
