@@ -30,6 +30,8 @@ from app.models import (
     FieldRequest,
     Incident,
     IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
     Material,
     Notification,
     Personnel,
@@ -875,6 +877,100 @@ class TestRapportParity:
         rows = {row["name"]: row for row in response.json()["materials"]}
         assert rows["Tauchpumpe TP-4"]["left_on_site"] is True
         assert rows["Ölbindemittel"]["left_on_site"] is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("door", ["board", "feld"])
+    async def test_a_tick_for_material_that_is_gone_is_kept(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+        door: str,
+    ):
+        """The KP removes the unit while the crew types: its answer stays, under the name it saw."""
+        incident = await _make_incident(db_session, test_event, test_user)
+        person = await _make_person(db_session, "Meier Anna")
+        await _assign(db_session, incident, person)
+        pump = Material(id=uuid4(), name="Tauchpumpe TP-4", type="Sonstiges", location="Depot", status="available")
+        binder = Material(
+            id=uuid4(), name="Ölbindemittel", type="Sonstiges", location="Depot", status="available", consumable=True
+        )
+        db_session.add_all([pump, binder])
+        await db_session.commit()
+        units = [pump, binder]
+        assignments = [
+            IncidentAssignment(incident_id=incident.id, resource_type="material", resource_id=unit.id) for unit in units
+        ]
+        db_session.add_all(assignments)
+        await db_session.commit()
+        if door == "board":
+            url, params = f"/api/incidents/{incident.id}/rapport", {}
+        else:
+            url = f"/api/feld/incidents/{incident.id}/rapport"
+            params = {
+                "token": await feld_device_token(db_session, test_event.id, person.id),
+                "personnel_id": str(person.id),
+            }
+        pump_id, binder_id = [str(assignment.id) for assignment in assignments]
+        prefilled = [{"assignment_id": pump_id, "used": True}, {"assignment_id": binder_id, "used": True}]
+        draft = await editor_client.put(url, params=params, json={"is_draft": True, "materials": prefilled})
+        assert draft.status_code == 200, draft.text
+        for row in [*assignments, *units]:
+            await db_session.delete(row)
+        await db_session.commit()
+
+        answers = [
+            {"assignment_id": pump_id, "used": True, "left_on_site": True},
+            {"assignment_id": binder_id, "used": False, "left_on_site": True},
+            {"assignment_id": str(uuid4()), "used": False},
+        ]
+        saved = await editor_client.put(url, params=params, json={"is_draft": False, "materials": answers})
+
+        assert saved.status_code == 200, saved.text
+        read = await editor_client.get(url, params=params)
+        for answer in (saved, read):
+            rows = answer.json()["materials"]
+            assert [
+                (row["name"], row["material_id"], row["consumable"], row["used"], row["left_on_site"]) for row in rows
+            ] == [
+                ("Tauchpumpe TP-4", None, False, True, True),
+                ("Ölbindemittel", None, True, False, False),
+                ("Unbekannt", None, False, False, False),
+            ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("holder", ["incident", "auftrag"])
+    async def test_a_tick_for_a_unit_held_elsewhere_adds_no_row(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User, holder: str
+    ):
+        """Only this Einsatz's own units are its Rapport's to answer."""
+        incident = await _make_incident(db_session, test_event, test_user)
+        pump = Material(id=uuid4(), name="Tauchpumpe TP-4", type="Sonstiges", location="Depot", status="available")
+        group = IncidentGroup(event_id=test_event.id, name="Keller auspumpen", created_by=test_user.id)
+        db_session.add_all([pump, group])
+        await db_session.flush()
+        held: IncidentAssignment | IncidentGroupAssignment
+        if holder == "incident":
+            other = await _make_incident(db_session, test_event, test_user)
+            held = IncidentAssignment(incident_id=other.id, resource_type="material", resource_id=pump.id)
+        else:
+            held = IncidentGroupAssignment(incident_group_id=group.id, resource_type="material", resource_id=pump.id)
+        db_session.add(held)
+        await db_session.commit()
+
+        saved = await editor_client.put(
+            f"/api/incidents/{incident.id}/rapport",
+            json={
+                "is_draft": False,
+                "materials": [{"assignment_id": str(held.id), "used": True, "left_on_site": True}],
+            },
+        )
+
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["materials"] == []
 
     @pytest.mark.asyncio
     @pytest.mark.api

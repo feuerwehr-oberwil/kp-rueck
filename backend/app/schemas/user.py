@@ -63,6 +63,10 @@ NewPassword = Annotated[
 ]
 
 
+#: Not blank (`api/users.py::_refuse_blank_username` says it in a sentence).
+NewUsername = Annotated[str, Field(json_schema_extra={"minLength": 1, "maxLength": 50, "pattern": r"\S"})]
+
+
 class UserBase(BaseModel):
     """Base user schema."""
 
@@ -74,6 +78,7 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     """Schema for creating user (admin only)."""
 
+    username: NewUsername
     password: NewPassword
 
 
@@ -82,7 +87,7 @@ class UserUpdate(BaseModel):
 
     model_config = STATES_NOT_NULL
 
-    username: StatedText50 | None = None
+    username: NewUsername | None = None
     role: UserRole | None = None
     display_name: StatedText100 | None = None
     is_active: bool | None = None

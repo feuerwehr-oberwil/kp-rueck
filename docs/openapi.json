@@ -27319,16 +27319,16 @@
             }
           },
           "422": {
-            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "description": "The user name is blank. A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
               "application/json": {
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/HTTPValidationError"
+                      "$ref": "#/components/schemas/Refusal"
                     },
                     {
-                      "$ref": "#/components/schemas/Refusal"
+                      "$ref": "#/components/schemas/HTTPValidationError"
                     }
                   ]
                 }
@@ -27534,16 +27534,16 @@
             }
           },
           "422": {
-            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "description": "The user name is blank. A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
               "application/json": {
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/HTTPValidationError"
+                      "$ref": "#/components/schemas/Refusal"
                     },
                     {
-                      "$ref": "#/components/schemas/Refusal"
+                      "$ref": "#/components/schemas/HTTPValidationError"
                     }
                   ]
                 }
@@ -27557,7 +27557,7 @@
           "users"
         ],
         "summary": "Delete User",
-        "description": "Deactivate or permanently delete a user (admin only).\n\nBy default, soft-deletes by setting is_active=False: a read by id still answers 200,\nand the account cannot sign in.\nWith permanent=true, permanently removes the user from the database.",
+        "description": "Deactivate or permanently delete a user (admin only).\n\nBy default, soft-deletes by setting is_active=False: a read by id still answers 200,\nand the account cannot sign in.\nWith permanent=true, removes the row of an account that never did anything. An account that\nthe history names (audit log, Einsätze, Rapporte) stays: 409, and the history keeps who did it.",
         "operationId": "delete_user_api_users__user_id__delete",
         "security": [
           {
@@ -27622,6 +27622,16 @@
           },
           "404": {
             "description": "The account does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "With `permanent`: the history names this account.",
             "content": {
               "application/json": {
                 "schema": {
@@ -39485,8 +39495,15 @@
             "title": "Assignment Id"
           },
           "material_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Material Id"
           },
           "name": {
@@ -42106,8 +42123,15 @@
             "title": "Assignment Id"
           },
           "material_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Material Id"
           },
           "name": {
@@ -46151,6 +46175,8 @@
           "username": {
             "type": "string",
             "maxLength": 50,
+            "minLength": 1,
+            "pattern": "\\S",
             "title": "Username"
           },
           "role": {
@@ -46207,6 +46233,8 @@
           "username": {
             "type": "string",
             "maxLength": 50,
+            "minLength": 1,
+            "pattern": "\\S",
             "title": "Username"
           },
           "role": {

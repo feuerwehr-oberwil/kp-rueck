@@ -33,6 +33,7 @@ from ...services import notification_params as texts
 from ...services.audit import log_action
 from ...services.notification_service import create_field_notification
 from ...services.photo_storage import photo_storage
+from ...services.rapport_rows import material_checklist_rows
 from ...utils.error_codes import CodedHTTPException, ErrorCode
 from ..locking import lock_incident_with_group
 from .rapport_reconcile import (
@@ -113,6 +114,20 @@ async def _board_material_units(
         ordered.append(unit)
         by_assignment[assignment.id] = unit
     return ordered, by_assignment
+
+
+async def _assignments_held_elsewhere(
+    db: AsyncSession, incident_id: uuid.UUID, assignment_ids: set[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Which of these assignments belong to another Einsatz or to an Auftrag: not this Rapport's to answer."""
+    if not assignment_ids:
+        return set()
+    others = await db.scalars(
+        select(IncidentAssignment.id)
+        .where(IncidentAssignment.id.in_(assignment_ids), IncidentAssignment.incident_id != incident_id)
+        .union_all(select(IncidentGroupAssignment.id).where(IncidentGroupAssignment.id.in_(assignment_ids)))
+    )
+    return set(others)
 
 
 def _stored_assignment_ids(stored: Sequence[object] | None) -> set[uuid.UUID]:
@@ -655,22 +670,29 @@ async def save_rapport(
         # A unit that vanished from the board but was answered in THIS payload
         # keeps that answer — the reconciliation would otherwise have dropped a
         # row the crew just filled in. "Answered" means contradicting the board
-        # (§18.32): a still-ticked `gebraucht` is the default, not a report.
+        # (§18.32): a still-ticked `gebraucht` is the default, not a report. An
+        # assignment that lives on elsewhere did not vanish: it is skipped.
         answered_ids = {row["assignment_id"] for row in merged}
+        seen = {str(row.get("assignment_id")): row for row in material_checklist_rows(report)}
+        unmatched = set(ticks) - answered_ids - set(board_by_assignment)
+        elsewhere = await _assignments_held_elsewhere(db, incident.id, unmatched)
         for assignment_id, tick in ticks.items():
-            if assignment_id in answered_ids or assignment_id in board_by_assignment:
+            if assignment_id not in unmatched or assignment_id in elsewhere:
                 continue
-            if tick.used and not tick.left_on_site:
+            stored = seen.get(str(assignment_id))
+            consumable = stored is not None and bool(stored.get("consumable"))
+            left_on_site = bool(tick.left_on_site) and not consumable
+            if tick.used and not left_on_site:
                 continue
             merged.append(
                 {
                     "assignment_id": assignment_id,
                     "material_id": None,
-                    "name": "Unbekannt",
+                    "name": (stored and stored.get("name")) or "Unbekannt",
                     "location": None,
-                    "consumable": False,
+                    "consumable": consumable,
                     "used": bool(tick.used),
-                    "left_on_site": bool(tick.left_on_site),
+                    "left_on_site": left_on_site,
                     "on_board": False,
                 }
             )

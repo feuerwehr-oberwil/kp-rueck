@@ -32,7 +32,7 @@ from app.auth.login_throttle import login_throttle
 from app.auth.security import hash_password
 from app.config import settings as app_settings
 from app.main import app
-from app.models import AuditLog, User
+from app.models import AuditLog, Closure, Event, IncidentGroup, User
 from tests.conftest import TEST_PASSWORD
 
 NEW_PASSWORD = "brandneuespasswort"  # >= MIN_PASSWORD_LENGTH (12)
@@ -326,6 +326,20 @@ class TestCreateUser:
 
         result = await db_session.execute(select(User).where(User.username == "falsche_rolle"))
         assert result.scalar_one_or_none() is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("username", ["", "   "])
+    async def test_blank_username_is_refused(self, admin_client: AsyncClient, target_user: User, username: str):
+        created = await admin_client.post(
+            "/api/users/", json={"username": username, "password": NEW_PASSWORD, "role": "editor"}
+        )
+        renamed = await admin_client.put(f"/api/users/{target_user.id}", json={"username": username})
+
+        for response in (created, renamed):
+            assert response.status_code == 422
+            assert response.json()["detail"] == "Der Benutzername darf nicht leer sein"
+        names = [user["username"] for user in (await admin_client.get("/api/users/")).json()]
+        assert username not in names and "ziel_benutzer" in names
 
     @pytest.mark.asyncio
     async def test_duplicate_username_is_refused(self, admin_client: AsyncClient, target_user: User):
@@ -761,33 +775,36 @@ class TestDeleteUser:
         assert entries[0].changes_json == {"username": "ziel_benutzer", "action": "deactivated"}
 
     @pytest.mark.asyncio
-    async def test_permanent_delete_of_an_account_with_history(
-        self, admin_client: AsyncClient, target_user: User, db_session: AsyncSession
+    @pytest.mark.parametrize("trace", ["login", "auftrag", "closure"])
+    async def test_permanent_delete_of_an_account_with_history_is_refused(
+        self, admin_client: AsyncClient, target_user: User, test_event: Event, db_session: AsyncSession, trace: str
     ):
-        """The realistic case: the person has used the system, so `audit_log.user_id`
-        points at them. That column is a plain FK with no ON DELETE rule, so the delete
-        only succeeds because SQLAlchemy nullifies the children first — which is worth
-        pinning down, because it means the trail keeps the *events* but loses who did
-        them. Re-check this if the relationship or the FK ever grows a cascade.
-        """
-        async with logged_in("ziel_benutzer", TEST_PASSWORD):
-            pass  # the login itself writes an audit row attributed to this account
-
-        own_actions = await db_session.execute(
-            select(AuditLog).where(AuditLog.user_id == target_user.id, AuditLog.action_type == "login_success")
-        )
-        assert own_actions.scalars().first() is not None
+        """The history says who did what, so an account that stands in it stays: also where
+        the database would only have cleared the name (`SET NULL`, or SQLAlchemy before the delete)."""
+        if trace == "login":
+            async with logged_in("ziel_benutzer", TEST_PASSWORD):
+                pass  # the login writes an audit row of this account
+            written_by = select(AuditLog.user_id).where(AuditLog.action_type == "login_success")
+        elif trace == "auftrag":
+            db_session.add(IncidentGroup(event_id=test_event.id, name="Route Nord", created_by=target_user.id))
+            written_by = select(IncidentGroup.created_by)
+        else:
+            db_session.add(
+                Closure(
+                    event_id=test_event.id, latitude=47.5, longitude=7.5, text="Gesperrt", created_by=target_user.id
+                )
+            )
+            written_by = select(Closure.created_by)
+        await db_session.commit()
 
         response = await admin_client.delete(f"/api/users/{target_user.id}?permanent=true")
-        assert response.status_code == 204
 
-        db_session.expire_all()
-        orphaned = await db_session.execute(
-            select(AuditLog).where(AuditLog.resource_id == target_user.id, AuditLog.action_type == "login_success")
+        assert response.status_code == 409
+        assert response.json()["detail"] == (
+            "Dieses Konto steht im Protokoll oder an einem Einsatz und bleibt darum erhalten. "
+            "Deaktiviert kann es sich nicht mehr anmelden."
         )
-        entry = orphaned.scalars().first()
-        assert entry is not None, "the login event survives the account"
-        assert entry.user_id is None, "but its attribution does not"
+        assert target_user.id in (await db_session.scalars(written_by)).all()
 
     @pytest.mark.asyncio
     async def test_permanent_delete_is_audited_with_the_lost_username(
