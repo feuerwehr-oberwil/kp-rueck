@@ -14,6 +14,7 @@ import type { FeldUnlockFailure } from '@/lib/api/resources/feld'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { bootGates } from '@/lib/boot-cover'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { ApiFeldAssignment, ApiFeldMaterialItem, ApiFeldPersonnel } from '@/lib/api/types'
 import { ApiError, NetworkError } from '@/lib/api/types/common'
@@ -1445,6 +1446,55 @@ describe('/feld on a phone that is logged in to Rück', () => {
 
     expect(screen.queryByTestId('feld-code-screen')).not.toBeInTheDocument()
     expect(await screen.findByText('Muster Hans')).toBeInTheDocument()
+  })
+
+  it('shows the names as soon as the Feld-Code is accepted, before the session door has answered', async () => {
+    unlockFeldWithSession.mockReturnValueOnce(new Promise(() => {}))
+    unlockFeld.mockResolvedValue({ token: 'picker-token', personnel: [PERSON], event_name: 'Sturm' })
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+
+    await user.type(await screen.findByRole('textbox'), '471302')
+
+    expect(await screen.findByText('Muster Hans')).toBeInTheDocument()
+    // The page is done loading too: the cover and the top bar do not wait for the session door.
+    expect(bootGates.snapshot().open).toBe(true)
+  })
+
+  // The same weak link on a phone that is logged in to Rück: the code is typed and the name is
+  // picked before the session door says «yes». The token of that «yes» is bound to no person.
+  it('a late «yes» of the session door leaves a crew member on their own list, with their own token', async () => {
+    const sessionDoor = Promise.withResolvers<{ token: string; personnel: ApiFeldPersonnel[]; event_name: string }>()
+    unlockFeldWithSession.mockReturnValueOnce(sessionDoor.promise)
+    unlockFeld.mockResolvedValue({ token: 'picker-token', personnel: [PERSON], event_name: 'Sturm' })
+    claimFeldPerson.mockResolvedValue({ token: 'bound-token', personnel_id: 'p-1' })
+    getFeldAssignments.mockResolvedValue({
+      personnel_id: 'p-1',
+      personnel_name: 'Muster Hans',
+      personnel_role: 'Offizier',
+      event_id: 'e-1',
+      event_name: 'Sturm',
+      assignments: [assignment()],
+      message_chips: [],
+    })
+    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+
+    await user.type(await screen.findByRole('textbox'), '471302')
+    await user.click(await screen.findByText('Muster Hans'))
+    await screen.findByText('Hauptstrasse 1')
+
+    await act(async () => sessionDoor.resolve({ token: 'session-token', personnel: [PERSON], event_name: 'Sturm' }))
+
+    expect(screen.getByText('Hauptstrasse 1')).toBeInTheDocument()
+    // The next load of the list still carries the token that is bound to the person.
+    getFeldAssignments.mockClear()
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(getFeldAssignments).toHaveBeenCalledWith('p-1', 'bound-token'))
   })
 })
 

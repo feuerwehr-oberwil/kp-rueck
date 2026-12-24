@@ -226,11 +226,13 @@ function FeldSurface() {
     preselectApplied.current = false
   }, [resetList])
 
-  /** An unlock (the code, or a Rück session) brings the picker with it. */
+  /** An unlock (the code, or a Rück session) brings the picker with it, and the door has decided:
+   *  the names show at once, also while the session door has not answered yet (a weak link). */
   const showPicker = useCallback((unlock: ApiFeldUnlockResponse) => {
     setPersonnel(unlock.personnel)
     setDoorEventName(unlock.event_name)
     setViewMode('list')
+    setLoading(false)
   }, [])
 
   const {
@@ -242,6 +244,15 @@ function FeldSurface() {
     codeScreen,
     notMeDialog,
   } = useFeldDoor({ linkToken, atDoor: viewMode === 'code', onUnlocked: showPicker, onForget: forgetPersonAndPlace })
+
+  /** The session door's «yes». It opens the door only while the phone still stands at it. After a
+   *  typed Feld-Code and a picked name, its token (bound to no person) would put the picker back
+   *  over the crew's own list, and the next load of that list would be refused. */
+  const enterWithSession = useEffectEvent((unlock: ApiFeldUnlockResponse) => {
+    if (viewMode !== 'code') return
+    admit(unlock.token)
+    showPicker(unlock)
+  })
 
   /** Load this person's list with the door's token (or the one just handed over), and bring
    *  back the person a cookie-restored device has not picked; a 401 sends the device back to the
@@ -321,17 +332,16 @@ function FeldSurface() {
     // without that attempt counting. `loading` stays up meanwhile, so the code screen does
     // not flash for somebody who never needed it.
     //
-    // Only a «yes» moves the page. A «no» or a failure must not set the code screen: a phone
-    // without a token is on it already (`viewMode` starts there, and `forget` goes back to it).
-    // On a weak link the answer can come after the cover has lifted and after a typed Feld-Code
-    // was accepted. Setting the code screen then put the crew back at six empty boxes (12.2026).
+    // Only a «yes» moves the page, and only at the door (`enterWithSession`). A «no» or a failure
+    // must not set the code screen: a phone without a token is on it already (`viewMode` starts
+    // there, and `forget` goes back to it). On a weak link the answer can come after the cover
+    // has lifted and after a typed Feld-Code was accepted. Setting the code screen then put the
+    // crew back at six empty boxes (12.2026).
     let alive = true
     apiClient
       .unlockFeldWithSession(linkToken)
       .then((data) => {
-        if (!alive || !data) return
-        admit(data.token)
-        showPicker(data)
+        if (alive && data) enterWithSession(data)
       })
       .catch((err) => {
         if (alive) refuse(err instanceof FeldUnlockError ? err.failure : null)
@@ -602,7 +612,6 @@ function FeldSurface() {
       <FeldPersonPicker
         eventName={eventName}
         personnel={personnel}
-        loading={loading}
         searchTerm={searchTerm}
         onSearchTermChange={setSearchTerm}
         onSelect={person => void handleSelectPerson(person)}
