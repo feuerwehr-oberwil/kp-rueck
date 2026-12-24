@@ -12,7 +12,9 @@ matrix/aggregate.py <out folder>           # pass rate per test and cell, prints
 
 `P01_OUT` names the output folder (default `matrix/out`). One run writes
 `runs/<suite>/<cell>/<label>/` (`log.txt`, `junit.xml`, `meta.env`, `tests.tsv`) and appends a
-row to `RESULTS.tsv`. Arguments after `--` go to the test runner, so one test in one cell is:
+row to `RESULTS.tsv`. One folder is one run: without a label the folder is named after date,
+time and process id, and `run.sh` refuses a label that was used before for the same suite and
+cell. Arguments after `--` go to the test runner, so one test in one cell is:
 
 ```bash
 matrix/run.sh C3 pytest repro -- tests/test_events.py::test_name
@@ -29,10 +31,12 @@ matrix/run.sh C5 e2e repro -- tests/e2e/15-time-indicators
 - The Postgres image with libfaketime, and the library itself for the Next server:
 
   ```bash
+  out=${P01_OUT:-matrix/out}
+  mkdir -p "$out/tools"
   podman build -t localhost/p01-kp-rueck-pg-faketime:16 matrix/postgres
   podman run --rm mirror.gcr.io/library/postgres:16 sh -c 'apt-get update >&2 \
     && apt-get install -y --no-install-recommends libfaketime >&2 \
-    && cat /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1' > "$P01_OUT/tools/libfaketime.so.1"
+    && cat /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1' > "$out/tools/libfaketime.so.1"
   ```
 
   Two builds of the library. `postgres/Containerfile` compiles it without its sleep, timer and

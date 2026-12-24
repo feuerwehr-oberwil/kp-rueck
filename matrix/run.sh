@@ -5,8 +5,10 @@
 #
 #   cell   C1 C2 C3 C4 C5 Z1 Z2 Z3 Z4 O1 R1 P1 P2-1 P2-max   (matrix/lib/cells.sh)
 #   suite  pytest | vitest | e2e                              (e2e needs matrix/build-frontend.sh once)
-#   label  name of this run (default: the time). Results go to $P01_OUT/runs/<suite>/<cell>/<label>/:
-#          log.txt, junit.xml, meta.env, tests.tsv – and one row is appended to $P01_OUT/RESULTS.tsv.
+#   label  name of this run (default: date, time and process id). Results go to
+#          $P01_OUT/runs/<suite>/<cell>/<label>/: log.txt, junit.xml, meta.env, tests.tsv – and one
+#          row is appended to $P01_OUT/RESULTS.tsv. One folder is one run: a label that was used
+#          before for this suite and cell is refused.
 #
 # The suites run unchanged. The cell comes from outside: environment variables (TZ, the clock
 # offset), matrix/py/sitecustomize.py (Python), matrix/vitest/ (Vitest), matrix/playwright/
@@ -30,18 +32,24 @@ root=$(cd "$here/.." && pwd)
 
 [ $# -ge 2 ] || { sed -n '2,12p' "$0" >&2; exit 2; }
 cell=$1 suite=$2; shift 2
-label=$(date +%H%M%S)
+label=$(date +%Y%m%d-%H%M%S)-$$
 if [ $# -gt 0 ] && [ "$1" != -- ]; then label=$1; shift; fi
 [ "${1:-}" = -- ] && shift
 cell_config "$cell"
 case "$suite" in pytest | vitest | e2e) ;; *) echo "unknown suite: $suite (pytest | vitest | e2e)" >&2; exit 2 ;; esac
 
-out=${P01_OUT:-$here/out}
+# Absolute paths: inner.sh changes into backend/ or frontend/ before the suite writes its report
+# and before the Next server loads the library.
+out=$(realpath -m "${P01_OUT:-$here/out}")
 run_dir=$out/runs/$suite/$cell/$label
-mkdir -p "$run_dir"
+mkdir -p "$out/runs/$suite/$cell"
+# One folder is one run. In a folder that exists, an earlier report would stand in for a run
+# that writes none, and two runs at the same time would read each other's. `mkdir` without -p
+# fails for the second of two runs that start together, too.
+mkdir "$run_dir" || { [ ! -d "$run_dir" ] || echo "one folder is one run: take another label, or none" >&2; exit 2; }
 log=$run_dir/log.txt
 pg_image=${P01_PG_IMAGE:-localhost/p01-kp-rueck-pg-faketime:16}
-faketime_lib=${P01_FAKETIME_LIB:-$out/tools/libfaketime.so.1}
+faketime_lib=$(realpath -m "${P01_FAKETIME_LIB:-$out/tools/libfaketime.so.1}")
 workers=${P01_WORKERS:-$CELL_WORKERS}
 # The specs share one board and the repository's Playwright config pins one worker: only
 # P2-max leaves that.
@@ -128,7 +136,9 @@ if [ "$CELL_BUSY" -gt 0 ]; then
 fi
 
 # The wrapper configs in matrix/ import the frontend's packages (vitest, @playwright/test).
-[ -e "$here/node_modules" ] || ln -s ../frontend/node_modules "$here/node_modules"
+# -f: a link that is there but leads nowhere yet (no frontend/node_modules) is no error, and
+# neither is a second run that makes the link at the same moment.
+[ -e "$here/node_modules" ] || ln -sfn ../frontend/node_modules "$here/node_modules"
 
 started=$(date +%s)
 cat >"$run_dir/meta.env" <<META
