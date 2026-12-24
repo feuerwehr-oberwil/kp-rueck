@@ -45,7 +45,7 @@
  */
 
 import { formatDateTime, formatTime } from '@/lib/format-time'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useTranslations } from 'next-intl'
@@ -322,7 +322,8 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   // because saves come back through `get_rapport` with the flag re-evaluated.
   const concurrentAt = rapport?.concurrent_editor?.at ?? null
   const [concurrentExpired, setConcurrentExpired] = useState(false)
-  useEffect(() => {
+  // Layout effect: a window that lapsed before the load must not show for a frame.
+  useLayoutEffect(() => {
     setConcurrentExpired(false)
     if (!concurrentAt) return
     const remaining = CONCURRENT_EDITOR_TTL_MS - (Date.now() - new Date(concurrentAt).getTime())
