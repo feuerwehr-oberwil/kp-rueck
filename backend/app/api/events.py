@@ -22,6 +22,7 @@ from ..models import Event, EventLead, User
 from ..services import share_links
 from ..services.audit import log_action
 from ..services.tokens import LinkKind
+from ..utils.answers import NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_event_update, broadcast_personnel_update
 
@@ -82,7 +83,7 @@ def _archived_by_for(event: Event, user: User) -> str | None:
     return event.archived_by if user.role in ("editor", "admin") else None
 
 
-@router.get("/{event_id}", response_model=schemas.EventResponse)
+@router.get("/{event_id}", response_model=schemas.EventResponse, responses=refusals({404: NO_EVENT}))
 async def get_event(
     event_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -110,7 +111,7 @@ async def get_event(
     return schemas.EventResponse.model_validate(event_dict)
 
 
-@router.get("/{event_id}/restliste", response_model=schemas.EventRestliste)
+@router.get("/{event_id}/restliste", response_model=schemas.EventRestliste, responses=refusals({404: NO_EVENT}))
 async def get_event_restliste(
     event_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -130,7 +131,12 @@ async def get_event_restliste(
     return schemas.EventRestliste(**await feld_crud.event_restliste(db, event_id))
 
 
-@router.post("/", response_model=schemas.EventResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=schemas.EventResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({409: "A visitor of the public demo has their number of Ereignisse."}),
+)
 @limiter.limit(RateLimits.DEMO_EVENT, exempt_when=lambda: not settings.demo_mode)
 async def create_event(
     request: Request,
@@ -162,7 +168,7 @@ async def create_event(
     return schemas.EventResponse.model_validate(event_dict)
 
 
-@router.put("/{event_id}", response_model=schemas.EventResponse)
+@router.put("/{event_id}", response_model=schemas.EventResponse, responses=refusals({404: NO_EVENT}))
 async def update_event(
     event_id: uuid.UUID,
     event_data: schemas.EventUpdate,
@@ -191,7 +197,11 @@ async def update_event(
     return schemas.EventResponse.model_validate(event_dict)
 
 
-@router.post("/{event_id}/archive", response_model=schemas.EventResponse)
+@router.post(
+    "/{event_id}/archive",
+    response_model=schemas.EventResponse,
+    responses=refusals({404: NO_EVENT, 409: "The Ereignis changed after the check that was sent."}),
+)
 async def archive_event(
     event_id: uuid.UUID,
     request: Request,
@@ -251,7 +261,7 @@ async def archive_event(
     return schemas.EventResponse.model_validate(event_dict)
 
 
-@router.post("/{event_id}/unarchive", response_model=schemas.EventResponse)
+@router.post("/{event_id}/unarchive", response_model=schemas.EventResponse, responses=refusals({404: NO_EVENT}))
 async def unarchive_event(
     event_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -281,7 +291,11 @@ async def unarchive_event(
     return schemas.EventResponse.model_validate(event_dict)
 
 
-@router.post("/{event_id}/share-links/{kind}/revoke", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{event_id}/share-links/{kind}/revoke",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: NO_EVENT, 409: "The other system leads this Ereignis."}),
+)
 async def revoke_share_links(
     event_id: uuid.UUID,
     kind: LinkKind,
@@ -321,7 +335,11 @@ async def revoke_share_links(
     )
 
 
-@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{event_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: NO_EVENT, 409: "The Ereignis is not archived, or the other system leads it."}),
+)
 async def delete_event(
     event_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],

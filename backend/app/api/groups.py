@@ -22,6 +22,7 @@ from ..crud.manual_order import OrderChangedError
 from ..crud.planned_assignments import ResourceBusyError
 from ..database import get_db
 from ..models import IncidentGroup, IncidentGroupAssignment
+from ..utils.answers import EVENT_ARCHIVED, NO_AUFTRAG, NO_EVENT, NOT_ASSIGNABLE, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
@@ -45,7 +46,12 @@ async def list_groups(
     return await crud.list_groups_by_event(db, event_id)
 
 
-@router.post("/", response_model=schemas.IncidentGroupResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=schemas.IncidentGroupResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({404: NO_EVENT, 409: EVENT_ARCHIVED}),
+)
 async def create_group(
     group: schemas.IncidentGroupCreate,
     request: Request,
@@ -83,7 +89,7 @@ async def reorder_groups(
         )
 
 
-@router.patch("/{group_id}", response_model=schemas.IncidentGroupResponse)
+@router.patch("/{group_id}", response_model=schemas.IncidentGroupResponse, responses=refusals({404: NO_AUFTRAG}))
 async def update_group(
     group_id: uuid.UUID,
     group_update: schemas.IncidentGroupUpdate,
@@ -102,7 +108,9 @@ async def update_group(
     return response
 
 
-@router.post("/{group_id}/announce", response_model=schemas.IncidentGroupResponse)
+@router.post(
+    "/{group_id}/announce", response_model=schemas.IncidentGroupResponse, responses=refusals({404: NO_AUFTRAG})
+)
 async def record_group_announcement(
     group_id: uuid.UUID,
     announcement: schemas.GroupAnnouncementRequest,
@@ -125,7 +133,7 @@ async def record_group_announcement(
     return response
 
 
-@router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT, responses=refusals({404: NO_AUFTRAG}))
 async def delete_group(
     group_id: uuid.UUID,
     request: Request,
@@ -144,7 +152,11 @@ async def delete_group(
     background_tasks.add_task(broadcast_incident_update, {"event_id": event_id}, "refresh")
 
 
-@router.post("/{group_id}/stops/reorder", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{group_id}/stops/reorder",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: NO_AUFTRAG, 409: "The stops changed meanwhile."}),
+)
 async def reorder_stops(
     group_id: uuid.UUID,
     reorder: schemas.GroupStopsReorder,
@@ -186,7 +198,11 @@ async def reorder_stops(
         background_tasks.add_task(broadcast_incident_update, {"event_id": str(group.event_id)}, "refresh")
 
 
-@router.post("/{group_id}/stops", response_model=schemas.IncidentGroupResponse)
+@router.post(
+    "/{group_id}/stops",
+    response_model=schemas.IncidentGroupResponse,
+    responses=refusals({404: NO_AUFTRAG, 409: "An Einsatz is of another Ereignis, or a stop changed meanwhile."}),
+)
 async def add_stops(
     group_id: uuid.UUID,
     body: schemas.AddStopsRequest,
@@ -232,7 +248,16 @@ async def add_stops(
     return response
 
 
-@router.post("/{group_id}/transfer", response_model=schemas.TransferToAuftragResponse)
+@router.post(
+    "/{group_id}/transfer",
+    response_model=schemas.TransferToAuftragResponse,
+    responses=refusals(
+        {
+            404: "The Auftrag or the Einsatz does not exist.",
+            409: "The Einsatz is a stop already, is closed or of another Ereignis, or the Auftrag cannot take its resources.",
+        }
+    ),
+)
 async def transfer_to_auftrag(
     group_id: uuid.UUID,
     body: schemas.TransferToAuftragRequest,
@@ -255,7 +280,16 @@ async def transfer_to_auftrag(
     return schemas.TransferToAuftragResponse.model_validate(result)
 
 
-@router.post("/{group_id}/transfer/undo", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{group_id}/transfer/undo",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals(
+        {
+            404: "The Auftrag or the Einsatz does not exist.",
+            409: "The assignments changed meanwhile, or the Einsatz cannot take them back.",
+        }
+    ),
+)
 async def undo_transfer_to_auftrag(
     group_id: uuid.UUID,
     body: schemas.TransferToAuftragUndoRequest,
@@ -290,7 +324,11 @@ async def _broadcast_membership(background_tasks: BackgroundTasks, db: AsyncSess
     background_tasks.add_task(broadcast_assignment_update, {"group_id": str(group_id)} | event, "refresh")
 
 
-@router.delete("/{group_id}/stops/{incident_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{group_id}/stops/{incident_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The Auftrag does not exist, or the Einsatz is not a stop of it."}),
+)
 async def remove_stop(
     group_id: uuid.UUID,
     incident_id: uuid.UUID,
@@ -313,7 +351,17 @@ async def remove_stop(
     background_tasks.add_task(broadcast_incident_update, {"event_id": event_id}, "refresh")
 
 
-@router.post("/{group_id}/assign", response_model=schemas.GroupAssignmentResponse)
+@router.post(
+    "/{group_id}/assign",
+    response_model=schemas.GroupAssignmentResponse,
+    responses=refusals(
+        {
+            404: "The Auftrag or the resource does not exist.",
+            409: f"The resource is busy (`resource_busy`). {NOT_ASSIGNABLE}",
+            422: "The resource is not of the type that was sent.",
+        }
+    ),
+)
 async def assign_group_resource(
     group_id: uuid.UUID,
     assignment: schemas.GroupAssignmentCreate,
@@ -362,7 +410,11 @@ async def assign_group_resource(
     return response
 
 
-@router.post("/{group_id}/unassign/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{group_id}/unassign/{assignment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The Auftrag or the assignment does not exist."}),
+)
 async def unassign_group_resource(
     group_id: uuid.UUID,
     assignment_id: uuid.UUID,
@@ -399,7 +451,17 @@ async def get_group_assignments(
     return await ga_crud.get_group_assignments(db, group_id)
 
 
-@router.patch("/{group_id}/assignments/{assignment_id}", response_model=schemas.GroupAssignmentResponse)
+@router.patch(
+    "/{group_id}/assignments/{assignment_id}",
+    response_model=schemas.GroupAssignmentResponse,
+    responses=refusals(
+        {
+            404: "The Auftrag or the assignment does not exist.",
+            409: "The assignment was released, or two changes met.",
+            422: "Only a person leads, and only a vehicle has a driver who stays.",
+        }
+    ),
+)
 async def update_group_assignment(
     group_id: uuid.UUID,
     assignment_id: uuid.UUID,

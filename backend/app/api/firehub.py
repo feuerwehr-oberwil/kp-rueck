@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Security, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -31,6 +31,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..auth.schemes import webhook_header, webhook_query
 from ..crud import divera as divera_crud
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
@@ -38,6 +39,7 @@ from ..models import AuditLog
 from ..services.alarm_attach import try_auto_attach
 from ..services.audit import log_action
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
+from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 
 logger = logging.getLogger(__name__)
@@ -45,7 +47,18 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/firehub", tags=["firehub"])
 
 
-@router.post("/webhook", status_code=status.HTTP_200_OK, response_model=schemas.FireHubAck)
+@router.post(
+    "/webhook",
+    status_code=status.HTTP_200_OK,
+    response_model=schemas.FireHubAck,
+    dependencies=[Security(webhook_header), Security(webhook_query)],
+    responses=refusals(
+        {
+            403: "The alarm secret is missing or wrong.",
+            409: "Two deliveries of one alarm met, or the Ereignis was archived meanwhile.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.WEBHOOK)
 async def receive_firehub_webhook(
     payload: schemas.FireHubWebhook,

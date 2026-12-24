@@ -40,6 +40,16 @@ DETAIL = (
 )
 
 
+def is_mirror_write(method: str, path: str) -> bool:
+    """Whether a look-only standby mirror refuses this request."""
+    return (
+        method in WRITE_METHODS
+        and path.startswith("/api/")
+        and not path.startswith(ALLOWED_PREFIXES)
+        and (method, path) not in ALLOWED_EXACT
+    )
+
+
 class StandbyReadOnlyMiddleware:
     """Refuse API writes on a standby box until an Ereignis has been taken offline."""
 
@@ -66,10 +76,7 @@ class StandbyReadOnlyMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] != "http"
-            or scope["method"] not in WRITE_METHODS
-            or not scope["path"].startswith("/api/")
-            or scope["path"].startswith(ALLOWED_PREFIXES)
-            or (scope["method"], scope["path"]) in ALLOWED_EXACT
+            or not is_mirror_write(scope["method"], scope["path"])
             or deployment_role() != ROLE_STANDBY
             or await self._leads_any()
         ):

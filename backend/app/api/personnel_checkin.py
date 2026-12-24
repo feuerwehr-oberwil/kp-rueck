@@ -14,19 +14,20 @@ silently outvote the event the operator is looking at.
 import logging
 import uuid
 from datetime import datetime
-from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Security
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, get_current_user
+from ..auth.schemes import SessionToken, link_token
 from ..crud import personnel_checkin as crud
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import User
 from ..services import share_links
 from ..services.tokens import link_claims
+from ..utils.answers import LINK_ENDED, NO_EVENT, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_personnel_update
@@ -34,6 +35,11 @@ from ..websocket_manager import broadcast_personnel_update
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/personnel/check-in", tags=["personnel-checkin"])
+
+# The reasons of these routes, for the API description.
+_DOOR_SHUT = "The link is not valid any more, or nobody is signed in."
+_READ_ONLY = "The account may only read."
+_ONE_DOOR = "Send `token` or `event_id`, not both."
 
 
 async def _resolve_event_and_actor(
@@ -70,7 +76,7 @@ async def _resolve_event_and_actor(
     return event_id, user
 
 
-@router.post("/generate-link", response_model=schemas.ShareLinkResponse)
+@router.post("/generate-link", response_model=schemas.ShareLinkResponse, responses=refusals({404: NO_EVENT}))
 async def generate_checkin_link(
     current_user: CurrentEditor,  # Editor only
     event_id: uuid.UUID = Query(..., description="Event ID for check-in"),
@@ -88,7 +94,12 @@ async def generate_checkin_link(
     return schemas.ShareLinkResponse.for_link(token, f"/check-in?token={token}")
 
 
-@router.get("/list", response_model=schemas.CheckInListResponse)
+@router.get(
+    "/list",
+    response_model=schemas.CheckInListResponse,
+    dependencies=[Security(link_token)],
+    responses=refusals({401: _DOOR_SHUT, 403: _READ_ONLY, 404: NO_EVENT, 422: _ONE_DOOR}),
+)
 async def list_personnel_for_checkin(
     request: Request,
     token: str | None = Query(default=None, description="Access token from QR code"),
@@ -97,7 +108,7 @@ async def list_personnel_for_checkin(
     include_unavailable: bool = Query(
         default=False, description="List unavailable personnel too (board roll-call shows them disabled)"
     ),
-    access_token: Annotated[str | None, Cookie()] = None,
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.CheckInListResponse:
     """
@@ -162,7 +173,14 @@ def _guest_link_key(request: Request) -> str:
     return f"checkin-guest:{claims.event_id}:{claims.generation}" if claims else "checkin-guest:invalid"
 
 
-@router.post("/guest", response_model=schemas.PersonnelCheckInResponse)
+@router.post(
+    "/guest",
+    response_model=schemas.PersonnelCheckInResponse,
+    dependencies=[Security(link_token)],
+    responses=refusals(
+        {401: LINK_ENDED, 404: NO_EVENT, 409: "The KP must answer for this person, or the Ereignis is archived."}
+    ),
+)
 # slowapi checks the innermost decorator first: the address backstop, then the link.
 @limiter.limit(RateLimits.CHECKIN_GUEST_PER_LINK, key_func=_guest_link_key)
 @limiter.limit(RateLimits.CHECKIN_GUEST_PER_ADDRESS)
@@ -211,7 +229,20 @@ async def check_in_guest(
     return _door_view(person, None)
 
 
-@router.post("/{personnel_id}/in", response_model=schemas.PersonnelCheckInResponse)
+@router.post(
+    "/{personnel_id}/in",
+    response_model=schemas.PersonnelCheckInResponse,
+    dependencies=[Security(link_token)],
+    responses=refusals(
+        {
+            401: _DOOR_SHUT,
+            403: _READ_ONLY,
+            404: "The Ereignis or the person does not exist.",
+            409: "The person is not available, the attendance changed meanwhile, or the Ereignis is archived.",
+            422: _ONE_DOOR,
+        }
+    ),
+)
 async def check_in(
     personnel_id: uuid.UUID,
     background_tasks: BackgroundTasks,
@@ -225,7 +256,7 @@ async def check_in(
             " continues (check-in time and plan kept). 409 when that departure is no longer there."
         ),
     ),
-    access_token: Annotated[str | None, Cookie()] = None,
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
     """
@@ -280,7 +311,20 @@ async def check_in(
     return _door_view(person, current_user)
 
 
-@router.post("/{personnel_id}/out", response_model=schemas.PersonnelCheckInResponse)
+@router.post(
+    "/{personnel_id}/out",
+    response_model=schemas.PersonnelCheckInResponse,
+    dependencies=[Security(link_token)],
+    responses=refusals(
+        {
+            401: _DOOR_SHUT,
+            403: _READ_ONLY,
+            404: "The Ereignis or the person does not exist.",
+            409: "The person is still assigned.",
+            422: _ONE_DOOR,
+        }
+    ),
+)
 async def check_out(
     personnel_id: uuid.UUID,
     background_tasks: BackgroundTasks,
@@ -291,7 +335,7 @@ async def check_out(
         default=False,
         description="Board: refuse (409) when an assignment or a function still binds the person",
     ),
-    access_token: Annotated[str | None, Cookie()] = None,
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
     """
@@ -344,7 +388,21 @@ async def check_out(
     return _door_view(person, current_user)
 
 
-@router.put("/{personnel_id}/plan", response_model=schemas.PersonnelCheckInResponse)
+@router.put(
+    "/{personnel_id}/plan",
+    response_model=schemas.PersonnelCheckInResponse,
+    dependencies=[Security(link_token)],
+    responses=refusals(
+        {
+            400: "The time is not possible.",
+            401: _DOOR_SHUT,
+            403: _READ_ONLY,
+            404: "The Ereignis or the person does not exist.",
+            409: "The person is not available.",
+            422: _ONE_DOOR,
+        }
+    ),
+)
 async def set_plan(
     personnel_id: uuid.UUID,
     plan: schemas.AttendancePlanUpdate,
@@ -352,7 +410,7 @@ async def set_plan(
     request: Request,
     token: str | None = Query(default=None, description="Access token from the check-in link"),
     event_id: uuid.UUID | None = Query(default=None, description="Event ID (board, requires an editor session)"),
-    access_token: Annotated[str | None, Cookie()] = None,
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
     """«kommt um» / «geht um» – the Appell's time chip, or the person on the check-in link.
@@ -398,7 +456,11 @@ async def set_plan(
     return _door_view(person, current_user)
 
 
-@router.delete("/{personnel_id}", response_model=schemas.PersonnelCheckInResponse)
+@router.delete(
+    "/{personnel_id}",
+    response_model=schemas.PersonnelCheckInResponse,
+    responses=refusals({404: "The person does not exist.", 409: "The attendance changed meanwhile."}),
+)
 async def clear_attendance(
     personnel_id: uuid.UUID,
     current_user: CurrentEditor,  # Board only — the phone has no "was never here" to report
@@ -492,12 +554,17 @@ async def check_out_all(
     return checked_out
 
 
-@router.get("/stats", response_model=schemas.CheckInStats)
+@router.get(
+    "/stats",
+    response_model=schemas.CheckInStats,
+    dependencies=[Security(link_token)],
+    responses=refusals({401: _DOOR_SHUT, 403: _READ_ONLY, 422: _ONE_DOOR}),
+)
 async def get_checkin_stats(
     request: Request,
     token: str | None = Query(default=None, description="Access token from the check-in link"),
     event_id: uuid.UUID | None = Query(default=None, description="Event ID (board, requires a session)"),
-    access_token: Annotated[str | None, Cookie()] = None,
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, int]:
     """

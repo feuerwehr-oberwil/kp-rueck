@@ -16,7 +16,7 @@ from pydantic import (
 )
 
 from .common import AvailabilityStatus, legacy_status
-from .fields import OptionalText50, PersonName, SortOrder, reject_null
+from .fields import STATES_NOT_NULL, OptionalText50, PersonName, SortOrder, reject_null
 
 PersonnelStatus = Annotated[
     AvailabilityStatus,
@@ -69,6 +69,8 @@ class PersonnelUpdate(BaseModel):
 
     `kennung`, `role` and `tags` may be cleared with null; the other columns cannot be empty.
     """
+
+    model_config = STATES_NOT_NULL
 
     name: PersonName | None = None
     kennung: Kennung = None
@@ -141,6 +143,7 @@ class PersonnelCheckInResponse(BaseModel):
 
 class AttendancePlanUpdate(BaseModel):
     """«kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).
+    With both sent, `planned_until` is after `planned_from`.
 
     A PATCH: only the fields sent change, and an explicit null clears one. The client
     resolves the typed «22:00» to an instant (it knows the station's clock and which day is

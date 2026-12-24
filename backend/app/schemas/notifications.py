@@ -2,10 +2,10 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class NotificationSeverity(str, Enum):
@@ -163,29 +163,35 @@ class NotificationSettings(BaseModel):
         return value
 
 
+# The ranges `NotificationSettingsUpdate` checks, stated for the API description.
+Minutes = Annotated[int, Field(json_schema_extra={"minimum": 0, "maximum": 1440})]
+Hours = Annotated[int, Field(json_schema_extra={"minimum": 0, "maximum": 168})]
+Gigabytes = Annotated[int, Field(json_schema_extra={"minimum": 0, "maximum": 100})]
+
+
 class NotificationSettingsUpdate(BaseModel):
     """Schema for updating notification settings."""
 
-    live_eingegangen_min: int | None = None
-    live_reko_min: int | None = None
-    live_disponiert_min: int | None = None
-    live_einsatz_hours: int | None = None
-    live_rueckfahrt_min: int | None = None
-    live_archive_hours: int | None = None
+    live_eingegangen_min: Minutes | None = None
+    live_reko_min: Minutes | None = None
+    live_disponiert_min: Minutes | None = None
+    live_einsatz_hours: Hours | None = None
+    live_rueckfahrt_min: Minutes | None = None
+    live_archive_hours: Hours | None = None
 
-    training_eingegangen_min: int | None = None
-    training_reko_min: int | None = None
-    training_disponiert_min: int | None = None
-    training_einsatz_hours: int | None = None
-    training_rueckfahrt_min: int | None = None
-    training_archive_hours: int | None = None
+    training_eingegangen_min: Minutes | None = None
+    training_reko_min: Minutes | None = None
+    training_disponiert_min: Minutes | None = None
+    training_einsatz_hours: Hours | None = None
+    training_rueckfahrt_min: Minutes | None = None
+    training_archive_hours: Hours | None = None
 
-    fatigue_hours: int | None = None
+    fatigue_hours: Hours | None = None
     material_depletion_threshold: dict[str, int] | None = None
-    database_size_limit_gb: int | None = None
-    photo_size_limit_gb: int | None = None
+    database_size_limit_gb: Gigabytes | None = None
+    photo_size_limit_gb: Gigabytes | None = None
 
-    re_alarm_interval_min: int | None = None
+    re_alarm_interval_min: Minutes | None = None
 
     enabled_geofence_alerts: bool | None = None
     geofence_radius_meters: int | None = None

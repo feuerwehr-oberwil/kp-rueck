@@ -15,6 +15,7 @@ from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import closures as crud
 from ..database import get_db
+from ..utils.answers import EVENT_ARCHIVED, NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_closure_update
 
@@ -31,7 +32,12 @@ async def list_closures(
     return [schemas.ClosureResponse.model_validate(row) for row in await crud.list_for_event(db, event_id)]
 
 
-@router.post("/", response_model=schemas.ClosureResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=schemas.ClosureResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({404: NO_EVENT, 409: EVENT_ARCHIVED}),
+)
 async def create_closure(
     body: schemas.ClosureCreate,
     request: Request,
@@ -55,7 +61,11 @@ async def create_closure(
     return schemas.ClosureResponse.model_validate(row)
 
 
-@router.patch("/{closure_id}", response_model=schemas.ClosureResponse)
+@router.patch(
+    "/{closure_id}",
+    response_model=schemas.ClosureResponse,
+    responses=refusals({404: "The Sperrung does not exist.", 409: EVENT_ARCHIVED}),
+)
 async def update_closure(
     closure_id: uuid.UUID,
     body: schemas.ClosureUpdate,
@@ -72,7 +82,11 @@ async def update_closure(
     return schemas.ClosureResponse.model_validate(row)
 
 
-@router.delete("/{closure_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{closure_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The Sperrung does not exist.", 409: EVENT_ARCHIVED}),
+)
 async def remove_closure(
     closure_id: uuid.UUID,
     request: Request,

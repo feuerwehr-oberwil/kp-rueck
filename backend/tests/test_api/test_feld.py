@@ -1949,6 +1949,16 @@ class TestPhotos:
         # Never a shared cache: the URL carries a token.
         assert "private" in served.headers["cache-control"]
 
+        # A part of the file (each answer is checked against the API description, `described_answers.py`).
+        url = f"/api/feld/incidents/{incident.id}/photos/{filename}"
+        for part, status, media_type in (
+            ("bytes=0-1", 206, "image/jpeg"),
+            ("bytes=99999999-", 416, "text/plain"),
+            ("not a range", 400, "text/plain"),
+        ):
+            answer = await client.get(url, params=params, headers={"Range": part})
+            assert (answer.status_code, answer.headers["content-type"].partition(";")[0]) == (status, media_type)
+
         # The in-app viewer's open (`?view=full`) is never cached and is logged (Sol review G
         # round 2, S3); the thumbnail above is not.
         full = await client.get(

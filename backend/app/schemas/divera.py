@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
@@ -96,7 +96,7 @@ class BulkAttachEmergenciesRequest(BaseModel):
     """Request to attach multiple Divera emergencies to an Event."""
 
     event_id: UUID
-    emergency_ids: list[UUID]
+    emergency_ids: Annotated[list[UUID], Field(json_schema_extra={"minItems": 1, "maxItems": 100})]
 
     @field_validator("emergency_ids")
     @classmethod
@@ -178,7 +178,7 @@ class DiveraAlarmRequest(BaseModel):
     skips anyone not linked to Divera.
     """
 
-    personnel_ids: list[UUID]
+    personnel_ids: Annotated[list[UUID], Field(json_schema_extra={"minItems": 1, "maxItems": 200})]
     title: str | None = None  # falls back to the divera.alarm_title_template setting
     text: str | None = None  # falls back to the divera.alarm_text_template setting
     priority: bool = False
@@ -247,10 +247,10 @@ class DiveraMessageRequest(BaseModel):
 
     ``target`` is required and has no default: "everyone" is a decision an
     operator makes on purpose, in the confirmation sheet, not something a
-    forgotten field does for them.
+    forgotten field does for them. ``groups`` needs at least one in ``group_ids``.
     """
 
-    text: str
+    text: Annotated[str, Field(json_schema_extra={"minLength": 1, "pattern": r"\S"})]
     title: str | None = None
     target: Literal["groups", "all"]
     group_ids: list[int] = []

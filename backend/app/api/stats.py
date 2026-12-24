@@ -15,12 +15,13 @@ from ..auth.dependencies import CurrentUser
 from ..database import get_db
 from ..services.incident_display import get_home_city, location_display
 from ..services.reaction_times import load_event_figures
+from ..utils.answers import NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 
 router = APIRouter(prefix="/events", tags=["stats"])
 
 
-@router.get("/{event_id}/figures", response_model=schemas.EventFigures)
+@router.get("/{event_id}/figures", response_model=schemas.EventFigures, responses=refusals({404: NO_EVENT}))
 async def get_event_figures(
     event_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -50,7 +51,11 @@ async def get_event_figures(
     return schemas.EventFigures.model_validate(await load_event_figures(db, incidents))
 
 
-@router.get("/{event_id}/personnel-activity", response_model=list[schemas.PersonnelActivity])
+@router.get(
+    "/{event_id}/personnel-activity",
+    response_model=list[schemas.PersonnelActivity],
+    responses=refusals({404: NO_EVENT}),
+)
 async def get_personnel_activity(
     event_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],

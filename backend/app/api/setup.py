@@ -35,6 +35,7 @@ from ..models import User
 from ..seeds.boot import production_account_set
 from ..services.audit import log_action
 from ..services.settings import FIRESTATION_NAME, update_setting
+from ..utils.answers import refusals
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
@@ -74,6 +75,13 @@ async def get_setup_status(db: AsyncSession = Depends(get_db)) -> schemas.SetupS
     "",
     response_model=schemas.SetupClaimResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {
+            403: "The setup code is missing or wrong.",
+            409: "The board is set up already.",
+            429: "Too many wrong setup codes.",
+        }
+    ),
 )
 # Brute force against the claim itself is moot (the endpoint 409s forever after
 # the first success), but it is a public write route that accepts a password –

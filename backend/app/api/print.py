@@ -17,15 +17,16 @@ import time
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Security, status
 from sqlalchemy import func, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
+from ..auth.schemes import agent_header
 from ..config import settings as app_settings
 from ..crud import feld as feld_crud
 from ..crud import print_jobs as print_crud
@@ -34,6 +35,7 @@ from ..database import execute_dml, get_db
 from ..models import Event, Incident, PrintJob
 from ..services import print_signal
 from ..services import settings as settings_service
+from ..utils.answers import NO_EVENT, NO_INCIDENT, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_print_job_update
@@ -42,8 +44,14 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/print", tags=["print"])
 
+# The reasons of these routes, for the API description.
+_NO_PRINTER = "Printing is off, or no printer address is set."
 
-async def require_print_agent(x_agent_token: str = Header(default="")) -> None:
+
+async def require_print_agent(
+    x_agent_token: str = Header(default=""),
+    _scheme: Annotated[str | None, Security(agent_header)] = None,
+) -> None:
     """Authenticate the print agent via a shared token.
 
     Fail CLOSED: with no PRINT_AGENT_TOKEN configured these endpoints are off, not open.
@@ -198,7 +206,12 @@ async def get_printer_status(
     )
 
 
-@router.post("/assignment/{incident_id}/", response_model=schemas.PrintJobResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/assignment/{incident_id}/",
+    response_model=schemas.PrintJobResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({400: _NO_PRINTER, 404: NO_INCIDENT}),
+)
 async def queue_assignment_print(
     incident_id: uuid.UUID,
     current_user: CurrentEditor,
@@ -211,7 +224,12 @@ async def queue_assignment_print(
     return await print_crud.queue_assignment_print(db, incident_id, dedup=False)
 
 
-@router.post("/board/", response_model=schemas.PrintJobResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/board/",
+    response_model=schemas.PrintJobResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({400: _NO_PRINTER, 404: NO_EVENT}),
+)
 async def queue_board_print(
     request: schemas.PrintBoardRequest,
     current_user: CurrentEditor,
@@ -234,7 +252,12 @@ async def queue_board_print(
     return await print_crud.enqueue(db, "board", payload, event_id=event.id)
 
 
-@router.post("/abholliste/{event_id}/", response_model=schemas.PrintJobResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/abholliste/{event_id}/",
+    response_model=schemas.PrintJobResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({400: _NO_PRINTER, 404: NO_EVENT}),
+)
 async def queue_abholliste_print(
     event_id: uuid.UUID,
     current_user: CurrentEditor,
@@ -283,7 +306,12 @@ async def queue_abholliste_print(
     return await print_crud.enqueue(db, "abholliste", payload, event_id=event_id)
 
 
-@router.post("/test/", response_model=schemas.PrintJobResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/test/",
+    response_model=schemas.PrintJobResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({400: _NO_PRINTER}),
+)
 async def queue_test_print(
     current_user: CurrentEditor,
     db: AsyncSession = Depends(get_db),
@@ -299,7 +327,12 @@ async def queue_test_print(
     return await print_crud.enqueue(db, "test", payload)
 
 
-@router.post("/qr-code/", response_model=schemas.PrintJobResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/qr-code/",
+    response_model=schemas.PrintJobResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({400: _NO_PRINTER, 404: NO_EVENT}),
+)
 async def queue_qr_code_print(
     request: schemas.PrintQRCodeRequest,
     current_user: CurrentEditor,
@@ -380,7 +413,11 @@ async def get_pending_jobs(
                 await print_signal.wait_for_job()
 
 
-@router.get("/jobs/{job_id}/", response_model=schemas.PrintJobResponse)
+@router.get(
+    "/jobs/{job_id}/",
+    response_model=schemas.PrintJobResponse,
+    responses=refusals({404: "The print job does not exist."}),
+)
 async def get_print_job(
     job_id: uuid.UUID,
     current_user: CurrentEditor,
@@ -401,7 +438,10 @@ async def get_print_job(
 
 
 @router.patch(
-    "/jobs/{job_id}/claim/", response_model=schemas.PrintJobResponse, dependencies=[Depends(require_print_agent)]
+    "/jobs/{job_id}/claim/",
+    response_model=schemas.PrintJobResponse,
+    dependencies=[Depends(require_print_agent)],
+    responses=refusals({404: "The print job does not exist.", 409: "The print job does not wait any more."}),
 )
 async def claim_print_job(
     job_id: uuid.UUID,
@@ -457,7 +497,10 @@ async def claim_print_job(
 
 
 @router.patch(
-    "/jobs/{job_id}/complete/", response_model=schemas.PrintJobResponse, dependencies=[Depends(require_print_agent)]
+    "/jobs/{job_id}/complete/",
+    response_model=schemas.PrintJobResponse,
+    dependencies=[Depends(require_print_agent)],
+    responses=refusals({404: "The print job does not exist.", 409: "The print job is not being printed."}),
 )
 async def complete_print_job(
     job_id: uuid.UUID,
@@ -518,7 +561,11 @@ async def complete_print_job(
     return job
 
 
-@router.delete("/jobs/{job_id}/", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/jobs/{job_id}/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The print job does not exist."}),
+)
 async def delete_print_job(
     job_id: uuid.UUID,
     current_user: CurrentEditor,

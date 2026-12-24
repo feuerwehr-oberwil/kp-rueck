@@ -14,6 +14,7 @@ from ..crud import assignments as crud
 from ..crud.planned_assignments import ResourceBusyError
 from ..database import get_db
 from ..models import IncidentAssignment
+from ..utils.answers import NOT_ASSIGNABLE, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_assignment_update
@@ -23,7 +24,16 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/incidents", tags=["assignments"])
 
 
-@router.post("/{incident_id}/assign", response_model=schemas.AssignmentResponse)
+@router.post(
+    "/{incident_id}/assign",
+    response_model=schemas.AssignmentResponse,
+    responses=refusals(
+        {
+            404: "The Einsatz or the resource does not exist.",
+            409: f"The resource is busy (`resource_busy`). {NOT_ASSIGNABLE}",
+        }
+    ),
+)
 async def assign_resource(
     incident_id: uuid.UUID,
     assignment: schemas.AssignmentCreate,
@@ -69,7 +79,11 @@ async def assign_resource(
     return assignment_response
 
 
-@router.post("/{incident_id}/unassign/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{incident_id}/unassign/{assignment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The assignment does not exist."}),
+)
 async def unassign_resource(
     incident_id: uuid.UUID,
     assignment_id: uuid.UUID,
@@ -100,7 +114,11 @@ async def unassign_resource(
     )
 
 
-@router.post("/{incident_id}/material-collected/{assignment_id}", response_model=schemas.MaterialCollectedResponse)
+@router.post(
+    "/{incident_id}/material-collected/{assignment_id}",
+    response_model=schemas.MaterialCollectedResponse,
+    responses=refusals({404: "The assignment does not exist.", 409: "The material cannot be collected now."}),
+)
 async def collect_material(
     incident_id: uuid.UUID,
     assignment_id: uuid.UUID,
@@ -130,7 +148,11 @@ async def collect_material(
     return schemas.MaterialCollectedResponse(released_at=released_at)
 
 
-@router.delete("/{incident_id}/material-collected/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{incident_id}/material-collected/{assignment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The assignment does not exist.", 409: "The collection cannot be undone any more."}),
+)
 async def undo_collect_material(
     incident_id: uuid.UUID,
     assignment_id: uuid.UUID,
@@ -173,7 +195,17 @@ async def get_assignments(
     return await crud.get_incident_assignments(db, incident_id)
 
 
-@router.patch("/{incident_id}/assignments/{assignment_id}", response_model=schemas.AssignmentResponse)
+@router.patch(
+    "/{incident_id}/assignments/{assignment_id}",
+    response_model=schemas.AssignmentResponse,
+    responses=refusals(
+        {
+            404: "The assignment does not exist.",
+            409: "The assignment was released, or two changes met.",
+            422: "Only a person leads.",
+        }
+    ),
+)
 async def update_assignment(
     incident_id: uuid.UUID,
     assignment_id: uuid.UUID,

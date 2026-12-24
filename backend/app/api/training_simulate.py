@@ -61,6 +61,7 @@ from ..services.training_simulation_data import (
     generate_reinforcement_request,
 )
 from ..services.vehicle_facts import assignment_has_fact, record_vehicle_fact
+from ..utils.answers import EVENT_ARCHIVED, EVENT_OR_INCIDENT, NO_EVENT, TRAINING_ONLY, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
@@ -92,7 +93,13 @@ async def get_event_incident(db: AsyncSession, event_id: UUID, incident_id: UUID
     return incident
 
 
-@router.post("/events/{event_id}/simulate/checkin", response_model=SimulateCheckinResponse)
+@router.post(
+    "/events/{event_id}/simulate/checkin",
+    response_model=SimulateCheckinResponse,
+    responses=refusals(
+        {400: TRAINING_ONLY, 404: NO_EVENT, 409: "A check-in runs already, or the Ereignis is archived."}
+    ),
+)
 async def simulate_checkin(
     event_id: UUID,
     request: SimulateCheckinRequest,
@@ -169,7 +176,11 @@ async def simulate_checkin(
     )
 
 
-@router.delete("/events/{event_id}/simulate/checkin", response_model=SimulateCheckinStopResponse)
+@router.delete(
+    "/events/{event_id}/simulate/checkin",
+    response_model=SimulateCheckinStopResponse,
+    responses=refusals({404: NO_EVENT}),
+)
 async def stop_simulated_checkin(
     event_id: UUID, current_user: CurrentEditor, db: AsyncSession = Depends(get_db)
 ) -> SimulateCheckinStopResponse:
@@ -186,7 +197,11 @@ async def stop_simulated_checkin(
 # ---------------------------------------------------------------------------
 
 
-@router.post("/events/{event_id}/simulate/escalate/{incident_id}", response_model=IncidentResponse)
+@router.post(
+    "/events/{event_id}/simulate/escalate/{incident_id}",
+    response_model=IncidentResponse,
+    responses=refusals({400: "The Ereignis is not an Übung, or the Einsatz is closed.", 404: EVENT_OR_INCIDENT}),
+)
 async def simulate_escalation(
     event_id: UUID,
     incident_id: UUID,
@@ -244,7 +259,17 @@ async def simulate_escalation(
     return response
 
 
-@router.post("/events/{event_id}/simulate/reinforcement/{incident_id}", response_model=SimulateInjectResponse)
+@router.post(
+    "/events/{event_id}/simulate/reinforcement/{incident_id}",
+    response_model=SimulateInjectResponse,
+    responses=refusals(
+        {
+            400: "The Ereignis is not an Übung, or the Einsatz is closed.",
+            404: EVENT_OR_INCIDENT,
+            500: "The request could not be stored.",
+        }
+    ),
+)
 async def simulate_reinforcement_request(
     event_id: UUID,
     incident_id: UUID,
@@ -314,7 +339,11 @@ async def simulate_reinforcement_request(
 # KP can only half-experience rehearses half a board.
 
 
-@router.post("/events/{event_id}/simulate/rapport/{incident_id}", response_model=SimulateRapportResponse)
+@router.post(
+    "/events/{event_id}/simulate/rapport/{incident_id}",
+    response_model=SimulateRapportResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: EVENT_OR_INCIDENT}),
+)
 async def simulate_rapport(
     event_id: UUID,
     incident_id: UUID,
@@ -338,7 +367,11 @@ async def simulate_rapport(
     return rapport
 
 
-@router.post("/events/{event_id}/simulate/rapport", response_model=SimulateBulkRapportResponse)
+@router.post(
+    "/events/{event_id}/simulate/rapport",
+    response_model=SimulateBulkRapportResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: NO_EVENT}),
+)
 async def simulate_rapports_bulk(
     event_id: UUID,
     request: Request,
@@ -408,7 +441,11 @@ async def simulate_rapports_bulk(
     )
 
 
-@router.post("/events/{event_id}/simulate/field-message/{incident_id}", response_model=SimulateInjectResponse)
+@router.post(
+    "/events/{event_id}/simulate/field-message/{incident_id}",
+    response_model=SimulateInjectResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: EVENT_OR_INCIDENT}),
+)
 async def simulate_field_message(
     event_id: UUID,
     incident_id: UUID,
@@ -453,6 +490,13 @@ class SimulateFieldReportResponse(BaseModel):
 @router.post(
     "/events/{event_id}/simulate/field-report/{incident_id}",
     response_model=SimulateFieldReportResponse,
+    responses=refusals(
+        {
+            400: "The Ereignis is not an Übung, the text is missing, or nobody is on the Einsatz.",
+            404: "The Ereignis, the Einsatz or the person does not exist.",
+            409: EVENT_ARCHIVED,
+        }
+    ),
 )
 async def simulate_field_report(
     event_id: UUID,
@@ -524,7 +568,11 @@ async def simulate_field_report(
     )
 
 
-@router.post("/events/{event_id}/simulate/arrived/{incident_id}", response_model=SimulateInjectResponse)
+@router.post(
+    "/events/{event_id}/simulate/arrived/{incident_id}",
+    response_model=SimulateInjectResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: EVENT_OR_INCIDENT, 409: EVENT_ARCHIVED}),
+)
 async def simulate_field_arrived(
     event_id: UUID,
     incident_id: UUID,
@@ -564,7 +612,11 @@ async def simulate_field_arrived(
     return SimulateInjectResponse(message=f"Angekommen: {where}{actor.suffix}")
 
 
-@router.post("/events/{event_id}/simulate/pickup/{incident_id}", response_model=SimulateInjectResponse)
+@router.post(
+    "/events/{event_id}/simulate/pickup/{incident_id}",
+    response_model=SimulateInjectResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: EVENT_OR_INCIDENT, 409: EVENT_ARCHIVED}),
+)
 async def simulate_pickup(
     event_id: UUID,
     incident_id: UUID,
@@ -627,6 +679,7 @@ def _no_vehicle_to_break() -> CodedHTTPException:
 @router.post(
     "/events/{event_id}/simulate/vehicle-breakdown/{incident_id}",
     response_model=SimulateVehicleBreakdownResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: EVENT_OR_INCIDENT, 409: "No vehicle of the Einsatz can fail."}),
 )
 async def simulate_vehicle_breakdown(
     event_id: UUID,

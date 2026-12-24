@@ -30,6 +30,7 @@ from ..services.pdf_report_service import build_event_report_pdf
 from ..services.photo_storage import ExportPhoto, photo_storage
 from ..services.rapport_rows import LOCAL_TZ
 from ..services.settings import FIRESTATION_NAME, HOME_CITY, KOMMANDANT_NAME, read
+from ..utils.answers import NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 
 logger = get_logger(__name__)
@@ -119,7 +120,12 @@ def _collect_report_photos(data: EventReportData) -> dict[uuid.UUID, list[Export
     return photos
 
 
-@router.post("/events/{event_id}/audit", response_class=StreamingResponse, responses=_XLSX)
+@router.post(
+    "/events/{event_id}/audit",
+    response_class=StreamingResponse,
+    responses=_XLSX
+    | refusals({404: "The Ereignis, or an Einsatz of the selection, does not exist.", 500: "The export failed."}),
+)
 @limiter.limit(RateLimits.EXPORT)
 async def export_event_audit(
     request: Request,
@@ -199,7 +205,12 @@ async def export_event_audit(
         ) from e
 
 
-@router.get("/events/{event_id}/report", response_class=StreamingResponse, responses=_PDF)
+@router.get(
+    "/events/{event_id}/report",
+    response_class=StreamingResponse,
+    responses=_PDF
+    | refusals({404: "The Ereignis, or an Einsatz of the selection, does not exist.", 500: "The export failed."}),
+)
 @limiter.limit(RateLimits.EXPORT)
 async def export_event_report(
     request: Request,
@@ -287,7 +298,11 @@ async def export_event_report(
         ) from e
 
 
-@router.get("/events/{event_id}/lageblatt", response_class=StreamingResponse, responses=_PDF)
+@router.get(
+    "/events/{event_id}/lageblatt",
+    response_class=StreamingResponse,
+    responses=_PDF | refusals({404: NO_EVENT, 500: "The export failed."}),
+)
 @limiter.limit(RateLimits.EXPORT)
 async def export_event_lageblatt(
     request: Request,
@@ -337,7 +352,11 @@ async def export_event_lageblatt(
         ) from e
 
 
-@router.get("/events/{event_id}/einsaetze.xlsx", response_class=StreamingResponse, responses=_XLSX)
+@router.get(
+    "/events/{event_id}/einsaetze.xlsx",
+    response_class=StreamingResponse,
+    responses=_XLSX | refusals({404: NO_EVENT, 500: "The export failed."}),
+)
 @limiter.limit(RateLimits.EXPORT)
 async def export_event_einsaetze(
     request: Request,

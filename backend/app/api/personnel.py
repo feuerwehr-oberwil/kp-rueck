@@ -12,6 +12,7 @@ from ..crud import external_identities as identities_crud
 from ..crud import personnel as crud
 from ..database import get_db
 from ..models import Event, Personnel
+from ..utils.answers import NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_personnel_update
 
@@ -35,7 +36,9 @@ async def list_personnel(
     return await crud.list_personnel_with_attendance(db, checked_in_only=checked_in_only, event_id=event_id)
 
 
-@router.get("/{personnel_id}", response_model=schemas.Personnel)
+@router.get(
+    "/{personnel_id}", response_model=schemas.Personnel, responses=refusals({404: "The person does not exist."})
+)
 async def get_personnel(
     personnel_id: uuid.UUID,
     current_user: CurrentUser,
@@ -49,7 +52,12 @@ async def get_personnel(
     return crud.to_personnel_schema(personnel, None, divera_linked=linked)
 
 
-@router.post("/", response_model=schemas.Personnel, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=schemas.Personnel,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals({404: NO_EVENT, 409: "The name is taken."}),
+)
 async def create_personnel(
     personnel: schemas.PersonnelCreate,
     request: Request,
@@ -78,7 +86,11 @@ async def create_personnel(
     return personnel_response
 
 
-@router.put("/{personnel_id}", response_model=schemas.Personnel)
+@router.put(
+    "/{personnel_id}",
+    response_model=schemas.Personnel,
+    responses=refusals({404: "The person does not exist.", 409: "The name is taken."}),
+)
 async def update_personnel(
     personnel_id: uuid.UUID,
     personnel: schemas.PersonnelUpdate,
@@ -104,7 +116,11 @@ async def update_personnel(
     return personnel_response
 
 
-@router.delete("/{personnel_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{personnel_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The person does not exist.", 409: "The person is assigned."}),
+)
 async def delete_personnel(
     personnel_id: uuid.UUID,
     request: Request,

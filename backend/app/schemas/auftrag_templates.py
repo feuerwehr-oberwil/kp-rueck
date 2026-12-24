@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from .fields import reject_null
+from .fields import STATES_NOT_NULL, StatedFreeText, StatedText20, StatedTitle, reject_null
 
 # Narrower than `ResourceType` on purpose, and enforced by the
 # `valid_template_resource_type` CHECK constraint: a template names equipment, not
@@ -26,9 +26,9 @@ class AuftragTemplateResourceRef(BaseModel):
 class AuftragTemplateBase(BaseModel):
     """Fields shared by create and update. Mirrors the Auftrag's own limits."""
 
-    name: str
-    color: str | None = None
-    notes: str | None = None
+    name: StatedTitle
+    color: StatedText20 | None = None
+    notes: StatedFreeText | None = None
     auto_create: bool = False
 
     @field_validator("name")
@@ -59,9 +59,11 @@ class AuftragTemplateCreate(AuftragTemplateBase):
 class AuftragTemplateUpdate(BaseModel):
     """Partial PATCH. ``resources``, when given, REPLACES the whole list."""
 
-    name: str | None = None
-    color: str | None = None
-    notes: str | None = None
+    model_config = STATES_NOT_NULL
+
+    name: StatedTitle | None = None
+    color: StatedText20 | None = None
+    notes: StatedFreeText | None = None
     auto_create: bool | None = None
     resources: list[AuftragTemplateResourceRef] | None = None
 

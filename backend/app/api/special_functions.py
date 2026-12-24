@@ -13,6 +13,7 @@ from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import special_functions as crud
 from ..database import after_commit, get_db
 from ..models import EventSpecialFunction, Personnel, Vehicle
+from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_special_function_update
 
@@ -83,7 +84,18 @@ async def list_personnel_special_functions(
     return await _enrich_assignments(db, assignments)
 
 
-@router.post("/", response_model=schemas.EventSpecialFunctionResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=schemas.EventSpecialFunctionResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {
+            404: "The Ereignis, the person or the vehicle does not exist.",
+            409: "The vehicle has a driver.",
+            422: "The function is unknown, a driver has no vehicle, or another function has one.",
+        }
+    ),
+)
 async def assign_special_function(
     event_id: uuid.UUID,
     assignment: schemas.EventSpecialFunctionCreate,
@@ -131,7 +143,9 @@ async def assign_special_function(
     return response
 
 
-@router.delete("/", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/", status_code=status.HTTP_204_NO_CONTENT, responses=refusals({404: "The person does not have this function."})
+)
 async def unassign_special_function(
     event_id: uuid.UUID,
     assignment: schemas.EventSpecialFunctionDelete,

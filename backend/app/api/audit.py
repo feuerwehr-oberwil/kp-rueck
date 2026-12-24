@@ -11,11 +11,12 @@ from .. import schemas
 from ..auth.dependencies import CurrentAdmin
 from ..database import get_db
 from ..models import AuditLog
+from ..utils.answers import refusals
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
 
-@router.get("", response_model=list[schemas.AuditLogEntry])
+@router.get("", response_model=list[schemas.AuditLogEntry], responses=refusals({422: "A date has the wrong form."}))
 async def query_audit_log(
     current_user: CurrentAdmin,
     db: AsyncSession = Depends(get_db),

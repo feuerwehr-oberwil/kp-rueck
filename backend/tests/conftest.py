@@ -33,6 +33,9 @@ from app.models import (
 )
 from app.services.photo_storage import photo_storage
 from app.traccar import traccar_client
+from tests.described_answers import DescribedAnswers
+
+app.add_middleware(DescribedAnswers, described=app.openapi()["paths"])
 
 # bcrypt at the production cost (12) is ~250 ms of CPU per hash or check, by design. The
 # suite hashes a fixture password for every editor/admin login and checks it on every sign-in,

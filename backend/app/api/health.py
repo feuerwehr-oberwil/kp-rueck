@@ -26,6 +26,7 @@ from ..environment import blocked_domains, deployment_role, deployment_role_labe
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import DiveraEmergency, Event, Incident
 from ..services.photo_storage import photo_storage
+from ..utils.answers import refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..websocket_manager import ws_manager
 from .integrations import DeploymentRole
@@ -106,7 +107,9 @@ def _component_error(component: str, exc: Exception) -> str:
     return type(exc).__name__
 
 
-@router.get("/health", response_model=schemas.HealthResponse)
+@router.get(
+    "/health", response_model=schemas.HealthResponse, responses=refusals({503: "The database does not answer."})
+)
 async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """
     Simple health check endpoint for load balancers and external uptime monitoring.
@@ -130,7 +133,11 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
         ) from None
 
 
-@router.get("/health/detailed", response_model=schemas.DetailedHealthResponse)
+@router.get(
+    "/health/detailed",
+    response_model=schemas.DetailedHealthResponse,
+    responses=refusals({404: "Not available in production."}),
+)
 async def detailed_health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """
     Detailed health check with component status.
@@ -325,7 +332,13 @@ async def _make_room(db: AsyncSession) -> None:
     after_commit(db, photo_storage.delete_incident_photos, freed)
 
 
-@router.post("/api/demo/sandbox", response_model=schemas.DemoSandboxResponse)
+@router.post(
+    "/api/demo/sandbox",
+    response_model=schemas.DemoSandboxResponse,
+    responses=refusals(
+        {404: "Not a public demo.", 409: "This visit has its number of Ereignisse.", 503: "The demo is full."}
+    ),
+)
 @limiter.limit(RateLimits.DEMO_SANDBOX)
 async def create_demo_sandbox(
     request: Request,
@@ -374,7 +387,11 @@ async def create_demo_sandbox(
     return schemas.DemoSandboxResponse(event_id=event.id, name=event.name)
 
 
-@router.post("/api/demo/reset", response_model=schemas.DemoResetResponse)
+@router.post(
+    "/api/demo/reset",
+    response_model=schemas.DemoResetResponse,
+    responses=refusals({404: "Not a public demo.", 500: "The reset failed."}),
+)
 @limiter.limit(RateLimits.DEMO_RESET)
 async def demo_reset(
     request: Request, current_user: CurrentAdmin, db: Annotated[AsyncSession, Depends(get_db)]

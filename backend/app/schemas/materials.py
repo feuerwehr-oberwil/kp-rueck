@@ -7,7 +7,16 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
 from .common import AvailabilityStatus, legacy_status
-from .fields import RequiredText50, RequiredText100, SortOrder, reject_null
+from .fields import (
+    STATES_NOT_NULL,
+    RequiredText50,
+    RequiredText100,
+    SortOrder,
+    StatedInt32,
+    StatedText100,
+    StatedText255,
+    reject_null,
+)
 
 MaterialStatus = Annotated[
     AvailabilityStatus,
@@ -54,6 +63,8 @@ class MaterialUpdate(BaseModel):
     be cleared with null; the other columns cannot be emptied. `archived_at` is not
     settable here — archiving goes through POST /materials/{id}/archive and /restore.
     """
+
+    model_config = STATES_NOT_NULL
 
     name: RequiredText100 | None = None
     type: RequiredText50 | None = None
@@ -103,10 +114,10 @@ class Material(MaterialBase):
 class MaterialGroupBase(BaseModel):
     """Base schema for material groups/blocks."""
 
-    name: str
+    name: StatedText100
     description: str | None = None
-    location: str = ""
-    location_sort_order: int = 0
+    location: StatedText255 = ""
+    location_sort_order: StatedInt32 = 0
 
 
 class MaterialGroupCreate(MaterialGroupBase):
@@ -118,10 +129,12 @@ class MaterialGroupCreate(MaterialGroupBase):
 class MaterialGroupUpdate(BaseModel):
     """Schema for updating a material group."""
 
-    name: str | None = None
+    model_config = STATES_NOT_NULL
+
+    name: StatedText100 | None = None
     description: str | None = None
-    location: str | None = None
-    location_sort_order: int | None = None
+    location: StatedText255 | None = None
+    location_sort_order: StatedInt32 | None = None
     material_ids: list[UUID] | None = None  # If provided, replaces all group members
 
     _not_null = field_validator("name", "location", "location_sort_order")(reject_null)

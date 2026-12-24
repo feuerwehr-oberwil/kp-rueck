@@ -20,6 +20,7 @@ from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import planned_assignments as crud
 from ..database import get_db
 from ..models import IncidentAssignment, PlannedAssignment
+from ..utils.answers import NOT_ASSIGNABLE, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_assignment_update, broadcast_planned_assignment_update
@@ -45,7 +46,17 @@ async def list_planned(
     return [_response(v) for v in await crud.list_for_event(db, event_id)]
 
 
-@router.post("/", response_model=schemas.PlannedAssignmentResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=schemas.PlannedAssignmentResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=refusals(
+        {
+            404: "The Einsatz, the Auftrag or the resource does not exist.",
+            409: f"The plan is not possible (`plan_refused`). {NOT_ASSIGNABLE}",
+        }
+    ),
+)
 async def plan_resource(
     body: schemas.PlannedAssignmentCreate,
     request: Request,
@@ -77,7 +88,11 @@ async def plan_resource(
     return _response(view) if view else schemas.PlannedAssignmentResponse.model_validate(row)
 
 
-@router.patch("/{planned_id}", response_model=schemas.PlannedAssignmentResponse)
+@router.patch(
+    "/{planned_id}",
+    response_model=schemas.PlannedAssignmentResponse,
+    responses=refusals({404: "The plan does not exist."}),
+)
 async def update_planned(
     planned_id: uuid.UUID,
     body: schemas.PlannedAssignmentUpdate,
@@ -94,7 +109,9 @@ async def update_planned(
     return _response(view) if view else schemas.PlannedAssignmentResponse.model_validate(row)
 
 
-@router.delete("/{planned_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{planned_id}", status_code=status.HTTP_204_NO_CONTENT, responses=refusals({404: "The plan does not exist."})
+)
 async def remove_planned(
     planned_id: uuid.UUID,
     request: Request,
@@ -109,7 +126,17 @@ async def remove_planned(
     background_tasks.add_task(broadcast_planned_assignment_update, str(row.event_id))
 
 
-@router.post("/{planned_id}/promote", response_model=schemas.AssignmentResponse | schemas.GroupAssignmentResponse)
+@router.post(
+    "/{planned_id}/promote",
+    response_model=schemas.AssignmentResponse | schemas.GroupAssignmentResponse,
+    responses=refusals(
+        {
+            404: "The plan or its resource does not exist.",
+            409: f"The resource is busy (`resource_busy`). {NOT_ASSIGNABLE}",
+            422: "The resource is not of the type of the plan.",
+        }
+    ),
+)
 async def promote_planned(
     planned_id: uuid.UUID,
     request: Request,

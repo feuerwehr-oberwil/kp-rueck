@@ -24,10 +24,14 @@ from ..models import (
     Vehicle,
 )
 from ..services import incident_display
+from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_vehicle_update
 
 router = APIRouter(prefix="/vehicles", tags=["vehicles"])
+
+# The reasons of these routes, for the API description.
+_NO_VEHICLE = "The vehicle does not exist."
 
 
 def _archive_refused_detail(refused: materials_crud.ArchiveRefused) -> str:
@@ -215,7 +219,7 @@ async def list_vehicle_statuses(
     return statuses
 
 
-@router.get("/{vehicle_id}", response_model=schemas.Vehicle)
+@router.get("/{vehicle_id}", response_model=schemas.Vehicle, responses=refusals({404: _NO_VEHICLE}))
 async def get_vehicle(
     vehicle_id: uuid.UUID,
     current_user: CurrentUser,
@@ -246,7 +250,7 @@ async def create_vehicle(
     return vehicle_response
 
 
-@router.put("/{vehicle_id}", response_model=schemas.Vehicle)
+@router.put("/{vehicle_id}", response_model=schemas.Vehicle, responses=refusals({404: _NO_VEHICLE}))
 async def update_vehicle(
     vehicle_id: uuid.UUID,
     vehicle: schemas.VehicleUpdate,
@@ -271,7 +275,11 @@ async def update_vehicle(
     return vehicle_response
 
 
-@router.post("/{vehicle_id}/archive", response_model=schemas.Vehicle)
+@router.post(
+    "/{vehicle_id}/archive",
+    response_model=schemas.Vehicle,
+    responses=refusals({404: _NO_VEHICLE, 409: "The vehicle is assigned."}),
+)
 async def archive_vehicle(
     vehicle_id: uuid.UUID,
     request: Request,
@@ -298,7 +306,7 @@ async def archive_vehicle(
     return vehicle_response
 
 
-@router.post("/{vehicle_id}/restore", response_model=schemas.Vehicle)
+@router.post("/{vehicle_id}/restore", response_model=schemas.Vehicle, responses=refusals({404: _NO_VEHICLE}))
 async def restore_vehicle(
     vehicle_id: uuid.UUID,
     request: Request,
@@ -317,7 +325,16 @@ async def restore_vehicle(
     return vehicle_response
 
 
-@router.delete("/{vehicle_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{vehicle_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals(
+        {
+            404: _NO_VEHICLE,
+            409: "The vehicle is assigned. With `permanent`: it is not archived yet, or the history of an Einsatz names it.",
+        }
+    ),
+)
 async def delete_vehicle(
     vehicle_id: uuid.UUID,
     request: Request,
@@ -333,7 +350,8 @@ async def delete_vehicle(
     """Delete vehicle (editor only).
 
     Default is an archive — reversible, and the row really does leave every list;
-    it refuses with 409 while the vehicle stands on a live Einsatz.
+    it refuses with 409 while the vehicle stands on a live Einsatz. A read by id still
+    answers 200 after it, with `archived_at` set.
     `?permanent=true` is the purge for test entries and typos; it refuses with 409
     unless the vehicle is archived and has no live Einsatz history.
     """

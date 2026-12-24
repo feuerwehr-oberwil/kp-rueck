@@ -67,6 +67,7 @@ from .api.users import router as users_router
 from .api.vehicles import router as vehicles_router
 from .api.viewer import router as viewer_router
 from .api.weather import router as weather_router
+from .api_description import DescribedAPI
 from .auth.config import auth_settings
 from .auth.local_autologin import verify_account_on_boot as verify_local_autologin_account
 from .background.jobs import lifespan_jobs, start_jobs, stop_jobs
@@ -198,7 +199,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     await engine.dispose()
 
 
-app = FastAPI(
+app = DescribedAPI(
     title=settings.project_name,
     description=settings.description,
     version=settings.version,

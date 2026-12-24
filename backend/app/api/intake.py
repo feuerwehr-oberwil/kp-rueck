@@ -20,19 +20,20 @@ import logging
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Security, status
 from pydantic import field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..auth.dependencies import CurrentEditor
+from ..auth.schemes import link_token
 from ..crud import events as events_crud
 from ..crud import feld as feld_crud
 from ..crud import incidents as crud
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
-from ..schemas.fields import OptionalText50
+from ..schemas.fields import Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle
 from ..schemas.incidents import IncidentFields, IncidentPriority, IncidentType, check_free_text
 from ..services import duplicates, incident_display, share_links
 from ..services.audit import log_action
@@ -40,6 +41,7 @@ from ..services.tokens import (
     generate_form_token,
     validate_form_token,
 )
+from ..utils.answers import EVENT_ARCHIVED, LINK_ENDED, NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_incident_update
 
@@ -60,7 +62,7 @@ INTAKE_RECEIPT_FORM_TYPE = "intake_receipt"
 INTAKE_RECEIPT_VALID_HOURS = 12
 
 
-@router.post("/generate-link", response_model=schemas.ShareLinkResponse)
+@router.post("/generate-link", response_model=schemas.ShareLinkResponse, responses=refusals({404: NO_EVENT}))
 async def generate_alarm_link(
     current_user: CurrentEditor,  # Editor only
     event_id: uuid.UUID = Query(..., description="Event ID for alarm intake"),
@@ -78,7 +80,12 @@ async def generate_alarm_link(
     return schemas.ShareLinkResponse.for_link(token, f"/alarm?token={token}")
 
 
-@router.get("/context", response_model=schemas.IntakeContext)
+@router.get(
+    "/context",
+    response_model=schemas.IntakeContext,
+    dependencies=[Security(link_token)],
+    responses=refusals({401: LINK_ENDED, 404: NO_EVENT}),
+)
 async def get_intake_context(
     token: str = Query(..., description="Access token from generated link"),
     db: AsyncSession = Depends(get_db),
@@ -102,7 +109,13 @@ async def get_intake_context(
     )
 
 
-@router.post("/alarm", response_model=schemas.IntakeAlarmCreated, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/alarm",
+    response_model=schemas.IntakeAlarmCreated,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Security(link_token)],
+    responses=refusals({401: LINK_ENDED, 404: NO_EVENT, 409: EVENT_ARCHIVED}),
+)
 @limiter.limit(RateLimits.INTAKE)
 async def create_intake_alarm(
     incident: schemas.PublicIncidentCreate,
@@ -236,14 +249,14 @@ class IntakeAlarmUpdate(IncidentFields):
     a second way onto the board.
     """
 
-    title: str | None = None
+    title: StatedTitle | None = None
     type: IncidentType | None = None
     priority: IncidentPriority | None = None
     location_address: str | None = None
-    location_lat: str | Decimal | None = None
-    location_lng: str | Decimal | None = None
-    description: str | None = None  # «Meldung»
-    internal_notes: str | None = None  # «Notizen» — appended, never replaced
+    location_lat: Latitude | None = None
+    location_lng: Longitude | None = None
+    description: StatedFreeText | None = None  # «Meldung»
+    internal_notes: StatedFreeText | None = None  # «Notizen» — appended, never replaced
     contact: str | None = None
     contact_phone: OptionalText50 | None = None  # the column is 50 wide
 
@@ -360,7 +373,12 @@ async def _receipt_state(db: AsyncSession, incident: models.Incident) -> schemas
     )
 
 
-@router.get("/alarm/{incident_id}", response_model=schemas.IntakeReceiptState)
+@router.get(
+    "/alarm/{incident_id}",
+    response_model=schemas.IntakeReceiptState,
+    dependencies=[Security(link_token)],
+    responses=refusals({401: LINK_ENDED, 403: "The report did not come through this link."}),
+)
 # FELD, not INTAKE: this one is *polled*, and INTAKE's 10/minute is sized for a
 # human filling in a form. A station NATs every phone behind one address, so two
 # open receipts (3/minute each) plus a live call would spend the budget on
@@ -385,7 +403,14 @@ async def get_intake_alarm_state(
     return await _receipt_state(db, incident)
 
 
-@router.put("/alarm/{incident_id}", response_model=schemas.IntakeReceiptState)
+@router.put(
+    "/alarm/{incident_id}",
+    response_model=schemas.IntakeReceiptState,
+    dependencies=[Security(link_token)],
+    responses=refusals(
+        {401: LINK_ENDED, 403: "The report did not come through this link.", 409: "The KP has taken the report over."}
+    ),
+)
 @limiter.limit(RateLimits.INTAKE)
 async def correct_intake_alarm(
     request: Request,

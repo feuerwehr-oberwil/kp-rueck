@@ -11,6 +11,7 @@ from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..database import get_db
 from ..models import Notification
 from ..services import notification_service
+from ..utils.answers import refusals
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -30,7 +31,11 @@ async def get_current_notifications(
     return await notification_service.stored_notifications(db, event_id)
 
 
-@router.post("/{notification_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{notification_id}/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=refusals({404: "The notification does not exist.", 409: "The notification changed meanwhile."}),
+)
 async def dismiss_notification(
     notification_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],

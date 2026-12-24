@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal, NotRequired, TypedDict, cast
 
 import jwt
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, Security, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from ..auth import local_autologin
 from ..auth.config import auth_settings
 from ..auth.dependencies import CurrentUser, get_current_user
 from ..auth.login_throttle import login_throttle
+from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken, refresh_cookie
 from ..auth.security import (
     WS_TOKEN_EXPIRE_SECONDS,
     create_access_token,
@@ -32,6 +33,7 @@ from ..database import get_db
 from ..middleware.rate_limit import RateLimits, get_client_identifier, limiter
 from ..models import User
 from ..services.audit import log_login, log_logout
+from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 
 logger = logging.getLogger(__name__)
@@ -91,7 +93,16 @@ def _set_session_cookies(response: Response, access_token: str, refresh_token: s
     )
 
 
-@router.post("/login", response_model=schemas.UserResponse)
+@router.post(
+    "/login",
+    response_model=schemas.UserResponse,
+    responses=refusals(
+        {
+            401: "The user name or the password is wrong, or the account is deactivated.",
+            429: "Too many failed sign-ins for this account.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.LOGIN)
 async def login(
     request: Request,
@@ -184,7 +195,13 @@ async def login(
     return user
 
 
-@router.post("/local-login", response_model=schemas.UserResponse)
+@router.post(
+    "/local-login",
+    response_model=schemas.UserResponse,
+    responses=refusals(
+        {403: "The request did not come from the station itself.", 404: "The sign-in without a password is off."}
+    ),
+)
 @limiter.limit(RateLimits.LOGIN)
 async def local_login(
     request: Request,
@@ -255,7 +272,12 @@ async def local_login(
     return user
 
 
-@router.post("/refresh", response_model=schemas.UserResponse)
+@router.post(
+    "/refresh",
+    response_model=schemas.UserResponse,
+    dependencies=[Security(refresh_cookie)],
+    responses=refusals({401: "The refresh token is missing, has ended or was revoked, or the account is deactivated."}),
+)
 @limiter.limit(RateLimits.DEFAULT)
 async def refresh_token(
     request: Request,
@@ -324,11 +346,11 @@ async def refresh_token(
     return user
 
 
-@router.post("/logout", response_model=schemas.LogoutResponse)
+@router.post("/logout", response_model=schemas.LogoutResponse, openapi_extra=NO_LOGIN_NEEDED)
 async def logout(
     request: Request,
     response: Response,
-    access_token: Annotated[str | None, Cookie()] = None,
+    access_token: SessionToken = None,
     refresh_token: Annotated[str | None, Cookie()] = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.LogoutResponse:
@@ -407,7 +429,11 @@ async def get_current_user_info(current_user: CurrentUser) -> User:
     return current_user
 
 
-@router.get("/ws-token", response_model=schemas.WsTokenResponse)
+@router.get(
+    "/ws-token",
+    response_model=schemas.WsTokenResponse,
+    responses=refusals({409: "The session must be refreshed first (`session_refresh_required`)."}),
+)
 async def get_ws_token(request: Request, current_user: CurrentUser) -> schemas.WsTokenResponse:
     """A short-lived token for the Socket.IO connect (sweep 27 §P3.4).
 
@@ -494,7 +520,11 @@ def _is_on_editor_allowlist(email: str) -> bool:
     return email.lower().strip() in allowlist
 
 
-@router.post("/microsoft-start", response_model=schemas.MicrosoftLoginStartResponse)
+@router.post(
+    "/microsoft-start",
+    response_model=schemas.MicrosoftLoginStartResponse,
+    responses=refusals({400: "The Microsoft sign-in is not configured."}),
+)
 @limiter.limit(RateLimits.LOGIN)
 async def microsoft_start(
     request: Request,
@@ -523,7 +553,19 @@ async def microsoft_start(
     return schemas.MicrosoftLoginStartResponse(authorization_url=transaction.authorization_url)
 
 
-@router.post("/microsoft-login", response_model=schemas.UserResponse)
+@router.post(
+    "/microsoft-login",
+    response_model=schemas.UserResponse,
+    responses=refusals(
+        {
+            400: "The Microsoft sign-in is not configured, or the account has no e-mail address.",
+            401: "The sign-in has ended, Microsoft refused it, or the account is deactivated.",
+            403: "A guest account of the Microsoft tenant.",
+            409: "An admin must link this Microsoft account first.",
+            502: "Microsoft does not answer.",
+        }
+    ),
+)
 @limiter.limit(RateLimits.LOGIN)
 async def microsoft_login(
     request: Request,

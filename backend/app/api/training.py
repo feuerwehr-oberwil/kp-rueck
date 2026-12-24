@@ -26,6 +26,7 @@ from ..schemas import (
     GenerateEmergencyRequest,
     IncidentResponse,
     ManualDispatchRequest,
+    TemplateCategory,
     TrainingLocationResponse,
 )
 from ..services import incident_display
@@ -36,6 +37,7 @@ from ..services.training import (
 )
 from ..services.training_autogen_task import broadcast_autogen_state, read_autogen_state, switch_autogen
 from ..services.training_regie import lock_controls, mark_started, place, record_history
+from ..utils.answers import EVENT_ARCHIVED, NO_EVENT, TRAINING_ONLY, refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
     broadcast_incident_update,
@@ -46,7 +48,18 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/training", tags=["training"])
 
 
-@router.post("/events/{event_id}/generate/", response_model=list[IncidentResponse])
+@router.post(
+    "/events/{event_id}/generate/",
+    response_model=list[IncidentResponse],
+    responses=refusals(
+        {
+            400: "The Ereignis is not an Übung, or the number, the category or the source is not valid.",
+            404: NO_EVENT,
+            409: EVENT_ARCHIVED,
+            503: "There are no scenarios.",
+        }
+    ),
+)
 async def generate_emergencies(
     event_id: UUID,
     request: GenerateEmergencyRequest,
@@ -115,7 +128,13 @@ async def generate_emergencies(
     return responses
 
 
-@router.post("/events/{event_id}/dispatch/", response_model=IncidentResponse)
+@router.post(
+    "/events/{event_id}/dispatch/",
+    response_model=IncidentResponse,
+    responses=refusals(
+        {400: TRAINING_ONLY, 404: "The Ereignis, the template or the place does not exist.", 409: EVENT_ARCHIVED}
+    ),
+)
 async def manual_dispatch(
     event_id: UUID,
     request: ManualDispatchRequest,
@@ -165,9 +184,15 @@ async def manual_dispatch(
     return response
 
 
-@router.get("/templates/", response_model=list[EmergencyTemplateResponse])
+@router.get(
+    "/templates/",
+    response_model=list[EmergencyTemplateResponse],
+    responses=refusals({400: "The category is not valid."}),
+)
 async def list_templates(
-    current_user: CurrentUser, category: str | None = None, db: AsyncSession = Depends(get_db)
+    current_user: CurrentUser,
+    category: TemplateCategory | None = None,
+    db: AsyncSession = Depends(get_db),
 ) -> list[EmergencyTemplateResponse]:
     """List all emergency templates, optionally filtered by category."""
     query = select(EmergencyTemplate).where(EmergencyTemplate.is_active)
@@ -194,7 +219,11 @@ async def list_locations(
     return [TrainingLocationResponse.model_validate(loc) for loc in locations]
 
 
-@router.put("/events/{event_id}/autogen", response_model=AutogenStateResponse)
+@router.put(
+    "/events/{event_id}/autogen",
+    response_model=AutogenStateResponse,
+    responses=refusals({400: TRAINING_ONLY, 404: NO_EVENT}),
+)
 async def put_autogen(
     event_id: UUID,
     payload: AutogenSwitchRequest,

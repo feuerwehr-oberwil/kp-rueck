@@ -27,6 +27,7 @@ from ..services.excel_import_export import (
     validate_and_parse_excel,
 )
 from ..services.rapport_rows import LOCAL_TZ
+from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 
 logger = logging.getLogger(__name__)
@@ -290,6 +291,12 @@ async def download_import_template(
     "/import/preview",
     response_model=schemas.ExcelImportPreview,
     openapi_extra=_MODE_REQUIRED_IN_SCHEMA,
+    responses=refusals(
+        {
+            400: "The file is not an Excel file this import reads, or the mode is missing or unknown.",
+            413: "The file is larger than the import allows.",
+        }
+    ),
 )
 async def preview_excel_import(
     current_user: CurrentEditor,
@@ -339,6 +346,14 @@ async def preview_excel_import(
     "/import/execute",
     response_model=schemas.ExcelImportResult,
     openapi_extra=_MODE_REQUIRED_IN_SCHEMA,
+    responses=refusals(
+        {
+            400: "The file is not an Excel file this import reads, or the mode is missing or unknown.",
+            403: "Not available in the public demo. «Ersetzen» needs an admin.",
+            409: "«Ersetzen» is refused while resources are assigned or a sheet is missing, «Anfügen» for a person who is there already.",
+            413: "The file is larger than the import allows.",
+        }
+    ),
 )
 async def execute_excel_import(
     current_user: CurrentEditor,
