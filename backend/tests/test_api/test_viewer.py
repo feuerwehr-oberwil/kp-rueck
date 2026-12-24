@@ -10,6 +10,7 @@ The last part of the file covers the one thing the payload does NOT carry:
 the Reko photos themselves, served by /api/photos, which takes the same token.
 """
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -425,9 +426,20 @@ async def test_viewer_data_says_who_went_home_but_not_when(
     rows = {row["resource_id"]: row for row in response.json()["assignments"][str(test_incident.id)]}
     assert (rows[str(gone.id)]["went_home"], rows[str(never.id)]["went_home"]) == (True, False)
     assert all("not_present" not in row for row in rows.values())
-    # The whole instant, not only «01:31»: the payload also carries timestamps of the current
-    # clock, and «…T14:01:31…» or «…T01:31:07…» holds the same five characters.
+    # Never the departure: not as an instant, not as a time of day. The fields below carry the
+    # current clock, and «…T14:01:31…» or «…T01:31:07…» there holds the same five characters, so
+    # «01:31» is looked for in everything but them.
     assert departure.isoformat()[:16] not in response.text
+    payload = response.json()
+    clock_fields = [
+        (payload["event"], ("created_at", "updated_at", "last_activity_at")),
+        *((incident, ("created_at", "updated_at", "status_changed_at")) for incident in payload["incidents"]),
+        (payload["figures"]["oldest_waiting_high"] or {}, ("created_at",)),
+    ]
+    for row, names in clock_fields:
+        for name in names:
+            row.pop(name, None)
+    assert "01:31" not in json.dumps(payload)
 
 
 @pytest.mark.asyncio
