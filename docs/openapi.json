@@ -12527,7 +12527,7 @@
           "reko"
         ],
         "summary": "Assign Reko Personnel",
-        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404.",
+        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz\nalready a 400.",
         "operationId": "assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post",
         "parameters": [
           {

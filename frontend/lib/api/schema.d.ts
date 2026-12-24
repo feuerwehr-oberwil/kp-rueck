@@ -4211,7 +4211,8 @@ export interface paths {
          *     If another Reko person is already assigned, they will be unassigned first.
          *
          *     A new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or
-         *     a closed Einsatz); a missing Einsatz or person is a 404.
+         *     a closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz
+         *     already a 400.
          */
         post: operations["assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post"];
         delete?: never;

@@ -3966,6 +3966,7 @@
       "transfer_conflict": "Übertragen nicht möglich – im Ziel-Einsatz bereits zugewiesen: {names}",
       "incident_other_event": "Einsatz gehört zu einem anderen Ereignis",
       "driver_needs_vehicle": "Ein Fahrer braucht ein Fahrzeug.",
+      "vehicle_only_for_driver": "Nur ein Fahrer hat ein Fahrzeug.",
       "function_unknown": "Unbekannte Funktion: {function}",
       "vehicle_has_driver": "Dieses Fahrzeug hat bereits einen Fahrer.",
       "person_unavailable": "Diese Person ist als nicht verfügbar gemeldet.",

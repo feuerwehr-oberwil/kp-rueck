@@ -1635,6 +1635,28 @@ async def test_reko_zuweisen_takes_the_row_that_the_card_draws(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("first_row", ["assign-reko", "assign"], ids=["as the Reko", "in the crew"])
+async def test_reko_zuweisen_for_a_person_who_is_on_the_einsatz_says_so(
+    editor_client: AsyncClient, test_incident: Incident, test_personnel: Personnel, first_row: str
+):
+    """A person who does not hold the Reko function: the card does not draw their row as the
+    Reko, and a «Reko zuweisen» for them still answers «bereits zugewiesen»."""
+    person = str(test_personnel.id)
+    reko = f"/api/reko/incidents/{test_incident.id}/assign-reko"
+    if first_row == "assign-reko":
+        first = await editor_client.post(reko, json={"personnel_id": person})
+    else:
+        first = await editor_client.post(
+            f"/api/incidents/{test_incident.id}/assign", json={"resource_type": "personnel", "resource_id": person}
+        )
+    assert first.is_success, first.text
+
+    again = await editor_client.post(reko, json={"personnel_id": person})
+
+    assert (again.status_code, again.json()) == (400, {"detail": "Person ist diesem Einsatz bereits zugewiesen"})
+
+
+@pytest.mark.asyncio
 async def test_transfer_rekos_on_an_archived_ereignis_is_409(
     editor_client: AsyncClient,
     db_session: AsyncSession,

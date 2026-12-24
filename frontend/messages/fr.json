@@ -736,6 +736,7 @@
       "transfer_conflict": "Transfert impossible – déjà attribué à l’intervention cible : {names}",
       "incident_other_event": "L’intervention appartient à un autre événement",
       "driver_needs_vehicle": "Un conducteur a besoin d’un véhicule.",
+      "vehicle_only_for_driver": "Seul un conducteur a un véhicule.",
       "function_unknown": "Fonction inconnue : {function}",
       "vehicle_has_driver": "Ce véhicule a déjà un conducteur.",
       "person_unavailable": "Cette personne est annoncée non disponible.",

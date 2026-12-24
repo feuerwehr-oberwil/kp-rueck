@@ -76,8 +76,9 @@ async def create_special_function(
     Raises:
         PersonnelNotInEventError: unknown person, or a guest of another Ereignis
             (``Personnel.in_scope``) – nobody this Ereignis lists.
-        DomainError: unknown function (422), a driver without a vehicle (422), a vehicle
-            that has a driver (409), an Ereignis or a vehicle that is gone (404).
+        DomainError: unknown function (422), a driver without a vehicle or a vehicle for
+            another function (422), a vehicle that has a driver (409), an Ereignis or a
+            vehicle that is gone (404).
     """
     person = await lock_resource(db, "personnel", assignment.personnel_id)
     if person is None or person.guest_event_id not in (None, event_id):
@@ -98,6 +99,10 @@ async def create_special_function(
     # Validate driver assignment has a vehicle
     if assignment.function_type == "driver" and not assignment.vehicle_id:
         raise DomainError(ErrorCode.DRIVER_NEEDS_VEHICLE, "Ein Fahrer braucht ein Fahrzeug.", status_code=422)
+    # ... and no other function takes one: a vehicle has one row in an Ereignis
+    # (`unique_event_vehicle_driver`), and that row is its driver's.
+    if assignment.function_type != "driver" and assignment.vehicle_id:
+        raise DomainError(ErrorCode.VEHICLE_ONLY_FOR_DRIVER, "Nur ein Fahrer hat ein Fahrzeug.", status_code=422)
 
     held = await db.scalar(
         select(EventSpecialFunction)
