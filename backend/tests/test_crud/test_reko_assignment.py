@@ -8,12 +8,14 @@ what to move), unassigning, and the available-personnel-with-distance query
 that backs the assignment picker.
 """
 
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.crud.assignments import get_assignments_by_event
 from app.crud.reko_assignment import (
     _haversine_m,
     get_available_reko_personnel_for_incident,
@@ -24,6 +26,7 @@ from app.crud.reko_assignment import (
 from app.models import (
     AuditLog,
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
@@ -458,6 +461,87 @@ async def test_currently_assigned_id_reflects_the_active_reko_assignment(
     _, currently_assigned_id = await get_available_reko_personnel_for_incident(db_session, incident.id)
 
     assert currently_assigned_id == test_personnel.id
+
+
+@pytest.mark.asyncio
+async def test_a_crew_row_of_a_reko_person_is_the_reko_of_the_einsatz(
+    db_session: AsyncSession, test_user: User, test_event: Event, test_personnel: Personnel
+):
+    """The card draws a crew row of a person with the Reko function as its Reko, so the
+    picker names that person."""
+    await _grant_reko(db_session, test_event, test_personnel)
+    incident = await _make_incident(db_session, test_event, test_user, "Mannschaft als Reko")
+    await _assign(db_session, incident, test_personnel, purpose="crew")
+
+    _, currently_assigned_id = await get_available_reko_personnel_for_incident(db_session, incident.id)
+
+    assert currently_assigned_id == test_personnel.id
+
+
+@pytest.mark.asyncio
+async def test_one_reko_person_who_went_home_is_still_the_reko_of_the_einsatz(
+    db_session: AsyncSession, test_user: User, test_event: Event
+):
+    """With one such row the picker names the person whoever is checked in, as it did before
+    an Einsatz could have several: a new Reko then takes their place."""
+    person = await _make_personnel(db_session, "Reko ging heim")
+    await _grant_reko(db_session, test_event, person)
+    incident = await _make_incident(db_session, test_event, test_user, "Eine Reko")
+    await _assign(db_session, incident, person)
+    db_session.add(EventAttendance(event_id=test_event.id, personnel_id=person.id, checked_in=False))
+    await db_session.commit()
+
+    _, currently_assigned_id = await get_available_reko_personnel_for_incident(db_session, incident.id)
+
+    assert currently_assigned_id == person.id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("checked_in", "on_the_card"),
+    [(("newer", "older"), "newer"), (("older",), "older"), ((), None)],
+    ids=["both present", "the newer one went home", "nobody present"],
+)
+async def test_with_two_reko_persons_on_an_einsatz_the_picker_names_the_one_on_the_card(
+    db_session: AsyncSession, test_user: User, test_event: Event, checked_in: tuple[str, ...], on_the_card: str | None
+):
+    """The card draws the newest row of a Reko person who is checked in at the Ereignis. With
+    nobody of them present it draws no Reko, and the picker names none."""
+    incident = await _make_incident(db_session, test_event, test_user, "Zwei Reko")
+    people = {"newer": await _make_personnel(db_session, "Neuere Reko")}
+    people["older"] = await _make_personnel(db_session, "Ältere Reko")
+    for age, minute in (("newer", 5), ("older", 0)):
+        await _grant_reko(db_session, test_event, people[age])
+        row = await _assign(db_session, incident, people[age], purpose="crew")
+        row.assigned_at = datetime(2026, 6, 1, 9, minute, tzinfo=UTC)
+        # A person who went home keeps the row of the attendance, and the assignment.
+        db_session.add(
+            EventAttendance(event_id=test_event.id, personnel_id=people[age].id, checked_in=age in checked_in)
+        )
+    await db_session.commit()
+
+    _, currently_assigned_id = await get_available_reko_personnel_for_incident(db_session, incident.id)
+
+    assert currently_assigned_id == (people[on_the_card].id if on_the_card else None)
+
+
+@pytest.mark.asyncio
+async def test_with_rows_of_one_instant_the_picker_names_the_last_row_that_the_board_reads(
+    db_session: AsyncSession, test_user: User, test_event: Event
+):
+    incident = await _make_incident(db_session, test_event, test_user, "Ein Zeitpunkt")
+    for number in range(4):
+        person = await _make_personnel(db_session, f"Reko {number}")
+        await _grant_reko(db_session, test_event, person)
+        row = await _assign(db_session, incident, person, purpose="crew")
+        row.assigned_at = datetime(2026, 6, 1, 9, tzinfo=UTC)
+        db_session.add(EventAttendance(event_id=test_event.id, personnel_id=person.id, checked_in=True))
+    await db_session.commit()
+
+    _, currently_assigned_id = await get_available_reko_personnel_for_incident(db_session, incident.id)
+
+    board = await get_assignments_by_event(db_session, test_event.id)
+    assert currently_assigned_id == board[incident.id][-1].resource_id
 
 
 @pytest.mark.asyncio

@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.models import (
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
@@ -1578,6 +1579,59 @@ async def test_assign_reko_onto_a_closed_einsatz_is_409(
         select(IncidentAssignment).where(IncidentAssignment.incident_id == test_incident.id)
     )
     assert rows.all() == []
+
+
+@pytest.mark.asyncio
+async def test_reko_zuweisen_takes_the_row_that_the_card_draws(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_incident: Incident
+):
+    """Two persons with the Reko function in the crew of one Einsatz, both checked in: the
+    picker names the one that the card draws (the newest row), and a new Reko takes that
+    person's place."""
+    older, newer, third = people = [
+        Personnel(id=uuid4(), name=f"{name} Muster", status="available") for name in ("Ältere", "Neuere", "Dritte")
+    ]
+    db_session.add_all(people)
+    await db_session.commit()
+    # The card passes over a person who is not checked in at the Ereignis.
+    db_session.add_all(
+        [EventAttendance(event_id=test_event.id, personnel_id=person.id, checked_in=True) for person in (older, newer)]
+    )
+    await db_session.commit()
+    for person in people:
+        function = await editor_client.post(
+            f"/api/events/{test_event.id}/special-functions/",
+            json={"personnel_id": str(person.id), "function_type": "reko"},
+        )
+        assert function.status_code == 201, function.text
+    for person in (older, newer):
+        assigned = await editor_client.post(
+            f"/api/incidents/{test_incident.id}/assign",
+            json={"resource_type": "personnel", "resource_id": str(person.id)},
+        )
+        assert assigned.status_code == 200, assigned.text
+    # The times are set here, so that «newer» does not rest on the clock of the test run.
+    rows = await db_session.scalars(
+        select(IncidentAssignment).where(IncidentAssignment.incident_id == test_incident.id)
+    )
+    for row in rows:
+        row.assigned_at = datetime(2026, 6, 1, 9, 5 if row.resource_id == newer.id else 0, tzinfo=UTC)
+    await db_session.commit()
+
+    picker = await editor_client.get(f"/api/reko/incidents/{test_incident.id}/available-reko")
+    assert picker.status_code == 200, picker.text
+    assert picker.json()["currently_assigned_id"] == str(newer.id)
+
+    replaced = await editor_client.post(
+        f"/api/reko/incidents/{test_incident.id}/assign-reko", json={"personnel_id": str(third.id)}
+    )
+    assert replaced.status_code == 201, replaced.text
+    active = await db_session.scalars(
+        select(IncidentAssignment.resource_id).where(
+            IncidentAssignment.incident_id == test_incident.id, IncidentAssignment.unassigned_at.is_(None)
+        )
+    )
+    assert set(active) == {older.id, third.id}
 
 
 @pytest.mark.asyncio
