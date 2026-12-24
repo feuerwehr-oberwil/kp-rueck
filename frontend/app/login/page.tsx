@@ -29,7 +29,6 @@ import {
   availableLocales,
   getActiveLocale,
   setActiveLocale,
-  type SupportedLocale,
 } from '@/lib/i18n-messages';
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader';
 import { launchCover, useBootGate } from '@/lib/boot-cover';
@@ -397,7 +396,7 @@ export default function LoginPage() {
                   aria-current={active ? 'true' : undefined}
                   onClick={() => {
                     if (active) return;
-                    setActiveLocale(locale as SupportedLocale);
+                    setActiveLocale(locale);
                     // Full reload, like Settings: the page comes back with the new
                     // language's messages, for React and for the text outside React.
                     window.location.reload();

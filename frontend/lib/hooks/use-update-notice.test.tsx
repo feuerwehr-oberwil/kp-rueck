@@ -134,15 +134,15 @@ describe("newBuildLoads", () => {
     const flapping = vi.fn(async (url: string) => (url === "/" ? new Response("<html>", { status: 200 }) : json("old@0")))
     expect(await newBuildLoads("new@1", flapping as unknown as typeof fetch)).toBe(false)
     const offline = vi.fn(async () => { throw new TypeError("offline") })
-    expect(await newBuildLoads("new@1", offline as unknown as typeof fetch)).toBe(false)
+    expect(await newBuildLoads("new@1", offline)).toBe(false)
   })
 })
 
 describe("fetchServerBuildId", () => {
   it("reads the id, and null on any failure", async () => {
     const ok = vi.fn(async () => new Response(JSON.stringify({ id: "x@y" }), { status: 200 }))
-    expect(await fetchServerBuildId(ok as unknown as typeof fetch)).toBe("x@y")
+    expect(await fetchServerBuildId(ok)).toBe("x@y")
     const down = vi.fn(async () => { throw new TypeError("offline") })
-    expect(await fetchServerBuildId(down as unknown as typeof fetch)).toBeNull()
+    expect(await fetchServerBuildId(down)).toBeNull()
   })
 })

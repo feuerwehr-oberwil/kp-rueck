@@ -160,7 +160,7 @@ function LinksQrSheetOfEvent({
       }),
     ).then(pairs => {
       if (cancelled) return
-      setUrls(Object.fromEntries(pairs.filter(([, url]) => url)) as Partial<Record<LinkKey, string>>)
+      setUrls(Object.fromEntries(pairs.filter(([, url]) => url)))
       setLinksLoading(false)
       setLinksSettled(true)
     })

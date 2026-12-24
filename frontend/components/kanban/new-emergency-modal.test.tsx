@@ -531,7 +531,7 @@ describe('NewEmergencyModal — Handy', () => {
       await user.type(phone, '079 123 45')
       await user.tab()
       const advice = screen.getByRole('status')
-      expect(phone).toHaveAccessibleDescription(advice.textContent!)
+      expect(phone).toHaveAccessibleDescription(advice.textContent)
       // inside the stacked field, so it takes the full width, not the desktop label indent
       expect(advice.closest('[data-stacked]')).not.toBeNull()
     } finally {
@@ -559,7 +559,7 @@ describe('NewEmergencyModal — Meldungen im Formular', () => {
     const ort = screen.getByLabelText('Ort')
     expect(ort).toHaveFocus()
     expect(ort).toHaveAttribute('aria-invalid', 'true')
-    expect(ort).toHaveAccessibleDescription(alert.textContent!)
+    expect(ort).toHaveAccessibleDescription(alert.textContent)
     expect(onCreateOperation).not.toHaveBeenCalled()
   })
 
@@ -575,7 +575,7 @@ describe('NewEmergencyModal — Meldungen im Formular', () => {
     await user.tab()
     const advice = screen.getByRole('status')
     expect(advice.textContent).toBe('Nummer hat nur 8 Ziffern – bitte prüfen. Erstellen geht trotzdem.')
-    expect(phone).toHaveAccessibleDescription(advice.textContent!)
+    expect(phone).toHaveAccessibleDescription(advice.textContent)
     expect(phone).not.toHaveAttribute('aria-invalid')
 
     await submit(user)

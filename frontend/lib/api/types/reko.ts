@@ -11,10 +11,6 @@ export type ApiEffortEstimation = Out<'EffortEstimation'>
 /** «Stromversorgung»: the four answers (backend `PowerSupply`). */
 export type ApiPowerSupply = NonNullable<Out<'RekoReportResponse'>['power_supply']>
 
-/** The body of a field write (`POST /api/reko/`): the report's fields, the incident and the
- *  link's token. No `is_draft` — only the `submit` query param may change it. */
-export type ApiRekoReportCreate = In<'RekoReportCreate'>
-
 /** The body of a KP write: the report's fields and nothing else. No token — the session is
  *  the identity (plan 26 §5.1). The nested assessments are partial: the server merges them. */
 export type ApiRekoReportUpdate = Omit<In<'RekoReportUpdate'>, 'dangers_json' | 'effort_json'> & {
@@ -33,20 +29,15 @@ export type ApiRekoArrivedState = Out<'RekoArrivedState'>
 /** `GET /api/reko/form`: the same report shape. */
 export type ApiRekoFormResponse = ApiRekoReportResponse
 
-// Bulk Reko Summary Types (performance optimization)
-export type ApiRekoSummary = Out<'RekoSummary'>
-
 /** The Reko result as the public share link carries it (`/api/viewer/data`).
  *
- *  Narrower than `ApiRekoSummary` on purpose — that endpoint has no session
+ *  Narrower than the `RekoSummary` of the API on purpose — that endpoint has no session
  *  behind it: no free-text danger note, no submitter. Photo FILENAMES do ride
  *  along; the share token opens `/api/photos` for its own event (`rekoPhotoUrl`).
  *  Mirrors `ViewerRekoSummary` on the backend. */
 export type ApiViewerRekoSummary = Out<'ViewerRekoSummary'>
 
 export type ApiEventRekoSummariesResponse = Out<'EventRekoSummariesResponse'>
-
-export type ApiRekoOpenAssignmentInfo = Out<'RekoOpenAssignmentInfo'>
 
 export type ApiAvailableRekoPersonnel = Out<'AvailableRekoPersonnel'>
 

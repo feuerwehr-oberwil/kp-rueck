@@ -51,7 +51,7 @@ describe('number keys on an Auftrag stop (Sol review S3)', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('asks the #22 question for a vehicle another Einsatz holds instead of double-booking it', () => {
-    const holder = op('op-2', { vehicles: [{ vehicleId: 'v-tlf', assignmentId: 'a-1', name: 'TLF', callsign: null }] } as Partial<Operation>)
+    const holder = op('op-2', { vehicles: [{ vehicleId: 'v-tlf', assignmentId: 'a-1', name: 'TLF', callsign: null }] })
     const { toggle } = setup([op('op-1', { groupId: 'g-1' }), holder])
 
     toggle(op('op-1', { groupId: 'g-1' }), { id: 'v-tlf', name: 'TLF' })

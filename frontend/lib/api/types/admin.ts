@@ -79,9 +79,6 @@ export type ApiRegieStep = Out<'RegieStep'>
 
 export type ApiRegieIncident = Out<'RegieIncident'>
 
-/** One line of «Vorhin»: what the Regie did, newest first. `text` is German (server-built). */
-export type ApiRegieHistoryItem = Out<'RegieHistoryItem'>
-
 /** `GET /api/training/events/{id}/regie`: the Übungs-Steuerung's whole state, computed on read. */
 export type ApiRegieState = Out<'RegieStateResponse'>
 

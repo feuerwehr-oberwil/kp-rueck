@@ -9,13 +9,6 @@ export type IncidentType = Out<'IncidentType'>
 
 export type IncidentPriority = Out<'IncidentPriority'>
 
-/** The provenances an editor may claim from the board: "operator" = typed in at
- *  the KP, "intake" = the operator took the call and says so, "feld" = a Trupp
- *  standing in front of the thing reported it (usually written by `/feld` itself;
- *  the KP claims it for a radio message they typed in). `ApiIncident.source`
- *  stays a plain string, because a card can also carry a delivering system's slug. */
-export type EditorIncidentSource = NonNullable<In<'IncidentCreate'>['source']>
-
 export type IncidentStatus = Out<'IncidentStatus'>
 
 /** One card as the board loads it (backend `IncidentResponse`). */
