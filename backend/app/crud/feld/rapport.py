@@ -116,6 +116,20 @@ async def _board_material_units(
     return ordered, by_assignment
 
 
+async def _assignments_held_elsewhere(
+    db: AsyncSession, incident_id: uuid.UUID, assignment_ids: set[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Which of these assignments belong to another Einsatz or to an Auftrag: not this Rapport's to answer."""
+    if not assignment_ids:
+        return set()
+    others = await db.scalars(
+        select(IncidentAssignment.id)
+        .where(IncidentAssignment.id.in_(assignment_ids), IncidentAssignment.incident_id != incident_id)
+        .union_all(select(IncidentGroupAssignment.id).where(IncidentGroupAssignment.id.in_(assignment_ids)))
+    )
+    return set(others)
+
+
 def _stored_assignment_ids(stored: Sequence[object] | None) -> set[uuid.UUID]:
     """The assignment ids a stored material checklist names; an unreadable row names none."""
     ids: set[uuid.UUID] = set()
@@ -656,11 +670,14 @@ async def save_rapport(
         # A unit that vanished from the board but was answered in THIS payload
         # keeps that answer — the reconciliation would otherwise have dropped a
         # row the crew just filled in. "Answered" means contradicting the board
-        # (§18.32): a still-ticked `gebraucht` is the default, not a report.
+        # (§18.32): a still-ticked `gebraucht` is the default, not a report. An
+        # assignment that lives on elsewhere did not vanish: it is skipped.
         answered_ids = {row["assignment_id"] for row in merged}
-        seen = {row.get("assignment_id"): row for row in material_checklist_rows(report)}
+        seen = {str(row.get("assignment_id")): row for row in material_checklist_rows(report)}
+        unmatched = set(ticks) - answered_ids - set(board_by_assignment)
+        elsewhere = await _assignments_held_elsewhere(db, incident.id, unmatched)
         for assignment_id, tick in ticks.items():
-            if assignment_id in answered_ids or assignment_id in board_by_assignment:
+            if assignment_id not in unmatched or assignment_id in elsewhere:
                 continue
             stored = seen.get(str(assignment_id))
             consumable = stored is not None and bool(stored.get("consumable"))

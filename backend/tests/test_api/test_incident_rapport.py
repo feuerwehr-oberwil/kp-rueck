@@ -30,6 +30,8 @@ from app.models import (
     FieldRequest,
     Incident,
     IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
     Material,
     Notification,
     Personnel,
@@ -937,6 +939,38 @@ class TestRapportParity:
                 ("Ölbindemittel", None, True, False, False),
                 ("Unbekannt", None, False, False, False),
             ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    @pytest.mark.parametrize("holder", ["incident", "auftrag"])
+    async def test_a_tick_for_a_unit_held_elsewhere_adds_no_row(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User, holder: str
+    ):
+        """Only this Einsatz's own units are its Rapport's to answer."""
+        incident = await _make_incident(db_session, test_event, test_user)
+        pump = Material(id=uuid4(), name="Tauchpumpe TP-4", type="Sonstiges", location="Depot", status="available")
+        group = IncidentGroup(event_id=test_event.id, name="Keller auspumpen", created_by=test_user.id)
+        db_session.add_all([pump, group])
+        await db_session.flush()
+        held: IncidentAssignment | IncidentGroupAssignment
+        if holder == "incident":
+            other = await _make_incident(db_session, test_event, test_user)
+            held = IncidentAssignment(incident_id=other.id, resource_type="material", resource_id=pump.id)
+        else:
+            held = IncidentGroupAssignment(incident_group_id=group.id, resource_type="material", resource_id=pump.id)
+        db_session.add(held)
+        await db_session.commit()
+
+        saved = await editor_client.put(
+            f"/api/incidents/{incident.id}/rapport",
+            json={
+                "is_draft": False,
+                "materials": [{"assignment_id": str(held.id), "used": True, "left_on_site": True}],
+            },
+        )
+
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["materials"] == []
 
     @pytest.mark.asyncio
     @pytest.mark.api
