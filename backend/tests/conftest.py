@@ -3,7 +3,7 @@
 import asyncio
 import contextlib
 import os
-from collections.abc import AsyncGenerator, Coroutine
+from collections.abc import AsyncGenerator, Coroutine, Iterator
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -12,7 +12,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import make_url, text
+from sqlalchemy import event, make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.auth.dependencies import get_current_user
@@ -148,6 +148,24 @@ async def drop_scratch_database(url: str) -> None:
     name = make_url(url).database
     with contextlib.suppress(Exception):
         await run_admin_statements(f'DROP DATABASE IF EXISTS "{name}" (FORCE)')
+
+
+@contextlib.contextmanager
+def statements(db: AsyncSession) -> Iterator[list[str]]:
+    """The statements that the test's one connection runs inside the block: `db_session`'s own
+    and those of a request through `client`. For a test that says «this does not cost a
+    statement for each row»: count once with few rows and once with many."""
+    seen: list[str] = []
+
+    def note(_connection, _cursor, statement: str, *_rest) -> None:
+        seen.append(statement)
+
+    connection = db.bind.sync_connection
+    event.listen(connection, "before_cursor_execute", note)
+    try:
+        yield seen
+    finally:
+        event.remove(connection, "before_cursor_execute", note)
 
 
 async def wait_until_blocked(sessions: async_sessionmaker[AsyncSession], count: int = 1) -> None:

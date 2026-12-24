@@ -334,8 +334,9 @@ async def delete_event(
 
 
 async def purge_events(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> None:
-    """Delete these Ereignisse with everything under them. Flushes. The caller holds their rows:
-    ``delete_event`` the one it checked, the demo's reclaim all of ``lock_events_for_delete``.
+    """Delete these Ereignisse with everything under them, at once (no flush is pending after
+    it). The caller holds their rows: ``delete_event`` the one it checked, the demo's reclaim
+    all of ``lock_events_for_delete``.
 
     Their print jobs go with them. The foreign keys only set NULL, which left a queued slip to
     print for an Ereignis that is gone, and kept its crew, Feld link and Feld-Code in the
@@ -345,10 +346,12 @@ async def purge_events(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> No
     doomed = select(Incident.id).where(Incident.event_id.in_(event_ids))
     await db.execute(delete(PrintJob).where(or_(PrintJob.event_id.in_(event_ids), PrintJob.incident_id.in_(doomed))))
 
-    # Cascade delete will handle all related incidents, assignments, etc.
-    for event in (await db.scalars(select(Event).where(Event.id.in_(event_ids)))).all():
-        await db.delete(event)
-    await db.flush()
+    # One statement, and the database removes the rows under each Ereignis: every foreign key
+    # on the way down is ON DELETE CASCADE (its Einsätze with their assignments, Rapporte and
+    # transitions, its Aufträge, its attendance, its journal). `session.delete(event)` loaded
+    # four relations of each Einsatz and deleted row by row: the time grew with the Einsätze,
+    # under the row lock of the Ereignis.
+    await db.execute(delete(Event).where(Event.id.in_(event_ids)))
 
 
 async def get_event_incident_count(db: AsyncSession, event_id: uuid.UUID) -> int:

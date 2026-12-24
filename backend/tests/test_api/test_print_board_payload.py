@@ -11,14 +11,12 @@ The Einsätze: each one lists its own vehicles, crew and material, and the slip 
 all Einsätze at once.
 """
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import delete, event, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.background.fallback_print import FallbackPrintTask
@@ -35,6 +33,7 @@ from app.models import (
     Setting,
     Vehicle,
 )
+from tests.conftest import statements
 
 
 async def _vehicle(db: AsyncSession, name: str, display_order: int) -> Vehicle:
@@ -155,22 +154,6 @@ async def test_each_einsatz_lists_its_own_vehicles_crew_and_material(db_session:
     }
 
 
-@contextmanager
-def _statements(db: AsyncSession) -> Iterator[list[str]]:
-    """The statements that the test's one connection runs inside the block."""
-    seen: list[str] = []
-
-    def note(_connection, _cursor, statement: str, *_rest) -> None:
-        seen.append(statement)
-
-    connection = db.bind.sync_connection
-    event.listen(connection, "before_cursor_execute", note)
-    try:
-        yield seen
-    finally:
-        event.remove(connection, "before_cursor_execute", note)
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("door", ["POST /api/print/board/", "the automatic slip"])
 async def test_more_einsaetze_cost_a_board_slip_no_more_statements(
@@ -201,7 +184,7 @@ async def test_more_einsaetze_cost_a_board_slip_no_more_statements(
         # The automatic slip waits for its interval after a job: each count starts with no job.
         await db_session.execute(delete(PrintJob))
         await db_session.commit()
-        with _statements(db_session) as seen:
+        with statements(db_session) as seen:
             if door == "the automatic slip":
                 await FallbackPrintTask()._check_and_print(db_session)
             else:

@@ -14,11 +14,14 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import AuditLog, Event, Incident, PrintJob, User
+from app.database import Base
+from app.models import AuditLog, Event, Incident, IncidentAssignment, Personnel, PrintJob, User
+from app.seeds.demo import seed_demo_event_content, seed_demo_shared_resources
+from tests.conftest import statements
 
 
 @pytest_asyncio.fixture
@@ -713,7 +716,8 @@ async def test_delete_event_is_recorded_in_the_audit_log(
     assert entry.changes_json["incidents"] == [{"id": str(doomed.id), "title": "Wasser im Keller, Hauptstrasse 4"}]
 
     # And the incident really is gone — this test must not be read as "delete got softer".
-    assert await db_session.get(Incident, doomed.id) is None
+    # Asked from the database: this session still holds the object that it added above.
+    assert await db_session.scalar(select(func.count()).select_from(Incident).where(Incident.id == doomed.id)) == 0
 
 
 @pytest.mark.asyncio
@@ -750,6 +754,84 @@ async def test_delete_event_takes_its_print_jobs_along(
 
     left = set((await db_session.scalars(select(PrintJob.id))).all())
     assert left == {jobs["other"].id, jobs["test"].id}
+
+
+async def _rows_of_each_table(db: AsyncSession) -> dict[str, int]:
+    return {
+        name: await db.scalar(select(func.count()).select_from(table)) for name, table in Base.metadata.tables.items()
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_delete_event_takes_each_row_under_it_and_no_other(admin_client: AsyncClient, db_session: AsyncSession):
+    """Two Ereignisse with the demo Lage. The database removes the rows under the deleted one
+    (ON DELETE CASCADE): each table is back at its count from before that Ereignis, so the
+    other Ereignis keeps each of its rows. Only the audit log grows: it records the delete."""
+    await seed_demo_shared_resources(db_session)
+    for name in ("Bleibt", "Geht"):
+        lage = Event(id=uuid4(), name=name)
+        db_session.add(lage)
+        await db_session.flush()
+        await seed_demo_event_content(db_session, lage)
+        await db_session.commit()
+        if name == "Bleibt":
+            before = await _rows_of_each_table(db_session)
+    lage.archived_at = datetime.now(UTC)
+    await db_session.commit()
+    with_it = await _rows_of_each_table(db_session)
+    # The tables that the Lage fills, and that hang on the Ereignis over one or two foreign keys.
+    under_the_ereignis = {
+        "incidents",
+        "incident_assignments",
+        "status_transitions",
+        "reko_reports",
+        "schadenplatz_reports",
+        "incident_groups",
+        "incident_group_assignments",
+        "event_attendance",
+        "event_special_functions",
+        "journal_entries",
+    }
+    assert {name for name in before if with_it[name] > before[name]} == {"events", *under_the_ereignis}
+
+    response = await admin_client.delete(f"/api/events/{lage.id}")
+
+    assert response.status_code == 204, response.text
+    after = await _rows_of_each_table(db_session)
+    assert after == {**before, "audit_log": after["audit_log"]}
+    assert after["audit_log"] > before["audit_log"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_more_einsaetze_cost_the_delete_of_an_ereignis_no_more_statements(
+    admin_client: AsyncClient, db_session: AsyncSession, test_personnel: Personnel
+):
+    """The delete is one statement for the Ereignis, and the database removes the rows under it."""
+
+    async def statements_of_a_delete(einsaetze: int) -> int:
+        doomed = Event(id=uuid4(), name=f"{einsaetze} Einsätze", archived_at=datetime.now(UTC))
+        db_session.add(doomed)
+        await db_session.flush()
+        for number in range(einsaetze):
+            incident = Incident(
+                id=uuid4(), event_id=doomed.id, title=f"Keller {number}", type="elementarereignis", priority="low"
+            )
+            db_session.add(incident)
+            await db_session.flush()
+            db_session.add(
+                IncidentAssignment(incident_id=incident.id, resource_type="personnel", resource_id=test_personnel.id)
+            )
+        await db_session.commit()
+        with statements(db_session) as seen:
+            response = await admin_client.delete(f"/api/events/{doomed.id}")
+        assert response.status_code == 204, response.text
+        return len(seen)
+
+    two, twelve = await statements_of_a_delete(2), await statements_of_a_delete(12)
+
+    assert twelve <= two, f"{two} statements for 2 Einsätze, {twelve} for 12"
 
 
 @pytest.mark.asyncio
