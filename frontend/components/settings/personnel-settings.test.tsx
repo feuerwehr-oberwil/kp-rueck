@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/render-with-intl";
 import userEvent from "@testing-library/user-event";
 
-import type { ApiPersonnel } from "@/lib/api-client";
+import type { ApiDiveraSyncPreview, ApiDiveraSyncResult, ApiPersonnel } from "@/lib/api-client";
 
 const apiPerson = (overrides: Partial<ApiPersonnel> = {}): ApiPersonnel => ({
   id: "11111111-1111-1111-1111-111111111111",
@@ -28,6 +28,8 @@ const getAllPersonnel = vi.fn();
 const createPersonnel = vi.fn();
 const updatePersonnel = vi.fn();
 const deletePersonnel = vi.fn();
+const getDiveraSyncPreview = vi.fn<() => Promise<ApiDiveraSyncPreview>>();
+const executeDiveraSync = vi.fn<() => Promise<ApiDiveraSyncResult>>();
 /** Capability registry – decides whether the «Mit Divera abgleichen» button is live. */
 const getIntegrations = vi.fn();
 
@@ -42,8 +44,8 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
     // The Gradabkürzungen card loads its map from the settings row.
     getAllSettings: vi.fn().mockResolvedValue({}),
     updateSetting: vi.fn().mockResolvedValue({ key: '', value: '' }),
-    getDiveraSyncPreview: vi.fn(),
-    executeDiveraSync: vi.fn(),
+    getDiveraSyncPreview: () => getDiveraSyncPreview(),
+    executeDiveraSync: () => executeDiveraSync(),
     getIntegrations: (...args: unknown[]) => getIntegrations(...args),
   },
 }));
@@ -88,6 +90,8 @@ beforeEach(() => {
   createPersonnel.mockReset();
   updatePersonnel.mockReset();
   deletePersonnel.mockReset();
+  getDiveraSyncPreview.mockReset();
+  executeDiveraSync.mockReset();
   toastError.mockReset();
   toastSuccess.mockReset();
   // The registry answer is cached per module, not per test – clear it so one test's
@@ -104,6 +108,36 @@ describe("PersonnelSettings", () => {
     await waitFor(() => expect(syncButton).toBeDisabled());
     // Never disabled in silence: the reason sits next to the control.
     expect(screen.getByRole("note")).toBeInTheDocument();
+  });
+
+  it("shows a person whose name changes as «alt → neu», and that change alone can be synced", async () => {
+    getDiveraSyncPreview.mockResolvedValue({
+      new: [],
+      renamed: [
+        {
+          member: { divera_id: 4711, name: "Muster Anna" },
+          status: "renamed",
+          existing_id: "11111111-1111-1111-1111-111111111111",
+          existing_name: "Muster Anna-Lena",
+          divera_linked: true,
+        },
+      ],
+      unchanged: [],
+      not_in_divera: [],
+    });
+    executeDiveraSync.mockResolvedValue({ created: 0, renamed: 1, deleted: 0, unchanged: 0, linked: 0, kept_assigned: 0 });
+    const user = userEvent.setup();
+    renderWithIntl(<PersonnelSettings />);
+
+    const syncButton = await screen.findByRole("button", { name: /Mit Divera abgleichen/i });
+    await waitFor(() => expect(syncButton).toBeEnabled());
+    await user.click(syncButton);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Name geändert")).toBeInTheDocument();
+    expect(within(dialog).getByText("Muster Anna").parentElement).toHaveTextContent("Muster Anna-Lena → Muster Anna");
+    await user.click(within(dialog).getByRole("button", { name: "Abgleichen" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Abgleich abgeschlossen: 1 umbenannt"));
   });
 
   it("says a name clash (409) under the Kennung field, not in a toast", async () => {

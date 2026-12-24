@@ -1251,6 +1251,62 @@ async def test_personnel_sync_remove_stale_allows_admin(admin_client: AsyncClien
 
 
 # ============================================
+# Personnel sync: a member is the person who holds its Divera id
+# ============================================
+
+
+@pytest.fixture
+def divera_members(monkeypatch) -> list[dict]:
+    """The member list that the sync reads in place of Divera's. A test changes it between two syncs."""
+    from app.config import settings
+
+    members = [{"divera_id": 4711, "name": "Muster Anna"}]
+
+    async def fetch() -> list[dict]:
+        return [dict(member) for member in members]
+
+    monkeypatch.setattr(settings, "demo_mode", False)
+    monkeypatch.setattr(settings, "divera_access_key", "x")
+    monkeypatch.setattr("app.api.divera.fetch_divera_members", fetch)
+    return members
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+@pytest.mark.parametrize("renamed_in", ["KP Rück", "Divera"])
+async def test_the_personnel_sync_takes_a_renamed_person_as_the_same_person(
+    editor_client: AsyncClient, divera_members: list[dict], renamed_in: str
+):
+    """The person holds the Divera id of the member, so another name is a change of that person:
+    the preview shows it, and the sync gives the person the name that Divera has."""
+    first = await editor_client.post("/api/divera/personnel-sync/execute", json={})
+    assert first.status_code == 200 and first.json()["created"] == 1, first.text
+    [person] = (await editor_client.get("/api/personnel/")).json()
+    assert (person["name"], person["divera_linked"]) == ("Muster Anna", True)
+
+    if renamed_in == "KP Rück":
+        renamed = await editor_client.put(f"/api/personnel/{person['id']}", json={"name": "Muster Anna-Lena"})
+        assert renamed.status_code == 200, renamed.text
+        name_now, name_in_divera = "Muster Anna-Lena", "Muster Anna"
+    else:
+        divera_members[0]["name"] = "Beispiel Anna"
+        name_now, name_in_divera = "Muster Anna", "Beispiel Anna"
+
+    preview = (await editor_client.get("/api/divera/personnel-sync/preview")).json()
+    with patch("app.api.divera.broadcast_personnel_update", new_callable=AsyncMock) as tell_the_boards:
+        second = await editor_client.post("/api/divera/personnel-sync/execute", json={})
+
+    assert second.status_code == 200, second.text
+    assert (second.json()["created"], second.json()["renamed"]) == (0, 1)
+    tell_the_boards.assert_awaited_once()
+    people = (await editor_client.get("/api/personnel/")).json()
+    assert [(p["id"], p["name"]) for p in people] == [(person["id"], name_in_divera)]
+    assert preview["new"] == []
+    changes = [(item["existing_id"], item["existing_name"], item["member"]["name"]) for item in preview["renamed"]]
+    assert changes == [(person["id"], name_now, name_in_divera)]
+
+
+# ============================================
 # Detach – «Rückgängig» of an attach
 # ============================================
 

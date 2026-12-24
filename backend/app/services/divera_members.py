@@ -6,8 +6,7 @@ to produce a sync preview and execute synchronization.
 
 import logging
 import unicodedata
-from collections.abc import Sequence
-from collections.abc import Set as AbstractSet
+from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -33,6 +32,12 @@ def _normalize_name(name: str) -> str:
     name = unicodedata.normalize("NFD", name)
     name = "".join(c for c in name if unicodedata.category(c) != "Mn")
     return name
+
+
+def _as_written(name: str) -> str:
+    """A name in the form in which the roster stores it (`schemas.fields.PersonName`): each run
+    of whitespace is one space. Capital letters and accents stay."""
+    return " ".join(name.split())
 
 
 def _format_name(stdformat_name: str, firstname: str, lastname: str) -> str | None:
@@ -156,57 +161,68 @@ async def fetch_divera_groups() -> list[dict[str, Any]]:
 def build_sync_preview(
     divera_members: list[dict[str, Any]],
     existing_personnel: Sequence[Personnel],
-    linked_personnel_ids: AbstractSet[UUID],
+    divera_ids: Mapping[UUID, str],
 ) -> dict[str, Any]:
-    """Compare Divera member names with existing personnel.
+    """Compare the Divera members with the roster.
 
-    ``linked_personnel_ids`` are the people who already have a Divera identity in
-    ``personnel_external_identities`` (the source of truth for "addressable for
-    outbound alarms") — the caller fetches them in one query.
+    ``divera_ids`` is each person's Divera id from ``personnel_external_identities`` (the
+    source of truth for "addressable for outbound alarms") – the caller fetches the map in
+    one query.
 
-    Returns dict with keys: new, unchanged, not_in_divera
+    A member is the person who holds its Divera id, whatever the two names say: with another
+    name that person is ``renamed``, and the sync gives them the name of Divera. For them the
+    two names are compared as written, so a capital letter or an accent is a change. Only a
+    member whose id nobody holds is matched by the name (capitals and accents aside), with a
+    person who holds no id of a member in this list: that person keeps the name they have.
+    The preview route and the execute route both call this, so they decide alike.
+
+    Returns dict with keys: new, renamed, unchanged, not_in_divera
     """
-    # Build lookup by normalized name for existing personnel
-    existing_by_name: dict[str, list[Personnel]] = {}
+    member_ids = {str(member["divera_id"]) for member in divera_members}
+    holder_of: dict[str, Personnel] = {}
+    free_by_name: dict[str, list[Personnel]] = {}
     for person in existing_personnel:
-        key = _normalize_name(person.name)
-        existing_by_name.setdefault(key, []).append(person)
+        divera_id = divera_ids.get(person.id)
+        if divera_id is not None and divera_id in member_ids:
+            holder_of[divera_id] = person
+        else:
+            free_by_name.setdefault(_normalize_name(person.name), []).append(person)
 
-    matched_existing_ids = set()
-    new_items = []
-    unchanged_items = []
+    matched_existing_ids: set[UUID] = set()
+    new_items: list[dict[str, Any]] = []
+    renamed_items: list[dict[str, Any]] = []
+    unchanged_items: list[dict[str, Any]] = []
 
     for member in divera_members:
         key = _normalize_name(member["name"])
-        matches = existing_by_name.get(key, [])
+        holder = holder_of.get(str(member["divera_id"]))
+        # By the name: the first person of that name that no other member took.
+        match = holder or next((p for p in free_by_name.get(key, []) if p.id not in matched_existing_ids), None)
 
-        if not matches:
-            new_items.append(
+        if match is None:
+            new_items.append({"member": member, "status": "new", "existing_id": None})
+            continue
+
+        matched_existing_ids.add(match.id)
+        if holder is not None and _as_written(holder.name) != _as_written(member["name"]):
+            renamed_items.append(
                 {
                     "member": member,
-                    "status": "new",
-                    "existing_id": None,
+                    "status": "renamed",
+                    "existing_id": str(match.id),
+                    "existing_name": match.name,
+                    "divera_linked": True,
                 }
             )
         else:
-            # Match to first unmatched existing person with same name
-            matched_person = None
-            for person in matches:
-                if person.id not in matched_existing_ids:
-                    matched_person = person
-                    break
-            if not matched_person:
-                matched_person = matches[0]
-
-            matched_existing_ids.add(matched_person.id)
             unchanged_items.append(
                 {
                     "member": member,
                     "status": "unchanged",
-                    "existing_id": str(matched_person.id),
+                    "existing_id": str(match.id),
                     # Whether this person already has a Divera identity row.
                     # False here means execute_sync will backfill it.
-                    "divera_linked": matched_person.id in linked_personnel_ids,
+                    "divera_linked": match.id in divera_ids,
                 }
             )
 
@@ -227,6 +243,7 @@ def build_sync_preview(
 
     return {
         "new": new_items,
+        "renamed": renamed_items,
         "unchanged": unchanged_items,
         "not_in_divera": not_in_divera,
     }
@@ -241,22 +258,36 @@ async def execute_sync(
 ) -> dict[str, int]:
     """Execute the sync based on preview data.
 
-    Creates new personnel and optionally deletes stale ones.
+    Creates new personnel, renames the people whose name changed in Divera, and optionally
+    deletes stale ones.
 
-    Returns the counts: created, deleted, linked, unchanged, and ``kept_assigned`` –
+    Returns the counts: created, renamed, deleted, linked, unchanged, and ``kept_assigned`` –
     stale people ``delete_personnel`` refused because they are still on an open
     Einsatz or Auftrag. They stay on the roster and the next sync offers them again.
     """
-    from uuid import UUID
-
     from .. import schemas
     from ..crud import external_identities as identities_crud
     from ..crud import personnel as personnel_crud
 
     created = 0
+    renamed = 0
     deleted = 0
     kept_assigned = 0
     linked = 0  # existing people backfilled with their Divera id
+
+    # A member with a new name: the person who holds its Divera id takes the name of Divera.
+    # A same-name pair is kept, as for a new person below.
+    for item in preview["renamed"]:
+        person = await personnel_crud.update_personnel(
+            db,
+            UUID(item["existing_id"]),
+            schemas.PersonnelUpdate(name=item["member"]["name"]),
+            current_user,
+            request,
+            allow_duplicate_name=True,
+        )
+        if person is not None:  # deleted since the preview was made: nothing was renamed
+            renamed += 1
 
     # Create new personnel, storing the Divera user_cluster_relation id so they
     # can be targeted directly by outbound alarms. Identity lives only in the
@@ -303,6 +334,7 @@ async def execute_sync(
 
     return {
         "created": created,
+        "renamed": renamed,
         "deleted": deleted,
         "kept_assigned": kept_assigned,
         "linked": linked,

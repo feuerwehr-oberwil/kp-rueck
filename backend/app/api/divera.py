@@ -40,7 +40,7 @@ from ..services.divera_poller import divera_poller
 from ..services.rapport_rows import TYPE_LABELS
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
-from ..websocket_manager import broadcast_incident_update
+from ..websocket_manager import broadcast_incident_update, broadcast_personnel_update
 
 logger = logging.getLogger(__name__)
 
@@ -516,7 +516,7 @@ async def get_personnel_sync_preview(
     Preview personnel sync from Divera.
 
     Fetches current members from Divera API, compares with existing personnel,
-    and returns a categorized diff (new, updated, unchanged, not_in_divera).
+    and returns a categorized diff (new, renamed, unchanged, not_in_divera).
 
     Editor role required. Divera access key must be configured.
     """
@@ -539,11 +539,12 @@ async def get_personnel_sync_preview(
         ) from e
 
     existing = await personnel_crud.get_all_personnel(db)
-    linked_ids = set(await identities_crud.get_identity_map(db, "divera"))
-    preview = build_sync_preview(divera_members, existing, linked_ids)
+    divera_ids = await identities_crud.get_identity_map(db, "divera")
+    preview = build_sync_preview(divera_members, existing, divera_ids)
 
     return schemas.DiveraSyncPreview(
         new=[schemas.DiveraSyncPreviewItem(**item) for item in preview["new"]],
+        renamed=[schemas.DiveraSyncPreviewItem(**item) for item in preview["renamed"]],
         unchanged=[schemas.DiveraSyncPreviewItem(**item) for item in preview["unchanged"]],
         not_in_divera=[schemas.DiveraSyncPreviewItem(**item) for item in preview["not_in_divera"]],
     )
@@ -553,6 +554,7 @@ async def get_personnel_sync_preview(
 async def execute_personnel_sync(
     request_data: schemas.DiveraSyncExecute,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
 ) -> schemas.DiveraSyncResult:
@@ -591,8 +593,8 @@ async def execute_personnel_sync(
         ) from e
 
     existing = await personnel_crud.get_all_personnel(db)
-    linked_ids = set(await identities_crud.get_identity_map(db, "divera"))
-    preview = build_sync_preview(divera_members, existing, linked_ids)
+    divera_ids = await identities_crud.get_identity_map(db, "divera")
+    preview = build_sync_preview(divera_members, existing, divera_ids)
 
     result = await execute_sync(
         db=db,
@@ -604,9 +606,12 @@ async def execute_personnel_sync(
 
     logger.info(
         f"Divera personnel sync completed: "
-        f"{result['created']} created, {result['deleted']} deleted, "
+        f"{result['created']} created, {result['renamed']} renamed, {result['deleted']} deleted, "
         f"{result['kept_assigned']} kept (still assigned), {result['unchanged']} unchanged"
     )
+    if result["renamed"]:
+        # The open boards read the roster again, as after an edit of one person.
+        background_tasks.add_task(broadcast_personnel_update, {"renamed": result["renamed"]}, "sync")
 
     return schemas.DiveraSyncResult(**result)
 

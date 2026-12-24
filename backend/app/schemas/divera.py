@@ -132,8 +132,11 @@ class DiveraSyncPreviewItem(BaseModel):
     """A single item in the sync preview."""
 
     member: DiveraMemberPreview
-    status: Literal["new", "unchanged", "not_in_divera"]
+    status: Literal["new", "renamed", "unchanged", "not_in_divera"]
     existing_id: UUID | None = None
+    # For "renamed": the name that the person has now. ``member.name`` is the name in Divera,
+    # which the sync gives them.
+    existing_name: str | None = None
     # For "unchanged" matches: whether the local person already has the Divera id
     # stored (i.e. is addressable for outbound alarms). Backfilled on sync if False.
     divera_linked: bool = False
@@ -143,6 +146,7 @@ class DiveraSyncPreview(BaseModel):
     """Full sync preview with categorized items."""
 
     new: list[DiveraSyncPreviewItem]
+    renamed: list[DiveraSyncPreviewItem]
     unchanged: list[DiveraSyncPreviewItem]
     not_in_divera: list[DiveraSyncPreviewItem]
 
@@ -157,6 +161,7 @@ class DiveraSyncResult(BaseModel):
     """Result of sync execution."""
 
     created: int
+    renamed: int = 0  # people who took the name that their Divera member has now
     deleted: int
     unchanged: int
     linked: int = 0  # existing people backfilled with their Divera id

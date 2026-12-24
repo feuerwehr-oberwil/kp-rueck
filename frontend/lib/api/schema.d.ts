@@ -927,7 +927,7 @@ export interface paths {
          * @description Preview personnel sync from Divera.
          *
          *     Fetches current members from Divera API, compares with existing personnel,
-         *     and returns a categorized diff (new, updated, unchanged, not_in_divera).
+         *     and returns a categorized diff (new, renamed, unchanged, not_in_divera).
          *
          *     Editor role required. Divera access key must be configured.
          */
@@ -7737,6 +7737,8 @@ export interface components {
         DiveraSyncPreview: {
             /** New */
             new: components["schemas"]["DiveraSyncPreviewItem"][];
+            /** Renamed */
+            renamed: components["schemas"]["DiveraSyncPreviewItem"][];
             /** Unchanged */
             unchanged: components["schemas"]["DiveraSyncPreviewItem"][];
             /** Not In Divera */
@@ -7752,9 +7754,11 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "new" | "unchanged" | "not_in_divera";
+            status: "new" | "renamed" | "unchanged" | "not_in_divera";
             /** Existing Id */
             existing_id?: string | null;
+            /** Existing Name */
+            existing_name?: string | null;
             /**
              * Divera Linked
              * @default false
@@ -7768,6 +7772,11 @@ export interface components {
         DiveraSyncResult: {
             /** Created */
             created: number;
+            /**
+             * Renamed
+             * @default 0
+             */
+            renamed?: number;
             /** Deleted */
             deleted: number;
             /** Unchanged */

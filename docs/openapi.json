@@ -2078,7 +2078,7 @@
           "divera"
         ],
         "summary": "Get Personnel Sync Preview",
-        "description": "Preview personnel sync from Divera.\n\nFetches current members from Divera API, compares with existing personnel,\nand returns a categorized diff (new, updated, unchanged, not_in_divera).\n\nEditor role required. Divera access key must be configured.",
+        "description": "Preview personnel sync from Divera.\n\nFetches current members from Divera API, compares with existing personnel,\nand returns a categorized diff (new, renamed, unchanged, not_in_divera).\n\nEditor role required. Divera access key must be configured.",
         "operationId": "get_personnel_sync_preview_api_divera_personnel_sync_preview_get",
         "parameters": [
           {
@@ -21539,6 +21539,13 @@
             "type": "array",
             "title": "New"
           },
+          "renamed": {
+            "items": {
+              "$ref": "#/components/schemas/DiveraSyncPreviewItem"
+            },
+            "type": "array",
+            "title": "Renamed"
+          },
           "unchanged": {
             "items": {
               "$ref": "#/components/schemas/DiveraSyncPreviewItem"
@@ -21557,6 +21564,7 @@
         "type": "object",
         "required": [
           "new",
+          "renamed",
           "unchanged",
           "not_in_divera"
         ],
@@ -21572,6 +21580,7 @@
             "type": "string",
             "enum": [
               "new",
+              "renamed",
               "unchanged",
               "not_in_divera"
             ],
@@ -21588,6 +21597,17 @@
               }
             ],
             "title": "Existing Id"
+          },
+          "existing_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Name"
           },
           "divera_linked": {
             "type": "boolean",
@@ -21608,6 +21628,11 @@
           "created": {
             "type": "integer",
             "title": "Created"
+          },
+          "renamed": {
+            "type": "integer",
+            "title": "Renamed",
+            "default": 0
           },
           "deleted": {
             "type": "integer",

@@ -303,7 +303,7 @@ def _person(name: str) -> Personnel:
 
 
 def test_preview_marks_an_unknown_member_as_new():
-    preview = build_sync_preview([{"divera_id": 1, "name": "Neu Person"}], [], set())
+    preview = build_sync_preview([{"divera_id": 1, "name": "Neu Person"}], [], {})
 
     assert preview["new"] == [{"member": {"divera_id": 1, "name": "Neu Person"}, "status": "new", "existing_id": None}]
     assert preview["unchanged"] == []
@@ -316,7 +316,7 @@ def test_preview_matches_across_case_accents_and_spacing():
     sync from creating a duplicate magnet every run."""
     existing = [_person("müller  hans")]
 
-    preview = build_sync_preview([{"divera_id": 5, "name": "Muller Hans"}], existing, set())
+    preview = build_sync_preview([{"divera_id": 5, "name": "Muller Hans"}], existing, {})
 
     assert preview["new"] == []
     assert preview["not_in_divera"] == []
@@ -329,7 +329,7 @@ def test_preview_reports_people_divera_no_longer_lists():
     stays = _person("Bleibt Person")
     gone = _person("Weg Person")
 
-    preview = build_sync_preview([{"divera_id": 1, "name": "Bleibt Person"}], [stays, gone], set())
+    preview = build_sync_preview([{"divera_id": 1, "name": "Bleibt Person"}], [stays, gone], {})
 
     assert [item["existing_id"] for item in preview["not_in_divera"]] == [str(gone.id)]
     assert preview["not_in_divera"][0]["member"]["divera_id"] == 0
@@ -344,7 +344,7 @@ def test_preview_pairs_two_namesakes_with_two_different_people():
     preview = build_sync_preview(
         [{"divera_id": 1, "name": "Meier Hans"}, {"divera_id": 2, "name": "Meier Hans"}],
         [first, second],
-        set(),
+        {},
     )
 
     matched = {item["existing_id"] for item in preview["unchanged"]}
@@ -352,25 +352,21 @@ def test_preview_pairs_two_namesakes_with_two_different_people():
     assert preview["not_in_divera"] == []
 
 
-def test_a_surplus_namesake_is_folded_onto_an_already_matched_person():
-    """Three "Meier Hans" in Divera, two on the board: the third has nowhere to go and is
-    reported as unchanged against the first rather than as new. Deliberate — inventing a third
-    magnet out of an unresolvable name collision would be worse. The cost, worth knowing before
-    debugging it in the field, is that `execute_sync` then writes the surplus member's Divera id
-    onto that first person (last write wins), so one of the two namesakes ends up addressable
-    under the wrong id."""
+def test_a_surplus_namesake_is_a_new_person():
+    """Three "Meier Hans" in Divera, two on the board: the third member is a third person. Each
+    member has its own Divera id, so no person is matched two times, and `execute_sync` writes
+    one id on each of them."""
     first = _person("Meier Hans")
     second = _person("Meier Hans")
 
     preview = build_sync_preview(
         [{"divera_id": i, "name": "Meier Hans"} for i in (1, 2, 3)],
         [first, second],
-        set(),
+        {},
     )
 
-    assert preview["new"] == []
-    assert len(preview["unchanged"]) == 3
-    assert [item["existing_id"] for item in preview["unchanged"]].count(str(first.id)) == 2
+    assert [item["existing_id"] for item in preview["unchanged"]] == [str(first.id), str(second.id)]
+    assert [item["member"]["divera_id"] for item in preview["new"]] == [3]
 
 
 def test_preview_flags_whether_a_match_is_already_linked():
@@ -382,25 +378,30 @@ def test_preview_flags_whether_a_match_is_already_linked():
     preview = build_sync_preview(
         [{"divera_id": 4242, "name": "Verknuepft Person"}, {"divera_id": 99, "name": "Offen Person"}],
         [linked, unlinked],
-        {linked.id},
+        {linked.id: "4242"},
     )
 
     flags = {item["existing_id"]: item["divera_linked"] for item in preview["unchanged"]}
     assert flags == {str(linked.id): True, str(unlinked.id): False}
 
 
-def test_preview_treats_a_renamed_person_as_a_departure_and_an_arrival():
-    """Documents a real limitation: matching is by name only, so a marriage or a corrected
-    spelling in Divera reads as "one person left, one arrived" — the Divera identity already
-    stored for the person is never consulted. Running the sync with `remove_stale` then deletes
-    the old row and creates a new one, losing its history."""
+def test_preview_knows_a_renamed_person_by_the_divera_id_only():
+    """A marriage or a corrected spelling in Divera: the person who holds the member's id is
+    `renamed` and keeps their history. A person with no Divera id can be matched by the name
+    only, so there the new name reads as "one person left, one arrived"."""
     person = _person("Alt Name")
+    members = [{"divera_id": 555, "name": "Neu Name"}]
 
-    preview = build_sync_preview([{"divera_id": 555, "name": "Neu Name"}], [person], {person.id})
+    with_id = build_sync_preview(members, [person], {person.id: "555"})
+    without_id = build_sync_preview(members, [person], {})
 
-    assert preview["new"][0]["member"]["name"] == "Neu Name"
-    assert preview["not_in_divera"][0]["existing_id"] == str(person.id)
-    assert preview["unchanged"] == []
+    assert [(item["existing_id"], item["existing_name"]) for item in with_id["renamed"]] == [
+        (str(person.id), "Alt Name")
+    ]
+    assert with_id["new"] == with_id["not_in_divera"] == []
+    assert without_id["new"][0]["member"]["name"] == "Neu Name"
+    assert without_id["not_in_divera"][0]["existing_id"] == str(person.id)
+    assert without_id["renamed"] == without_id["unchanged"] == []
 
 
 # ============================================
@@ -441,6 +442,7 @@ async def test_stale_personnel_survive_unless_removal_was_asked_for(
 
     preview = {
         "new": [],
+        "renamed": [],
         "unchanged": [],
         "not_in_divera": [{"member": {"divera_id": 0, "name": person.name}, "existing_id": str(person.id)}],
     }
@@ -460,12 +462,13 @@ async def test_removal_deletes_exactly_the_people_divera_dropped(
 
     preview = {
         "new": [],
+        "renamed": [],
         "unchanged": [{"member": {"divera_id": 1, "name": "Bleibt Person"}, "existing_id": str(stays.id)}],
         "not_in_divera": [{"member": {"divera_id": 0, "name": "Weg Person"}, "existing_id": str(gone.id)}],
     }
     result = await execute_sync(db_session, preview, remove_stale=True, current_user=intake_user, request=mock_request)
 
-    assert result == {"created": 0, "deleted": 1, "kept_assigned": 0, "linked": 1, "unchanged": 1}
+    assert result == {"created": 0, "renamed": 0, "deleted": 1, "kept_assigned": 0, "linked": 1, "unchanged": 1}
     names = await _names_in_db(db_session)
     assert "Weg Person" not in names
     assert "Bleibt Person" in names
@@ -493,6 +496,7 @@ async def test_removal_keeps_and_reports_a_person_still_on_an_einsatz(
 
     preview = {
         "new": [],
+        "renamed": [],
         "unchanged": [],
         "not_in_divera": [{"member": {"divera_id": 0, "name": busy.name}, "existing_id": str(busy.id)}],
     }
@@ -511,6 +515,7 @@ async def test_a_member_without_a_divera_id_is_created_but_not_linked(
     outbound alarms addressed to nobody."""
     preview = {
         "new": [{"member": {"divera_id": 0, "name": "Ohne Id"}, "status": "new"}],
+        "renamed": [],
         "unchanged": [],
         "not_in_divera": [],
     }
@@ -542,6 +547,7 @@ async def test_an_already_linked_match_is_not_relinked(db_session: AsyncSession,
 
     preview = {
         "new": [],
+        "renamed": [],
         "unchanged": [
             {"member": {"divera_id": 606, "name": person.name}, "existing_id": str(person.id), "divera_linked": True}
         ],
@@ -565,6 +571,7 @@ async def test_an_unidentifiable_match_is_counted_but_left_alone(
 
     preview = {
         "new": [],
+        "renamed": [],
         "unchanged": [
             {"member": {"divera_id": 0, "name": person.name}, "existing_id": str(person.id), "divera_linked": False}
         ],
@@ -572,7 +579,7 @@ async def test_an_unidentifiable_match_is_counted_but_left_alone(
     }
     result = await execute_sync(db_session, preview, remove_stale=False, current_user=intake_user, request=mock_request)
 
-    assert result == {"created": 0, "deleted": 0, "kept_assigned": 0, "linked": 0, "unchanged": 1}
+    assert result == {"created": 0, "renamed": 0, "deleted": 0, "kept_assigned": 0, "linked": 0, "unchanged": 1}
     identities = (
         (
             await db_session.execute(

@@ -240,11 +240,13 @@ async def update_personnel(
     personnel_data: schemas.PersonnelUpdate,
     current_user: User,
     request: Request,
+    allow_duplicate_name: bool = False,
 ) -> Personnel | None:
     """Update existing personnel; raises ``PersonnelNameTakenError`` when the new name + Kennung is taken.
 
     Checked only when the edit changes name + Kennung (as ``name_key`` sees it), so a pair that
-    already shares a name can still have its role or status edited.
+    already shares a name can still have its role or status edited. ``allow_duplicate_name`` is
+    for the provider syncs, as in ``create_personnel``: a name of the member list is kept.
     """
     result = await db.execute(select(Personnel).where(Personnel.id == personnel_id))
     personnel = result.scalar_one_or_none()
@@ -263,8 +265,12 @@ async def update_personnel(
     update_data = personnel_data.model_dump(exclude_unset=True)
     new_name = update_data.get("name", personnel.name)
     new_kennung = update_data.get("kennung", personnel.kennung)
-    if name_key(new_name, new_kennung) != name_key(personnel.name, personnel.kennung) and await find_name_clash(
-        db, new_name, new_kennung, exclude_id=personnel.id, guest_event_id=personnel.guest_event_id
+    if (
+        not allow_duplicate_name
+        and name_key(new_name, new_kennung) != name_key(personnel.name, personnel.kennung)
+        and await find_name_clash(
+            db, new_name, new_kennung, exclude_id=personnel.id, guest_event_id=personnel.guest_event_id
+        )
     ):
         raise PersonnelNameTakenError(new_name, new_kennung)
 
