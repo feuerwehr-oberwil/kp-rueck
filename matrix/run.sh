@@ -4,7 +4,7 @@
 #   matrix/run.sh <cell> <suite> [label] [-- extra arguments for the test runner]
 #
 #   cell   C1 C2 C3 C4 C5 Z1 Z2 Z3 Z4 O1 R1 P1 P2-1 P2-max   (matrix/lib/cells.sh)
-#   suite  pytest | vitest | e2e                              (e2e needs matrix/build-frontend.sh once)
+#   suite  pytest | vitest | e2e                              (e2e serves the bundle of matrix/build-frontend.sh)
 #   label  name of this run (default: date, time and process id). Results go to
 #          $P01_OUT/runs/<suite>/<cell>/<label>/: log.txt, junit.xml, meta.env, tests.tsv – and one
 #          row is appended to $P01_OUT/RESULTS.tsv. One folder is one run: a label that was used

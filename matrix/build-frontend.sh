@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# The production bundle the e2e suite runs against, built once per checkout, as CI's
-# «Frontend Build» job does it (NEXT_PUBLIC_API_URL=http://localhost:8000 baked in) and laid
-# out as frontend/scripts/serve-standalone.sh does it. Built inside a namespace with loopback
-# only, which also shows that the build needs no network.
+# The production bundle the e2e suite runs against, as CI's «Frontend Build» job makes it
+# (NEXT_PUBLIC_API_URL=http://localhost:8000 baked in) and laid out as
+# frontend/scripts/serve-standalone.sh does it. Run it again after a frontend change: a matrix
+# run serves the bundle that is there. Built inside a namespace with loopback only, which also
+# shows that the build needs no network.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)

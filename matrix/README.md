@@ -5,7 +5,7 @@ order, the repetition or the load. The check is the pass rate per test and cell:
 100 % in a cell is a candidate.
 
 ```bash
-matrix/build-frontend.sh                   # once per checkout, only for the e2e suite
+matrix/build-frontend.sh                   # only for the e2e suite: once, and again after a frontend change
 matrix/run.sh <cell> <suite> [label]       # one run: suite = pytest | vitest | e2e
 matrix/aggregate.py <out folder>           # pass rate per test and cell, prints the candidates
 ```
@@ -24,10 +24,17 @@ matrix/run.sh C5 e2e repro -- tests/e2e/15-time-indicators
 
 ## Needs
 
-- `podman` (rootless), `unshare` and `ip` (util-linux, iproute2), unprivileged user namespaces.
-- `backend/.venv` from `uv sync --frozen --dev --python 3.12`, plus
+- `podman` (rootless), `unshare` and `ip` (util-linux, iproute2), unprivileged user namespaces,
+  and `curl` for the e2e suite.
+- `backend/.venv` from `uv sync --frozen --dev --python 3.12` in `backend/`, plus, from the
+  repository root,
   `uv pip install --python backend/.venv/bin/python time-machine pytest-random-order pytest-repeat pytest-timeout`.
-- `frontend/node_modules` from `pnpm install --frozen-lockfile`, and Playwright's Chromium.
+- `frontend/node_modules` from `pnpm install --frozen-lockfile` in `frontend/`, and Playwright's
+  Chromium.
+- For the e2e suite, the bundle of `matrix/build-frontend.sh` in `frontend/.next`. A run serves
+  the bundle that is there: build again after a frontend change. The bundle is CI's, with
+  `NEXT_PUBLIC_API_URL=http://localhost:8000` built in, so build again too before another script
+  reuses `frontend/.next` with its skip-build option and a backend on another port.
 - The Postgres image with libfaketime, and the library itself for the Next server:
 
   ```bash
