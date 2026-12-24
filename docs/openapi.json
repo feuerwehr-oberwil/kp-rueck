@@ -2078,7 +2078,7 @@
           "divera"
         ],
         "summary": "Get Personnel Sync Preview",
-        "description": "Preview personnel sync from Divera.\n\nFetches current members from Divera API, compares with existing personnel,\nand returns a categorized diff (new, updated, unchanged, not_in_divera).\n\nEditor role required. Divera access key must be configured.",
+        "description": "Preview personnel sync from Divera.\n\nFetches current members from Divera API, compares with existing personnel,\nand returns a categorized diff (new, renamed, unchanged, not_in_divera).\n\nEditor role required. Divera access key must be configured.",
         "operationId": "get_personnel_sync_preview_api_divera_personnel_sync_preview_get",
         "parameters": [
           {
@@ -12527,7 +12527,7 @@
           "reko"
         ],
         "summary": "Assign Reko Personnel",
-        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404.",
+        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz\nalready a 400.",
         "operationId": "assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post",
         "parameters": [
           {
@@ -20075,6 +20075,8 @@
           },
           "sort_order": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
             "title": "Sort Order"
           }
         },
@@ -21537,6 +21539,13 @@
             "type": "array",
             "title": "New"
           },
+          "renamed": {
+            "items": {
+              "$ref": "#/components/schemas/DiveraSyncPreviewItem"
+            },
+            "type": "array",
+            "title": "Renamed"
+          },
           "unchanged": {
             "items": {
               "$ref": "#/components/schemas/DiveraSyncPreviewItem"
@@ -21555,6 +21564,7 @@
         "type": "object",
         "required": [
           "new",
+          "renamed",
           "unchanged",
           "not_in_divera"
         ],
@@ -21570,6 +21580,7 @@
             "type": "string",
             "enum": [
               "new",
+              "renamed",
               "unchanged",
               "not_in_divera"
             ],
@@ -21586,6 +21597,17 @@
               }
             ],
             "title": "Existing Id"
+          },
+          "existing_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Name"
           },
           "divera_linked": {
             "type": "boolean",
@@ -21606,6 +21628,11 @@
           "created": {
             "type": "integer",
             "title": "Created"
+          },
+          "renamed": {
+            "type": "integer",
+            "title": "Renamed",
+            "default": 0
           },
           "deleted": {
             "type": "integer",

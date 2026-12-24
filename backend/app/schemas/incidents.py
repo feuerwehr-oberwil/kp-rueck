@@ -4,7 +4,7 @@ import math
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID
 
 from pydantic import (
@@ -15,6 +15,7 @@ from pydantic import (
     computed_field,
     field_serializer,
     field_validator,
+    model_validator,
 )
 
 from .field_requests import FieldRequestResponse
@@ -142,6 +143,26 @@ class LocationFields(BaseModel):
         return check_coordinate(v, limit=180, name="Longitude")
 
 
+class WholeLocation(Protocol):
+    """A model with the two coordinates of an Einsatz (`LocationFields` checks them, each
+    schema declares them)."""
+
+    location_lat: str | Decimal | None
+    location_lng: str | Decimal | None
+
+
+def both_coordinates_or_none[Model: WholeLocation](model: Model) -> Model:
+    """For a schema that makes a new Einsatz: a place is both coordinates or none, as the table
+    asks (CHECK `valid_location`). Use: `_whole_location = model_validator(mode="after")(…)`.
+
+    Not for a correction: that one may send one coordinate of an Einsatz that has both, and
+    the merged row is checked where it is written (`crud/incidents.py`).
+    """
+    if (model.location_lat is None) != (model.location_lng is None):
+        raise ValueError("Latitude and longitude go together: send both or none")
+    return model
+
+
 class IncidentFields(LocationFields):
     """`LocationFields` plus the title and the Meldung (`description`) checks.
 
@@ -199,6 +220,8 @@ class IncidentCreate(IncidentBase):
     # typing a card on the board IS the operator case.
     source: EditorIncidentSource = "operator"
 
+    _whole_location = model_validator(mode="after")(both_coordinates_or_none)
+
 
 class PublicIncidentCreate(IncidentFields):
     """Lean schema for alarms created via the public token-gated intake form.
@@ -231,6 +254,7 @@ class PublicIncidentCreate(IncidentFields):
     # Same rule for the notes: free text through a login-less door needs the same
     # 2000-character cap, and the same strip, as the Meldung next to it.
     _validate_notes = field_validator("internal_notes")(check_free_text)
+    _whole_location = model_validator(mode="after")(both_coordinates_or_none)
 
 
 # The free-text columns a board edits by typing – the ones `IncidentUpdate.text_base` guards.

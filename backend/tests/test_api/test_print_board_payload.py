@@ -1,21 +1,39 @@
-"""The Fahrzeugstatus block on the printed board slip (`crud.print_jobs.build_board_payload`).
+"""The printed board slip (`crud.print_jobs.build_board_payload`).
 
-The slip is read at the board when the screen is not, so it has to answer the
-same question the screen does — «was steht noch bereit» — with the same three
+The Fahrzeugstatus block: the slip is read at the board when the screen is not, so it has to
+answer the same question the screen does — «was steht noch bereit» — with the same three
 axes and the same precedence: archived is not inventory at all, `out_of_service`
 beats deployment, deployment beats free. It used to read the legacy `status`
 mirror and no archive filter, so a sold vehicle printed and a defective one could
 print as available once the mirror drifted.
+
+The Einsätze: each one lists its own vehicles, crew and material, and the slip reads them for
+all Einsätze at once.
 """
 
 from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
+from httpx import AsyncClient
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.background.fallback_print import FallbackPrintTask
 from app.crud.materials import apply_out_of_service
 from app.crud.print_jobs import build_board_payload
-from app.models import Event, Vehicle
+from app.models import (
+    Event,
+    EventSpecialFunction,
+    Incident,
+    IncidentAssignment,
+    Material,
+    Personnel,
+    PrintJob,
+    Setting,
+    Vehicle,
+)
+from tests.conftest import statements
 
 
 async def _vehicle(db: AsyncSession, name: str, display_order: int) -> Vehicle:
@@ -57,3 +75,125 @@ async def test_an_out_of_service_vehicle_prints_as_unavailable(db_session: Async
     available = {row["name"]: row["available"] for row in payload["vehicle_status"]}
 
     assert available == {ready.name: True, broken.name: False}
+
+
+async def _einsatz(db: AsyncSession, of: Event, title: str, **resources: list[IncidentAssignment]) -> Incident:
+    """An Einsatz of the Ereignis with these assignment rows (their `incident_id` is set here)."""
+    incident = Incident(
+        id=uuid4(), title=title, type="elementarereignis", priority="medium", status="enroute", event_id=of.id
+    )
+    db.add(incident)
+    await db.flush()
+    for resource_type, rows in resources.items():
+        for row in rows:
+            row.incident_id, row.resource_type = incident.id, resource_type
+            db.add(row)
+    await db.commit()
+    return incident
+
+
+@pytest.mark.asyncio
+async def test_each_einsatz_lists_its_own_vehicles_crew_and_material(db_session: AsyncSession, test_event: Event):
+    """Two Einsätze, the first with two resources of each kind. The Reko of the Ereignis is not
+    in a crew, the Einsatzleiter is marked, and a vehicle says who drives it and that its
+    driver stays. The slip asks for no order inside a list, so each list is compared sorted."""
+    tlf, mtw, pio = [await _vehicle(db_session, name, order) for order, name in enumerate(("TLF", "MTW", "Pio"), 1)]
+    leader, driver, reko, second, other = people = [
+        Personnel(id=uuid4(), name=f"{name} Muster", status="available")
+        for name in ("Lea", "Dario", "Rita", "Nico", "Urs")
+    ]
+    pump, hose, saw = materials = [
+        Material(id=uuid4(), name=name, type="Gerät", location="Magazin", status="available")
+        for name in ("Tauchpumpe", "Schlauch", "Kettensäge")
+    ]
+    db_session.add_all([*people, *materials])
+    await db_session.flush()
+    db_session.add_all(
+        [
+            EventSpecialFunction(
+                event_id=test_event.id, personnel_id=driver.id, function_type="driver", vehicle_id=tlf.id
+            ),
+            EventSpecialFunction(event_id=test_event.id, personnel_id=reko.id, function_type="reko"),
+        ]
+    )
+    row = IncidentAssignment
+    await _einsatz(
+        db_session,
+        test_event,
+        "Keller unter Wasser",
+        vehicle=[row(resource_id=tlf.id, driver_stay=True), row(resource_id=mtw.id)],
+        personnel=[row(resource_id=leader.id, is_leader=True), row(resource_id=second.id), row(resource_id=reko.id)],
+        material=[row(resource_id=pump.id), row(resource_id=hose.id)],
+    )
+    await _einsatz(
+        db_session,
+        test_event,
+        "Baum auf Strasse",
+        vehicle=[row(resource_id=pio.id)],
+        personnel=[row(resource_id=other.id), row(resource_id=leader.id, unassigned_at=datetime.now(UTC))],
+        material=[row(resource_id=saw.id)],
+    )
+
+    payload = await build_board_payload(db_session, test_event)
+
+    slip = {
+        einsatz["title"]: (
+            sorted((v["name"], v["driver"], v["driver_stay"]) for v in einsatz["vehicles"]),
+            sorted((member["name"], member["is_leader"]) for member in einsatz["crew"]),
+            sorted(material["name"] for material in einsatz["materials"]),
+        )
+        for einsatz in payload["incidents"]
+    }
+    assert slip == {
+        "Keller unter Wasser": (
+            [("MTW", None, False), ("TLF", "Dario Muster", True)],
+            [("Lea Muster", True), ("Nico Muster", False)],
+            ["Schlauch", "Tauchpumpe"],
+        ),
+        "Baum auf Strasse": ([("Pio", None, False)], [("Urs Muster", False)], ["Kettensäge"]),
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("door", ["POST /api/print/board/", "the automatic slip"])
+async def test_more_einsaetze_cost_a_board_slip_no_more_statements(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_event: Event,
+    test_vehicle: Vehicle,
+    test_personnel: Personnel,
+    test_material: Material,
+    door: str,
+):
+    """One statement reads the vehicles of all Einsätze, one the persons and one the material:
+    for the slip that an operator sends and for the automatic one (`background/fallback_print.py`)."""
+    for key in ("printer.enabled", "fallback.auto_print_enabled"):
+        db_session.add(Setting(key=key, value="true"))
+    db_session.add(Setting(key="printer.ip", value="10.10.10.230"))
+
+    async def statements_of_a_slip(more_einsaetze: int) -> int:
+        for number in range(more_einsaetze):
+            await _einsatz(
+                db_session,
+                test_event,
+                f"Keller {number}",
+                vehicle=[IncidentAssignment(resource_id=test_vehicle.id)],
+                personnel=[IncidentAssignment(resource_id=test_personnel.id)],
+                material=[IncidentAssignment(resource_id=test_material.id)],
+            )
+        # The automatic slip waits for its interval after a job: each count starts with no job.
+        await db_session.execute(delete(PrintJob))
+        await db_session.commit()
+        with statements(db_session) as seen:
+            if door == "the automatic slip":
+                await FallbackPrintTask()._check_and_print(db_session)
+            else:
+                response = await editor_client.post("/api/print/board/", json={"event_id": str(test_event.id)})
+                assert response.status_code == 201, response.text
+        assert await db_session.scalar(select(func.count(PrintJob.id))) == 1
+        return len(seen)
+
+    one_einsatz = await statements_of_a_slip(1)
+    eleven_einsaetze = await statements_of_a_slip(10)
+
+    assert eleven_einsaetze <= one_einsatz, f"{one_einsatz} statements for 1 Einsatz, {eleven_einsaetze} for 11"

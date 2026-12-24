@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from .fields import reject_null
+
 # Narrower than `ResourceType` on purpose, and enforced by the
 # `valid_template_resource_type` CHECK constraint: a template names equipment, not
 # people. Who is on a squad is decided per Lage from who actually turned up.
@@ -82,6 +84,8 @@ class AuftragTemplateUpdate(BaseModel):
         if v and len(v) > 2000:
             raise ValueError("Notes must be 2000 characters or less")
         return v.strip() if v else v
+
+    _not_null = field_validator("name", "auto_create")(reject_null)
 
 
 class AuftragTemplateResponse(AuftragTemplateBase):

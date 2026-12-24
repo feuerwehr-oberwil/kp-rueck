@@ -39,7 +39,7 @@ from ..crud.manual_order import OrderChangedError
 from ..database import after_commit, after_rollback, get_db
 from ..logging_config import get_logger
 from ..middleware.rate_limit import RateLimits, limiter
-from ..models import Event, Incident, IncidentAssignment, RekoReport, User
+from ..models import Event, Incident, IncidentAssignment, Personnel, RekoReport, User
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
@@ -584,6 +584,8 @@ async def generate_reko_link(
         # dependency — the two doors stay strangers except for this mint.
         from ..crud import feld as feld_crud
 
+        if await db.scalar(select(Personnel.id).where(Personnel.id == personnel_id)) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
         claim = await feld_crud.create_claim(db, incident.event_id, personnel_id)
         token = generate_feld_token(
             incident.event_id,
@@ -1008,7 +1010,8 @@ async def assign_reko_personnel(
     If another Reko person is already assigned, they will be unassigned first.
 
     A new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or
-    a closed Einsatz); a missing Einsatz or person is a 404.
+    a closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz
+    already a 400.
     """
     try:
         # With the crew: replacing a Reko on a crew row releases it, which can promote one of them.
@@ -1018,12 +1021,21 @@ async def assign_reko_personnel(
     except LookupError as e:
         raise HTTPException(status_code=404, detail=ErrorMessages.NOT_FOUND) from e
 
-    # Get available Reko personnel to check for existing assignment
-    _, currently_assigned_id = await reko_assign_crud.get_available_reko_personnel_for_incident(db, incident_id)
-
-    # If the same person is already assigned, do nothing
-    if currently_assigned_id == assignment.personnel_id:
+    # A person has one active row on an Einsatz: as its Reko, in its crew, or a Reko row of a
+    # person who does not hold the Reko function (the card does not draw that one as the Reko).
+    on_the_einsatz = await db.scalar(
+        select(IncidentAssignment.id).where(
+            IncidentAssignment.incident_id == incident_id,
+            IncidentAssignment.resource_type == "personnel",
+            IncidentAssignment.resource_id == assignment.personnel_id,
+            IncidentAssignment.unassigned_at.is_(None),
+        )
+    )
+    if on_the_einsatz is not None:
         raise HTTPException(status_code=400, detail="Person ist diesem Einsatz bereits zugewiesen")
+
+    # The Reko that the card draws now: the new one takes their place.
+    _, currently_assigned_id = await reko_assign_crud.get_available_reko_personnel_for_incident(db, incident_id)
 
     # If a different Reko person is assigned, unassign them first
     if currently_assigned_id is not None:

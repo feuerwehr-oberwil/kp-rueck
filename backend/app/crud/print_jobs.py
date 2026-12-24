@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, overload
 
@@ -509,6 +510,17 @@ async def build_assignment_payload(db: AsyncSession, incident: Incident) -> dict
     }
 
 
+async def _rows_with_ids[Row: Vehicle | Personnel | Material](
+    db: AsyncSession, model: type[Row], ids: set[uuid.UUID]
+) -> Sequence[Row]:
+    """The rows of `model` with these ids in one statement. It asks for no order, as the
+    statement for one Einsatz did before it: a list of the slip is in the order in which the
+    database returns the rows."""
+    if not ids:
+        return []
+    return (await db.execute(select(model).where(model.id.in_(ids)))).scalars().all()
+
+
 async def build_board_payload(
     db: AsyncSession,
     event: Event,
@@ -566,56 +578,55 @@ async def build_board_payload(
         if sf.vehicle_id:
             driver_map[sf.vehicle_id] = person_text(person.name, person.kennung, shared)
 
+    # The vehicles, persons and material of all Einsätze: one statement for each kind, not one
+    # for each Einsatz. Each Einsatz takes its own rows from the list, in the order of the list.
+    active_rows = {inc.id: [a for a in inc.assignments if a.unassigned_at is None] for inc in incidents}
+
+    def assigned_ids(resource_type: str) -> set[uuid.UUID]:
+        return {a.resource_id for rows in active_rows.values() for a in rows if a.resource_type == resource_type}
+
+    assigned_vehicles = await _rows_with_ids(db, Vehicle, assigned_ids("vehicle"))
+    assigned_people = await _rows_with_ids(db, Personnel, assigned_ids("personnel"))
+    assigned_materials = await _rows_with_ids(db, Material, assigned_ids("material"))
+
     # Build incidents list with full details
     incidents_data: list[dict[str, Any]] = []
     for inc in incidents:
-        active_assignments = [a for a in inc.assignments if a.unassigned_at is None]
-        personnel_ids = [a.resource_id for a in active_assignments if a.resource_type == "personnel"]
-        vehicle_ids = [a.resource_id for a in active_assignments if a.resource_type == "vehicle"]
-        material_ids = [a.resource_id for a in active_assignments if a.resource_type == "material"]
+        own = active_rows[inc.id]
+        vehicle_rows = {a.resource_id: a for a in own if a.resource_type == "vehicle"}
+        person_ids = {a.resource_id for a in own if a.resource_type == "personnel"}
+        material_ids = {a.resource_id for a in own if a.resource_type == "material"}
 
-        # Build vehicle assignment map for driver_stay
-        vehicle_assignment_map = {a.resource_id: a for a in active_assignments if a.resource_type == "vehicle"}
-
-        # Get vehicle details with driver info
-        inc_vehicles: list[dict[str, Any]] = []
-        if vehicle_ids:
-            veh_result = await db.execute(select(Vehicle).where(Vehicle.id.in_(vehicle_ids)))
-            for v in veh_result.scalars().all():
-                assignment = vehicle_assignment_map.get(v.id)
-                inc_vehicles.append(
-                    {
-                        "name": v.name,
-                        "type": v.type,
-                        "radio_call_sign": v.radio_call_sign,
-                        "driver": driver_map.get(v.id),
-                        "driver_stay": assignment.driver_stay if assignment else False,
-                    }
-                )
+        # Vehicle details with driver info; `driver_stay` is on the row of the assignment.
+        inc_vehicles: list[dict[str, Any]] = [
+            {
+                "name": v.name,
+                "type": v.type,
+                "radio_call_sign": v.radio_call_sign,
+                "driver": driver_map.get(v.id),
+                "driver_stay": vehicle_rows[v.id].driver_stay,
+            }
+            for v in assigned_vehicles
+            if v.id in vehicle_rows
+        ]
 
         # Get crew details (exclude reko personnel). `is_leader` rides along so
         # the board snapshot marks the Einsatzleiter the same way the
         # per-incident slip does — the formatter already reads it.
-        leader_ids = {a.resource_id for a in active_assignments if a.resource_type == "personnel" and a.is_leader}
-        crew: list[dict[str, Any]] = []
-        if personnel_ids:
-            pers_result = await db.execute(select(Personnel).where(Personnel.id.in_(personnel_ids)))
-            for p in pers_result.scalars().all():
-                if p.id not in reko_personnel_ids:
-                    crew.append(
-                        {
-                            "name": person_text(p.name, p.kennung, shared),
-                            "role": p.role,
-                            "is_leader": p.id in leader_ids,
-                        }
-                    )
+        leader_ids = {a.resource_id for a in own if a.resource_type == "personnel" and a.is_leader}
+        crew: list[dict[str, Any]] = [
+            {
+                "name": person_text(p.name, p.kennung, shared),
+                "role": p.role,
+                "is_leader": p.id in leader_ids,
+            }
+            for p in assigned_people
+            if p.id in person_ids and p.id not in reko_personnel_ids
+        ]
 
-        # Get material details
-        materials_list: list[dict[str, Any]] = []
-        if material_ids:
-            mat_result = await db.execute(select(Material).where(Material.id.in_(material_ids)))
-            for m in mat_result.scalars().all():
-                materials_list.append({"name": m.name, "type": m.type})
+        materials_list: list[dict[str, Any]] = [
+            {"name": m.name, "type": m.type} for m in assigned_materials if m.id in material_ids
+        ]
 
         incidents_data.append(
             {

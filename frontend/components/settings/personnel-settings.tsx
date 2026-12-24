@@ -43,7 +43,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { apiClient, ApiError, ApiPersonnel, ApiDiveraSyncPreview } from '@/lib/api-client';
+import { apiClient, ApiError, ApiPersonnel, ApiDiveraSyncPreview, ApiDiveraSyncPreviewItem } from '@/lib/api-client';
 import { CategorySortOrder } from './category-sort-order';
 import { DemoLock } from './demo-lock';
 import { SettingUnavailableNote } from './setting-unavailable';
@@ -387,6 +387,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
       const result = await apiClient.executeDiveraSync({ remove_stale: removeStale });
       const parts = [];
       if (result.created > 0) parts.push(t('personnel.syncCreated', { count: result.created }));
+      if (result.renamed > 0) parts.push(t('personnel.syncRenamed', { count: result.renamed }));
       if (result.deleted > 0) parts.push(t('personnel.syncDeleted', { count: result.deleted }));
       if (result.unchanged > 0) parts.push(t('personnel.syncUnchanged', { count: result.unchanged }));
       if (result.kept_assigned) parts.push(t('personnel.syncKeptAssigned', { count: result.kept_assigned }));
@@ -951,6 +952,12 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
                     defaultOpen={syncPreview.new.length > 0}
                   />
                   <SyncSection
+                    title={t('personnel.syncSectionRenamed')}
+                    items={syncPreview.renamed}
+                    badgeVariant="default"
+                    defaultOpen
+                  />
+                  <SyncSection
                     title={t('personnel.syncSectionUnchanged')}
                     items={syncPreview.unchanged}
                     badgeVariant="outline"
@@ -984,7 +991,10 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
                   </Button>
                   <Button
                     onClick={() => void handleExecuteSync()}
-                    disabled={isSyncExecuting || (syncPreview.new.length === 0 && !removeStale)}
+                    disabled={
+                      isSyncExecuting ||
+                      (syncPreview.new.length === 0 && syncPreview.renamed.length === 0 && !removeStale)
+                    }
                   >
                     {isSyncExecuting && <ShellLoader className="size-4" />}
                     {t('personnel.syncExecuteButton')}
@@ -999,6 +1009,8 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   );
 }
 
+/** One group of the sync preview. A row is the name in Divera; a person whose name changes shows
+ *  the name of today before it («alt → neu»): the sync gives the person the name of Divera. */
 function SyncSection({
   title,
   items,
@@ -1006,7 +1018,7 @@ function SyncSection({
   defaultOpen,
 }: {
   title: string;
-  items: { member: { divera_id: number; name: string }; status: string; existing_id: string | null }[];
+  items: ApiDiveraSyncPreviewItem[];
   badgeVariant: 'default' | 'secondary' | 'outline' | 'destructive';
   defaultOpen: boolean;
 }) {
@@ -1025,6 +1037,7 @@ function SyncSection({
         <div className="pl-6 py-1 space-y-0.5">
           {items.map((item, idx) => (
             <div key={`${item.member.divera_id}-${idx}`} className="text-sm py-0.5">
+              {item.existing_name && <span className="text-muted-foreground">{item.existing_name} → </span>}
               {item.member.name}
             </div>
           ))}

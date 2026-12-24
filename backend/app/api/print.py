@@ -314,6 +314,8 @@ async def queue_qr_code_print(
     both under the QR and skips them when absent.
     """
     await require_printer_configured(db)
+    if request.event_id is not None and await db.get(Event, request.event_id) is None:
+        raise CodedHTTPException(404, ErrorCode.EVENT_NOT_FOUND, ErrorMessages.EVENT_NOT_FOUND)
 
     payload = {
         "qr_content": request.qr_content,

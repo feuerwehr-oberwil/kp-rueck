@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict
 
+from .fields import SortOrder
+
 # The three things a resource assignment can point at. Not just a convention: both
 # assignment tables carry a `valid_resource_type` CHECK constraint over exactly these
 # values (`880ce6c5ec4d`, `e7b3c1a9f2d5`), which is why response models may be typed
@@ -53,7 +55,8 @@ class CategorySortOrder(BaseModel):
     """Schema for updating category sort orders."""
 
     category: str  # The category name (role for personnel, location for materials)
-    sort_order: int  # The new sort order value
+    # The type of the rows it is written to: a list refuses a row with another value.
+    sort_order: SortOrder
 
 
 class BulkCategorySortOrderUpdate(BaseModel):

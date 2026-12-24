@@ -129,9 +129,11 @@ class ErrorCode(StrEnum):
     TRANSFER_CONFLICT = "transfer_conflict"
     # An Einsatz of another Ereignis as a stop or a transfer target (409).
     INCIDENT_OTHER_EVENT = "incident_other_event"
-    # Sonderfunktionen: a driver needs a vehicle, a key the station does not have (422); a
-    # vehicle has one driver (409; params: function for the unknown key).
+    # Sonderfunktionen: a driver needs a vehicle and no other function takes one, a key the
+    # station does not have (422); a vehicle has one driver (409; params: function for the
+    # unknown key).
     DRIVER_NEEDS_VEHICLE = "driver_needs_vehicle"
+    VEHICLE_ONLY_FOR_DRIVER = "vehicle_only_for_driver"
     FUNCTION_UNKNOWN = "function_unknown"
     VEHICLE_HAS_DRIVER = "vehicle_has_driver"
     # Check-in, check-out and the attendance plan (409).

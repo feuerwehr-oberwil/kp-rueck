@@ -330,6 +330,20 @@ async def test_update_role_sort_order_success(editor_client: AsyncClient, test_p
     assert data["status"] == "success"
 
 
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_negative_role_sort_order_is_refused_and_the_list_still_answers(
+    editor_client: AsyncClient, test_personnel: Personnel
+):
+    """A person in a list has a sort order of 0 and above, so the request takes no other."""
+    saved = await editor_client.post(
+        "/api/personnel/categories/sort-order",
+        json={"categories": [{"category": test_personnel.role, "sort_order": -1}]},
+    )
+    listed = await editor_client.get("/api/personnel/")
+    assert (saved.status_code, listed.status_code) == (422, 200)
+
+
 # ============================================
 # Response Structure Tests
 # ============================================

@@ -64,7 +64,7 @@ from .rapport_rows import (
     rapport_work_windows,
     vehicle_present_names,
 )
-from .workbook_output import workbook_bytes
+from .workbook_output import append_row, workbook_bytes
 
 # The HTTP cap is on compressed bytes. Bound the expanded archive and sheet dimensions
 # before parsing so a small .xlsx cannot consume the backend's memory or iterate forever.
@@ -1093,14 +1093,7 @@ def _build_export_workbook(
         cell.fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
 
     for person in personnel:
-        ws_personnel.append(
-            [
-                person.name,
-                person.kennung or "",
-                person.role or "",
-                person.status,
-            ]
-        )
+        append_row(ws_personnel, [person.name, person.kennung or "", person.role or "", person.status])
 
     # Vehicles sheet
     ws_vehicles = wb.create_sheet("Vehicles")
@@ -1110,14 +1103,8 @@ def _build_export_workbook(
         cell.fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
 
     for vehicle in vehicles:
-        ws_vehicles.append(
-            [
-                vehicle.name,
-                vehicle.type,
-                vehicle.display_order,
-                vehicle.status,
-                vehicle.radio_call_sign,
-            ]
+        append_row(
+            ws_vehicles, [vehicle.name, vehicle.type, vehicle.display_order, vehicle.status, vehicle.radio_call_sign]
         )
 
     # Materials sheet
@@ -1128,14 +1115,7 @@ def _build_export_workbook(
         cell.fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
 
     for material in materials:
-        ws_materials.append(
-            [
-                material.name,
-                material.type,
-                material.location,
-                material.description or "",
-            ]
-        )
+        append_row(ws_materials, [material.name, material.type, material.location, material.description or ""])
 
     # Archive sheet — only when there is an archive. An empty extra sheet in every
     # export would just be one more thing to explain.
@@ -1149,10 +1129,11 @@ def _build_export_workbook(
             cell.fill = PatternFill(start_color="7F7F7F", end_color="7F7F7F", fill_type="solid")
 
         for vehicle in archived_vehicles:
-            ws_archive.append(["Fahrzeug", vehicle.name, vehicle.type, "", _archived_on(vehicle.archived_at)])
+            append_row(ws_archive, ["Fahrzeug", vehicle.name, vehicle.type, "", _archived_on(vehicle.archived_at)])
         for material in archived_materials:
-            ws_archive.append(
-                ["Material", material.name, material.type, material.location, _archived_on(material.archived_at)]
+            append_row(
+                ws_archive,
+                ["Material", material.name, material.type, material.location, _archived_on(material.archived_at)],
             )
 
     # Save to BytesIO
@@ -1261,7 +1242,7 @@ def build_einsaetze_workbook(data: EventReportData) -> BytesIO:
     # transitions rather than querying per row.
     windows = rapport_work_windows(data)
 
-    for row_num, (index, incident) in enumerate(enumerate(data.incidents, 1), 2):
+    for index, incident in enumerate(data.incidents, 1):
         report = reports.get(incident.id)
 
         values: list[Any]
@@ -1303,8 +1284,10 @@ def build_einsaetze_workbook(data: EventReportData) -> BytesIO:
                 " · ".join(rapport_filing_lines(data, report)),
             ]
 
-        for col_num, value in enumerate(values, 1):
-            cell = ws.cell(row=row_num, column=col_num, value=value)
+        append_row(ws, values)
+
+    for row in ws.iter_rows(min_row=2):
+        for cell in row:
             cell.alignment = Alignment(vertical="top", wrap_text=True)
 
     return workbook_bytes(wb)

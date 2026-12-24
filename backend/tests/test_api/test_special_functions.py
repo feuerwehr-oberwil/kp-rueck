@@ -287,6 +287,32 @@ async def test_assign_special_function_with_vehicle(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_only_the_driver_function_takes_a_vehicle(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_event: Event,
+    test_personnel: Personnel,
+    test_vehicle: Vehicle,
+):
+    """A vehicle has one row in an Ereignis, and it is its driver's: the Magazin function with a
+    vehicle is refused, and the vehicle takes its driver."""
+    driver = Personnel(id=uuid4(), name="Fahrer Muster", role="atemschutz", status="available")
+    db_session.add(driver)
+    await db_session.commit()
+    url = f"/api/events/{test_event.id}/special-functions/"
+    on_vehicle = {"personnel_id": str(test_personnel.id), "vehicle_id": str(test_vehicle.id)}
+
+    magazin = await editor_client.post(url, json={**on_vehicle, "function_type": "magazin"})
+    drives = await editor_client.post(
+        url, json={**on_vehicle, "personnel_id": str(driver.id), "function_type": "driver"}
+    )
+
+    assert (magazin.status_code, drives.status_code) == (422, 201), (magazin.text, drives.text)
+    assert magazin.json() == {"detail": "Nur ein Fahrer hat ein Fahrzeug.", "code": "vehicle_only_for_driver"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_a_second_driver_on_a_vehicle_is_refused_with_its_code(
     editor_client: AsyncClient,
     db_session: AsyncSession,

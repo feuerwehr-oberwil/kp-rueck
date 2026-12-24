@@ -33,7 +33,7 @@ from ..schemas.journal import JournalEntryOut
 from .journal import journal_rows
 from .merge_links import merged_cards_of_event
 from .person_label import person_text, roster_namesakes
-from .workbook_output import workbook_bytes
+from .workbook_output import append_row, cell_text, workbook_bytes
 
 
 @dataclass
@@ -428,7 +428,7 @@ def _add_overview_sheet(
     ws["A1"].font = Font(size=16, bold=True)
 
     ws["A3"] = "Ereignis Name:"
-    ws["B3"] = event.name
+    ws["B3"] = cell_text(event.name)
     ws["A4"] = "Ereignis ID:"
     ws["B4"] = str(event.id)
     ws["A5"] = "Trainingsmodus:"
@@ -454,7 +454,7 @@ def _add_overview_sheet(
     ws["A15"].font = Font(size=14, bold=True)
 
     ws["A16"] = "Exportiert von:"
-    ws["B16"] = current_user.username
+    ws["B16"] = cell_text(current_user.username)
     ws["A17"] = "Exportiert am:"
     ws["B17"] = format_timestamp(datetime.now(UTC))
 
@@ -489,29 +489,33 @@ def _add_incidents_sheet(ws: Worksheet, incidents: list[Incident], user_map: dic
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="left")
 
-    for row_num, (idx, incident) in enumerate(enumerate(incidents, 1), 2):
-        ws.cell(row=row_num, column=1, value=str(incident.id))
-        ws.cell(row=row_num, column=2, value=idx)
-        ws.cell(row=row_num, column=3, value=incident.title)
-        ws.cell(row=row_num, column=4, value=incident.type)
-        ws.cell(row=row_num, column=5, value=incident.priority)
-        ws.cell(row=row_num, column=6, value=incident.status)
-        ws.cell(row=row_num, column=7, value="Ja" if incident.nachbarhilfe else "Nein")
-        ws.cell(row=row_num, column=8, value=incident.location_address or "")
-        ws.cell(row=row_num, column=9, value=str(incident.location_lat) if incident.location_lat else "")
-        ws.cell(row=row_num, column=10, value=str(incident.location_lng) if incident.location_lng else "")
-        ws.cell(row=row_num, column=11, value=incident.description or "")
-        ws.cell(row=row_num, column=12, value=incident.contact or "")
-        ws.cell(row=row_num, column=13, value=format_timestamp(incident.created_at))
-
+    for idx, incident in enumerate(incidents, 1):
         # Get creator username
         creator_name = ""
         if incident.created_by and incident.created_by in user_map:
             creator_name = user_map[incident.created_by].username
-        ws.cell(row=row_num, column=14, value=creator_name)
 
-        ws.cell(row=row_num, column=15, value=format_timestamp(incident.updated_at))
-        ws.cell(row=row_num, column=16, value=format_timestamp(incident.completed_at))
+        append_row(
+            ws,
+            [
+                str(incident.id),
+                idx,
+                incident.title,
+                incident.type,
+                incident.priority,
+                incident.status,
+                "Ja" if incident.nachbarhilfe else "Nein",
+                incident.location_address or "",
+                str(incident.location_lat) if incident.location_lat else "",
+                str(incident.location_lng) if incident.location_lng else "",
+                incident.description or "",
+                incident.contact or "",
+                format_timestamp(incident.created_at),
+                creator_name,
+                format_timestamp(incident.updated_at),
+                format_timestamp(incident.completed_at),
+            ],
+        )
 
 
 def _add_personnel_assignments_sheet(
@@ -539,20 +543,25 @@ def _add_personnel_assignments_sheet(
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="left")
 
-    for row_num, assignment in enumerate(assignments, 2):
+    for assignment in assignments:
         incident = incident_map.get(assignment.incident_id)
         personnel = personnel_map.get(assignment.resource_id)
         assigner = user_map.get(assignment.assigned_by) if assignment.assigned_by else None
 
-        ws.cell(row=row_num, column=1, value=str(assignment.id))
-        ws.cell(row=row_num, column=2, value=str(assignment.incident_id))
-        ws.cell(row=row_num, column=3, value=incident.title if incident else "")
-        ws.cell(row=row_num, column=4, value=str(assignment.resource_id))
-        ws.cell(row=row_num, column=5, value=personnel.name if personnel else "")
-        ws.cell(row=row_num, column=6, value=personnel.role if personnel else "")
-        ws.cell(row=row_num, column=7, value=format_timestamp(assignment.assigned_at))
-        ws.cell(row=row_num, column=8, value=assigner.username if assigner else "")
-        ws.cell(row=row_num, column=9, value=format_timestamp(assignment.unassigned_at))
+        append_row(
+            ws,
+            [
+                str(assignment.id),
+                str(assignment.incident_id),
+                incident.title if incident else "",
+                str(assignment.resource_id),
+                personnel.name if personnel else "",
+                personnel.role if personnel else "",
+                format_timestamp(assignment.assigned_at),
+                assigner.username if assigner else "",
+                format_timestamp(assignment.unassigned_at),
+            ],
+        )
 
 
 def _add_vehicle_assignments_sheet(
@@ -581,21 +590,26 @@ def _add_vehicle_assignments_sheet(
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="left")
 
-    for row_num, assignment in enumerate(assignments, 2):
+    for assignment in assignments:
         incident = incident_map.get(assignment.incident_id)
         vehicle = vehicle_map.get(assignment.resource_id)
         assigner = user_map.get(assignment.assigned_by) if assignment.assigned_by else None
 
-        ws.cell(row=row_num, column=1, value=str(assignment.id))
-        ws.cell(row=row_num, column=2, value=str(assignment.incident_id))
-        ws.cell(row=row_num, column=3, value=incident.title if incident else "")
-        ws.cell(row=row_num, column=4, value=str(assignment.resource_id))
-        ws.cell(row=row_num, column=5, value=vehicle.name if vehicle else "")
-        ws.cell(row=row_num, column=6, value=vehicle.type if vehicle else "")
-        ws.cell(row=row_num, column=7, value=vehicle.radio_call_sign if vehicle else "")
-        ws.cell(row=row_num, column=8, value=format_timestamp(assignment.assigned_at))
-        ws.cell(row=row_num, column=9, value=assigner.username if assigner else "")
-        ws.cell(row=row_num, column=10, value=format_timestamp(assignment.unassigned_at))
+        append_row(
+            ws,
+            [
+                str(assignment.id),
+                str(assignment.incident_id),
+                incident.title if incident else "",
+                str(assignment.resource_id),
+                vehicle.name if vehicle else "",
+                vehicle.type if vehicle else "",
+                vehicle.radio_call_sign if vehicle else "",
+                format_timestamp(assignment.assigned_at),
+                assigner.username if assigner else "",
+                format_timestamp(assignment.unassigned_at),
+            ],
+        )
 
 
 def _add_material_assignments_sheet(
@@ -624,21 +638,26 @@ def _add_material_assignments_sheet(
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="left")
 
-    for row_num, assignment in enumerate(assignments, 2):
+    for assignment in assignments:
         incident = incident_map.get(assignment.incident_id)
         material = material_map.get(assignment.resource_id)
         assigner = user_map.get(assignment.assigned_by) if assignment.assigned_by else None
 
-        ws.cell(row=row_num, column=1, value=str(assignment.id))
-        ws.cell(row=row_num, column=2, value=str(assignment.incident_id))
-        ws.cell(row=row_num, column=3, value=incident.title if incident else "")
-        ws.cell(row=row_num, column=4, value=str(assignment.resource_id))
-        ws.cell(row=row_num, column=5, value=material.name if material else "")
-        ws.cell(row=row_num, column=6, value=material.type if material else "")
-        ws.cell(row=row_num, column=7, value=material.location if material else "")
-        ws.cell(row=row_num, column=8, value=format_timestamp(assignment.assigned_at))
-        ws.cell(row=row_num, column=9, value=assigner.username if assigner else "")
-        ws.cell(row=row_num, column=10, value=format_timestamp(assignment.unassigned_at))
+        append_row(
+            ws,
+            [
+                str(assignment.id),
+                str(assignment.incident_id),
+                incident.title if incident else "",
+                str(assignment.resource_id),
+                material.name if material else "",
+                material.type if material else "",
+                material.location if material else "",
+                format_timestamp(assignment.assigned_at),
+                assigner.username if assigner else "",
+                format_timestamp(assignment.unassigned_at),
+            ],
+        )
 
 
 def _add_status_transitions_sheet(
@@ -664,18 +683,23 @@ def _add_status_transitions_sheet(
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="left")
 
-    for row_num, transition in enumerate(transitions, 2):
+    for transition in transitions:
         incident = incident_map.get(transition.incident_id)
         user = user_map.get(transition.user_id) if transition.user_id else None
 
-        ws.cell(row=row_num, column=1, value=str(transition.id))
-        ws.cell(row=row_num, column=2, value=str(transition.incident_id))
-        ws.cell(row=row_num, column=3, value=incident.title if incident else "")
-        ws.cell(row=row_num, column=4, value=transition.from_status)
-        ws.cell(row=row_num, column=5, value=transition.to_status)
-        ws.cell(row=row_num, column=6, value=format_timestamp(transition.timestamp))
-        ws.cell(row=row_num, column=7, value=user.username if user else "")
-        ws.cell(row=row_num, column=8, value=transition.notes or "")
+        append_row(
+            ws,
+            [
+                str(transition.id),
+                str(transition.incident_id),
+                incident.title if incident else "",
+                transition.from_status,
+                transition.to_status,
+                format_timestamp(transition.timestamp),
+                user.username if user else "",
+                transition.notes or "",
+            ],
+        )
 
 
 def _add_reko_reports_sheet(
@@ -703,24 +727,28 @@ def _add_reko_reports_sheet(
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="left")
 
-    for row_num, reko in enumerate(reko_reports, 2):
+    for reko in reko_reports:
         incident = incident_map.get(reko.incident_id)
         personnel = personnel_map.get(reko.submitted_by_personnel_id) if reko.submitted_by_personnel_id else None
 
-        ws.cell(row=row_num, column=1, value=str(reko.id))
-        ws.cell(row=row_num, column=2, value=str(reko.incident_id))
-        ws.cell(row=row_num, column=3, value=incident.title if incident else "")
-
         # is_relevant can be None (not yet determined), True, or False
         relevant_str = "" if reko.is_relevant is None else "Ja" if reko.is_relevant else "Nein"
-        ws.cell(row=row_num, column=4, value=relevant_str)
 
-        ws.cell(row=row_num, column=5, value=reko.summary_text or "")
-        ws.cell(row=row_num, column=6, value=reko.additional_notes or "")
-        ws.cell(row=row_num, column=7, value=reko.power_supply or "")
-        ws.cell(row=row_num, column=8, value=format_timestamp(reko.submitted_at))
-        ws.cell(row=row_num, column=9, value=personnel.name if personnel else "")
-        ws.cell(row=row_num, column=10, value="Ja" if reko.is_draft else "Nein")
+        append_row(
+            ws,
+            [
+                str(reko.id),
+                str(reko.incident_id),
+                incident.title if incident else "",
+                relevant_str,
+                reko.summary_text or "",
+                reko.additional_notes or "",
+                reko.power_supply or "",
+                format_timestamp(reko.submitted_at),
+                personnel.name if personnel else "",
+                "Ja" if reko.is_draft else "Nein",
+            ],
+        )
 
 
 def get_safe_filename(event_name: str) -> str:

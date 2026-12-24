@@ -16,8 +16,16 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import EventSpecialFunction, Incident, IncidentAssignment, Personnel, RekoReport, User
-from .assignments import unassign_resource
+from ..models import (
+    EventSpecialFunction,
+    Incident,
+    IncidentAssignment,
+    Personnel,
+    RekoReport,
+    User,
+)
+from ..schemas import AssignmentResponse
+from .assignments import get_assignments_by_event, get_incident_assignments, unassign_resource
 from .locking import lock_resource
 from .manual_order import OrderChangedError, plan_manual_order
 
@@ -372,7 +380,8 @@ async def get_available_reko_personnel_for_incident(
     Get available Reko personnel for assignment to an incident.
 
     Returns all Reko personnel with their assignment counts, plus
-    the ID of any currently assigned Reko person (for replacement).
+    the ID of the currently assigned Reko person (for replacement): the one that the card
+    of the Einsatz draws as its Reko.
 
     Constraints:
     - Each incident can only have ONE Reko person assigned
@@ -406,17 +415,19 @@ async def get_available_reko_personnel_for_incident(
     if not reko_personnel_ids:
         return [], None
 
-    # Check if this incident already has a Reko person assigned
-    existing_reko_assignment = await db.execute(
-        select(IncidentAssignment).where(
-            IncidentAssignment.incident_id == incident_id,
-            IncidentAssignment.resource_type == "personnel",
-            IncidentAssignment.resource_id.in_(reko_personnel_ids),
-            IncidentAssignment.unassigned_at.is_(None),
-        )
-    )
-    existing = existing_reko_assignment.scalar_one_or_none()
-    currently_assigned_id = existing.resource_id if existing else None
+    # The Reko of the Einsatz is the row that its card draws: a row of a person with the Reko
+    # function, a crew row too. One such row is the Reko whoever is checked in. With several,
+    # the board decides (frontend `reconcile.ts`): it takes its own read of the rows in their
+    # order, passes over a person who is not checked in at the Ereignis, and the last row wins.
+    # The same read here gives the same order, also for rows of one instant.
+    def is_reko(row: IncidentAssignment | AssignmentResponse) -> bool:
+        return row.resource_type == "personnel" and row.resource_id in reko_personnel_ids
+
+    drawn = [row.resource_id for row in await get_incident_assignments(db, incident_id) if is_reko(row)]
+    if len(drawn) > 1:
+        board = await get_assignments_by_event(db, event_id)
+        drawn = [row.resource_id for row in board.get(incident_id, []) if is_reko(row) and row.not_present is None]
+    currently_assigned_id = drawn[-1] if drawn else None
 
     # Get all Reko personnel for this event (with assignment counts)
     all_reko = await get_reko_personnel_for_event(db, event_id)
