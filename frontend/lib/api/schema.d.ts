@@ -6821,13 +6821,13 @@ export interface components {
          */
         AuftragTemplateUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Color */
             color?: string | null;
             /** Notes */
             notes?: string | null;
             /** Auto Create */
-            auto_create?: boolean | null;
+            auto_create?: boolean;
             /** Resources */
             resources?: components["schemas"]["AuftragTemplateResourceRef"][] | null;
         };
@@ -8200,11 +8200,11 @@ export interface components {
          */
         EventUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Training Flag */
-            training_flag?: boolean | null;
+            training_flag?: boolean;
             /** Auto Attach Divera */
-            auto_attach_divera?: boolean | null;
+            auto_attach_divera?: boolean;
             /** Archived At */
             archived_at?: string | null;
         };
@@ -9754,7 +9754,7 @@ export interface components {
          */
         IncidentGroupUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Color */
             color?: string | null;
             /** Notes */
@@ -10108,15 +10108,15 @@ export interface components {
         IncidentUpdate: {
             /** Title */
             title?: string | null;
-            type?: components["schemas"]["IncidentType"] | null;
-            priority?: components["schemas"]["IncidentPriority"] | null;
+            type?: components["schemas"]["IncidentType"];
+            priority?: components["schemas"]["IncidentPriority"];
             /** Location Address */
             location_address?: string | null;
             /** Location Lat */
             location_lat?: (string | number) | null;
             /** Location Lng */
             location_lng?: (string | number) | null;
-            status?: components["schemas"]["IncidentStatus"] | null;
+            status?: components["schemas"]["IncidentStatus"];
             from_status?: components["schemas"]["IncidentStatus"] | null;
             override_status?: components["schemas"]["IncidentStatus"] | null;
             /** Description */
@@ -10128,15 +10128,15 @@ export interface components {
             /** Internal Notes */
             internal_notes?: string | null;
             /** Nachbarhilfe */
-            nachbarhilfe?: boolean | null;
+            nachbarhilfe?: boolean;
             /** Nachbarhilfe Note */
             nachbarhilfe_note?: string | null;
             /** Am Warten */
-            am_warten?: boolean | null;
+            am_warten?: boolean;
             /** Am Warten Note */
             am_warten_note?: string | null;
             /** Zu Fuss */
-            zu_fuss?: boolean | null;
+            zu_fuss?: boolean;
             /** Abschnitt */
             abschnitt?: string | null;
             /** Group Id */
@@ -10990,13 +10990,13 @@ export interface components {
          */
         MaterialGroupUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Description */
             description?: string | null;
             /** Location */
-            location?: string | null;
+            location?: string;
             /** Location Sort Order */
-            location_sort_order?: number | null;
+            location_sort_order?: number;
             /** Material Ids */
             material_ids?: string[] | null;
         };
@@ -11079,13 +11079,13 @@ export interface components {
          */
         MaterialUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Type */
-            type?: string | null;
+            type?: string;
             /** Location */
-            location?: string | null;
+            location?: string;
             /** Location Sort Order */
-            location_sort_order?: number | null;
+            location_sort_order?: number;
             /** Description */
             description?: string | null;
             /** Status */
@@ -11093,7 +11093,7 @@ export interface components {
             /** Out Of Service */
             out_of_service?: boolean | null;
             /** Consumable */
-            consumable?: boolean | null;
+            consumable?: boolean;
             /** Group Id */
             group_id?: string | null;
         };
@@ -11673,15 +11673,18 @@ export interface components {
          */
         PersonnelUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Kennung */
             kennung?: string | null;
             /** Role */
             role?: string | null;
             /** Role Sort Order */
-            role_sort_order?: number | null;
-            /** Status */
-            status?: ("available" | "unavailable") | null;
+            role_sort_order?: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status?: "available" | "unavailable";
             /** Tags */
             tags?: string[] | null;
         };
@@ -14011,13 +14014,16 @@ export interface components {
          */
         UserUpdate: {
             /** Username */
-            username?: string | null;
-            /** Role */
-            role?: ("admin" | "editor" | "viewer") | null;
+            username?: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role?: "admin" | "editor" | "viewer";
             /** Display Name */
-            display_name?: string | null;
+            display_name?: string;
             /** Is Active */
-            is_active?: boolean | null;
+            is_active?: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -14268,17 +14274,17 @@ export interface components {
          */
         VehicleUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Type */
-            type?: string | null;
+            type?: string;
             /** Display Order */
-            display_order?: number | null;
+            display_order?: number;
             /** Status */
             status?: ("available" | "unavailable") | null;
             /** Out Of Service */
             out_of_service?: boolean | null;
             /** Radio Call Sign */
-            radio_call_sign?: string | null;
+            radio_call_sign?: string;
         };
         /**
          * ViewerAssignment

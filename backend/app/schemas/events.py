@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from .fields import StatedText255, reject_null
+from .fields import STATES_NOT_NULL, StatedText255, reject_null
 
 
 class EventBase(BaseModel):
@@ -24,6 +24,8 @@ class EventCreate(EventBase):
 
 class EventUpdate(BaseModel):
     """Schema for updating an event."""
+
+    model_config = STATES_NOT_NULL
 
     name: StatedText255 | None = None
     training_flag: bool | None = None

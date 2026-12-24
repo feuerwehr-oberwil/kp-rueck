@@ -19,7 +19,7 @@ from pydantic import (
 )
 
 from .field_requests import FieldRequestResponse
-from .fields import Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle, reject_null
+from .fields import STATES_NOT_NULL, Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle, reject_null
 
 # The provenances an editor may claim from the board (plan 26 §6, sweep 27 §P5b.3).
 # "operator" = typed in at the KP, "intake" = the operator took the call and
@@ -273,6 +273,8 @@ class IncidentUpdate(IncidentFields):
     merges and `/feld` append to it on the server, so a note may already be past any
     limit a form would set.
     """
+
+    model_config = STATES_NOT_NULL
 
     title: StatedTitle | None = None
     type: IncidentType | None = None

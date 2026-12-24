@@ -13,9 +13,9 @@ CRUD dumps `exclude_unset`), an explicit null on a NOT NULL column is a 422.
 """
 
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Any
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 # PostgreSQL INTEGER.
 INT32_MAX = 2_147_483_647
@@ -58,9 +58,24 @@ PersonName = Annotated[RequiredText100, AfterValidator(_collapse_whitespace)]
 def reject_null[T](value: T | None) -> T:
     """Refuse an explicit null for a column that cannot be empty.
 
-    For update schemas only: `_not_null = field_validator("name", ...)(reject_null)`.
+    For update schemas only: `_not_null = field_validator("name", ...)(reject_null)`,
+    with `model_config = STATES_NOT_NULL`, so that the API description says it too.
     Validators do not run on defaults, so a field the client omitted is untouched.
     """
     if value is None:
         raise ValueError("Field cannot be null")
     return value
+
+
+def _state_not_null(schema: dict[str, Any], model: type[BaseModel]) -> None:
+    for validator in model.__pydantic_decorators__.field_validators.values():
+        if validator.func is not reject_null:
+            continue
+        for name in validator.info.fields:
+            field = schema["properties"][name]
+            forms = [form for form in field.pop("anyOf") if form != {"type": "null"}]
+            field |= forms[0] if len(forms) == 1 else {"anyOf": forms}
+
+
+#: The config of an update schema that uses `reject_null`: its description leaves the null out.
+STATES_NOT_NULL = ConfigDict(json_schema_extra=_state_not_null)

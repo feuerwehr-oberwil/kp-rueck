@@ -29481,17 +29481,10 @@
       "AuftragTemplateUpdate": {
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200,
-                "minLength": 1,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
             "title": "Name"
           },
           "color": {
@@ -29519,14 +29512,7 @@
             "title": "Notes"
           },
           "auto_create": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Auto Create"
           },
           "resources": {
@@ -32564,37 +32550,16 @@
       "EventUpdate": {
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 255
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 255,
             "title": "Name"
           },
           "training_flag": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Training Flag"
           },
           "auto_attach_divera": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Auto Attach Divera"
           },
           "archived_at": {
@@ -36162,17 +36127,10 @@
       "IncidentGroupUpdate": {
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200,
-                "minLength": 1,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
             "title": "Name"
           },
           "color": {
@@ -37145,24 +37103,10 @@
             "title": "Title"
           },
           "type": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/IncidentType"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/IncidentType"
           },
           "priority": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/IncidentPriority"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/IncidentPriority"
           },
           "location_address": {
             "anyOf": [
@@ -37216,14 +37160,7 @@
             "title": "Location Lng"
           },
           "status": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/IncidentStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/IncidentStatus"
           },
           "from_status": {
             "anyOf": [
@@ -37292,14 +37229,7 @@
             "title": "Internal Notes"
           },
           "nachbarhilfe": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Nachbarhilfe"
           },
           "nachbarhilfe_note": {
@@ -37314,14 +37244,7 @@
             "title": "Nachbarhilfe Note"
           },
           "am_warten": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Am Warten"
           },
           "am_warten_note": {
@@ -37336,14 +37259,7 @@
             "title": "Am Warten Note"
           },
           "zu_fuss": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Zu Fuss"
           },
           "abschnitt": {
@@ -39390,15 +39306,8 @@
       "MaterialGroupUpdate": {
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 100,
             "title": "Name"
           },
           "description": {
@@ -39413,28 +39322,14 @@
             "title": "Description"
           },
           "location": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 255
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 255,
             "title": "Location"
           },
           "location_sort_order": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 2147483647.0,
-                "minimum": -2147483648.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Location Sort Order"
           },
           "material_ids": {
@@ -39572,55 +39467,27 @@
       "MaterialUpdate": {
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Name"
           },
           "type": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
             "title": "Type"
           },
           "location": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Location"
           },
           "location_sort_order": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 2147483647.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
             "title": "Location Sort Order"
           },
           "description": {
@@ -39662,14 +39529,7 @@
             "title": "Out Of Service"
           },
           "consumable": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Consumable"
           },
           "group_id": {
@@ -41020,16 +40880,9 @@
       "PersonnelUpdate": {
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Name"
           },
           "kennung": {
@@ -41058,30 +40911,16 @@
             "title": "Role"
           },
           "role_sort_order": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 2147483647.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
             "title": "Role Sort Order"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "available",
-                  "unavailable"
-                ]
-              },
-              {
-                "type": "null"
-              }
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable"
             ],
             "title": "Status"
           },
@@ -46298,54 +46137,26 @@
       "UserUpdate": {
         "properties": {
           "username": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 50,
             "title": "Username"
           },
           "role": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "admin",
-                  "editor",
-                  "viewer"
-                ]
-              },
-              {
-                "type": "null"
-              }
+            "type": "string",
+            "enum": [
+              "admin",
+              "editor",
+              "viewer"
             ],
             "title": "Role"
           },
           "display_name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 100,
             "title": "Display Name"
           },
           "is_active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "boolean",
             "title": "Is Active"
           }
         },
@@ -46902,42 +46713,21 @@
       "VehicleUpdate": {
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Name"
           },
           "type": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
             "title": "Type"
           },
           "display_order": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 2147483647.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
             "title": "Display Order"
           },
           "status": {
@@ -46967,16 +46757,9 @@
             "title": "Out Of Service"
           },
           "radio_call_sign": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Radio Call Sign"
           }
         },

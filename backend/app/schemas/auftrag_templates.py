@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from .fields import StatedFreeText, StatedText20, StatedTitle, reject_null
+from .fields import STATES_NOT_NULL, StatedFreeText, StatedText20, StatedTitle, reject_null
 
 # Narrower than `ResourceType` on purpose, and enforced by the
 # `valid_template_resource_type` CHECK constraint: a template names equipment, not
@@ -58,6 +58,8 @@ class AuftragTemplateCreate(AuftragTemplateBase):
 
 class AuftragTemplateUpdate(BaseModel):
     """Partial PATCH. ``resources``, when given, REPLACES the whole list."""
+
+    model_config = STATES_NOT_NULL
 
     name: StatedTitle | None = None
     color: StatedText20 | None = None

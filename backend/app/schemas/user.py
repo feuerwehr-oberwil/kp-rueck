@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..auth.config import auth_settings
-from .fields import StatedText50, StatedText100, reject_null
+from .fields import STATES_NOT_NULL, StatedText50, StatedText100, reject_null
 
 
 class MicrosoftLoginRequest(BaseModel):
@@ -79,6 +79,8 @@ class UserCreate(UserBase):
 
 class UserUpdate(BaseModel):
     """Schema for updating user (admin only)."""
+
+    model_config = STATES_NOT_NULL
 
     username: StatedText50 | None = None
     role: UserRole | None = None

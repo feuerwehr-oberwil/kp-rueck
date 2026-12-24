@@ -16,7 +16,7 @@ from pydantic import (
 )
 
 from .common import AvailabilityStatus, legacy_status
-from .fields import OptionalText50, PersonName, SortOrder, reject_null
+from .fields import STATES_NOT_NULL, OptionalText50, PersonName, SortOrder, reject_null
 
 PersonnelStatus = Annotated[
     AvailabilityStatus,
@@ -69,6 +69,8 @@ class PersonnelUpdate(BaseModel):
 
     `kennung`, `role` and `tags` may be cleared with null; the other columns cannot be empty.
     """
+
+    model_config = STATES_NOT_NULL
 
     name: PersonName | None = None
     kennung: Kennung = None

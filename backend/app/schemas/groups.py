@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .common import ResourceType
-from .fields import StatedFreeText, StatedText20, StatedTitle, reject_null
+from .fields import STATES_NOT_NULL, StatedFreeText, StatedText20, StatedTitle, reject_null
 
 
 class GroupProgress(BaseModel):
@@ -53,6 +53,8 @@ class IncidentGroupCreate(IncidentGroupBase):
 
 class IncidentGroupUpdate(BaseModel):
     """Schema for updating an Auftrag (partial PATCH)."""
+
+    model_config = STATES_NOT_NULL
 
     name: StatedTitle | None = None
     color: StatedText20 | None = None
