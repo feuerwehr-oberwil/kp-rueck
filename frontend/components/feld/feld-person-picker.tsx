@@ -20,14 +20,12 @@ import { cn } from '@/lib/utils'
 export function FeldPersonPicker({
   eventName,
   personnel,
-  loading,
   searchTerm,
   onSearchTermChange,
   onSelect,
 }: {
   eventName: string
   personnel: ApiFeldPersonnel[]
-  loading: boolean
   searchTerm: string
   onSearchTermChange: (term: string) => void
   onSelect: (person: ApiFeldPersonnel) => void
@@ -70,7 +68,7 @@ export function FeldPersonPicker({
         </div>
 
         <div className="space-y-3">
-          {loading ? null : filteredPersonnel.length === 0 && personnel.length > 0 && searchTerm.trim() ? (
+          {filteredPersonnel.length === 0 && personnel.length > 0 && searchTerm.trim() ? (
             <SearchEmptyState query={searchTerm} onClear={() => onSearchTermChange('')} />
           ) : filteredPersonnel.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
