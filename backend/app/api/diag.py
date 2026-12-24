@@ -51,6 +51,7 @@ from ..schemas.system import (
 from ..telemetry import consent as consent_mod
 from ..telemetry import outbox, recent, scrub
 from ..telemetry.envelope import build_event
+from ..utils.answers import refusals
 
 logger = get_logger("kprueck.clienterror")
 
@@ -235,7 +236,11 @@ async def telemetry_status(current_user: CurrentAdmin, db: AsyncSession = Depend
     }
 
 
-@router.put("/telemetry/consent", response_model=TelemetryConsentResult)
+@router.put(
+    "/telemetry/consent",
+    response_model=TelemetryConsentResult,
+    responses=refusals({400: "The consent cannot be changed here."}),
+)
 async def update_consent(
     body: ConsentUpdate, current_user: CurrentAdmin, db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:

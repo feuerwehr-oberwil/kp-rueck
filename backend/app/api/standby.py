@@ -29,6 +29,7 @@ from ..models import JournalEntry, User
 from ..services.photo_storage import photo_storage
 from ..standby import Lead, MirrorState, StandbyError, hosted_leads, mirror_state, take_over
 from ..standby_sync import CONFLICTS, HOSTED, STANDBY, WHOLE_ROWS, Op, apply_ops, event_tables
+from ..utils.answers import refusals
 from ..websocket_manager import (
     broadcast_closure_update,
     broadcast_event_update,
@@ -123,7 +124,16 @@ async def standby_status(db: Annotated[AsyncSession, Depends(get_db)]) -> schema
     return _hosted_payload(await hosted_leads(conn))
 
 
-@router.post("/events/{event_id}/takeover", response_model=schemas.StandbyStatus)
+@router.post(
+    "/events/{event_id}/takeover",
+    response_model=schemas.StandbyStatus,
+    responses=refusals(
+        {
+            404: "This system is no standby, or the Ereignis does not exist.",
+            409: "The standby is not set up on this system.",
+        }
+    ),
+)
 async def take_event_offline(
     event_id: uuid.UUID,
     current_user: CurrentEditor,
@@ -152,7 +162,13 @@ async def take_event_offline(
     return _payload(await mirror_state(conn))
 
 
-@router.post("/events/{event_id}/lead", response_model=schemas.StandbyStatus)
+@router.post(
+    "/events/{event_id}/lead",
+    response_model=schemas.StandbyStatus,
+    responses=refusals(
+        {404: "A standby takes an Ereignis with the other route.", 409: "The Ereignis is led here already."}
+    ),
+)
 async def take_event_back(
     event_id: uuid.UUID,
     current_user: CurrentEditor,
@@ -328,7 +344,17 @@ class ResolveIn(BaseModel):
     text: dict[str, str] | None = None
 
 
-@router.post("/conflicts/{conflict_id}/resolve", response_model=schemas.StandbyResolved)
+@router.post(
+    "/conflicts/{conflict_id}/resolve",
+    response_model=schemas.StandbyResolved,
+    responses=refusals(
+        {
+            404: "The conflict does not exist.",
+            409: "The other system decides, the conflict is decided already, or the choice is not possible any more.",
+            422: "This conflict does not have this choice.",
+        }
+    ),
+)
 async def resolve_conflict(
     conflict_id: uuid.UUID,
     body: ResolveIn,
