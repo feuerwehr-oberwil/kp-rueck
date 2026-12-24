@@ -12,6 +12,7 @@ already existed). Update schemas declare these as `X | None = None` and add
 CRUD dumps `exclude_unset`), an explicit null on a NOT NULL column is a 422.
 """
 
+from decimal import Decimal
 from typing import Annotated
 
 from pydantic import AfterValidator, Field, StringConstraints
@@ -28,6 +29,22 @@ OptionalText50 = Annotated[str, StringConstraints(strip_whitespace=True, max_len
 
 # A position in a sorted list (Reihenfolge): a non-negative INTEGER.
 SortOrder = Annotated[int, Field(ge=0, le=INT32_MAX)]
+
+# Limits that a validator or the column checks, with a sentence of its own. These types only
+# STATE the limit in the API description: a constraint here would answer another text.
+#: Latitude and longitude of an Einsatz (`incidents.py::check_coordinate`).
+Latitude = Annotated[str | Decimal, Field(json_schema_extra={"minimum": -90, "maximum": 90})]
+Longitude = Annotated[str | Decimal, Field(json_schema_extra={"minimum": -180, "maximum": 180})]
+#: A title or a name: not blank, at most 200 characters.
+StatedTitle = Annotated[str, Field(json_schema_extra={"minLength": 1, "maxLength": 200, "pattern": r"\S"})]
+#: A free text (Meldung, Notizen).
+StatedFreeText = Annotated[str, Field(json_schema_extra={"maxLength": 2000})]
+#: The column lengths; a longer text is a 422 (`value_refusal.py`).
+StatedText20 = Annotated[str, Field(json_schema_extra={"maxLength": 20})]
+StatedText50 = Annotated[str, Field(json_schema_extra={"maxLength": 50})]
+StatedText100 = Annotated[str, Field(json_schema_extra={"maxLength": 100})]
+StatedText255 = Annotated[str, Field(json_schema_extra={"maxLength": 255})]
+StatedInt32 = Annotated[int, Field(json_schema_extra={"minimum": -INT32_MAX - 1, "maximum": INT32_MAX})]
 
 
 def _collapse_whitespace(value: str) -> str:

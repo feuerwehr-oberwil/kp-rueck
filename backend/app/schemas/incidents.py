@@ -19,7 +19,7 @@ from pydantic import (
 )
 
 from .field_requests import FieldRequestResponse
-from .fields import OptionalText50, reject_null
+from .fields import Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle, reject_null
 
 # The provenances an editor may claim from the board (plan 26 §6, sweep 27 §P5b.3).
 # "operator" = typed in at the KP, "intake" = the operator took the call and
@@ -190,14 +190,14 @@ class IncidentFields(LocationFields):
 class IncidentBase(IncidentFields):
     """Base incident schema."""
 
-    title: str
+    title: StatedTitle
     type: IncidentType
     priority: IncidentPriority
     location_address: str | None = None
-    location_lat: str | Decimal | None = None
-    location_lng: str | Decimal | None = None
+    location_lat: Latitude | None = None
+    location_lng: Longitude | None = None
     status: IncidentStatus = IncidentStatus.INCOMING
-    description: str | None = None
+    description: StatedFreeText | None = None
     contact: str | None = None
     contact_phone: OptionalText50 | None = None
     internal_notes: str | None = None
@@ -213,7 +213,7 @@ class IncidentBase(IncidentFields):
 
 
 class IncidentCreate(IncidentBase):
-    """Schema for creating incident."""
+    """Schema for creating incident. The two coordinates go together: both or none."""
 
     event_id: UUID
     # "Telefonisch gemeldet" on the new-emergency modal. Off by default, because
@@ -225,6 +225,8 @@ class IncidentCreate(IncidentBase):
 
 class PublicIncidentCreate(IncidentFields):
     """Lean schema for alarms created via the public token-gated intake form.
+
+    The two coordinates go together: both or none.
 
     Intentionally narrow: a phone operator / walk-in only provides the essentials.
     The event comes from the token, status is forced to ``incoming`` and the
@@ -240,16 +242,16 @@ class PublicIncidentCreate(IncidentFields):
     actually gave was invisible on a card that had an address.
     """
 
-    title: str
+    title: StatedTitle
     type: IncidentType
     priority: IncidentPriority
     location_address: str | None = None
-    location_lat: str | Decimal | None = None
-    location_lng: str | Decimal | None = None
-    description: str | None = None  # «Meldung» — what was reported
+    location_lat: Latitude | None = None
+    location_lng: Longitude | None = None
+    description: StatedFreeText | None = None  # «Meldung» — what was reported
     contact: str | None = None  # "Melder / Anrufer"
     contact_phone: OptionalText50 | None = None  # Direct phone number
-    internal_notes: str | None = None  # «Notizen» — further hints from the call
+    internal_notes: StatedFreeText | None = None  # «Notizen» — further hints from the call
 
     # Same rule for the notes: free text through a login-less door needs the same
     # 2000-character cap, and the same strip, as the Meldung next to it.
@@ -272,12 +274,12 @@ class IncidentUpdate(IncidentFields):
     limit a form would set.
     """
 
-    title: str | None = None
+    title: StatedTitle | None = None
     type: IncidentType | None = None
     priority: IncidentPriority | None = None
     location_address: str | None = None
-    location_lat: str | Decimal | None = None
-    location_lng: str | Decimal | None = None
+    location_lat: Latitude | None = None
+    location_lng: Longitude | None = None
     status: IncidentStatus | None = None
     # With `status`: the status the board showed when the operator moved the card. A
     # mismatch with the real status is refused (409 `incident_status_changed`) unless
@@ -285,7 +287,7 @@ class IncidentUpdate(IncidentFields):
     # not checked (older clients, scripts).
     from_status: IncidentStatus | None = None
     override_status: IncidentStatus | None = None
-    description: str | None = None
+    description: StatedFreeText | None = None
     contact: str | None = None
     contact_phone: OptionalText50 | None = None
     internal_notes: str | None = None

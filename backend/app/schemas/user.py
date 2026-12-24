@@ -1,12 +1,13 @@
 """User + Microsoft auth schemas."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .fields import reject_null
+from ..auth.config import auth_settings
+from .fields import StatedText50, StatedText100, reject_null
 
 
 class MicrosoftLoginRequest(BaseModel):
@@ -48,27 +49,40 @@ class WsTokenResponse(BaseModel):
 # CHECK `valid_user_role`. `viewer` is the read-only login.
 UserRole = Literal["admin", "editor", "viewer"]
 
+#: The rules of `auth/security.py::hash_password`, stated only: a password that breaks one is a
+#: 400 that does not repeat it.
+NewPassword = Annotated[
+    str,
+    Field(
+        description="At most 72 bytes in UTF-8.",
+        json_schema_extra={
+            "minLength": auth_settings.MIN_PASSWORD_LENGTH,
+            "maxLength": auth_settings.MAX_PASSWORD_LENGTH,
+        },
+    ),
+]
+
 
 class UserBase(BaseModel):
     """Base user schema."""
 
-    username: str
+    username: StatedText50
     role: UserRole
-    display_name: str = ""
+    display_name: StatedText100 = ""
 
 
 class UserCreate(UserBase):
     """Schema for creating user (admin only)."""
 
-    password: str
+    password: NewPassword
 
 
 class UserUpdate(BaseModel):
     """Schema for updating user (admin only)."""
 
-    username: str | None = None
+    username: StatedText50 | None = None
     role: UserRole | None = None
-    display_name: str | None = None
+    display_name: StatedText100 | None = None
     is_active: bool | None = None
 
     _not_null = field_validator("username", "role", "display_name", "is_active")(reject_null)
@@ -77,7 +91,7 @@ class UserUpdate(BaseModel):
 class UserPasswordReset(BaseModel):
     """Schema for resetting user password (admin only)."""
 
-    new_password: str
+    new_password: NewPassword
 
 
 class User(UserBase):

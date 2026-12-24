@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .common import ResourceType
-from .fields import reject_null
+from .fields import StatedFreeText, StatedText20, StatedTitle, reject_null
 
 
 class GroupProgress(BaseModel):
@@ -22,9 +22,9 @@ class GroupProgress(BaseModel):
 class IncidentGroupBase(BaseModel):
     """Base Auftrag schema."""
 
-    name: str
-    color: str | None = None
-    notes: str | None = None
+    name: StatedTitle
+    color: StatedText20 | None = None
+    notes: StatedFreeText | None = None
 
     @field_validator("name")
     @classmethod
@@ -54,9 +54,9 @@ class IncidentGroupCreate(IncidentGroupBase):
 class IncidentGroupUpdate(BaseModel):
     """Schema for updating an Auftrag (partial PATCH)."""
 
-    name: str | None = None
-    color: str | None = None
-    notes: str | None = None
+    name: StatedTitle | None = None
+    color: StatedText20 | None = None
+    notes: StatedFreeText | None = None
 
     @field_validator("name")
     @classmethod
@@ -218,7 +218,7 @@ class GroupAnnouncementRequest(BaseModel):
     gained resources and the full announcement is due again.
     """
 
-    fingerprint: str
+    fingerprint: StatedFreeText
     stop_id: UUID | None = None
     full: bool = False
 

@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..json_columns import CostSnapshotEntry
 from .field_requests import FieldRequestResponse
-from .fields import OptionalText50
+from .fields import Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle
 from .incidents import IncidentFields, IncidentPriority, IncidentType, LocationFields, both_coordinates_or_none
 from .journal import JournalEntryOut
 
@@ -527,6 +527,9 @@ class FeldMessageRequest(BaseModel):
     «Tauchpumpe ×2» instead of prose; ``message`` is then the optional note.
     Shared by both doors — the board's twin
     (``POST /api/incidents/{id}/field-requests``) takes the same shape.
+
+    ``message`` needs a sentence, ``material`` an item or a sentence, ``personnel`` a
+    quantity, an item or a sentence.
     """
 
     kind: FieldRequestKind = "message"
@@ -1080,15 +1083,17 @@ class FeldIncidentCreate(IncidentFields):
     ``take_over`` is decision 3 and 14 together — "wir übernehmen das gleich".
     What it does depends on what the crew is already working; the endpoint
     answers with which of the three it was.
+
+    The two coordinates go together: both or none.
     """
 
-    title: str
+    title: StatedTitle
     type: IncidentType
     priority: IncidentPriority
     location_address: str | None = None
-    location_lat: str | Decimal | None = None
-    location_lng: str | Decimal | None = None
-    description: str | None = None
+    location_lat: Latitude | None = None
+    location_lng: Longitude | None = None
+    description: StatedFreeText | None = None
     # What the caller added beyond the Meldung itself. Lands in the incident's
     # `internal_notes`, i.e. the board's «Notizen» — the same split `/alarm`
     # makes. Putting it in `description` would overwrite the Meldung, which is
@@ -1127,8 +1132,8 @@ class FeldIncidentUpdate(LocationFields):
     type: IncidentType | None = None
     priority: IncidentPriority | None = None
     location_address: str | None = None
-    location_lat: str | Decimal | None = None
-    location_lng: str | Decimal | None = None
+    location_lat: Latitude | None = None
+    location_lng: Longitude | None = None
     description: str | None = None
     internal_notes: str | None = None
     contact: str | None = None

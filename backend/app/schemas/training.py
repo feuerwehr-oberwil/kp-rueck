@@ -3,10 +3,10 @@
 import re
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_serializer, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
 
 # Excel import/export
@@ -215,12 +215,18 @@ class TrainingLocationResponse(TrainingLocationBase):
 
 
 # Auto-generation + simulation
+TemplateCategory = Annotated[str, Field(json_schema_extra={"enum": ["normal", "critical"]})]
+
+
 class GenerateEmergencyRequest(BaseModel):
     """Schema for manual emergency generation request."""
 
-    category: str | None = None  # 'normal', 'critical', or None for random
-    count: int = 1  # For burst generation (1-10)
-    source: str = "operator"  # 'operator' (normal) or 'intake' (simulated phone/walk-in alarm)
+    # The route refuses another value with a 400 of its own, so the three limits are only stated.
+    category: TemplateCategory | None = None  # None for random
+    count: Annotated[int, Field(json_schema_extra={"minimum": 1, "maximum": 10})] = 1
+    source: Annotated[str, Field(json_schema_extra={"enum": ["operator", "intake"]})] = (
+        "operator"  # 'operator' (normal) or 'intake' (simulated phone/walk-in alarm)
+    )
 
 
 class SimulateCheckinRequest(BaseModel):

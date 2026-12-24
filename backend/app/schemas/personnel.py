@@ -141,6 +141,7 @@ class PersonnelCheckInResponse(BaseModel):
 
 class AttendancePlanUpdate(BaseModel):
     """«kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).
+    With both sent, `planned_until` is after `planned_from`.
 
     A PATCH: only the fields sent change, and an explicit null clears one. The client
     resolves the typed «22:00» to an instant (it knows the station's clock and which day is

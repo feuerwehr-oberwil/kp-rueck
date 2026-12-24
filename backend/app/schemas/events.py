@@ -7,13 +7,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from .fields import reject_null
+from .fields import StatedText255, reject_null
 
 
 class EventBase(BaseModel):
     """Base schema for Event."""
 
-    name: str
+    name: StatedText255
     training_flag: bool = False
     auto_attach_divera: bool = False
 
@@ -25,7 +25,7 @@ class EventCreate(EventBase):
 class EventUpdate(BaseModel):
     """Schema for updating an event."""
 
-    name: str | None = None
+    name: StatedText255 | None = None
     training_flag: bool | None = None
     auto_attach_divera: bool | None = None
     archived_at: datetime | None = None
