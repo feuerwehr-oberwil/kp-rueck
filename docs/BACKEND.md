@@ -80,7 +80,12 @@ Full docs: [`openapi.json`](openapi.json) – the committed contract. To regener
 `just openapi` (a pytest fails when it drifts; it also regenerates the frontend's
 `lib/api/schema.d.ts`). Every JSON route has a `response_model` and a download names its
 content type (`tests/test_openapi_typed.py`); a body with two forms is a union of models, a
-stored document whose keys vary is served with `response_model_exclude_unset=True`. Live
+stored document whose keys vary is served with `response_model_exclude_unset=True`.
+A route names each refusal of its own code: `responses=refusals({404: "…"})`
+(`app/utils/answers.py`). The answers of its login, role, rate limit and body come from the wiring
+(`app/api_description.py`), and the credentials from `app/auth/schemes.py`. The suite fails on an
+answer the description does not name (`tests/described_answers.py`). A limit that a validator
+checks with its own sentence is only stated in the schema (`Stated…` in `app/schemas/fields.py`). Live
 Swagger UI while the backend runs:
 http://localhost:8000/docs
 

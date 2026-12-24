@@ -7,7 +7,7 @@ from datetime import UTC
 from typing import Annotated
 
 import jwt
-from fastapi import Cookie, Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from ..database import get_db
 from ..demo_scope import scope_to_login
 from ..models import User
 from .config import auth_settings
+from .schemes import SessionToken
 from .security import SessionFamily, decode_token, session_family
 from .token_blocklist import token_blocklist
 
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 async def get_current_user(
     request: Request,
-    access_token: Annotated[str | None, Cookie()] = None,
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """
@@ -159,7 +160,7 @@ async def get_current_admin(current_user: Annotated[User, Depends(get_current_us
 
 async def get_optional_user(
     request: Request,
-    access_token: Annotated[str | None, Cookie()] = None,
+    access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> User | None:
     """
