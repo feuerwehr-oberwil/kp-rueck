@@ -318,7 +318,8 @@ will keep holding.
   merge is undone, the material goes back to its own Einsatz, and the other card's «Vor Ort» answer
   no longer counts for it.
 - **A Rapport saves when one of its materials left the station in the meantime**, on the board and
-  on `/feld`. The answer stays, with the name of the material.
+  on `/feld`. The answer stays, with the name of the material if the Rapport was saved before; if
+  not, the row says «Unbekannt».
 - **Users: a blank user name and the deletion of a used account are refused with the reason.** An
   account that the history names can be deactivated, but not deleted for good.
 - **A save that lost against another one in the same moment is repeated by the server.** When two
