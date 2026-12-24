@@ -9380,7 +9380,7 @@ export interface components {
          */
         GenerateEmergencyRequest: {
             /** Category */
-            category?: ("normal" | "critical") | null;
+            category?: ("normal" | "critical" | "") | null;
             /**
              * Count
              * @default 1

@@ -5,11 +5,10 @@ The Übungssteuerung's injects live in `training_simulate.py`, the GPS drive sim
 """
 
 import logging
-from typing import Annotated, Literal, cast
+from typing import Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
-from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +26,7 @@ from ..schemas import (
     GenerateEmergencyRequest,
     IncidentResponse,
     ManualDispatchRequest,
+    TemplateCategory,
     TrainingLocationResponse,
 )
 from ..services import incident_display
@@ -191,8 +191,7 @@ async def manual_dispatch(
 )
 async def list_templates(
     current_user: CurrentUser,
-    # An empty `category` is no filter. Another value has a 400 of its own, so this is only stated.
-    category: Annotated[str, Field(json_schema_extra={"enum": ["normal", "critical", ""]})] | None = None,
+    category: TemplateCategory | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> list[EmergencyTemplateResponse]:
     """List all emergency templates, optionally filtered by category."""

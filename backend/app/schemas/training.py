@@ -215,7 +215,8 @@ class TrainingLocationResponse(TrainingLocationBase):
 
 
 # Auto-generation + simulation
-TemplateCategory = Annotated[str, Field(json_schema_extra={"enum": ["normal", "critical"]})]
+#: An empty text passes too: no filter for the template list.
+TemplateCategory = Annotated[str, Field(json_schema_extra={"enum": ["normal", "critical", ""]})]
 
 
 class GenerateEmergencyRequest(BaseModel):

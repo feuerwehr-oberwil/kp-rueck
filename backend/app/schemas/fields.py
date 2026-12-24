@@ -33,8 +33,14 @@ SortOrder = Annotated[int, Field(ge=0, le=INT32_MAX)]
 # Limits that a validator or the column checks, with a sentence of its own. These types only
 # STATE the limit in the API description: a constraint here would answer another text.
 #: Latitude and longitude of an Einsatz (`incidents.py::check_coordinate`).
-Latitude = Annotated[str | Decimal, Field(json_schema_extra={"minimum": -90, "maximum": 90})]
-Longitude = Annotated[str | Decimal, Field(json_schema_extra={"minimum": -180, "maximum": 180})]
+Latitude = Annotated[
+    str | Decimal,
+    Field(description="-90 to 90, as a number or as its text.", json_schema_extra={"minimum": -90, "maximum": 90}),
+]
+Longitude = Annotated[
+    str | Decimal,
+    Field(description="-180 to 180, as a number or as its text.", json_schema_extra={"minimum": -180, "maximum": 180}),
+]
 #: A title or a name: not blank, at most 200 characters.
 StatedTitle = Annotated[str, Field(json_schema_extra={"minLength": 1, "maxLength": 200, "pattern": r"\S"})]
 #: A free text (Meldung, Notizen).

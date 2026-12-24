@@ -33549,7 +33549,8 @@
                   }
                 ],
                 "maximum": 90.0,
-                "minimum": -90.0
+                "minimum": -90.0,
+                "description": "-90 to 90, as a number or as its text."
               },
               {
                 "type": "null"
@@ -33569,7 +33570,8 @@
                   }
                 ],
                 "maximum": 180.0,
-                "minimum": -180.0
+                "minimum": -180.0,
+                "description": "-180 to 180, as a number or as its text."
               },
               {
                 "type": "null"
@@ -33749,7 +33751,8 @@
                   }
                 ],
                 "maximum": 90.0,
-                "minimum": -90.0
+                "minimum": -90.0,
+                "description": "-90 to 90, as a number or as its text."
               },
               {
                 "type": "null"
@@ -33769,7 +33772,8 @@
                   }
                 ],
                 "maximum": 180.0,
-                "minimum": -180.0
+                "minimum": -180.0,
+                "description": "-180 to 180, as a number or as its text."
               },
               {
                 "type": "null"
@@ -35346,7 +35350,8 @@
                 "type": "string",
                 "enum": [
                   "normal",
-                  "critical"
+                  "critical",
+                  ""
                 ]
               },
               {
@@ -35807,7 +35812,8 @@
                   }
                 ],
                 "maximum": 90.0,
-                "minimum": -90.0
+                "minimum": -90.0,
+                "description": "-90 to 90, as a number or as its text."
               },
               {
                 "type": "null"
@@ -35827,7 +35833,8 @@
                   }
                 ],
                 "maximum": 180.0,
-                "minimum": -180.0
+                "minimum": -180.0,
+                "description": "-180 to 180, as a number or as its text."
               },
               {
                 "type": "null"
@@ -37185,7 +37192,8 @@
                   }
                 ],
                 "maximum": 90.0,
-                "minimum": -90.0
+                "minimum": -90.0,
+                "description": "-90 to 90, as a number or as its text."
               },
               {
                 "type": "null"
@@ -37205,7 +37213,8 @@
                   }
                 ],
                 "maximum": 180.0,
-                "minimum": -180.0
+                "minimum": -180.0,
+                "description": "-180 to 180, as a number or as its text."
               },
               {
                 "type": "null"
@@ -37987,7 +37996,8 @@
                   }
                 ],
                 "maximum": 90.0,
-                "minimum": -90.0
+                "minimum": -90.0,
+                "description": "-90 to 90, as a number or as its text."
               },
               {
                 "type": "null"
@@ -38007,7 +38017,8 @@
                   }
                 ],
                 "maximum": 180.0,
-                "minimum": -180.0
+                "minimum": -180.0,
+                "description": "-180 to 180, as a number or as its text."
               },
               {
                 "type": "null"
@@ -41742,7 +41753,8 @@
                   }
                 ],
                 "maximum": 90.0,
-                "minimum": -90.0
+                "minimum": -90.0,
+                "description": "-90 to 90, as a number or as its text."
               },
               {
                 "type": "null"
@@ -41762,7 +41774,8 @@
                   }
                 ],
                 "maximum": 180.0,
-                "minimum": -180.0
+                "minimum": -180.0,
+                "description": "-180 to 180, as a number or as its text."
               },
               {
                 "type": "null"
