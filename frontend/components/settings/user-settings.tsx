@@ -115,6 +115,7 @@ export function UserSettings() {
   const [newPassword, setNewPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<{ username?: string; password?: string }>({});
+  const editUsernameField = useRequiredField('edit_username', formData.username, t('users.errors.usernameRequired'));
   const newPasswordField = useRequiredField('new_password', newPassword, t('users.errors.passwordRequired'));
 
   // Typed input survives Esc, a click beside the dialog and «Abbrechen»: closing
@@ -187,11 +188,11 @@ export function UserSettings() {
   };
 
   const handleUpdate = async () => {
-    if (!selectedUser) return;
+    if (!selectedUser || !editUsernameField.check()) return;
     setSubmitting(true);
     try {
       const updateData: ApiUserUpdate = {
-        username: formData.username, // blank: the server says why not
+        username: formData.username,
         display_name: formData.display_name || undefined,
         role: formData.role as 'admin' | 'editor' | 'viewer',
       };
@@ -282,6 +283,7 @@ export function UserSettings() {
       role: user.role,
       display_name: user.display_name,
     });
+    editUsernameField.reset();
     setEditDialogOpen(true);
   };
 
@@ -560,9 +562,14 @@ export function UserSettings() {
             }}
           >
             <div className="space-y-1 py-2">
-              <DetailField label={t('users.usernameLabel')} htmlFor="edit_username">
+              <DetailField
+                label={t('users.usernameLabel')}
+                htmlFor="edit_username"
+                required
+                error={editUsernameField.error}
+              >
                 <Input
-                  id="edit_username"
+                  {...editUsernameField.controlProps}
                   autoComplete="off"
                   value={formData.username}
                   onChange={(e) => setFormData({ ...formData, username: e.target.value })}
