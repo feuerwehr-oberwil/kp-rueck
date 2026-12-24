@@ -93,6 +93,9 @@ offset_s=0
 if [ -n "$CELL_CLOCK_UTC" ]; then
   offset_s=$(( $(date -u -d "$CELL_CLOCK_UTC" +%s) - $(date +%s) ))
 fi
+# For libfaketime, with exactly one sign. The offset is negative when the cell's instant is in
+# the past, and libfaketime reads «+-90» as no offset at all.
+faketime=$(printf '%+d' "$offset_s")
 
 # ── Postgres (pytest, e2e): no network, unix socket, the cell clock through libfaketime ──
 db_url=
@@ -104,7 +107,7 @@ if [ "$suite" != vitest ]; then
   chmod 777 "$sock"
   pg_env=(-e POSTGRES_USER=kprueck -e POSTGRES_PASSWORD=kprueck -e "POSTGRES_DB=$db")
   if [ "$offset_s" != 0 ]; then
-    pg_env+=(-e LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 -e "FAKETIME=+$offset_s"
+    pg_env+=(-e LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 -e "FAKETIME=$faketime"
       -e FAKETIME_DONT_FAKE_MONOTONIC=1)
   fi
   # --user postgres: the entrypoint must not switch users under libfaketime (it hangs there).

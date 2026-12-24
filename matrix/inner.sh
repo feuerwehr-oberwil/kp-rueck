@@ -26,7 +26,8 @@ py_env=("${base_env[@]}" "PYTHONPATH=$here/py" "P01_CLOCK_OFFSET_S=$offset_s" "P
 node_clock=()
 if [ "$offset_s" != 0 ]; then
   [ -f "$P01_FAKETIME_LIB" ] || { echo "libfaketime not found: $P01_FAKETIME_LIB"; exit 97; }
-  node_clock=("LD_PRELOAD=$P01_FAKETIME_LIB" "FAKETIME=+$offset_s" FAKETIME_DONT_FAKE_MONOTONIC=1)
+  # One sign, also for a negative offset: libfaketime reads «+-90» as no offset at all.
+  node_clock=("LD_PRELOAD=$P01_FAKETIME_LIB" "FAKETIME=$(printf '%+d' "$offset_s")" FAKETIME_DONT_FAKE_MONOTONIC=1)
 fi
 
 echo "clock: real $(date -u +%FT%TZ)$( [ "$offset_s" != 0 ] && echo ", cell $(date -u -d "@$(( $(date +%s) + offset_s ))" +%FT%TZ)" ) – TZ $P01_TZ"
