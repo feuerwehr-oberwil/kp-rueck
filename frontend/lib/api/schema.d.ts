@@ -6137,7 +6137,8 @@ export interface paths {
          *
          *     By default, soft-deletes by setting is_active=False: a read by id still answers 200,
          *     and the account cannot sign in.
-         *     With permanent=true, permanently removes the user from the database.
+         *     With permanent=true, removes the row of an account that never did anything. An account that
+         *     the history names (audit log, Einsätze, Rapporte) stays: 409, and the history keeps who did it.
          */
         delete: operations["delete_user_api_users__user_id__delete"];
         options?: never;
@@ -11051,11 +11052,8 @@ export interface components {
              * Format: uuid
              */
             assignment_id: string;
-            /**
-             * Material Id
-             * Format: uuid
-             */
-            material_id: string;
+            /** Material Id */
+            material_id: string | null;
             /** Name */
             name: string;
             /** Location */
@@ -12218,11 +12216,8 @@ export interface components {
              * Format: uuid
              */
             assignment_id: string;
-            /**
-             * Material Id
-             * Format: uuid
-             */
-            material_id: string;
+            /** Material Id */
+            material_id: string | null;
             /** Name */
             name: string;
             /** Location */
@@ -33079,13 +33074,13 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            /** @description The user name is blank. A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                    "application/json": components["schemas"]["Refusal"] | components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -33226,13 +33221,13 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            /** @description The user name is blank. A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                    "application/json": components["schemas"]["Refusal"] | components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -33286,6 +33281,15 @@ export interface operations {
             };
             /** @description The account does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description With `permanent`: the history names this account. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

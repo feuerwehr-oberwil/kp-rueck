@@ -162,7 +162,7 @@ export function UserSettings() {
 
   const handleCreate = async () => {
     const errors: { username?: string; password?: string } = {};
-    if (!formData.username) errors.username = t('users.errors.usernameRequired');
+    if (!formData.username.trim()) errors.username = t('users.errors.usernameRequired');
     if (!formData.password) errors.password = t('users.errors.passwordRequired');
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
@@ -191,7 +191,7 @@ export function UserSettings() {
     setSubmitting(true);
     try {
       const updateData: ApiUserUpdate = {
-        username: formData.username || undefined,
+        username: formData.username, // blank: the server says why not
         display_name: formData.display_name || undefined,
         role: formData.role as 'admin' | 'editor' | 'viewer',
       };

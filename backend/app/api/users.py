@@ -6,14 +6,14 @@ from collections.abc import Sequence
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..auth.dependencies import CurrentAdmin
 from ..auth.security import hash_password_async
 from ..config import settings
-from ..database import get_db
+from ..database import Base, get_db
 from ..models import User
 from ..services.audit import log_action
 from ..utils.answers import DEMO_OFF, refusals
@@ -25,7 +25,26 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 # The reasons of these routes, for the API description.
 _NO_USER = "The account does not exist."
+_NAME_BLANK = "The user name is blank."
 _PW_RULES = "The password does not meet the rules."
+
+
+def _refuse_blank_username(username: str) -> None:
+    """A sentence, not a list of faults: the settings page shows it. The name is stored as sent."""
+    if not username.strip():
+        raise HTTPException(status_code=422, detail="Der Benutzername darf nicht leer sein")
+
+
+async def _stands_in_history(db: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Whether any row of any table names this account. Read from the foreign keys, so a new
+    table counts without a change here."""
+    references = [
+        column
+        for table in Base.metadata.tables.values()
+        for column in table.columns
+        if any(key.column is User.__table__.c.id for key in column.foreign_keys)
+    ]
+    return bool(await db.scalar(select(or_(*(exists().where(column == user_id) for column in references)))))
 
 
 async def _hash_user_password(password: str) -> str:
@@ -76,7 +95,7 @@ async def get_user(
     "/",
     response_model=schemas.UserResponse,
     status_code=status.HTTP_201_CREATED,
-    responses=refusals({400: _PW_RULES, 403: DEMO_OFF, 409: "The user name is taken."}),
+    responses=refusals({400: _PW_RULES, 403: DEMO_OFF, 409: "The user name is taken.", 422: _NAME_BLANK}),
 )
 async def create_user(
     user_data: schemas.UserCreate,
@@ -95,6 +114,8 @@ async def create_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Benutzerverwaltung ist im Demo-Modus nicht verfügbar",
         )
+
+    _refuse_blank_username(user_data.username)
 
     # Check if username already exists
     existing = await db.execute(select(User).where(User.username == user_data.username))
@@ -137,6 +158,7 @@ async def create_user(
             403: DEMO_OFF,
             404: _NO_USER,
             409: "The user name is taken.",
+            422: _NAME_BLANK,
         }
     ),
 )
@@ -158,6 +180,9 @@ async def update_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Benutzerverwaltung ist im Demo-Modus nicht verfügbar",
         )
+
+    if user_data.username is not None:
+        _refuse_blank_username(user_data.username)
 
     result = await db.execute(select(User).where(User.id == user_id).with_for_update())
     user = result.scalar_one_or_none()
@@ -264,7 +289,14 @@ async def reset_user_password(
 @router.delete(
     "/{user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=refusals({400: "You cannot delete yourself.", 403: DEMO_OFF, 404: _NO_USER}),
+    responses=refusals(
+        {
+            400: "You cannot delete yourself.",
+            403: DEMO_OFF,
+            404: _NO_USER,
+            409: "With `permanent`: the history names this account.",
+        }
+    ),
 )
 async def delete_user(
     user_id: uuid.UUID,
@@ -278,7 +310,8 @@ async def delete_user(
 
     By default, soft-deletes by setting is_active=False: a read by id still answers 200,
     and the account cannot sign in.
-    With permanent=true, permanently removes the user from the database.
+    With permanent=true, removes the row of an account that never did anything. An account that
+    the history names (audit log, Einsätze, Rapporte) stays: 409, and the history keeps who did it.
     """
     if settings.demo_mode:
         raise HTTPException(
@@ -302,7 +335,13 @@ async def delete_user(
     username = user.username  # Store for logging before potential delete
 
     if permanent:
-        # Permanent delete
+        # The row lock above also holds back a new row that would name the account.
+        if await _stands_in_history(db, user_id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Dieses Konto steht im Protokoll oder an einem Einsatz und bleibt darum erhalten. "
+                "Deaktiviert kann es sich nicht mehr anmelden.",
+            )
         await db.delete(user)
         await log_action(
             db=db,
