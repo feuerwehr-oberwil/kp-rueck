@@ -195,11 +195,13 @@ class FeldReko(BaseModel):
     briefing must not quote half a sentence back at the next crew as fact.
     ``dangers`` carries the keys of ``DangersAssessment`` that are true, so the
     phone renders the same badges the board does instead of a second wording.
+    ``other_dangers`` is the danger the Reko wrote in its own words («Weitere Gefahren»).
     """
 
     summary: str | None = None
     notes: str | None = None
     dangers: list[str] = []
+    other_dangers: str | None = None
     #: The report's verdict. ``False`` («Kein Einsatz nötig») feeds the rapport
     #: gate: an incident the Reko declared irrelevant and the KP closed without
     #: dispatching work owes nobody a Schadenplatz-Rapport.

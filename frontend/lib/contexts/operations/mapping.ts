@@ -14,7 +14,7 @@ import { translateOutsideReact } from "@/lib/i18n-messages"
 import { darkenForWhiteText } from "@/lib/map-colors"
 import type { GroupAssignment, IncidentGroup } from "@/lib/types/groups"
 import type { Operation } from "../operations-context"
-import type { MaterialOnSiteLocation } from "./types"
+import type { MaterialOnSiteLocation, RekoSummary } from "./types"
 
 /** Just the checkboxes — the `/api/viewer/data` payload drops `other_notes`,
  *  so the shared derivation below must not insist on it. */
@@ -43,6 +43,13 @@ export function rekoDangerTypes(dangers: RekoDangerFlags | null | undefined): st
   if (dangers.chemical) dangerTypes.push(translateOutsideReact('notifications.operations.dangerTypes.chemical'))
   if (dangers.electrical) dangerTypes.push(translateOutsideReact('notifications.operations.dangerTypes.electrical'))
   return dangerTypes
+}
+
+/** All dangers of a Reko in words, the free text last: for a paper and the Funkdurchsage,
+ *  where a list without it looks complete and is not. */
+export function rekoDangerWords(reko: RekoSummary | null | undefined): string[] {
+  if (!reko) return []
+  return reko.otherDangers ? [...reko.dangerTypes, reko.otherDangers] : reko.dangerTypes
 }
 
 /** The Restliste's material half, indexed for the board.

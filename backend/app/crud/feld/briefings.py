@@ -278,7 +278,7 @@ async def _briefings(
 
 #: The ``DangersAssessment`` keys, in the order the board renders its badges.
 #: Kept as an explicit tuple rather than "every truthy key": ``other_notes`` is
-#: free text and must never be turned into a badge label.
+#: free text and must never be turned into a badge label. It goes out as ``other_dangers``.
 _DANGER_KEYS = ("fire", "fire_danger", "explosion", "collapse", "chemical", "electrical")
 
 
@@ -313,6 +313,7 @@ async def _reko_briefings(
             "summary": report.summary_text or None,
             "notes": report.additional_notes or None,
             "dangers": [key for key in _DANGER_KEYS if dangers_raw.get(key)],
+            "other_dangers": (dangers_raw.get("other_notes") or "").strip() or None,
             # «Kein Einsatz nötig» feeds the rapport gate: an incident the Reko
             # declared irrelevant and the KP closed owes nobody a Rapport.
             "is_relevant": report.is_relevant,

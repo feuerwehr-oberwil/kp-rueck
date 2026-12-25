@@ -7,6 +7,7 @@ import { forwardRef, useEffect } from "react"
 import { useTranslations } from "next-intl"
 import { getIntlLocale } from "@/lib/date-locale"
 import type { Operation, Person, Material } from "@/lib/contexts/operations-context"
+import { rekoDangerWords } from "@/lib/contexts/operations/mapping"
 import type { ApiPersonnelListItem, ApiVehicle } from "@/lib/api-client"
 import type { GroupResources } from "@/lib/types/groups"
 import { translateOutsideReact } from "@/lib/i18n-messages"
@@ -413,11 +414,9 @@ export const PrintView = forwardRef<HTMLDivElement, PrintViewProps>(
                   : arrival
                 const rekoBits = [
                   rekoWho,
-                  op.rekoSummary?.hasDangers && op.rekoSummary.dangerTypes.length > 0
-                    ? op.rekoSummary.dangerTypes
-                        .map((d) => (DANGER_KEYS.includes(d) ? t(`danger.${d}`) : d))
-                        .join(", ")
-                    : null,
+                  rekoDangerWords(op.rekoSummary)
+                    .map((d) => (DANGER_KEYS.includes(d) ? t(`danger.${d}`) : d))
+                    .join(", "),
                   op.rekoSummary?.personnelCount
                     ? t("persCount", { count: op.rekoSummary.personnelCount })
                     : null,

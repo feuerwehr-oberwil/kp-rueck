@@ -51,7 +51,7 @@ from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
 from .incident_leader import effective_leader_ids
 from .journal import open_pendenzen
-from .notification_params import DANGER_LABELS_DE, duration_hours_de
+from .notification_params import danger_words, duration_hours_de
 from .pdf_report_service import logo_flowable, photo_grid
 from .photo_storage import ExportPhoto
 from .ranks import rank_abbr, rank_tier
@@ -306,15 +306,9 @@ def _incident_row(data: EventReportData, inc: Incident, index: int, home_city: s
 
 
 def _dangers_text(payload: Any) -> str:
-    """Gefahren line in the board's words (``DANGER_LABELS_DE``), not the raw keys («collapse»)
-    – a sheet non-technical readers work from (field test 07.09.). An unmapped key prints
-    as-is rather than vanishing."""
-    if not isinstance(payload, dict):
-        return ""
-    parts = [DANGER_LABELS_DE.get(key, str(key)) for key, value in payload.items() if value is True]
-    if payload.get("other_notes"):
-        parts.append(str(payload["other_notes"]))
-    return ", ".join(parts)
+    """Gefahren line in the board's words, not the raw keys («collapse») – a sheet
+    non-technical readers work from (field test 07.09.)."""
+    return ", ".join(danger_words(payload)) if isinstance(payload, dict) else ""
 
 
 def _effort_text(payload: Any) -> str:

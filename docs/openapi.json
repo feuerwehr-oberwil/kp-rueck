@@ -34429,6 +34429,17 @@
             "title": "Dangers",
             "default": []
           },
+          "other_dangers": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Dangers"
+          },
           "is_relevant": {
             "anyOf": [
               {
@@ -34466,7 +34477,7 @@
         },
         "type": "object",
         "title": "FeldReko",
-        "description": "What the Reko found here — the only *submitted* report, flattened.\n\nA draft Reko is somebody still typing and is deliberately absent: the field\nbriefing must not quote half a sentence back at the next crew as fact.\n``dangers`` carries the keys of ``DangersAssessment`` that are true, so the\nphone renders the same badges the board does instead of a second wording."
+        "description": "What the Reko found here — the only *submitted* report, flattened.\n\nA draft Reko is somebody still typing and is deliberately absent: the field\nbriefing must not quote half a sentence back at the next crew as fact.\n``dangers`` carries the keys of ``DangersAssessment`` that are true, so the\nphone renders the same badges the board does instead of a second wording.\n``other_dangers`` is the danger the Reko wrote in its own words («Weitere Gefahren»)."
       },
       "FeldUnlockRequest": {
         "properties": {

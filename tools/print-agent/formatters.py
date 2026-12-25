@@ -336,7 +336,8 @@ def format_assignment_slip(p: Network, payload: dict) -> None:
             _text(p, f" Relevant: {'Ja' if relevant else 'Nein'}\n")
         dangers = reko_summary.get("dangers", [])
         if dangers:
-            _text(p, f" Gefahren: {', '.join(dangers)}\n")
+            for line in _wrap_text(f" Gefahren: {', '.join(dangers)}", WIDTH_B):
+                _text(p, f"{line}\n")
         personnel_count = reko_summary.get("personnel_count")
         if personnel_count:
             _text(p, f" Personalbedarf: {personnel_count}\n")

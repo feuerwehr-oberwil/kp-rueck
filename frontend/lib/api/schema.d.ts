@@ -8999,6 +8999,7 @@ export interface components {
          *     briefing must not quote half a sentence back at the next crew as fact.
          *     ``dangers`` carries the keys of ``DangersAssessment`` that are true, so the
          *     phone renders the same badges the board does instead of a second wording.
+         *     ``other_dangers`` is the danger the Reko wrote in its own words («Weitere Gefahren»).
          */
         FeldReko: {
             /** Summary */
@@ -9010,6 +9011,8 @@ export interface components {
              * @default []
              */
             dangers?: string[];
+            /** Other Dangers */
+            other_dangers?: string | null;
             /** Is Relevant */
             is_relevant?: boolean | null;
             /** Submitted At */

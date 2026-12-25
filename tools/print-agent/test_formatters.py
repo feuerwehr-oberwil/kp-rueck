@@ -177,6 +177,14 @@ class TestTheFooter:
         assert "30.07.2026 15:05 Ortszeit" in out
 
 
+def test_a_long_line_of_dangers_wraps_between_words():
+    """The Reko's own words stand in it («Weitere Gefahren»): the printer must not cut them."""
+    dangers = ["Brandgefahr", "Einsturz", "Gasflaschen im Keller hinter der Treppe, Zugang nur vom Hof"]
+    out = _render(_payload(reko_summary={"is_relevant": True, "dangers": dangers}))
+    assert "Gefahren: " + ", ".join(dangers) in " ".join(out.split())
+    assert max(len(line) for line in out.splitlines()) <= 64
+
+
 class TestTheWholeSlip:
     def test_still_carries_every_operational_section(self):
         """Guards the sections a crew reads, so a refactor cannot quietly drop one."""

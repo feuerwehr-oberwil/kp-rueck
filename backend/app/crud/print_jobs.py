@@ -28,6 +28,7 @@ from ..models import (
     Vehicle,
 )
 from ..services import print_signal
+from ..services.notification_params import danger_words
 from ..services.person_label import person_text, roster_namesakes
 from ..services.tokens import generate_feld_token
 
@@ -442,22 +443,10 @@ async def build_assignment_payload(db: AsyncSession, incident: Incident) -> dict
     )
     reko = reko_result.scalar_one_or_none()
     if reko:
-        dangers = []
-        if reko.dangers_json:
-            danger_labels = {
-                "fire": "Feuer",
-                "explosion": "Explosion",
-                "collapse": "Einsturz",
-                "chemical": "Gefahrstoffe",
-                "electrical": "Elektrisch",
-            }
-            for key, label in danger_labels.items():
-                if reko.dangers_json.get(key):
-                    dangers.append(label)
         personnel_count, estimated_duration = reko_effort_figures(reko.effort_json)
         reko_summary = {
             "is_relevant": reko.is_relevant,
-            "dangers": dangers,
+            "dangers": danger_words(reko.dangers_json),
             "personnel_count": personnel_count,
             "estimated_duration": estimated_duration,
             "summary_text": reko.summary_text,

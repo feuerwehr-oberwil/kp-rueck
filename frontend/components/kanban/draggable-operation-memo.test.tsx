@@ -57,7 +57,7 @@ function operation(overrides: Partial<Operation> = {}): Operation {
     rekoSummary: {
       isRelevant: true,
       hasDangers: true,
-      dangerTypes: ['Einsturz'],
+      dangerTypes: ['Einsturz'], otherDangers: null,
       personnelCount: 4,
       estimatedDuration: 2,
       summaryText: null,

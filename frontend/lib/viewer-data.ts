@@ -47,6 +47,7 @@ function viewerRekoSummary(summary: ApiViewerRekoSummary): RekoSummary {
     isRelevant: summary.is_relevant ?? null,
     hasDangers: dangerTypes.length > 0,
     dangerTypes,
+    otherDangers: null,
     personnelCount: summary.personnel_count ?? null,
     estimatedDuration: summary.estimated_duration_hours ?? null,
     summaryText: summary.summary_text ?? null,

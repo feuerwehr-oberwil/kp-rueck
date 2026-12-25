@@ -85,6 +85,18 @@ describe("DisponierTransitionDialog — Funkdurchsage recorded only when spoken"
   })
 })
 
+describe("DisponierTransitionDialog — what is read out", () => {
+  it("names the danger that the Reko wrote in its own words", () => {
+    const rekoSummary = {
+      isRelevant: true, hasDangers: false, dangerTypes: [], otherDangers: "Gasflaschen im Keller",
+      personnelCount: null, estimatedDuration: null, summaryText: null, photos: [],
+    }
+    const alone = makeOperation({ id: "alone", location: "Hauptstrasse 9", rekoSummary })
+    renderWithIntl(<DisponierTransitionDialog open onOpenChange={vi.fn()} operation={alone} materials={[]} />)
+    expect(screen.getByText("Gasflaschen im Keller")).toBeInTheDocument()
+  })
+})
+
 describe("DisponierTransitionDialog — the rest of the Auftrag", () => {
   it.each([true, false])("says «disponiert» only for what the server saved (saved=%s)", async (saved) => {
     toastSuccess.mockClear()

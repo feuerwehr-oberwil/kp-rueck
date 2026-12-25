@@ -42,18 +42,27 @@ const DANGER_KEYS = ['fire', 'fire_danger', 'explosion', 'collapse', 'chemical',
 
 
 /**
- * The Gefahren badges, in the board's own wording.
+ * The Gefahren badges, in the board's own wording, and under them the danger the Reko wrote
+ * in its own words (`other`): a sentence, so never a badge.
  *
  * Deliberately reusing `reko.reportSection.dangerBadges` rather than a second
  * `feld.*` copy: two wordings for "Einsturz" is how the phone and the board stop
  * describing the same hazard.
  */
-export function FeldDangerBadges({ dangers, className }: { dangers: string[]; className?: string }) {
+export function FeldDangerBadges({
+  dangers,
+  other,
+  className,
+}: {
+  dangers: string[]
+  other?: string | null
+  className?: string
+}) {
   const tDanger = useTranslations('reko.reportSection.dangerBadges')
   const known = dangers.filter((d): d is (typeof DANGER_KEYS)[number] =>
     (DANGER_KEYS as readonly string[]).includes(d),
   )
-  if (known.length === 0) return null
+  if (known.length === 0 && !other) return null
 
   return (
     <div className={`flex flex-wrap gap-1.5 ${className ?? ''}`}>
@@ -66,6 +75,12 @@ export function FeldDangerBadges({ dangers, className }: { dangers: string[]; cl
           {tDanger(danger)}
         </span>
       ))}
+      {other && (
+        <p className="flex w-full items-start gap-1.5 text-sm text-destructive">
+          <AlertTriangle className="mt-1 h-3 w-3 shrink-0" />
+          <span className="min-w-0 whitespace-pre-line break-words">{other}</span>
+        </p>
+      )}
     </div>
   )
 }
@@ -163,7 +178,7 @@ export function FeldBriefing({
   const { description, contact, contact_phone: phone, crew, vehicles, materials, reko } = assignment
 
   const hasResources = crew.length > 0 || vehicles.length > 0 || materials.length > 0
-  const hasReko = Boolean(reko && (reko.summary || reko.notes || reko.dangers.length > 0))
+  const hasReko = Boolean(reko && (reko.summary || reko.notes || reko.dangers.length > 0 || reko.other_dangers))
   if (!description && !contact && !phone && !hasResources && !hasReko) return null
 
   // Closed, this is all the crew sees of the briefing — so it is the Meldung
@@ -289,7 +304,7 @@ export function FeldBriefing({
       {hasReko && reko && (
         <BriefingRow icon={Binoculars} label={rekoLabel(t, reko.submitted_by_name, formatTime(reko.submitted_at))}>
           <div className="space-y-1.5">
-            <FeldDangerBadges dangers={reko.dangers} />
+            <FeldDangerBadges dangers={reko.dangers} other={reko.other_dangers} />
             {reko.summary && <p className="whitespace-pre-line">{reko.summary}</p>}
             {reko.notes && <p className="whitespace-pre-line text-muted-foreground">{reko.notes}</p>}
           </div>
@@ -333,7 +348,7 @@ export function FeldBriefingLine({ assignment }: { assignment: ApiFeldAssignment
   const { description, vehicles, reko } = assignment
   const dangers = reko?.dangers ?? []
 
-  if (!description && vehicles.length === 0 && dangers.length === 0) return null
+  if (!description && vehicles.length === 0 && dangers.length === 0 && !reko?.other_dangers) return null
 
   return (
     <div className="mb-2 space-y-1">
@@ -344,7 +359,7 @@ export function FeldBriefingLine({ assignment }: { assignment: ApiFeldAssignment
           <span className="truncate">{vehicleNames(vehicles)}</span>
         </p>
       )}
-      <FeldDangerBadges dangers={dangers} />
+      <FeldDangerBadges dangers={dangers} other={reko?.other_dangers} />
     </div>
   )
 }

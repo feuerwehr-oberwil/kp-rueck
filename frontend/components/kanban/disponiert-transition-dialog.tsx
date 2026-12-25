@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { SubjectLine } from "@/components/ui/subject-line"
 import { incidentSubject } from "@/lib/incident-types"
 import { useOperations, type Operation, type Material } from "@/lib/contexts/operations-context"
+import { rekoDangerWords } from "@/lib/contexts/operations/mapping"
 import { formatWhatsAppMessage } from "@/lib/whatsapp-formatter"
 import { getMessageTemplates } from "@/lib/message-template"
 import { copyToClipboard } from "@/lib/utils"
@@ -240,7 +241,7 @@ export function DisponierTransitionDialog({
         address: location,
         deployment,
         special: stopSpecial(t, {
-          dangerTypes: operation.rekoSummary?.hasDangers ? operation.rekoSummary.dangerTypes : [],
+          dangerTypes: rekoDangerWords(operation.rekoSummary),
           nachbarhilfe: operation.nachbarhilfe,
           nachbarhilfeNote: operation.nachbarhilfeNote,
         }),
