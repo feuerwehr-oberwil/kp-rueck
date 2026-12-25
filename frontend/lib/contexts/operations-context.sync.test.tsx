@@ -104,6 +104,10 @@ const ws = vi.hoisted(() => {
   }
 })
 vi.mock("@/lib/websocket-client", () => ({ wsClient: ws.client }))
+const ringAlert = vi.hoisted(() => vi.fn())
+vi.mock("./operations/use-alert-audio", () => ({
+  useAlertAudio: ((audio: unknown) => () => audio)({ alertAudioRef: { current: null }, alertAudioPreload: "none", ringAlert }),
+}))
 // A demo tab that was hidden for ten minutes lets go of the server (lib/tab-release.ts).
 const tab = vi.hoisted(() => ({ released: false, reloadWhenSeen: vi.fn() }))
 vi.mock("@/lib/tab-release", () => ({ isTabReleased: () => tab.released, reloadWhenSeen: tab.reloadWhenSeen }))
@@ -150,6 +154,7 @@ beforeEach(() => {
   ws.reset()
   tab.released = false
   tab.reloadWhenSeen.mockClear()
+  ringAlert.mockClear()
   visibility = "visible"
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
   incidentCalls = []
@@ -505,6 +510,41 @@ describe("OperationsProvider — switching Ereignis", () => {
     // out the next fresh object (Sol review of #501).
     expect(ws.client.connect).toHaveBeenCalledOnce()
     expect(incidentCalls).toHaveLength(0)
+  })
+})
+
+describe("OperationsProvider — the alert for a new «Hoch»", () => {
+  const urgent = (id: string) => incident(id, { priority: "high" })
+  const reload = async (incidents: ApiIncident[]) => {
+    act(() => ws.emit("incident_update"))
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer(incidents)
+  }
+
+  it("rings for the first Einsatz of an Ereignis that was empty until then", async () => {
+    await renderLoaded([])
+    expect(ringAlert).not.toHaveBeenCalled()
+
+    await reload([urgent("1")])
+    await waitFor(() => expect(ringAlert).toHaveBeenCalledOnce())
+
+    // …and once per Einsatz, not on every reload that still has it.
+    await reload([urgent("1"), incident("2")])
+    expect(ringAlert).toHaveBeenCalledOnce()
+  })
+
+  it("the first list of an Ereignis is silent: on opening it, after a switch, after a failed load", async () => {
+    const { rerender } = renderHook(() => useOperations(), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await act(async () => incidentCalls.shift()!.reject(new NetworkError()))
+    await reload([urgent("a1")])
+
+    eventState.selectedEvent = { id: EVENT_B }
+    rerender()
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([urgent("b1"), urgent("b2")])
+
+    expect(ringAlert).not.toHaveBeenCalled()
   })
 })
 

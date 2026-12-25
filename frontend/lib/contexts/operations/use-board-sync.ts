@@ -131,8 +131,9 @@ export function useBoardSync(input: BoardSyncInput) {
   // silent loss of remote updates during rapid local dispatch.
   const pendingReplayRef = useRef<boolean>(false)
 
-  // Track known incident IDs for new high-priority alert sound
-  const knownIncidentIdsRef = useRef<Set<string>>(new Set())
+  // The incidents of the last list, for the sound of a new «Hoch». Null = no list of this
+  // Ereignis yet: its first one is silent. An empty list is known – the next «Hoch» rings.
+  const knownIncidentIdsRef = useRef<Set<string> | null>(null)
 
   // Sync version for lightweight polling optimization
   const lastSyncVersionRef = useRef<string | null>(null)
@@ -298,7 +299,7 @@ export function useBoardSync(input: BoardSyncInput) {
       setLoadError(null)
       setIsLoaded(false)
       isInitialLoadRef.current = true
-      knownIncidentIdsRef.current = new Set()
+      knownIncidentIdsRef.current = null
       lastSyncVersionRef.current = null
     }
     boardEventIdRef.current = eventId
@@ -398,12 +399,8 @@ export function useBoardSync(input: BoardSyncInput) {
         if (!isCurrentLoad()) return
 
         // Detect new high-priority incidents and play alert sound
-        if (knownIncidentIdsRef.current.size > 0) {
-          const newHighPriority = ops.filter(
-            op => op.priority === 'high' && !knownIncidentIdsRef.current.has(op.id)
-          )
-          if (newHighPriority.length > 0) ringAlert()
-        }
+        const known = knownIncidentIdsRef.current
+        if (known && ops.some(op => op.priority === 'high' && !known.has(op.id))) ringAlert()
         // Update known incident IDs
         knownIncidentIdsRef.current = new Set(ops.map(op => op.id))
 
