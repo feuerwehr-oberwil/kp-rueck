@@ -973,9 +973,11 @@ visual-accept run_id:
 # tree can pass with one state of them and fail with another. So the recipe names them, and
 # their files are in the key of the stamp.)
 # The fast gates CI runs, in one command and without the dev stack: format, lint, types,
-# shared files. Run it before a push; the test suites are `just test`.
+# shared files, history in new comments (scripts/check_comments.py: it reads the branch, so it runs
+# every time). Run it before a push; the test suites are `just test`.
 check:
     bash scripts/tree-stamp.sh check frontend/next-env.d.ts frontend/.next/types frontend/.next/dev/types -- just _check
+    python3 scripts/check_comments.py
 
 _check:
     cd backend && uv run ruff format --check . && uv run ruff check .
