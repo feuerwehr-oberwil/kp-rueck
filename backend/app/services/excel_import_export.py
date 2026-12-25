@@ -1257,7 +1257,7 @@ def build_einsaetze_workbook(data: EventReportData) -> BytesIO:
                 _local_dt(window.ended_at),
                 format_duration(window.started_at, window.ended_at),
                 report.personnel_count if report.personnel_count is not None else "",
-                _corrected_cell(report.personnel_count_corrected, board_personnel_count(data, incident.id)),
+                _corrected_cell(report.personnel_count_corrected, board_personnel_count(data, incident)),
                 # The vehicles the crew ticked, by name: which ones were there is
                 # the question the billing side actually asks, and a number
                 # answers it for nobody.

@@ -42,11 +42,12 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from ..models import Incident, IncidentAssignment, SchadenplatzReport
+from ..models import Incident, IncidentGroupAssignment, SchadenplatzReport
 from ..schemas.journal import JournalEntryOut
 from . import paper_palette as paper
 from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
+from .einsatz_resources import ResourceRow, rows_ever
 from .incident_leader import effective_leader_ids
 from .journal import merged_into as journal_merged_into
 from .photo_storage import ExportPhoto
@@ -559,7 +560,7 @@ def _cover(
     return flow
 
 
-def _resource_name(data: EventReportData, assignment: IncidentAssignment) -> str:
+def _resource_name(data: EventReportData, assignment: ResourceRow) -> str:
     """Resolve a display name for an assignment's resource."""
     rid = assignment.resource_id
     if assignment.resource_type == "personnel":
@@ -583,9 +584,11 @@ def _summary_table(data: EventReportData, styles: dict[str, ParagraphStyle]) -> 
     for inc in incidents:
         status_counts[inc.status] = status_counts.get(inc.status, 0) + 1
 
-    distinct_personnel = {a.resource_id for a in data.assignments if a.resource_type == "personnel"}
-    distinct_vehicles = {a.resource_id for a in data.assignments if a.resource_type == "vehicle"}
-    distinct_materials = {a.resource_id for a in data.assignments if a.resource_type == "material"}
+    # On an Einsatz or on an Auftrag.
+    rows_used: list[ResourceRow] = [*data.assignments, *data.group_assignments]
+
+    def distinct(resource_type: str) -> set[uuid.UUID]:
+        return {a.resource_id for a in rows_used if a.resource_type == resource_type}
 
     # Incidents total, broken down by status inline – in the order the board works
     # through, not alphabetically by the raw key.
@@ -598,10 +601,10 @@ def _summary_table(data: EventReportData, styles: dict[str, ParagraphStyle]) -> 
 
     rows = [
         (LABELS["incidents_total"], f"{len(incidents)}" + (f"  ({status_breakdown})" if status_breakdown else "")),
-        (LABELS["personnel_involved"], str(len(distinct_personnel))),
+        (LABELS["personnel_involved"], str(len(distinct("personnel")))),
         (LABELS["personnel_present"], str(len(present_personnel))),
-        (LABELS["vehicles_used"], str(len(distinct_vehicles))),
-        (LABELS["materials_used"], str(len(distinct_materials))),
+        (LABELS["vehicles_used"], str(len(distinct("vehicle")))),
+        (LABELS["materials_used"], str(len(distinct("material")))),
         (LABELS["reko_reports_count"], str(len(data.reko_reports))),
     ]
 
@@ -1116,14 +1119,13 @@ def _resource_overview_table(
         group = data.group_map.get(ga.incident_group_id)
         if group is None:
             continue
-        stops = sorted((i for i in data.incidents if i.group_id == group.id), key=lambda i: i.group_position)
-        stop_numbers = ", ".join(str(index[s.id]) for s in stops if s.id in index)
+        stops = [i for i in data.incidents if i.group_id == group.id]
         done = bool(stops) and all(s.status == "complete" or s.completed_at is not None for s in stops)
         entries.append(
             (
                 resource_map[ga.resource_id].name,
                 _as_utc(ga.assigned_at),
-                LABELS["overview_auftrag_ref"].format(name=group.name, stops=stop_numbers or "–"),
+                data.auftrag_ref(group.id),
                 _fmt_dt(ga.assigned_at),
                 until_cell(ga.unassigned_at, done),
             )
@@ -1296,7 +1298,10 @@ def _incident_detail(
     block.extend(_maybe_field(LABELS["flags"], ", ".join(flag_parts), styles))
 
     # Assignments by resource type
-    inc_assignments = [a for a in data.assignments if a.incident_id == inc.id]
+    own, route = data.rows_of(inc)
+    inc_transitions = [t for t in data.transitions if t.incident_id == inc.id]
+    out_at = min((t.timestamp for t in inc_transitions if t.to_status in ("enroute", "active")), default=None)
+    inc_assignments = rows_ever(inc, own, route, out_at)
     leader_ids = effective_leader_ids(
         inc,
         {
@@ -1326,6 +1331,9 @@ def _incident_detail(
             span = f"{LABELS['assigned_since']} {_fmt_dt(a.assigned_at)}"
             if a.unassigned_at:
                 span = LABELS["period_range"].format(start=_fmt_dt(a.assigned_at), end=_fmt_dt(a.unassigned_at))
+            # The time on the route is not the time at this address: say whose it is.
+            if isinstance(a, IncidentGroupAssignment) and (group := data.group_map.get(a.incident_group_id)):
+                span = f"Auftrag «{group.name}», {span}"
             lines.append(f"{name} ({span})")
         # «Zu Fuss» reads as one more Mittel — no clock, the flag has none.
         if res_type == "vehicle" and inc.zu_fuss:
@@ -1334,7 +1342,6 @@ def _incident_detail(
 
     # Status transition timeline. No operator name on the line: which account moved the
     # card is an audit-log question, and the audit export answers it in full.
-    inc_transitions = [t for t in data.transitions if t.incident_id == inc.id]
     lines = [
         f"{_fmt_dt(t.timestamp)}: "
         f"{STATUS_LABELS.get(t.from_status, t.from_status)} → {STATUS_LABELS.get(t.to_status, t.to_status)}"
@@ -1451,7 +1458,7 @@ def _rapport_block(
             format_corrected_count(
                 report.personnel_count,
                 report.personnel_count_corrected,
-                board_personnel_count(data, (board_incident or inc).id),
+                board_personnel_count(data, board_incident or inc),
             ),
             styles,
         )

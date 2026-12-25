@@ -13,16 +13,63 @@ Pure functions: the callers hold their rows already. For a query over an Ereigni
 """
 
 from collections.abc import Iterable
+from datetime import datetime, timedelta
 
-from ..models import IncidentAssignment, IncidentGroupAssignment
+from ..models import Incident, IncidentAssignment, IncidentGroupAssignment
 
 type ResourceRow = IncidentAssignment | IncidentGroupAssignment
 
 
 def rows_now(own: Iterable[IncidentAssignment], route: Iterable[IncidentGroupAssignment]) -> list[ResourceRow]:
     """The open rows, one for each resource."""
+    both: list[ResourceRow] = [*own, *route]
     rows: dict[tuple[str, object], ResourceRow] = {}
-    for row in (*own, *route):
+    for row in both:
         if row.unassigned_at is None:
             rows.setdefault((row.resource_type, row.resource_id), row)
     return list(rows.values())
+
+
+# The papers print minutes; two rows that one click ends can differ by less.
+_SAME_MINUTE = timedelta(minutes=1)
+
+
+def rows_ever(
+    incident: Incident,
+    own: Iterable[IncidentAssignment],
+    route: Iterable[IncidentGroupAssignment],
+    out_at: datetime | None,
+) -> list[ResourceRow]:
+    """Every row in the history of the Einsatz: its own, then those of its Auftrag.
+
+    A route row counts from the first dispatch of the Einsatz (``out_at``, None when it has none:
+    then from its creation) until it was closed: who left the Auftrag before, or came after, was
+    never here. It is left out when a row of the Einsatz itself says the same (both rows of «Wir
+    übernehmen»). After «Übertragen» both stay: the first half is on the Einsatz, the second on the
+    Auftrag.
+    """
+    rows = list(own)
+    closed = incident.completed_at
+
+    def ends(row: ResourceRow) -> datetime | None:
+        """When the row ended for this Einsatz, None while it runs."""
+        return min((end for end in (row.unassigned_at, closed) if end is not None), default=None)
+
+    def says_the_same(mine: IncidentAssignment, row: IncidentGroupAssignment) -> bool:
+        if (mine.resource_type, mine.resource_id) != (row.resource_type, row.resource_id):
+            return False
+        until, until_route = ends(mine), ends(row)
+        return mine.assigned_at <= max(row.assigned_at, incident.created_at) + _SAME_MINUTE and (
+            until is None or (until_route is not None and until >= until_route - _SAME_MINUTE)
+        )
+
+    return [
+        *rows,
+        *(
+            row
+            for row in route
+            if (row.unassigned_at is None or row.unassigned_at > (out_at or incident.created_at))
+            and (closed is None or row.assigned_at < closed)
+            and not any(says_the_same(mine, row) for mine in rows)
+        ),
+    ]
