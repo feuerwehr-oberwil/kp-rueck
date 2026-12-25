@@ -234,6 +234,148 @@ describe('the last words of a rapport', () => {
     expect(sent(save)).toEqual(['Keller ausgepumpt', 'Keller ausgepumpt, Strom ist aus.'])
   })
 
+  // The form of a second ago can still have a save on its way. The next one opens after it.
+  describe('when the form is closed and opened again meanwhile', () => {
+    const personnel = [{ personnel_id: 'p-1', name: 'Meier Andrea', present: true, on_board: true }]
+    const [FIRST, MORE, NEWEST] = ['Keller.', 'Keller. Strom', 'Keller. Strom aus.']
+    /** The KP behind a slow line: a save arrives, and is answered, with `answerAll`. */
+    const slowLine = (mount: 'feld' | 'kp') => {
+      vi.useFakeTimers()
+      let current = rapport({ personnel })
+      const onTheLine: (() => void)[] = []
+      const save = vi.fn<Save>().mockImplementation(update => new Promise(resolve => onTheLine.push(() => {
+        current = rapport({ exists: true, personnel, kurzbericht: update.kurzbericht, is_draft: current.is_draft && update.is_draft })
+        resolve(current)
+      })))
+      const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      return {
+        save,
+        wait,
+        atTheKp: () => current.kurzbericht,
+        openForm: async () => {
+          const view = renderWithIntl(<FeldRapportForm incidentId="inc-1" transport={{ load: async () => current, save }} mount={mount} />)
+          await wait(0)
+          return view
+        },
+        answerNext: () => onTheLine.shift()?.(),
+        answerAll: async () => {
+          while (onTheLine.length > 0) {
+            onTheLine.shift()?.()
+            await wait(0)
+          }
+        },
+      }
+    }
+
+    it.each([
+      ['the save on its way', FIRST, FIRST],
+      ['a second one that waits', MORE, MORE],
+      ['one that takes all of them out', '', null],
+    ])('it opens with %s, and the newest words stay the newest', async (_, last, atTheKp) => {
+      const line = slowLine('kp')
+      const first = await line.openForm()
+      type(FIRST)
+      await line.wait(2500)
+      type(last)
+      first.unmount()
+
+      await line.openForm()
+      expect(screen.queryByPlaceholderText(FIELD)).not.toBeInTheDocument()
+      await line.answerAll()
+      expect(screen.getByPlaceholderText(FIELD)).toHaveValue(last)
+      expect(line.atTheKp()).toBe(atTheKp)
+      expect(storage.size).toBe(0)
+
+      type(NEWEST)
+      await line.wait(2500)
+      await line.answerAll()
+      expect(line.atTheKp()).toBe(NEWEST)
+      expect(sent(line.save).filter(text => text === NEWEST)).toHaveLength(1)
+    })
+
+    // Whatever the moment: the answer of the first save must not open a gap before the second one.
+    it('it never opens with a text from before them', async () => {
+      const opened: (string | null)[] = []
+      for (let steps = 0; steps < 12; steps++) {
+        const line = slowLine('kp')
+        const first = await line.openForm()
+        type(FIRST)
+        await line.wait(2500)
+        type(MORE)
+        first.unmount()
+
+        let answerLoad = () => {}
+        const load = () => {
+          const snapshot = line.atTheKp()
+          return new Promise<ApiSchadenplatzRapport>(resolve => {
+            answerLoad = () => resolve(rapport({ exists: true, personnel, kurzbericht: snapshot }))
+          })
+        }
+        line.answerNext()
+        for (let step = 0; step < steps; step++) await Promise.resolve()
+        const second = renderWithIntl(<FeldRapportForm incidentId="inc-1" transport={{ load, save: line.save }} mount="kp" />)
+        await line.wait(0)
+        await line.answerAll()
+        answerLoad()
+        await line.wait(0)
+        opened.push(screen.getByPlaceholderText<HTMLTextAreaElement>(FIELD).value)
+        second.unmount()
+        await line.answerAll()
+      }
+      expect(opened).toEqual(opened.map(() => MORE))
+    })
+
+    it('it opens after an «Abschliessen» that waits too', async () => {
+      const line = slowLine('feld')
+      const first = await line.openForm()
+      type(FIRST)
+      await line.wait(30000)
+      type(MORE)
+      fireEvent.click(screen.getByRole('button', { name: 'Rapport abschliessen' }))
+      first.unmount()
+
+      await line.openForm()
+      await line.answerAll()
+      expect(line.save.mock.calls.map(([update]) => [update.kurzbericht, update.is_draft])).toEqual([[FIRST, true], [MORE, false]])
+      expect(screen.getByPlaceholderText(FIELD)).toHaveValue(MORE)
+      expect(screen.queryByRole('button', { name: 'Rapport abschliessen' })).not.toBeInTheDocument()
+    })
+
+    it('they are sent once when that form is closed too before it opened', async () => {
+      const line = slowLine('kp')
+      const first = await line.openForm()
+      type(FIRST)
+      await line.wait(2500)
+      type(MORE)
+      first.unmount()
+      const second = await line.openForm()
+      second.unmount()
+      await line.answerAll()
+
+      expect(sent(line.save)).toEqual([FIRST, MORE])
+      expect(storage.size).toBe(0)
+    })
+
+    it('it opens with the words on the device when that save fails, and its second try too', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const line = slowLine('kp')
+      let fail: (error: Error) => void = () => {}
+      line.save.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject))).mockRejectedValueOnce(new Error('offline'))
+      const first = await line.openForm()
+      type(FIRST)
+      await line.wait(2500)
+      first.unmount()
+
+      await line.openForm()
+      fail(new Error('offline'))
+      await line.wait(0)
+      expect(screen.getByPlaceholderText(FIELD)).toHaveValue(FIRST)
+      await line.wait(2500)
+      await line.answerAll()
+      expect(line.atTheKp()).toBe(FIRST)
+    })
+  })
+
   it('are sent when the crew leaves the form before the 30 s are over', async () => {
     const save = vi.fn<Save>().mockResolvedValue(rapport({ exists: true }))
     const { unmount } = await open(save, 'feld')
@@ -821,7 +963,8 @@ describe('the KP Material block (Feld-tab pick 1A, 24.11.2026)', () => {
     const load = vi.fn().mockResolvedValue(rapport({ exists: true, is_draft: false, materials: [pump, kabel] }))
     renderWithIntl(
       <FeldRapportForm
-        incidentId="inc-1"
+        // An Einsatz of its own: the next form of this one would wait for the save.
+        incidentId="inc-no-answer"
         transport={{ load, save: vi.fn(() => new Promise<never>(() => {})) }}
         mount="kp"
         activeAssignmentIds={['a-pump', 'a-kabel']}

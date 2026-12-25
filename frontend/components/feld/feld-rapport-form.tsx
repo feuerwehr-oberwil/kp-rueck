@@ -10,7 +10,8 @@
  * is the acceptance criterion for this phase, not a convenience.
  *
  * One save at a time: what is asked for while one is on its way goes out after it,
- * and «Abschliessen» waits for the auto-save before it. Nothing is ever sent before
+ * «Abschliessen» too. A form that is opened again waits for the saves of the closed one
+ * before it loads, or it opens with a text from before them. Nothing is ever sent before
  * the rapport has loaded. A draft on the device holds what the server had when it was
  * typed, and what went out without an answer (`mergeDraft`, lib/rapport-draft.ts). An
  * auto-save on `/feld` says `is_draft: true`, also after the filing: the server never
@@ -167,6 +168,19 @@ function sameForm(a: RapportFormData, b: RapportFormData): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** Per Einsatz the last save on its way or waiting. Not per form: one that was closed a second ago
+ *  can still have one. */
+const saveOnItsWay = new Map<string, Promise<void>>()
+
+/** Sends after the saves that this Einsatz has already: an older text never lands on a newer one. */
+function sendInTurn(incidentId: string, send: () => Promise<void>): void {
+  const before = saveOnItsWay.get(incidentId)
+  const turn = (before ? before.then(send) : send()).finally(() => {
+    if (saveOnItsWay.get(incidentId) === turn) saveOnItsWay.delete(incidentId)
+  })
+  saveOnItsWay.set(incidentId, turn)
+}
+
 /** Class the jump puts on a block: the shared «this one» ring (globals.css). */
 const JUMP_RING_CLASS = 'this-one-ring'
 /** The ring's 1.9 s plus a beat; also how long the reduced-motion static ring stays. */
@@ -287,13 +301,8 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   })))
   const [localStorageLoaded, setLocalStorageLoaded] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
-  // The auto-save on its way, null while there is none. A ref, not state: the interval, the
-  // debounce and the unmount flush can all fire within the same tick, and only a synchronous
-  // flag keeps two saves of the same form off the wire. «Abschliessen» waits for it, or the
-  // older text could land on top of the filed one.
-  const savingRef = useRef<Promise<void> | null>(null)
-  // A save was asked for while one was on its way: the words typed since go out right after it.
-  const saveAgainRef = useRef(false)
+  // An auto-save waits for the one on its way. One is enough: it takes the words of its moment.
+  const isWaitingRef = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   // What the server last confirmed, null before the load. Every save compares against it,
   // so an open modal that nobody typed in writes nothing at all — otherwise the
@@ -319,9 +328,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   // way of knowing the change was going nowhere. The edit itself is now the
   // signal, and the only button left is the one that sends it.
   const [dirty, setDirty] = useState(false)
-  // `isSubmitting` as a ref: true from the tap on, for the second tap and for the auto-save.
-  // False again once it is filed – a later auto-save sends `is_draft: true`, and the server
-  // never un-files a rapport for that.
+  // `isSubmitting` as a ref: true from the tap on, for the second tap.
   const isSubmittingRef = useRef(false)
 
   // The concurrent-editor banner expires on its own (§P2.8): a timer clears it
@@ -374,6 +381,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
     setIsLoading(true)
     setLoadError(false)
     try {
+      while (saveOnItsWay.has(incidentId)) await saveOnItsWay.get(incidentId)
       const data = await transport.load()
       if (cancelledRef.current) return
       // A local draft is untrusted input: it can have been written weeks ago by
@@ -456,13 +464,6 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
     setDirty(isUnsent(formData))
   }, [formData, lastSaved, rapport, isUnsent])
 
-  /** After a save: send what was asked for while it was on its way. */
-  const sendWaiting = () => {
-    if (!saveAgainRef.current) return
-    saveAgainRef.current = false
-    autoSaveRef.current()
-  }
-
   /**
    * The one write path for everything that is not the `/feld` submit.
    *
@@ -475,15 +476,14 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   const autoSave = useCallback(() => {
     // Nothing loaded, nothing to send: the empty form would empty the rapport of the server.
     if (savedRef.current === null || isLoading || disabled) return
-    if (savingRef.current || isSubmittingRef.current) {
-      saveAgainRef.current = true
-      return
-    }
-    const data = formRef.current
-    if (!isUnsent(data)) return
-    if (isKp && ![data, savedRef.current, ...unansweredRef.current].some(hasContent)) return
-    keepSending(data)
-    const save = async () => {
+    if (isWaitingRef.current || !isUnsent(formRef.current)) return
+    isWaitingRef.current = true
+    sendInTurn(incidentId, async () => {
+      isWaitingRef.current = false
+      const data = formRef.current
+      if (!isUnsent(data)) return
+      if (isKp && ![data, savedRef.current ?? data, ...unansweredRef.current].some(hasContent)) return
+      keepSending(data)
       try {
         // Empty words file nothing: the save that they take back may never have arrived.
         const saved = await transport.save(toUpdate(data, !isKp || !hasContent(data)))
@@ -498,16 +498,12 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
         // closed already has no line, so there it is a toast.
         console.error('Rapport auto-save failed:', error)
         setSaveFailed(true)
-        if (cancelledRef.current && !saveAgainRef.current) {
+        if (cancelledRef.current && !isWaitingRef.current) {
           toast.error(t('saveFailedClosedTitle'), { description: t('saveFailedClosedBody') })
         }
       }
-    }
-    savingRef.current = save().finally(() => {
-      savingRef.current = null
-      sendWaiting()
     })
-  }, [isLoading, disabled, isKp, transport, onSaved, t, isUnsent, keepSending, keepUnsent])
+  }, [incidentId, isLoading, disabled, isKp, transport, onSaved, t, isUnsent, keepSending, keepUnsent])
 
   // Same reason as `formRef`: the flush on close must call the newest version.
   const autoSaveRef = useRef(autoSave)
@@ -556,7 +552,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   const jumpTo = (gap: RapportGap) => setJumps(prev => ({ ...prev, [gap]: (prev[gap] ?? 0) + 1 }))
 
   /** Files the rapport — and files it again for every later correction. */
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (isSubmittingRef.current || disabled) return
 
     // No required field and no blocking gate (decision 10): a gate during a
@@ -564,31 +560,31 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
     // surfaces a thin rapport, not a dialog in the rain.
     isSubmittingRef.current = true
     setIsSubmitting(true)
-    if (savingRef.current) await savingRef.current
-    const data = formRef.current
-    keepSending(data)
-    try {
-      const saved = await transport.save(toUpdate(data, false))
-      const next = toFormData(saved)
-      setRapport(saved)
-      // Words typed while this was on its way stay, as a change that is not sent yet.
-      setFormData(current => (current === data ? next : current))
-      // Without this the form would still read as changed the moment it came
-      // back, and the "Änderungen senden" button would never go away.
-      savedRef.current = next
-      setDirty(false)
-      setSaveFailed(false)
-      keepUnsent(data)
-      toast.success(t('submitted'))
-      onSaved?.(saved)
-    } catch (error) {
-      console.error('Rapport submit failed:', error)
-      toast.error(t('submitError'))
-    } finally {
-      isSubmittingRef.current = false
-      setIsSubmitting(false)
-      sendWaiting()
-    }
+    sendInTurn(incidentId, async () => {
+      const data = formRef.current
+      keepSending(data)
+      try {
+        const saved = await transport.save(toUpdate(data, false))
+        const next = toFormData(saved)
+        setRapport(saved)
+        // Words typed while this was on its way stay, as a change that is not sent yet.
+        setFormData(current => (current === data ? next : current))
+        // Without this the form would still read as changed the moment it came
+        // back, and the "Änderungen senden" button would never go away.
+        savedRef.current = next
+        setDirty(false)
+        setSaveFailed(false)
+        keepUnsent(data)
+        toast.success(t('submitted'))
+        onSaved?.(saved)
+      } catch (error) {
+        console.error('Rapport submit failed:', error)
+        toast.error(t('submitError'))
+      } finally {
+        isSubmittingRef.current = false
+        setIsSubmitting(false)
+      }
+    })
   }
 
   /**
@@ -774,7 +770,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
       // The question only guards the FIRST filing. «Änderungen senden»
       // re-files a rapport somebody already confirmed once, and asking
       // again there would ask about gaps that were a decision.
-      onClick={() => (gaps.missing.length > 0 ? setConfirmGaps(true) : void handleSubmit())}
+      onClick={() => (gaps.missing.length > 0 ? setConfirmGaps(true) : handleSubmit())}
     >
       {isSubmitting ? <ShellLoader className="size-4" /> : <Send className="size-4" />}
       {t('submit')}
@@ -1125,7 +1121,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
               )}
             </div>
             {dirty && !readOnly && (
-              <Button type="button" className="w-full" disabled={isSubmitting} onClick={() => void handleSubmit()}>
+              <Button type="button" className="w-full" disabled={isSubmitting} onClick={handleSubmit}>
                 {isSubmitting ? <ShellLoader className="size-4" /> : <Send className="size-4" />}
                 {t('sendChanges')}
               </Button>
@@ -1146,7 +1142,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
         onOpenChange={setConfirmGaps}
         gaps={gaps}
         onJump={jumpTo}
-        onConfirm={() => void handleSubmit()}
+        onConfirm={handleSubmit}
       />
     </div>
   )

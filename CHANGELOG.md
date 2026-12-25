@@ -328,6 +328,9 @@ will keep holding.
   called them free. The Lageblatt left them out at a stop that has resources of its own. The
   Einsatztagebuch marks them with the Auftrag; the audit Excel has one row for each, with the numbers
   of the stops. A change on an Auftrag now also makes the automatic paper print again.
+- **Every paper names one Einsatzleiter per stop, the one of the board.** After «Wir übernehmen», a
+  change of the Einsatzleiter on the Auftrag left the old one on the Zettel, the board slip, the
+  Lageblatt and the Einsatzbericht, or marked both.
 - **A board slip without «Einsätze» says that the list was left out.** It printed «Keine aktiven
   Einsätze.» while some were open. A station updates its print agent for this.
 - **«Lageblatt Auto-Download» keeps its time on a busy board.** Each update of the Ereignis started
@@ -339,8 +342,9 @@ will keep holding.
 - **The last words of a Rapport are sent, or the form says that they are not.** Words typed while a
   save ran, or after «Rapport abschliessen», were lost when the form closed. `/feld` sends on
   closing too, not only every 30 s. A save that fails is said in the form, or in a message when the
-  form is closed. «Abschliessen» waits for a save that is still on its way. At the KP, a Rapport
-  whose text is deleted is empty for the others too; the old text came back.
+  form is closed. «Abschliessen» waits for a save that is still on its way. A Rapport that is closed
+  and opened again at once keeps its newest words, also while an older save is still on its way. At
+  the KP, a Rapport whose text is deleted is empty for the others too; the old text came back.
 - **A Rapport that did not load is never emptied.** `/feld` sent the empty form over the Rapport of
   the KP 30 s after a failed load.
 - **A Rapport that comes back from the device is sent by itself.** It stood in the form as if the KP
