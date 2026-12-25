@@ -995,6 +995,7 @@ _check:
 # Run the frontend build plus `check` – what .githooks/pre-push runs
 ci-static:
     bash scripts/tree-stamp.sh ci-static frontend/.next/dev/types -- just _ci-static
+    python3 scripts/check_comments.py
 
 _ci-static:
     cd frontend && pnpm build
