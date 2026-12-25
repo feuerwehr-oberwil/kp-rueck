@@ -327,11 +327,39 @@ Both are outbound connections only. No port forwarding or firewall changes neede
 
 ### Updating
 
-The thermal output needs Python 3.11 or later since Pillow 13. A unit from an older install
-still starts the agent with `uv run --extra escpos …`, which on Python 3.10 starts it without
-the ESC/POS packages, and thermal jobs then fail. So **first** change its `ExecStart` to the
-line above (`uv run --python '>=3.11' --extra escpos python agent.py`) and run
-`sudo systemctl daemon-reload` – then copy and restart:
+For an install whose unit starts `<folder>/.venv/bin/python agent.py …`, `deploy.sh` does it from a
+clean checkout of `main`:
+
+```bash
+tools/print-agent/deploy.sh <user>@<raspberry-ip> --no-einsatz
+```
+
+It builds the new version beside the old one, checks that it loads and takes the station's
+configuration, swaps the two folders and restarts the service. When the new version does not stay
+up, or a connection (KP Rück, KP Front, …) that worked before does not work any more, the old one
+comes back by itself. That check takes 1 to 3 minutes; the agent prints meanwhile. The old folder stays as `print-agent.bak-<date>`. A file that you added to the
+folder yourself is only there afterwards. The unit and the configuration stay as they are.
+`--no-einsatz` says that you looked: no real Einsatz is open. Do not run it while a server restarts.
+
+Does the machine run another service that must not stop? Name its unit in `AGENT_KEEP="<unit>"`: the
+script never touches it, and says so at once if it did not run on. The other settings (folder, unit,
+configuration) are in the head of the script.
+
+**32-bit Raspberry Pi OS:** PyPI has no ready file of Pillow and PyYAML for it, and the script
+compiles nothing on the Pi. Build the packages on your PC first, once per change of `uv.lock`. That
+needs Linux 6.7 or later with podman (without root) and uv, and the agent's `.venv` on the Pi must
+have Python 3.12:
+
+```bash
+tools/print-agent/wheels-armv7.sh
+AGENT_WHEELS=tools/print-agent/wheels tools/print-agent/deploy.sh <user>@<raspberry-ip> --no-einsatz
+```
+
+**By hand**, for a unit that starts the agent with `uv run` as in step 5: the thermal output needs
+Python 3.11 or later since Pillow 13. An older unit still says `uv run --extra escpos …`, which on
+Python 3.10 starts the agent without the ESC/POS packages, and thermal jobs then fail. So **first**
+change its `ExecStart` to the line above (`uv run --python '>=3.11' --extra escpos python agent.py`)
+and run `sudo systemctl daemon-reload` – then copy and restart:
 
 ```bash
 # From your dev machine
@@ -348,6 +376,8 @@ tools/print-agent/
 ├── protocols/rueck.py   # KP Rück wire contract: config → long-poll pending → claim → complete
 ├── outputs/escpos.py    # ESC/POS output (lazy-imports python-escpos/pillow)
 ├── formatters.py        # ESC/POS slip layouts per job_type
+├── deploy.sh            # Updates the agent on the station's machine, with the way back
+├── wheels-armv7.sh      # Ready packages for a 32-bit Pi
 ├── test_agent.py, test_formatters.py
 ├── Dockerfile
 ├── pyproject.toml       # dependencies = [] – python-escpos + pillow only as the `escpos` extra
