@@ -593,7 +593,13 @@
       "charCountTruncated": "{count}/1000 · sera tronqué",
       "priorityLabel": "Priorité (course urgente)",
       "cancel": "Annuler",
-      "send": "Envoyer la convocation ({count})"
+      "send": "Envoyer la convocation ({count})",
+      "sendAgain": "Renvoyer ({count})",
+      "sending": "Envoi en cours …",
+      "close": "Fermer",
+      "stillSending": "Divera ne répond pas encore. KP Rück essaie pendant une minute au plus. La fenêtre peut être fermée, le résultat arrive sous forme de message.",
+      "noAnswerTitle": "Pas de réponse à la convocation",
+      "noAnswer": "Elle est peut-être arrivée quand même : vérifier d’abord dans Divera. Un nouvel envoi peut alarmer une deuxième fois."
     },
     "messageDialog": {
       "title": "Envoyer un message Divera",
@@ -776,6 +782,7 @@
       "alerting_disabled": "L’alarmement est désactivé",
       "alerting_demo": "L’alarmement est désactivé en mode démo",
       "alerting_send_failed": "Échec de l’envoi : {reason}",
+      "alerting_no_answer": "Pas de réponse de Divera. C’est peut-être arrivé quand même – vérifier d’abord là-bas",
       "print_agent_disabled": "Agent d’impression désactivé (PRINT_AGENT_TOKEN non défini)",
       "print_agent_token_invalid": "Jeton d’agent invalide",
       "printing_off": "L’impression est désactivée",

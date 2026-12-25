@@ -15,6 +15,10 @@ class AlarmSendError(Exception):
     """Sending failed at the provider (network, auth, rejected payload)."""
 
 
+class AlarmNoAnswerError(AlarmSendError):
+    """The provider did not answer: it can have arrived. Never call this one «not sent»."""
+
+
 class MessageNotSupportedError(Exception):
     """This provider pages people but has no informational-message channel."""
 

@@ -419,6 +419,15 @@ will keep holding.
   same alarm again after 15 seconds, up to three times, and each try could ring as a new alarm. Now
   it looks first if the alarm is there. If it is not, or the look fails, it sends again as before: a
   missing alarm is worse than a double one.
+- **«Aufgebot senden» waits for a slow Divera, and never says «failed» when it does not know it.** The
+  board gave up after 20 seconds without a word, and the button was ready again, while the server
+  still sent the alarm. Who pressed again could alarm twice. Now the board waits until the server is
+  done, one minute at the most (`ALARM_TIMEOUT_MS`). After 5 seconds the window says that it is still sending, and it can be
+  closed. Without an answer it says that the alarm has maybe arrived, and to look in Divera first. The
+  API answers this with the new code `alerting_no_answer` (502).
+- **An alarm no longer waits for a Divera that does not list its alarms.** The look for an earlier
+  alarm could take 48 seconds, and without an answer nothing was sent. Now it takes 5 seconds at the
+  most, and then the alarm goes out.
 - **KP Rück changes only its own alarm at Divera.** An alarm that is sent again updates the one from
   before. It took the newest alarm of Divera's list, without a look at the number. Now the number
   must be exactly the one of the Einsatz.

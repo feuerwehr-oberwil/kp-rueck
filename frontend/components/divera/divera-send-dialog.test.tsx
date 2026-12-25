@@ -1,0 +1,215 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { act, fireEvent, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderWithIntl } from '@/test-utils/render-with-intl'
+import { makeOperation } from '@/test-utils/operation-fixtures'
+import { ApiError, NetworkError } from '@/lib/api/types'
+import type { ApiDiveraAlarmResult } from '@/lib/api/types'
+import { PROXY_TIMEOUT_MS } from '@/lib/proxy-body'
+import { setAlarmProgress } from '@/lib/alarm-progress'
+
+const { api, toast, people } = vi.hoisted(() => ({
+  api: { sendIncidentDiveraAlarm: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), dismiss: vi.fn() },
+  people: [{ id: 'p-1', name: 'Muster Anna', diveraLinked: true, isDriver: false }],
+}))
+
+vi.mock('@/lib/api-client', () => ({ apiClient: api }))
+vi.mock('sonner', () => ({ toast }))
+vi.mock('@/lib/contexts/personnel-context', () => ({ usePersonnel: () => ({ personnel: people }) }))
+vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: { id: 'e-1', training_flag: false } }) }))
+vi.mock('@/lib/hooks/use-deployment', () => ({ useDeploymentBlock: () => ({ blocked: false }) }))
+vi.mock('@/lib/message-template', async (original) => ({
+  ...(await original<typeof import('@/lib/message-template')>()),
+  getMessageTemplates: () => Promise.resolve({ alarmTitle: 'Brand', alarmText: 'Rauch im Keller' }),
+}))
+
+import { DiveraSendDialog } from '@/components/divera/divera-send-dialog'
+
+const crew = [{ assignmentId: 'a-1', personnelId: 'p-1', name: 'Muster Anna' }]
+const op = makeOperation({ id: 'op-4', number: 4, location: 'Musterweg 4, Musterdorf', crew })
+const other = makeOperation({ id: 'op-5', number: 5, location: 'Bergstrasse 8, Musterdorf', crew })
+const SENT: ApiDiveraAlarmResult = {
+  success: true,
+  foreign_id: 'kprueck-op-4',
+  sent: [{ personnel_id: 'p-1', name: 'Muster Anna', divera_user_id: 101, reason: null }],
+  skipped: [],
+  divera_alarm_id: 902,
+  count_recipients: 1,
+  error: null,
+  simulated: false,
+}
+
+/** The answer of one send, given by the test when it wants. */
+function answer() {
+  let settle: { resolve: (r: ApiDiveraAlarmResult) => void; reject: (e: Error) => void } | undefined
+  api.sendIncidentDiveraAlarm.mockImplementationOnce(() => new Promise((resolve, reject) => { settle = { resolve, reject } }))
+  return {
+    comes: (result: ApiDiveraAlarmResult) => act(async () => settle?.resolve(result)),
+    fails: (error: Error) => act(async () => settle?.reject(error)),
+  }
+}
+
+const onOpenChange = vi.fn()
+const dialog = (operation: typeof op | null) => (
+  <DiveraSendDialog open={operation !== null} onOpenChange={onOpenChange} operation={operation} materials={[]} />
+)
+async function open() {
+  const view = renderWithIntl(dialog(op))
+  await act(async () => {})
+  return view
+}
+const press = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+const NO_ANSWER = /Es ist vielleicht trotzdem angekommen/
+
+beforeEach(() => { vi.useFakeTimers() })
+afterEach(() => {
+  setAlarmProgress(op.id, { sending: false, unanswered: false })
+  vi.useRealTimers()
+  vi.clearAllMocks()
+})
+
+describe('an alarm that takes long', () => {
+  it('says that it is still sending, and lets the operator go on', async () => {
+    const divera = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    expect(screen.getByRole('button', { name: 'Wird gesendet …' })).toBeDisabled()
+    expect(screen.queryByText(/noch keine Antwort/)).not.toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(5_000))
+    expect(screen.getByText(/noch keine Antwort/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Schliessen' })[0]).toBeEnabled()
+    await divera.comes(SENT)
+    expect(toast.success).toHaveBeenCalledOnce()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('does not hold the alarm of another Einsatz, nor closes its window', async () => {
+    const divera = answer()
+    const { rerender } = await open()
+    press(/^Aufgebot senden/)
+    rerender(dialog(other))
+    await act(async () => {})
+    expect(screen.getByRole('button', { name: /^Aufgebot senden/ })).toBeEnabled()
+    await divera.comes(SENT)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ description: expect.stringContaining('Musterweg 4') }))
+  })
+
+  it('is known to the window of the other page too', async () => {
+    const divera = answer()
+    const board = await open()
+    press(/^Aufgebot senden/)
+    board.unmount()
+    await open()
+    expect(screen.getByRole('button', { name: 'Wird gesendet …' })).toBeDisabled()
+    await divera.fails(new NetworkError())
+    expect(screen.getByText(NO_ANSWER)).toBeInTheDocument()
+  })
+})
+
+describe('an alarm without an answer', () => {
+  const unknown: Array<[string, Error]> = [
+    ['Divera did not answer', new ApiError('Keine Antwort', 502, false, 'alerting_no_answer')],
+    ['the server did not answer', new NetworkError()],
+    ['a proxy gave up', new ApiError('Bad Gateway', 504)],
+    ['the server broke down', new ApiError('Interner Serverfehler', 500)],
+    ['a page came back that is not ours', new ApiError('Unbekannter Fehler', 200)],
+    ['a proxy gave up on the request', new ApiError('Request Timeout', 408)],
+  ]
+  it.each(unknown)('never reads as «not sent»: %s', async (_, error) => {
+    const divera = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await divera.fails(error)
+    expect(screen.getByText(NO_ANSWER)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Nochmals senden/ })).toBeEnabled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('says it in a toast that stays when the window is closed, and in the window when it is opened again', async () => {
+    const divera = answer()
+    const { rerender } = await open()
+    press(/^Aufgebot senden/)
+    rerender(dialog(null))
+    await divera.fails(new NetworkError())
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ description: expect.stringContaining('Musterweg 4'), duration: Infinity }),
+    )
+    rerender(dialog(op))
+    await act(async () => {})
+    expect(screen.getByText(NO_ANSWER)).toBeInTheDocument()
+  })
+
+  it('takes the words away with the next send', async () => {
+    const first = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await first.fails(new NetworkError())
+    answer()
+    press(/^Nochmals senden/)
+    expect(screen.queryByText(NO_ANSWER)).not.toBeInTheDocument()
+  })
+
+  it('keeps the words when the next send is refused: the first one is still open', async () => {
+    const first = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await first.fails(new NetworkError())
+    const second = answer()
+    press(/^Nochmals senden/)
+    await second.fails(new ApiError('Ausalarmierung ist deaktiviert', 403, false, 'alerting_disabled'))
+    expect(toast.error).toHaveBeenCalledOnce()
+    expect(screen.getByText(NO_ANSWER)).toBeInTheDocument()
+  })
+
+  it('takes the words and the toast away once an alarm went out', async () => {
+    const first = answer()
+    const { rerender } = await open()
+    press(/^Aufgebot senden/)
+    rerender(dialog(null))
+    await first.fails(new NetworkError())
+    const { id } = toast.warning.mock.calls[0][1]
+    rerender(dialog(op))
+    await act(async () => {})
+    const second = answer()
+    press(/^Nochmals senden/)
+    await second.comes(SENT)
+    expect(screen.queryByText(NO_ANSWER)).not.toBeInTheDocument()
+    expect(toast.dismiss).toHaveBeenCalledWith(id)
+  })
+})
+
+it.each([
+  new ApiError('Senden fehlgeschlagen: Titel fehlt', 502, false, 'alerting_send_failed'),
+  new ApiError('Ausalarmierung ist deaktiviert', 403, false, 'alerting_disabled'),
+  new ApiError('Zu viele Anfragen', 429),
+])('says a refusal as one: $message', async (refusal) => {
+  const divera = answer()
+  await open()
+  press(/^Aufgebot senden/)
+  await divera.fails(refusal)
+  expect(toast.error).toHaveBeenCalledWith('Aufgebot konnte nicht gesendet werden', { description: refusal.message })
+  expect(screen.queryByText(NO_ANSWER)).not.toBeInTheDocument()
+})
+
+it('waits longer than the server tries, and shorter than our proxy', async () => {
+  const { ALARM_TIMEOUT_MS, DiveraApi } = await import('@/lib/api/resources/divera')
+  const server = readFileSync(resolve(process.cwd(), '../backend/app/services/divera_alarm.py'), 'utf8')
+  const seconds = (name: string) => Number(new RegExp(`^${name} = ([\\d.]+)$`, 'm').exec(server)?.[1])
+  const longest = seconds('FIRST_LOOK_SECONDS') + 3 * seconds('TRY_SECONDS') + 0.5 + 1 + 2 * seconds('LOOK_SECONDS')
+  expect(longest).toBe(57.5)
+  expect(ALARM_TIMEOUT_MS).toBeGreaterThanOrEqual((longest + 10) * 1000)
+  expect(ALARM_TIMEOUT_MS).toBeLessThan(PROXY_TIMEOUT_MS)
+
+  const limit = new AbortController().signal
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit)
+  const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(SENT))
+  await new DiveraApi().sendIncidentDiveraAlarm('op-4', { personnel_ids: ['p-1'] })
+  expect(timeout).toHaveBeenCalledWith(ALARM_TIMEOUT_MS)
+  expect(fetched.mock.calls[0][1]?.signal).toBe(limit)
+  vi.restoreAllMocks()
+})

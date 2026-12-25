@@ -3283,7 +3283,7 @@
             }
           },
           "502": {
-            "description": "The provider did not take the alarm.",
+            "description": "The provider did not take the alarm, or gave no answer: then it can have arrived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3628,7 +3628,7 @@
             }
           },
           "502": {
-            "description": "The provider did not take the alarm.",
+            "description": "The provider did not take the alarm, or gave no answer: then it can have arrived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -32193,6 +32193,7 @@
           "alerting_disabled",
           "alerting_demo",
           "alerting_send_failed",
+          "alerting_no_answer",
           "kp_front_not_configured",
           "kp_front_off",
           "kp_front_not_leading",

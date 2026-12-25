@@ -3535,7 +3535,13 @@
       "charCountTruncated": "{count}/1000 · wird gekürzt",
       "priorityLabel": "Priorität (Sonderrechte)",
       "cancel": "Abbrechen",
-      "send": "Aufgebot senden ({count})"
+      "send": "Aufgebot senden ({count})",
+      "sendAgain": "Nochmals senden ({count})",
+      "sending": "Wird gesendet …",
+      "close": "Schliessen",
+      "stillSending": "Von Divera kommt noch keine Antwort. KP Rück versucht es bis zu einer Minute. Das Fenster kann zu, das Ergebnis kommt als Meldung.",
+      "noAnswerTitle": "Keine Antwort auf das Aufgebot",
+      "noAnswer": "Es ist vielleicht trotzdem angekommen: zuerst in Divera nachsehen. Nochmals senden kann ein zweites Mal alarmieren."
     },
     "messageDialog": {
       "title": "Divera-Mitteilung senden",
@@ -4009,6 +4015,7 @@
       "alerting_disabled": "Ausalarmierung ist deaktiviert",
       "alerting_demo": "Ausalarmierung ist im Demo-Modus deaktiviert",
       "alerting_send_failed": "Senden fehlgeschlagen: {reason}",
+      "alerting_no_answer": "Keine Antwort von Divera. Es ist vielleicht trotzdem angekommen – zuerst dort nachsehen",
       "print_agent_disabled": "Print-Agent deaktiviert (PRINT_AGENT_TOKEN nicht gesetzt)",
       "print_agent_token_invalid": "Ungültiges Agent-Token",
       "printing_off": "Drucken ist ausgeschaltet",

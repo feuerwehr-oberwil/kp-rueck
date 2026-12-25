@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
+import { useSettledAfter } from "@/lib/hooks/use-settled-after"
+import { useShownKey } from "@/lib/hooks/use-shown-key"
 import { useTranslations } from "next-intl"
 import { Siren, Link2Off } from "lucide-react"
 import {
@@ -27,6 +29,9 @@ import { SubjectLine } from "@/components/ui/subject-line"
 import { incidentSubject } from "@/lib/incident-types"
 import { getMessageTemplates } from "@/lib/message-template"
 import { apiClient } from "@/lib/api-client"
+import { setAlarmProgress, useAlarmProgress } from "@/lib/alarm-progress"
+import { isAlarmUnanswered } from "@/lib/api/resources/divera"
+import { ApiError } from "@/lib/api/types"
 import { useDeploymentBlock } from "@/lib/hooks/use-deployment"
 import { toast } from "sonner"
 import { UnsavedChangesDialog } from "@/components/ui/unsaved-changes-dialog"
@@ -46,6 +51,9 @@ interface Recipient {
   person: Person
   isDriverRow: boolean
 }
+
+/** An answer normally comes long before this; from here on the operator reads what goes on. */
+const SLOW_AFTER_MS = 5_000
 
 export function DiveraSendDialog({ open, onOpenChange, operation, materials }: DiveraSendDialogProps) {
   const t = useTranslations("divera.sendDialog")
@@ -88,7 +96,12 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
   const [title, setTitle] = useState("")
   const [text, setText] = useState("")
   const [priority, setPriority] = useState(false)
-  const [isSending, setIsSending] = useState(false)
+  // Per Einsatz: a slow alarm takes up to a minute, and the window can be closed meanwhile and
+  // opened for another one.
+  const { sending: isSending, unanswered: noAnswer } = useAlarmProgress(operation?.id)
+  // The Einsatz whose window is open now, for an answer that comes later.
+  const shownId = useShownKey(open ? (operation?.id ?? null) : null)
+  const slow = useSettledAfter(open && isSending, SLOW_AFTER_MS)
   // Set by a send without a recipient: from then on the list says so.
   const [tried, setTried] = useState(false)
   // True once the async template fetch has populated title/text. Guards against
@@ -176,9 +189,15 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
       focusFirstBlockingField(["divera-recipients"])
       return
     }
-    setIsSending(true)
+    const { id } = operation
+    const subject = incidentSubject(operation)
+    // Outside its own window an answer names the Einsatz.
+    const elsewhere = () =>
+      shownId.current === id ? undefined : subject.number != null ? `${subject.number} · ${subject.place}` : subject.place
+    const noAnswerToast = `alarm-no-answer:${id}`
+    setAlarmProgress(id, { sending: true })
     try {
-      const result = await apiClient.sendIncidentDiveraAlarm(operation.id, {
+      const result = await apiClient.sendIncidentDiveraAlarm(id, {
         personnel_ids: personnelIds,
         title,
         text,
@@ -186,6 +205,8 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
         send_push: true, // push only — no SMS/call/mail
       })
       if (result.success) {
+        setAlarmProgress(id, { unanswered: false })
+        toast.dismiss(noAnswerToast)
         if (result.simulated) {
           toast.success(t("simulatedTitle"), {
             description: t("simulatedDescription"),
@@ -195,16 +216,26 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
             result.skipped.length > 0
               ? t("sentWithSkipped", { count: result.sent.length, skipped: result.skipped.length })
               : t("sent", { count: result.sent.length }),
+            { description: elsewhere() },
           )
         }
-        onOpenChange(false)
+        if (shownId.current === id) onOpenChange(false)
       } else {
-        toast.error(result.error || t("sendError"))
+        toast.error(result.error || t("sendError"), { description: elsewhere() })
       }
-    } catch {
-      // request() already surfaces a toast for gating/network errors.
+    } catch (error) {
+      if (isAlarmUnanswered(error)) {
+        setAlarmProgress(id, { unanswered: true })
+        const place = elsewhere()
+        if (place) {
+          toast.warning(t("noAnswerTitle"), { id: noAnswerToast, description: `${place}. ${t("noAnswer")}`, duration: Infinity })
+        }
+      } else if (error instanceof ApiError && error.status !== 401) {
+        // 401: the session's own notice says it.
+        toast.error(t("sendError"), { description: [elsewhere(), error.message].filter(Boolean).join(". ") })
+      }
     } finally {
-      setIsSending(false)
+      setAlarmProgress(id, { sending: false })
     }
   }
 
@@ -323,10 +354,14 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
               onToggle={setPriority}
             />
 
-            {/* Actions */}
+            <FormMessage tone="advice">
+              {slow ? t("stillSending") : noAnswer && !isSending ? `${t("noAnswerTitle")}. ${t("noAnswer")}` : null}
+            </FormMessage>
+
+            {/* Actions. A send cannot be taken back, so its window has no «Abbrechen». */}
             <DialogFooter className="pt-3">
-              <Button variant="outline" onClick={guard.requestClose} disabled={isSending}>
-                {t("cancel")}
+              <Button variant="outline" onClick={guard.requestClose}>
+                {isSending ? t("close") : t("cancel")}
               </Button>
               <Button
                 onClick={() => void handleSend()}
@@ -338,7 +373,9 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
                 ) : (
                   <Siren className="size-4" />
                 )}
-                {t("send", { count: selectedLinkedCount })}
+                {isSending
+                  ? t("sending")
+                  : t(noAnswer ? "sendAgain" : "send", { count: selectedLinkedCount })}
               </Button>
             </DialogFooter>
           </div>
