@@ -88,8 +88,9 @@
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "1.5.0",
-    "typescript": "^6.0.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.76.0",
+    "typescript-native": "npm:typescript@^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
