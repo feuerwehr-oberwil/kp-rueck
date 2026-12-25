@@ -64,6 +64,7 @@ const reko = (overrides: Partial<ApiFeldReko> = {}): ApiFeldReko => ({
   summary: null,
   notes: null,
   dangers: [],
+  other_dangers: null,
   is_relevant: true,
   submitted_at: '2026-09-23T08:00:00Z',
   submitted_by_name: 'Reko',

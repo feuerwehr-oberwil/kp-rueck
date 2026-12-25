@@ -21,7 +21,9 @@ import {
 interface FormatWhatsAppMessageOptions {
   operation: Operation
   materials: Material[]
-  rekoReport?: ApiRekoReportResponse | null
+  /** `"unreadable"`: a report is filed but did not load. The text then says so, because
+   *  a message without its dangers looks like one that has none. */
+  rekoReport?: ApiRekoReportResponse | "unreadable" | null
   vehicleDrivers?: VehicleDrivers
   /** Auftrag context to prepend (route name + stop position), when grouped. */
   auftrag?: { name: string; stopPos: number; stopTotal: number } | null
@@ -84,7 +86,8 @@ function buildMaterials(materialIds: readonly string[], materials: Material[]): 
 }
 
 /** Render the whole Reko block (incl. its "🔍 *REKO*" header), or "" when none. */
-function buildReko(rekoReport?: ApiRekoReportResponse | null): string {
+function buildReko(rekoReport: FormatWhatsAppMessageOptions["rekoReport"]): string {
+  if (rekoReport === "unreadable") return "🔍 *REKO*\n⚠️ Reko-Bericht nicht geladen – Gefahren beim KP nachfragen"
   if (!rekoReport || rekoReport.is_draft) return ""
   const lines: string[] = [`🔍 *REKO*`]
 

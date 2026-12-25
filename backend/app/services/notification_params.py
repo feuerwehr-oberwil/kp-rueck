@@ -20,6 +20,7 @@ Free text stays as the person typed or the scenario generator wrote it (a /feld
 message, a pickup note, a training inject's sentence) — it is content, not UI copy.
 """
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
@@ -202,6 +203,16 @@ DANGER_LABELS_DE = {
     "electrical": "Elektrisch",
     "fire_danger": "Brandgefahr",
 }
+
+
+def danger_words(dangers: Mapping[str, Any] | None) -> list[str]:
+    """What a stored Reko says about dangers, as a paper prints it: the ticked ones by name,
+    then the free text («Weitere Gefahren»). A flag without a label prints its key: an odd word
+    on the paper is better than a danger that is not on it."""
+    dangers = dangers or {}
+    words = [DANGER_LABELS_DE.get(key, key) for key, value in dangers.items() if value is True]
+    free_text = str(dangers.get("other_notes") or "").strip()
+    return [*words, free_text] if free_text else words
 
 
 def reko_arrived(place: str, by: str | None) -> Built:

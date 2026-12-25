@@ -407,6 +407,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
         isRelevant: true,
         hasDangers: true,
         dangerTypes: ["Brandgefahr", "Einsturz", "Elektrisch"],
+        otherDangers: "x",
         personnelCount: 4,
         estimatedDuration: 2,
         summaryText: "Pumpen nötig",

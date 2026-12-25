@@ -13,8 +13,9 @@ from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
 from ..json_columns import RapportExtraMaterialEntry, RapportMaterialEntry, RapportPersonnelEntry, RapportVehicleEntry
-from ..models import RekoReport, SchadenplatzReport
+from ..models import Incident, RekoReport, SchadenplatzReport
 from .audit_export_service import EventReportData
+from .einsatz_resources import ResourceRow
 from .reaction_times import is_merge_transition
 
 # ---------------------------------------------------------------------------
@@ -140,7 +141,6 @@ LABELS: dict[str, str] = {
     #: left standing at the address.
     "overview_still_active": "im Einsatz",
     "overview_left_on_site": "noch am Schadenplatz",
-    "overview_auftrag_ref": "Auftrag «{name}» (Nr {stops})",
     # Incident overview table
     "incident_list_title": "Einsatzübersicht",
     "incident_list_hint": "Alle Einsätze des Ereignisses, in der Reihenfolge des Eingangs.",
@@ -509,16 +509,17 @@ def vehicle_present_names(report: SchadenplatzReport | None) -> list[str]:
     return [str(row.get("name") or LABELS["none"]) for row in vehicle_checklist_rows(report) if row.get("present")]
 
 
-def board_personnel_count(data: EventReportData, incident_id: uuid.UUID) -> int:
+def board_personnel_count(data: EventReportData, incident: Incident) -> int:
     """How many distinct people the **board** has on this incident.
 
-    Released rows count and a re-assignment counts once – the same rule the
-    rapport prefill uses, so "korrigiert" compares like with like.
+    Released rows count, a re-assignment counts once and the crew of its Auftrag
+    counts too – the same rule the rapport prefill uses
+    (``crud.feld.rapport._board_personnel_count``), so "korrigiert" compares like
+    with like.
     """
-    personnel = {
-        a.resource_id for a in data.assignments if a.incident_id == incident_id and a.resource_type == "personnel"
-    }
-    return len(personnel)
+    own, route = data.rows_of(incident)
+    rows: list[ResourceRow] = [*own, *route]
+    return len({a.resource_id for a in rows if a.resource_type == "personnel"})
 
 
 class WorkWindow(NamedTuple):

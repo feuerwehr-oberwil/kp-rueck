@@ -9,15 +9,19 @@
  * exactly how the KP path silently loses a field six months later, and KP parity
  * is the acceptance criterion for this phase, not a convenience.
  *
- * Draft handling is copied from `components/reko/reko-form.tsx`, including the
- * `isSubmittingRef` guard and its reasoning — that ref exists because the
- * autosave interval captures a stale closure and a late draft-save un-submits
- * the report. Do not re-derive that bug.
+ * One save at a time: what is asked for while one is on its way goes out after it,
+ * «Abschliessen» too. A form that is opened again waits for the saves of the closed one
+ * before it loads, or it opens with a text from before them. Nothing is ever sent before
+ * the rapport has loaded. A draft on the device holds what the server had when it was
+ * typed, and what went out without an answer (`mergeDraft`, lib/rapport-draft.ts). An
+ * auto-save on `/feld` says `is_draft: true`, also after the filing: the server never
+ * un-files a rapport for that.
  *
  * There is no offline queue (decision 11): localStorage plus a 30 s autosave
  * survives a closed tab and a dead network *while typing*, but not a dead server
  * *at submit*. For that day the blank `fahrzeugrapport.pdf` stays in the folder
- * as the Ausfall-Variante.
+ * as the Ausfall-Variante. Closing the form sends the last words too, and a save
+ * that fails is said: a line in the open form, a toast once it is closed.
  *
  * **The two mounts save differently, and only there (§18.17).** `/feld` keeps an
  * explicit *Rapport abschliessen*: a crew on a phone needs a definite "I am
@@ -31,8 +35,6 @@
  * first saved keystroke.** Two guards keep that honest — it saves only when the
  * form actually changed, and only once it has content — so opening a detail
  * never creates an empty rapport and never stamps a KP editor onto a crew's.
- * Because no KP save ever carries `is_draft: true`, no late KP autosave can
- * un-submit anything, which is the bug `isSubmittingRef` exists for.
  *
  * **The two mounts are shaped differently, too.** `/feld` is ONE open card
  * (owner pick 1B «Compact chips», 24.11.2026 – «make simpler, one page»):
@@ -49,7 +51,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useTranslations } from 'next-intl'
-import { AlertTriangle, Check, Copy, Phone, RefreshCw, Send, UserRound } from 'lucide-react'
+import { AlertTriangle, Check, Copy, Phone, RefreshCw, Send, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -75,7 +77,7 @@ import type {
   ApiRapportUpdate,
 } from '@/lib/api/types'
 import { telHref } from '@/lib/phone'
-import { isRecord, readJson } from '@/lib/utils/safe-storage'
+import { isRecord, isStringArray, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
 import { cn, sanitizePhoneInput } from '@/lib/utils'
 import {
   derivePersonnelCount,
@@ -85,6 +87,7 @@ import {
   mergeDraft,
   toFormData,
   toUpdate,
+  type RapportDraft,
   type RapportFormData,
 } from '@/lib/rapport-draft'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
@@ -156,9 +159,32 @@ function localStorageKey(incidentId: string): string {
   return `feld-rapport-${incidentId}`
 }
 
-/** A draft `saveToLocalStorage` wrote: `{ data, timestamp }`. */
-function isStoredRapportDraft(value: unknown): value is { data: RapportFormData; timestamp?: unknown } {
+/** The words that somebody else's version kept out, until the crew closes their note. Apart from
+ *  the draft: they are never sent, and nothing counts them as unsent. */
+function leftOutKey(incidentId: string): string {
+  return `feld-rapport-left-out-${incidentId}`
+}
+
+/** A draft `saveToLocalStorage` wrote. */
+function isStoredRapportDraft(value: unknown): value is RapportDraft {
   return isRecord(value) && isRecord(value.data)
+}
+
+function sameForm(a: RapportFormData, b: RapportFormData): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/** Per Einsatz the last save on its way or waiting. Not per form: one that was closed a second ago
+ *  can still have one. */
+const saveOnItsWay = new Map<string, Promise<void>>()
+
+/** Sends after the saves that this Einsatz has already: an older text never lands on a newer one. */
+function sendInTurn(incidentId: string, send: () => Promise<void>): void {
+  const before = saveOnItsWay.get(incidentId)
+  const turn = (before ? before.then(send) : send()).finally(() => {
+    if (saveOnItsWay.get(incidentId) === turn) saveOnItsWay.delete(incidentId)
+  })
+  saveOnItsWay.set(incidentId, turn)
 }
 
 /** Class the jump puts on a block: the shared «this one» ring (globals.css). */
@@ -281,27 +307,24 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   })))
   const [localStorageLoaded, setLocalStorageLoaded] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
-  // A ref, not state: the interval, the debounce and the unmount flush can all
-  // fire within the same tick, and only a synchronous flag keeps two saves of
-  // the same form off the wire.
-  const isSavingRef = useRef(false)
+  // An auto-save waits for the one on its way. One is enough: it takes the words of its moment.
+  const isWaitingRef = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // Ref mirror of the submission state: the auto-save interval captures stale
-  // closures, so it must check this ref (set synchronously on submit) instead
-  // of the isSubmitting state. Once a submit succeeds it stays true forever so
-  // no late draft-save can un-submit the report.
-  const isSubmittingRef = useRef(false)
-  // What the server last confirmed, serialised. Every save compares against it,
+  // What the server last confirmed, null before the load. Every save compares against it,
   // so an open modal that nobody typed in writes nothing at all — otherwise the
   // KP mount would stamp "zuletzt bearbeitet im KP durch X" on a crew's rapport
   // for the crime of being looked at, and the 30 s interval would create an
   // empty row for every incident anybody opened.
-  const savedRef = useRef<string | null>(null)
+  const savedRef = useRef<RapportFormData | null>(null)
+  // What went out since then and got no answer – the server may have it (`RapportDraft.sent`).
+  const unansweredRef = useRef<RapportFormData[]>([])
   // The interval, the debounce and the unmount flush all read the CURRENT form,
   // never the one their closure was born with.
   const formRef = useRef<RapportFormData>(EMPTY_RAPPORT_FORM)
   formRef.current = formData
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
+  // The last background save did not reach the server: what is typed is on this device only.
+  const [saveFailed, setSaveFailed] = useState(false)
   const [loadError, setLoadError] = useState(false)
   // Whether the form has moved on since the server last confirmed it. A filed
   // rapport is amendable (decision 3: one report per Schadenplatz, amendable),
@@ -311,11 +334,8 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   // way of knowing the change was going nowhere. The edit itself is now the
   // signal, and the only button left is the one that sends it.
   const [dirty, setDirty] = useState(false)
-  // Concurrency guard for the submit button. Separate from `isSubmittingRef`,
-  // which stays true for the rest of the mount once a report is filed (so no
-  // late draft-save can un-submit it) and therefore cannot say "a request is in
-  // flight right now".
-  const inFlightRef = useRef(false)
+  // `isSubmitting` as a ref: true from the tap on, for the second tap.
+  const isSubmittingRef = useRef(false)
 
   // The concurrent-editor banner expires on its own (§P2.8): a timer clears it
   // the moment the server's window would — every save response re-seeds it,
@@ -338,9 +358,9 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   const key = localStorageKey(incidentId)
 
   const saveToLocalStorage = useCallback(
-    (data: RapportFormData) => {
+    (draft: RapportDraft) => {
       try {
-        localStorage.setItem(key, JSON.stringify({ data, timestamp: new Date().toISOString() }))
+        localStorage.setItem(key, JSON.stringify(draft))
       } catch (error) {
         console.error('Failed to save rapport draft locally:', error)
       }
@@ -348,11 +368,8 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
     [key],
   )
 
-  const loadFromLocalStorage = useCallback((): { data: RapportFormData; timestamp: string | null } | null => {
-    // Crash-safe: a corrupt or foreign value is dropped, never thrown (lib/utils/safe-storage.ts).
-    const stored = readJson(key, isStoredRapportDraft, null)
-    return stored && { data: stored.data, timestamp: typeof stored.timestamp === 'string' ? stored.timestamp : null }
-  }, [key])
+  // Crash-safe: a corrupt or foreign value is dropped, never thrown (lib/utils/safe-storage.ts).
+  const loadFromLocalStorage = useCallback(() => readJson(key, isStoredRapportDraft, null), [key])
 
   const clearLocalStorage = useCallback(() => {
     try {
@@ -364,27 +381,36 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
 
   // ------------------------------------------------------------------ load
   const cancelledRef = useRef(false)
+  // Words from this device that somebody else's version kept out of the form (`mergeDraft`).
+  const [leftOut, setLeftOut] = useState<string[]>([])
   const load = async () => {
     setIsLoading(true)
     setLoadError(false)
     try {
+      while (saveOnItsWay.has(incidentId)) await saveOnItsWay.get(incidentId)
       const data = await transport.load()
       if (cancelledRef.current) return
       // A local draft is untrusted input: it can have been written weeks ago by
       // a version of this form with different fields. A merge that throws must
       // cost the typing, never turn "there is no rapport yet" into "Rapport
       // konnte nicht geladen werden" — an absent rapport is the normal state.
-      let merged: { form: RapportFormData; usedLocal: boolean }
+      let merged: ReturnType<typeof mergeDraft>
       try {
         merged = mergeDraft(data, loadFromLocalStorage())
       } catch (error) {
         console.error('Discarding an unreadable local rapport draft:', error)
         clearLocalStorage()
-        merged = { form: toFormData(data), usedLocal: false }
+        merged = { form: toFormData(data), usedLocal: false, leftOut: [] }
       }
       setRapport(data)
       setFormData(merged.form)
-      savedRef.current = JSON.stringify(merged.form)
+      const allLeftOut = [...new Set([...readJson(leftOutKey(incidentId), isStringArray, []), ...merged.leftOut])]
+      if (merged.leftOut.length > 0) writeJson(leftOutKey(incidentId), allLeftOut)
+      setLeftOut(allLeftOut)
+      // What the SERVER has, not what the form opens with: a draft that comes back from this
+      // device counts as a change, so the next beat sends it without another keystroke.
+      savedRef.current = toFormData(data)
+      unansweredRef.current = []
       setPhotos(data.photos ?? [])
       if (merged.usedLocal) toast.info(t('localRestored'))
       setLocalStorageLoaded(true)
@@ -394,6 +420,11 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
     } finally {
       if (!cancelledRef.current) setIsLoading(false)
     }
+  }
+
+  const dismissLeftOut = () => {
+    removeItem(leftOutKey(incidentId))
+    setLeftOut([])
   }
 
   // The transport identity changes on every render of the parent; the
@@ -407,19 +438,44 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
     }
   }, [incidentId])
 
-  // Persist on every change, so a closed tab or a dead network loses nothing.
+  /** Does the server perhaps not have this? After a save without an answer it can also have older words. */
+  const isUnsent = useCallback(
+    (data: RapportFormData) =>
+      savedRef.current !== null && (unansweredRef.current.length > 0 || !sameForm(data, savedRef.current)),
+    [],
+  )
+
+  // Persist on every change, so a closed tab or a dead network loses nothing. Only what the
+  // server does not have: a copy of its own version would come back later as a «newer» draft.
   useEffect(() => {
-    if (!localStorageLoaded || isLoading) return
-    saveToLocalStorage(formData)
-  }, [formData, localStorageLoaded, isLoading, saveToLocalStorage])
+    if (!localStorageLoaded || isLoading || savedRef.current === null) return
+    if (!isUnsent(formData)) clearLocalStorage()
+    else saveToLocalStorage({ data: formData, base: savedRef.current, sent: unansweredRef.current })
+  }, [formData, localStorageLoaded, isLoading, isUnsent, saveToLocalStorage, clearLocalStorage])
+
+  /** Before a save: the draft names what goes out, in case only the answer is lost. */
+  const keepSending = useCallback((data: RapportFormData) => {
+    if (savedRef.current === null) return
+    const last = unansweredRef.current.at(-1)
+    if (!last || !sameForm(last, data)) unansweredRef.current = [...unansweredRef.current, data]
+    saveToLocalStorage({ ...(loadFromLocalStorage() ?? { data, base: savedRef.current }), sent: unansweredRef.current })
+  }, [loadFromLocalStorage, saveToLocalStorage])
+
+  /** The server has `sent` now: this device keeps what is newer, as a change of `sent`. */
+  const keepUnsent = useCallback((sent: RapportFormData) => {
+    unansweredRef.current = []
+    const data = loadFromLocalStorage()?.data ?? formRef.current
+    if (sameForm(data, sent)) clearLocalStorage()
+    else saveToLocalStorage({ data, base: sent })
+  }, [loadFromLocalStorage, clearLocalStorage, saveToLocalStorage])
 
   // "Is there anything the KP has not got yet?" — compared against the same
   // snapshot the auto-save compares against, so the button and the writer can
   // never disagree about whether something changed. `lastSaved` and `rapport`
   // are in the deps because a successful save moves that snapshot.
   useEffect(() => {
-    setDirty(savedRef.current !== null && JSON.stringify(formData) !== savedRef.current)
-  }, [formData, lastSaved, rapport])
+    setDirty(isUnsent(formData))
+  }, [formData, lastSaved, rapport, isUnsent])
 
   /**
    * The one write path for everything that is not the `/feld` submit.
@@ -427,40 +483,49 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
    * On `/feld` it is the 30 s draft-save it always was. On the KP mount it is
    * the *whole* save story and it files (`is_draft: false`) — see the module
    * docstring. Two guards, both load-bearing on the KP side: nothing is written
-   * unless the form differs from what the server last confirmed, and nothing is
-   * written until the form has content.
+   * unless the form differs from what the server last confirmed, and no rapport
+   * is created until the form has content. Emptying one that has some is a change.
    */
-  const autoSave = useCallback(async () => {
-    // Check the ref (not isSubmitting state): stale interval closures would
-    // otherwise fire a draft-save mid-/post-submit and un-submit the report.
-    if (isSavingRef.current || isSubmittingRef.current || isLoading || disabled) return
-    const data = formRef.current
-    const serialised = JSON.stringify(data)
-    if (serialised === savedRef.current) return
-    if (isKp && !hasContent(data)) return
-    isSavingRef.current = true
-    try {
-      const saved = await transport.save(toUpdate(data, !isKp))
-      savedRef.current = serialised
-      setRapport(saved)
-      setLastSaved(new Date())
-      onSaved?.(saved)
-    } catch (error) {
-      // Background save: no toast. The crew is typing, not watching.
-      console.error('Rapport auto-save failed:', error)
-    } finally {
-      isSavingRef.current = false
-    }
-  }, [isLoading, disabled, isKp, transport, onSaved])
+  const autoSave = useCallback(() => {
+    // Nothing loaded, nothing to send: the empty form would empty the rapport of the server.
+    if (savedRef.current === null || isLoading || disabled) return
+    if (isWaitingRef.current || !isUnsent(formRef.current)) return
+    isWaitingRef.current = true
+    sendInTurn(incidentId, async () => {
+      isWaitingRef.current = false
+      const data = formRef.current
+      if (!isUnsent(data)) return
+      if (isKp && ![data, savedRef.current ?? data, ...unansweredRef.current].some(hasContent)) return
+      keepSending(data)
+      try {
+        // Empty words file nothing: the save that they take back may never have arrived.
+        const saved = await transport.save(toUpdate(data, !isKp || !hasContent(data)))
+        savedRef.current = data
+        keepUnsent(data)
+        setRapport(saved)
+        setLastSaved(new Date())
+        setSaveFailed(false)
+        onSaved?.(saved)
+      } catch (error) {
+        // Background save: a line in the form, no toast – the crew is typing. A form that is
+        // closed already has no line, so there it is a toast.
+        console.error('Rapport auto-save failed:', error)
+        setSaveFailed(true)
+        if (cancelledRef.current && !isWaitingRef.current) {
+          toast.error(t('saveFailedClosedTitle'), { description: t('saveFailedClosedBody') })
+        }
+      }
+    })
+  }, [incidentId, isLoading, disabled, isKp, transport, onSaved, t, isUnsent, keepSending, keepUnsent])
 
-  // Same reason as `formRef`: the unmount flush must call the newest version.
+  // Same reason as `formRef`: the flush on close must call the newest version.
   const autoSaveRef = useRef(autoSave)
   autoSaveRef.current = autoSave
 
   useEffect(() => {
     if (isLoading || isSubmitting || disabled) return
     const interval = setInterval(() => {
-      void autoSaveRef.current()
+      autoSaveRef.current()
     }, AUTOSAVE_MS)
     return () => clearInterval(interval)
   }, [isLoading, isSubmitting, disabled])
@@ -470,19 +535,23 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   useEffect(() => {
     if (!isKp || isLoading || disabled) return
     const timer = setTimeout(() => {
-      void autoSaveRef.current()
+      autoSaveRef.current()
     }, KP_DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [formData, isKp, isLoading, disabled])
 
-  // …and once more when the detail closes, so the last two words are not lost
-  // to a modal somebody dismissed straight after typing them.
+  // …and once more when the form closes or the app goes to the background, so the last two
+  // words are not lost to a modal dismissed – or a phone put away – straight after typing them.
   useEffect(() => {
-    if (!isKp) return
-    return () => {
-      void autoSaveRef.current()
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') autoSaveRef.current()
     }
-  }, [isKp])
+    document.addEventListener('visibilitychange', flushWhenHidden)
+    return () => {
+      document.removeEventListener('visibilitychange', flushWhenHidden)
+      autoSaveRef.current()
+    }
+  }, [])
 
   const update = <K extends keyof RapportFormData>(field: K, value: RapportFormData[K]) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -496,37 +565,39 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   const jumpTo = (gap: RapportGap) => setJumps(prev => ({ ...prev, [gap]: (prev[gap] ?? 0) + 1 }))
 
   /** Files the rapport — and files it again for every later correction. */
-  const handleSubmit = async () => {
-    if (inFlightRef.current || disabled) return
+  const handleSubmit = () => {
+    if (isSubmittingRef.current || disabled) return
 
     // No required field and no blocking gate (decision 10): a gate during a
     // storm is a gate people defeat with empty forms. The Restliste is what
     // surfaces a thin rapport, not a dialog in the rain.
-    inFlightRef.current = true
     isSubmittingRef.current = true
     setIsSubmitting(true)
-    try {
-      const saved = await transport.save(toUpdate(formData, false))
-      const next = toFormData(saved)
-      setRapport(saved)
-      setFormData(next)
-      // Without this the form would still read as changed the moment it came
-      // back, and the "Änderungen senden" button would never go away.
-      savedRef.current = JSON.stringify(next)
-      setDirty(false)
-      clearLocalStorage()
-      toast.success(t('submitted'))
-      onSaved?.(saved)
-      // Intentionally keep isSubmittingRef true on success so no late auto-save
-      // can un-submit what was just filed (`/feld` saves drafts, `is_draft: true`).
-    } catch (error) {
-      console.error('Rapport submit failed:', error)
-      toast.error(t('submitError'))
-      isSubmittingRef.current = false
-    } finally {
-      inFlightRef.current = false
-      setIsSubmitting(false)
-    }
+    sendInTurn(incidentId, async () => {
+      const data = formRef.current
+      keepSending(data)
+      try {
+        const saved = await transport.save(toUpdate(data, false))
+        const next = toFormData(saved)
+        setRapport(saved)
+        // Words typed while this was on its way stay, as a change that is not sent yet.
+        setFormData(current => (current === data ? next : current))
+        // Without this the form would still read as changed the moment it came
+        // back, and the "Änderungen senden" button would never go away.
+        savedRef.current = next
+        setDirty(false)
+        setSaveFailed(false)
+        keepUnsent(data)
+        toast.success(t('submitted'))
+        onSaved?.(saved)
+      } catch (error) {
+        console.error('Rapport submit failed:', error)
+        toast.error(t('submitError'))
+      } finally {
+        isSubmittingRef.current = false
+        setIsSubmitting(false)
+      }
+    })
   }
 
   /**
@@ -620,6 +691,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
 
   const submitted = !rapport.is_draft
   const readOnly = Boolean(disabled)
+  const unsaved = saveFailed && dirty && !readOnly
 
   // The KP mount folds its LISTS. Inside the incident detail this form is one
   // of four things in a tab, in a column of ~500px, and «kein Rapport» still
@@ -711,7 +783,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
       // The question only guards the FIRST filing. «Änderungen senden»
       // re-files a rapport somebody already confirmed once, and asking
       // again there would ask about gaps that were a decision.
-      onClick={() => (gaps.missing.length > 0 ? setConfirmGaps(true) : void handleSubmit())}
+      onClick={() => (gaps.missing.length > 0 ? setConfirmGaps(true) : handleSubmit())}
     >
       {isSubmitting ? <ShellLoader className="size-4" /> : <Send className="size-4" />}
       {t('submit')}
@@ -744,6 +816,25 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
               at: formatDateTime(rapport.concurrent_editor.at),
             })}
           </span>
+        </div>
+      )}
+
+      {/* Words typed here that did not make it: somebody else wrote in the same field. Shown to
+          be copied over by hand – nobody but the crew can say which of the two is right. It
+          stays, also after a reload, until somebody closes it. */}
+      {leftOut.length > 0 && (
+        <div role="note" className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1 whitespace-pre-line break-words">{t('leftOut', { text: leftOut.join('\n') })}</span>
+          <button
+            type="button"
+            onClick={dismissLeftOut}
+            aria-label={t('leftOutDismiss')}
+            title={t('leftOutDismiss')}
+            className="relative hit-area -my-1.5 -mr-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-warning/10 pointer-coarse:-my-3 pointer-coarse:-mr-3"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -1013,7 +1104,12 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
             {line}
           </p>
         ))}
-        {lastSaved && (!submitted || isKp) && (
+        {unsaved ? (
+          <p role="status" className="flex items-start gap-1.5 text-xs font-medium text-warning-foreground">
+            <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            {t('saveFailed')}
+          </p>
+        ) : lastSaved && (!submitted || isKp) && (
           <p className="text-xs text-muted-foreground">
             {t('lastSaved', { at: formatTime(lastSaved) })}
           </p>
@@ -1030,7 +1126,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
                 {t('submittedBadge', { at: formatDateTime(rapport.submitted_at) })}
               </span>
             )}
-            {!readOnly && <p className="text-xs text-muted-foreground">{t('autosaveHint')}</p>}
+            {!readOnly && !unsaved && <p className="text-xs text-muted-foreground">{t('autosaveHint')}</p>}
           </div>
         ) : submitted ? (
           /* Filed — and still editable. The badge says what the KP has; the
@@ -1048,7 +1144,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
               )}
             </div>
             {dirty && !readOnly && (
-              <Button type="button" className="w-full" disabled={isSubmitting} onClick={() => void handleSubmit()}>
+              <Button type="button" className="w-full" disabled={isSubmitting} onClick={handleSubmit}>
                 {isSubmitting ? <ShellLoader className="size-4" /> : <Send className="size-4" />}
                 {t('sendChanges')}
               </Button>
@@ -1069,7 +1165,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
         onOpenChange={setConfirmGaps}
         gaps={gaps}
         onJump={jumpTo}
-        onConfirm={() => void handleSubmit()}
+        onConfirm={handleSubmit}
       />
     </div>
   )

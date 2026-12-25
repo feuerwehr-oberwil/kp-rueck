@@ -769,7 +769,6 @@
       "rapportLoading": "Rapport wird geladen …"
     },
     "disponiert": {
-      "whatsappCopied": "WhatsApp-Nachricht kopiert",
       "title": "Einsatz disponiert – Funkdurchsage",
       "repeatTitle": "Funkdurchsage wiederholen",
       "addressPlaceholder": "[Adresse]",
@@ -3674,6 +3673,8 @@
     "whatsapp": {
       "copiedTitle": "In Zwischenablage kopiert",
       "copiedDescription": "Die Einsatzmeldung wurde für WhatsApp formatiert kopiert.",
+      "copiedWithoutRekoTitle": "Ohne Reko kopiert",
+      "copiedWithoutRekoDescription": "Der Reko-Bericht wurde nicht geladen, das steht auch im Text. Für den ganzen Text nochmals kopieren.",
       "copyFailedTitle": "Nicht kopiert",
       "copyFailedDescription": "Die Nachricht konnte nicht in die Zwischenablage kopiert werden."
     },
@@ -3684,6 +3685,8 @@
     },
     "settings": {
       "saveFailed": "Einstellung nicht gespeichert",
+      "loading": "Einstellungen werden geladen …",
+      "loadFailed": "Einstellungen nicht geladen. Die App versucht es weiter.",
       "warningsTitle": "Warnungen",
       "warningsSubtitle": "Welche Warnungstypen angezeigt werden sollen",
       "timeAlertsLabel": "Zeit-Warnungen",
@@ -4800,7 +4803,12 @@
       "updatedInField": "Zuletzt bearbeitet von {name} (Feld), {at}",
       "updatedInKp": "Zuletzt bearbeitet im KP durch {name} (Funkmeldung), {at}",
       "lastSaved": "Zwischengespeichert um {at}",
+      "saveFailed": "Nicht gespeichert – der Text ist nur auf diesem Gerät. Die App versucht es weiter.",
+      "saveFailedClosedTitle": "Rapport nicht gespeichert",
+      "saveFailedClosedBody": "Der Text liegt noch auf diesem Gerät. Öffne den Rapport nochmals.",
       "localRestored": "Lokaler Entwurf wiederhergestellt.",
+      "leftOut": "Der Rapport wurde inzwischen geändert. Dieser Text von diesem Gerät ist nicht drin: «{text}»",
+      "leftOutDismiss": "Diesen Text verwerfen",
       "submit": "Rapport abschliessen",
       "gaps": {
         "title": {

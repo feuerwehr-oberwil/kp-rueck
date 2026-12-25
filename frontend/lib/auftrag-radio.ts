@@ -8,6 +8,7 @@
  */
 
 import type { Material, Operation } from "@/lib/contexts/operations-context"
+import { rekoDangerWords } from "@/lib/contexts/operations/mapping"
 import type { GroupResources, IncidentGroup } from "@/lib/types/groups"
 import { formatLocationForDisplay, getGlobalHomeCity } from "@/lib/utils"
 import { toStopMirrorStatus } from "@/lib/kanban-utils"
@@ -98,7 +99,7 @@ function routeStops(
       address: stopAddress(operation, fallbackAddress),
       special: operation
         ? stopSpecial(t, {
-            dangerTypes: operation.rekoSummary?.hasDangers ? operation.rekoSummary.dangerTypes : [],
+            dangerTypes: rekoDangerWords(operation.rekoSummary),
             nachbarhilfe: operation.nachbarhilfe,
             nachbarhilfeNote: operation.nachbarhilfeNote,
           })

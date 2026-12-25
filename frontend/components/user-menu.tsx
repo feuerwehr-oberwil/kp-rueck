@@ -60,6 +60,13 @@ interface UserMenuProps {
   onPrint?: () => void;
 }
 
+/**
+ * When the next automatic Lageblatt is due, and for which Ereignis and interval. Kept outside
+ * the component: every page mounts its own menu, and a fresh countdown on each page change
+ * meant that an operator who moves between pages got no Lageblatt at all.
+ */
+let nextLageblatt: { key: string; at: number } | null = null
+
 /** How often the menu's printer, Divera and server dots are refreshed. */
 const STATUS_POLL_MS = 30_000
 
@@ -122,7 +129,9 @@ export function UserMenu({
   const [lageblattIntervalMin, setLageblattIntervalMin] = useState(15);
   useEffect(() => {
     const read = () => {
-      setLageblattAutoDownload(localStorage.getItem(LAGEBLATT_AUTODOWNLOAD_KEY) === 'true');
+      const on = localStorage.getItem(LAGEBLATT_AUTODOWNLOAD_KEY) === 'true';
+      if (!on) nextLageblatt = null;
+      setLageblattAutoDownload(on);
       setLageblattIntervalMin(readLageblattInterval());
     };
     read();
@@ -135,11 +144,25 @@ export function UserMenu({
   }, []);
   const downloadEventExportRef = useRef(downloadEventExport);
   downloadEventExportRef.current = downloadEventExport;
+  // The id, not the object: the board reads the Ereignis again on every load, and each time
+  // the countdown would start from the beginning.
+  const selectedEventId = selectedEvent?.id;
   useEffect(() => {
-    if (!lageblattAutoDownload || !selectedEvent || !isEditor) return;
-    const id = window.setInterval(() => void downloadEventExportRef.current('lageblatt'), lageblattIntervalMin * 60 * 1000);
-    return () => window.clearInterval(id);
-  }, [lageblattAutoDownload, lageblattIntervalMin, selectedEvent, isEditor]);
+    if (!lageblattAutoDownload || !selectedEventId || !isEditor) return;
+    const intervalMs = lageblattIntervalMin * 60 * 1000;
+    const key = `${selectedEventId}/${intervalMs}`;
+    if (nextLageblatt?.key !== key) nextLageblatt = { key, at: Date.now() + intervalMs };
+    let timer = 0;
+    const arm = (at: number) => {
+      timer = window.setTimeout(() => {
+        void downloadEventExportRef.current('lageblatt');
+        nextLageblatt = { key, at: Date.now() + intervalMs };
+        arm(nextLageblatt.at);
+      }, at - Date.now());
+    };
+    arm(nextLageblatt.at);
+    return () => window.clearTimeout(timer);
+  }, [lageblattAutoDownload, lageblattIntervalMin, selectedEventId, isEditor]);
   const [status, setStatus] = useState<"checking" | "connected" | "disconnected">("checking");
   const [apiUrl] = useState(getApiUrl());
   const [wsStatus, setWsStatus] = useState<WebSocketStatus>('disconnected');

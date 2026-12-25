@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import print_jobs as print_crud
 from app.database import async_session_maker
-from app.models import Event, Incident, IncidentAssignment, PrintJob
+from app.models import Event, Incident, IncidentAssignment, IncidentGroup, IncidentGroupAssignment, PrintJob
 from app.services import settings as settings_service
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,8 @@ async def _last_auto_job(db: AsyncSession, event_id: uuid.UUID) -> PrintJob | No
 
 
 async def _board_changed_since(db: AsyncSession, event_id: uuid.UUID, since: datetime) -> bool:
-    """True if any incident or assignment of the event changed after ``since``."""
+    """True if any incident or assignment of the event – on an Einsatz or on an Auftrag –
+    changed after ``since``."""
     incident_changed = await db.execute(
         select(func.count()).select_from(Incident).where(Incident.event_id == event_id, Incident.updated_at > since)
     )
@@ -66,7 +67,19 @@ async def _board_changed_since(db: AsyncSession, event_id: uuid.UUID, since: dat
             func.coalesce(IncidentAssignment.unassigned_at, IncidentAssignment.assigned_at) > since,
         )
     )
-    return assignment_changed.scalar_one() > 0
+    if assignment_changed.scalar_one() > 0:
+        return True
+
+    route_changed = await db.execute(
+        select(func.count())
+        .select_from(IncidentGroupAssignment)
+        .join(IncidentGroup, IncidentGroupAssignment.incident_group_id == IncidentGroup.id)
+        .where(
+            IncidentGroup.event_id == event_id,
+            func.coalesce(IncidentGroupAssignment.unassigned_at, IncidentGroupAssignment.assigned_at) > since,
+        )
+    )
+    return route_changed.scalar_one() > 0
 
 
 class FallbackPrintTask:

@@ -314,6 +314,47 @@ will keep holding.
 
 ### Fixed
 
+- **Every danger of the Reko is on the paper and in the message.** The Einsatzzettel left out
+  «Brandgefahr» and the free text «Weitere Gefahren»; the free text was missing on `/feld`, in the
+  Funkdurchsage and on the A4 print too. The Gefahren line on the Zettel wraps now; for that a
+  station updates its print agent.
+- **Everything on a slip starts at the left edge.** Address, «RAPPORT», QR code, code, reference, date
+  and «ENDE» stood in the centre, the rest at the left. All slips look the same now: Einsatzzettel,
+  board slip, QR slip, Abholliste and test print. The board slip has the state of a vehicle in
+  brackets: «[ ] TLF (Belegt)». A station updates its print agent for this.
+- **The WhatsApp text says when the Reko could not be read.** It looked complete without the Reko.
+  Now the text itself and a message name the gap. The dialog after «Disponiert» copies the same text
+  as the detail: it never had the Reko.
+- **The first «Hoch» of a new Ereignis rings.** The board took the first card on an empty board for
+  part of the first load.
+- **Papers and exports list what an Auftrag holds.** Crew, vehicles and material of an Auftrag were
+  missing at its stops on the board slip, in the Einsatztagebuch and in the audit Excel, and the slip
+  called them free. The Lageblatt left them out at a stop that has resources of its own. The
+  Einsatztagebuch marks them with the Auftrag; the audit Excel has one row for each, with the numbers
+  of the stops. A change on an Auftrag now also makes the automatic paper print again.
+- **Every paper names one Einsatzleiter per stop, the one of the board.** After «Wir übernehmen», a
+  change of the Einsatzleiter on the Auftrag left the old one on the Zettel, the board slip, the
+  Lageblatt and the Einsatzbericht, or marked both.
+- **A board slip without «Einsätze» says that the list was left out.** It printed «Keine aktiven
+  Einsätze.» while some were open. A station updates its print agent for this.
+- **«Lageblatt Auto-Download» keeps its time on a busy board.** Each update of the Ereignis started
+  the wait again, so it could stay out for hours.
+- **Einstellungen › Warnungen shows and keeps the values of the station.** Without an Ereignis, or
+  while the values still loaded, the card showed the built-in values, and one change wrote all of
+  them over the station's. The card has no fields until the values are there, and a change sends
+  only itself.
+- **The last words of a Rapport are sent, or the form says that they are not.** Words typed while a
+  save ran, or after «Rapport abschliessen», were lost when the form closed. `/feld` sends on
+  closing too, not only every 30 s. A save that fails is said in the form, or in a message when the
+  form is closed. «Abschliessen» waits for a save that is still on its way. A Rapport that is closed
+  and opened again at once keeps its newest words, also while an older save is still on its way. At
+  the KP, a Rapport whose text is deleted is empty for the others too; the old text came back.
+- **A Rapport that did not load is never emptied.** `/feld` sent the empty form over the Rapport of
+  the KP 30 s after a failed load.
+- **A Rapport that comes back from the device is sent by itself.** It stood in the form as if the KP
+  had it. Only what was changed on the device goes on top of the KP's version. Where both wrote in
+  the same field, the KP's text stays and the form shows the one that is not in it, until somebody
+  closes that note with ✕.
 - **After «Trennen», the Restliste no longer shows a unit at the other card's address.** When a
   merge is undone, the material goes back to its own Einsatz, and the other card's «Vor Ort» answer
   no longer counts for it.

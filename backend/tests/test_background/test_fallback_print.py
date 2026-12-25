@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy import select
 
 from app.background.fallback_print import FallbackPrintTask
-from app.models import Event, PrintJob, Setting
+from app.models import Event, IncidentGroup, IncidentGroupAssignment, PrintJob, Setting
 
 
 async def _set_setting(db_session, key: str, value: str):
@@ -135,6 +135,28 @@ class TestFallbackPrintBehavior:
 
         await task._check_and_print(db_session)
         assert len(await _auto_jobs(db_session, test_event.id)) == 1
+
+    async def test_a_vehicle_on_an_auftrag_is_a_change(self, db_session, test_event, test_incident, task):
+        """The paper lists what the Auftrag holds, so a new vehicle there makes the last paper old."""
+        await _set_setting(db_session, "fallback.auto_print_enabled", "true")
+        await _set_setting(db_session, "printer.enabled", "true")
+        await _set_setting(db_session, "printer.ip", "10.10.10.230")
+        group = IncidentGroup(id=uuid4(), event_id=test_event.id, name="Nord")
+        db_session.add(group)
+
+        await task._check_and_print(db_session)
+        jobs = await _auto_jobs(db_session, test_event.id)
+        jobs[0].created_at = datetime.now(UTC) - timedelta(minutes=30)
+        test_incident.updated_at = datetime.now(UTC) - timedelta(minutes=60)
+        db_session.add(
+            IncidentGroupAssignment(
+                incident_group_id=group.id, resource_type="vehicle", resource_id=uuid4(), assigned_at=datetime.now(UTC)
+            )
+        )
+        await db_session.commit()
+
+        await task._check_and_print(db_session)
+        assert len(await _auto_jobs(db_session, test_event.id)) == 2
 
     async def test_after_interval_with_change_queues_again(self, db_session, test_event, test_incident, task):
         await _set_setting(db_session, "fallback.auto_print_enabled", "true")

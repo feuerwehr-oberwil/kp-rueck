@@ -21,10 +21,16 @@ import { dismissOutageToast, showOutageToast } from '@/lib/api/http'
 /** Open one Einsatz: on `tab` (and a block in it) when the caller knows which part it meant. */
 type NavigateHandler = (incidentId: string, tab?: OperationDetailTab, section?: OperationDetailSection) => void
 
+export type SettingsStatus = 'loading' | 'failed' | 'loaded'
+
 interface NotificationContextValue {
   notifications: Notification[]
   unreadCount: number
+  /** The station's values once `settingsStatus` is `loaded`, the built-in defaults before that. */
   settings: NotificationSettings
+  /** The settings page must not show or change `settings` before `loaded`. `failed`: asked at
+   *  least once without an answer; the provider asks again until it gets one. */
+  settingsStatus: SettingsStatus
   /**
    * The bell could not reach the backend and is showing the last thing it knew
    * (or nothing at all, if it never got a first answer). The panel's empty
@@ -217,10 +223,7 @@ export function NotificationProvider({
   // closes over a stale render, and it must not depend on a re-render landing
   // first — otherwise a fast poll would toast twice.
   const unavailableRef = useRef(false)
-  // The settings fetch runs once on mount. If that one attempt fails we would
-  // spend the whole shift on DEFAULTS rather than on the station's config, so
-  // remember whether it ever landed and keep asking until it does.
-  const settingsLoadedRef = useRef(false)
+  const [settingsStatus, setSettingsStatus] = useState<SettingsStatus>('loading')
   // Sidebar state with localStorage persistence
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
     () => readItem(SIDEBAR_OPEN_KEY) === 'true'
@@ -487,26 +490,27 @@ export function NotificationProvider({
     setNotifications(EMPTY_LIST)
   }, [canFetch, markAvailable])
 
-  /** One sync: the list, plus the settings if they have never arrived. */
-  const sync = useCallback(async () => {
-    await refetchNotifications()
-    if (settingsLoadedRef.current) return
+  // The settings are the station's, not the Ereignis's: they load for everybody who is signed in,
+  // and one failed attempt must not leave the whole shift on the defaults.
+  const loadSettings = useCallback(async () => {
     const loaded = await fetchSettings()
-    if (loaded) {
-      settingsLoadedRef.current = true
-      setSettings(loaded)
-    }
-  }, [refetchNotifications])
+    if (loaded) setSettings(loaded)
+    setSettingsStatus(loaded ? 'loaded' : 'failed')
+  }, [])
+  usePolling(loadSettings, {
+    intervalMs: pollInterval,
+    enabled: !authLoading && isAuthenticated && settingsStatus !== 'loaded',
+  })
 
   // The socket pushes `notification_update`; the poll covers the gaps while it
   // is down (and runs once when it comes back).
-  usePolling(sync, { intervalMs: pollInterval, enabled: canFetch, skipWhileWsConnected: true })
+  usePolling(refetchNotifications, { intervalMs: pollInterval, enabled: canFetch, skipWhileWsConnected: true })
   useEffect(() => {
     if (!canFetch) return
     return wsClient.on('notification_update', () => {
-      void sync()
+      void refetchNotifications()
     })
-  }, [canFetch, sync])
+  }, [canFetch, refetchNotifications])
 
   // Calculate unread count (active notifications)
   const unreadCount = notifications.filter((n) => !n.dismissed).length
@@ -515,6 +519,7 @@ export function NotificationProvider({
     notifications,
     unreadCount,
     settings,
+    settingsStatus,
     notificationsUnavailable,
     lastNotificationSyncAt,
     dismissNotification,
@@ -536,6 +541,7 @@ export function NotificationProvider({
     notifications,
     unreadCount,
     settings,
+    settingsStatus,
     notificationsUnavailable,
     lastNotificationSyncAt,
     dismissNotification,

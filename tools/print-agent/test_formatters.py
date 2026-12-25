@@ -177,6 +177,14 @@ class TestTheFooter:
         assert "30.07.2026 15:05 Ortszeit" in out
 
 
+def test_a_long_line_of_dangers_wraps_between_words():
+    """The Reko's own words stand in it («Weitere Gefahren»): the printer must not cut them."""
+    dangers = ["Brandgefahr", "Einsturz", "Gasflaschen im Keller hinter der Treppe, Zugang nur vom Hof"]
+    out = _render(_payload(reko_summary={"is_relevant": True, "dangers": dangers}))
+    assert "Gefahren: " + ", ".join(dangers) in " ".join(out.split())
+    assert max(len(line) for line in out.splitlines()) <= 64
+
+
 class TestTheWholeSlip:
     def test_still_carries_every_operational_section(self):
         """Guards the sections a crew reads, so a refactor cannot quietly drop one."""
@@ -253,3 +261,114 @@ def test_the_feld_code_is_printed_as_the_board_shows_it(code, printed):
     p = _FakePrinter()
     formatters.format_qr_code_slip(p, {"qr_content": "https://kp.example/feld?token=t", "title": "Feld", "code": code})
     assert f"CODE EINGEBEN\n{printed}\n" in p.text
+
+
+class TestTheBoardWithoutItsList:
+    """«Einsätze» is a tick in the print dialog. The backend then sends an empty list and the flag."""
+
+    def _board(self, **overrides) -> str:
+        import formatters
+
+        p = _FakePrinter()
+        formatters.format_board_snapshot(p, {"event_name": "Sturm", "incidents": [], **overrides})
+        return p.text
+
+    def test_a_list_that_was_left_out_says_so(self):
+        out = self._board(include_incidents=False)
+        assert "Einsatzliste nicht mitgedruckt." in out
+        assert "Keine aktiven Einsätze" not in out
+
+    @pytest.mark.parametrize("flag", [{"include_incidents": True}, {}])
+    def test_an_empty_board_still_says_that_there_are_none(self, flag):
+        out = self._board(**flag)
+        assert "Keine aktiven Einsätze." in out
+        assert "nicht mitgedruckt" not in out
+
+    def test_a_vehicle_says_its_state_in_brackets(self):
+        """Owner, sign-off 25.12.2026. The tick alone does not say what it means."""
+        out = self._board(
+            vehicle_status=[{"name": "TLF", "available": False}, {"name": "Anhänger", "available": True}]
+        )
+        assert "[ ] TLF (Belegt)\n[X] Anhänger (Frei)\n" in out
+
+
+_EVERY_SLIP = {
+    "format_assignment_slip": _payload(
+        training_flag=True,
+        zu_fuss=True,
+        nachbarhilfe=True,
+        nachbarhilfe_note="Musterdorf",
+        internal_notes="Schlüssel beim Nachbarn",
+        reko_summary={
+            "is_relevant": True,
+            "dangers": ["Brandgefahr"],
+            "personnel_count": 4,
+            "estimated_duration": 2,
+            "summary_text": "Keller voll Rauch",
+        },
+        feld_qr="https://kp.example/feld?token=t",
+        feld_code="482913",
+    ),
+    "format_board_snapshot": {
+        "event_name": "Sturm",
+        "training_flag": True,
+        "incidents": [
+            {
+                "title": "Ast auf Strasse",
+                "status": "active",
+                "location": "Lindenweg 12",
+                "description": "Ast",
+                "contact": "Meier",
+                "vehicles": [{"name": "TLF", "driver": "Probe"}],
+                "crew": [{"name": "Muster", "is_leader": True}],
+                "materials": [{"name": "Säge"}],
+            },
+            {"title": "Ziegel lose"},
+        ],
+        "vehicle_status": [{"name": "TLF"}],
+        "personnel_list": [{"name": "Muster", "role": "Of", "channel": "kp"}],
+    },
+    "format_qr_code_slip": {
+        "title": "Feld",
+        "subtitle": "Sturm",
+        "qr_content": "https://kp.example/feld?token=t",
+        "code": "482913",
+        "valid_until": "2026-07-30T12:32:00",
+    },
+    "format_abholliste": {
+        "event_name": "Sturm",
+        "training_flag": True,
+        "units": [{"address": "Lindenweg 12", "name": "Pumpe", "location": "Magazin", "since": "2026-07-30T12:32:00"}],
+        "requested_by": "KP",
+    },
+    "format_test_print": {"requested_by": "KP"},
+}
+
+
+@pytest.mark.parametrize("formatter", _EVERY_SLIP)
+def test_everything_on_a_slip_starts_at_the_left_edge(formatter):
+    """Owner, sign-off 25.12.2026: «left align […] not just some parts». The QR code too: the
+    printer places an image as it places text."""
+    import formatters
+
+    class LeftOnly(_FakePrinter):
+        align = "left"
+        qr_count = 0
+
+        def set(self, align="left", **_kwargs) -> None:
+            self.align = align
+
+        def _raw(self, data: bytes) -> None:
+            super()._raw(data)
+            assert self.align == "left", self.chunks[-1]
+
+        def qr(self, *_args, center=False, **_kwargs) -> None:
+            self.qr_count += 1
+            assert (self.align, center) == ("left", False)
+
+    payload = _EVERY_SLIP[formatter]
+    p = LeftOnly()
+    getattr(formatters, formatter)(p, payload)
+
+    assert [line for line in p.text.splitlines() if line.startswith(" ")] == []
+    assert p.qr_count == ("feld_qr" in payload or "qr_content" in payload)

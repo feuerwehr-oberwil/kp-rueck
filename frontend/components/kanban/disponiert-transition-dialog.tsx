@@ -14,12 +14,11 @@ import { Button } from "@/components/ui/button"
 import { SubjectLine } from "@/components/ui/subject-line"
 import { incidentSubject } from "@/lib/incident-types"
 import { useOperations, type Operation, type Material } from "@/lib/contexts/operations-context"
-import { formatWhatsAppMessage } from "@/lib/whatsapp-formatter"
-import { getMessageTemplates } from "@/lib/message-template"
-import { copyToClipboard } from "@/lib/utils"
+import { rekoDangerWords } from "@/lib/contexts/operations/mapping"
 import { toast } from "sonner"
 import { apiClient } from "@/lib/api-client"
 import { usePrintJobToast } from "@/lib/hooks/use-print-job-toast"
+import { useWhatsAppCopy } from "@/lib/hooks/use-whatsapp-copy"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useVehicleDriverState, type VehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import { auftragRadio, routeDeployment, stopAddress } from "@/lib/auftrag-radio"
@@ -64,14 +63,12 @@ export function DisponierTransitionDialog({
 }: DisponiertTransitionDialogProps) {
   const t = useTranslations('kanban')
   const tPrint = useTranslations('print.toasts')
-  const tWhatsapp = useTranslations('notifications.whatsapp')
   const trackPrint = usePrintJobToast()
   const { groups, recordAnnouncement } = useGroups()
   const { operations, changeStatusToTop, requestVehicleDriver } = useOperations()
   const { text: personText } = usePersonNaming()
-  // Driver names weren't reaching the message before (the prop was never passed),
-  // so the WhatsApp "Fahrer:" line was always blank — load them here.
   const { drivers: liveVehicleDrivers, loaded: liveDriversLoaded } = useVehicleDriverState()
+  const { copy: copyWhatsApp } = useWhatsAppCopy({ operation, materials })
   const [whatsappCopied, setWhatsappCopied] = useState(false)
   const [isPrinting, setIsPrinting] = useState(false)
   // The full-vs-short decision is frozen when the dialog opens: a re-render (a group
@@ -84,8 +81,8 @@ export function DisponierTransitionDialog({
   const [spokenKey, setSpokenKey] = useState<string | null>(null)
 
   // A grouped incident carries no resources itself — the Auftrag (route) owns
-  // them. Resolve the route's resources + stop position so both the Funkdurchsage
-  // and the WhatsApp message reflect what's actually assigned.
+  // them. Resolve the route's resources so the Funkdurchsage reflects what's actually
+  // assigned (the WhatsApp message does the same in `useWhatsAppCopy`).
   const auftrag = findAuftragForStop(groups, operation)
   const groupRes = operation?.auftragResources ?? null
   const addressPlaceholder = t('disponiert.addressPlaceholder')
@@ -178,26 +175,10 @@ export function DisponierTransitionDialog({
       }
     : null
 
+  // The tick means the whole text; a copy without its Reko gets the hook's toast only.
   const handleCopyWhatsApp = async () => {
-    try {
-      const { whatsappIncident } = await getMessageTemplates()
-      const message = formatWhatsAppMessage({
-        operation,
-        materials,
-        // Only a loaded map may say «ohne Fahrer»; before that nothing is known.
-        vehicleDrivers: driversKnown ? effectiveVehicleDrivers : undefined,
-        auftrag: auftragCtx,
-        template: whatsappIncident,
-        personText,
-      })
-      await copyToClipboard(message)
-    } catch (error) {
-      console.error('Failed to copy WhatsApp message:', error)
-      toast.error(tWhatsapp('copyFailedTitle'), { description: tWhatsapp('copyFailedDescription') })
-      return
-    }
+    if (!(await copyWhatsApp())) return
     setWhatsappCopied(true)
-    toast.success(t('disponiert.whatsappCopied'))
     setTimeout(() => setWhatsappCopied(false), 2000)
   }
 
@@ -240,7 +221,7 @@ export function DisponierTransitionDialog({
         address: location,
         deployment,
         special: stopSpecial(t, {
-          dangerTypes: operation.rekoSummary?.hasDangers ? operation.rekoSummary.dangerTypes : [],
+          dangerTypes: rekoDangerWords(operation.rekoSummary),
           nachbarhilfe: operation.nachbarhilfe,
           nachbarhilfeNote: operation.nachbarhilfeNote,
         }),

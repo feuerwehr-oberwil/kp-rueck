@@ -43,6 +43,9 @@ export interface RekoSummary {
   isRelevant: boolean | null
   hasDangers: boolean
   dangerTypes: string[]
+  /** «Weitere Gefahren», the Reko's own words. No chip on a card: `rekoDangerWords` puts it
+   *  where the dangers are printed or read aloud. Null on a share link, which drops it. */
+  otherDangers: string | null
   personnelCount: number | null
   estimatedDuration: number | null
   /** What the Reko wrote — the sentence the form calls «Lagebeurteilung». */

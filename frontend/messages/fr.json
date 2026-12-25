@@ -1203,7 +1203,12 @@
       "updatedInField": "Dernière modification par {name} (terrain), {at}",
       "updatedInKp": "Dernière modification au PC par {name} (annonce radio), {at}",
       "lastSaved": "Enregistré provisoirement à {at}",
+      "saveFailed": "Non enregistré – le texte est seulement sur cet appareil. L’application réessaie.",
+      "saveFailedClosedTitle": "Rapport non enregistré",
+      "saveFailedClosedBody": "Le texte est encore sur cet appareil. Rouvre le rapport.",
       "localRestored": "Brouillon local restauré.",
+      "leftOut": "Le rapport a été modifié entre-temps. Ce texte de cet appareil n’y est pas : « {text} »",
+      "leftOutDismiss": "Supprimer ce texte",
       "submit": "Clôturer le rapport",
       "gaps": {
         "title": {
@@ -2229,7 +2234,6 @@
       "rapportLoading": "Chargement du rapport …"
     },
     "disponiert": {
-      "whatsappCopied": "Message WhatsApp copié",
       "title": "Intervention engagée – message radio",
       "repeatTitle": "Répéter le message radio",
       "addressPlaceholder": "[Adresse]",
@@ -3473,6 +3477,8 @@
     "whatsapp": {
       "copiedTitle": "Copié dans le presse-papiers",
       "copiedDescription": "L’annonce d’intervention a été copiée au format WhatsApp.",
+      "copiedWithoutRekoTitle": "Copié sans la reconnaissance",
+      "copiedWithoutRekoDescription": "Le rapport de reconnaissance n’a pas été chargé, le texte le dit aussi. Copie de nouveau pour avoir le texte complet.",
       "copyFailedTitle": "Non copié",
       "copyFailedDescription": "Le message n’a pas pu être copié dans le presse-papiers."
     },
@@ -3483,6 +3489,8 @@
     },
     "settings": {
       "saveFailed": "Réglage non enregistré",
+      "loading": "Chargement des réglages …",
+      "loadFailed": "Réglages non chargés. L’application réessaie.",
       "warningsTitle": "Avertissements",
       "warningsSubtitle": "Quels types d’avertissement doivent être affichés",
       "timeAlertsLabel": "Avertissements de temps",

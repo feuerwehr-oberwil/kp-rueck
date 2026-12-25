@@ -81,6 +81,7 @@ export function buildEventState({ apiIncidents, rekoSummaries, apiGroups, ...row
         isRelevant: summary.is_relevant ?? null,
         hasDangers: dangerTypes.length > 0,
         dangerTypes,
+        otherDangers: summary.dangers_json?.other_notes?.trim() || null,
         personnelCount: summary.effort_json?.personnel_count ?? null,
         estimatedDuration: summary.effort_json?.estimated_duration_hours ?? null,
         summaryText: summary.summary_text ?? null,

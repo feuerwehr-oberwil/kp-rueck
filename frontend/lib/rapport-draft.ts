@@ -84,92 +84,147 @@ export function hasContent(form: RapportFormData): boolean {
   )
 }
 
+/** What the form keeps on the device while something is unsent. */
+export interface RapportDraft {
+  data: RapportFormData
+  /** What the server had when `data` was typed. A draft of an older version of the form has none. */
+  base?: RapportFormData
+  /** What was sent since `base` without an answer. The server may have it all the same. */
+  sent?: RapportFormData[]
+}
+
 /**
- * Which of the two versions the form opens with — the whole offline story.
+ * What the form opens with when the device still holds a draft — the whole offline story.
  *
- * The local draft wins **only** when it has content and the server has nothing,
- * or when it is genuinely newer. A stale tab must not overwrite a rapport that
- * somebody else amended (or filed) in the meantime; a crew that typed three
- * sentences in a dead spot must not lose them either. Same rule as the Reko
- * form, which is the one that has actually been through a storm.
+ * What was changed HERE since `base` goes on top of what the server has now. No clock decides:
+ * a phone in a dead spot types later than the KP and still knows less. Where somebody else
+ * changed the same text, theirs stays and ours is in `leftOut`, to be shown – neither a stale
+ * tab may overwrite a rapport, nor may typed words be gone without a trace.
  *
- * A **submitted** rapport is never overwritten by a local draft at all: filing
- * is the end of the crew's typing, and re-hydrating a half-finished version
- * over a filed one would silently un-do the submit in the UI.
+ * The same rule holds for a **submitted** rapport: it is amendable. Whether it is filed is the
+ * server's to say, so a draft that comes back never un-does the submit.
+ *
+ * `usedLocal`: the form says something that the server does not have.
  */
 export function mergeDraft(
   server: ApiSchadenplatzRapport,
-  local: { data: RapportFormData; timestamp: string | null } | null,
-): { form: RapportFormData; usedLocal: boolean } {
-  const serverForm = toFormData(server)
-  if (!local || !hasContent(local.data) || !server.is_draft) {
-    return { form: serverForm, usedLocal: false }
+  local: RapportDraft | null,
+): { form: RapportFormData; usedLocal: boolean; leftOut: string[] } {
+  const theirs = toFormData(server)
+  if (!local) return { form: theirs, usedLocal: false, leftOut: [] }
+
+  const mine: RapportFormData = { ...EMPTY_RAPPORT_FORM, ...local.data }
+  // Without a base nobody knows which ticks were made here. Once somebody else has saved, the
+  // server's count.
+  const { materials, vehicles, personnel } = mine
+  const base: RapportFormData = {
+    ...EMPTY_RAPPORT_FORM,
+    ...(local.base ?? (server.exists ? { materials, vehicles, personnel } : {})),
+  }
+  // What the server can have from this device: every one of them is ours to change.
+  const known = [base, ...(local.sent ?? []).map(sent => ({ ...EMPTY_RAPPORT_FORM, ...sent }))]
+  // The board can add or remove rows while the phone was offline, so the checklists always come
+  // from the server — with the ticks made here folded back onto the rows that still exist.
+  const form: RapportFormData = {
+    ...theirs,
+    materials: mergeMaterialTicks(theirs.materials, mine.materials, known.map(form => form.materials)),
+    vehicles: mergeVehicleTicks(theirs.vehicles, changedRows(mine.vehicles, known.map(form => form.vehicles), row => row.vehicle_id)),
+    personnel: mergePersonnelTicks(theirs.personnel, changedRows(mine.personnel, known.map(form => form.personnel), row => row.personnel_id)),
+    extra_personnel: mergeNamed(theirs.extra_personnel, mine.extra_personnel, known.map(form => form.extra_personnel)),
+    extra_materials: mergeNamed(theirs.extra_materials, mine.extra_materials, known.map(form => form.extra_materials)),
   }
 
-  const localAt = local.timestamp ? new Date(local.timestamp).getTime() : 0
-  const serverAt = server.updated_at ? new Date(server.updated_at).getTime() : 0
-  if (hasContent(serverForm) && localAt <= serverAt) {
-    return { form: serverForm, usedLocal: false }
+  const leftOut: string[] = []
+  for (const field of ['kurzbericht', 'handed_over_to', 'owner_name', 'owner_phone'] as const) {
+    const [here, there, before, ...sent] = [mine, theirs, ...known].map(version => version[field].trim())
+    if (here === there) continue
+    // Ours, when nobody else wrote: the server has the text from before, or one that we sent.
+    // Only word for word – «Gas aus» and «Gas ausgetreten» begin the same.
+    if (there === before || sent.includes(there)) form[field] = mine[field]
+    else if (here && here !== before) leftOut.push(here)
   }
-
-  // The board can add or remove material while the phone was offline, so the
-  // checklist itself always comes from the server — with the local ticks folded
-  // back onto the rows that still exist.
-  return {
-    form: {
-      ...EMPTY_RAPPORT_FORM,
-      ...local.data,
-      materials: mergeMaterialTicks(server.materials, local.data.materials),
-      vehicles: mergeVehicleTicks(server.vehicles, local.data.vehicles ?? []),
-      personnel: mergePersonnelTicks(server.personnel ?? [], local.data.personnel ?? []),
-    },
-    usedLocal: true,
-  }
+  return { form, usedLocal: JSON.stringify(form) !== JSON.stringify(theirs), leftOut }
 }
 
-/** Fold a local draft's ticks onto the server's (re-reconciled) vehicle list. */
+/** The rows of `mine` that one of the versions in `known` does not have in the same words. */
+function changedRows<T>(mine: T[], known: T[][], id: (row: T) => string): T[] {
+  const versions = known.map(rows => new Map(rows.map(row => [id(row), JSON.stringify(row)])))
+  return mine.filter(row => versions.some(version => version.get(id(row)) !== JSON.stringify(row)))
+}
+
+/** A list of names: the server's, with what was added, changed or taken out here since `known`. */
+function mergeNamed<T extends { name: string }>(theirs: T[], mine: T[], known: T[][]): T[] {
+  const byName = (rows: T[]) => new Map(rows.map(row => [nameKey(row.name), row]))
+  const [here, before, there] = [byName(mine), byName(known.flat()), byName(theirs)]
+  const changed = changedRows(mine, known, row => nameKey(row.name))
+  const changedByName = byName(changed)
+  return [
+    ...theirs
+      .filter(row => here.has(nameKey(row.name)) || !before.has(nameKey(row.name)))
+      .map(row => changedByName.get(nameKey(row.name)) ?? row),
+    ...changed.filter(row => !there.has(nameKey(row.name))),
+  ]
+}
+
+/** Fold a local draft's ticks onto the server's (re-reconciled) vehicle list. A vehicle that the
+ *  crew added itself is on no server list yet, so it comes along. */
 export function mergeVehicleTicks(
   serverRows: ApiRapportVehicleRow[],
   localRows: ApiRapportVehicleRow[],
 ): ApiRapportVehicleRow[] {
   const local = new Map(localRows.map(row => [row.vehicle_id, row]))
-  return serverRows.map(row => {
-    const draft = local.get(row.vehicle_id)
-    return draft ? { ...row, present: draft.present } : row
-  })
+  const known = new Set(serverRows.map(row => row.vehicle_id))
+  return [
+    ...serverRows.map(row => {
+      const draft = local.get(row.vehicle_id)
+      return draft ? { ...row, present: draft.present } : row
+    }),
+    ...localRows.filter(row => row.present && !row.on_board && !known.has(row.vehicle_id)),
+  ]
 }
 
 /** Fold a local draft's ticks onto the server's (re-reconciled) crew list.
  *
  *  Same rule as the vehicles: the LIST comes from the server — people check in
- *  and get assigned while a phone is offline — and only the answers come from
- *  the draft. */
+ *  and get assigned while a phone is offline — and only the answers, and the
+ *  people the crew added itself, come from the draft. */
 function mergePersonnelTicks(
   serverRows: ApiRapportPersonnelRow[],
   localRows: ApiRapportPersonnelRow[],
 ): ApiRapportPersonnelRow[] {
   const local = new Map(localRows.map(row => [row.personnel_id, row]))
-  return serverRows.map(row => {
-    const draft = local.get(row.personnel_id)
-    return draft ? { ...row, present: draft.present } : row
-  })
+  const known = new Set(serverRows.map(row => row.personnel_id))
+  return [
+    ...serverRows.map(row => {
+      const draft = local.get(row.personnel_id)
+      return draft ? { ...row, present: draft.present } : row
+    }),
+    ...localRows.filter(row => row.present && !row.on_board && !known.has(row.personnel_id)),
+  ]
 }
 
-/** Fold a local draft's ticks onto the server's (re-reconciled) checklist. */
+/** Fold a local draft's ticks onto the server's (re-reconciled) checklist: of the two answers of a
+ *  unit only those that one of the versions in `known` does not have, so the KP's «vor Ort» stays
+ *  when the crew changed «gebraucht». */
 export function mergeMaterialTicks(
   serverRows: ApiRapportMaterialRow[],
   localRows: ApiRapportMaterialRow[],
+  known: ApiRapportMaterialRow[][] = [[]],
 ): ApiRapportMaterialRow[] {
-  const local = new Map(localRows.map(row => [row.assignment_id, row]))
+  const byId = (rows: ApiRapportMaterialRow[]) => new Map(rows.map(row => [row.assignment_id, row]))
+  const local = byId(localRows)
+  const versions = known.map(byId)
   return serverRows.map(row => {
     const draft = local.get(row.assignment_id)
     if (!draft) return row
+    const answer = (tick: 'used' | 'left_on_site') =>
+      versions.some(version => version.get(row.assignment_id)?.[tick] !== draft[tick]) ? draft[tick] : row[tick]
     return {
       ...row,
-      used: draft.used,
+      used: answer('used'),
       // A consumable that was used is gone: it can never be left on site, no
       // matter what an older draft says (decision 26).
-      left_on_site: row.consumable ? false : draft.left_on_site,
+      left_on_site: row.consumable ? false : answer('left_on_site'),
     }
   })
 }

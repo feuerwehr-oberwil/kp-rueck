@@ -71,6 +71,7 @@ describe('the field briefing (§18.22)', () => {
             summary: 'Keller 20 cm unter Wasser.',
             notes: 'Zugang über Hinterhof.',
             dangers: ['electrical'],
+            other_dangers: null,
             submitted_at: '2026-08-09T19:14:00Z',
             submitted_by_name: 'Frey Marc',
           },
@@ -126,6 +127,7 @@ describe('the field briefing (§18.22)', () => {
             notes: null,
             // An unknown key must be dropped, not rendered as a raw string.
             dangers: ['other_notes', 'collapse'],
+            other_dangers: null,
             submitted_at: null,
             submitted_by_name: null,
           },
@@ -134,6 +136,19 @@ describe('the field briefing (§18.22)', () => {
     )
     expect(screen.getByText('Einsturz')).toBeInTheDocument()
     expect(screen.queryByText('other_notes')).not.toBeInTheDocument()
+  })
+})
+
+describe('the danger the Reko wrote in its own words', () => {
+  const reko = {
+    is_relevant: true, summary: null, notes: null, dangers: [], other_dangers: 'Gasflaschen im Keller',
+    submitted_at: null, submitted_by_name: null,
+  }
+
+  it('stands in the list row and in the detail, also when it is the only thing the Reko said', () => {
+    renderWithIntl(<FeldBriefing assignment={assignment({ reko })} />)
+    renderWithIntl(<FeldBriefingLine assignment={assignment({ reko })} />)
+    expect(screen.getAllByText('Gasflaschen im Keller')).toHaveLength(2)
   })
 })
 
@@ -151,6 +166,7 @@ describe('the condensed row', () => {
             summary: 'Keller 20 cm unter Wasser.',
             notes: null,
             dangers: ['collapse'],
+            other_dangers: null,
             submitted_at: null,
             submitted_by_name: null,
           },

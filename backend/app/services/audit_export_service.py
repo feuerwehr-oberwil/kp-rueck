@@ -3,6 +3,7 @@
 import asyncio
 import re
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from io import BytesIO
@@ -30,6 +31,7 @@ from ..models import (
     Vehicle,
 )
 from ..schemas.journal import JournalEntryOut
+from .einsatz_resources import ResourceRow
 from .journal import journal_rows
 from .merge_links import merged_cards_of_event
 from .person_label import person_text, roster_namesakes
@@ -90,6 +92,22 @@ class EventReportData:
     def person_name(self, person: Personnel) -> str:
         """How the PDF and the Lageblatt name a person: «Meier Alex (1985)» for a namesake."""
         return person_text(person.name, person.kennung, self.namesakes)
+
+    def rows_of(self, incident: Incident) -> tuple[list[IncidentAssignment], list[IncidentGroupAssignment]]:
+        """The Einsatz's own assignments and those of its Auftrag, for ``services.einsatz_resources``."""
+        route = [a for a in self.group_assignments if a.incident_group_id == incident.group_id]
+        return [a for a in self.assignments if a.incident_id == incident.id], route
+
+    def auftrag_ref(self, group_id: uuid.UUID) -> str:
+        """«Auftrag «Nord» (Nr 3, 4)»: the route and the numbers of its stops in this report."""
+        group = self.group_map.get(group_id)
+        stops = sorted(
+            (inc.group_position or 0, number)
+            for number, inc in enumerate(self.incidents, 1)
+            if inc.group_id == group_id
+        )
+        numbers = ", ".join(str(number) for _, number in stops) or "–"
+        return f"Auftrag «{group.name if group else '?'}» (Nr {numbers})"
 
 
 def format_timestamp(dt: datetime | None) -> str:
@@ -167,7 +185,7 @@ async def collect_event_report_data(db: AsyncSession, event_id: uuid.UUID) -> Ev
         group_assignments = list(ga_result.scalars().all())
 
     # ========== 5. Extract unique resource IDs and batch load ==========
-    resource_rows: list[IncidentAssignment | IncidentGroupAssignment] = [*assignments, *group_assignments]
+    resource_rows: list[ResourceRow] = [*assignments, *group_assignments]
     personnel_ids = {a.resource_id for a in resource_rows if a.resource_type == "personnel"}
     vehicle_ids = {a.resource_id for a in resource_rows if a.resource_type == "vehicle"}
     material_ids = {a.resource_id for a in resource_rows if a.resource_type == "material"}
@@ -360,13 +378,13 @@ def _build_audit_workbook(data: EventReportData, current_user: User) -> tuple[By
 
     event = data.event
     incidents = data.incidents
-    assignments = data.assignments
+    # A row for each assignment, on an Einsatz or on an Auftrag. An Auftrag has ONE row, not one
+    # for each stop: the sheets go into the payment, and its time must not count twice.
+    assignments: list[ResourceRow] = [*data.assignments, *data.group_assignments]
     transitions = data.transitions
     reko_reports = data.reko_reports
     incident_map = data.incident_map
     personnel_map = data.personnel_map
-    vehicle_map = data.vehicle_map
-    material_map = data.material_map
     user_map = data.user_map
 
     # ========== Sheet 1: Event Overview ==========
@@ -380,17 +398,17 @@ def _build_audit_workbook(data: EventReportData, current_user: User) -> tuple[By
     # ========== Sheet 3: Personnel Assignments ==========
     ws_personnel = wb.create_sheet("Personal Zuweisungen")
     personnel_assignments = [a for a in assignments if a.resource_type == "personnel"]
-    _add_personnel_assignments_sheet(ws_personnel, personnel_assignments, incident_map, personnel_map, user_map)
+    _add_personnel_assignments_sheet(ws_personnel, personnel_assignments, data)
 
     # ========== Sheet 4: Vehicle Assignments ==========
     ws_vehicles = wb.create_sheet("Fahrzeug Zuweisungen")
     vehicle_assignments = [a for a in assignments if a.resource_type == "vehicle"]
-    _add_vehicle_assignments_sheet(ws_vehicles, vehicle_assignments, incident_map, vehicle_map, user_map)
+    _add_vehicle_assignments_sheet(ws_vehicles, vehicle_assignments, data)
 
     # ========== Sheet 5: Material Assignments ==========
     ws_materials = wb.create_sheet("Material Zuweisungen")
     material_assignments = [a for a in assignments if a.resource_type == "material"]
-    _add_material_assignments_sheet(ws_materials, material_assignments, incident_map, material_map, user_map)
+    _add_material_assignments_sheet(ws_materials, material_assignments, data)
 
     # ========== Sheet 6: Status Transitions ==========
     ws_transitions = wb.create_sheet("Status Verlauf")
@@ -419,7 +437,7 @@ def _add_overview_sheet(
     ws: Worksheet,
     event: Event,
     incidents: list[Incident],
-    assignments: list[IncidentAssignment],
+    assignments: Sequence[ResourceRow],
     transitions: list[StatusTransition],
     current_user: User,
 ) -> None:
@@ -518,13 +536,16 @@ def _add_incidents_sheet(ws: Worksheet, incidents: list[Incident], user_map: dic
         )
 
 
-def _add_personnel_assignments_sheet(
-    ws: Worksheet,
-    assignments: list[IncidentAssignment],
-    incident_map: dict[uuid.UUID, Incident],
-    personnel_map: dict[uuid.UUID, Personnel],
-    user_map: dict[uuid.UUID, User],
-) -> None:
+def _einsatz_cells(assignment: ResourceRow, data: EventReportData) -> tuple[str, str]:
+    """«Einsatz ID» and «Einsatz Titel» of an assignment. An Auftrag has no Einsatz ID: its title
+    names the numbers of its stops, as in the sheet «Einsätze»."""
+    if isinstance(assignment, IncidentGroupAssignment):
+        return "", data.auftrag_ref(assignment.incident_group_id)
+    incident = data.incident_map.get(assignment.incident_id)
+    return str(assignment.incident_id), incident.title if incident else ""
+
+
+def _add_personnel_assignments_sheet(ws: Worksheet, assignments: Sequence[ResourceRow], data: EventReportData) -> None:
     """Add personnel assignments sheet."""
     headers = [
         "Zuweisung ID",
@@ -544,16 +565,14 @@ def _add_personnel_assignments_sheet(
         cell.alignment = Alignment(horizontal="left")
 
     for assignment in assignments:
-        incident = incident_map.get(assignment.incident_id)
-        personnel = personnel_map.get(assignment.resource_id)
-        assigner = user_map.get(assignment.assigned_by) if assignment.assigned_by else None
+        personnel = data.personnel_map.get(assignment.resource_id)
+        assigner = data.user_map.get(assignment.assigned_by) if assignment.assigned_by else None
 
         append_row(
             ws,
             [
                 str(assignment.id),
-                str(assignment.incident_id),
-                incident.title if incident else "",
+                *_einsatz_cells(assignment, data),
                 str(assignment.resource_id),
                 personnel.name if personnel else "",
                 personnel.role if personnel else "",
@@ -564,13 +583,7 @@ def _add_personnel_assignments_sheet(
         )
 
 
-def _add_vehicle_assignments_sheet(
-    ws: Worksheet,
-    assignments: list[IncidentAssignment],
-    incident_map: dict[uuid.UUID, Incident],
-    vehicle_map: dict[uuid.UUID, Vehicle],
-    user_map: dict[uuid.UUID, User],
-) -> None:
+def _add_vehicle_assignments_sheet(ws: Worksheet, assignments: Sequence[ResourceRow], data: EventReportData) -> None:
     """Add vehicle assignments sheet."""
     headers = [
         "Zuweisung ID",
@@ -591,16 +604,14 @@ def _add_vehicle_assignments_sheet(
         cell.alignment = Alignment(horizontal="left")
 
     for assignment in assignments:
-        incident = incident_map.get(assignment.incident_id)
-        vehicle = vehicle_map.get(assignment.resource_id)
-        assigner = user_map.get(assignment.assigned_by) if assignment.assigned_by else None
+        vehicle = data.vehicle_map.get(assignment.resource_id)
+        assigner = data.user_map.get(assignment.assigned_by) if assignment.assigned_by else None
 
         append_row(
             ws,
             [
                 str(assignment.id),
-                str(assignment.incident_id),
-                incident.title if incident else "",
+                *_einsatz_cells(assignment, data),
                 str(assignment.resource_id),
                 vehicle.name if vehicle else "",
                 vehicle.type if vehicle else "",
@@ -612,13 +623,7 @@ def _add_vehicle_assignments_sheet(
         )
 
 
-def _add_material_assignments_sheet(
-    ws: Worksheet,
-    assignments: list[IncidentAssignment],
-    incident_map: dict[uuid.UUID, Incident],
-    material_map: dict[uuid.UUID, Material],
-    user_map: dict[uuid.UUID, User],
-) -> None:
+def _add_material_assignments_sheet(ws: Worksheet, assignments: Sequence[ResourceRow], data: EventReportData) -> None:
     """Add material assignments sheet."""
     headers = [
         "Zuweisung ID",
@@ -639,16 +644,14 @@ def _add_material_assignments_sheet(
         cell.alignment = Alignment(horizontal="left")
 
     for assignment in assignments:
-        incident = incident_map.get(assignment.incident_id)
-        material = material_map.get(assignment.resource_id)
-        assigner = user_map.get(assignment.assigned_by) if assignment.assigned_by else None
+        material = data.material_map.get(assignment.resource_id)
+        assigner = data.user_map.get(assignment.assigned_by) if assignment.assigned_by else None
 
         append_row(
             ws,
             [
                 str(assignment.id),
-                str(assignment.incident_id),
-                incident.title if incident else "",
+                *_einsatz_cells(assignment, data),
                 str(assignment.resource_id),
                 material.name if material else "",
                 material.type if material else "",
