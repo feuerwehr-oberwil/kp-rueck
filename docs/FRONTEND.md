@@ -18,6 +18,10 @@ change. Read the section you touch. The visual rules and their reasons are
   `lib/hooks/use-effect-event.ts` (lint stops the import from 'react'). Use it for
   «the latest X without re-running». exhaustive-deps has 0 warnings, and the lint ratchet caps its disables. A
   disable that must stay says why on its line (`-- reason`).
+- **Two TypeScript versions, on purpose.** `typescript-native` is TypeScript 7 and gives the `tsc`
+  command (type check about 10x faster). `typescript` is Microsoft's side package of version 6
+  (`tsc6`): `next build` runs that command, and ESLint, openapi-typescript and our tests import
+  its API. typescript-eslint takes no 7 yet (it declares <6.1). When all of them do, go back to one entry.
 - **API Integration**: Centralized API client in `lib/api-client.ts`. Collection routes need
   their trailing slash, or a write is lost to a 307: [`BACKEND.md`](BACKEND.md#api-endpoints).
   - Wire types are aliases of the spec: `Out<'XResponse'>` / `In<'XCreate'>` from
