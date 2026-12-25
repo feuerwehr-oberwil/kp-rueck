@@ -25,8 +25,11 @@ const changeStatusToTop = vi.hoisted(() => vi.fn(async (_id: string, _status: st
 const toastError = vi.hoisted(() => vi.fn())
 const toastSuccess = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { error: toastError, success: toastSuccess, info: vi.fn() } }))
-const copyToClipboard = vi.hoisted(() => vi.fn())
-vi.mock("@/lib/utils", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/utils")>(), copyToClipboard }))
+const getIncidentRekoReports = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/api-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api-client")>()
+  return { ...actual, apiClient: { getIncidentRekoReports } }
+})
 vi.mock("@/lib/message-template", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/message-template")>()
   return {
@@ -113,10 +116,44 @@ describe("DisponierTransitionDialog — the rest of the Auftrag", () => {
 })
 
 describe("DisponierTransitionDialog — WhatsApp copy", () => {
-  it("a refused clipboard says so instead of nothing", async () => {
-    copyToClipboard.mockRejectedValueOnce(new Error("NotAllowedError"))
-    renderWithIntl(<DisponierTransitionDialog open onOpenChange={vi.fn()} operation={stops[0]} materials={[]} />)
+  const explored = makeOperation({ ...stops[0], hasCompletedReko: true })
+  /** Clicks the button and answers what is on the clipboard then (user-event has a real one). */
+  const copy = async () => {
+    renderWithIntl(<DisponierTransitionDialog open onOpenChange={vi.fn()} operation={explored} materials={[]} />)
     await userEvent.setup().click(screen.getByRole("button", { name: "WhatsApp-Nachricht kopieren" }))
+    await vi.waitFor(() => expect(toastSuccess.mock.calls.length + toastError.mock.calls.length).toBe(1))
+    return navigator.clipboard.readText()
+  }
+  beforeEach(() => {
+    toastError.mockClear()
+    toastSuccess.mockClear()
+  })
+
+  it("carries the dangers the Reko reported, as the copy from the detail does", async () => {
+    getIncidentRekoReports.mockResolvedValueOnce([
+      { is_draft: false, is_relevant: true, dangers_json: { fire_danger: true, other_notes: "Gasflaschen im Keller" } },
+    ])
+    const text = await copy()
+
+    expect(text).toContain("Brandgefahr")
+    expect(text).toContain("Gasflaschen im Keller")
+    expect(text).toContain("Testauftrag")
+  })
+
+  it("shows no tick when the Reko could not be read", async () => {
+    getIncidentRekoReports.mockRejectedValueOnce(new Error("offline"))
+    expect(await copy()).toContain("Reko-Bericht nicht geladen")
+
+    expect(toastError).toHaveBeenCalledWith("Ohne Reko kopiert", expect.anything())
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(document.querySelector("svg.lucide-check.text-success")).toBeNull()
+  })
+
+  it("a refused clipboard says so instead of nothing", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("NotAllowedError"))
+    renderWithIntl(<DisponierTransitionDialog open onOpenChange={vi.fn()} operation={stops[0]} materials={[]} />)
+    await user.click(screen.getByRole("button", { name: "WhatsApp-Nachricht kopieren" }))
 
     await vi.waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Nicht kopiert", {
