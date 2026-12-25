@@ -3484,6 +3484,8 @@
     },
     "settings": {
       "saveFailed": "Réglage non enregistré",
+      "loading": "Chargement des réglages …",
+      "loadFailed": "Réglages non chargés. L’application réessaie.",
       "warningsTitle": "Avertissements",
       "warningsSubtitle": "Quels types d’avertissement doivent être affichés",
       "timeAlertsLabel": "Avertissements de temps",

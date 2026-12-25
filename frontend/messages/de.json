@@ -3685,6 +3685,8 @@
     },
     "settings": {
       "saveFailed": "Einstellung nicht gespeichert",
+      "loading": "Einstellungen werden geladen …",
+      "loadFailed": "Einstellungen nicht geladen. Die App versucht es weiter.",
       "warningsTitle": "Warnungen",
       "warningsSubtitle": "Welche Warnungstypen angezeigt werden sollen",
       "timeAlertsLabel": "Zeit-Warnungen",

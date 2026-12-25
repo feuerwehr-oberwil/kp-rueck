@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { toast } from 'sonner'
 import { useNotifications } from '@/lib/contexts/notification-context'
 import { apiClient } from '@/lib/api-client'
+import { cn } from '@/lib/utils'
 import {
   SettingCard,
   SettingGroup,
@@ -76,15 +77,13 @@ const THRESHOLD_FIELDS = [
 
 export function NotificationSettingsCard() {
   const t = useTranslations('notifications.settings')
-  const { settings, updateSettings } = useNotifications()
+  const { settings, settingsStatus, updateSettings } = useNotifications()
   const [savingKey, setSavingKey] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'live' | 'training'>('live')
   const [materialTypes, setMaterialTypes] = useState<string[]>([])
 
   // The material locations, for one threshold row each. Read-only: a location with no
-  // threshold yet shows as off (the server skips it too) until the operator sets one. This
-  // effect used to seed -1 per new location by PATCHing `{ ...settings }` of the FIRST render –
-  // on a reload of /settings that is the provider's defaults, written over the station's own.
+  // threshold yet shows as off (the server skips it too) until the operator sets one.
   useEffect(() => {
     apiClient
       .getAllMaterials()
@@ -99,13 +98,26 @@ export function NotificationSettingsCard() {
   ) => {
     setSavingKey(key)
     try {
-      await updateSettings({ ...settings, [key]: value })
+      // Only this one: the rest of the card can be older than what the station has by now.
+      await updateSettings({ [key]: value })
       // Success toast is optional - removed to reduce noise
     } catch {
       toast.error(t('saveFailed'))
     } finally {
       setSavingKey(null)
     }
+  }
+
+  // No fields before the station's values are here: they would show the built-in defaults as if
+  // they were the station's.
+  if (settingsStatus !== 'loaded') {
+    return (
+      <SettingCard title={t('warningsTitle')} subtitle={t('warningsSubtitle')}>
+        <p role="status" className={cn('text-sm', settingsStatus === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
+          {t(settingsStatus === 'failed' ? 'loadFailed' : 'loading')}
+        </p>
+      </SettingCard>
+    )
   }
 
   return (
