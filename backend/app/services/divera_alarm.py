@@ -14,7 +14,8 @@ only — NEVER 2, which is everyone). Hardened along the lines of the fwo-divera
 client:
 
 - treats HTTP 200 + ``success: false`` as a failure (Divera's documented quirk),
-- retries transient network errors with backoff,
+- retries transient network errors with backoff; before an alarm is sent again it
+  looks if the lost one arrived (``_sent_already``),
 - never triggers the pager (``send_pager = False``) so it can't double-page via
   the fwo-divera e-Call bridge, which pages on every alarm it sees and only skips
   ``foreign_id`` prefixes it recognises.
@@ -25,11 +26,13 @@ and nothing is sent. Installations that don't use Divera never reach this code.
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
 
 from ..config import settings
+from .divera_responses import as_int
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +49,13 @@ MAX_TEXT = 1000
 MAX_ADDRESS = 200
 
 _RETRYABLE = (httpx.ConnectError, httpx.TimeoutException, httpx.ReadError)
+
+# The most that one look for a lost alarm may hold up the next try.
+LOOK_SECONDS = 3.0
+
+# Where a row of the alarm list names its recipients; the first list in it counts. Divera answers
+# with the first one, its API page says the second. The third is who was asked for.
+_RECIPIENT_FIELDS = ("ucr_addressed", "ucr_adressed", "user_cluster_relation")
 
 
 class DiveraAlarmError(Exception):
@@ -65,23 +75,39 @@ def _validate(data: dict[str, Any]) -> None:
         raise DiveraAlarmError(f"Divera rejected the alarm: {errors}")
 
 
-async def _request_with_retry(
-    method: str, url: str, *, params: dict[str, Any], json_body: dict[str, Any] | None = None
-) -> Any:
-    """One Divera HTTP call with retry + body-level validation.
+async def _request(method: str, url: str, *, params: dict[str, Any], json_body: dict[str, Any] | None = None) -> Any:
+    """One Divera HTTP call with body-level validation.
 
     Returns the parsed ``data`` field (shape depends on the endpoint: an alarm
     object for POST/PUT, an items map/list for the GET list).
     """
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.request(method, url, params=params, json=json_body)
+    resp.raise_for_status()
+    data = resp.json()
+    _validate(data)
+    return data.get("data")
+
+
+async def _request_with_retry(
+    method: str,
+    url: str,
+    *,
+    params: dict[str, Any],
+    json_body: dict[str, Any] | None = None,
+    sent_already: Callable[[], Awaitable[dict[str, Any] | None]] | None = None,
+) -> Any:
+    """`_request`, up to three times when no answer comes.
+
+    ``sent_already`` is asked before each new try. What it returns is the answer that got
+    lost, and nothing is sent again.
+    """
     last_exc: Exception | None = None
     for attempt in range(3):
+        if attempt and sent_already and (sent := await sent_already()) is not None:
+            return sent
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.request(method, url, params=params, json=json_body)
-            resp.raise_for_status()
-            data = resp.json()
-            _validate(data)
-            return data.get("data")
+            return await _request(method, url, params=params, json_body=json_body)
         except _RETRYABLE as exc:
             last_exc = exc
             # The error TYPE, not the exception: the request URL carries `?accesskey=`.
@@ -95,30 +121,27 @@ async def _request_with_retry(
     raise DiveraAlarmError(f"Divera unreachable after retries ({type(last_exc).__name__})")
 
 
-def _extract_alarm_ids(list_data: Any) -> list[int]:
-    """Pull numeric alarm ids out of a v2 alarm-list ``data`` payload.
+def _our_alarms(list_data: Any, foreign_id: str) -> list[dict[str, Any]]:
+    """The alarms of a v2 list answer that carry exactly our ``foreign_id``.
+
+    Divera's API page knows no filter by ``foreign_id``, so the list can hold the alarms of
+    others too. An alarm without the field is not ours.
 
     Divera returns either ``{"items": {"<id>": {...}}}``, a bare ``{"<id>": {...}}``
     map, or a list of objects — handle all three.
     """
-    if not list_data:
-        return []
     container = list_data.get("items", list_data) if isinstance(list_data, dict) else list_data
-    ids: list[int] = []
     if isinstance(container, dict):
-        for key in container:
-            try:
-                ids.append(int(key))
-            except (ValueError, TypeError):
-                continue
-    elif isinstance(container, list):
-        for item in container:
-            if isinstance(item, dict) and item.get("id") is not None:
-                try:
-                    ids.append(int(item["id"]))
-                except (ValueError, TypeError):
-                    continue
-    return ids
+        container = [{**item, "id": key} for key, item in container.items() if isinstance(item, dict)]
+    if not isinstance(container, list):
+        return []
+    return [
+        {**item, "id": alarm_id}
+        for item in container
+        if isinstance(item, dict)
+        and item.get("foreign_id") == foreign_id
+        and (alarm_id := as_int(item.get("id"))) is not None
+    ]
 
 
 async def _find_existing_alarm_id(foreign_id: str) -> int | None:
@@ -129,8 +152,34 @@ async def _find_existing_alarm_id(foreign_id: str) -> int | None:
     """
     params = {"accesskey": settings.divera_access_key, "foreign_id": foreign_id}
     list_data = await _request_with_retry("GET", f"{settings.divera_api_url}/alarms", params=params)
-    ids = _extract_alarm_ids(list_data)
-    return max(ids) if ids else None
+    return max((alarm["id"] for alarm in _our_alarms(list_data, foreign_id)), default=None)
+
+
+async def _sent_already(foreign_id: str, user_cluster_relation: list[int]) -> dict[str, Any] | None:
+    """The alarm of a try whose answer got lost, if Divera lists it: its id and recipient count.
+
+    One short look. Whatever goes wrong in it means «not there», so the alarm is sent again:
+    a missing alarm is worse than a double one (owner, 25.12.2026). For the same reason the
+    listed alarm must have reached all our people: a second board can alarm the same Einsatz
+    for others in the same moment.
+    """
+    params = {"accesskey": settings.divera_access_key, "foreign_id": foreign_id}
+    people = {str(person) for person in user_cluster_relation}
+    try:
+        async with asyncio.timeout(LOOK_SECONDS):
+            list_data = await _request("GET", f"{settings.divera_api_url}/alarms", params=params)
+        for alarm in _our_alarms(list_data, foreign_id):
+            addressed: list[Any] = next(
+                (alarm[field] for field in _RECIPIENT_FIELDS if isinstance(alarm.get(field), list)), []
+            )
+            count = as_int(alarm.get("count_recipients"))
+            if people <= {str(person) for person in addressed} and count != 0:
+                logger.info("Divera alarm %s arrived, only its answer got lost", alarm["id"])
+                return {"id": alarm["id"], "count_recipients": count}
+    except Exception as exc:
+        # The error TYPE only: the request URL carries `?accesskey=`.
+        logger.warning("Look for the sent Divera alarm failed: %s", type(exc).__name__)
+    return None
 
 
 async def send_alarm(
@@ -152,7 +201,9 @@ async def send_alarm(
 
     A stable ``foreign_id`` (e.g. ``kprueck-<incident_id>``) keeps re-sends on a
     single alarm per incident: we look up an existing alarm by foreign_id and PUT
-    it, otherwise POST a new one. (v2 does not merge on POST — it duplicates.)
+    it, otherwise POST a new one. (v2 does not merge on POST — it duplicates.) When the
+    answer to that POST does not come, we look first and send again only if the alarm is
+    not there.
 
     Returns the Divera ``data`` object (id, count_recipients, ...).
     Raises :class:`DiveraAlarmError` on misconfiguration or Divera rejection.
@@ -195,7 +246,13 @@ async def send_alarm(
         logger.info("Updating existing Divera alarm %s (foreign_id=%s)", existing_id, foreign_id)
         data = await _request_with_retry("PUT", f"{base}/alarms/{existing_id}", params=params, json_body=payload)
     else:
-        data = await _request_with_retry("POST", f"{base}/alarms", params=params, json_body=payload)
+        data = await _request_with_retry(
+            "POST",
+            f"{base}/alarms",
+            params=params,
+            json_body=payload,
+            sent_already=lambda: _sent_already(foreign_id, user_cluster_relation),
+        )
 
     return data if isinstance(data, dict) else {}
 

@@ -887,9 +887,10 @@ async def send_incident_alarm(
 
     # Hand the pooled connection back before talking to the provider. `send_alarm` retries three
     # times against a 15 s timeout and does it twice over (look up an existing alarm, then create
-    # or update it), so the worst case is ~93 s. Holding a database connection that long — on the
-    # one request an operator makes when something is actually on fire — is how a slow Divera
-    # turns into a board that no longer answers for anybody.
+    # or update it), with a short look for a lost alarm between two tries, so the worst case is
+    # ~100 s. Holding a database connection that long — on the one request an operator makes when
+    # something is actually on fire — is how a slow Divera turns into a board that no longer
+    # answers for anybody.
     #
     # `commit()` and not `rollback()`, and the difference is not cosmetic: the session is built
     # with `expire_on_commit=False`, so committing ends the transaction and returns the
@@ -1155,7 +1156,7 @@ async def send_test_alarm(
     foreign_id = f"kprueck-test-{request_data.divera_user_id}"
 
     # Same reason as the incident alarm above, including why it is `commit` and not `rollback`:
-    # give the pooled connection back before a call that can take ~93 s to fail. Rarer than the
+    # give the pooled connection back before a call that can take ~100 s to fail. Rarer than the
     # real thing — one operator pressing a button in Einstellungen rather than every board at
     # once — but the same shape, and a test alarm is precisely what somebody runs when Divera is
     # already misbehaving.
