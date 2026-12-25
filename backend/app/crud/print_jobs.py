@@ -19,7 +19,7 @@ from ..models import (
     EventAttendance,
     EventSpecialFunction,
     Incident,
-    IncidentAssignment,
+    IncidentGroup,
     IncidentGroupAssignment,
     Material,
     Personnel,
@@ -28,6 +28,7 @@ from ..models import (
     Vehicle,
 )
 from ..services import print_signal
+from ..services.einsatz_resources import rows_now
 from ..services.notification_params import danger_words
 from ..services.person_label import person_text, roster_namesakes
 from ..services.tokens import generate_feld_token
@@ -329,9 +330,8 @@ async def build_assignment_payload(db: AsyncSession, incident: Incident) -> dict
     Includes per-vehicle driver info, Reko summary, internal notes, and
     Nachbarhilfe details so the printed slip carries full tactical context.
     """
-    # Route resources cover every stop. A direct incident assignment wins when
-    # the same resource exists at both levels (notably for driver_stay).
-    effective: dict[tuple[str, uuid.UUID], IncidentAssignment | IncidentGroupAssignment] = {}
+    # Route resources cover every stop.
+    route_rows: Sequence[IncidentGroupAssignment] = []
     if incident.group_id is not None:
         group_result = await db.execute(
             select(IncidentGroupAssignment).where(
@@ -339,9 +339,8 @@ async def build_assignment_payload(db: AsyncSession, incident: Incident) -> dict
                 IncidentGroupAssignment.unassigned_at.is_(None),
             )
         )
-        effective.update({(a.resource_type, a.resource_id): a for a in group_result.scalars().all()})
-    effective.update({(a.resource_type, a.resource_id): a for a in incident.assignments if a.unassigned_at is None})
-    active_assignments = list(effective.values())
+        route_rows = group_result.scalars().all()
+    active_assignments = rows_now(incident.assignments, route_rows)
 
     # Separate by type
     personnel_ids = [a.resource_id for a in active_assignments if a.resource_type == "personnel"]
@@ -567,9 +566,28 @@ async def build_board_payload(
         if sf.vehicle_id:
             driver_map[sf.vehicle_id] = person_text(person.name, person.kennung, shared)
 
+    # What the Aufträge hold. It is on each of their stops, and it is not free – also when the
+    # Auftrag has no stop yet.
+    route_result = await db.execute(
+        select(IncidentGroupAssignment)
+        .join(IncidentGroup, IncidentGroup.id == IncidentGroupAssignment.incident_group_id)
+        .where(
+            IncidentGroup.event_id == event_id,
+            IncidentGroup.deleted_at.is_(None),
+            IncidentGroupAssignment.unassigned_at.is_(None),
+        )
+    )
+    route_rows = route_result.scalars().all()
+
     # The vehicles, persons and material of all Einsätze: one statement for each kind, not one
-    # for each Einsatz. Each Einsatz takes its own rows from the list, in the order of the list.
-    active_rows = {inc.id: [a for a in inc.assignments if a.unassigned_at is None] for inc in incidents}
+    # for each Einsatz. Each Einsatz takes its rows from the list, in the order of the list.
+    active_rows = {
+        inc.id: rows_now(inc.assignments, [r for r in route_rows if r.incident_group_id == inc.group_id])
+        for inc in incidents
+    }
+    deployed_ids = {r.resource_id for r in route_rows} | {
+        a.resource_id for inc in incidents if inc.status != "complete" for a in active_rows[inc.id]
+    }
 
     def assigned_ids(resource_type: str) -> set[uuid.UUID]:
         return {a.resource_id for rows in active_rows.values() for a in rows if a.resource_type == resource_type}
@@ -581,10 +599,10 @@ async def build_board_payload(
     # Build incidents list with full details
     incidents_data: list[dict[str, Any]] = []
     for inc in incidents:
-        own = active_rows[inc.id]
-        vehicle_rows = {a.resource_id: a for a in own if a.resource_type == "vehicle"}
-        person_ids = {a.resource_id for a in own if a.resource_type == "personnel"}
-        material_ids = {a.resource_id for a in own if a.resource_type == "material"}
+        rows = active_rows[inc.id]
+        vehicle_rows = {a.resource_id: a for a in rows if a.resource_type == "vehicle"}
+        person_ids = {a.resource_id for a in rows if a.resource_type == "personnel"}
+        material_ids = {a.resource_id for a in rows if a.resource_type == "material"}
 
         # Vehicle details with driver info; `driver_stay` is on the row of the assignment.
         inc_vehicles: list[dict[str, Any]] = [
@@ -602,7 +620,7 @@ async def build_board_payload(
         # Get crew details (exclude reko personnel). `is_leader` rides along so
         # the board snapshot marks the Einsatzleiter the same way the
         # per-incident slip does — the formatter already reads it.
-        leader_ids = {a.resource_id for a in own if a.resource_type == "personnel" and a.is_leader}
+        leader_ids = {a.resource_id for a in rows if a.resource_type == "personnel" and a.is_leader}
         crew: list[dict[str, Any]] = [
             {
                 "name": person_text(p.name, p.kennung, shared),
@@ -641,14 +659,6 @@ async def build_board_payload(
     )
     all_vehicles = all_vehicles_result.scalars().all()
 
-    # Check which vehicles are assigned to active incidents
-    assigned_vehicle_ids: set[uuid.UUID] = set()
-    for inc in incidents:
-        if inc.status not in ("complete",):
-            for a in inc.assignments:
-                if a.resource_type == "vehicle" and a.unassigned_at is None:
-                    assigned_vehicle_ids.add(a.resource_id)
-
     vehicle_status: list[dict[str, Any]] = []
     for v in all_vehicles:
         vehicle_status.append(
@@ -657,7 +667,7 @@ async def build_board_payload(
                 "type": v.type,
                 # Readiness reads `out_of_service`, not the legacy `status` mirror
                 # — same precedence the board draws: not ready ▸ assigned ▸ free.
-                "available": v.id not in assigned_vehicle_ids and not v.out_of_service,
+                "available": v.id not in deployed_ids and not v.out_of_service,
             }
         )
 
@@ -695,23 +705,11 @@ async def build_board_payload(
             .order_by(Personnel.role_sort_order, Personnel.role, Personnel.name)
         )
         for p, checked_in_by_user_id in checked_in_personnel_result.all():
-            # Determine if this person is assigned to any active incident
-            is_assigned = False
-            for inc in incidents:
-                if inc.status in ("complete",):
-                    continue
-                for a in inc.assignments:
-                    if a.resource_type == "personnel" and a.resource_id == p.id and a.unassigned_at is None:
-                        is_assigned = True
-                        break
-                if is_assigned:
-                    break
-
             personnel_list.append(
                 {
                     "name": person_text(p.name, p.kennung, shared),
                     "role": p.role,
-                    "assigned": is_assigned,
+                    "assigned": p.id in deployed_ids,
                     # "kp" when an operator checked this person in, otherwise absent.
                     # A field self-check-in is the normal case and carries no marker.
                     **({"channel": "kp"} if checked_in_by_user_id else {}),

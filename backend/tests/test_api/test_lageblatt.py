@@ -13,7 +13,20 @@ import pytest
 from httpx import AsyncClient
 from pypdf import PdfReader
 
-from app.models import Event, Incident, Personnel, RekoReport, SchadenplatzReport, User
+from app.models import (
+    Event,
+    Incident,
+    IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
+    Personnel,
+    RekoReport,
+    SchadenplatzReport,
+    User,
+    Vehicle,
+)
+from app.services.audit_export_service import collect_event_report_data
+from app.services.lageblatt_service import _detail_rows
 
 
 def _extract_text(pdf_bytes: bytes) -> str:
@@ -88,6 +101,43 @@ class TestLageblattService:
         # The handwriting grid guarantees at least this much writing space —
         # less than that on the last page and it claims a fresh full page.
         assert MIN_EMPTY_ROWS >= 2
+
+
+class TestLageblattAuftrag:
+    @pytest.mark.asyncio
+    async def test_a_stop_shows_its_own_vehicle_and_the_ones_of_the_route(
+        self, db_session, test_event: Event, test_incident: Incident
+    ):
+        """A stop with one vehicle of its own lost the vehicles of the route: the sheet read the
+        Auftrag only when the stop had none. The route's Einsatzleiter leads the crew line."""
+        route = IncidentGroup(id=uuid4(), event_id=test_event.id, name="Nord")
+        own, shared = [
+            Vehicle(id=uuid4(), name=name, type="TLF", display_order=1, status="available")
+            for name in ("Eigenes", "Vom Auftrag")
+        ]
+        senior = Personnel(id=uuid4(), name="Anna Muster", role="Oberleutnant", status="available")
+        leader = Personnel(id=uuid4(), name="Lea Muster", role="Korporal", status="available")
+        db_session.add_all([route, own, shared, senior, leader])
+        await db_session.flush()
+        test_incident.group_id = route.id
+        db_session.add_all(
+            [
+                IncidentAssignment(incident_id=test_incident.id, resource_type="vehicle", resource_id=own.id),
+                *(
+                    IncidentGroupAssignment(
+                        incident_group_id=route.id, resource_type=kind, resource_id=row.id, is_leader=row is leader
+                    )
+                    for kind, row in (("vehicle", shared), ("personnel", senior), ("personnel", leader))
+                ),
+            ]
+        )
+        await db_session.commit()
+
+        data = await collect_event_report_data(db_session, test_event.id)
+        rows = dict(_detail_rows(data, data.incidents[0], ""))
+
+        assert rows["Mittel"] == "Eigenes, Vom Auftrag"
+        assert rows["Personal"] == "Lea Muster (Korporal), Anna Muster (Oberleutnant)"
 
 
 class TestLageblattRapportRows:

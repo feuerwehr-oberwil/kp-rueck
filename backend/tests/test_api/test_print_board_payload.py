@@ -7,8 +7,8 @@ beats deployment, deployment beats free. It used to read the legacy `status`
 mirror and no archive filter, so a sold vehicle printed and a defective one could
 print as available once the mirror drifted.
 
-The Einsätze: each one lists its own vehicles, crew and material, and the slip reads them for
-all Einsätze at once.
+The Einsätze: each one lists its vehicles, crew and material, its own and those of its Auftrag,
+and the slip reads them for all Einsätze at once.
 """
 
 from datetime import UTC, datetime
@@ -24,9 +24,12 @@ from app.crud.materials import apply_out_of_service
 from app.crud.print_jobs import build_board_payload
 from app.models import (
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
     Material,
     Personnel,
     PrintJob,
@@ -151,6 +154,70 @@ async def test_each_einsatz_lists_its_own_vehicles_crew_and_material(db_session:
             ["Schlauch", "Tauchpumpe"],
         ),
         "Baum auf Strasse": ([("Pio", None, False)], [("Urs Muster", False)], ["Kettensäge"]),
+    }
+
+
+@pytest.mark.asyncio
+async def test_what_an_auftrag_holds_is_on_every_stop_and_is_not_free(db_session: AsyncSession, test_event: Event):
+    """A route holds its crew, vehicles and material itself, so its stops have no rows. The TLF
+    stands at both levels (a `/feld` takeover puts it there): once on the slip, with the stop's
+    «bleibt vor Ort». «Reserve» has no stop yet, but its vehicle and person are not free."""
+    tlf, pio, mtw, spare = [
+        await _vehicle(db_session, name, order) for order, name in enumerate(("TLF", "Pio", "MTW", "Reserve"), 1)
+    ]
+    people = [
+        Personnel(id=uuid4(), name=f"{name} Muster", status="available") for name in ("Lea", "Nico", "Urs", "Ida")
+    ]
+    leader, second, waiting = people[:3]
+    pump = Material(id=uuid4(), name="Tauchpumpe", type="Gerät", location="Magazin", status="available")
+    route, planned, gone = [IncidentGroup(id=uuid4(), event_id=test_event.id, name=n) for n in ("Nord", "Süd", "Alt")]
+    gone.deleted_at = datetime.now(UTC)
+    db_session.add_all([*people, pump, route, planned, gone])
+    await db_session.flush()
+    db_session.add_all(
+        EventAttendance(event_id=test_event.id, personnel_id=person.id, checked_in=True) for person in people
+    )
+    row = IncidentGroupAssignment
+    db_session.add_all(
+        [
+            row(incident_group_id=route.id, resource_type="vehicle", resource_id=tlf.id),
+            row(incident_group_id=route.id, resource_type="vehicle", resource_id=pio.id),
+            row(incident_group_id=route.id, resource_type="personnel", resource_id=leader.id, is_leader=True),
+            row(incident_group_id=route.id, resource_type="personnel", resource_id=second.id),
+            row(incident_group_id=route.id, resource_type="material", resource_id=pump.id),
+            row(incident_group_id=planned.id, resource_type="vehicle", resource_id=mtw.id),
+            row(incident_group_id=planned.id, resource_type="personnel", resource_id=waiting.id),
+            row(incident_group_id=gone.id, resource_type="vehicle", resource_id=spare.id),
+        ]
+    )
+    first = await _einsatz(
+        db_session, test_event, "Stopp 1", vehicle=[IncidentAssignment(resource_id=tlf.id, driver_stay=True)]
+    )
+    stop = await _einsatz(db_session, test_event, "Stopp 2")
+    first.group_id = stop.group_id = route.id
+    stop.group_position = 1
+    await db_session.commit()
+
+    payload = await build_board_payload(db_session, test_event)
+
+    for einsatz, stays in zip(payload["incidents"], (True, False), strict=True):
+        assert sorted((v["name"], v["driver_stay"]) for v in einsatz["vehicles"]) == [("Pio", False), ("TLF", stays)]
+        assert sorted((c["name"], c["is_leader"]) for c in einsatz["crew"]) == [
+            ("Lea Muster", True),
+            ("Nico Muster", False),
+        ]
+        assert [m["name"] for m in einsatz["materials"]] == ["Tauchpumpe"]
+    assert {v["name"]: v["available"] for v in payload["vehicle_status"]} == {
+        "TLF": False,
+        "Pio": False,
+        "MTW": False,
+        "Reserve": True,
+    }
+    assert {p["name"]: p["assigned"] for p in payload["personnel_list"]} == {
+        "Lea Muster": True,
+        "Nico Muster": True,
+        "Urs Muster": True,
+        "Ida Muster": False,
     }
 
 

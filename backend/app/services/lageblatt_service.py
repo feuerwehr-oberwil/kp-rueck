@@ -38,8 +38,6 @@ from reportlab.platypus import (
 
 from ..models import (
     Incident,
-    IncidentAssignment,
-    IncidentGroupAssignment,
     Material,
     Personnel,
     RekoReport,
@@ -49,6 +47,7 @@ from ..models import (
 from . import paper_palette as paper
 from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
+from .einsatz_resources import ResourceRow, rows_now
 from .incident_leader import effective_leader_ids
 from .journal import open_pendenzen
 from .notification_params import danger_words, duration_hours_de
@@ -196,23 +195,17 @@ def _first_transition_to(data: EventReportData, incident_id: uuid.UUID, statuses
     return hits[0] if hits else None
 
 
-def _active_resources(data: EventReportData, inc: Incident) -> tuple[list[Personnel], list[Vehicle], list[Material]]:
-    """(crew Personnel, vehicles Vehicle, materials Material) actively assigned.
+def _rows_now(data: EventReportData, inc: Incident) -> list[ResourceRow]:
+    return rows_now(
+        (a for a in data.assignments if a.incident_id == inc.id),
+        (a for a in data.group_assignments if inc.group_id is not None and a.incident_group_id == inc.group_id),
+    )
 
-    An Auftrag stop's squad rides on the group, not on the incident — so each
-    kind falls back to the route-level assignments when the incident has none
-    of its own (field test 07.09.: the Sturmholz stops printed an empty «Wer»).
-    """
-    active: list[IncidentAssignment | IncidentGroupAssignment] = [
-        a for a in data.assignments if a.incident_id == inc.id and a.unassigned_at is None
-    ]
-    if inc.group_id is not None:
-        group_active = [
-            a for a in data.group_assignments if a.incident_group_id == inc.group_id and a.unassigned_at is None
-        ]
-        for res_type in ("personnel", "vehicle", "material"):
-            if not any(a.resource_type == res_type for a in active):
-                active.extend(a for a in group_active if a.resource_type == res_type)
+
+def _active_resources(data: EventReportData, inc: Incident) -> tuple[list[Personnel], list[Vehicle], list[Material]]:
+    """(crew Personnel, vehicles Vehicle, materials Material) actively assigned, to the incident
+    or to its Auftrag (field test 07.09.: the Sturmholz stops printed an empty «Wer»)."""
+    active = _rows_now(data, inc)
     crew = [
         data.personnel_map[a.resource_id]
         for a in active
@@ -241,11 +234,7 @@ def _leader_ids(data: EventReportData, inc: Incident) -> set[uuid.UUID]:
     incident has no active assignments left at all, so the flag alone answers
     "nobody" for every Schadenplatz that is already done.
     """
-    active = {
-        a.resource_id
-        for a in data.assignments
-        if a.incident_id == inc.id and a.resource_type == "personnel" and a.unassigned_at is None and a.is_leader
-    }
+    active = {a.resource_id for a in _rows_now(data, inc) if a.resource_type == "personnel" and a.is_leader}
     return effective_leader_ids(inc, active)
 
 
