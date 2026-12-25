@@ -140,3 +140,6 @@ docs/plans/
 # repo on 2026-08-09 and had to be purged from history. Nothing under
 # backend/data/ belongs in git — the directory is created on boot.
 backend/data/
+
+# Ready packages for a 32-bit Pi (tools/print-agent/wheels-armv7.sh)
+/tools/print-agent/wheels/

@@ -33,6 +33,10 @@ will keep holding.
 - **«Lagemeldung» in Kennzahlen.** Four lines with the Lage – Ereignis and time, Einsätze by status and
   priority, the oldest open «Hoch», people present and free – and a «Kopieren» button for a chat or to read
   aloud. In an Übung the text starts with «ÜBUNG».
+- **A script updates the print agent on the station's machine.** `tools/print-agent/deploy.sh` builds
+  the new version beside the old one, swaps them, and goes back by itself when it does not stay up or a
+  connection got worse. For a 32-bit Raspberry Pi, `wheels-armv7.sh` builds the packages on a PC first, so the Pi
+  compiles nothing ([docs](docs/PRINT_AGENT.md#updating)).
 - **KP Front's version on the board, a correction, and the Übung rehearsal.**
   - The card's chip «an KP Front 02:30» turns amber with «· seither geändert» once the card
     differs from the version KP Front opened; its hover says to align the rest by radio.
