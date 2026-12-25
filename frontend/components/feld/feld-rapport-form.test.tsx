@@ -1,12 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { ApiRapportUpdate, ApiSchadenplatzRapport } from '@/lib/api/types'
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }))
 
-import { FeldRapportForm } from '@/components/feld/feld-rapport-form'
+import { toast } from 'sonner'
+import { FeldRapportForm, type RapportTransport } from '@/components/feld/feld-rapport-form'
 
 function rapport(overrides: Partial<ApiSchadenplatzRapport> = {}): ApiSchadenplatzRapport {
   return {
@@ -54,6 +55,7 @@ function rapport(overrides: Partial<ApiSchadenplatzRapport> = {}): ApiSchadenpla
 const storage = new Map<string, string>()
 
 beforeEach(() => {
+  vi.clearAllMocks()
   storage.clear()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -197,6 +199,92 @@ describe('the /feld mount keeps its "I am done" moment', () => {
     await vi.advanceTimersByTimeAsync(30000)
     expect(save).toHaveBeenCalledTimes(1)
     expect((save.mock.calls[0][0] as ApiRapportUpdate).is_draft).toBe(true)
+  })
+})
+
+// The words somebody types reach the KP, or the user sees that they did not.
+describe('the last words of a rapport', () => {
+  type Save = RapportTransport['save']
+  const FIELD = 'Lage, Tätigkeit, Material'
+  const type = (value: string) => fireEvent.change(screen.getByPlaceholderText(FIELD), { target: { value } })
+  const sent = (save: Mock<Save>) =>
+    save.mock.calls.map(([update]) => update.kurzbericht)
+  const open = async (save: Mock<Save>, mount: 'feld' | 'kp', loaded = rapport()) => {
+    vi.useFakeTimers()
+    const view = renderWithIntl(
+      <FeldRapportForm incidentId="inc-1" transport={{ load: vi.fn().mockResolvedValue(loaded), save }} mount={mount} />,
+    )
+    await vi.waitFor(() => expect(screen.getByPlaceholderText(FIELD)).toBeInTheDocument())
+    return view
+  }
+
+  it('are sent when the detail closes while a save is still running', async () => {
+    let answer: (saved: ApiSchadenplatzRapport) => void = () => {}
+    const save = vi.fn<Save>().mockReturnValueOnce(new Promise(resolve => (answer = resolve))).mockResolvedValue(rapport())
+    const { unmount } = await open(save, 'kp')
+
+    type('Keller ausgepumpt')
+    await vi.advanceTimersByTimeAsync(2500)
+    type('Keller ausgepumpt, Strom ist aus.')
+    unmount()
+    answer(rapport({ exists: true, is_draft: false }))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(sent(save)).toEqual(['Keller ausgepumpt', 'Keller ausgepumpt, Strom ist aus.'])
+  })
+
+  it('are sent when the crew leaves the form before the 30 s are over', async () => {
+    const save = vi.fn<Save>().mockResolvedValue(rapport({ exists: true }))
+    const { unmount } = await open(save, 'feld')
+
+    type('Baum weggeräumt.')
+    unmount()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(sent(save)).toEqual(['Baum weggeräumt.'])
+    expect(save.mock.calls[0][0].is_draft).toBe(true)
+  })
+
+  it.each(['feld', 'kp'] as const)('stand on this device only – the %s form says so until a save works', async mount => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const save = vi.fn<Save>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(rapport({ exists: true }))
+    await open(save, mount)
+
+    type('Keller ausgepumpt.')
+    await act(() => vi.advanceTimersByTimeAsync(mount === 'kp' ? 2500 : 30000))
+    expect(screen.getByRole('status')).toHaveTextContent(/Nicht gespeichert/)
+    expect(screen.queryByText(/Wird laufend gespeichert/)).not.toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(30000))
+
+    expect(sent(save)).toEqual(['Keller ausgepumpt.', 'Keller ausgepumpt.'])
+    expect(screen.queryByText(/Nicht gespeichert/)).not.toBeInTheDocument()
+  })
+
+  it('say so in a toast when the form is closed already', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const save = vi.fn<Save>().mockRejectedValue(new Error('offline'))
+    const { unmount } = await open(save, 'kp')
+
+    type('Keller ausgepumpt.')
+    unmount()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Rapport nicht gespeichert', expect.anything())
+  })
+
+  it('stay in the form when they were typed while «Abschliessen» was on its way', async () => {
+    let answer: (saved: ApiSchadenplatzRapport) => void = () => {}
+    const save = vi.fn<Save>().mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    const personnel = [{ personnel_id: 'p-1', name: 'Meier Andrea', present: true, on_board: true }]
+    await open(save, 'feld', rapport({ personnel }))
+
+    type('Baum weggeräumt.')
+    fireEvent.click(screen.getByRole('button', { name: 'Rapport abschliessen' }))
+    type('Baum weggeräumt. Strasse frei.')
+    await act(async () => answer(rapport({ exists: true, is_draft: false, personnel, kurzbericht: 'Baum weggeräumt.' })))
+
+    expect(screen.getByPlaceholderText(FIELD)).toHaveValue('Baum weggeräumt. Strasse frei.')
+    expect(screen.getByRole('button', { name: 'Änderungen senden' })).toBeInTheDocument()
   })
 })
 

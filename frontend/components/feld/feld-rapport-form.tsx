@@ -17,7 +17,8 @@
  * There is no offline queue (decision 11): localStorage plus a 30 s autosave
  * survives a closed tab and a dead network *while typing*, but not a dead server
  * *at submit*. For that day the blank `fahrzeugrapport.pdf` stays in the folder
- * as the Ausfall-Variante.
+ * as the Ausfall-Variante. Closing the form sends the last words too, and a save
+ * that fails is said: a line in the open form, a toast once it is closed.
  *
  * **The two mounts save differently, and only there (§18.17).** `/feld` keeps an
  * explicit *Rapport abschliessen*: a crew on a phone needs a definite "I am
@@ -285,6 +286,8 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   // fire within the same tick, and only a synchronous flag keeps two saves of
   // the same form off the wire.
   const isSavingRef = useRef(false)
+  // A save was asked for while one was on its way: the words typed since go out right after it.
+  const saveAgainRef = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   // Ref mirror of the submission state: the auto-save interval captures stale
   // closures, so it must check this ref (set synchronously on submit) instead
@@ -302,6 +305,8 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   const formRef = useRef<RapportFormData>(EMPTY_RAPPORT_FORM)
   formRef.current = formData
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
+  // The last background save did not reach the server: what is typed is on this device only.
+  const [saveFailed, setSaveFailed] = useState(false)
   const [loadError, setLoadError] = useState(false)
   // Whether the form has moved on since the server last confirmed it. A filed
   // rapport is amendable (decision 3: one report per Schadenplatz, amendable),
@@ -433,7 +438,11 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   const autoSave = useCallback(async () => {
     // Check the ref (not isSubmitting state): stale interval closures would
     // otherwise fire a draft-save mid-/post-submit and un-submit the report.
-    if (isSavingRef.current || isSubmittingRef.current || isLoading || disabled) return
+    if (isSubmittingRef.current || isLoading || disabled) return
+    if (isSavingRef.current) {
+      saveAgainRef.current = true
+      return
+    }
     const data = formRef.current
     const serialised = JSON.stringify(data)
     if (serialised === savedRef.current) return
@@ -444,16 +453,26 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
       savedRef.current = serialised
       setRapport(saved)
       setLastSaved(new Date())
+      setSaveFailed(false)
       onSaved?.(saved)
     } catch (error) {
-      // Background save: no toast. The crew is typing, not watching.
+      // Background save: a line in the form, no toast – the crew is typing. A form that is
+      // closed already has no line, so there it is a toast.
       console.error('Rapport auto-save failed:', error)
+      setSaveFailed(true)
+      if (cancelledRef.current && !saveAgainRef.current) {
+        toast.error(t('saveFailedClosedTitle'), { description: t('saveFailedClosedBody') })
+      }
     } finally {
       isSavingRef.current = false
+      if (saveAgainRef.current) {
+        saveAgainRef.current = false
+        void autoSaveRef.current()
+      }
     }
-  }, [isLoading, disabled, isKp, transport, onSaved])
+  }, [isLoading, disabled, isKp, transport, onSaved, t])
 
-  // Same reason as `formRef`: the unmount flush must call the newest version.
+  // Same reason as `formRef`: the flush on close must call the newest version.
   const autoSaveRef = useRef(autoSave)
   autoSaveRef.current = autoSave
 
@@ -475,14 +494,18 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
     return () => clearTimeout(timer)
   }, [formData, isKp, isLoading, disabled])
 
-  // …and once more when the detail closes, so the last two words are not lost
-  // to a modal somebody dismissed straight after typing them.
+  // …and once more when the form closes or the app goes to the background, so the last two
+  // words are not lost to a modal dismissed – or a phone put away – straight after typing them.
   useEffect(() => {
-    if (!isKp) return
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') void autoSaveRef.current()
+    }
+    document.addEventListener('visibilitychange', flushWhenHidden)
     return () => {
+      document.removeEventListener('visibilitychange', flushWhenHidden)
       void autoSaveRef.current()
     }
-  }, [isKp])
+  }, [])
 
   const update = <K extends keyof RapportFormData>(field: K, value: RapportFormData[K]) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -509,11 +532,13 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
       const saved = await transport.save(toUpdate(formData, false))
       const next = toFormData(saved)
       setRapport(saved)
-      setFormData(next)
+      // Words typed while this was on its way stay, as a change that is not sent yet.
+      setFormData(current => (current === formData ? next : current))
       // Without this the form would still read as changed the moment it came
       // back, and the "Änderungen senden" button would never go away.
       savedRef.current = JSON.stringify(next)
       setDirty(false)
+      setSaveFailed(false)
       clearLocalStorage()
       toast.success(t('submitted'))
       onSaved?.(saved)
@@ -620,6 +645,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
 
   const submitted = !rapport.is_draft
   const readOnly = Boolean(disabled)
+  const unsaved = saveFailed && dirty && !readOnly
 
   // The KP mount folds its LISTS. Inside the incident detail this form is one
   // of four things in a tab, in a column of ~500px, and «kein Rapport» still
@@ -1013,7 +1039,12 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
             {line}
           </p>
         ))}
-        {lastSaved && (!submitted || isKp) && (
+        {unsaved ? (
+          <p role="status" className="flex items-start gap-1.5 text-xs font-medium text-warning-foreground">
+            <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            {t('saveFailed')}
+          </p>
+        ) : lastSaved && (!submitted || isKp) && (
           <p className="text-xs text-muted-foreground">
             {t('lastSaved', { at: formatTime(lastSaved) })}
           </p>
@@ -1030,7 +1061,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
                 {t('submittedBadge', { at: formatDateTime(rapport.submitted_at) })}
               </span>
             )}
-            {!readOnly && <p className="text-xs text-muted-foreground">{t('autosaveHint')}</p>}
+            {!readOnly && !unsaved && <p className="text-xs text-muted-foreground">{t('autosaveHint')}</p>}
           </div>
         ) : submitted ? (
           /* Filed — and still editable. The badge says what the KP has; the

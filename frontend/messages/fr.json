@@ -1203,6 +1203,9 @@
       "updatedInField": "Dernière modification par {name} (terrain), {at}",
       "updatedInKp": "Dernière modification au PC par {name} (annonce radio), {at}",
       "lastSaved": "Enregistré provisoirement à {at}",
+      "saveFailed": "Non enregistré – le texte est seulement sur cet appareil. L’application réessaie.",
+      "saveFailedClosedTitle": "Rapport non enregistré",
+      "saveFailedClosedBody": "Le texte est encore sur cet appareil. Rouvre le rapport.",
       "localRestored": "Brouillon local restauré.",
       "submit": "Clôturer le rapport",
       "gaps": {
