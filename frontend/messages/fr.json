@@ -1208,6 +1208,7 @@
       "saveFailedClosedBody": "Le texte est encore sur cet appareil. Rouvre le rapport.",
       "localRestored": "Brouillon local restauré.",
       "leftOut": "Le rapport a été modifié entre-temps. Ce texte de cet appareil n’y est pas : « {text} »",
+      "leftOutDismiss": "Supprimer ce texte",
       "submit": "Clôturer le rapport",
       "gaps": {
         "title": {

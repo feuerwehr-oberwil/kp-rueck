@@ -587,12 +587,61 @@ describe('a rapport that comes back from this device', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
-  it('shows the words that a newer version of somebody else keeps out', async () => {
-    keep('Im Funkloch getippt.')
-    await open(vi.fn<Save>(), 'feld', rapport({ exists: true, kurzbericht: 'Vom KP.', updated_at: '2026-08-09T21:00:00Z' }))
+  describe('and that somebody else has changed meanwhile', () => {
+    const CLOSE = 'Diesen Text verwerfen'
+    const theirs = rapport({ exists: true, is_draft: false, kurzbericht: 'Vom KP.', updated_at: '2026-08-09T21:00:00Z' })
 
-    expect(screen.getByPlaceholderText(FIELD)).toHaveValue('Vom KP.')
-    expect(screen.getByRole('note')).toHaveTextContent('Im Funkloch getippt.')
+    it('shows the words that are not in it until somebody closes the note, also after a reload', async () => {
+      keep('Im Funkloch getippt.')
+      for (const _ of ['first', 'second']) {
+        await open(vi.fn<Save>(), 'feld', theirs)
+        expect(screen.getByPlaceholderText(FIELD)).toHaveValue('Vom KP.')
+        expect(screen.getByRole('note')).toHaveTextContent('Im Funkloch getippt.')
+        cleanup()
+      }
+
+      await open(vi.fn<Save>(), 'feld', theirs)
+      fireEvent.click(screen.getByRole('button', { name: CLOSE }))
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+      cleanup()
+
+      await open(vi.fn<Save>(), 'feld', theirs)
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+      expect(storage.size).toBe(0)
+    })
+
+    it('adds to the note what was left out later, each text once', async () => {
+      for (const text of ['Keller leer.', 'Strom aus.', 'Keller leer.']) {
+        keep(text)
+        await open(vi.fn<Save>(), 'feld', theirs)
+        cleanup()
+      }
+
+      await open(vi.fn<Save>(), 'feld', theirs)
+      expect(screen.getByRole('note').textContent).toContain('«Keller leer.\nStrom aus.»')
+    })
+
+    it.each(['feld', 'kp'] as const)('never sends the note and counts it as nothing unsent (%s)', async mount => {
+      keep('Im Funkloch getippt.')
+      const save = vi.fn<Save>().mockResolvedValue(theirs)
+      for (const _ of ['first', 'second']) {
+        await open(save, mount, theirs)
+        await act(() => vi.advanceTimersByTimeAsync(31000))
+        expect(screen.queryByRole('button', { name: 'Änderungen senden' })).not.toBeInTheDocument()
+        cleanup()
+      }
+      expect(save).not.toHaveBeenCalled()
+      expect(toast.info).not.toHaveBeenCalled()
+
+      // Another change goes out without it, and the note outlives the save.
+      await open(save, mount, theirs)
+      fireEvent.change(screen.getByPlaceholderText(FIELD), { target: { value: 'Vom KP. Strasse frei.' } })
+      await act(() => vi.advanceTimersByTimeAsync(31000))
+      expect(save.mock.calls.map(([update]) => update.kurzbericht)).toEqual(['Vom KP. Strasse frei.'])
+      cleanup()
+      await open(save, mount, theirs)
+      expect(screen.getByRole('note')).toHaveTextContent('Im Funkloch getippt.')
+    })
   })
 })
 

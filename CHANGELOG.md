@@ -349,7 +349,8 @@ will keep holding.
   the KP 30 s after a failed load.
 - **A Rapport that comes back from the device is sent by itself.** It stood in the form as if the KP
   had it. Only what was changed on the device goes on top of the KP's version. Where both wrote in
-  the same field, the KP's text stays and the form shows the one that is not in it.
+  the same field, the KP's text stays and the form shows the one that is not in it, until somebody
+  closes that note with ✕.
 - **After «Trennen», the Restliste no longer shows a unit at the other card's address.** When a
   merge is undone, the material goes back to its own Einsatz, and the other card's «Vor Ort» answer
   no longer counts for it.

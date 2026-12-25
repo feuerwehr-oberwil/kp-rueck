@@ -51,7 +51,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useTranslations } from 'next-intl'
-import { AlertTriangle, Check, Copy, Phone, RefreshCw, Send, UserRound } from 'lucide-react'
+import { AlertTriangle, Check, Copy, Phone, RefreshCw, Send, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -77,7 +77,7 @@ import type {
   ApiRapportUpdate,
 } from '@/lib/api/types'
 import { telHref } from '@/lib/phone'
-import { isRecord, readJson } from '@/lib/utils/safe-storage'
+import { isRecord, isStringArray, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
 import { cn, sanitizePhoneInput } from '@/lib/utils'
 import {
   derivePersonnelCount,
@@ -157,6 +157,12 @@ const KP_DEBOUNCE_MS = 2000
 
 function localStorageKey(incidentId: string): string {
   return `feld-rapport-${incidentId}`
+}
+
+/** The words that somebody else's version kept out, until the crew closes their note. Apart from
+ *  the draft: they are never sent, and nothing counts them as unsent. */
+function leftOutKey(incidentId: string): string {
+  return `feld-rapport-left-out-${incidentId}`
 }
 
 /** A draft `saveToLocalStorage` wrote. */
@@ -375,7 +381,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
 
   // ------------------------------------------------------------------ load
   const cancelledRef = useRef(false)
-  // Words from this device that somebody else's version kept out of the form (`mergeDraft`): shown once.
+  // Words from this device that somebody else's version kept out of the form (`mergeDraft`).
   const [leftOut, setLeftOut] = useState<string[]>([])
   const load = async () => {
     setIsLoading(true)
@@ -398,7 +404,9 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
       }
       setRapport(data)
       setFormData(merged.form)
-      setLeftOut(merged.leftOut)
+      const allLeftOut = [...new Set([...readJson(leftOutKey(incidentId), isStringArray, []), ...merged.leftOut])]
+      if (merged.leftOut.length > 0) writeJson(leftOutKey(incidentId), allLeftOut)
+      setLeftOut(allLeftOut)
       // What the SERVER has, not what the form opens with: a draft that comes back from this
       // device counts as a change, so the next beat sends it without another keystroke.
       savedRef.current = toFormData(data)
@@ -412,6 +420,11 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
     } finally {
       if (!cancelledRef.current) setIsLoading(false)
     }
+  }
+
+  const dismissLeftOut = () => {
+    removeItem(leftOutKey(incidentId))
+    setLeftOut([])
   }
 
   // The transport identity changes on every render of the parent; the
@@ -807,11 +820,21 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
       )}
 
       {/* Words typed here that did not make it: somebody else wrote in the same field. Shown to
-          be copied over by hand – nobody but the crew can say which of the two is right. */}
+          be copied over by hand – nobody but the crew can say which of the two is right. It
+          stays, also after a reload, until somebody closes it. */}
       {leftOut.length > 0 && (
         <div role="note" className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="min-w-0 whitespace-pre-line break-words">{t('leftOut', { text: leftOut.join('\n') })}</span>
+          <span className="min-w-0 flex-1 whitespace-pre-line break-words">{t('leftOut', { text: leftOut.join('\n') })}</span>
+          <button
+            type="button"
+            onClick={dismissLeftOut}
+            aria-label={t('leftOutDismiss')}
+            title={t('leftOutDismiss')}
+            className="relative hit-area -my-1.5 -mr-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-warning/10 pointer-coarse:-my-3 pointer-coarse:-mr-3"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
       )}
 

@@ -4808,6 +4808,7 @@
       "saveFailedClosedBody": "Der Text liegt noch auf diesem Gerät. Öffne den Rapport nochmals.",
       "localRestored": "Lokaler Entwurf wiederhergestellt.",
       "leftOut": "Der Rapport wurde inzwischen geändert. Dieser Text von diesem Gerät ist nicht drin: «{text}»",
+      "leftOutDismiss": "Diesen Text verwerfen",
       "submit": "Rapport abschliessen",
       "gaps": {
         "title": {
