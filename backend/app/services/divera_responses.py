@@ -171,7 +171,7 @@ def classify(status_id: int, name: str | None, minutes: int, overrides: Override
 def as_int(value: Any) -> int | None:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # `1e999` reads as infinity
         return None
 
 

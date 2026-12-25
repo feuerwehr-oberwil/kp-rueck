@@ -22,6 +22,20 @@ import type {
   SendDiveraAlarmOptions,
   SendDiveraMessageOptions,
 } from '../types'
+import { ApiError, isRefusedStatus } from '../types'
+
+/**
+ * How long the board waits for one alarm. The server looks and tries for at most 57.5 s
+ * (backend/app/services/divera_alarm.py, `TRY_SECONDS`): who gives up before it reads «failed» while
+ * the alarm still goes out, and alarms twice. A test holds the two together.
+ */
+export const ALARM_TIMEOUT_MS = 75_000
+
+/** True unless it is known that no alarm went out: refused by the server (429: too many), or by the provider. */
+export function isAlarmUnanswered(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true
+  return !(isRefusedStatus(error.status) || error.status === 429 || error.code === 'alerting_send_failed')
+}
 
 export class DiveraApi {
   // Divera 24/7 Integration
@@ -113,6 +127,9 @@ export class DiveraApi {
    * Returns per-recipient results (sent vs skipped). A 200 with `success: false`
    * means nothing was sent (e.g. no linked recipients); gating failures
    * (disabled / training / demo / no key) reject with a 4xx.
+   *
+   * The caller says every failure itself: without an answer (`isAlarmUnanswered`) the alarm
+   * can have arrived, and the page's own words for a lost request would say it did not.
    */
   async sendIncidentDiveraAlarm(
     incidentId: string,
@@ -121,6 +138,9 @@ export class DiveraApi {
     return httpRequest<ApiDiveraAlarmResult>(`/api/divera/incidents/${incidentId}/alarm`, {
       method: 'POST',
       body: JSON.stringify(options),
+      signal: AbortSignal.timeout(ALARM_TIMEOUT_MS),
+      skipToast: true,
+      reportsOutage: false,
     })
   }
 

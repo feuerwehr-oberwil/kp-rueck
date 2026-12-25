@@ -5,7 +5,7 @@ Thin adapter over ``services.divera_alarm`` — all Divera API specifics
 """
 
 from .. import divera_alarm
-from .base import AlarmChannels, AlarmResult, AlarmSendError, MessageResult
+from .base import AlarmChannels, AlarmNoAnswerError, AlarmResult, AlarmSendError, MessageResult
 
 
 class DiveraAlarmProvider:
@@ -45,6 +45,8 @@ class DiveraAlarmProvider:
                 send_call=channels.call,
                 send_mail=channels.mail,
             )
+        except divera_alarm.DiveraNoAnswerError as e:
+            raise AlarmNoAnswerError(str(e)) from e
         except divera_alarm.DiveraAlarmError as e:
             raise AlarmSendError(str(e)) from e
 
@@ -81,6 +83,8 @@ class DiveraAlarmProvider:
                 send_call=channels.call,
                 send_mail=channels.mail,
             )
+        except divera_alarm.DiveraNoAnswerError as e:
+            raise AlarmNoAnswerError(str(e)) from e
         except divera_alarm.DiveraAlarmError as e:
             raise AlarmSendError(str(e)) from e
 

@@ -575,8 +575,9 @@ OURS = "kprueck-einsatz-1"
 class FakeDivera:
     """Divera's `/alarms`, as far as `send_alarm` uses it: every POST makes a new alarm.
 
-    ``post_answers`` says per POST what KP Rück gets back: "ok", or "lost" (the alarm is
-    there, the answer is not) or "down" (the request never arrived). ``hidden_looks`` is the
+    ``post_answers`` says per POST what KP Rück gets back: "ok", or "lost" / "cut" / "garbled" /
+    "drips" (the alarm is there, the answer is not), "slow" (after 0.2 s), "down" (the request
+    never arrived) or a response: the alarm is there, and this comes back in place of its answer. ``hidden_looks`` is the
     number of looks after a POST that do not show the new alarm yet, ``second_list`` answers
     those looks instead.
     """
@@ -607,7 +608,18 @@ class FakeDivera:
         self.alarms[alarm["id"]] = alarm
         if answer == "lost":
             raise httpx.ReadTimeout("no answer", request=request)
-        return self._ok(alarm)
+        if answer == "drips":
+            await asyncio.Event().wait()
+        if answer == "slow":
+            came = asyncio.Event()
+            asyncio.get_running_loop().call_later(0.2, came.set)
+            await came.wait()
+            return self._ok(alarm)
+        if answer == "garbled":
+            raise httpx.DecodingError("no gzip", request=request)
+        if answer == "cut":
+            raise httpx.RemoteProtocolError("closed without an answer", request=request)
+        return self._ok(alarm) if answer == "ok" else answer
 
     async def _list(self) -> httpx.Response:
         posted = any(call.startswith("POST") for call in self.calls)
@@ -710,10 +722,18 @@ async def _other_shape():
     return httpx.Response(200, json=["?"])
 
 
+async def _no_list():
+    return httpx.Response(200, json={"success": True})
+
+
+async def _only_sorting():
+    return httpx.Response(200, json={"success": True, "data": {"sorting": [40]}})
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("broken_look", [_no_answer, _hangs, _server_error, _refuses, _no_json, _other_shape])
 async def test_a_look_that_fails_never_stops_the_alarm(fake_divera, monkeypatch, broken_look):
-    """A missing alarm is worse than a double one (owner, 25.12.2026)."""
+    """A missing alarm is worse than a double one."""
     monkeypatch.setattr(divera_alarm, "LOOK_SECONDS", 0.05, raising=False)
     fake = fake_divera(post_answers=["lost", "ok"], second_list=broken_look)
     async with asyncio.timeout(5):
@@ -739,23 +759,35 @@ async def test_a_look_that_fails_never_stops_the_alarm(fake_divera, monkeypatch,
     ],
 )
 async def test_a_listed_alarm_counts_only_when_it_names_all_our_people(fake_divera, addressed, tries):
-    """Two boards alarm the same Einsatz at the same moment, and our alarm did not arrive."""
+    """Two boards alarm the same Einsatz at the same moment, and nobody knows if ours arrived."""
 
     async def list_with_the_other_board():
         return httpx.Response(200, json={"success": True, "data": {"items": {"70": {"foreign_id": OURS, **addressed}}}})
 
-    fake = fake_divera(post_answers=["down", "ok"], second_list=list_with_the_other_board)
+    fake = fake_divera(post_answers=["lost", "ok"], second_list=list_with_the_other_board)
     await _send()
     assert fake.posts == tries
 
 
 @pytest.mark.asyncio
-async def test_a_found_alarm_answers_only_with_what_the_api_can_say(fake_divera):
+async def test_the_alarm_of_another_board_does_not_stand_for_one_that_never_left(fake_divera):
+    async def list_with_the_other_board():
+        row = {"foreign_id": OURS, "ucr_addressed": [1, 2], "count_recipients": 2}
+        return httpx.Response(200, json={"success": True, "data": {"items": {"70": row}}})
+
+    fake = fake_divera(post_answers=["down", "ok"], second_list=list_with_the_other_board)
+    await _send()
+    assert fake.posts == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("odd", ["{}", "1e999"])
+async def test_a_found_alarm_answers_only_with_what_the_api_can_say(fake_divera, odd):
     """The rest of a list row is not checked by anybody: the route must not fail on it after the alarm rang."""
 
     async def list_with_an_odd_count():
-        row = {"id": 1, "foreign_id": OURS, "ucr_addressed": [1, 2], "count_recipients": {}}
-        return httpx.Response(200, json={"success": True, "data": {"items": {"70": row}}})
+        row = f'{{"id": 1, "foreign_id": "{OURS}", "ucr_addressed": [1, 2], "count_recipients": {odd}}}'
+        return httpx.Response(200, text=f'{{"success": true, "data": {{"items": {{"70": {row}}}}}}}')
 
     fake_divera(post_answers=["lost"], second_list=list_with_an_odd_count)
     assert await _send() == {"id": 70, "count_recipients": None}
@@ -766,3 +798,156 @@ async def test_a_mitteilung_is_repeated_as_before(fake_divera):
     fake = fake_divera(post_answers=["lost", "ok"])
     await divera_alarm.send_news(title="t", text="x", foreign_id="kprueck-info-1", user_cluster_relation=[1])
     assert fake.calls == ["POST /news", "POST /news"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", ["cut", httpx.Response(502)])
+async def test_a_mitteilung_whose_connection_was_cut_is_not_repeated(fake_divera, answer):
+    """Nobody can look if it arrived. The operator reads that no answer came, not «try again»."""
+    fake = fake_divera(post_answers=[answer])
+    with pytest.raises(divera_alarm.DiveraNoAnswerError):
+        await divera_alarm.send_news(title="t", text="x", foreign_id="kprueck-info-1", user_cluster_relation=[1])
+    assert fake.posts == 1
+
+
+@pytest.mark.asyncio
+async def test_a_mitteilung_has_no_limit_for_the_whole_try(fake_divera, monkeypatch):
+    """Nobody can look if it arrived: a second one for a slow answer is worse than a wait."""
+    monkeypatch.setattr(divera_alarm, "TRY_SECONDS", 0.05)
+    fake = fake_divera(post_answers=["slow", "ok"])
+    await divera_alarm.send_news(title="t", text="x", foreign_id="kprueck-info-1", user_cluster_relation=[1])
+    assert fake.posts == 1
+
+
+# ============================================
+# «Not alarmed» is said only when it is known
+# ============================================
+
+REFUSED = httpx.Response(200, json={"success": False, "errors": {"title": ["zu lang"]}})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "post_answers",
+    [
+        ["lost", "lost", "lost"],
+        ["cut", "cut", "cut"],
+        ["lost", "down", "down"],
+        ["down", "lost", "down"],
+        ["lost", REFUSED],
+        ["lost", httpx.Response(403)],
+        [httpx.Response(502)] * 3,
+        [httpx.Response(408), "down", "down"],
+        [httpx.Response(504), REFUSED],
+    ],
+)
+async def test_no_answer_is_not_a_refusal(fake_divera, post_answers):
+    """The alarm can have arrived: nobody may read that it did not."""
+    fake = fake_divera(post_answers=post_answers, second_list=_server_error)
+    with pytest.raises(divera_alarm.DiveraNoAnswerError):
+        await _send()
+    assert fake.post_answers == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "post_answers", [["down", "down", "down"], [REFUSED], [httpx.Response(403)], ["down", REFUSED]]
+)
+async def test_an_alarm_that_did_not_go_out_is_said_so(fake_divera, post_answers):
+    fake_divera(post_answers=post_answers)
+    with pytest.raises(divera_alarm.DiveraAlarmError) as refused:
+        await _send()
+    assert not isinstance(refused.value, divera_alarm.DiveraNoAnswerError)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(200, text="<html>Login</html>"),
+        httpx.Response(200, json={}),
+        httpx.Response(200, json={"success": None}),
+        httpx.Response(200, json={"success": "false"}),
+        httpx.Response(408),
+        httpx.Response(504),
+        "cut",
+        "garbled",
+    ],
+)
+async def test_an_answer_nobody_can_read_is_a_lost_one(fake_divera, answer):
+    """Only «success: false» is a refusal. For the rest: look first, then send again."""
+    fake = fake_divera(post_answers=[answer, "ok"])
+    assert (await _send())["id"] == 902
+    assert fake.posts == 1
+
+
+@pytest.mark.asyncio
+async def test_an_update_whose_connection_was_cut_is_sent_again(fake_divera, monkeypatch):
+    fake = fake_divera(alarms=[{"id": 40, "foreign_id": OURS}])
+    answer, cuts = fake._ok, [True]
+
+    def cut_the_first_update(data):
+        if "id" in data and cuts:
+            cuts.pop()
+            raise httpx.RemoteProtocolError("closed without an answer")
+        return answer(data)
+
+    monkeypatch.setattr(fake, "_ok", cut_the_first_update)
+    await _send()
+    assert fake.calls == ["GET /alarms", "PUT /alarms/40", "PUT /alarms/40"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_look", [_no_answer, _hangs, _server_error, _no_json])
+async def test_a_first_look_without_an_answer_does_not_hold_the_alarm(fake_divera, monkeypatch, first_look):
+    monkeypatch.setattr(divera_alarm, "FIRST_LOOK_SECONDS", 0.05, raising=False)
+    fake = fake_divera(post_answers=["ok"])
+    fake._list = first_look
+    async with asyncio.timeout(5):
+        await _send()
+    assert fake.calls == ["GET /alarms", "POST /alarms"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_look", [_server_error, _no_list, _only_sorting])
+@pytest.mark.parametrize("post_answer", ["down", "lost", "cut"])
+async def test_an_older_alarm_is_no_proof_when_the_first_look_failed(fake_divera, post_answer, first_look):
+    """The Einsatz had an alarm for the same people before: only the first look could have said so."""
+    older = {"id": 40, "foreign_id": OURS, "ucr_addressed": [1, 2], "count_recipients": 2}
+    fake = fake_divera(alarms=[older], post_answers=[post_answer, "ok"])
+    works, fails = fake._list, [True]
+
+    async def list_fails_once():
+        return await (first_look() if fails and fails.pop() else works())
+
+    fake._list = list_fails_once
+    await _send()
+    assert fake.posts == 2
+
+
+@pytest.mark.asyncio
+async def test_a_try_ends_after_its_time_also_when_the_answer_drips(fake_divera, monkeypatch):
+    """httpx counts its limit per read. The board waits for the sum of the tries, so a try has one limit."""
+    monkeypatch.setattr(divera_alarm, "TRY_SECONDS", 0.05, raising=False)
+    fake = fake_divera(post_answers=["drips"] * 3, second_list=_server_error)
+    async with asyncio.timeout(5):
+        with pytest.raises(divera_alarm.DiveraNoAnswerError):
+            await _send()
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_route_says_that_no_answer_came(
+    editor_client: AsyncClient, alarm_incident: Incident, db_session, configured_key, monkeypatch
+):
+    await _enable_alarm(db_session)
+    person = await _make_person(db_session, "Muster Anna", divera_id=101)
+    await _assign(db_session, alarm_incident, person)
+    monkeypatch.setattr(
+        divera_alarm, "send_alarm", AsyncMock(side_effect=divera_alarm.DiveraNoAnswerError("ReadTimeout"))
+    )
+    resp = await editor_client.post(
+        f"/api/divera/incidents/{alarm_incident.id}/alarm", json={"personnel_ids": [str(person.id)]}
+    )
+    assert resp.status_code == 502
+    assert resp.json()["code"] == "alerting_no_answer"
