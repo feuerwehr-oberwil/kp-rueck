@@ -49,7 +49,7 @@ Each job carries a `job_type` and a structured JSON `payload`. The agent decides
 | `job_type` | Queued by (editor session) | Trigger | Content |
 |---|---|---|---|
 | `assignment` | `POST /api/print/assignment/{incident_id}/` | First dispatch of an incident (auto, see below), or manual "Thermo" button | Location, incident type, priority, description, vehicles, crew, materials |
-| `board` | `POST /api/print/board/` | "Thermo" button → confirmation sheet with options | Event overview, incidents (with crew/materials/description), vehicle status, individual personnel list |
+| `board` | `POST /api/print/board/` | "Thermo" button → confirmation sheet with options | Event overview, incidents (with crew/materials/description, also what their Auftrag holds), vehicle status, individual personnel list. A part that was unticked is left out; the paper says so for the incidents (`include_incidents`) |
 | `abholliste` | `POST /api/print/abholliste/{event_id}/` | Restliste → print the Abholliste | Material still on site: address · unit · since when, one line each |
 | `qr_code` | `POST /api/print/qr-code/` | QR slip action | Encoded content + label (e.g. a check-in link) |
 | `test` | `POST /api/print/test/` | Settings → connection test | Static test content |
