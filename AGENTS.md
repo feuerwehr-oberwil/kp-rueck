@@ -55,6 +55,9 @@ The DCO job needs a `Signed-off-by` line on every non-merge commit: commit with 
   `frontend/lib/api/schema.d.ts` drifts from it. Run `just openapi` after an API change.
 - Visual baselines come from CI only. Accept one only for a deliberate visual change, in its
   own commit with the reason. **Never accept a baseline to turn the check green.**
+- A comment says what holds now and why, once, in as few lines as it needs. No dates, PR or round
+  numbers, quotes of the owner or «used to»: git keeps the history, and `scripts/check_comments.py`
+  refuses it in new lines (`just check`, CI's «Static analysis»).
 - **A correction becomes a check.** When the owner corrects a change and a lint rule
   (`frontend/scripts/eslint-kp.mjs`, or an error in `frontend/eslint.config.mjs`), a test or a
   type can hold it, build that check in the same PR and name the correction in the PR body.
