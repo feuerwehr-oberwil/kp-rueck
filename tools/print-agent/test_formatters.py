@@ -261,3 +261,25 @@ def test_the_feld_code_is_printed_as_the_board_shows_it(code, printed):
     p = _FakePrinter()
     formatters.format_qr_code_slip(p, {"qr_content": "https://kp.example/feld?token=t", "title": "Feld", "code": code})
     assert f"CODE EINGEBEN\n{printed}\n" in p.text
+
+
+class TestTheBoardWithoutItsList:
+    """«Einsätze» is a tick in the print dialog. The backend then sends an empty list and the flag."""
+
+    def _board(self, **overrides) -> str:
+        import formatters
+
+        p = _FakePrinter()
+        formatters.format_board_snapshot(p, {"event_name": "Sturm", "incidents": [], **overrides})
+        return p.text
+
+    def test_a_list_that_was_left_out_says_so(self):
+        out = self._board(include_incidents=False)
+        assert "Einsatzliste nicht mitgedruckt." in out
+        assert "Keine aktiven Einsätze" not in out
+
+    @pytest.mark.parametrize("flag", [{"include_incidents": True}, {}])
+    def test_an_empty_board_still_says_that_there_are_none(self, flag):
+        out = self._board(**flag)
+        assert "Keine aktiven Einsätze." in out
+        assert "nicht mitgedruckt" not in out

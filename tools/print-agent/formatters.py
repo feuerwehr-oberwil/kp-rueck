@@ -510,6 +510,7 @@ def format_board_snapshot(p: Network, payload: dict) -> None:
 
     # --- Filter incidents based on options ---
     include_completed = payload.get("include_completed", False)
+    include_incidents_section = payload.get("include_incidents", True)
     include_vehicles_section = payload.get("include_vehicles", True)
     include_personnel_section = payload.get("include_personnel", True)
 
@@ -597,8 +598,12 @@ def format_board_snapshot(p: Network, payload: dict) -> None:
                 for line in _wrap_text(mat_line, WIDTH_B):
                     _text(p, f"{line}\n")
     else:
+        # A list that was left out is not an empty board: the paper must not say that nothing runs.
         p.set(font="b", bold=False, align="left")
-        _text(p, "Keine aktiven Einsätze.\n")
+        if include_incidents_section:
+            _text(p, "Keine aktiven Einsätze.\n")
+        else:
+            _text(p, "Einsatzliste nicht mitgedruckt.\n")
 
     # --- Vehicle status ---
     if include_vehicles_section:
