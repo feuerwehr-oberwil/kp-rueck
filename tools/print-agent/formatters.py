@@ -3,6 +3,8 @@
 Formats assignment slips and board snapshots for the Epson thermal printer
 (80mm paper). Font A (48 chars) for headers, Font B (64 chars) for body text.
 
+Everything starts at the left edge, the QR code too (owner, 25.12.2026).
+
 Uses p.set() for font control and p._raw() with CP437 encoding for text
 to preserve German umlauts (the printer's default codepage is CP437).
 """
@@ -203,14 +205,14 @@ def format_assignment_slip(p: Network, payload: dict) -> None:
     # a real one were indistinguishable once torn off. It goes above the address because
     # that is the first thing read.
     if payload.get("training_flag"):
-        p.set(font="a", bold=True, align="center")
+        p.set(font="a", bold=True, align="left")
         _text(p, "*" * WIDTH_A + "\n")
         _text(p, "UEBUNG - KEIN ECHTER EINSATZ\n")
         _text(p, "*" * WIDTH_A + "\n")
 
-    # --- Location title (Font A bold, centered) ---
+    # --- Location title (Font A bold) ---
     _sep(p)
-    p.set(font="a", bold=True, align="center")
+    p.set(font="a", bold=True, align="left")
     if location:
         for line in _wrap_text(location, WIDTH_A):
             _text(p, f"{line}\n")
@@ -333,17 +335,17 @@ def format_assignment_slip(p: Network, payload: dict) -> None:
         p.set(font="b", bold=False, align="left")
         relevant = reko_summary.get("is_relevant")
         if relevant is not None:
-            _text(p, f" Relevant: {'Ja' if relevant else 'Nein'}\n")
+            _text(p, f"Relevant: {'Ja' if relevant else 'Nein'}\n")
         dangers = reko_summary.get("dangers", [])
         if dangers:
             for line in _wrap_text(f" Gefahren: {', '.join(dangers)}", WIDTH_B):
                 _text(p, f"{line}\n")
         personnel_count = reko_summary.get("personnel_count")
         if personnel_count:
-            _text(p, f" Personalbedarf: {personnel_count}\n")
+            _text(p, f"Personalbedarf: {personnel_count}\n")
         est_duration = reko_summary.get("estimated_duration")
         if est_duration:
-            _text(p, f" Dauer: {est_duration}h\n")
+            _text(p, f"Dauer: {est_duration}h\n")
         summary_text = reko_summary.get("summary_text", "")
         if summary_text:
             for line in _wrap_text(f" {summary_text}", WIDTH_B):
@@ -368,14 +370,14 @@ def format_assignment_slip(p: Network, payload: dict) -> None:
     feld_qr = payload.get("feld_qr", "")
     if feld_qr:
         _sep(p, "-")
-        p.set(font="a", bold=True, align="center")
+        p.set(font="a", bold=True, align="left")
         _text(p, "RAPPORT\n")
-        p.set(font="b", bold=False, align="center")
+        p.set(font="b", bold=False, align="left")
         _text(p, "Scannen: Angekommen / beendet / Rapport\n")
-        p.qr(feld_qr, size=_qr_box_size(feld_qr), center=True)
+        p.qr(feld_qr, size=_qr_box_size(feld_qr))
         feld_code = str(payload.get("feld_code") or "").strip()
         if feld_code:
-            p.set(font="a", bold=True, align="center")
+            p.set(font="a", bold=True, align="left")
             _text(p, f"Code: {_feld_code(feld_code)}\n")
 
     # --- Footer ---
@@ -386,7 +388,7 @@ def format_assignment_slip(p: Network, payload: dict) -> None:
     # or is torn early simply stops, and a partial slip missing its crew list looks exactly
     # like a complete slip for an incident with no crew assigned.
     _sep(p, "-")
-    p.set(font="b", bold=False, align="center")
+    p.set(font="b", bold=False, align="left")
     incident_id = payload.get("incident_id", "")
     if incident_id:
         _text(p, f"Ref: {str(incident_id)[:8]}\n")
@@ -402,9 +404,9 @@ def format_assignment_slip(p: Network, payload: dict) -> None:
 def format_test_print(p: Network, payload: dict) -> None:
     """Format and print a test slip to verify the full printing chain."""
     _sep(p)
-    p.set(font="a", bold=True, align="center")
+    p.set(font="a", bold=True, align="left")
     _text(p, "TESTDRUCK\n")
-    p.set(font="b", bold=False, align="center")
+    p.set(font="b", bold=False, align="left")
     _text(p, "KP Rueck Thermodruck\n")
     _sep(p)
 
@@ -418,7 +420,7 @@ def format_test_print(p: Network, payload: dict) -> None:
             _text(p, f"{line}\n")
 
     _sep(p, "-")
-    p.set(font="b", bold=False, align="center")
+    p.set(font="b", bold=False, align="left")
     _text(p, f"{_stamp(payload)}\n")
     p.cut()
 
@@ -445,13 +447,13 @@ def format_qr_code_slip(p: Network, payload: dict) -> None:
 
     _sep(p)
     if title:
-        p.set(font="a", bold=True, align="center")
+        p.set(font="a", bold=True, align="left")
         for line in _wrap_text(title, WIDTH_A):
             _text(p, f"{line}\n")
     _sep(p)
 
     if subtitle:
-        p.set(font="b", bold=False, align="center")
+        p.set(font="b", bold=False, align="left")
         for line in _wrap_text(subtitle, WIDTH_B):
             _text(p, f"{line}\n")
         _text(p, "\n")
@@ -460,28 +462,28 @@ def format_qr_code_slip(p: Network, payload: dict) -> None:
         # ec defaults to QR_ECLEVEL_L. The size is fitted to the content rather than fixed:
         # a check-in link carries a token and needs far more modules than a bare URL, so one
         # constant either wastes paper width on the long case or the roll on the short one.
-        p.qr(qr_content, size=_qr_box_size(qr_content), center=True)
-        p.set(font="b", bold=False, align="center")
+        p.qr(qr_content, size=_qr_box_size(qr_content))
+        p.set(font="b", bold=False, align="left")
         _text(p, "\nScannen zum Öffnen\n")
 
     if code:
         # Font A, bold, grouped: digits read once, at arm's length, with a
         # torch and a wet glove (`_feld_code`).
         _sep(p, "-")
-        p.set(font="b", bold=False, align="center")
+        p.set(font="b", bold=False, align="left")
         _text(p, "CODE EINGEBEN\n")
-        p.set(font="a", bold=True, align="center")
+        p.set(font="a", bold=True, align="left")
         _text(p, f"{_feld_code(code)}\n")
         # Only the date: a slip in the Magazin is compared against a calendar,
         # never against a clock. An unreadable date prints nothing at all — a
         # wrong expiry is worse than none.
         expiry = _date_only(valid_until)
         if expiry:
-            p.set(font="b", bold=False, align="center")
+            p.set(font="b", bold=False, align="left")
             _text(p, f"Gültig bis {expiry}\n")
 
     _sep(p, "-")
-    p.set(font="b", bold=False, align="center")
+    p.set(font="b", bold=False, align="left")
     _text(p, f"Gedruckt {_stamp(payload)}\n")
     p.cut()
 
@@ -496,13 +498,13 @@ def format_board_snapshot(p: Network, payload: dict) -> None:
     vehicle_status = payload.get("vehicle_status", [])
     personnel = payload.get("personnel_summary", {})
 
-    # --- Header (Font A bold, centered) ---
-    p.set(font="a", bold=True, align="center")
+    # --- Header (Font A bold) ---
+    p.set(font="a", bold=True, align="left")
     if training:
         _text(p, "ÜBUNG\n")
     else:
         _text(p, "EINSATZ\n")
-    p.set(font="b", bold=False, align="center")
+    p.set(font="b", bold=False, align="left")
     if len(event_name) > WIDTH_B:
         event_name = event_name[:WIDTH_B - 3] + "..."
     _text(p, f"{event_name}\n")
@@ -563,7 +565,7 @@ def format_board_snapshot(p: Network, payload: dict) -> None:
                 for line in _wrap_text(f" {description}", WIDTH_B):
                     _text(p, f"{line}\n")
             if contact:
-                _text(p, f" Tel: {contact}\n")
+                _text(p, f"Tel: {contact}\n")
             if inc_vehicles:
                 # Handle both string list (legacy) and object list (new format)
                 if inc_vehicles and isinstance(inc_vehicles[0], dict):
@@ -616,7 +618,7 @@ def format_board_snapshot(p: Network, payload: dict) -> None:
             available = v.get("available", False)
             check = "X" if available else " "
             status_text = "Frei" if available else "Belegt"
-            line = f"[{check}] {name} {status_text}"
+            line = f"[{check}] {name} ({status_text})"
             for wrapped in _wrap_text(line, WIDTH_B):
                 _text(p, f"{wrapped}\n")
 
@@ -646,7 +648,7 @@ def format_board_snapshot(p: Network, payload: dict) -> None:
                     _text(p, f"{wrapped}\n")
 
     _sep(p, "-")
-    p.set(font="b", bold=False, align="center")
+    p.set(font="b", bold=False, align="left")
     _text(p, f"{_stamp(payload)}\n")
     p.cut()
 
@@ -666,9 +668,9 @@ def format_abholliste(p: Network, payload: dict) -> None:
     training = payload.get("training_flag", False)
     units = payload.get("units", [])
 
-    p.set(font="a", bold=True, align="center")
+    p.set(font="a", bold=True, align="left")
     _text(p, "ABHOLLISTE\n")
-    p.set(font="b", bold=False, align="center")
+    p.set(font="b", bold=False, align="left")
     if training:
         _text(p, "ÜBUNG\n")
     if len(event_name) > WIDTH_B:
@@ -705,7 +707,7 @@ def format_abholliste(p: Network, payload: dict) -> None:
             # host's zone, so a UTC host printed «seit 00:30» over a footer of 01:30.
             since = _to_local(unit.get("since"))
             if since is not None:
-                _text(p, f"   seit {since.strftime('%d.%m. %H:%M')}\n")
+                _text(p, f"seit {since.strftime('%d.%m. %H:%M')}\n")
             _text(p, "\n")
 
         p.set(font="b", bold=False, align="left")
@@ -717,7 +719,7 @@ def format_abholliste(p: Network, payload: dict) -> None:
             _text(p, f"{line}\n")
 
     _sep(p, "-")
-    p.set(font="b", bold=False, align="center")
+    p.set(font="b", bold=False, align="left")
     _text(p, f"{_stamp(payload)}\n")
     p.cut()
 

@@ -318,6 +318,10 @@ will keep holding.
   «Brandgefahr» and the free text «Weitere Gefahren»; the free text was missing on `/feld`, in the
   Funkdurchsage and on the A4 print too. The Gefahren line on the Zettel wraps now; for that a
   station updates its print agent.
+- **Everything on a slip starts at the left edge.** Address, «RAPPORT», QR code, code, reference, date
+  and «ENDE» stood in the centre, the rest at the left. All slips look the same now: Einsatzzettel,
+  board slip, QR slip, Abholliste and test print. The board slip has the state of a vehicle in
+  brackets: «[ ] TLF (Belegt)». A station updates its print agent for this.
 - **The WhatsApp text says when the Reko could not be read.** It looked complete without the Reko.
   Now the text itself and a message name the gap. The dialog after «Disponiert» copies the same text
   as the detail: it never had the Reko.
