@@ -47,7 +47,7 @@ from ..models import (
 from . import paper_palette as paper
 from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
-from .einsatz_resources import ResourceRow, rows_now
+from .einsatz_resources import ResourceRow, leader_now, rows_now
 from .incident_leader import effective_leader_ids
 from .journal import open_pendenzen
 from .notification_params import danger_words, duration_hours_de
@@ -234,8 +234,7 @@ def _leader_ids(data: EventReportData, inc: Incident) -> set[uuid.UUID]:
     incident has no active assignments left at all, so the flag alone answers
     "nobody" for every Schadenplatz that is already done.
     """
-    active = {a.resource_id for a in _rows_now(data, inc) if a.resource_type == "personnel" and a.is_leader}
-    return effective_leader_ids(inc, active)
+    return effective_leader_ids(inc, leader_now(*data.rows_of(inc)))
 
 
 def _rank_key(person: Personnel) -> tuple[int, int, str]:

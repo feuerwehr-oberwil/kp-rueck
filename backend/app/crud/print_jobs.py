@@ -28,7 +28,7 @@ from ..models import (
     Vehicle,
 )
 from ..services import print_signal
-from ..services.einsatz_resources import rows_now
+from ..services.einsatz_resources import leader_now, rows_now
 from ..services.notification_params import danger_words
 from ..services.person_label import person_text, roster_namesakes
 from ..services.tokens import generate_feld_token
@@ -388,7 +388,7 @@ async def build_assignment_payload(db: AsyncSession, incident: Incident) -> dict
     # Einsatzleiter rides along on the slip: the crew that reads it off the
     # printer is exactly the audience that needs to know who is leading, and
     # they have no board to look at.
-    leader_ids = {a.resource_id for a in active_assignments if a.resource_type == "personnel" and a.is_leader}
+    leader_ids = leader_now(incident.assignments, route_rows)
     crew = []
     if personnel_ids:
         # Ordered, because the EL-first sort below is STABLE: without this the
@@ -620,7 +620,7 @@ async def build_board_payload(
         # Get crew details (exclude reko personnel). `is_leader` rides along so
         # the board snapshot marks the Einsatzleiter the same way the
         # per-incident slip does — the formatter already reads it.
-        leader_ids = {a.resource_id for a in rows if a.resource_type == "personnel" and a.is_leader}
+        leader_ids = leader_now(inc.assignments, [r for r in route_rows if r.incident_group_id == inc.group_id])
         crew: list[dict[str, Any]] = [
             {
                 "name": person_text(p.name, p.kennung, shared),

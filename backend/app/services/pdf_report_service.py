@@ -47,7 +47,7 @@ from ..schemas.journal import JournalEntryOut
 from . import paper_palette as paper
 from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
-from .einsatz_resources import ResourceRow, rows_ever
+from .einsatz_resources import ResourceRow, leader_now, rows_ever
 from .incident_leader import effective_leader_ids
 from .journal import merged_into as journal_merged_into
 from .photo_storage import ExportPhoto
@@ -1302,14 +1302,9 @@ def _incident_detail(
     inc_transitions = [t for t in data.transitions if t.incident_id == inc.id]
     out_at = min((t.timestamp for t in inc_transitions if t.to_status in ("enroute", "active")), default=None)
     inc_assignments = rows_ever(inc, own, route, out_at)
-    leader_ids = effective_leader_ids(
-        inc,
-        {
-            a.resource_id
-            for a in inc_assignments
-            if a.resource_type == "personnel" and a.unassigned_at is None and a.is_leader
-        },
-    )
+    # Of a finished stop the leader on record: the Auftrag can have another one since.
+    on_record = inc.completed_at is not None and inc.leader_personnel_id is not None
+    leader_ids = effective_leader_ids(inc, () if on_record else leader_now(own, route))
     for res_type, label in (
         ("personnel", LABELS["crew"]),
         ("vehicle", LABELS["mittel"]),

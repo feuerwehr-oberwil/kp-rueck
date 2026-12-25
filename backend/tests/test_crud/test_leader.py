@@ -16,11 +16,14 @@ corresponds to a bug that actually shipped in review:
 - Reko personnel are out on reconnaissance and do not lead
 """
 
+import re
+from io import BytesIO
 from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
 import pytest_asyncio
+from pypdf import PdfReader
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -29,7 +32,21 @@ from app import schemas
 from app.crud import assignments as assignment_crud
 from app.crud import incidents as incident_crud
 from app.crud import print_jobs as print_job_crud
-from app.models import Event, EventSpecialFunction, Incident, IncidentAssignment, Personnel, User, Vehicle
+from app.crud.group_assignments import mirror_to_auftrag
+from app.models import (
+    Event,
+    EventSpecialFunction,
+    Incident,
+    IncidentAssignment,
+    IncidentGroup,
+    IncidentGroupAssignment,
+    Personnel,
+    User,
+    Vehicle,
+)
+from app.services.audit_export_service import collect_event_report_data
+from app.services.lageblatt_service import _detail_rows
+from app.services.pdf_report_service import build_event_report_pdf
 from app.utils.error_codes import DomainError
 
 
@@ -347,6 +364,112 @@ class TestEinsatzzettelCrewOrder:
         crew = [c["name"] for c in await self._payload_crew(db_session, incident)]
 
         assert crew == ["Offi Olivia", "Mann Anna", "Mann Bea", "Mann Cara", "Mann Dora"]
+
+
+class TestOneLeaderOnEveryPaper:
+    """After «Wir übernehmen» the crew is on the Einsatz and on its Auftrag, and each has its own
+    leader flag. On paper there is one Einsatzleiter, the one of the board: the Auftrag's, and the
+    Einsatz's own only when the Auftrag has none.
+    """
+
+    CREW = {"Offi Olivia": "Offizier", "Mann Max": "Mannschaft"}
+
+    async def _take_over(self, db_session, incident, event, user, *names: str) -> None:
+        """``names`` are on the Einsatz and on its Auftrag, Max in any case on the Auftrag."""
+        crew = {name: await _person(db_session, name, role) for name, role in self.CREW.items()}
+        for name in names:
+            await _assign(db_session, incident, crew[name], user)
+        route = IncidentGroup(id=uuid4(), event_id=event.id, name="Nord")
+        db_session.add(route)
+        await db_session.flush()
+        incident.group_id = route.id
+        await mirror_to_auftrag(db_session, route.id, incident.id)
+        if "Mann Max" not in names:
+            max_id = crew["Mann Max"].id
+            db_session.add(
+                IncidentGroupAssignment(incident_group_id=route.id, resource_type="personnel", resource_id=max_id)
+            )
+        await db_session.commit()
+
+    async def _lead_the_auftrag(self, db_session, name: str | None) -> None:
+        rows = (
+            await db_session.execute(
+                select(IncidentGroupAssignment, Personnel.name).join(
+                    Personnel, Personnel.id == IncidentGroupAssignment.resource_id
+                )
+            )
+        ).all()
+        for leads in (False, True):  # the old one first: the index allows one at a time
+            for row, person in rows:
+                if leads == (person == name):
+                    row.is_leader = leads
+            await db_session.flush()
+        await db_session.commit()
+
+    def _order_in_the_report(self, data) -> list[str]:
+        pdf = PdfReader(BytesIO(build_event_report_pdf(data, "editor")))
+        text = "\n".join(page.extract_text() for page in pdf.pages)
+        # With the time of the assignment, so not the overview table.
+        return re.findall(rf"({'|'.join(self.CREW)}) \((?:Auftrag «Nord», )?(?:seit|\d)", text)
+
+    @pytest.mark.parametrize(
+        ("on_the_einsatz", "leads_the_auftrag", "leader", "other"),
+        [
+            (["Offi Olivia", "Mann Max"], "Mann Max", "Mann Max", "Offi Olivia"),
+            (["Offi Olivia"], "Mann Max", "Mann Max", "Offi Olivia"),
+            (["Offi Olivia", "Mann Max"], None, "Offi Olivia", "Mann Max"),
+        ],
+        ids=["another one of the crew", "one who is only on the Auftrag", "the Auftrag has none"],
+    )
+    async def test_it_is_the_leader_of_the_auftrag(
+        self, db_session, incident, event, user, on_the_einsatz, leads_the_auftrag, leader, other
+    ):
+        await self._take_over(db_session, incident, event, user, *on_the_einsatz)
+        await self._lead_the_auftrag(db_session, leads_the_auftrag)
+        assert await _leaders(db_session, incident.id) == ["Offi Olivia"]
+
+        incident = await db_session.scalar(
+            select(Incident).options(selectinload(Incident.assignments)).where(Incident.id == incident.id)
+        )
+        slip = (await print_job_crud.build_assignment_payload(db_session, incident))["crew"]
+        board = (await print_job_crud.build_board_payload(db_session, event))["incidents"][0]["crew"]
+        data = await collect_event_report_data(db_session, event.id)
+        assert {
+            "Einsatzzettel": [member["name"] for member in slip if member["is_leader"]],
+            "board slip": [member["name"] for member in board if member["is_leader"]],
+            # These two name the leader first.
+            "Lageblatt": sorted(self.CREW, key=dict(_detail_rows(data, incident, ""))["Personal"].index),
+            "Einsatzbericht": self._order_in_the_report(data),
+        } == {
+            "Einsatzzettel": [leader],
+            "board slip": [leader],
+            "Lageblatt": [leader, other],
+            "Einsatzbericht": [leader, other],
+        }
+
+    async def test_a_finished_stop_keeps_the_leader_on_record(self, db_session, incident, event, user, mock_request):
+        await self._take_over(db_session, incident, event, user, "Mann Max", "Offi Olivia")
+        next_stop = Incident(
+            id=uuid4(),
+            title="Next stop",
+            type="elementarereignis",
+            priority="medium",
+            status="incoming",
+            event_id=event.id,
+            group_id=incident.group_id,
+            group_position=1,
+        )
+        db_session.add(next_stop)
+        await db_session.commit()
+        await incident_crud.update_incident_status(
+            db=db_session, incident_id=incident.id, new_status="complete", current_user=user, request=mock_request
+        )
+        # The Auftrag drives on with another leader.
+        await self._lead_the_auftrag(db_session, "Mann Max")
+
+        data = await collect_event_report_data(db_session, event.id)
+        data.incidents = [stop for stop in data.incidents if stop.id == incident.id]
+        assert self._order_in_the_report(data)[0] == "Offi Olivia"
 
 
 class TestLeaderOfRecord:

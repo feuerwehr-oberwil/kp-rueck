@@ -200,7 +200,10 @@ async def test_what_an_auftrag_holds_is_on_every_stop_and_is_not_free(db_session
 
     payload = await build_board_payload(db_session, test_event)
 
-    for einsatz, stays in zip(payload["incidents"], (True, False), strict=True):
+    stays_at = {"Stopp 1": True, "Stopp 2": False}
+    assert sorted(einsatz["title"] for einsatz in payload["incidents"]) == sorted(stays_at)
+    for einsatz in payload["incidents"]:
+        stays = stays_at[einsatz["title"]]
         assert sorted((v["name"], v["driver_stay"]) for v in einsatz["vehicles"]) == [("Pio", False), ("TLF", stays)]
         assert sorted((c["name"], c["is_leader"]) for c in einsatz["crew"]) == [
             ("Lea Muster", True),
