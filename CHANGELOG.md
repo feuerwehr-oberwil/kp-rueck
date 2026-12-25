@@ -415,6 +415,13 @@ will keep holding.
   - A «Mittel» card reads «Mittel → Normal in KP Front». The alarm-intake guide now says what a
     relay to both apps sends: `priority` `HIGH`/`LOW`, no `type`.
 
+- **One alarm rings once also when Divera's answer gets lost.** Without an answer, KP Rück sent the
+  same alarm again after 15 seconds, up to three times, and each try could ring as a new alarm. Now
+  it looks first if the alarm is there. If it is not, or the look fails, it sends again as before: a
+  missing alarm is worse than a double one.
+- **KP Rück changes only its own alarm at Divera.** An alarm that is sent again updates the one from
+  before. It took the newest alarm of Divera's list, without a look at the number. Now the number
+  must be exactly the one of the Einsatz.
 - **The Divera poll finds a missed alarm behind 50 known ones.** Each poll took the 50 newest
   open alarms and stopped, known or not: with more open alarms than that (a storm night), the
   oldest one a webhook missed never reached the pool. The cap now counts only the alarms a poll
