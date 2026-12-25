@@ -3473,6 +3473,8 @@
     "whatsapp": {
       "copiedTitle": "Copié dans le presse-papiers",
       "copiedDescription": "L’annonce d’intervention a été copiée au format WhatsApp.",
+      "copiedWithoutRekoTitle": "Copié sans la reconnaissance",
+      "copiedWithoutRekoDescription": "Le rapport de reconnaissance n’a pas été chargé, le texte le dit aussi. Copie de nouveau pour avoir le texte complet.",
       "copyFailedTitle": "Non copié",
       "copyFailedDescription": "Le message n’a pas pu être copié dans le presse-papiers."
     },

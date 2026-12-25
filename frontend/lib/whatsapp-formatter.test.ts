@@ -55,3 +55,11 @@ describe("formatWhatsAppMessage — vehicles without a driver", () => {
     expect(message).toContain("Pio · Omega 3")
   })
 })
+
+describe("formatWhatsAppMessage — a Reko that could not be read", () => {
+  it("says so in the text itself, so the message never looks complete", () => {
+    const message = formatWhatsAppMessage({ operation, materials: [], rekoReport: "unreadable", template: "{reko}" })
+    expect(message).toContain("*REKO*")
+    expect(message).toContain("Reko-Bericht nicht geladen – Gefahren beim KP nachfragen")
+  })
+})

@@ -8,7 +8,6 @@ import { ShellLoader } from '@/components/ui/shell-loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { type Material, type Operation } from "@/lib/contexts/operations-context"
 import { useWhatsAppCopy } from "@/lib/hooks/use-whatsapp-copy"
-import { type VehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import { detailTabLayout, type DetailLayout } from "@/components/kanban/operation-detail-tab-layout"
 import { KpFrontHandoffDialog, useKpFrontHandoffOffer } from "@/components/kanban/kp-front-handoff-dialog"
 
@@ -111,7 +110,6 @@ export function OperationDetailActionBar({
   canEdit,
   acceptsAssignments,
   materials,
-  vehicleDrivers,
   onDelete,
   diveraEnabled,
   onSendDivera,
@@ -123,7 +121,6 @@ export function OperationDetailActionBar({
   canEdit: boolean
   acceptsAssignments: boolean
   materials: Material[]
-  vehicleDrivers: VehicleDrivers
   onDelete?: (operationId: string) => void
   diveraEnabled?: boolean
   onSendDivera?: (operation: Operation) => void
@@ -133,7 +130,7 @@ export function OperationDetailActionBar({
   const t = useTranslations('kanban')
   const { dense } = detailTabLayout(layout)
   const { isCopying: isCopyingWhatsApp, copy: handleCopyWhatsApp } =
-    useWhatsAppCopy({ operation, materials, vehicleDrivers })
+    useWhatsAppCopy({ operation, materials })
   const kpFront = useKpFrontHandoffOffer(canEdit)
   const [kpFrontOpen, setKpFrontOpen] = useState(false)
   const diveraShown = canEdit && diveraEnabled && onSendDivera !== undefined
@@ -149,7 +146,7 @@ export function OperationDetailActionBar({
         dense={dense}
         disabled={isCopyingWhatsApp}
         busy={isCopyingWhatsApp}
-        onClick={handleCopyWhatsApp}
+        onClick={() => void handleCopyWhatsApp()}
       />
 
       {/* Not on a stop: its resources belong to the Auftrag («Aus Auftrag lösen» stays).

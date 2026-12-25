@@ -3674,6 +3674,8 @@
     "whatsapp": {
       "copiedTitle": "In Zwischenablage kopiert",
       "copiedDescription": "Die Einsatzmeldung wurde für WhatsApp formatiert kopiert.",
+      "copiedWithoutRekoTitle": "Ohne Reko kopiert",
+      "copiedWithoutRekoDescription": "Der Reko-Bericht wurde nicht geladen, das steht auch im Text. Für den ganzen Text nochmals kopieren.",
       "copyFailedTitle": "Nicht kopiert",
       "copyFailedDescription": "Die Nachricht konnte nicht in die Zwischenablage kopiert werden."
     },

@@ -644,7 +644,6 @@ export function OperationDetailContent({
           canEdit={canEdit}
           acceptsAssignments={acceptsAssignments}
           materials={materials}
-          vehicleDrivers={vehicleDrivers}
           onDelete={onDelete}
           diveraEnabled={diveraEnabled}
           onSendDivera={onSendDivera}
