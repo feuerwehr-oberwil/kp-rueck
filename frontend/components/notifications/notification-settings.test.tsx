@@ -66,6 +66,20 @@ describe('NotificationSettingsCard', () => {
     expect(mocks.updateNotificationSettings).toHaveBeenCalledExactlyOnceWith({ toast_duration_seconds: 12 })
   })
 
+  it('saves a material threshold once it is typed out, also after the field was emptied', async () => {
+    renderCard()
+    const threshold = await screen.findByRole('spinbutton', { name: 'Atemschutz' })
+    await userEvent.clear(threshold)
+    await userEvent.type(threshold, '12')
+    expect(threshold).toHaveValue(12)
+    expect(mocks.updateNotificationSettings).not.toHaveBeenCalled()
+    await userEvent.tab()
+    expect(mocks.updateNotificationSettings).toHaveBeenCalledExactlyOnceWith({
+      material_depletion_threshold: { Atemschutz: 12 },
+    })
+    expect(screen.getByRole('spinbutton', { name: 'Atemschutz' })).toHaveValue(12)
+  })
+
   it('offers nothing to change while the values are on their way, and says so', async () => {
     let arrive: (settings: NotificationSettings) => void = () => {}
     mocks.getNotificationSettings.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
