@@ -26,6 +26,7 @@ import { FeldRapportForm, type RapportTransport } from '@/components/feld/feld-r
 import { useMaterialRelease } from '@/lib/hooks/use-material-release'
 import { DetailGroupHeading } from '@/components/kanban/detail-field'
 import { apiClient } from '@/lib/api-client'
+import { useAuth } from '@/lib/contexts/auth-context'
 import { cn } from '@/lib/utils'
 import type { ApiRapportUpdate, ApiSchadenplatzRapport } from '@/lib/api/types'
 
@@ -71,6 +72,7 @@ export function SchadenplatzRapportSection({
   // crew files on /feld – a reload mid-typing would cost the operator's text or overwrite the
   // crew's answers. Reopening the detail shows the filed rapport.
 
+  const userId = useAuth().user?.id ?? null
   const transport: RapportTransport = useMemo(
     () => ({
       load: () => apiClient.getIncidentRapport(incidentId),
@@ -80,13 +82,15 @@ export function SchadenplatzRapportSection({
       // storage and the same files as the field upload — only the door and the
       // provenance differ.
       photos: {
-        upload: async (file: File) => (await apiClient.uploadRapportPhoto(incidentId, file)).filename ?? '',
+        scope: `board-rapport/${incidentId}@${userId}`,
+        upload: async (file: File, photoId: string) =>
+          (await apiClient.uploadRapportPhoto(incidentId, file, photoId)).filename ?? '',
         remove: async (filename: string) => {
           await apiClient.deleteRapportPhoto(incidentId, filename)
         },
       },
     }),
-    [incidentId],
+    [incidentId, userId],
   )
 
   // Editors only (the wall's read-only mount has nobody to click it), and only once a

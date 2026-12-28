@@ -8,6 +8,7 @@ vi.mock('@/components/feld/feld-rapport-form', () => ({
 const useMaterialRelease = vi.hoisted(() => vi.fn(() => ({ units: [], releasing: false, release: vi.fn() })))
 vi.mock('@/lib/hooks/use-material-release', () => ({ useMaterialRelease }))
 vi.mock('@/lib/api-client', () => ({ apiClient: {} }))
+vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }))
 
 import { SchadenplatzRapportSection } from '@/components/kanban/schadenplatz-rapport-section'
 

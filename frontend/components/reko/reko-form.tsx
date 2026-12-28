@@ -20,7 +20,7 @@ import {
   type RekoFormData,
 } from '@/components/reko/reko-report-form'
 import {
-  applyDraft, changedFields, conflictsWithServer, draftFields, ReportDrafts,
+  applyDraft, changedFields, conflictsWithServer, draftFields, draftOwner, ReportDrafts,
   type DraftChanges, type RecoverableDraft, type StoredRevision,
 } from './field-draft'
 import { telHref } from '@/lib/phone'
@@ -584,9 +584,11 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
           busy={isSaving}
           onSubmit={handleSubmit}
           photos={{
+            // The owner of the text drafts: the next person on this phone gets neither.
+            scope: `reko/${incidentId}@${draftOwner(personnelId, token)}`,
             url: (filename) => linkPhotoUrl(incidentId, token, filename),
-            upload: async (file, onProgress) =>
-              (await apiClient.uploadRekoPhoto(incidentId, token, file, onProgress)).filename,
+            upload: async (file, photoId, onProgress) =>
+              (await apiClient.uploadRekoPhoto(incidentId, token, file, photoId, onProgress)).filename,
             remove: (filename) => apiClient.deleteRekoPhoto(incidentId, token, filename),
           }}
           /* «Ich bin vor Ort» sits beside the send in the footer until it is reported (owner

@@ -3161,6 +3161,7 @@
       "offlineTitle": "{count, plural, one {# Foto wartet auf Verbindung} other {# Fotos warten auf Verbindung}}",
       "offlineBody": "Sie bleiben auf dem Gerät und gehen automatisch raus, sobald wieder Netz da ist.",
       "offlineHint": "Nichts geht verloren – nicht nochmals fotografieren.",
+      "notKept": "Dieses Gerät kann Fotos nicht sichern. Seite offen lassen, bis alles gesendet ist.",
       "chooseFile": "Datei wählen",
       "denseHint": "ziehen, einfügen oder Datei wählen",
       "photoNumber": "Foto {number}",

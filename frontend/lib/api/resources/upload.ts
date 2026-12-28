@@ -25,6 +25,9 @@ export type PhotoUploadProgress = (fraction: number) => void
  * That is what a bar per photo needs, and the bar is what turns "4 Fotos
  * konnten nicht hochgeladen werden" into something a crew can act on.
  *
+ * `photoId` is the device's own id for the photo: the server answers a repeat (the first
+ * answer got lost) with the photo it has instead of storing a second one.
+ *
  * One attempt. Retrying is the caller's business (`components/reko/photo-upload.tsx`),
  * because it is the caller that keeps the file and shows which photo is on
  * its second try.
@@ -32,11 +35,13 @@ export type PhotoUploadProgress = (fraction: number) => void
 export function uploadPhotoFile<T>(
   path: string,
   file: File,
+  photoId: string,
   headers: Record<string, string> = {},
   onProgress?: PhotoUploadProgress,
 ): Promise<T> {
   const formData = new FormData()
   formData.append('file', file)
+  formData.append('client_photo_id', photoId)
 
   const url = `${getApiUrl()}${path}`
 

@@ -103,10 +103,12 @@ export function RekoReportGateDialog({
 
   const photos = useMemo(
     () => ({
-      upload: async (file: File) => (await apiClient.uploadRekoPhotoAsEditor(incidentId, file)).filename,
+      scope: `board-reko/${incidentId}@${userId}`,
+      upload: async (file: File, photoId: string) =>
+        (await apiClient.uploadRekoPhotoAsEditor(incidentId, file, photoId)).filename,
       remove: (filename: string) => apiClient.deleteRekoPhotoAsEditor(incidentId, filename),
     }),
-    [incidentId],
+    [incidentId, userId],
   )
   // The gate's own photo viewer, through the session's door (`?view=full`, logged).
   const viewerPhotos = useMemo(() => ({

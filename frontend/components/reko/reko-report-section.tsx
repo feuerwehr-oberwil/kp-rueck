@@ -154,10 +154,12 @@ export default function RekoReportSection({
    */
   const photoTransport = useMemo(
     () => ({
-      upload: async (file: File) => (await apiClient.uploadRekoPhotoAsEditor(incidentId, file)).filename,
+      scope: `board-reko/${incidentId}@${userId}`,
+      upload: async (file: File, photoId: string) =>
+        (await apiClient.uploadRekoPhotoAsEditor(incidentId, file, photoId)).filename,
       remove: (filename: string) => apiClient.deleteRekoPhotoAsEditor(incidentId, filename),
     }),
-    [incidentId],
+    [incidentId, userId],
   )
 
   // The incident's viewer gets the photos this block shows: the form's on the board, the

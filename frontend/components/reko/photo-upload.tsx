@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
+import { useKeptPhotos } from '@/lib/hooks/use-kept-photos'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,8 @@ import { toast } from 'sonner'
 import { translateOutsideReact } from '@/lib/i18n-messages'
 import { getApiUrl } from '@/lib/env'
 import { cn } from '@/lib/utils'
+import { randomUuid } from '@/lib/utils/validation'
+import { forgetPhoto, keepPhoto, sendOnce, type WaitingPhoto } from '@/lib/waiting-photos'
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 
@@ -115,10 +118,17 @@ async function convertToJpeg(file: File): Promise<File> {
  * grows an "if" that only one side ever tests.
  */
 export interface PhotoTransport {
-  /** Store the file; resolve with the server-side filename. `onProgress` is
+  /**
+   * Whose waiting photos these are: door, Einsatz and person, e.g. `feld/<incident>@<person>`.
+   * A photo kept on the device comes back only where the scope is the same – never at another
+   * Einsatz or for the next person on a shared phone. Holds no token (it is stored).
+   */
+  scope: string
+  /** Store the file; resolve with the server-side filename. `photoId` is this device's id for
+   *  the photo: sent again with it, the server answers the photo it has. `onProgress` is
    *  called with 0…1 while the bytes go out — the doors that can report it pass
    *  it on, the ones that cannot simply ignore the argument. */
-  upload: (file: File, onProgress?: (fraction: number) => void) => Promise<string>
+  upload: (file: File, photoId: string, onProgress?: (fraction: number) => void) => Promise<string>
   remove: (filename: string) => Promise<void>
   /**
    * Where to READ a stored photo back from. Optional, and the default is the
@@ -148,14 +158,11 @@ type QueuedState =
   | { status: 'done' }
   | { status: 'failed'; message: string; attempts: number }
 
-interface QueuedPhoto {
-  /** Local id — the server filename does not exist yet, and may never. */
-  id: string
-  /** The camera's own name, so a crew can tell four storm photos apart. */
-  name: string
-  /** Already converted and downscaled: a retry must not redo that work, and
-   *  keeping the file is what makes «nicht nochmals fotografieren» true. */
-  file: File
+/** `file` is already converted and downscaled: a retry must not redo that work. */
+interface QueuedPhoto extends WaitingPhoto {
+  /** Stored on this device (`lib/waiting-photos.ts`), which is what makes «nicht nochmals
+   *  fotografieren» true. False: only this page holds the photo. */
+  kept: boolean
   previewUrl: string
   state: QueuedState
 }
@@ -282,8 +289,10 @@ export default function PhotoUpload({
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       patchQueue(item.id, { status: 'uploading', progress: 0, attempt })
       try {
-        const filename = await transport.upload(item.file, fraction =>
-          patchQueue(item.id, { status: 'uploading', progress: fraction, attempt }),
+        const filename = await sendOnce(item.id, () =>
+          transport.upload(item.file, item.id, fraction =>
+            patchQueue(item.id, { status: 'uploading', progress: fraction, attempt }),
+          ),
         )
         // The local blob keeps serving the preview, now under the server name.
         setLocalPreviews(prev => {
@@ -291,7 +300,8 @@ export default function PhotoUpload({
           next.set(filename, item.previewUrl)
           return next
         })
-        onPhotosChange(current => [...current, filename])
+        // A repeat of a photo the report already showed when it was loaded is no second one.
+        onPhotosChange(current => (current.includes(filename) ? current : [...current, filename]))
         patchQueue(item.id, { status: 'done' })
         return
       } catch (error) {
@@ -326,6 +336,24 @@ export default function PhotoUpload({
     }
   }, [sendOne, commitQueue])
 
+  /** Photos join the queue once each, and the sending goes on. */
+  const enqueue = useCallback((photos: (WaitingPhoto & { kept: boolean })[]) => {
+    const added = photos.filter(photo => !queueRef.current.some(item => item.id === photo.id))
+    if (added.length === 0) return
+    commitQueue([
+      ...queueRef.current,
+      ...added.map(photo => ({
+        ...photo,
+        previewUrl: URL.createObjectURL(photo.file),
+        state: { status: 'waiting' as const },
+      })),
+    ])
+    void pump()
+  }, [commitQueue, pump])
+
+  // What waited when this form was last closed goes on by itself.
+  useKeptPhotos(transport.scope, disabled, photos => enqueue(photos.map(photo => ({ ...photo, kept: true }))))
+
   /** Was there a stretch without a network to come back FROM? */
   const wasOffline = useRef(false)
 
@@ -354,7 +382,7 @@ export default function PhotoUpload({
 
     setPreparing(true)
     try {
-      const prepared: QueuedPhoto[] = []
+      const prepared: (WaitingPhoto & { kept: boolean })[] = []
       for (const file of Array.from(files)) {
         if (!file.type.startsWith('image/')) {
           toast.error(t('notAnImage', { name: file.name }))
@@ -377,18 +405,11 @@ export default function PhotoUpload({
           toast.error(t('tooLarge', { name: file.name }))
           continue
         }
-        prepared.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          name: file.name,
-          file: uploadFile,
-          previewUrl: URL.createObjectURL(uploadFile),
-          state: { status: 'waiting' },
-        })
+        const photo = { id: randomUuid(), name: file.name, file: uploadFile }
+        // On the device before its row says «Wartet».
+        prepared.push({ ...photo, kept: await keepPhoto({ ...photo, scope: transport.scope }) })
       }
-      if (prepared.length > 0) {
-        commitQueue([...queueRef.current, ...prepared])
-        void pump()
-      }
+      enqueue(prepared)
     } finally {
       setPreparing(false)
       // Reset file inputs
@@ -433,13 +454,16 @@ export default function PhotoUpload({
   /** Give up on a photo. The file is dropped, so the sentence about nothing
    *  being lost stops applying — which is why this is a deliberate tap. */
   const discardOne = (id: string) => {
+    void forgetPhoto(id)
     const item = queueRef.current.find(entry => entry.id === id)
     if (item) URL.revokeObjectURL(item.previewUrl)
     const rest = queueRef.current.filter(entry => entry.id !== id)
     commitQueue(rest.every(entry => entry.state.status === 'done') ? [] : rest)
   }
 
-  const queuedCount = queue.filter(item => item.state.status !== 'done').length
+  const unsent = queue.filter(item => item.state.status !== 'done')
+  const queuedCount = unsent.length
+  const allKept = unsent.every(item => item.kept)
   const doneCount = queue.filter(item => item.state.status === 'done').length
 
   /** The photo whose ✕ was pressed: the question before the file is gone from the server. */
@@ -565,12 +589,19 @@ export default function PhotoUpload({
 
       {/* No network and photos still in hand: not a fault, and the important
           sentence is the last one — the picture is on the phone, so nobody has
-          to walk back and take it again. */}
+          to walk back and take it again. A phone that cannot store it says so
+          instead: then only this open page holds the picture. */}
       {!online && queuedCount > 0 && (
         <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
           <p className="font-medium">{t('offlineTitle', { count: queuedCount })}</p>
-          <p className="mt-0.5">{t('offlineBody')}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{t('offlineHint')}</p>
+          {allKept ? (
+            <>
+              <p className="mt-0.5">{t('offlineBody')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('offlineHint')}</p>
+            </>
+          ) : (
+            <p className="mt-0.5">{t('notKept')}</p>
+          )}
         </div>
       )}
 
