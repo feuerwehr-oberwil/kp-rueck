@@ -476,8 +476,8 @@ class PhotoStorageService:
         return False
 
     def delete_incident_photos(self, incident_ids: Iterable[uuid.UUID]) -> None:
-        """Remove the photo directories of Einsätze that are gone (the demo frees the Ereignisse
-        of a visitor who is away, api/health.py). Best effort: a missing directory is fine."""
+        """Remove the photo directories of Einsätze that are gone (an Ereignis deleted for good,
+        crud/events.py; the demo's Ereignisse of a visitor who is away, api/health.py). Best effort: a missing directory is fine."""
         for incident_id in incident_ids:
             shutil.rmtree(self._inside_photos_dir(str(incident_id)), ignore_errors=True)
 
