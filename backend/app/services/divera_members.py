@@ -25,6 +25,10 @@ logger = logging.getLogger(__name__)
 DIVERA_PULL_BASE_URL = settings.divera_api_url
 
 
+#: The width of `personnel.name` (`schemas.fields.PersonName`).
+MAX_NAME_LENGTH = 100
+
+
 def _normalize_name(name: str) -> str:
     """Normalize a name for comparison (lowercase, strip accents, collapse whitespace)."""
     name = " ".join(name.split()).strip().lower()
@@ -98,7 +102,9 @@ async def fetch_divera_members() -> list[dict[str, Any]]:
         lastname = (member_info.get("lastname") or "").strip()
         stdformat_name = (member_info.get("stdformat_name") or "").strip()
 
-        name = _format_name(stdformat_name, firstname, lastname)
+        # Cut here to what the roster stores, so that one member never fails the whole sync and
+        # the next sync compares the same name.
+        name = _as_written(_format_name(stdformat_name, firstname, lastname) or "")[:MAX_NAME_LENGTH].rstrip()
         if not name:
             continue  # Skip members without a name
 

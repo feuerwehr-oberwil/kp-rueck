@@ -8,12 +8,14 @@ outbound alarms. The deprecated ``personnel.divera_user_id`` dual-write is gone.
 from unittest.mock import MagicMock
 from uuid import uuid4
 
+import httpx
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Personnel, PersonnelExternalIdentity, User
+from app.services import divera_members
 from app.services.divera_members import build_sync_preview, execute_sync
 
 
@@ -266,3 +268,33 @@ async def test_sync_counts_no_rename_of_a_person_who_is_gone(db_session: AsyncSe
     result = await execute_sync(db_session, preview, remove_stale=False, current_user=sync_user, request=mock_request)
 
     assert result["renamed"] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_member_name_the_roster_cannot_hold_does_not_stop_the_sync(
+    db_session: AsyncSession, sync_user: User, mock_request, monkeypatch: pytest.MonkeyPatch
+):
+    """A name over the 100 characters of the column is cut, one that is only a comma is left out."""
+    consumer = {
+        "800301": {"stdformat_name": f"{'Langname ' * 12}, Anna"},
+        "800302": {"stdformat_name": "Muster, Reto"},
+        "800303": {"stdformat_name": ","},
+    }
+    answer = httpx.Response(200, json={"success": True, "data": {"cluster": {"consumer": consumer}}})
+    client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: client(**kw, transport=httpx.MockTransport(lambda _: answer))
+    )
+    monkeypatch.setattr(divera_members.settings, "divera_access_key", "key")
+    members = await divera_members.fetch_divera_members()
+
+    preview = build_sync_preview(members, [], {})
+    result = await execute_sync(db_session, preview, remove_stale=False, current_user=sync_user, request=mock_request)
+
+    assert result["created"] == 2
+    people = (await db_session.scalars(select(Personnel).order_by(Personnel.name))).all()
+    assert [len(p.name) <= 100 for p in people] == [True, True]
+    assert people[1].name == "Muster Reto"
+    # The next sync finds the cut name again: no rename each time.
+    again = build_sync_preview(members, people, {p.id: await _divera_id_for(db_session, p.id) or "" for p in people})
+    assert (again["new"], again["renamed"], len(again["unchanged"])) == ([], [], 2)
