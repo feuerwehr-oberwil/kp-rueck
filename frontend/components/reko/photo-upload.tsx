@@ -13,7 +13,7 @@ import { translateOutsideReact } from '@/lib/i18n-messages'
 import { getApiUrl } from '@/lib/env'
 import { cn } from '@/lib/utils'
 import { randomUuid } from '@/lib/utils/validation'
-import { forgetPhoto, keepPhoto, sendOnce, type WaitingPhoto } from '@/lib/waiting-photos'
+import { discardPhoto, keepPhoto, sendOnce, type WaitingPhoto } from '@/lib/waiting-photos'
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 
@@ -472,8 +472,7 @@ export default function PhotoUpload({
    *  being lost stops applying — which is why this is a deliberate tap. The row
    *  stays while the device still holds the photo: it would be sent next time. */
   const discardOne = async ({ id, kept }: QueuedPhoto) => {
-    const removed = forgetPhoto(id)
-    if (kept && !(await removed)) {
+    if (kept && !(await discardPhoto(id))) {
       toast.error(t('deleteFailed'))
       return
     }

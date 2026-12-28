@@ -421,8 +421,8 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   names whose photos they are (`PhotoTransport.scope`: door, Einsatz, person – never a token). Each
   photo has an id of its own; the server answers a repeat with the photo it has
   (`uploaded_photo_prefix`, `backend/app/services/photo_storage.py`).
-  «Verwerfen» takes the row away only when the device let the photo go, and a photo that is not on
-  the device any more is not sent. Photos a device cannot store are sent from memory; the form
+  «Verwerfen» takes the row away only when the device stored that, and then no other tab sends
+  the photo. One that is only missing in the storage is sent from memory. Photos a device cannot store are sent from memory; the form
   then says to keep the page open, also while the phone believes it is online.
 - **The Reko tab is THE report, always editable** (owner pick 23.11.2026): one Reko report per
   Einsatz that the field and the KP edit together; no «Ergänzen» step, no earlier reports. Who

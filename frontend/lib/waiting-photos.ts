@@ -5,7 +5,7 @@
  *   const kept = await keepPhoto({ id, scope, name, file })   // false: only in memory
  *   const filename = await sendOnce(id, () => upload(…), kept) // confirmed: the entry goes
  *   const waiting = await keptPhotos(scope)                    // when the form opens again
- *   const removed = await forgetPhoto(id)                      // «Verwerfen»
+ *   const discarded = await discardPhoto(id)                   // «Verwerfen»
  *
  * `scope` is door, Einsatz and person (`PhotoTransport.scope`), never a token. Nothing here
  * throws for a storage that is full, blocked or missing: the photo then lives in memory only.
@@ -37,6 +37,14 @@ interface StoredPhoto {
   scope: string
   name: string
   bytes: ArrayBuffer
+  savedAt: number
+}
+
+/** What «Verwerfen» leaves of a photo until it expires, so that no other tab sends its copy. An
+ *  entry that is only missing says nothing: the browser may have cleared its storage. */
+interface DiscardedPhoto {
+  id: string
+  discarded: true
   savedAt: number
 }
 
@@ -146,26 +154,35 @@ export async function keptPhotos(scope: string): Promise<WaitingPhoto[] | null> 
   }
 }
 
-/**
- * The photo is at the KP, or the crew gave up on it. False when it is still on the device: it
- * is sent again when the form opens next, and the server knows it by its id.
- */
-export async function forgetPhoto(id: string): Promise<boolean> {
+/** The crew gave up on the photo. False when it is still on the device and would be sent. */
+export async function discardPhoto(id: string): Promise<boolean> {
   try {
-    await transact('readwrite', store => store.delete(id))
+    const discarded: DiscardedPhoto = { id, discarded: true, savedAt: Date.now() }
+    await transact('readwrite', store => store.put(discarded))
     return true
   } catch (error) {
-    console.error('Waiting photo not removed:', error)
+    console.error('Waiting photo not discarded:', error)
     return false
   }
 }
 
-/** Sent or discarded since it was kept, here or in another tab. A device that cannot be read
- *  does not hold the photo back. */
-async function isGone(id: string): Promise<boolean> {
+/** The photo is at the KP. An entry that stays is sent again when the form opens next, and the
+ *  server knows it by its id. */
+async function forgetPhoto(id: string): Promise<void> {
+  try {
+    await transact('readwrite', store => store.delete(id))
+  } catch (error) {
+    console.error('Waiting photo not removed:', error)
+  }
+}
+
+/** Discarded since it was kept, here or in another tab. A device that cannot be read does not
+ *  hold the photo back. */
+async function isDiscarded(id: string): Promise<boolean> {
   if (silent) return false
   try {
-    return (await transact('readonly', store => store.count(id))) === 0
+    const stored = await transact<StoredPhoto | DiscardedPhoto | undefined>('readonly', store => store.get(id))
+    return stored !== undefined && 'discarded' in stored
   } catch (error) {
     console.error('Waiting photo not readable:', error)
     return false
@@ -178,12 +195,12 @@ const uploads = new Map<string, Promise<string | null>>()
 /**
  * Send a photo unless this page has sent it or is sending it – then that answer counts here
  * too. Another tab's upload of the same photo is waited for. Resolves with the server's
- * filename, or with null when a `kept` photo is not on the device any more: nothing is sent.
+ * filename, or with null when a `kept` photo was discarded: nothing is sent.
  */
 export function sendOnce(id: string, send: () => Promise<string>, kept: boolean): Promise<string | null> {
   const known = uploads.get(id)
   if (known) return known
-  const upload = afterOtherTabs(id, async () => (kept && (await isGone(id)) ? null : send())).then(
+  const upload = afterOtherTabs(id, async () => (kept && (await isDiscarded(id)) ? null : send())).then(
     filename => {
       if (filename !== null) void forgetPhoto(id)
       return filename

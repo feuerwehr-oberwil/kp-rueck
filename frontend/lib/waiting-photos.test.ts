@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  *  tests/e2e/23-feld/waiting-photos.spec.ts). `works` false: every request is refused. While `held` is
  *  an array, requests wait in it instead of being answered. */
 const device = {
-  photos: new Map<string, { id: string; scope: string; savedAt: number }>(),
+  photos: new Map<string, { id: string; scope?: string; savedAt: number }>(),
   works: true,
   held: null as (() => void)[] | null,
 }
@@ -37,9 +37,9 @@ const fakeIndexedDB = {
           aborted: false,
           abort() { this.aborted = true },
           objectStore: () => ({
-            put: (photo: { id: string; scope: string; savedAt: number }) => answer(() => device.photos.set(photo.id, photo), transaction),
+            put: (photo: { id: string; scope?: string; savedAt: number }) => answer(() => device.photos.set(photo.id, photo), transaction),
             delete: (id: string) => answer(() => device.photos.delete(id), transaction),
-            count: (id: string) => answer(() => Number(device.photos.has(id)), transaction),
+            get: (id: string) => answer(() => device.photos.get(id), transaction),
             index: () => ({
               openCursor: () => answer(() => null),
               getAll: (scope: string) => answer(() => [...device.photos.values()].filter(photo => photo.scope === scope), transaction),
@@ -99,13 +99,21 @@ describe('sendOnce', () => {
     expect(await lib.sendOnce('id-2', send, false)).toBe('a.jpg')
   })
 
-  it('does not send a kept photo that is not on the device any more', async () => {
+  it('does not send a kept photo that was discarded, and does not bring it back', async () => {
     await lib.keepPhoto(photo('id-3'))
-    expect(await lib.forgetPhoto('id-3')).toBe(true)
+    expect(await lib.discardPhoto('id-3')).toBe(true)
     const send = vi.fn(async () => 'a.jpg')
 
     expect(await lib.sendOnce('id-3', send, true)).toBeNull()
     expect(send).not.toHaveBeenCalled()
+    expect(await lib.keptPhotos('reko/i-1@p-1')).toEqual([])
+    expect(device.photos.get('id-3')).not.toHaveProperty('bytes')
+  })
+
+  it('sends a kept photo from memory when the browser cleared its storage', async () => {
+    await lib.keepPhoto(photo('id-10'))
+    device.photos.clear()
+    expect(await lib.sendOnce('id-10', async () => 'a.jpg', true)).toBe('a.jpg')
   })
 
   it('sends a kept photo from memory when the device cannot be read', async () => {
@@ -119,7 +127,7 @@ describe('a device without a storage', () => {
   it('says so and never throws', async () => {
     device.works = false
     expect(await lib.keepPhoto(photo('id-5'))).toBe(false)
-    expect(await lib.forgetPhoto('id-5')).toBe(false)
+    expect(await lib.discardPhoto('id-5')).toBe(false)
     expect(await lib.keptPhotos('reko/i-1@p-1')).toBeNull()
   })
 })

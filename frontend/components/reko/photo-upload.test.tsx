@@ -8,7 +8,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 /** This device's store, as `lib/waiting-photos.ts` keeps it in IndexedDB (jsdom has none; the
  *  real one is proven in tests/e2e/23-feld/waiting-photos.spec.ts). */
-const device = vi.hoisted(() => ({ photos: new Map<string, { scope: string; name: string; file: File }>(), blocked: false, forget: async () => true }))
+const device = vi.hoisted(() => ({ photos: new Map<string, { scope: string; name: string; file: File }>(), discarded: new Set<string>(), blocked: false, lets: true }))
 vi.mock('@/lib/waiting-photos', () => ({
   keepPhoto: async ({ id, ...photo }: { id: string; scope: string; name: string; file: File }) => {
     if (!device.blocked) device.photos.set(id, photo)
@@ -16,13 +16,14 @@ vi.mock('@/lib/waiting-photos', () => ({
   },
   keptPhotos: async (scope: string) =>
     [...device.photos].filter(([, photo]) => photo.scope === scope).map(([id, { name, file }]) => ({ id, name, file })),
-  forgetPhoto: async (id: string) => {
-    const removed = await device.forget()
-    if (removed) device.photos.delete(id)
-    return removed
+  discardPhoto: async (id: string) => {
+    if (!device.lets) return false
+    device.photos.delete(id)
+    device.discarded.add(id)
+    return true
   },
   sendOnce: async (id: string, send: () => Promise<string>, kept: boolean) => {
-    if (kept && !device.photos.has(id)) return null
+    if (kept && device.discarded.has(id)) return null
     const filename = await send()
     device.photos.delete(id)
     return filename
@@ -116,7 +117,8 @@ describe('PhotoUpload – photos the KP has not confirmed', () => {
   beforeEach(() => {
     device.photos.clear()
     device.blocked = false
-    device.forget = async () => true
+    device.discarded.clear()
+    device.lets = true
     upload.mockReset()
     onPhotosChange.mockReset()
     vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 10, height: 10, close() {} })))
@@ -188,7 +190,7 @@ describe('PhotoUpload – photos the KP has not confirmed', () => {
     const { container } = open('reko/i-1@p-1')
     await take(container)
     await act(async () => { await vi.advanceTimersByTimeAsync(6_000) })
-    device.forget = async () => false
+    device.lets = false
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' })) })
 
     expect(screen.getByText('keller.png')).toBeInTheDocument()
@@ -202,7 +204,7 @@ describe('PhotoUpload – photos the KP has not confirmed', () => {
     await take(container)
     await act(async () => { await vi.advanceTimersByTimeAsync(6_000) })
     upload.mockClear()
-    device.photos.clear()
+    for (const id of device.photos.keys()) device.discarded.add(id)
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Erneut senden' })) })
 
     expect(upload).not.toHaveBeenCalled()
