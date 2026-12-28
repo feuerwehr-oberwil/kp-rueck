@@ -9,6 +9,7 @@ Covers POST /api/alarms:
 - Divera webhook regression: rows now carry source="divera"
 """
 
+import json
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
@@ -363,6 +364,40 @@ async def test_a_position_that_is_not_wgs84_costs_no_alarm(
     assert response.status_code in (200, 201), response.text
     alarm = (await db_session.execute(select(DiveraEmergency))).scalar_one()
     assert (alarm.address, alarm.latitude, alarm.longitude) == ("Bachweg 17", None, None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+@pytest.mark.parametrize("door", ["alarms", "divera", "firehub"])
+async def test_texts_no_database_stores_cost_no_alarm(
+    client: AsyncClient, db_session: AsyncSession, webhook_secret: str, door: str
+):
+    """A zero byte answered 500 and half an emoji 422, and the alarm was lost."""
+    alarm = {"title": "Brand\x00 im \ud83dKeller", "address": "Bachweg\x00 17"}
+    url, body = {
+        "alarms": ("/api/alarms", {**alarm, "text": "Rauch\x00 \ud83d", "number": "E\x007"}),
+        "divera": ("/api/divera/webhook", {**alarm, "id": 77, "text": "Rauch\x00 \ud83d", "number": "E\x007"}),
+        "firehub": (
+            "/api/firehub/webhook",
+            {
+                "operation": {"opsID": 77, "title": alarm["title"], "street": alarm["address"]},
+                "trigger": {"action": "start"},
+            },
+        ),
+    }[door]
+    # escaped by hand, as a sender does: httpx cannot encode half an emoji
+    response = await client.post(
+        url, params={"secret": webhook_secret}, content=json.dumps(body), headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code in (200, 201), response.text
+    alarm_row = (await db_session.execute(select(DiveraEmergency))).scalar_one()
+    assert (alarm_row.title, alarm_row.address) == ("Brand im Keller", "Bachweg 17")
+
+
+def test_a_polled_alarm_with_a_text_no_database_stores_is_kept():
+    item = {"id": 77, "title": "Brand\x00", "text": "Rauch \ud83d", "address": "Bachweg 17", "vehicle": ["TLF\x00"]}
+    [alarm] = divera_poller._parse_alarms_response({"success": True, "data": {"items": {"77": item}}})
+    assert (alarm.title, alarm.text, alarm.vehicle) == ("Brand", "Rauch ", ["TLF"])
 
 
 def test_a_polled_alarm_with_a_position_that_is_not_wgs84_is_kept():

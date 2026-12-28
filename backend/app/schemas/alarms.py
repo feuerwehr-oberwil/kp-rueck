@@ -38,15 +38,31 @@ RESERVED_ALARM_SOURCES = {"divera", "feld", "intake", "manual", "migrated", "ope
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
-class AlarmPosition(BaseModel):
-    """The position every alarm sender may give (Divera, ``POST /api/alarms``, FireHub).
+def _storable(value: Any) -> Any:
+    """A text, or a list of texts, without zero bytes and half emojis (lone surrogates): PostgreSQL
+    stores neither, and one of them kept the whole alarm out."""
+    if isinstance(value, str):
+        return value.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+    if isinstance(value, list):
+        return [_storable(inner) for inner in value]
+    return value
 
-    One that is no WGS84 coordinate (Swiss grid metres, NaN, a text) counts as no position: the alarm
-    comes in and its card has no pin yet. Refused, it kept the alarm out.
+
+class AlarmPayload(BaseModel):
+    """What every alarm sender's payload has in common (Divera, ``POST /api/alarms``, FireHub): the alarm
+    comes in whatever stands in one field. Texts lose what no database stores (`_storable`).
+
+    A position that is no WGS84 coordinate (Swiss grid metres, NaN, a text) counts as no position:
+    its card has no pin yet. Refused, it kept the alarm out.
     """
 
     lat: float | None = None
     lng: float | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _storable_texts(cls, data: Any) -> Any:
+        return {key: _storable(value) for key, value in data.items()} if isinstance(data, dict) else data
 
     @field_validator("lat", "lng", mode="wrap")
     @classmethod
@@ -66,7 +82,7 @@ class AlarmPosition(BaseModel):
         return self
 
 
-class AlarmIn(AlarmPosition):
+class AlarmIn(AlarmPayload):
     """A provider-neutral alarm as delivered by an external dispatch system."""
 
     # Sender identity: lowercase slug, one per sending system, flowing onto
@@ -186,7 +202,7 @@ FireHubAck = FireHubStartAck | FireHubEndAck
 # 2026-08), mapped onto the provider-neutral AlarmIn below. See docs/ALARM-INTEGRATIONS.md.
 
 
-class FireHubOperation(AlarmPosition):
+class FireHubOperation(AlarmPayload):
     """The ``operation`` object of a FireHub webhook.
 
     Field names mirror FireHub's camelCase JSON via aliases. ``extra="ignore"`` so fields
