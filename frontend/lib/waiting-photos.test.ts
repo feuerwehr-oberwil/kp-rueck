@@ -84,13 +84,9 @@ describe('sendOnce', () => {
     expect(second).not.toHaveBeenCalled()
   })
 
-  it('a form that read the photo just before it arrived still gets its filename', async () => {
-    await lib.keepPhoto(photo('id-1'))
-    await lib.sendOnce('id-1', async () => 'a.jpg', true)
-    const again = vi.fn(async () => 'second.jpg')
-
-    expect(await lib.sendOnce('id-1', again, true)).toBe('a.jpg')
-    expect(again).not.toHaveBeenCalled()
+  it('asks the server again for a photo that arrived earlier: the KP may have deleted it since', async () => {
+    await lib.sendOnce('id-1', async () => 'a.jpg', false)
+    expect(await lib.sendOnce('id-1', async () => 'b.jpg', false)).toBe('b.jpg')
   })
 
   it('a failed upload can be sent again', async () => {

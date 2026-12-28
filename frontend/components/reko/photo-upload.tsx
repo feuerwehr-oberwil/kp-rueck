@@ -472,7 +472,9 @@ export default function PhotoUpload({
    *  being lost stops applying — which is why this is a deliberate tap. The row
    *  stays while the device still holds the photo: it would be sent next time. */
   const discardOne = async ({ id, kept }: QueuedPhoto) => {
-    if (kept && !(await discardPhoto(id))) {
+    // Also for a photo that seems to live in memory only: its write may have landed after its limit.
+    const discarded = discardPhoto(id)
+    if (kept && !(await discarded)) {
       toast.error(t('deleteFailed'))
       return
     }

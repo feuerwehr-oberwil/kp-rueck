@@ -189,12 +189,11 @@ async function isDiscarded(id: string): Promise<boolean> {
   }
 }
 
-/** The uploads of this page, on their way or arrived: a form that opened again joins the closed one's. */
+/** The uploads of this page that are on their way: a form that opened again joins the closed one's. */
 const uploads = new Map<string, Promise<string | null>>()
 
 /**
- * Send a photo unless this page has sent it or is sending it – then that answer counts here
- * too. Another tab's upload of the same photo is waited for. Resolves with the server's
+ * Send a photo unless this page is sending it already – then that answer counts here too. Another tab's upload of the same photo is waited for. Resolves with the server's
  * filename, or with null when a `kept` photo was discarded: nothing is sent.
  */
 export function sendOnce(id: string, send: () => Promise<string>, kept: boolean): Promise<string | null> {
@@ -205,11 +204,7 @@ export function sendOnce(id: string, send: () => Promise<string>, kept: boolean)
       if (filename !== null) void forgetPhoto(id)
       return filename
     },
-    (error: unknown) => {
-      uploads.delete(id)
-      throw error
-    },
-  )
+  ).finally(() => uploads.delete(id))
   uploads.set(id, upload)
   return upload
 }

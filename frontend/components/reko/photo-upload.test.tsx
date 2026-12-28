@@ -184,6 +184,19 @@ describe('PhotoUpload – photos the KP has not confirmed', () => {
     expect(screen.queryByText('keller.png')).not.toBeInTheDocument()
   })
 
+  it('«Verwerfen» reaches the device also when the photo seemed to be in memory only', async () => {
+    vi.useFakeTimers()
+    device.blocked = true
+    upload.mockRejectedValue(new Error('Link ungültig'))
+    const { container } = open('reko/i-1@p-1')
+    await take(container)
+    await act(async () => { await vi.advanceTimersByTimeAsync(6_000) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' })) })
+
+    expect(device.discarded.size).toBe(1)
+    expect(screen.queryByText('keller.png')).not.toBeInTheDocument()
+  })
+
   it('«Verwerfen» keeps the row and says so when the device does not let the photo go', async () => {
     vi.useFakeTimers()
     upload.mockRejectedValue(new Error('Link ungültig'))
