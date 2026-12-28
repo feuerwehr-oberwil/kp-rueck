@@ -181,7 +181,7 @@ describe('a note an older version left on this phone', () => {
   it('«Nein» alone is an answer, not an empty note', async () => {
     release({ is_relevant: false })
     await open()
-    expect(boxes()[0]).toHaveTextContent('Einsatz relevant?: Nein')
+    expect(boxes()[0]).toHaveTextContent('Einsatz relevant? Nein')
     press('Übernehmen')
     expect(screen.getByRole('button', { name: 'Nein' })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -289,18 +289,20 @@ describe('a note an older version left on this phone', () => {
     release({ is_relevant: false, effort_json: { personnel_count: 6 }, summary_text: 'Öltank schwimmt auf.' })
     const server = { is_relevant: true, effort_json: { personnel_count: 4, vehicles_needed: [], equipment_needed: [], estimated_duration_hours: null } }
     const first = await open(server)
-    expect(different()).toHaveTextContent('Einsatz relevant?: Nein')
+    expect(different()).toHaveTextContent('Einsatz relevant? Nein')
     expect(different()).toHaveTextContent('Anzahl Personen: 6')
     press('Übernehmen')
     const onlyDifferent = () => {
       expect(summary()).toBe('Öltank schwimmt auf.')
       expect(screen.getByRole('button', { name: 'Ja' })).toHaveAttribute('aria-pressed', 'true')
-      expect(different()).toHaveTextContent('Einsatz relevant?: Nein')
+      expect(different()).toHaveTextContent('Einsatz relevant? Nein')
       expect(different()).toHaveTextContent('Anzahl Personen: 6')
       expect(boxes()[0]).not.toHaveTextContent('Öltank')
       expect(within(boxes()[0]).queryByRole('button', { name: 'Übernehmen' })).toBeNull()
     }
     onlyDifferent()
+    // Not under a key that an older build restores and sends by itself.
+    expect(Object.keys(localStorage).filter(key => key.startsWith(DRAFT) && !key.startsWith(MINE))).toEqual([])
     first.unmount()
     await open(server)
     onlyDifferent()
@@ -393,6 +395,13 @@ describe('a note an older version left on this phone', () => {
     expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/^Die Notiz vom 13\. November, \d\d:00 wird von diesem Handy gelöscht\.$/)
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Ja' })).toHaveFocus())
+  })
+
+  it('the question names an undated note of unknown text by that text', async () => {
+    release({ schluessel: 'Beim Nachbarn' })
+    await open()
+    press('Verwerfen')
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('«Beim Nachbarn» wird von diesem Handy gelöscht.')
   })
 
   it('a report without some fields does not break the form', async () => {

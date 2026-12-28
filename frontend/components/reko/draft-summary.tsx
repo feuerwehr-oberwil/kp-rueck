@@ -16,6 +16,6 @@ export function DraftSummary({ changes }: { changes: DraftChanges }) {
     if (typeof value === 'boolean') content = t(value ? 'yes' : 'no')
     if (Array.isArray(value)) content = value.join(', ') || '–'
     if (key === 'power_supply' && t.has(`powerLabels.${value}`)) content = t(`powerLabels.${value}`)
-    return <span key={key} className="block break-words text-sm">{label}: {content}</span>
+    return <span key={key} className="block break-words text-sm">{label}{label.endsWith('?') ? '' : ':'} {content}</span>
   })
 }

@@ -379,7 +379,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       const rest = isStored(note) ? change() : null
       flushSync(() => setOldNotes(notes => notes.flatMap(other => other === note ? rest ?? [] : other)))
       // The tapped button is gone: on to the next box, or to the first field.
-      page.current?.querySelector<HTMLElement>('[data-slot="alert"] button, form button')?.focus()
+      page.current?.querySelector<HTMLElement>('[data-slot="alert"] button:enabled, form button:enabled')?.focus()
     } catch (error) {
       console.error('Failed to change an old Reko note:', error)
       toast.error(t('oldNoteStorageFailed'))

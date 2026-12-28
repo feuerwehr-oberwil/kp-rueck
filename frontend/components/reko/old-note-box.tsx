@@ -40,6 +40,7 @@ export function OldNoteBox({ note, form, saving, onTake, onDiscard }: {
   const news = done ? note.answers : adds
   const text = (news.summary_text && note.answers.summary_text) || (news.additional_notes && note.answers.additional_notes) ||
     (news.dangers_json?.other_notes && note.answers.dangers_json?.other_notes) || ''
+  const named = text || (when ? '' : note.unknownText[0] ?? '')
   return (
     <Alert className="border-warning/40 bg-warning/10">
       <AlertTitle className="line-clamp-none font-semibold">{t('oldNoteTitle')}</AlertTitle>
@@ -72,7 +73,7 @@ export function OldNoteBox({ note, form, saving, onTake, onDiscard }: {
         open={asking}
         onOpenChange={setAsking}
         title={t('oldNoteDiscardTitle')}
-        description={text ? t('oldNoteDiscardText', { text: startOf(text, NAMED_CHARS) })
+        description={named ? t('oldNoteDiscardText', { text: startOf(named, NAMED_CHARS) })
           : when ? t('oldNoteDiscardAt', when) : t('oldNoteDiscardUnknown')}
         confirmText={t('oldNoteDiscard')}
         onConfirm={onDiscard}

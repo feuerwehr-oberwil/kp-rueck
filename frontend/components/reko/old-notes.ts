@@ -20,6 +20,10 @@ export interface OldNote {
   unknownText: string[]
 }
 
+/** What «Übernehmen» left over. Its own prefix: a build after v0.9.0 restores and sends every value
+ *  under `DRAFT_KEY`, and v0.9.0 and older cannot open a form over a `reko-form-…` value of another shape. */
+const REST_KEY = 'reko-note-rest-'
+
 /** `part` stands in `text` as one uninterrupted piece, not inside a word or a number. */
 function contains(text: string, part: string): boolean {
   for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + 1)) {
@@ -157,7 +161,8 @@ export function readOldNotes(incidentId: string, reportId: string, server: RekoF
   const report = DRAFT_KEY + reportId
   // Never `…@<person>/` or `…@link-<id>/`: those have an owner (`ReportDrafts`).
   const keys = Object.keys(localStorage).filter(key =>
-    key === `reko-form-${incidentId}` || key === report || key.startsWith(`${report}/`) || key.startsWith(`${report}@link/`))
+    key === `reko-form-${incidentId}` || key === report || key.startsWith(`${report}/`) || key.startsWith(`${report}@link/`) ||
+    key.startsWith(`${REST_KEY}${reportId}/`))
   const notes = new Map<string, OldNote>()
   for (const key of keys) {
     try {
@@ -191,13 +196,12 @@ export function isStored(note: OldNote): boolean {
 
 /**
  * Deletes a note whose content the form has now, and stores what the form did not take as a note
- * of its own, first. Its key is a draft key: v0.9.0 and older cannot open a form over a
- * `reko-form-…` value of another shape. Returns that rest, or null.
+ * of its own (`REST_KEY`), first. Returns that rest, or null.
  */
 export function storeRest(reportId: string, note: OldNote, differs: DraftChanges): OldNote | null {
   let rest: OldNote | null = null
   if (!isNothing(differs) || note.unknownText.length) {
-    const key = `${DRAFT_KEY}${reportId}/${randomUuid()}`
+    const key = `${REST_KEY}${reportId}/${randomUuid()}`
     const unticked = Object.keys(differs.dangers_json ?? {}).map(danger => [danger, true])
     const raw = JSON.stringify({
       changes: { ...differs, unknownText: note.unknownText },
