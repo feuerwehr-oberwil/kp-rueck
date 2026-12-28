@@ -20,6 +20,9 @@ vi.mock('@/lib/waiting-photos', async (original) => ({
   keptPhotos: vi.fn(async () => []),
 }))
 
+const toast = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), success: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
+
 import RekoForm from '@/components/reko/reko-form'
 
 const TITLE = 'Nicht gesendete Notiz auf diesem Handy'
@@ -50,6 +53,7 @@ const notes = () => screen.getByLabelText<HTMLTextAreaElement>('Zusätzliche Not
 const myDraft = () => Object.keys(localStorage).filter(key => key.startsWith(MINE)).map(key => localStorage.getItem(key))
 
 beforeEach(() => {
+  toast.error.mockClear()
   const answer = async (_incident: string, _token: string, changes: Record<string, unknown>) => (row = { ...row, ...changes })
   saveRekoDraft.mockReset().mockImplementation(answer)
   submitRekoReport.mockReset().mockImplementation(answer)
@@ -174,13 +178,6 @@ describe('a note an older version left on this phone', () => {
     expect(localStorage.getItem(RELEASED_KEY)).toBeNull()
   })
 
-  it('keeps an answer the KP has differently: not shown, not deleted', async () => {
-    release({ is_relevant: false, summary_text: '' })
-    await open({ is_relevant: true })
-    expect(boxes()).toHaveLength(0)
-    expect(localStorage.getItem(RELEASED_KEY)).not.toBeNull()
-  })
-
   it('«Nein» alone is an answer, not an empty note', async () => {
     release({ is_relevant: false })
     await open()
@@ -211,7 +208,7 @@ describe('a note an older version left on this phone', () => {
     press('Übernehmen')
     expect(boxes()[0]).toHaveTextContent('Schlüssel beim Nachbarn')
     expect(within(boxes()[0]).queryByRole('button', { name: 'Übernehmen' })).toBeNull()
-    expect(localStorage.getItem(RELEASED_KEY)).not.toBeNull()
+    expect(JSON.stringify({ ...localStorage })).toContain('Schlüssel beim Nachbarn')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Übermitteln' })) })
     expect(submitRekoReport).toHaveBeenCalledExactlyOnceWith('inc-1', 'new-link', { summary_text: 'Keller nass.' })
   })
@@ -254,5 +251,169 @@ describe('a note an older version left on this phone', () => {
     expect(summary()).toBe(TEXT)
     expect(boxes()).toHaveLength(1)
     expect(localStorage.getItem(RELEASED_KEY)).toBe(released['v0.9.0'].text)
+  })
+
+  const different = () => within(boxes()[0]).getByText('Anders als im Formular:').parentElement!
+
+  it('lines that stand apart at the KP are not the same text: shown, not deleted', async () => {
+    release({ summary_text: 'Tür offen\nStrom aus' })
+    await open({ summary_text: 'Tür offen\nim 1. OG:\nStrom aus' })
+    expect(boxes()).toHaveLength(1)
+    press('Übernehmen')
+    expect(summary()).toBe('Tür offen\nim 1. OG:\nStrom aus\nTür offen\nStrom aus')
+  })
+
+  it('waits for a running save, so the KP’s newer text stays', async () => {
+    vi.useFakeTimers()
+    release({ summary_text: 'Öltank schwimmt auf.' })
+    await open()
+    let answer!: () => void
+    saveRekoDraft.mockImplementationOnce((_incident, _token, changes) => new Promise(resolve => {
+      answer = () => resolve(row = { ...row, ...changes, summary_text: 'Vom KP: Zufahrt gesperrt.' })
+    }))
+    fireEvent.change(screen.getByLabelText('Zusätzliche Notizen'), { target: { value: 'Hund im Haus' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(31_000) })
+    const take = within(boxes()[0]).getByRole('button', { name: 'Übernehmen' })
+    expect(take).toBeDisabled()
+    fireEvent.click(take)
+    expect(summary()).toBe('')
+    await act(async () => { answer() })
+    expect(within(boxes()[0]).getByRole('button', { name: 'Übernehmen' })).toBeEnabled()
+    press('Übernehmen')
+    expect(summary()).toBe('Vom KP: Zufahrt gesperrt.\nÖltank schwimmt auf.')
+    await act(async () => { await vi.advanceTimersByTimeAsync(31_000) })
+    expect(row.summary_text).toBe('Vom KP: Zufahrt gesperrt.\nÖltank schwimmt auf.')
+  })
+
+  it('a different answer stays in the box after «Übernehmen» and after a reload; the form keeps its own', async () => {
+    release({ is_relevant: false, effort_json: { personnel_count: 6 }, summary_text: 'Öltank schwimmt auf.' })
+    const server = { is_relevant: true, effort_json: { personnel_count: 4, vehicles_needed: [], equipment_needed: [], estimated_duration_hours: null } }
+    const first = await open(server)
+    expect(different()).toHaveTextContent('Einsatz relevant?: Nein')
+    expect(different()).toHaveTextContent('Anzahl Personen: 6')
+    press('Übernehmen')
+    const onlyDifferent = () => {
+      expect(summary()).toBe('Öltank schwimmt auf.')
+      expect(screen.getByRole('button', { name: 'Ja' })).toHaveAttribute('aria-pressed', 'true')
+      expect(different()).toHaveTextContent('Einsatz relevant?: Nein')
+      expect(different()).toHaveTextContent('Anzahl Personen: 6')
+      expect(boxes()[0]).not.toHaveTextContent('Öltank')
+      expect(within(boxes()[0]).queryByRole('button', { name: 'Übernehmen' })).toBeNull()
+    }
+    onlyDifferent()
+    first.unmount()
+    await open(server)
+    onlyDifferent()
+    press('Verwerfen')
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }))
+    await waitFor(() => expect(boxes()).toHaveLength(0))
+    expect(Object.keys(localStorage).filter(key => !key.startsWith(MINE))).toEqual([])
+  })
+
+  it('offers only what the restored form has not got', async () => {
+    localStorage.setItem(`${MINE}x`, JSON.stringify({ changes: { summary_text: 'Öltank schwimmt auf.' }, previous: { summary_text: '' }, savedAt: 1 }))
+    release({ summary_text: 'Öltank schwimmt auf.', additional_notes: 'Hund im Haus' })
+    await open()
+    expect(boxes()[0]).toHaveTextContent('Hund im Haus')
+    expect(boxes()[0]).not.toHaveTextContent('Öltank')
+  })
+
+  it('an untick is an answer in a draft; a false in a whole stored form is not', async () => {
+    const server = { dangers_json: { fire: false, fire_danger: true, explosion: false, collapse: false, chemical: false, electrical: false, other_notes: null } }
+    release({ dangers_json: { fire_danger: false } })
+    const first = await open(server)
+    expect(boxes()).toHaveLength(0)
+    expect(localStorage.getItem(RELEASED_KEY)).toBeNull()
+    first.unmount()
+    localStorage.setItem(`${DRAFT}/a`, JSON.stringify({ changes: { dangers_json: { fire_danger: false } }, previous: { dangers_json: { fire_danger: true } } }))
+    await open(server)
+    expect(different()).toHaveTextContent('Brandgefahr: Nein')
+    expect(within(boxes()[0]).queryByRole('button', { name: 'Übernehmen' })).toBeNull()
+  })
+
+  it('shows the texts inside an unknown object or list', async () => {
+    release({ contacts: [{ name: 'Hauswart Muster', floor: 2 }, 'Nachbarin'], flood: true })
+    await open()
+    for (const text of ['Hauswart Muster', '2', 'Nachbarin', 'flood']) {
+      expect(within(boxes()[0]).getByText(`«${text}»`)).toBeInTheDocument()
+    }
+    expect(within(boxes()[0]).queryByRole('button', { name: 'Übernehmen' })).toBeNull()
+    expect(localStorage.getItem(RELEASED_KEY)).not.toBeNull()
+  })
+
+  it.each(['Übernehmen', 'Verwerfen'])('«%s» leaves a note alone that another tab has changed', async action => {
+    release({ summary_text: 'Alt' })
+    await open()
+    release({ summary_text: 'Neu' })
+    press(action)
+    if (action === 'Verwerfen') fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }))
+    await waitFor(() => expect(boxes()).toHaveLength(0))
+    expect(localStorage.getItem(RELEASED_KEY)).toContain('Neu')
+    expect(summary()).toBe('')
+  })
+
+  it('two notes taken at once are both stored before their keys go', async () => {
+    release({ summary_text: 'Erste' })
+    localStorage.setItem(`${DRAFT}/a`, JSON.stringify({ changes: { summary_text: 'Zweite' }, previous: {} }))
+    await open()
+    const stored: string[] = []
+    const remove = Storage.prototype.removeItem
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key) {
+      if (!key.startsWith(MINE)) stored.push(myDraft().join())
+      remove.call(this, key)
+    })
+    const buttons = screen.getAllByRole('button', { name: 'Übernehmen' })
+    act(() => buttons.forEach(button => button.click()))
+    expect(stored).toHaveLength(2)
+    expect(stored[1]).toContain('Erste\\nZweite')
+    expect(summary()).toBe('Erste\nZweite')
+  })
+
+  it.each(['Übernehmen', 'Verwerfen'])('«%s» says once that the phone could not do it, and the box stays', async action => {
+    release({ summary_text: 'Öltank' })
+    await open()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new DOMException('no', 'SecurityError') })
+    press(action)
+    if (action === 'Verwerfen') fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Das hat auf diesem Handy nicht geklappt. Die Notiz bleibt stehen.')
+    expect(boxes()).toHaveLength(1)
+  })
+
+  it('the question names its note, and the focus goes on to the next box, then to the first field', async () => {
+    release({ summary_text: 'Öltank schwimmt auf.' }, '2026-11-14T08:12:00Z')
+    localStorage.setItem(`${DRAFT}/a`, JSON.stringify({ changes: { is_relevant: true }, previous: {}, savedAt: Date.UTC(2026, 10, 13, 8) }))
+    await open()
+    press('Verwerfen')
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('«Öltank schwimmt auf.» wird von diesem Handy gelöscht.')
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }))
+    await waitFor(() => expect(within(boxes()[0]).getByRole('button', { name: 'Übernehmen' })).toHaveFocus())
+    press('Verwerfen')
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/^Die Notiz vom 13\. November, \d\d:00 wird von diesem Handy gelöscht\.$/)
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ja' })).toHaveFocus())
+  })
+
+  it('a report without some fields does not break the form', async () => {
+    release({ effort_json: { vehicles_needed: ['TLF'], personnel_count: 6 }, dangers_json: { fire_danger: true } })
+    await open({ dangers_json: {}, effort_json: {} })
+    press('Übernehmen')
+    expect(screen.getByLabelText('Anzahl Personen')).toHaveValue(6)
+    expect(boxes()).toHaveLength(0)
+  })
+
+  it('a time that is no date counts as unknown', async () => {
+    localStorage.setItem(`${DRAFT}/a`, JSON.stringify({ changes: { summary_text: 'Öl' }, previous: {}, savedAt: 1e20 }))
+    await open()
+    expect(within(boxes()[0]).getByText('Wer sie schrieb, ist nicht bekannt')).toBeInTheDocument()
+  })
+
+  it.each(['{"data":{"dangers_json":[1],"effort_json":"x","photos_json":7,"summary_text":{"a":null}}}',
+    '{"changes":{"__proto__":{"x":"y"},"is_relevant":"ja"},"previous":7,"savedAt":"gestern"}', 'null', '[]'])('the form opens whatever is stored: %s', async raw => {
+    localStorage.setItem(RELEASED_KEY, raw)
+    localStorage.setItem(`${DRAFT}/a`, raw)
+    await open({ summary_text: 'Vom KP' })
+    expect(summary()).toBe('Vom KP')
   })
 })

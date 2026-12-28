@@ -426,9 +426,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   then says to keep the page open, also while the phone believes it is online.
 - **An unsent Reko note of an older version waits in a box above the `/reko` form**
   (`components/reko/old-notes.ts`): its key does not say who wrote it, so the form neither restores nor
-  sends it. «Übernehmen» adds it to the form and overwrites nothing; «Verwerfen» asks, then deletes it.
-  Drafts that name their owner (`…@<person>`, `…@link-<id>`) never show there. A copy of what the KP has
-  already is deleted; one that only gives another answer than the KP's stays stored and is not shown.
+  sends it. «Übernehmen» adds it to the form and overwrites nothing; answers that differ from the form
+  and text it has no field for stay in the box. «Verwerfen» asks, then deletes it. Without a tap only a
+  copy goes that holds nothing the KP has not got; in doubt the box shows.
+  Drafts that name their owner (`…@<person>`, `…@link-<id>`) never show there.
 - **The Reko tab is THE report, always editable** (owner pick 23.11.2026): one Reko report per
   Einsatz that the field and the KP edit together; no «Ergänzen» step, no earlier reports. Who
   changed what is in the Chronik (`reko_change`, `lib/reko-change.ts`), not in the tab.

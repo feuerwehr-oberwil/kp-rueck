@@ -4,6 +4,7 @@ import { formatTime } from '@/lib/format-time'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { flushSync } from 'react-dom'
 import { useTranslations } from 'next-intl'
 import { useIntlLocale } from '@/lib/date-locale'
 import { Button } from '@/components/ui/button'
@@ -25,7 +26,7 @@ import {
 } from './field-draft'
 import { DraftSummary } from './draft-summary'
 import { OldNoteBox } from './old-note-box'
-import { addNote, readOldNotes, type OldNote } from './old-notes'
+import { addNote, compareNote, isStored, readOldNotes, storeRest, type OldNote } from './old-notes'
 import { telHref } from '@/lib/phone'
 import { ownPath } from '@/lib/own-path'
 import { unmutedToast } from '@/lib/toast-lifetime'
@@ -74,6 +75,8 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   const [drafts, setDrafts] = useState<ReportDrafts | null>(null)
   const [recovery, setRecovery] = useState<RecoverableDraft[]>([])
   const [oldNotes, setOldNotes] = useState<OldNote[]>([])
+  const [reportId, setReportId] = useState('')
+  const page = useRef<HTMLDivElement>(null)
   const restored = useRef<RecoverableDraft | null>(null)
   const [attempts, setAttempts] = useState<DraftChanges[]>([])
   const latestAttempts = useRef<DraftChanges[]>([])
@@ -274,6 +277,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
         const store = new ReportDrafts(data.id, personnelId, token)
         const serverData = toRekoFormData(data)
         setDrafts(store)
+        setReportId(data.id)
         setSyncedData(serverData)
         setFormData(serverData)
         setServerHasReport(Object.keys(changedFields(INITIAL_FORM_DATA, serverData)).length > 0)
@@ -348,23 +352,38 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
 
   /**
    * «Übernehmen»: the note becomes ordinary input of the person who has the form open. The old
-   * key goes only when this phone has stored the new draft; text today's form has no field for
-   * keeps its box until «Verwerfen».
+   * key goes only when this phone has stored the new draft; what the form did not take keeps a
+   * box. Not while a save runs: its answer brings the KP's text, which the note goes below.
    */
   function takeNote(note: OldNote) {
-    if (!drafts || !syncedData) return
-    setFormData(current => addNote(current, note))
-    if (persist(drafts, syncedData, addNote(formData, note), attempts) === undefined) return
-    if (note.unknownText.length) {
-      setOldNotes(notes => notes.map(other => other === note ? { ...note, answers: {}, adds: {}, text: '' } : other))
-    } else {
-      dropNote(note)
-    }
+    if (!drafts || !syncedData || saving.current || isSubmittingRef.current) return
+    changeNote(note, () => {
+      const taken = addNote(formData, note)
+      // At once: a second note taken right after this one must find the first in the form.
+      flushSync(() => setFormData(current => addNote(current, note)))
+      if (persist(drafts, syncedData, taken, attempts) === undefined) throw new Error('The draft was not stored')
+      return storeRest(reportId, note, compareNote(taken, note).differs)
+    })
   }
 
-  function dropNote(note: OldNote) {
-    note.revisions.forEach(removeRevision)
-    setOldNotes(notes => notes.filter(other => other !== note))
+  function discardNote(note: OldNote) {
+    changeNote(note, () => {
+      note.revisions.forEach(removeRevision)
+      return null
+    })
+  }
+
+  /** Puts what `change` returns in the note's place. A note another tab changed only loses its box. */
+  function changeNote(note: OldNote, change: () => OldNote | null) {
+    try {
+      const rest = isStored(note) ? change() : null
+      flushSync(() => setOldNotes(notes => notes.flatMap(other => other === note ? rest ?? [] : other)))
+      // The tapped button is gone: on to the next box, or to the first field.
+      page.current?.querySelector<HTMLElement>('[data-slot="alert"] button, form button')?.focus()
+    } catch (error) {
+      console.error('Failed to change an old Reko note:', error)
+      toast.error(t('oldNoteStorageFailed'))
+    }
   }
 
   /**
@@ -565,7 +584,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
 
   return (
     <PhotoViewerProvider incidentLabel={incidentDetails.location || incidentTitle} fallback={viewerPhotos}>
-      <div className="space-y-5">
+      <div ref={page} className="space-y-5">
         {/* Training Mode Dummy Data Generator */}
         <RekoDummyGenerator
           isTraining={isTraining}
@@ -602,8 +621,8 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
         </div>
 
         {oldNotes.map(note => (
-          <OldNoteBox key={note.revisions[0].key} note={note} disabled={isSubmitting}
-            onTake={() => takeNote(note)} onDiscard={() => dropNote(note)} />
+          <OldNoteBox key={note.revisions[0].key} note={note} form={formData} saving={isSaving || isSubmitting}
+            onTake={() => takeNote(note)} onDiscard={() => discardNote(note)} />
         ))}
 
         {/* The field set itself — the SAME component the board's incident detail
