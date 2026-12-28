@@ -60,11 +60,13 @@ export class RapportApi {
     personnelId: string,
     token: string,
     file: File,
+    photoId: string,
     onProgress?: PhotoUploadProgress,
   ): Promise<ApiRapportPhotosResponse> {
     return uploadPhotoFile<ApiRapportPhotosResponse>(
       feldQuery(incidentId, 'photos', personnelId, token),
       file,
+      photoId,
       {},
       onProgress,
     )
@@ -97,8 +99,8 @@ export class RapportApi {
     )
   }
 
-  async uploadRapportPhoto(incidentId: string, file: File): Promise<ApiRapportPhotosResponse> {
-    return uploadPhotoFile<ApiRapportPhotosResponse>(`/api/incidents/${incidentId}/rapport/photos`, file)
+  async uploadRapportPhoto(incidentId: string, file: File, photoId: string): Promise<ApiRapportPhotosResponse> {
+    return uploadPhotoFile<ApiRapportPhotosResponse>(`/api/incidents/${incidentId}/rapport/photos`, file, photoId)
   }
 
   async deleteRapportPhoto(incidentId: string, filename: string): Promise<ApiRapportPhotosResponse> {

@@ -18,7 +18,7 @@ from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 from PIL import Image
 from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.auth.security import create_login_tokens
 from app.database import AppSession, get_db
@@ -113,6 +113,152 @@ async def test_two_uploads_at_once_both_stay_on_the_rapport(board, monkeypatch):
             select(SchadenplatzReport.photos_json).where(SchadenplatzReport.incident_id == incident_id)
         )
     assert sorted(listed) == sorted(a.json()["filename"] for a in answers)
+
+
+def photo_door(door: str, incident_id: UUID) -> tuple[str, type[RekoReport] | type[SchadenplatzReport]]:
+    if door == "rapport":
+        return f"/api/incidents/{incident_id}/rapport/photos", SchadenplatzReport
+    return f"/api/reko/{incident_id}/photos", RekoReport
+
+
+@pytest.mark.parametrize("door", ["rapport", "reko"])
+async def test_the_same_photo_sent_again_is_one_photo(board, door):
+    """The answer to the first upload got lost: the phone sends the same photo with its id again."""
+    client, sessions, incident_id = board
+    url, model = photo_door(door, incident_id)
+    body = {"client_photo_id": str(uuid4())}
+
+    answers = [await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}) for _ in range(2)]
+    # Another photo in between must not be answered as the repeat's.
+    other = await client.post(
+        url, data={"client_photo_id": str(uuid4())}, files={"file": ("b.jpg", jpeg(), "image/jpeg")}
+    )
+    answers.append(await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}))
+
+    assert [a.status_code for a in answers] == [200, 200, 200]
+    name = answers[0].json()["filename"]
+    assert {a.json()["filename"] for a in answers} == {name}
+    async with sessions() as db:
+        listed = await db.scalar(select(model.photos_json).where(model.incident_id == incident_id))
+    assert listed == [name, other.json()["filename"]]
+    assert {f.name for f in files_of(incident_id)} == set(listed)
+
+
+@pytest.mark.parametrize("door", ["rapport", "reko"])
+async def test_the_same_photo_twice_at_once_is_one_photo(board, monkeypatch, door):
+    client, sessions, incident_id = board
+    url, model = photo_door(door, incident_id)
+    body = {"client_photo_id": str(uuid4())}
+    # The first upload opens the report, so both requests below meet on the row that exists.
+    assert (await client.post(url, files={"file": ("x.jpg", jpeg(), "image/jpeg")})).status_code == 200
+    save = photo_storage.save_photo
+    inside, release = asyncio.Event(), asyncio.Event()
+
+    async def held(*args, **kwargs):
+        inside.set()
+        await release.wait()
+        return await save(*args, **kwargs)
+
+    monkeypatch.setattr(photo_storage, "save_photo", held)
+    first = asyncio.create_task(client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}))
+    await inside.wait()
+    second = asyncio.create_task(client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}))
+    try:
+        await wait_until_blocked(sessions)
+    finally:
+        release.set()
+        answers = [await first, await second]
+
+    assert [a.status_code for a in answers] == [200, 200]
+    assert answers[0].json()["filename"] == answers[1].json()["filename"]
+    async with sessions() as db:
+        listed = await db.scalar(select(model.photos_json).where(model.incident_id == incident_id))
+    assert len(listed) == 2
+    assert len(files_of(incident_id)) == 2
+
+
+@pytest.mark.parametrize("door", ["rapport", "reko"])
+async def test_a_repeat_on_a_full_report_is_not_refused(board, monkeypatch, door):
+    client, _, incident_id = board
+    url, _ = photo_door(door, incident_id)
+    monkeypatch.setattr(photo_storage, "max_photos", 1)
+    body = {"client_photo_id": str(uuid4())}
+
+    first = await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+    again = await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert again.json()["filename"] == first.json()["filename"]
+
+
+@pytest.mark.parametrize("door", ["rapport", "reko"])
+async def test_a_delete_that_overlaps_a_repeat_keeps_the_repeats_file(board, monkeypatch, door):
+    """The delete is committed and its file not gone yet when the phone sends the photo again."""
+    client, sessions, incident_id = board
+    url, model = photo_door(door, incident_id)
+    body = {"client_photo_id": str(uuid4())}
+    name = (await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")})).json()["filename"]
+    unlink = photo_storage.delete_photo
+    inside, release = asyncio.Event(), asyncio.Event()
+
+    async def held(*args):
+        inside.set()
+        await release.wait()
+        unlink(*args)
+
+    monkeypatch.setattr(photo_storage, "delete_photo", held)
+    delete = asyncio.create_task(client.delete(f"{url}/{name}"))
+    await inside.wait()
+    try:
+        again = await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+    finally:
+        release.set()
+        deleted = await delete
+
+    assert (deleted.status_code, again.status_code) == (200, 200)
+    async with sessions() as db:
+        listed = await db.scalar(select(model.photos_json).where(model.incident_id == incident_id))
+    assert listed == [again.json()["filename"]]
+    assert [f.name for f in files_of(incident_id)] == listed
+
+
+@pytest.mark.parametrize("door", ["rapport", "reko"])
+async def test_a_rollback_that_overlaps_a_repeat_keeps_the_repeats_file(board, monkeypatch, door):
+    """The first attempt is rolled back and its file not gone yet when the phone sends the photo again."""
+    client, sessions, incident_id = board
+    url, model = photo_door(door, incident_id)
+    body = {"client_photo_id": str(uuid4())}
+    commit, rollback = AppSession.commit, AsyncSession.rollback
+    inside, release = asyncio.Event(), asyncio.Event()
+    refused: list[AppSession] = []
+
+    async def first_refused(self):
+        if refused:
+            return await commit(self)
+        refused.append(self)
+        raise RuntimeError("injected: the commit is refused")
+
+    async def held(self):
+        await rollback(self)
+        if self in refused and not release.is_set():
+            inside.set()
+            await release.wait()
+
+    monkeypatch.setattr(AppSession, "commit", first_refused)
+    monkeypatch.setattr(AsyncSession, "rollback", held)
+    first = asyncio.create_task(client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}))
+    await inside.wait()
+    try:
+        again = await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+    finally:
+        release.set()
+        failed = await first
+
+    assert (failed.status_code, again.status_code) == (500, 200)
+    async with sessions() as db:
+        listed = await db.scalar(select(model.photos_json).where(model.incident_id == incident_id))
+    assert listed == [again.json()["filename"]]
+    assert [f.name for f in files_of(incident_id)] == listed
 
 
 @pytest.mark.parametrize("door", ["rapport", "reko"])

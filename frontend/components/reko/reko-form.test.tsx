@@ -32,6 +32,12 @@ vi.mock('@/lib/toast-lifetime', async (original) => ({
   unmutedToast,
 }))
 
+const keptPhotos = vi.hoisted(() => vi.fn(async (_scope: string) => []))
+vi.mock('@/lib/waiting-photos', async (original) => ({
+  ...(await original<typeof import('@/lib/waiting-photos')>()),
+  keptPhotos,
+}))
+
 import RekoForm from '@/components/reko/reko-form'
 
 describe('RekoForm — a dead link', () => {
@@ -363,6 +369,15 @@ describe('field report autosave', () => {
       vi.unstubAllGlobals()
       vi.restoreAllMocks()
     }
+  })
+
+  // Like the text drafts: per Einsatz and person, or per link when it names nobody.
+  it.each([
+    { personnelId: 'person-a', owner: 'person-a' },
+    { personnelId: undefined, owner: 'link-first' },
+  ])('looks for waiting photos of this person only, without the token ($owner)', async ({ personnelId, owner }) => {
+    await openReport(formLink('first'), 'report-a', 'A', personnelId)
+    expect(keptPhotos).toHaveBeenLastCalledWith(`reko/same-incident@${owner}`)
   })
 
   // S3: the /reko page has no incident surface around it – the form brings its own viewer.

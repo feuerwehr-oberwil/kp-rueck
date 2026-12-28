@@ -18484,7 +18484,7 @@
           "reko"
         ],
         "summary": "Upload Photo",
-        "description": "Upload photo to Reko report.\n\n**One route, two doors**, the same shape `POST /api/reko/` has: a field crew\nsends the incident's form token, the board sends none and is identified by\nits session. The board door is the WhatsApp case — the crew has no signal at\nthe Schadenplatz and sends the picture over whatever channel works, so the\noperator has to be able to attach it to the report they are transcribing.\n\nPhotos are compressed, resized, and stored as JPEG files.\n\nArgs:\n    incident_id: Incident UUID\n    file: Uploaded image file\n    x_reko_token: Form access token (from header), for the field door\n    db: Database session\n\nReturns:\n    { \"filename\": \"uuid.jpg\" }",
+        "description": "Upload photo to Reko report.\n\n**One route, two doors**, the same shape `POST /api/reko/` has: a field crew\nsends the incident's form token, the board sends none and is identified by\nits session. The board door is the WhatsApp case — the crew has no signal at\nthe Schadenplatz and sends the picture over whatever channel works, so the\noperator has to be able to attach it to the report they are transcribing.\n\nPhotos are compressed, resized, and stored as JPEG files.\n\nArgs:\n    incident_id: Incident UUID\n    file: Uploaded image file\n    client_photo_id: The client's own id for this photo. Sent again with the same id, it is\n        answered with the photo stored the first time.\n    x_reko_token: Form access token (from header), for the field door\n    db: Database session\n\nReturns:\n    { \"filename\": \"uuid.jpg\" }",
         "operationId": "upload_photo_api_reko__incident_id__photos_post",
         "security": [
           {
@@ -29904,6 +29904,19 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "client_photo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Photo Id",
+            "description": "The phone's own id for this photo, for a repeat"
           }
         },
         "type": "object",
@@ -29918,6 +29931,18 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "client_photo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Photo Id"
           }
         },
         "type": "object",
@@ -29932,6 +29957,19 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "client_photo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Photo Id",
+            "description": "The board's own id for this photo, for a repeat"
           }
         },
         "type": "object",

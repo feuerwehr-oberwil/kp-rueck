@@ -110,11 +110,13 @@ export class RekoApi {
     incidentId: string,
     token: string,
     file: File,
+    photoId: string,
     onProgress?: PhotoUploadProgress,
   ): Promise<ApiRekoPhotoUploaded> {
     return uploadPhotoFile<ApiRekoPhotoUploaded>(
       `/api/reko/${incidentId}/photos`,
       file,
+      photoId,
       { 'X-Reko-Token': token },
       onProgress,
     )
@@ -123,8 +125,8 @@ export class RekoApi {
   /** The board's door onto the same upload – the WhatsApp-photo case. No token:
    *  the session identifies the operator. The photo lands on the Einsatz's one
    *  report (created as a draft when there is none yet). */
-  async uploadRekoPhotoAsEditor(incidentId: string, file: File): Promise<ApiRekoPhotoUploaded> {
-    return uploadPhotoFile<ApiRekoPhotoUploaded>(`/api/reko/${incidentId}/photos`, file)
+  async uploadRekoPhotoAsEditor(incidentId: string, file: File, photoId: string): Promise<ApiRekoPhotoUploaded> {
+    return uploadPhotoFile<ApiRekoPhotoUploaded>(`/api/reko/${incidentId}/photos`, file, photoId)
   }
 
   async deleteRekoPhoto(incidentId: string, token: string, filename: string): Promise<void> {

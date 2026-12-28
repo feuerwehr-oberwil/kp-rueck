@@ -44,6 +44,9 @@ Of the records below, the app deletes nothing by age unless the line says so.
   that moves are copied to the card that stays, and the first card's copies can stay in the
   volume. Deleting an Ereignis does not delete the files of its photos: they stay in the volume
   until you remove them there.
+  A photo the server has not confirmed yet also stays in the browser of the device that took it,
+  with its file name, the Einsatz and the person's id: until it is sent or discarded. One nobody
+  came back for goes after 14 days, the next time the app reads this storage on that device.
 - **Roster, vehicles and material – until you delete the entry.** They belong to the station,
   not to an Ereignis. Deleting a person also deletes that person's attendance in every
   Ereignis. What the Verlauf and the audit trail recorded under a name stays there.

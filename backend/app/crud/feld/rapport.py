@@ -32,7 +32,7 @@ from ...schemas.feld import RapportUpdate
 from ...services import notification_params as texts
 from ...services.audit import log_action
 from ...services.notification_service import create_field_notification
-from ...services.photo_storage import photo_storage
+from ...services.photo_storage import listed_photo, photo_storage, uploaded_photo_prefix
 from ...services.rapport_rows import material_checklist_rows
 from ...utils.error_codes import CodedHTTPException, ErrorCode
 from ..locking import lock_incident_with_group
@@ -894,9 +894,13 @@ async def add_photo(
     *,
     actor: FieldActor,
     file: UploadFile,
+    client_photo_id: uuid.UUID | None = None,
     request: Request | None = None,
-) -> list[str]:
-    """Attach a photo to the Schadenplatz-Rapport; returns the new list.
+) -> tuple[list[str], str]:
+    """Attach a photo to the Schadenplatz-Rapport; returns the new list and the photo's filename.
+
+    Sent again with the same ``client_photo_id`` (the answer got lost), it is the photo stored
+    the first time: nothing is written.
 
     Creates the report row if there is none — a photo is field contact, the same
     way "Angekommen" is, and it must not need a form to exist first. The row is
@@ -910,10 +914,14 @@ async def add_photo(
     await _lock_live_incident(db, incident.id)
     report = await _get_or_create_report(db, incident.id, actor)
     await db.refresh(report)
+    prefix = uploaded_photo_prefix("rapport", incident.id, client_photo_id)
+    if stored := listed_photo(report.photos_json, prefix):
+        return list(report.photos_json or []), stored
     filename = await photo_storage.save_photo(
         incident_id=incident.id,
         file=file,
         current_photos=report.photos_json,
+        prefix=prefix,
     )
     after_rollback(db, photo_storage.delete_photo, incident.id, filename)
     report.photos_json = [*(report.photos_json or []), filename]
@@ -935,7 +943,7 @@ async def add_photo(
     await db.flush()
     await db.refresh(report)
     _broadcast(db, incident)
-    return list(report.photos_json or [])
+    return list(report.photos_json or []), filename
 
 
 async def remove_photo(

@@ -294,13 +294,15 @@ export function FeldDetail({
                   // Same storage as the Reko form, a different door: the feld
                   // two-step, never a widened form token.
                   photos: {
-                    upload: async (file, onProgress) =>
+                    scope: `feld/${assignment.incident_id}@${personnelId}`,
+                    upload: async (file, photoId, onProgress) =>
                       (
                         await apiClient.uploadFeldPhoto(
                           assignment.incident_id,
                           personnelId,
                           token,
                           file,
+                          photoId,
                           onProgress,
                         )
                       ).filename ?? '',

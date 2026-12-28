@@ -12,6 +12,7 @@ import pytest
 import pytest_asyncio
 from fastapi import HTTPException, UploadFile
 from httpx import ASGITransport, AsyncClient
+from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.event import listen, remove
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -181,6 +182,33 @@ class TestDemoSandbox:
         await db_session.flush()
         with pytest.raises(HTTPException):
             await enforce_demo_photo_limits(db_session, upload, RekoReport.photos_json)
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_a_photo_sent_again_does_not_count_against_the_demo_cap(
+        self, editor_client: AsyncClient, db_session: AsyncSession, demo_mode, shared_resources, monkeypatch, tmp_path
+    ):
+        monkeypatch.setattr(photo_storage, "photos_dir", tmp_path)
+        monkeypatch.setattr("app.services.photo_storage.DEMO_MAX_PHOTOS", 1)
+        await editor_client.post("/api/demo/sandbox")
+        incident_id = await db_session.scalar(select(RekoReport.incident_id).limit(1))
+        image = BytesIO()
+        Image.new("RGB", (8, 8), "red").save(image, format="JPEG")
+
+        async def send(photo_id: str):
+            return await editor_client.post(
+                f"/api/reko/{incident_id}/photos",
+                data={"client_photo_id": photo_id},
+                files={"file": ("a.jpg", image.getvalue(), "image/jpeg")},
+            )
+
+        photo_id = str(uuid4())
+        first, again, new = await send(photo_id), await send(photo_id), await send(str(uuid4()))
+
+        assert (first.status_code, again.status_code) == (200, 200), again.text
+        assert again.json()["filename"] == first.json()["filename"]
+        # The first one took the only place: its name counts as a visitor's upload.
+        assert new.status_code == 403
 
     @pytest.mark.asyncio
     @pytest.mark.api

@@ -86,6 +86,11 @@ function linkId(token: string): string | null {
   return typeof jti === 'string' ? jti : null
 }
 
+/** Whose unsent work on this phone it is: the person the link names, or the link itself. */
+export function draftOwner(personnelId: string | null, token: string): string {
+  return personnelId ?? `link-${linkId(token) ?? 'unknown'}`
+}
+
 // Keyed by report AND by the person the link names (`personnel_id`), or by the link itself
 // (its `jti`) for a link that names nobody. Since one report serves the whole incident, a phone
 // handed to the next crew member must not restore – and send under their name – what the
@@ -98,7 +103,7 @@ export class ReportDrafts {
   private currentData: string | null = null
 
   constructor(reportId: string, personnelId: string | null, token: string) {
-    this.prefix = `reko-report-draft-${reportId}@${personnelId ?? `link-${linkId(token) ?? 'unknown'}`}`
+    this.prefix = `reko-report-draft-${reportId}@${draftOwner(personnelId, token)}`
   }
 
   read(): RecoverableDraft[] {

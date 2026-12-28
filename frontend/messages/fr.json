@@ -3837,6 +3837,7 @@
       "offlineTitle": "{count, plural, one {# photo attend la connexion} other {# photos attendent la connexion}}",
       "offlineBody": "Elles restent sur l'appareil et partent automatiquement dès que le réseau revient.",
       "offlineHint": "Rien n'est perdu – inutile de refaire les photos.",
+      "notKept": "Cet appareil ne peut pas sauvegarder les photos. Laisse la page ouverte jusqu'à ce que tout soit envoyé.",
       "chooseFile": "Choisir un fichier",
       "denseHint": "glisser, coller ou choisir un fichier",
       "photoNumber": "Photo {number}",

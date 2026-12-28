@@ -325,6 +325,11 @@ will keep holding.
 
 ### Fixed
 
+- **A photo that waits for the network survives a reload.** On the Reko link, on `/feld` and on the
+  board, waiting photos were lost with the page, although the screen said that nothing gets lost.
+  They stay on the device now and go to the KP by themselves when the same person opens the same
+  Einsatz again. A device that cannot store photos says so. No migration.
+- **A photo whose confirmation got lost arrives once.** The automatic retries stored it up to three times.
 - **Every danger of the Reko is on the paper and in the message.** The Einsatzzettel left out
   «Brandgefahr» and the free text «Weitere Gefahren»; the free text was missing on `/feld`, in the
   Funkdurchsage and on the A4 print too. The Gefahren line on the Zettel wraps now; for that a
