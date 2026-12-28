@@ -326,13 +326,24 @@ async def test_alarm_rejects_lat_without_lng(client: AsyncClient, webhook_secret
 
 @pytest.mark.asyncio
 @pytest.mark.api
-@pytest.mark.parametrize("position", ["1267000.0, 2608000.0", "91.0, 7.7", "47.5, 200.0", "NaN, 7.5", "Infinity, 7.5"])
+@pytest.mark.parametrize(
+    "position",
+    [
+        "1267000.0, 2608000.0",
+        "91.0, 7.7",
+        "47.5, 200.0",
+        "NaN, 7.5",
+        "Infinity, 7.5",
+        '"", 7.5',
+        '"unbekannt", ""',
+        "true, 7.5",
+    ],
+)
 @pytest.mark.parametrize("door", ["alarms", "divera", "firehub"])
 async def test_a_position_that_is_not_wgs84_costs_no_alarm(
     client: AsyncClient, db_session: AsyncSession, webhook_secret: str, door: str, position: str
 ):
-    """Swiss grid metres were refused (422) and the alarm was lost. It comes in without a position,
-    and the address sets the pin."""
+    """Swiss grid metres were refused (422) and the alarm was lost. It comes in without a position."""
     lat, lng = position.split(", ")
     url, body = {
         "alarms": ("/api/alarms", '{"title": "Brand", "address": "Bachweg 17", %s}'),
