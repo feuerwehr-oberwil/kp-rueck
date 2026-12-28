@@ -420,7 +420,7 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   stored before its row says «Wartet» and goes on by itself when the form opens again. Each door
   names whose photos they are (`PhotoTransport.scope`: door, Einsatz, person – never a token). Each
   photo has an id of its own; the server answers a repeat with the photo it has
-  (`uploaded_photo_name`, `backend/app/services/photo_storage.py`).
+  (`uploaded_photo_prefix`, `backend/app/services/photo_storage.py`).
 - **The Reko tab is THE report, always editable** (owner pick 23.11.2026): one Reko report per
   Einsatz that the field and the KP edit together; no «Ergänzen» step, no earlier reports. Who
   changed what is in the Chronik (`reko_change`, `lib/reko-change.ts`), not in the tab.

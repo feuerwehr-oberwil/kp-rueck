@@ -71,7 +71,7 @@ from ..services import duplicates, incident_display, notification_service
 from ..services.audit import log_action
 from ..services.board_cards import board_response
 from ..services.duplicates import MergeRefusedError
-from ..services.photo_storage import enforce_demo_photo_limits, photo_storage, uploaded_photo_name
+from ..services.photo_storage import enforce_demo_photo_limits, photo_storage, uploaded_photo_prefix
 from ..services.settings import (
     FELD_DRIVER_MESSAGE_CHIPS,
     FELD_MESSAGE_CHIPS,
@@ -1341,7 +1341,7 @@ async def upload_photo(
     """
     incident, person = await _authorized_incident(db, claims, personnel_id, incident_id, sources=crud.RAPPORT_SOURCES)
     await enforce_demo_photo_limits(
-        db, file, SchadenplatzReport.photos_json, uploaded_photo_name("rapport", incident.id, client_photo_id)
+        db, file, SchadenplatzReport.photos_json, uploaded_photo_prefix("rapport", incident.id, client_photo_id)
     )
     photos, filename = await crud.add_photo(
         db, incident, actor=_actor(person), file=file, client_photo_id=client_photo_id, request=request

@@ -18,7 +18,7 @@ import {
 /**
  * A photo taken without a network survives the page: closed and opened again, it goes to the
  * KP by itself, exactly once (`lib/waiting-photos.ts`; the server's half is
- * `uploaded_photo_name`). The device's storage is the browser's own here – jsdom has none.
+ * `uploaded_photo_prefix`). The device's storage is the browser's own here – jsdom has none.
  */
 
 const TIMEOUT = 20_000;

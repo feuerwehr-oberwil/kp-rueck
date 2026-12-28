@@ -32,7 +32,7 @@ from ...schemas.feld import RapportUpdate
 from ...services import notification_params as texts
 from ...services.audit import log_action
 from ...services.notification_service import create_field_notification
-from ...services.photo_storage import photo_storage, uploaded_photo_name
+from ...services.photo_storage import listed_photo, photo_storage, uploaded_photo_prefix
 from ...services.rapport_rows import material_checklist_rows
 from ...utils.error_codes import CodedHTTPException, ErrorCode
 from ..locking import lock_incident_with_group
@@ -914,14 +914,14 @@ async def add_photo(
     await _lock_live_incident(db, incident.id)
     report = await _get_or_create_report(db, incident.id, actor)
     await db.refresh(report)
-    repeatable = uploaded_photo_name("rapport", incident.id, client_photo_id)
-    if repeatable and repeatable in (report.photos_json or []):
-        return list(report.photos_json or []), repeatable
+    prefix = uploaded_photo_prefix("rapport", incident.id, client_photo_id)
+    if stored := listed_photo(report.photos_json, prefix):
+        return list(report.photos_json or []), stored
     filename = await photo_storage.save_photo(
         incident_id=incident.id,
         file=file,
         current_photos=report.photos_json,
-        filename=repeatable,
+        prefix=prefix,
     )
     after_rollback(db, photo_storage.delete_photo, incident.id, filename)
     report.photos_json = [*(report.photos_json or []), filename]

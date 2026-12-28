@@ -54,7 +54,7 @@ logger = get_logger(__name__)
 from ..services import reko_history, share_links
 from ..services.audit import log_action
 from ..services.merge_links import live_incident_id, merged_into_ids
-from ..services.photo_storage import enforce_demo_photo_limits, photo_storage, uploaded_photo_name
+from ..services.photo_storage import enforce_demo_photo_limits, listed_photo, photo_storage, uploaded_photo_prefix
 from ..services.reko_history import RekoAuthor
 from ..services.tokens import (
     decode_form_token,
@@ -777,12 +777,12 @@ async def upload_photo(
 
     user = await _require_user_or_form_token(request, incident_id, x_reko_token, access_token, db, write=True)
 
-    repeatable = uploaded_photo_name("reko", incident_id, client_photo_id)
-    await enforce_demo_photo_limits(db, file, RekoReport.photos_json, repeatable)
+    prefix = uploaded_photo_prefix("reko", incident_id, client_photo_id)
+    await enforce_demo_photo_limits(db, file, RekoReport.photos_json, prefix)
 
     report, author = await _photo_report(db, incident_id, user, x_reko_token)
-    if repeatable and repeatable in (report.photos_json or []):
-        return {"filename": repeatable}
+    if stored := listed_photo(report.photos_json, prefix):
+        return {"filename": stored}
     before = reko_history.snapshot(report)
 
     # Save photo
@@ -791,7 +791,7 @@ async def upload_photo(
         incident_id=report.incident_id,
         file=file,
         current_photos=report.photos_json,
-        filename=repeatable,
+        prefix=prefix,
     )
     # A refused commit must not leave the file behind with no report listing it.
     after_rollback(db, photo_storage.delete_photo, report.incident_id, filename)
