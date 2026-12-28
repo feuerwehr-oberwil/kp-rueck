@@ -316,25 +316,19 @@ export async function microsoftLogin(code: string, state: string): Promise<User>
 }
 
 /**
- * Refresh access token using refresh token
- * Called automatically when access token expires
+ * Renew the access token with the refresh token, before it expires.
  *
- * Returns null if refresh fails (user needs to log in again)
+ * `null` means the server refused it: the person must sign in again. No answer, a fault or a
+ * body that is not an account throws, as in `getCurrentUser`: the login may still be good.
  */
 export async function refreshToken(): Promise<User | null> {
-  try {
-    const response = await fetchWithTimeout(`${getApiUrl()}/api/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    }, 10000);
-
-    if (!response.ok) {
-      return null;
-    }
-
-    return await readUser(response);
-  } catch {
-    // Token refresh failed - user will need to log in again
-    return null;
+  const response = await fetchWithTimeout(`${getApiUrl()}/api/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+  }, 10000);
+  if (isRefusedStatus(response.status)) return null;
+  if (!response.ok) {
+    throw new AuthError(`Anmeldung nicht erneuert (${response.status})`, AuthErrorType.SERVER_ERROR, response.status);
   }
+  return await readUser(response);
 }

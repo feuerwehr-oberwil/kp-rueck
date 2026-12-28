@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AuthProvider, useAuth } from "./auth-context"
 
@@ -101,5 +101,49 @@ describe("passwordless local login on mount", () => {
 
     expect(result.current.user).toBeNull()
     expect(client.localLogin).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("the renewal of the login", () => {
+  const RENEWAL = 450 * 60 * 1000
+
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  const signedIn = async () => {
+    client.getCurrentUser.mockResolvedValue(EDITOR)
+    const { result } = mount()
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(result.current.user).toEqual(EDITOR)
+    return result
+  }
+
+  it("keeps the person signed in through a fault and asks again a minute later", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    client.refreshToken.mockRejectedValueOnce(new Error("502")).mockResolvedValue({ ...EDITOR })
+    const result = await signedIn()
+
+    await act(() => vi.advanceTimersByTimeAsync(RENEWAL))
+    expect(client.refreshToken).toHaveBeenCalledTimes(1)
+    expect(result.current.user).toEqual(EDITOR)
+
+    await act(() => vi.advanceTimersByTimeAsync(60 * 1000))
+    expect(client.refreshToken).toHaveBeenCalledTimes(2)
+    expect(result.current.user).toEqual(EDITOR)
+
+    // Renewed: the next one is due a full interval later.
+    await act(() => vi.advanceTimersByTimeAsync(RENEWAL - 1000))
+    expect(client.refreshToken).toHaveBeenCalledTimes(2)
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(client.refreshToken).toHaveBeenCalledTimes(3)
+  })
+
+  it("signs out when the server refuses it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    client.refreshToken.mockResolvedValue(null)
+    const result = await signedIn()
+
+    await act(() => vi.advanceTimersByTimeAsync(RENEWAL))
+    expect(result.current.user).toBeNull()
   })
 })
