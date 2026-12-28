@@ -172,8 +172,16 @@ async def test_each_door_gets_the_pin_after_its_answer(door, sessions, event, pr
     assert [call.args[1] for call in told.await_args_list] == ["create", "update"]
 
 
+@pytest.mark.parametrize(
+    ("via", "address", "found"),
+    [
+        ("firehub", ADDRESS, True),
+        ("divera", "Oberwil (BL), Teststrasse 12", True),  # Divera writes the town first
+        ("divera", "Therwil, Teststrasse 12", False),  # the same street, but not in that town
+    ],
+)
 async def test_the_real_address_search_sets_it_and_holds_no_connection_while_it_asks(
-    door, sessions, event, test_engine, monkeypatch
+    door, sessions, event, test_engine, monkeypatch, via, address, found
 ):
     held: list[int] = []
 
@@ -204,10 +212,10 @@ async def test_the_real_address_search_sets_it_and_holds_no_connection_while_it_
         await geocoding.reserve_dispatch(db)
     before = test_engine.pool.checkedout()
 
-    await _deliver(door, "firehub")
+    await _deliver(door, via, address)
     await _lookups_done()
-    assert await _pins(sessions) == (PLACE, PLACE)
-    assert held == [0]
+    assert await _pins(sessions) == ((PLACE, PLACE) if found else (None, None))
+    assert held and not any(held)
 
 
 async def test_an_alarm_that_is_on_no_ereignis_gets_the_point_too(door, sessions, provider):

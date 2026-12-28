@@ -191,6 +191,18 @@ def _render_street_first(kept: list[str], street_idx: int) -> str:
     return ", ".join([kept[street_idx], *(p for i, p in enumerate(kept) if i != street_idx)])
 
 
+def street_first(full_address: str) -> str:
+    """The address as the address search reads it: the street with its house number in front.
+
+    Divera writes the town first («Oberwil (BL), Talstrasse 61»), and the search names an address
+    only when the text begins with its street. Every other component stays, so a text that names
+    another town still does. With no street, or several, the text stays as it is.
+    """
+    parts = _components(full_address)
+    streets = _street_component_indexes(parts)
+    return _render_street_first(parts, streets[0]) if len(streets) == 1 else full_address
+
+
 def format_location_for_display(full_address: str | None, home_city: str) -> str:
     """Python mirror of the frontend ``formatLocationForDisplay`` (lib/utils.ts).
 

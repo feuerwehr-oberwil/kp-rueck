@@ -24,6 +24,7 @@ from .. import models
 from ..config import settings
 from ..database import after_commit, async_session_maker
 from ..schemas.geocoding import AddressSearch, AddressSuggestion
+from .address_display import street_first
 from .alarm_attach import fill_pin
 from .divera_intake import pin
 from .geocoding import DISPATCH_INTERVAL, GeocodingBusyError, geocoder
@@ -83,7 +84,7 @@ async def _set_pin(emergency_id: uuid.UUID) -> None:
     # The sender's own position may have come while this alarm waited for its turn.
     if emergency is None or pin(emergency.latitude, emergency.longitude):
         return
-    hit = await _exact_hit(AddressSearch(q=emergency.address or ""))
+    hit = await _exact_hit(AddressSearch(q=street_first(emergency.address or "")))
     if hit is None:
         logger.info("Alarm %s: its address names no single place in the station's area", emergency_id)
         return
