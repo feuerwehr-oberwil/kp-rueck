@@ -65,6 +65,8 @@ export function ChoiceDialog({
   cancelText?: string
 }) {
   const t = useTranslations('common.choiceDialog')
+  // While an answer runs the buttons are `aria-disabled`, never `disabled`: that would drop the focus
+  // out of the dialog, and the next key would reach the board.
   const [busy, setBusy] = useState<string | null>(null)
   // The label names a card, the consequence describes it – the diagram is for the eye only.
   const id = useId()
@@ -110,14 +112,14 @@ export function ChoiceDialog({
             <button
               key={choice.shortcut}
               type="button"
-              disabled={busy !== null}
+              aria-disabled={busy !== null}
               onClick={() => void run(choice)}
               aria-keyshortcuts={choice.shortcut.toUpperCase()}
               aria-labelledby={`${id}-${choice.shortcut}-label`}
               aria-describedby={`${id}-${choice.shortcut}-consequence`}
               // flex-col + justify-start: a <button> centres its content vertically, so the card
               // with the shorter text had its title lower than its neighbour's (owner, 25.11.2026)
-              className="flex flex-col justify-start rounded-xl border bg-background p-3.5 text-left shadow-xs transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
+              className="flex flex-col justify-start rounded-xl border bg-background p-3.5 text-left shadow-xs transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-disabled:opacity-50"
             >
               <span className="flex items-center gap-2 text-sm font-semibold [&_svg]:size-4 [&_svg]:shrink-0">
                 {busy === choice.shortcut ? <ShellLoader className="size-4" /> : choice.icon}
@@ -133,7 +135,7 @@ export function ChoiceDialog({
         </div>
         <AlertDialogFooter className="items-center sm:justify-between">
           <span className="text-xs text-muted-foreground max-md:hidden">{t('cancelHint')}</span>
-          <AlertDialogCancel disabled={busy !== null} variant="default" aria-keyshortcuts={CANCEL_KEY}>
+          <AlertDialogCancel aria-disabled={busy !== null} className="aria-disabled:opacity-50" variant="default" aria-keyshortcuts={CANCEL_KEY}>
             {cancelText ?? t('cancel')}
             <Kbd aria-hidden className="bg-transparent text-current opacity-80 max-md:hidden">{CANCEL_KEY}</Kbd>
           </AlertDialogCancel>
