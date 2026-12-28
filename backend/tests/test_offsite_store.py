@@ -217,6 +217,22 @@ def test_thirty_days_and_the_first_complete_set_of_each_month_are_kept():
     assert len(kept) - len(monthly) == 31
 
 
+@pytest.mark.parametrize("with_files", [True, False])
+async def test_a_set_without_files_is_not_the_one_of_its_month_while_another_has_them(night, folder, with_files):
+    """The first night of October ran without its volume."""
+    today = datetime.datetime.now(datetime.UTC).date()
+    month = (today - datetime.timedelta(days=70)).replace(day=1)
+    for day, files in ((1, {}), (2, {"a": b"A"} if with_files else {}), (3, {"a": b"A"} if with_files else {})):
+        report = await night(files, named=set())
+        for path in folder.root.glob(f"{report['set']}.*"):
+            path.rename(path.with_name(path.name.replace(report["set"], f"{APP}_{month.replace(day=day)}T021700Z")))
+    report = await night({"now": b"N"})
+    assert report["cleanupError"] is None
+    kept = f"{APP}_{month.replace(day=2 if with_files else 1)}T021700Z"
+    assert backup_sets(APP, folder.names()) == {kept: PARTS, report["set"]: PARTS}
+    assert len(folder.names(f"{APP}-files")) == (2 if with_files else 1)
+
+
 async def test_a_new_key_uploads_every_file_again(night, folder):
     await night({"a": b"A"})
     other = Target(**{**TARGET.__dict__, "recipient": "age1" + "z" * 58})
@@ -225,9 +241,25 @@ async def test_a_new_key_uploads_every_file_again(night, folder):
 
 async def test_a_running_einsatz_pauses_a_large_upload_but_not_a_days_photos(night, tmp_path, monkeypatch):
     monkeypatch.setattr(offsite_store, "BUSY_UPLOAD_LIMIT", 10)
+    await night({})  # the first copy is complete
+    (tmp_path / "index.json").unlink()
     with pytest.raises(BackupError, match="paused for a running Einsatz after 0 of 2"):
         await night({"old": b"x" * 20, "small": b"y"}, busy=(tmp_path / "index.json").exists)  # once all is read
     assert (await night({"small": b"y", "photo": b"z" * 9}, busy=True))["uploadedFiles"] == 2
+
+
+async def test_the_first_copy_asks_for_a_running_einsatz_before_every_file(night, folder, monkeypatch):
+    """However little is left; what is done stays done."""
+    files = {"1": b"x", "2": b"yy"}
+    read: list[str] = []
+    real = offsite_store.sha256_of
+    monkeypatch.setattr(offsite_store, "sha256_of", lambda path: read.append(path.name) or real(path))
+    with pytest.raises(BackupError, match="paused for a running Einsatz, 1 files are not read yet"):
+        await night(files, busy=lambda: "1" in read)
+    with pytest.raises(BackupError, match="paused for a running Einsatz after 1 of 2 new files"):
+        await night(files, busy=lambda: bool(list(folder.root.glob(f"{APP}-files/*.age"))))
+    assert (await night(files))["uploadedFiles"] == 1
+    assert (await night({**files, "3": b"z"}, busy=True))["uploadedFiles"] == 1  # a later, small night
 
 
 async def test_a_running_einsatz_pauses_the_reading_between_two_files(night, monkeypatch):
@@ -394,13 +426,33 @@ async def test_the_files_are_in_place_before_the_database_and_leave_again_when_i
 
     def refused():
         assert (target / "media/a").exists() and (target / "b").exists()
-        raise BackupError("the database was not restored")
+        raise BackupError("the database refused")
 
-    with pytest.raises(BackupError, match="was not restored"):
+    with pytest.raises(BackupError, match="nothing was changed: the database refused"):
         restore(refused)
     assert list(target.iterdir()) == []
     restore()  # and it can be repeated
     assert (target / "media/a").exists()
+
+
+@pytest.mark.parametrize("answer", ["46", None], ids=["it committed", "no answer"])
+async def test_the_files_stay_when_the_database_may_have_committed(night, restore, tmp_path, monkeypatch, answer):
+    """The connection broke after the COMMIT was sent."""
+    await night({"b": b"B"})
+
+    def psql(url, query):
+        if answer is None:
+            raise BackupError("the target database does not answer")
+        return answer
+
+    def lost():
+        monkeypatch.setattr(offsite_restore, "psql", psql)
+        raise BackupError("the connection to the server was lost")
+
+    with pytest.raises(BackupError, match=r"may be restored.*was lost") as stopped:
+        restore(lost)
+    assert "nothing was changed" not in str(stopped.value)
+    assert (tmp_path / "target/b").read_bytes() == b"B"
 
 
 async def test_the_wrong_key_a_missing_a_cut_and_a_swapped_file_are_refused(night, folder, key, tmp_path):

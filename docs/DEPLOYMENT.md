@@ -562,8 +562,8 @@ there yet.
   read its own backups. Whoever may open the folder sees dates, sizes and random names.
 - **When it runs:** at 01:47, 02:47, 03:47 and 04:47 (Europe/Zurich), until one succeeded. The first
   night copies all photos, one at a time; what a night does not finish, the next one continues. While
-  a real Ereignis is active, the first copy does not start, and later more than 200 MB of new photos
-  wait; a normal night goes through.
+  a real Ereignis is active, the first copy waits, also between two photos. Later only more than 200 MB
+  of new photos wait; a normal night goes through.
 - **When it fails:** the log says `BACKUP FAILED` with the reason. After two days without a success,
   counted from the switch-on, the board reports «failed» to the monitor behind `HEALTHCHECK_PING_URL`
   (§7). It also does so when a backup works but cannot delete old ones. ⚠️ Without that monitor only

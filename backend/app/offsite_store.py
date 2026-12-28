@@ -29,7 +29,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import IO, Any
@@ -472,11 +472,12 @@ async def describe_files(
         partial.write_text(json.dumps(read))
         partial.replace(index)
 
+    first = not _done_once(index).exists()
     read, unread = await asyncio.to_thread(survey)
     remaining = sum(mark[0] for mark in unread.values())
     try:
         for done, (name, mark) in enumerate(unread.items()):
-            if remaining > BUSY_UPLOAD_LIMIT and await busy():
+            if (first or remaining > BUSY_UPLOAD_LIMIT) and await busy():
                 raise BackupError(f"paused for a running Einsatz, {len(unread) - done} files are not read yet")
             read[name] = [*mark, await asyncio.to_thread(sha256_of, files / name)]
             remaining -= mark[0]
@@ -530,11 +531,12 @@ async def upload_set(
     await upload_bytes("objects.txt", object_list(needed), encrypted=False)
     present = await folder.files(store)
     todo = sorted(needed.keys() - present.keys(), key=lambda name: (described[needed[name]].size, name))
+    first = not _done_once(index).exists()
     remaining = total = sum(described[needed[name]].size for name in todo)
     for done, name in enumerate(todo):
         if time.monotonic() - started > RUN_LIMIT_SECONDS:
             raise BackupError(f"time limit reached after {done} of {len(todo)} new files; the next run continues")
-        if remaining > BUSY_UPLOAD_LIMIT and await busy():
+        if (first or remaining > BUSY_UPLOAD_LIMIT) and await busy():
             raise BackupError(f"paused for a running Einsatz after {done} of {len(todo)} new files")
         file = described[needed[name]]
         encrypted = work / "object.age"
@@ -588,31 +590,34 @@ def backup_sets(app: str, names: Iterable[str]) -> dict[str, set[str]]:
     return sets
 
 
-def expired_sets(sets: dict[str, set[str]], today: datetime.date) -> list[str]:
+def expired_sets(sets: dict[str, set[str]], today: datetime.date, empty: Collection[str] = ()) -> list[str]:
     """The sets KEEP_DAYS and KEEP_MONTHLY_DAYS no longer cover. An unfinished set never counts as
-    the one of its month."""
-    months: set[tuple[int, int]] = set()
+    the one of its month; one without files (``empty``) only when the month has no other."""
+    months: dict[str, str] = {}
+    for name in sorted(sets, key=lambda name: (name in empty, name)):
+        if sets[name] == set(PARTS):
+            months.setdefault(name.rsplit("_", 1)[1][:7], name)
     result = []
     for name in sorted(sets):
         date = datetime.date.fromisoformat(name.rsplit("_", 1)[1][:10])
-        monthly = sets[name] == set(PARTS) and (date.year, date.month) not in months
-        if monthly:
-            months.add((date.year, date.month))
-        if (today - date).days > (KEEP_MONTHLY_DAYS if monthly else KEEP_DAYS):
+        if (today - date).days > (KEEP_MONTHLY_DAYS if name in months.values() else KEEP_DAYS):
             result.append(name)
     return result
 
 
 async def expire(folder: Folder, app: str, store: str, today: datetime.date) -> None:
-    """Delete expired sets, then the files no remaining set names. Every kept list is read before
-    the first deletion."""
+    """Delete expired sets, then the files no remaining set names. Every list is read before the
+    first deletion, and the kept ones must be whole."""
     items = await folder.files()
     sets = backup_sets(app, items)
-    expired = expired_sets(sets, today)
+    lists: dict[str, set[str] | None] = {}
+    for name in sets:
+        item = items.get(f"{name}.objects.txt")
+        lists[name] = read_object_list(await folder.read(item)) if item else None
+    expired = expired_sets(sets, today, [name for name, names in lists.items() if names == set()])
     needed: set[str] = set()
     for name in sorted(sets.keys() - set(expired)):
-        item = items.get(f"{name}.objects.txt")
-        names = read_object_list(await folder.read(item)) if item else None
+        names = lists[name]
         if names is None:
             raise BackupError(f"nothing is deleted, the object list of {name} is not whole")
         needed |= names
