@@ -93,7 +93,7 @@ wollen.
 | `source_id` | string (≤255)  | nein    | Alarm-ID im sendenden System. Wenn gesetzt, werden Wiederholungen derselben `(source, source_id)`-Kombination **dedupliziert** (idempotent – gefahrlos erneut senden). |
 | `text`      | string (≤5000) | nein    | Meldungstext / Details. |
 | `address`   | string (≤500)  | nein    | Einsatzadresse (Anzeige + Lageblatt). |
-| `lat`/`lng` | float          | nein    | Koordinaten (WGS84); nur **beide zusammen** gültig. Andere Werte (z. B. Landeskoordinaten) werden ignoriert; der Alarm kommt an, die Karte hat dann keinen Pin. |
+| `lat`/`lng` | float          | nein    | Koordinaten (WGS84); nur **beide zusammen** gültig. Andere Werte (z. B. Landeskoordinaten) werden ignoriert; der Alarm kommt an, den Pin sucht KP Rück dann über die Adresse ([unten](#pin-aus-der-adresse)). |
 | `number`    | string (≤50)   | nein    | Referenznummer des Senders, z.B. `"E-501"`. |
 | `type`      | string (≤50)   | nein    | Einsatzart, einer der 13 Werte `brandbekaempfung`, `elementarereignis`, `strassenrettung`, `technische_hilfeleistung`, `oelwehr`, `chemiewehr`, `strahlenwehr`, `einsatz_bahnanlagen`, `bma_unechte_alarme`, `dienstleistungen`, `diverse_einsaetze`, `gerettete_menschen`, `gerettete_tiere`. **Schlägt die Stichwort-Erkennung**; ein unbekannter Wert fällt auf die Erkennung zurück, statt den Alarm abzulehnen. |
 | `priority`  | string (≤20)   | nein    | `low` / `medium` / `high` (Gross/Klein egal). Schlägt die Erkennung ebenso; unbekannt → Erkennung. |
@@ -104,6 +104,22 @@ wollen.
 das In-App-Telefonformular unter `/alarm` verlangt dagegen vor dem Senden einen Einsatzort –
 Adresse oder Pin –, weil ein Schadenplatz ohne Ort das eine ist, was dieses Formular nicht
 produzieren darf.
+
+### Pin aus der Adresse
+
+Kommt ein neuer Alarm mit Adresse, aber ohne brauchbare Koordinaten, sucht KP Rück die Adresse und
+setzt den Pin – bei jedem Absender (Divera, FireHub, `POST /api/alarms`), auch im Alarmeingang.
+
+- **Der Alarm wartet nie darauf.** Antwort, Karte und Meldung ans Brett kommen zuerst, der Pin kurz
+  danach. Bei vielen Alarmen auf einmal folgen die Pins nacheinander, etwa alle fünf Sekunden einer.
+- **Nur ein eindeutiger Treffer zählt:** Strasse und Hausnummer, genau einmal in der eigenen Gemeinde
+  (Einstellungen: Ort und Koordinaten des Magazins). Zuerst die Strasse, dann der Ort:
+  `Teststrasse 12, Oberwil`. Steht der Ort vorne, fehlt die Hausnummer oder liegt die Adresse in einer
+  anderen Gemeinde, bleibt die Karte ohne Pin, bis jemand ihn setzt.
+- **Von Hand Gesetztes bleibt:** ein Pin, eine inzwischen geänderte Adresse, eine gelöschte Karte.
+- Antwortet der Adressdienst nicht, bleibt die Karte ohne Pin; es wird später nichts nachgeholt.
+- `GEOCODING_PROVIDER=disabled` schaltet es ab. Was an den Adressdienst geht:
+  [PRIVACY.md](../PRIVACY.md#online-services-and-integrations).
 
 ## Antwort
 
@@ -318,8 +334,8 @@ Gesendetes Payload (Tercero, bestätigt 2026-08):
   Einsatzende-Webhook schlicht nicht. Ein `end` ohne bekannten `start` ist ein No-op.
   (KP Front, das den Einsatzrapport führt, nutzt denselben `end`, um die Endzeit im
   Rapport zu stempeln – siehe dortiges `ALARM-INTEGRATIONS.md`.)
-- **Grenzen heute:** FireHub sendet `street` + `city`, aber **keine Koordinaten** – die
-  Karte hat also die Adresse, aber keinen Pin, bis jemand ihn setzt (Felder `lat`/`lng` sind bereits vorgesehen,
+- **Grenzen heute:** FireHub sendet `street` + `city`, aber **keine Koordinaten** – den
+  Pin sucht KP Rück über die Adresse ([Pin aus der Adresse](#pin-aus-der-adresse); Felder `lat`/`lng` sind bereits vorgesehen,
   falls Tercero sie nachliefert). Personal-/Rückmeldedaten sind bei FireHub vorhanden, werden
   aber (noch) nicht per Webhook mitgeschickt.
 

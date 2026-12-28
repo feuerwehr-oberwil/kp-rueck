@@ -1,0 +1,381 @@
+"""A new alarm with an address and no position: its pin comes from the address lookup, after the answer."""
+
+import asyncio
+import logging
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+import httpx
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.config import settings
+from app.database import AppSession, get_db
+from app.main import app
+from app.models import DiveraEmergency, Event, Incident, Setting
+from app.schemas import DiveraWebhookPayload
+from app.schemas.geocoding import AddressSearch, AddressSuggestion
+from app.services import alarm_attach, alarm_pin, divera_poller, geocoding
+from app.services.alarm_attach import fill_late_pin
+from app.services.geocoding import GeocodingBusyError, GeocodingUnavailableError
+
+SECRET = "test_secret"
+ADDRESS = "Teststrasse 12, Oberwil"
+PLACE = (47.51, 7.55)
+
+pytestmark = pytest.mark.usefixtures("real_commits")
+
+Sessions = async_sessionmaker[AppSession]
+
+
+def _hit(*, exact: bool = True) -> AddressSuggestion:
+    return AddressSuggestion(
+        id="1",
+        display_name=ADDRESS,
+        lat=PLACE[0],
+        lon=PLACE[1],
+        formattedAddress=ADDRESS,
+        attribution="",
+        exact=exact,
+        outside_area=False,
+    )
+
+
+class Provider:
+    """Stands in for `geocoder.search`: `answers` in order, then the exact hit for good."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+        self.answers: list[list[AddressSuggestion] | Exception] = []
+        self.meanwhile: Callable[[], Awaitable[None]] | None = None
+
+    async def search(self, _db: AsyncSession, query: AddressSearch) -> list[AddressSuggestion]:
+        self.asked.append(query.q)
+        if self.meanwhile:
+            await self.meanwhile()
+        answer = self.answers.pop(0) if self.answers else [_hit()]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+@pytest.fixture
+def provider(monkeypatch: pytest.MonkeyPatch) -> Provider:
+    provider = Provider()
+    monkeypatch.setattr(alarm_pin.geocoder, "search", provider.search)
+    monkeypatch.setattr(settings, "geocoding_provider", "swisstopo")
+    monkeypatch.setattr(geocoding, "DISPATCH_INTERVAL", timedelta(0))
+    monkeypatch.setattr(alarm_pin, "DISPATCH_INTERVAL", timedelta(0))
+    return provider
+
+
+@pytest_asyncio.fixture
+async def sessions(test_engine, monkeypatch, start_alarm_lookups) -> AsyncGenerator[Sessions, None]:
+    """Sessions that commit for real, as the lookup's own do; the lookups run as in production."""
+    maker = async_sessionmaker(test_engine, class_=AppSession, expire_on_commit=False, autoflush=False)
+    monkeypatch.setattr(alarm_pin, "async_session_maker", maker)
+    monkeypatch.setattr(divera_poller, "async_session_maker", maker)
+    monkeypatch.setattr(alarm_pin, "_start", start_alarm_lookups)
+    async with maker() as db:
+        db.add(Setting(key="alarm_webhook_secret", value=SECRET))
+        await db.commit()
+    yield maker
+    await alarm_pin.stop_lookups()
+
+
+@pytest_asyncio.fixture
+async def event(sessions: Sessions) -> Event:
+    event = Event(id=uuid4(), name="Unwetter", auto_attach_divera=True, created_at=datetime.now(UTC))
+    async with sessions() as db:
+        db.add(event)
+        await db.commit()
+    return event
+
+
+@pytest_asyncio.fixture
+async def door(sessions: Sessions, monkeypatch) -> AsyncGenerator[AsyncClient, None]:
+    async def request_db() -> AsyncGenerator[AsyncSession, None]:
+        async with sessions() as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, request_db)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test", headers={"X-Webhook-Secret": SECRET}
+    ) as client:
+        yield client
+
+
+async def _deliver(door: AsyncClient, via: str, address: str = ADDRESS, **more: Any) -> None:
+    """One new alarm through one of the four doors."""
+    title = "FEUER Schopf"
+    divera = {"id": 777001, "title": title, "address": address} | more
+    if via == "poll":
+        assert await divera_poller._take_in_polled_alarm(DiveraWebhookPayload(**divera))
+        return
+    street, _, city = address.partition(", ")
+    path, body = {
+        "divera": ("/api/divera/webhook", divera),
+        "generic": ("/api/alarms", {"title": title, "source_id": "a", "address": address} | more),
+        "firehub": (
+            "/api/firehub/webhook",
+            {
+                "operation": {"opsID": 42, "title": title, "street": street, "city": city} | more,
+                "trigger": {"action": "start"},
+            },
+        ),
+    }[via]
+    response = await door.post(path, json=body)
+    assert response.status_code == 200, response.text
+
+
+async def _lookups_done() -> None:
+    async with asyncio.timeout(10):
+        await asyncio.gather(*alarm_pin._lookups)
+
+
+async def _pins(sessions: Sessions) -> tuple[tuple[float, float] | None, tuple[float, float] | None]:
+    """The place of the one alarm in the pool, and of its card."""
+
+    def place(lat: Any, lng: Any) -> tuple[float, float] | None:
+        return None if lat is None or lng is None else (float(lat), float(lng))
+
+    async with sessions() as db:
+        alarm = (await db.scalars(select(DiveraEmergency))).one()
+        card = (await db.scalars(select(Incident))).one_or_none()
+        return place(alarm.latitude, alarm.longitude), place(card.location_lat, card.location_lng) if card else None
+
+
+DOORS = ["divera", "poll", "generic", "firehub"]
+
+
+@pytest.mark.parametrize("via", DOORS)
+async def test_each_door_gets_the_pin_after_its_answer(door, sessions, event, provider, monkeypatch, via):
+    told = AsyncMock()
+    monkeypatch.setattr(alarm_attach, "broadcast_incident_update", told)
+    waiting = asyncio.Event()
+    provider.meanwhile = waiting.wait
+
+    async with asyncio.timeout(5):
+        await _deliver(door, via)  # answers although the lookup hangs
+    assert await _pins(sessions) == (None, None)
+
+    waiting.set()
+    await _lookups_done()
+    assert await _pins(sessions) == (PLACE, PLACE)
+    assert provider.asked == [ADDRESS]
+    assert [call.args[1] for call in told.await_args_list] == ["create", "update"]
+
+
+async def test_the_real_address_search_sets_it_and_holds_no_connection_while_it_asks(
+    door, sessions, event, test_engine, monkeypatch
+):
+    held: list[int] = []
+
+    def swisstopo(request: httpx.Request) -> httpx.Response:
+        held.append(test_engine.pool.checkedout() - before)
+        label = "Teststrasse 12 <b>4104 Oberwil BL</b>"
+        attrs = {"origin": "address", "label": label, "lat": PLACE[0], "lon": PLACE[1]}
+        return httpx.Response(200, json={"results": [{"attrs": attrs}]})
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        geocoding.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(swisstopo), **kw)
+    )
+    monkeypatch.setattr(alarm_pin, "geocoder", geocoding.Geocoder())
+    monkeypatch.setattr(settings, "geocoding_provider", "swisstopo")
+    # Somebody who types has just taken the slot: the alarm waits for the next one.
+    monkeypatch.setattr(geocoding, "DISPATCH_INTERVAL", timedelta(seconds=0.2))
+    monkeypatch.setattr(alarm_pin, "DISPATCH_INTERVAL", timedelta(seconds=0.2))
+    async with sessions() as db:
+        db.add_all(
+            [
+                Setting(key="home_city", value="Oberwil, BL"),
+                Setting(key="firestation_latitude", value="47.51"),
+                Setting(key="firestation_longitude", value="7.56"),
+            ]
+        )
+        await db.commit()
+        await geocoding.reserve_dispatch(db)
+    before = test_engine.pool.checkedout()
+
+    await _deliver(door, "firehub")
+    await _lookups_done()
+    assert await _pins(sessions) == (PLACE, PLACE)
+    assert held == [0]
+
+
+async def test_an_alarm_that_is_on_no_ereignis_gets_the_point_too(door, sessions, provider):
+    await _deliver(door, "generic")
+    await _lookups_done()
+    assert await _pins(sessions) == (PLACE, None)
+
+
+async def test_an_unusable_position_is_replaced_by_the_one_of_the_address(door, sessions, event, provider):
+    await _deliver(door, "divera", lat=2611000, lng=1262000)
+    await _lookups_done()
+    assert await _pins(sessions) == (PLACE, PLACE)
+
+
+async def test_an_alarm_with_a_position_or_without_an_address_asks_nothing(door, sessions, event, provider):
+    await _deliver(door, "divera", lat=47.4, lng=7.4)
+    await _deliver(door, "generic", address=" ")
+    await _lookups_done()
+    assert provider.asked == []
+
+
+async def test_a_repeated_alarm_is_not_looked_up_again(door, sessions, event, provider):
+    provider.answers = [[]]
+    await _deliver(door, "divera")
+    await _deliver(door, "divera")
+    await _lookups_done()
+    assert provider.asked == [ADDRESS]
+
+
+async def test_switched_off_there_is_no_lookup(door, sessions, event, provider, monkeypatch):
+    monkeypatch.setattr(settings, "geocoding_provider", "disabled")
+    await _deliver(door, "generic")
+    assert not alarm_pin._lookups
+    assert provider.asked == []
+
+
+@pytest.mark.parametrize(
+    ("answer", "address", "asked"),
+    [
+        ([], ADDRESS, 1),
+        ([_hit(exact=False)], ADDRESS, 1),
+        (GeocodingUnavailableError(), ADDRESS, 1),
+        (RuntimeError(f"kaputt bei {ADDRESS}"), ADDRESS, 1),
+        # More words than the address search takes.
+        ([_hit()], "Beim alten Schulhaus hinter dem grossen Parkplatz neben Teststrasse 12, Oberwil", 0),
+    ],
+)
+async def test_without_the_one_exact_hit_there_is_no_pin_and_no_address_in_the_log(
+    door, sessions, event, provider, caplog, answer, address, asked
+):
+    provider.answers = [answer]
+    with caplog.at_level(logging.DEBUG, logger="app"):
+        await _deliver(door, "generic", address=address)
+        await _lookups_done()
+    assert await _pins(sessions) == (None, None)
+    assert len(provider.asked) == asked
+    assert "Teststrasse" not in caplog.text
+
+
+async def test_the_pin_that_was_set_is_not_in_the_log(door, sessions, event, provider, caplog):
+    with caplog.at_level(logging.DEBUG, logger="app"):
+        await _deliver(door, "generic")
+        await _lookups_done()
+    assert await _pins(sessions) == (PLACE, PLACE)
+    assert not any(text in caplog.text for text in ("Teststrasse", "47.51", "7.55"))
+
+
+async def test_a_busy_gate_is_asked_again_and_then_given_up(door, sessions, event, provider):
+    provider.answers = [GeocodingBusyError(), GeocodingBusyError()]
+    await _deliver(door, "generic")
+    await _lookups_done()
+    assert await _pins(sessions) == (PLACE, PLACE)
+
+
+async def test_a_gate_that_stays_busy_leaves_the_card_without_a_pin(door, sessions, event, provider):
+    provider.answers = [GeocodingBusyError() for _ in range(100)]
+    await _deliver(door, "generic")
+    await _lookups_done()
+    assert await _pins(sessions) == (None, None)
+    assert len(provider.asked) == alarm_pin.SLOT_TRIES
+
+
+@pytest.mark.parametrize(
+    ("change", "card_pin"),
+    [
+        ({"location_address": "Bahnhofstrasse 9, Oberwil"}, None),
+        ({"location_lat": 47.4, "location_lng": 7.4}, (47.4, 7.4)),
+        ({"deleted_at": datetime(2026, 1, 1, tzinfo=UTC)}, None),
+    ],
+    ids=["another address", "a pin set by hand", "deleted"],
+)
+async def test_a_card_changed_during_the_lookup_keeps_what_it_has(door, sessions, event, provider, change, card_pin):
+    async def somebody_edits() -> None:
+        async with sessions() as db:
+            card = (await db.scalars(select(Incident))).one()
+            for field, value in change.items():
+                setattr(card, field, value)
+            await db.commit()
+
+    provider.meanwhile = somebody_edits
+    await _deliver(door, "generic")
+    await _lookups_done()
+    assert provider.asked == [ADDRESS]
+    assert (await _pins(sessions))[1] == card_pin
+
+
+async def test_a_position_that_came_from_the_sender_during_the_lookup_stays(door, sessions, event, provider):
+    async def repeat_with_position() -> None:
+        async with sessions() as db:
+            await fill_late_pin(
+                db, DiveraWebhookPayload(id=777001, title="FEUER Schopf", address=ADDRESS, lat=47.4, lng=7.4)
+            )
+            await db.commit()
+
+    provider.meanwhile = repeat_with_position
+    await _deliver(door, "divera")
+    await _lookups_done()
+    assert await _pins(sessions) == ((47.4, 7.4), (47.4, 7.4))
+
+
+async def test_a_simulated_alarm_is_never_looked_up(sessions, provider):
+    async with sessions() as db:
+        alarm = DiveraEmergency(title="ÜBUNG", address=ADDRESS, is_training=True)
+        db.add(alarm)
+        alarm_pin.look_up_after_commit(db, alarm)
+        await db.commit()
+    assert not alarm_pin._lookups
+
+
+async def test_a_burst_goes_one_by_one_and_leaves_the_gate_free_in_between(sessions, provider, monkeypatch):
+    """The gate is shared with the people who type: between two alarms it is free for them."""
+    pauses: list[float] = []
+    running = most = 0
+
+    async def pause(seconds: float) -> None:
+        pauses.append(seconds)
+
+    async def count() -> None:
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await asyncio.sleep(0)
+        running -= 1
+
+    provider.meanwhile = count
+    monkeypatch.setattr(alarm_pin, "DISPATCH_INTERVAL", timedelta(seconds=1.6))
+    monkeypatch.setattr(alarm_pin, "_pause", pause)
+    async with sessions() as db:
+        alarms = [DiveraEmergency(title=f"Keller {n}", address=ADDRESS) for n in range(20)]
+        db.add_all(alarms)
+        await db.flush()
+        for alarm in alarms:
+            alarm_pin.look_up_after_commit(db, alarm)
+        await db.commit()
+    await _lookups_done()
+    assert most == 1
+    assert pauses == [pytest.approx(4.8)] * 20
+    async with sessions() as db:
+        without = select(func.count()).select_from(DiveraEmergency).where(DiveraEmergency.latitude.is_(None))
+        assert await db.scalar(without) == 0
+
+
+async def test_the_shutdown_ends_a_lookup_that_hangs(door, sessions, event, provider):
+    provider.meanwhile = asyncio.Event().wait
+    await _deliver(door, "generic")
+    async with asyncio.timeout(5):
+        while not provider.asked:
+            await asyncio.sleep(0.01)
+        await alarm_pin.stop_lookups()
+    assert not alarm_pin._lookups
+    assert await _pins(sessions) == (None, None)

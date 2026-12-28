@@ -57,7 +57,8 @@ class AlarmPayload(BaseModel):
     comes in whatever stands in one field. Texts lose what no database stores (`_storable`).
 
     A position that is no WGS84 coordinate (Swiss grid metres, NaN, a text) counts as no position:
-    its card has no pin yet. Refused, it kept the alarm out.
+    the pin then comes from the address, if that names one place (`services/alarm_pin.py`). Refused,
+    it kept the alarm out.
     """
 
     lat: float | None = None
@@ -232,7 +233,7 @@ class FireHubOperation(AlarmPayload):
     city: str | None = None
     created: datetime | None = None
     # FireHub sends no `lat`/`lng` today (only street + city). The day Tercero adds them they flow
-    # straight through; until then the card has the address and no pin.
+    # straight through; until then the pin comes from the address (services/alarm_pin.py).
 
 
 class FireHubTrigger(BaseModel):

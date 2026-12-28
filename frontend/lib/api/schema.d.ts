@@ -266,6 +266,8 @@ export interface paths {
          *     4. Auto-attaches it (as a new incident) to the newest active event that has
          *        auto-attach enabled — otherwise it stays in the pool for manual attachment
          *     5. Broadcasts a WebSocket notification to all connected clients
+         *     6. After the answer: an alarm with an address and no position gets its pin from the
+         *        address lookup (``services/alarm_pin.py``)
          */
         post: operations["receive_alarm_api_alarms_post"];
         delete?: never;
@@ -767,6 +769,8 @@ export interface paths {
          *        auto-attach enabled — otherwise it stays in the pool for manual attachment
          *     4. Broadcasts WebSocket notification to frontend
          *     5. Returns 200 OK to Divera
+         *     6. After the answer: an alarm with an address and no position gets its pin from the
+         *        address lookup (``services/alarm_pin.py``)
          *
          *     A repeat of a known alarm is ignored, except for coordinates its first version did not have
          *     (``fill_late_pin``).

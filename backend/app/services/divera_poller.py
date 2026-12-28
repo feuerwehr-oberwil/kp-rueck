@@ -26,6 +26,7 @@ from ..database import async_session_maker
 from ..websocket_manager import broadcast_divera_responses_update
 from . import divera_responses
 from .alarm_attach import fill_late_pin, try_auto_attach
+from .alarm_pin import look_up_after_commit
 from .divera_intake import broadcast_emergency_received, pin
 
 logger = logging.getLogger(__name__)
@@ -355,6 +356,7 @@ async def _take_in_polled_alarm(payload: schemas.DiveraWebhookPayload) -> bool:
                 emergency.title,
             )
             incident = await try_auto_attach(db, emergency)
+            look_up_after_commit(db, emergency)
             await db.commit()  # this loop owns the transaction; the boards refetch on the broadcasts
             await broadcast_emergency_received(
                 schemas.DiveraEmergencyResponse.model_validate(emergency).model_dump(mode="json"),

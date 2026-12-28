@@ -37,6 +37,7 @@ from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import AuditLog
 from ..services.alarm_attach import try_auto_attach
+from ..services.alarm_pin import look_up_after_commit
 from ..services.audit import log_action
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
 from ..utils.answers import refusals
@@ -129,6 +130,7 @@ async def _handle_start(
     logger.info("New FireHub alarm: firehub:%s, Title: %s", emergency.source_id, emergency.title)
 
     incident = await try_auto_attach(db, emergency)
+    look_up_after_commit(db, emergency)
 
     background_tasks.add_task(
         broadcast_emergency_received,

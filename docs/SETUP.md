@@ -462,7 +462,8 @@ for the bulk of it, and for the yearly tidy-up.
 ### Choose address lookup
 
 Address suggestions and reverse lookup use swisstopo for Swiss locations by default. Requests
-go through your backend; the provider receives the search text or selected coordinates.
+go through your backend; the provider receives the search text or selected coordinates, and the
+address of each alarm that comes in without a position (for its pin).
 Set `GEOCODING_PROVIDER=disabled` in the installation's `.env` if these lookups should stay off.
 Manual address entry, coordinates and map placement still work. Online map tiles are configured
 separately.

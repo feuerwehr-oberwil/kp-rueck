@@ -30,6 +30,11 @@ will keep holding.
 
 ### Added
 
+- **An alarm that brings only an address gets its pin.** FireHub never sends coordinates, other senders sometimes
+  leave them out. KP Rück now looks up the address and sets the pin a moment after the card is on the board – only
+  when the address names exactly one place in the station's own town. The alarm never waits for it, and a point
+  somebody set or an address somebody changed stays. The address goes to the address service (swisstopo by default)
+  without anybody typing; `GEOCODING_PROVIDER=disabled` turns it off ([docs](docs/ALARM-INTEGRATIONS.md)). No migration.
 - **A nightly encrypted backup outside the station's own machine.** The backend can copy the database and
   the photos into a SharePoint folder every night, encrypted so that only the holder of the private key can
   read them, and one command restores both into an empty target. Off by default: it needs the six

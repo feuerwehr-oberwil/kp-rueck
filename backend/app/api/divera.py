@@ -29,6 +29,7 @@ from ..middleware.rate_limit import RateLimits, limiter
 from ..services import alerting, divera_responses, duplicates, incident_display
 from ..services import settings as settings_service
 from ..services.alarm_attach import attach, fill_late_pin, try_auto_attach
+from ..services.alarm_pin import look_up_after_commit
 from ..services.audit import log_action
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
 from ..services.divera_members import (
@@ -141,6 +142,8 @@ async def receive_divera_webhook(
        auto-attach enabled — otherwise it stays in the pool for manual attachment
     4. Broadcasts WebSocket notification to frontend
     5. Returns 200 OK to Divera
+    6. After the answer: an alarm with an address and no position gets its pin from the
+       address lookup (``services/alarm_pin.py``)
 
     A repeat of a known alarm is ignored, except for coordinates its first version did not have
     (``fill_late_pin``).
@@ -168,6 +171,7 @@ async def receive_divera_webhook(
         # Auto-attach to the newest active event with the flag on (if any) —
         # the emergency lands on that event's board as a fresh incident.
         incident = await try_auto_attach(db, emergency)
+        look_up_after_commit(db, emergency)
 
         # Broadcast WebSocket notification to frontend (pool + board)
         background_tasks.add_task(
