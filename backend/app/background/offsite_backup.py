@@ -6,7 +6,8 @@ The scheduler asks several times a night; :func:`tick` does nothing once a backu
 ``FRESH`` hours exists, so a restart or a SharePoint outage costs an hour, not the night. The photos
 are pinned (a second name of the same file, no copy) BEFORE the dump and again AFTER it: the first
 holds a photo that is deleted while the dump runs, the second one that arrives before its row is
-read. Only a photo that comes and goes within those seconds can be missing.
+read, and the whole photo where a merge replaced a cut copy. Only a photo that comes and goes within
+those seconds can be missing; the backup is made then too, and names it.
 
 The last result is the ``settings`` row ``offsite_backup.status``. ``background/heartbeat.py`` turns
 the external monitor red when it is older than ``OVERDUE``.
@@ -29,13 +30,13 @@ import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import exists, select, text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
 from app.config import settings
 from app.environment import offsite_backup_allowed
 from app.logging_config import get_logger
 from app.models import Event, Setting
-from app.offsite_store import BackupError, Target, dump_database, upload_set
+from app.offsite_store import BackupError, Target, dump_database, refuse_first_copy_while_busy, upload_set
 
 logger = get_logger(__name__)
 
@@ -66,7 +67,7 @@ def _target() -> Target:
     )
 
 
-async def named_photos(db: AsyncSession) -> set[str]:
+async def named_photos(db: AsyncConnection) -> set[str]:
     """Every photo a report names, as its path below the photo directory."""
     rows = await db.execute(
         text(
@@ -105,7 +106,9 @@ def _work_directory(photos: Path) -> Iterator[Path]:
 
 
 def _pin(photos: Path, destination: Path) -> None:
-    """Give every photo a second name. Skips hidden directories and downloads that still run."""
+    """Give every photo a second name; a file that was replaced since the last call replaces its pin.
+    Skips hidden directories and downloads that still run."""
+    fresh = destination / ".new"
     for directory, subdirectories, names in os.walk(photos):
         subdirectories[:] = [name for name in subdirectories if not name.startswith(".")]
         for name in names:
@@ -114,8 +117,10 @@ def _pin(photos: Path, destination: Path) -> None:
                 continue
             target = destination / source.relative_to(photos)
             target.parent.mkdir(parents=True, exist_ok=True)
-            with contextlib.suppress(FileExistsError, FileNotFoundError):  # pinned already, or just deleted
-                os.link(source, target)
+            with contextlib.suppress(FileNotFoundError):  # just deleted
+                os.link(source, fresh)
+                fresh.replace(target)
+                fresh.unlink(missing_ok=True)  # replacing a name of the same file does nothing
 
 
 async def run(engine: AsyncEngine, sessions: Sessions, client: httpx.AsyncClient) -> dict[str, Any]:
@@ -127,13 +132,13 @@ async def run(engine: AsyncEngine, sessions: Sessions, client: httpx.AsyncClient
         async with sessions() as db:
             return await _einsatz_running(db)
 
+    index = photos / ".offsite-backup" / "index.json"
+    await refuse_first_copy_while_busy(index, busy)
     with _work_directory(photos) as work:
         files = work / "photos"
         files.mkdir()
         await asyncio.to_thread(_pin, photos, files)
-        dump = await dump_database(engine, target.recipient, work / "db.dump.age")
-        async with sessions() as db:
-            named = await named_photos(db)
+        dump = await dump_database(engine, target.recipient, work / "db.dump.age", named_photos)
         await asyncio.to_thread(_pin, photos, files)
         return await upload_set(
             client,
@@ -141,9 +146,8 @@ async def run(engine: AsyncEngine, sessions: Sessions, client: httpx.AsyncClient
             target=target,
             dump=dump,
             files=files,
-            index=work.parent / "index.json",
+            index=index,
             work=work,
-            named=named,
             busy=busy,
         )
 

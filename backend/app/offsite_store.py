@@ -5,14 +5,15 @@ uploads and expires. ``offsite_restore`` is the way back.
 
 What lies in the SharePoint folder, per app:
 
-* ``<app>_<stamp>.objects.txt`` – the names of the encrypted files this night needs;
+* ``<app>_<stamp>.objects.txt`` – the names of the encrypted files this night needs, and a last line
+  that proves the list is whole;
 * ``<app>_<stamp>.manifest.age`` – path, size and sha256 of every file, rows of every table;
 * ``<app>_<stamp>.dump.age`` – the database. Uploaded last: a set without it is unfinished;
 * ``<app>-files/<name>.age`` – each distinct file content once, however many nights need it.
 
 ⚠️ The app holds only the PUBLIC ``age`` key, so it cannot read a manifest back. The object list is
-therefore plain text (opaque names, no paths): a file is deleted only when no list that is still
-kept names it. The list goes up BEFORE the files, so a clean-up never takes a file of a running or
+therefore plain text (opaque names, no paths). Nothing at all is deleted unless every list that is
+still kept is whole, and a file only when none of them names it. The list goes up BEFORE the files, so a clean-up never takes a file of a running or
 interrupted night, and the next night finds those files and skips them.
 """
 
@@ -37,7 +38,7 @@ from urllib.parse import quote, urlencode
 import httpx
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 logger = logging.getLogger(__name__)
 
@@ -57,10 +58,44 @@ RUN_LIMIT_SECONDS = 4 * 3600
 #: What a run may spend, in total, on waits SharePoint asks for.
 WAIT_LIMIT_SECONDS = 1800
 MAX_ATTEMPTS = 6
-#: While the station is busy only this much is uploaded: a day's photos, never the first full copy.
+#: While the station is busy only this much is read and uploaded: a day's photos, never the first copy.
 BUSY_UPLOAD_LIMIT = 200 * 1024 * 1024
 
 _TRANSIENT = frozenset({429, 500, 502, 503, 504, 509})
+#: https://learn.microsoft.com/graph/errors and the sign-in service's own.
+_ERROR_CODES = frozenset(
+    [
+        "accessDenied",
+        "activityLimitReached",
+        "Authorization_RequestDenied",
+        "badRequest",
+        "BadRequest",
+        "extensionError",
+        "fragmentLengthRequired",
+        "generalException",
+        "InvalidAuthenticationToken",
+        "invalidRange",
+        "invalidRequest",
+        "itemNotFound",
+        "lockMismatch",
+        "malwareDetected",
+        "nameAlreadyExists",
+        "notAllowed",
+        "notSupported",
+        "quotaLimitReached",
+        "resourceModified",
+        "resyncRequired",
+        "serviceNotAvailable",
+        "TooManyRequests",
+        "unauthenticated",
+        "uploadSessionNotFound",
+        "invalid_client",
+        "invalid_request",
+        "invalid_scope",
+        "unauthorized_client",
+        "temporarily_unavailable",
+    ]
+)
 PARTS = ("dump.age", "manifest.age", "objects.txt")
 _OBJECT = re.compile(r"[0-9a-f]{64}\.age")
 PUBLIC_KEY = re.compile(r"age1[02-9ac-hj-np-z]{58}")
@@ -87,6 +122,8 @@ class Dump:
     path: Path
     sha256: str
     tables: dict[str, int]
+    #: The files its rows name.
+    named: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -188,8 +225,14 @@ def _pg_dump(connection: str, environment: dict[str, str], snapshot: str, recipi
             raise BackupError(f"pg_dump failed: {errors.read(500).decode(errors='replace').strip()}")
 
 
-async def dump_database(engine: AsyncEngine, recipient: str, destination: Path) -> Dump:
-    """Dump the database, encrypted, and count the rows of every table in the SAME snapshot."""
+async def dump_database(
+    engine: AsyncEngine,
+    recipient: str,
+    destination: Path,
+    named_files: Callable[[AsyncConnection], Awaitable[set[str]]],
+) -> Dump:
+    """Dump the database, encrypted. The row count of every table and the files the rows name are
+    read in the SAME snapshot, so they describe the dump whatever is written meanwhile."""
     connection, environment = libpq_target(engine.url.render_as_string(hide_password=False))
     async with engine.connect() as db:
         await db.execution_options(isolation_level="REPEATABLE READ")
@@ -201,11 +244,26 @@ async def dump_database(engine: AsyncEngine, recipient: str, destination: Path) 
             # The name comes from the catalogue and is quoted; a table cannot be a bind parameter.
             count = await db.execute(text(f'SELECT count(*) FROM public."{quoted}"'))  # noqa: S608
             tables[name] = count.scalar_one()
+        named = frozenset(await named_files(db))
         await asyncio.to_thread(_pg_dump, connection, environment, snapshot, recipient, destination)
-    return Dump(destination, await asyncio.to_thread(sha256_of, destination), tables)
+    return Dump(destination, await asyncio.to_thread(sha256_of, destination), tables, named)
 
 
 # --- the SharePoint folder ----------------------------------------------------------------
+
+
+def object_list(names: Iterable[str]) -> bytes:
+    """The names, one a line, and the checksum of those lines."""
+    lines = "".join(f"{name}\n" for name in sorted(names)).encode()
+    return lines + f"sha256 {hashlib.sha256(lines).hexdigest()}\n".encode()
+
+
+def read_object_list(content: bytes) -> set[str] | None:
+    """The names, or None when the list is cut, empty or changed in any way."""
+    lines, mark, _ = content.rpartition(b"sha256 ")
+    names = set(lines.decode(errors="replace").split())
+    whole = bool(mark) and all(map(_OBJECT.fullmatch, names)) and object_list(names) == content
+    return names if whole else None
 
 
 async def _pieces(source: Path, offset: int, size: int) -> AsyncIterator[bytes]:
@@ -343,10 +401,10 @@ class Folder:
                 raise BackupError("the upload session does not advance")
             offset = following
 
-    async def read_text(self, item_id: str) -> str:
+    async def read(self, item_id: str) -> bytes:
         # httpx drops the token when the redirect leads to the storage host.
         response = await self._request("GET", f"{self._item(item_id)}/content", follow_redirects=True)
-        return response.text
+        return response.content
 
     async def delete(self, item_id: str) -> None:
         await self._request("DELETE", self._item(item_id), accept=(404,))
@@ -356,15 +414,17 @@ class Folder:
 
 
 def _graph_error(response: httpx.Response) -> str:
-    """Microsoft's own code and message (AADSTS…, accessDenied); they name ids, never a secret."""
+    """The error code, if it is one Microsoft documents, or the AADSTS number of a refused sign-in.
+    Never any other text of the answer: it can repeat the request, and an upload URL is a permission."""
     try:
         body = response.json()
         error = body.get("error")
-        if isinstance(error, dict):
-            return f"{error.get('code')}: {error.get('message')}"[:300]
-        return f"{error}: {body.get('error_description')}"[:300]
+        code = error.get("code") if isinstance(error, dict) else error
+        sign_in = re.search(r"AADSTS\d+", str(body.get("error_description")))
     except (ValueError, AttributeError):
         return "no readable answer"
+    known = [code] if isinstance(code, str) and code in _ERROR_CODES else []
+    return " ".join([*known, *([sign_in[0]] if sign_in else [])]) or "unknown error"
 
 
 # --- one night ----------------------------------------------------------------------------
@@ -376,27 +436,56 @@ def object_name(recipient: str, sha256: str) -> str:
     return hashlib.sha256(f"{recipient}:{sha256}".encode()).hexdigest() + ".age"
 
 
-def describe_files(files: Path, index: Path, recipient: str) -> dict[str, StoredFile]:
+def _done_once(index: Path) -> Path:
+    return index.with_suffix(".complete")
+
+
+async def refuse_first_copy_while_busy(index: Path, busy: Callable[[], Awaitable[bool]]) -> None:
+    """Call it before anything else. The first copy reads every file; a later night is small."""
+    if not _done_once(index).exists() and await busy():
+        raise BackupError("the first copy waits for a running Einsatz")
+
+
+async def describe_files(
+    files: Path, index: Path, recipient: str, busy: Callable[[], Awaitable[bool]]
+) -> dict[str, StoredFile]:
     """Path → checksum of every file. ``index`` remembers the checksums of unchanged files (same
-    size, time and inode), so an ordinary night reads only what is new."""
+    size, time and inode), so an ordinary night reads only what is new, and a paused one goes on."""
+
+    def survey() -> tuple[dict[str, list[Any]], dict[str, list[Any]]]:
+        try:
+            known = json.loads(index.read_text())
+        except (OSError, ValueError):
+            known = {}
+        read, unread = {}, {}
+        for path in sorted(p for p in files.rglob("*") if p.is_file()):
+            name, status = path.relative_to(files).as_posix(), path.stat()
+            mark = [status.st_size, status.st_mtime_ns, status.st_ino]
+            if name in known and known[name][:3] == mark:
+                read[name] = known[name]
+            else:
+                unread[name] = mark
+        return read, unread
+
+    def remember() -> None:
+        partial = index.with_suffix(".part")
+        partial.write_text(json.dumps(read))
+        partial.replace(index)
+
+    read, unread = await asyncio.to_thread(survey)
+    remaining = sum(mark[0] for mark in unread.values())
     try:
-        known = json.loads(index.read_text())
-    except (OSError, ValueError):
-        known = {}
-    seen: dict[str, list[Any]] = {}
-    described: dict[str, StoredFile] = {}
-    for path in sorted(p for p in files.rglob("*") if p.is_file()):
-        name = path.relative_to(files).as_posix()
-        status = path.stat()
-        mark = [status.st_size, status.st_mtime_ns, status.st_ino]
-        entry = known.get(name)
-        sha256 = entry[3] if entry and entry[:3] == mark else sha256_of(path)
-        seen[name] = [*mark, sha256]
-        described[name] = StoredFile(sha256, status.st_size, object_name(recipient, sha256))
-    partial = index.with_suffix(".part")
-    partial.write_text(json.dumps(seen))
-    partial.replace(index)
-    return described
+        for done, (name, mark) in enumerate(unread.items()):
+            if remaining > BUSY_UPLOAD_LIMIT and await busy():
+                raise BackupError(f"paused for a running Einsatz, {len(unread) - done} files are not read yet")
+            read[name] = [*mark, await asyncio.to_thread(sha256_of, files / name)]
+            remaining -= mark[0]
+    finally:
+        await asyncio.to_thread(remember)
+    return {
+        name: StoredFile(sha256, size, object_name(recipient, sha256))
+        for name, (size, _, _, sha256) in sorted(read.items())
+    }
 
 
 async def upload_set(
@@ -408,24 +497,23 @@ async def upload_set(
     files: Path,
     index: Path,
     work: Path,
-    named: set[str],
     busy: Callable[[], Awaitable[bool]],
 ) -> dict[str, Any]:
     """Upload one night and expire the old ones. Returns the counts for the status row.
 
-    ``files``: a tree that does not change during the run and was pinned AFTER the dump. ``named``:
-    the paths the database refers to. One that is gone at the source is reported and does not stop
-    the backup of everything else; all of them gone means the storage is not there.
+    ``files``: a tree that does not change during the run and was pinned AFTER the dump. A
+    file the dump names that is gone at the source is reported and does not stop
+    the backup of everything else. An empty storage means a volume that is not mounted: the database
+    is saved, nothing expires, and the night is no success.
     """
     started = time.monotonic()
     now = datetime.datetime.now(datetime.UTC)
     prefix = f"{app}_{now:%Y-%m-%dT%H%M%SZ}"
-    described = await asyncio.to_thread(describe_files, files, index, target.recipient)
-    missing = sorted(named - described.keys())
+    described = await describe_files(files, index, target.recipient, busy)
+    missing = sorted(dump.named - described.keys())
     if missing:
-        if len(missing) == len(named):
-            raise BackupError("not one of the files the database names is in the storage – is the volume mounted?")
-        logger.error("Off-site backup: %d file(s) the database names are not in the storage", len(missing))
+        shown = ", ".join(missing[:20]) + (" …" if len(missing) > 20 else "")
+        logger.error("Off-site backup: %d file(s) the database names are not in the storage: %s", len(missing), shown)
 
     folder = Folder(client, target)
     store = await folder.subfolder(f"{app}-files")
@@ -439,7 +527,7 @@ async def upload_set(
             path.write_bytes(content)
         await folder.upload(f"{prefix}.{suffix}", path)
 
-    await upload_bytes("objects.txt", "".join(f"{name}\n" for name in sorted(needed)).encode(), encrypted=False)
+    await upload_bytes("objects.txt", object_list(needed), encrypted=False)
     present = await folder.files(store)
     todo = sorted(needed.keys() - present.keys(), key=lambda name: (described[needed[name]].size, name))
     remaining = total = sum(described[needed[name]].size for name in todo)
@@ -467,10 +555,15 @@ async def upload_set(
     }
     await upload_bytes("manifest.age", json.dumps(manifest).encode(), encrypted=True)
     await folder.upload(f"{prefix}.dump.age", dump.path)
+    if missing and not described:
+        raise BackupError("only the database was saved, the storage is empty – is the volume mounted?")
+    _done_once(index).touch()
+    cleanup_error = None
     try:
         await expire(folder, app, store, now.date())
     except BackupError as error:  # tonight's copy is complete; the next run cleans up
         logger.error("Off-site backup: the clean-up failed: %s", error)
+        cleanup_error = str(error)[:400]
     return {
         "set": prefix,
         "files": len(described),
@@ -478,6 +571,7 @@ async def upload_set(
         "uploadedFiles": len(todo),
         "uploadedBytes": total,
         "missingFiles": len(missing),
+        "cleanupError": cleanup_error,
     }
 
 
@@ -510,22 +604,24 @@ def expired_sets(sets: dict[str, set[str]], today: datetime.date) -> list[str]:
 
 
 async def expire(folder: Folder, app: str, store: str, today: datetime.date) -> None:
-    """Delete expired sets, then the files no remaining set names."""
+    """Delete expired sets, then the files no remaining set names. Every kept list is read before
+    the first deletion."""
     items = await folder.files()
     sets = backup_sets(app, items)
-    for name in expired_sets(sets, today):
-        # The list last: a set without one would keep every file from being deleted.
+    expired = expired_sets(sets, today)
+    needed: set[str] = set()
+    for name in sorted(sets.keys() - set(expired)):
+        item = items.get(f"{name}.objects.txt")
+        names = read_object_list(await folder.read(item)) if item else None
+        if names is None:
+            raise BackupError(f"nothing is deleted, the object list of {name} is not whole")
+        needed |= names
+    for name in expired:
+        # The list last: a set without one would keep everything from being deleted.
         for part in PARTS:
             if part in sets[name]:
                 await folder.delete(items[f"{name}.{part}"])
-        del sets[name]
         logger.info("Off-site backup: expired set %s deleted", name)
-    if unlisted := [name for name, parts in sets.items() if "objects.txt" not in parts]:
-        logger.error("Off-site backup: no file is deleted, %s has no object list", unlisted[0])
-        return
-    needed: set[str] = set()
-    for name in sets:
-        needed.update((await folder.read_text(items[f"{name}.objects.txt"])).split())
     for name, item_id in (await folder.files(store)).items():
         if _OBJECT.fullmatch(name) and name not in needed:
             await folder.delete(item_id)

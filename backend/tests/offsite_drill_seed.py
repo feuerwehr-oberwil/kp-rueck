@@ -1,5 +1,6 @@
 """KP Rück's part of the off-site drill (offsite_drill.py): its example data and its backup run."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -17,7 +18,7 @@ STORAGE = Path(settings.photos_dir)
 async def seed(sessions: async_sessionmaker[AsyncSession], night: int) -> None:
     async with sessions() as db:
         if night == 1:
-            event = Event(name="Brand «Bäckerei»\n\\. '; SET transaction_timeout = 0;")
+            event = Event(name="Brand «Bäckerei»\n\\. '; SET transaction_timeout = 0;", archived_at=datetime.now(UTC))
             db.add(event)
             await db.flush()
             incident = Incident(

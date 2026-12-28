@@ -1,6 +1,7 @@
 """KP Rück's half of the off-site backup: who may run it, what a night contains, and what shows when
 it does not work. The engine: tests/test_offsite_store.py. With real tools: scripts/offsite-drill.sh."""
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -9,11 +10,15 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
+from app import offsite_store
 from app.background import heartbeat, offsite_backup
 from app.config import Settings, settings
-from app.models import RekoReport, Setting
-from app.offsite_store import BackupError, Dump
+from app.models import Event, Incident, RekoReport, Setting
+from app.offsite_store import BackupError
 
 PUBLIC = "age1" + "q" * 58
 COMPLETE = {
@@ -74,43 +79,87 @@ async def test_a_copy_with_the_live_settings_never_touches_the_folder(live, monk
     assert copy.get_jobs() == []
 
 
-def test_the_public_demo_never_touches_the_folder(live, monkeypatch):
+async def test_the_public_demo_never_touches_the_folder(live, monkeypatch):
     monkeypatch.setattr(settings, "demo_mode", True)
-    assert not offsite_backup.enabled()
+    attempt = AsyncMock()
+    monkeypatch.setattr(offsite_backup, "attempt", attempt)
+    await offsite_backup.tick()
+    attempt.assert_not_awaited()
 
 
-async def test_a_night_holds_every_photo_its_dump_names(live, session_factory, test_incident, tmp_path, monkeypatch):
-    """While the dump runs a photo it names is deleted, and a new one arrives: both are in."""
+@pytest.mark.usefixtures("real_commits")
+async def test_a_night_holds_every_photo_its_dump_names(live, test_engine, tmp_path, monkeypatch):
+    """While the dump runs another session takes a photo off its report and deletes it, adds one, and
+    a merge replaces a copy that was cut off. The dump still names the first, so it is in."""
     photos = tmp_path / "photos"
     monkeypatch.setattr(settings, "photos_dir", str(photos))
-    (photos / "a").mkdir(parents=True)
-    (photos / "a/named.jpg").write_bytes(b"named by the dump")
-    (photos / "a/half.part").write_bytes(b"a copy that still runs")
-    taken: dict[str, bytes] = {}
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    async with sessions() as db:
+        event = Event(name="Brand", archived_at=datetime.now(UTC))
+        db.add(event)
+        await db.flush()
+        incident = Incident(
+            event_id=event.id, title="Dachstock", type="brandbekaempfung", priority="high", status="incoming"
+        )
+        db.add(incident)
+        await db.flush()
+        db.add(RekoReport(incident_id=incident.id, token="t", photos_json=["old.jpg", "merged.jpg"]))
+        await db.commit()
+    folder = photos / str(incident.id)
+    folder.mkdir(parents=True)
+    (folder / "half.part").write_bytes(b"a copy that still runs")
+    dumped: list[str] = []
 
-    async def dump(engine, recipient, destination: Path) -> Dump:
-        (photos / "a/named.jpg").unlink()
-        (photos / "a/new.jpg").write_bytes(b"new")
+    async def change_and_read(snapshot: str) -> None:
+        other = create_async_engine(test_engine.url, poolclass=NullPool)
+        async with other.begin() as db:
+            (folder / "new.jpg").write_bytes(b"new")
+            await db.execute(text("""UPDATE reko_reports SET photos_json = '["new.jpg", "merged.jpg"]'"""))
+        (folder / "old.jpg").unlink()
+        (folder / "merged.jpg.part").write_bytes(b"whole")
+        (folder / "merged.jpg.part").replace(folder / "merged.jpg")
+        async with other.connect() as db:  # what pg_dump reads
+            await db.execution_options(isolation_level="REPEATABLE READ")
+            await db.execute(text(f"SET TRANSACTION SNAPSHOT '{snapshot}'"))
+            dumped.extend((await db.execute(text("SELECT photos_json FROM reko_reports"))).scalar_one())
+
+    def pg_dump(connection, environment, snapshot, recipient, destination):  # in its own thread
+        asyncio.run(change_and_read(snapshot))
         destination.write_bytes(b"dump")
-        return Dump(destination, "0" * 64, {})
 
-    async def upload(client, *, files: Path, **given) -> dict:
-        taken.update({p.relative_to(files).as_posix(): p.read_bytes() for p in files.rglob("*") if p.is_file()})
-        return {}
+    async def upload(client, *, dump, files: Path, **given) -> dict:
+        taken = {p.relative_to(files).name: p.read_bytes() for p in files.rglob("*") if p.is_file()}
+        return {"named": dump.named, "taken": taken}
 
-    monkeypatch.setattr(offsite_backup, "dump_database", dump)
+    monkeypatch.setattr(offsite_store, "_pg_dump", pg_dump)
     monkeypatch.setattr(offsite_backup, "upload_set", upload)
     for _night in (1, 2):  # the second finds the first one's hidden directory and does not back it up
-        taken.clear()
-        (photos / "a/named.jpg").write_bytes(b"named by the dump")
+        dumped.clear()
+        (folder / "new.jpg").unlink(missing_ok=True)
+        (folder / "old.jpg").write_bytes(b"old")
+        (folder / "merged.jpg").write_bytes(b"cut")
+        async with sessions() as db:
+            await db.execute(text("""UPDATE reko_reports SET photos_json = '["old.jpg", "merged.jpg"]'"""))
+            await db.commit()
+        night = await offsite_backup.run(test_engine, sessions, None)
+        assert dumped == ["old.jpg", "merged.jpg"]
+        assert night["named"] == {f"{incident.id}/{name}" for name in dumped}
+        assert night["taken"] == {"old.jpg": b"old", "new.jpg": b"new", "merged.jpg": b"whole"}
+
+
+async def test_the_first_copy_does_not_even_start_while_an_ereignis_runs(live, session_factory, tmp_path, monkeypatch):
+    """Later nights do: their dump and new photos are small."""
+    monkeypatch.setattr(settings, "photos_dir", str(tmp_path / "photos"))
+    monkeypatch.setattr(offsite_backup, "_einsatz_running", AsyncMock(return_value=True))
+    dump = AsyncMock(side_effect=BackupError("the dump was asked for"))
+    monkeypatch.setattr(offsite_backup, "dump_database", dump)
+    with pytest.raises(BackupError, match="the first copy waits for a running Einsatz"):
         await offsite_backup.run(None, session_factory, None)
-        assert taken == {"a/named.jpg": b"named by the dump", "a/new.jpg": b"new"}
-
-
-async def test_the_photos_of_the_reports_are_the_ones_expected(db_session, test_incident):
-    db_session.add(RekoReport(incident_id=test_incident.id, token="t", photos_json=["one.jpg", "two.jpg"]))
-    await db_session.flush()
-    assert await offsite_backup.named_photos(db_session) == {f"{test_incident.id}/{n}.jpg" for n in ("one", "two")}
+    dump.assert_not_awaited()
+    (tmp_path / "photos/.offsite-backup").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "photos/.offsite-backup/index.complete").touch()
+    with pytest.raises(BackupError, match="the dump was asked for"):
+        await offsite_backup.run(None, session_factory, None)
 
 
 async def test_only_a_real_ereignis_with_recent_activity_holds_the_first_copy_back(db_session, test_event):

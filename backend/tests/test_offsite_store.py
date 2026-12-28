@@ -16,7 +16,7 @@ from app import offsite_restore, offsite_store
 from app.offsite_store import BackupError, Dump, Target, backup_sets, expired_sets, object_name, upload_set
 from tests.offsite_fake import DRIVE, FOLDER, SECRET, FakeSharePoint
 
-APP = "kp-test"
+APP = "kp-front"
 PUBLIC = "age1" + "q" * 58
 TARGET = Target("tenant", "client", SECRET, DRIVE, FOLDER, PUBLIC)
 PARTS = {"dump.age", "manifest.age", "objects.txt"}
@@ -77,7 +77,7 @@ def night(tmp_path, folder):
     work = tmp_path / "work"
     work.mkdir()
 
-    async def run(files: dict[str, bytes], *, named: set[str] | None = None, busy: bool = False, target=TARGET) -> dict:
+    async def run(files: dict[str, bytes], *, named: set[str] | None = None, busy=False, target=TARGET) -> dict:
         for old in [p for p in source.rglob("*") if p.is_file()]:
             if old.relative_to(source).as_posix() not in files:
                 old.unlink()
@@ -91,28 +91,30 @@ def night(tmp_path, folder):
         dump.write_bytes(b"encrypted dump")
 
         async def is_busy() -> bool:
-            return busy
+            return busy() if callable(busy) else busy
 
         async with folder.client as client:
             return await upload_set(
                 client,
                 app=APP,
                 target=target,
-                dump=Dump(dump, offsite_store.sha256_of(dump), {"incident": 3}),
+                dump=Dump(
+                    dump, offsite_store.sha256_of(dump), {"incident": 3}, frozenset(files if named is None else named)
+                ),
                 files=source,
                 index=tmp_path / "index.json",
                 work=work,
-                named=set(files) if named is None else named,
                 busy=is_busy,
             )
 
     return run
 
 
-def _age_sets(folder: FakeSharePoint, days: int) -> None:
-    """Pretend every set in the folder was made ``days`` ago."""
+def _age_sets(folder: FakeSharePoint, days: int, *, newest: bool = False) -> None:
+    """Pretend every set in the folder (or only the newest) was made ``days`` ago."""
     date = datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=days)
-    for path in [p for p in folder.root.iterdir() if p.is_file()]:
+    names = [p.name.split(".")[0] for p in folder.root.iterdir() if p.is_file()]
+    for path in [p for p in folder.root.iterdir() if p.is_file() and (not newest or p.name.startswith(max(names)))]:
         path.rename(path.with_name(f"{APP}_{date}T{path.name.split('T', 1)[1]}"))
 
 
@@ -172,20 +174,35 @@ async def test_a_deleted_file_leaves_the_backup_after_the_retention_and_not_befo
     assert "Notizen.docx" in folder.names()
 
 
-async def test_no_file_is_deleted_while_a_kept_set_has_no_list(night, folder, caplog):
+@pytest.mark.parametrize(
+    "damage",
+    [None, lambda whole: b"", lambda whole: whole[:65], lambda whole: whole[: len(whole) // 2], lambda whole: b"\xff"],
+    ids=["missing", "empty", "one name lost", "cut", "unreadable"],
+)
+async def test_nothing_is_deleted_unless_every_kept_list_is_whole(night, folder, caplog, damage):
+    """An expired set and a file nobody needs are there, and stay: the bad list could have named it."""
+    await night({"kept": b"K", "expired": b"E"})
+    _age_sets(folder, offsite_store.KEEP_MONTHLY_DAYS + 1)
+    folder.fail("DELETE", "", 403)
     await night({"kept": b"K", "deleted": b"D"})
-    _age_sets(folder, 1)
-    next(folder.root.glob("*.objects.txt")).unlink()
-    await night({"kept": b"K"})
-    assert len(folder.names(f"{APP}-files")) == 2
-    assert "has no object list" in caplog.text
+    _age_sets(folder, 1, newest=True)
+    newest = max(folder.root.glob("*.objects.txt"))
+    whole = newest.read_bytes()
+    newest.unlink()
+    if damage is not None:
+        newest.write_bytes(damage(whole))
+    before = set(folder.names()) | set(folder.names(f"{APP}-files"))
+    report = await night({"kept": b"K"})
+    assert before <= set(folder.names()) | set(folder.names(f"{APP}-files"))
+    assert "is not whole" in report["cleanupError"] and "is not whole" in caplog.text
 
 
 async def test_a_failed_clean_up_does_not_undo_a_complete_backup(night, folder, caplog):
     await night({"kept": b"K", "deleted": b"D"})
     _age_sets(folder, 400)
     folder.fail("DELETE", "", 403)
-    await night({"kept": b"K"})
+    report = await night({"kept": b"K"})
+    assert "403" in report["cleanupError"]
     assert "the clean-up failed" in caplog.text
 
 
@@ -206,18 +223,42 @@ async def test_a_new_key_uploads_every_file_again(night, folder):
     assert (await night({"a": b"A"}, target=other))["uploadedFiles"] == 1
 
 
-async def test_a_running_einsatz_pauses_a_large_first_copy_but_not_a_days_photos(night, monkeypatch):
+async def test_a_running_einsatz_pauses_a_large_upload_but_not_a_days_photos(night, tmp_path, monkeypatch):
     monkeypatch.setattr(offsite_store, "BUSY_UPLOAD_LIMIT", 10)
     with pytest.raises(BackupError, match="paused for a running Einsatz after 0 of 2"):
-        await night({"old": b"x" * 20, "small": b"y"}, busy=True)
+        await night({"old": b"x" * 20, "small": b"y"}, busy=(tmp_path / "index.json").exists)  # once all is read
     assert (await night({"small": b"y", "photo": b"z" * 9}, busy=True))["uploadedFiles"] == 2
 
 
-async def test_a_file_missing_at_the_source_is_reported_and_an_absent_volume_refused(night, folder, caplog):
+async def test_a_running_einsatz_pauses_the_reading_between_two_files(night, monkeypatch):
+    monkeypatch.setattr(offsite_store, "BUSY_UPLOAD_LIMIT", 4)
+    read: list[str] = []
+    real = offsite_store.sha256_of
+    monkeypatch.setattr(offsite_store, "sha256_of", lambda path: read.append(path.name) or real(path))
+    files = {"1": b"x" * 20, "2": b"y" * 20, "3": b"z" * 5}
+    with pytest.raises(BackupError, match="paused for a running Einsatz, 3 files are not read yet"):
+        await night(files, busy=True)
+    assert "1" not in read
+    with pytest.raises(BackupError, match="1 files are not read yet"):
+        await night({**files, "0": b"0" * 20}, busy=lambda: "2" in read)
+    read.clear()
+    await night({**files, "0": b"0" * 20})
+    assert "3" in read and not {"1", "2"} & set(read)  # what was read stays known
+
+
+async def test_a_file_missing_at_the_source_is_named_and_the_backup_is_made(night, folder, caplog):
     assert (await night({"a": b"A"}, named={"a", "lost"}))["missingFiles"] == 1
-    assert "1 file(s) the database names" in caplog.text
+    assert "1 file(s) the database names are not in the storage: lost" in caplog.text
+
+
+async def test_an_empty_storage_still_saves_the_database_but_is_no_success(night, folder):
+    """A volume that is not mounted: the old files must not expire from it either."""
+    await night({"a": b"A"})
+    _age_sets(folder, offsite_store.KEEP_MONTHLY_DAYS + 1)
     with pytest.raises(BackupError, match="is the volume mounted"):
-        await night({}, named={"a", "lost"})
+        await night({}, named={"a"})
+    assert list(backup_sets(APP, folder.names()).values()) == [PARTS, PARTS]
+    assert len(folder.names(f"{APP}-files")) == 1
 
 
 async def test_no_secret_reaches_the_log_or_an_error(night, folder, caplog, waits, monkeypatch):
@@ -238,6 +279,24 @@ async def test_no_secret_reaches_the_log_or_an_error(night, folder, caplog, wait
     assert "503" in said and "400" in said
     for secret in (SECRET, "wrong-value", "AGE-SECRET", "?secret=", "Bearer"):
         assert secret not in said
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"error": {"code": "https://upload.example/up?secret=1", "message": "https://upload.example/up?secret=1"}},
+        {"error": "https://upload.example/up?secret=1", "error_description": f"AADSTS50011 sent {SECRET}"},
+        {"error": ["?secret=1"]},
+    ],
+)
+async def test_an_answer_that_repeats_the_request_does_not_reach_the_log(night, folder, caplog, waits, body):
+    folder.error_body = body
+    folder.fail("PUT", "objects.txt", 503)
+    folder.fail("PUT", "objects.txt", 400)
+    with pytest.raises(BackupError, match="answered 400") as refused:
+        await night({"a": b"A"})
+    said = str(refused.value) + "".join(r.getMessage() for r in caplog.records if r.name.startswith("app"))
+    assert "secret=" not in said and SECRET not in said
 
 
 # --- the way back, up to the database (the drill restores one) -----------------------------
@@ -264,6 +323,84 @@ async def test_every_file_comes_back_byte_for_byte(night, folder, key, tmp_path)
     await night(files)
     out = _unpack(folder, key, tmp_path)
     assert {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
+
+
+async def test_a_backup_with_missing_files_names_them_and_is_no_plain_success(
+    night, folder, key, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(offsite_restore, "unpack_database", lambda *given: tmp_path / "db.sql")
+    given = f"x --app {APP} --folder {folder.root} --key {key} --storage {tmp_path / 'target'} --check"
+    monkeypatch.setattr("sys.argv", given.split())
+    await night({"a": b"A"})
+    assert offsite_restore.main() == 0
+    _age_sets(folder, 1)
+    await night({"a": b"A"}, named={"a", "gone/1.jpg", "gone/2.jpg"})
+    assert offsite_restore.main() == 3
+    said = capsys.readouterr().err
+    assert "2 files" in said and "gone/1.jpg" in said and "gone/2.jpg" in said
+
+
+@pytest.fixture
+def restore(folder, key, tmp_path, monkeypatch):
+    """Restore into ``tmp_path/target``. ``database`` stands in for the target's one transaction."""
+
+    def run(database=lambda: None, tables: str = "0") -> None:
+        monkeypatch.setattr(offsite_restore, "unpack_database", lambda *given: tmp_path / "db.sql")
+        monkeypatch.setattr(offsite_restore, "psql", lambda url, query: tables)
+        monkeypatch.setattr(offsite_restore, "restore_database", lambda *given: database())
+        offsite_restore.restore(
+            app=APP,
+            folder=folder.root,
+            key=key,
+            storage=tmp_path / "target",
+            database_url="postgresql://target",
+            wanted=None,
+            check_only=False,
+        )
+
+    return run
+
+
+async def test_only_volume_metadata_may_be_in_the_target_directory(night, restore, tmp_path):
+    await night({"a": b"A"})
+    (tmp_path / "target" / "lost+found").mkdir(parents=True)
+    (tmp_path / "target" / ".hidden").write_text("somebody's data")
+    with pytest.raises(BackupError, match=r"is not empty \(\.hidden\)"):
+        restore()
+    (tmp_path / "target" / ".hidden").unlink()
+    with pytest.raises(BackupError, match="already has tables"):
+        restore(tables="1")
+    restore()
+    assert (tmp_path / "target" / "a").read_bytes() == b"A"
+
+
+async def test_a_target_that_fills_while_the_files_are_unpacked_is_refused(night, restore, tmp_path, monkeypatch):
+    await night({"a": b"A"})
+    unpack = offsite_restore.unpack_files
+
+    def slow(*given):
+        unpack(*given)
+        (tmp_path / "target" / "b").write_text("written meanwhile")
+
+    monkeypatch.setattr(offsite_restore, "unpack_files", slow)
+    with pytest.raises(BackupError, match="is not empty"):
+        restore(database=lambda: pytest.fail("the database was written"))
+    assert [p.name for p in (tmp_path / "target").iterdir()] == ["b"]
+
+
+async def test_the_files_are_in_place_before_the_database_and_leave_again_when_it_fails(night, restore, tmp_path):
+    await night({"media/a": b"A", "b": b"B"})
+    target = tmp_path / "target"
+
+    def refused():
+        assert (target / "media/a").exists() and (target / "b").exists()
+        raise BackupError("the database was not restored")
+
+    with pytest.raises(BackupError, match="was not restored"):
+        restore(refused)
+    assert list(target.iterdir()) == []
+    restore()  # and it can be repeated
+    assert (target / "media/a").exists()
 
 
 async def test_the_wrong_key_a_missing_a_cut_and_a_swapped_file_are_refused(night, folder, key, tmp_path):
