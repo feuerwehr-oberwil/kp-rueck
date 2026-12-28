@@ -1,7 +1,7 @@
 'use client';
 
 import { SearchEmptyState } from "@/components/ui/empty-state"
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
@@ -326,6 +326,8 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
    *  empty fields would be saved over the station's short forms. */
   const [storedAbbreviations, setStoredAbbreviations] = useState<string | null>(null);
   const abbreviationSaver = useSettingSaver(t('personnel.abbreviationsSaveError'));
+  /** One save after the other: the last edit is the one that stays on the server. */
+  const lastAbbreviationSave = useRef<Promise<boolean>>(Promise.resolve(true));
   useEffect(() => {
     apiClient
       .getAllSettings()
@@ -360,7 +362,9 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
     if (storedAbbreviations === null || json === storedAbbreviations) return;
     // Counts as stored from here on: taking a change back while its save runs is a change again.
     setStoredAbbreviations(json);
-    if (!(await abbreviationSaver.save(RANK_ABBREVIATIONS_KEY, json))) {
+    const saved = lastAbbreviationSave.current.then(() => abbreviationSaver.save(RANK_ABBREVIATIONS_KEY, json));
+    lastAbbreviationSave.current = saved;
+    if (!(await saved)) {
       setStoredAbbreviations((stored) => (stored === json ? storedAbbreviations : stored));
       return;
     }

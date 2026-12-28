@@ -269,9 +269,10 @@ describe("the Grad short forms", () => {
     );
   });
 
-  it("are written back when a change is undone while its save still runs", async () => {
+  it("are written back, after the running save, when a change is undone", async () => {
     getAllSettings.mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
-    updateSetting.mockReturnValueOnce(new Promise(() => {}));
+    let answerFirst: () => void = () => {};
+    updateSetting.mockReturnValueOnce(new Promise<void>((resolve) => (answerFirst = resolve)));
     const { user, field } = await openShortForms();
     await waitFor(() => expect(field).toHaveValue("Wm"));
 
@@ -279,6 +280,8 @@ describe("the Grad short forms", () => {
     await user.tab();
     await user.type(field, "{Backspace}");
     await user.tab();
+    expect(updateSetting).toHaveBeenCalledTimes(1);
+    answerFirst();
 
     await waitFor(() =>
       expect(updateSetting).toHaveBeenLastCalledWith("personnel.role_abbreviations", '{"Wachtmeister":"Wm"}'),
