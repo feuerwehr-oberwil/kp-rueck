@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { DEFAULT_NOTIFICATION_SETTINGS, type NotificationSettings } from '@/lib/types/notification'
@@ -92,6 +92,18 @@ describe('NotificationSettingsCard', () => {
     await userEvent.tab()
     expect(threshold).toHaveValue(active)
     expect(mocks.updateNotificationSettings).not.toHaveBeenCalled()
+  })
+
+  it('shows the active material threshold again when the save fails', async () => {
+    renderCard()
+    const threshold = await screen.findByRole('spinbutton', { name: 'Atemschutz' })
+    const active = (threshold as HTMLInputElement).valueAsNumber
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.updateNotificationSettings.mockRejectedValueOnce(new Error('offline'))
+    await userEvent.clear(threshold)
+    await userEvent.type(threshold, '12')
+    await userEvent.tab()
+    await waitFor(() => expect(threshold).toHaveValue(active))
   })
 
   it('offers nothing to change while the values are on their way, and says so', async () => {

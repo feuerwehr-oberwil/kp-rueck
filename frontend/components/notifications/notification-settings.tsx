@@ -299,7 +299,12 @@ export function NotificationSettingsCard() {
                     } else if (val !== threshold) {
                       const newThresholds = { ...settings.material_depletion_threshold }
                       newThresholds[materialType] = val
-                      void updateSetting('material_depletion_threshold', newThresholds)
+                      // A saved number brings a new field (`key`); a refused one must not stand here
+                      // as if it were active.
+                      const field = e.target
+                      void updateSetting('material_depletion_threshold', newThresholds).then(() => {
+                        field.value = String(threshold)
+                      })
                     }
                   }}
                   disabled={isDisabled || savingKey === 'material_depletion_threshold'}
