@@ -269,6 +269,30 @@ describe("the Grad short forms", () => {
     );
   });
 
+  it("are written again when the earlier try failed, also back to the first value", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    getAllSettings.mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
+    const { user, field } = await openShortForms();
+    await waitFor(() => expect(field).toHaveValue("Wm"));
+    let refuse: (reason: Error) => void = () => {};
+    updateSetting
+      .mockReturnValueOnce(new Promise<void>((_, reject) => (refuse = reject)))
+      .mockRejectedValueOnce(new Error("offline"));
+
+    await user.type(field, ".");
+    await user.tab();
+    await user.type(field, "x");
+    await user.tab();
+    refuse(new Error("offline"));
+    await waitFor(() => expect(updateSetting).toHaveBeenCalledTimes(2));
+
+    await user.type(field, "{Backspace}");
+    await user.tab();
+    await waitFor(() =>
+      expect(updateSetting).toHaveBeenNthCalledWith(3, "personnel.role_abbreviations", '{"Wachtmeister":"Wm."}'),
+    );
+  });
+
   it("are written back, after the running save, when a change is undone", async () => {
     getAllSettings.mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
     let answerFirst: () => void = () => {};

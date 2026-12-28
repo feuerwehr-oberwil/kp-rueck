@@ -365,7 +365,8 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
     const saved = lastAbbreviationSave.current.then(() => abbreviationSaver.save(RANK_ABBREVIATIONS_KEY, json));
     lastAbbreviationSave.current = saved;
     if (!(await saved)) {
-      setStoredAbbreviations((stored) => (stored === json ? storedAbbreviations : stored));
+      // What the server holds is not known now: the next field left writes, whatever it says.
+      setStoredAbbreviations('');
       return;
     }
     // The board reads the module mirror — update it now, not on next load.
