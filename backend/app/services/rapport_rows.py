@@ -118,6 +118,10 @@ LABELS: dict[str, str] = {
     "journal_incident_merge": "Meldung «{other}» zusammengeführt",
     "journal_incident_merged_into": "Zusammengeführt in «{other}»",
     "journal_incident_unmerge": "Zusammenführung mit «{other}» aufgehoben",
+    "journal_incident_items_moved": "Übernommen von «{other}»",
+    "journal_incident_items_returned": "Zurück von «{other}»",
+    "journal_field_request_moved": "Anforderung übernommen von «{other}»",
+    "journal_field_request_returned": "Anforderung zurück von «{other}»",
     # The Einsatz column of a line whose Einsatz is no longer on the board.
     "journal_ref_deleted": "{ref} (gelöscht)",
     "journal_ref_merged": "{ref} (zusammengeführt in «{target}»)",
