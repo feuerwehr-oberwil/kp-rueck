@@ -25,6 +25,11 @@ on:
       - "scripts/backup.sh"
       - "scripts/restore.sh"
       - "scripts/check-recovery.sh"
+      - "scripts/offsite-drill.sh"
+      - "backend/Dockerfile"
+      - "backend/app/offsite_*.py"
+      - "backend/app/background/offsite_backup.py"
+      - "backend/tests/offsite_*.py"
       - "backend/start.sh"
       - "backend/alembic/**"
       - ".github/workflows/restore-drill.yml"
@@ -85,6 +90,11 @@ jobs:
 
       - name: Recover the old schema and photos after a synthetic upgrade
         run: PATH="/usr/lib/postgresql/17/bin:$PATH" bash scripts/check-recovery.sh
+
+      - name: The encrypted off-site backup, out and back, in the backend image
+        run: |
+          docker build -q -t kp-rueck-backend:drill backend
+          ./scripts/offsite-drill.sh kp-rueck-backend:drill mirror.gcr.io/library/postgres:17-alpine
 
       - name: Migrate and seed the source database
         working-directory: backend
