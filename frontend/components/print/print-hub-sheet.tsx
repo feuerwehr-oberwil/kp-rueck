@@ -142,7 +142,8 @@ export function PrintHubSheet({
   })
 
   const [vehicles, setVehicles] = useState<ApiVehicle[]>([])
-  const [vehicleDrivers, setVehicleDrivers] = useState<VehicleDrivers>(new Map())
+  /** Undefined = not known: the print then says nothing about drivers instead of «ohne Fahrer». */
+  const [vehicleDrivers, setVehicleDrivers] = useState<VehicleDrivers>()
   /** personnel id → «Fahrer TLF 1 · Reko», for the Personal list on the printout. */
   const [eventFunctions, setEventFunctions] = useState<Map<string, string>>(new Map())
   const [attendance, setAttendance] = useState<ApiPersonnelListItem[]>([])
@@ -211,6 +212,7 @@ export function PrintHubSheet({
         setEventFunctions(functionMap)
       } catch (error) {
         console.error("Failed to load print data:", error)
+        setVehicleDrivers(undefined)
       } finally {
         setIsLoading(false)
       }
