@@ -325,6 +325,9 @@ will keep holding.
 
 ### Fixed
 
+- **An alarm with a wrong position still comes in.** Coordinates that are no WGS84 degrees (Swiss grid
+  metres, for example) made KP Rück refuse the alarm, from Divera, FireHub and `POST /api/alarms`. It
+  counts as an alarm without a position now, and the address sets the pin. KP Front does the same.
 - **A photo that waits for the network survives a reload.** On the Reko link, on `/feld` and on the
   board, waiting photos were lost with the page, although the screen said that nothing gets lost.
   They stay on the device now and go to the KP by themselves when the same person opens the same

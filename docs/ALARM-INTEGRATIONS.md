@@ -93,7 +93,7 @@ wollen.
 | `source_id` | string (≤255)  | nein    | Alarm-ID im sendenden System. Wenn gesetzt, werden Wiederholungen derselben `(source, source_id)`-Kombination **dedupliziert** (idempotent – gefahrlos erneut senden). |
 | `text`      | string (≤5000) | nein    | Meldungstext / Details. |
 | `address`   | string (≤500)  | nein    | Einsatzadresse (Anzeige + Lageblatt). |
-| `lat`/`lng` | float          | nein    | Koordinaten (WGS84); nur **beide zusammen** gültig. |
+| `lat`/`lng` | float          | nein    | Koordinaten (WGS84); nur **beide zusammen** gültig. Andere Werte (z. B. Landeskoordinaten) werden ignoriert, der Pin kommt dann aus der Adresse. |
 | `number`    | string (≤50)   | nein    | Referenznummer des Senders, z.B. `"E-501"`. |
 | `type`      | string (≤50)   | nein    | Einsatzart, einer der 13 Werte `brandbekaempfung`, `elementarereignis`, `strassenrettung`, `technische_hilfeleistung`, `oelwehr`, `chemiewehr`, `strahlenwehr`, `einsatz_bahnanlagen`, `bma_unechte_alarme`, `dienstleistungen`, `diverse_einsaetze`, `gerettete_menschen`, `gerettete_tiere`. **Schlägt die Stichwort-Erkennung**; ein unbekannter Wert fällt auf die Erkennung zurück, statt den Alarm abzulehnen. |
 | `priority`  | string (≤20)   | nein    | `low` / `medium` / `high` (Gross/Klein egal). Schlägt die Erkennung ebenso; unbekannt → Erkennung. |

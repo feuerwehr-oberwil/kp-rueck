@@ -203,7 +203,7 @@ they are the whole list:
 | `source_id` ≤ 128 chars | KP Front's cap; KP Rück allows 255. Optional in both – omit it and redeliveries stop deduplicating. |
 | `title` ≤ 255 chars, not blank | KP Rück's cap. Whitespace-only is refused by both since 2026-08-19. |
 | `priority` is `HIGH`, `LOW` or absent | KP Front pins the two values; KP Rück treats anything else as a hint. |
-| `lat`/`lng` both present and in range, or both absent | KP Rück validates the pair and the range; KP Front does not. |
+| `lat`/`lng` both present, or both absent | KP Rück refuses half a pair; KP Front does not. A pair that is not WGS84 (Swiss grid metres) counts as no position in both: the alarm comes in and its address sets the pin. |
 
 **None of this is prose you have to trust.** `docs/alarm-intake-conformance.json` carries the
 contract as cases – a portable set both products must answer identically, and the payloads they

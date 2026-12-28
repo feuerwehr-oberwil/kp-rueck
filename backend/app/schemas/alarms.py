@@ -6,12 +6,15 @@ its own adapter endpoint (``POST /api/divera/webhook``); both paths land in the
 same pool and share the same auto-attach and inference logic.
 """
 
+import logging
 import re
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+logger = logging.getLogger(__name__)
 
 # Slugs owned by built-in ingest paths; generic senders must pick their own.
 # "operator"/"intake" are incident sources (dashboard / public phone form),
@@ -27,7 +30,26 @@ RESERVED_ALARM_SOURCES = {"divera", "feld", "intake", "manual", "migrated", "ope
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
-class AlarmIn(BaseModel):
+class AlarmPosition(BaseModel):
+    """The position every alarm sender may give (Divera, ``POST /api/alarms``, FireHub).
+
+    One that is no WGS84 coordinate (Swiss grid metres, NaN) counts as no position: the alarm comes
+    in and its address sets the pin. Refused, it kept the alarm out.
+    """
+
+    lat: float | None = None
+    lng: float | None = None
+
+    @model_validator(mode="after")
+    def _only_wgs84(self) -> Self:
+        # written so that NaN, which compares false, is out too
+        if not (abs(self.lat or 0) <= 90 and abs(self.lng or 0) <= 180):
+            logger.warning("Alarm position is not WGS84, ignored: %s / %s", self.lat, self.lng)
+            self.lat = self.lng = None
+        return self
+
+
+class AlarmIn(AlarmPosition):
     """A provider-neutral alarm as delivered by an external dispatch system."""
 
     # Sender identity: lowercase slug, one per sending system, flowing onto
@@ -46,8 +68,6 @@ class AlarmIn(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     text: str | None = Field(default=None, max_length=5000)
     address: str | None = Field(default=None, max_length=500)
-    lat: float | None = Field(default=None, ge=-90, le=90)
-    lng: float | None = Field(default=None, ge=-180, le=180)
     # Sender reference number shown in the pool (like Divera's "E-123").
     number: str | None = Field(default=None, max_length=50)
 
@@ -149,7 +169,7 @@ FireHubAck = FireHubStartAck | FireHubEndAck
 # 2026-08), mapped onto the provider-neutral AlarmIn below. See docs/ALARM-INTEGRATIONS.md.
 
 
-class FireHubOperation(BaseModel):
+class FireHubOperation(AlarmPosition):
     """The ``operation`` object of a FireHub webhook.
 
     Field names mirror FireHub's camelCase JSON via aliases. ``extra="ignore"`` so fields
@@ -172,11 +192,8 @@ class FireHubOperation(BaseModel):
     # because it ships slightly after this adapter and older payloads omit it.
     city: str | None = None
     created: datetime | None = None
-    # FireHub sends no coordinates (only street + city). Declared optional so the day Tercero
-    # adds them they flow straight through; until then they stay None and street+city is
-    # geocoded downstream (or the pin is left unplaced).
-    lat: float | None = Field(default=None, ge=-90, le=90)
-    lng: float | None = Field(default=None, ge=-180, le=180)
+    # FireHub sends no `lat`/`lng` today (only street + city). The day Tercero adds them they flow
+    # straight through; until then street+city is geocoded downstream (or the pin is left unplaced).
 
 
 class FireHubTrigger(BaseModel):
