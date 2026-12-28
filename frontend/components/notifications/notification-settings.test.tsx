@@ -87,6 +87,10 @@ describe('NotificationSettingsCard', () => {
     await userEvent.clear(threshold)
     await userEvent.tab()
     expect(threshold).toHaveValue(active)
+    await userEvent.clear(threshold)
+    await userEvent.type(threshold, '2.5')
+    await userEvent.tab()
+    expect(threshold).toHaveValue(active)
     expect(mocks.updateNotificationSettings).not.toHaveBeenCalled()
   })
 

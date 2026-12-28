@@ -293,8 +293,8 @@ export function NotificationSettingsCard() {
                   key={threshold}
                   defaultValue={isDisabled ? '' : threshold}
                   onBlur={(e) => {
-                    const val = parseInt(e.target.value)
-                    if (isNaN(val) || val < 0) {
+                    const val = e.target.valueAsNumber
+                    if (!Number.isInteger(val) || val < 0) {
                       e.target.value = String(threshold)
                     } else if (val !== threshold) {
                       const newThresholds = { ...settings.material_depletion_threshold }
