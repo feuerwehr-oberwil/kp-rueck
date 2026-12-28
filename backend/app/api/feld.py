@@ -48,7 +48,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Security, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Security, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -71,7 +71,7 @@ from ..services import duplicates, incident_display, notification_service
 from ..services.audit import log_action
 from ..services.board_cards import board_response
 from ..services.duplicates import MergeRefusedError
-from ..services.photo_storage import enforce_demo_photo_limits, photo_storage
+from ..services.photo_storage import enforce_demo_photo_limits, photo_storage, uploaded_photo_name
 from ..services.settings import (
     FELD_DRIVER_MESSAGE_CHIPS,
     FELD_MESSAGE_CHIPS,
@@ -1321,6 +1321,7 @@ async def upload_photo(
     claims: FeldClaims,
     personnel_id: uuid.UUID = Query(..., description="Who is uploading"),
     file: UploadFile = File(...),
+    client_photo_id: uuid.UUID | None = Form(None, description="The phone's own id for this photo, for a repeat"),
     db: AsyncSession = Depends(get_db),
 ) -> schemas.RapportPhotosResponse:
     """
@@ -1339,13 +1340,13 @@ async def upload_photo(
     orders of magnitude more expensive than a poll.
     """
     incident, person = await _authorized_incident(db, claims, personnel_id, incident_id, sources=crud.RAPPORT_SOURCES)
-    await enforce_demo_photo_limits(db, file, SchadenplatzReport.photos_json)
-    photos = await crud.add_photo(db, incident, actor=_actor(person), file=file, request=request)
-    return schemas.RapportPhotosResponse(
-        incident_id=incident.id,
-        photos=photos,
-        filename=photos[-1] if photos else None,
+    await enforce_demo_photo_limits(
+        db, file, SchadenplatzReport.photos_json, uploaded_photo_name("rapport", incident.id, client_photo_id)
     )
+    photos, filename = await crud.add_photo(
+        db, incident, actor=_actor(person), file=file, client_photo_id=client_photo_id, request=request
+    )
+    return schemas.RapportPhotosResponse(incident_id=incident.id, photos=photos, filename=filename)
 
 
 @router.delete(

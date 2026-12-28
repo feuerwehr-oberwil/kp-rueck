@@ -1892,6 +1892,31 @@ class TestPhotos:
 
     @pytest.mark.asyncio
     @pytest.mark.api
+    async def test_the_same_photo_sent_again_is_one_photo(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event, test_user: User
+    ):
+        incident, person, token = await self._setup(db_session, test_event, test_user)
+
+        async def send(photo_id: str):
+            response = await client.post(
+                f"/api/feld/incidents/{incident.id}/photos",
+                params={"token": token, "personnel_id": str(person.id)},
+                data={"client_photo_id": photo_id},
+                files={"file": ("keller.jpg", _one_pixel_jpeg(), "image/jpeg")},
+            )
+            assert response.status_code == 200
+            return response.json()
+
+        photo_id = str(uuid4())
+        first, other = await send(photo_id), await send(str(uuid4()))
+        again = await send(photo_id)
+
+        # Named as the photo it is, not as the newest of the list.
+        assert again["filename"] == first["filename"] != other["filename"]
+        assert again["photos"] == [first["filename"], other["filename"]]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
     async def test_upload_works_in_demo_mode(
         self,
         client: AsyncClient,

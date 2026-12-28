@@ -25,6 +25,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
+from PIL import Image
 from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +48,7 @@ from app.models import (
 from app.services.audit_export_service import collect_event_report_data
 from app.services.pdf_report_service import build_event_report_pdf
 from app.services.photo_storage import photo_storage
+from app.services.tokens import generate_form_token
 
 LAT, LNG = Decimal("47.51500000"), Decimal("7.55600000")
 
@@ -283,6 +285,34 @@ class TestRekoRapportPhotos:
 
         await _unmerge(editor_client, dup_id)
         assert (await _get(db_session, RekoReport, reko_id)).incident_id == dup_id
+
+    async def test_a_photo_sent_again_after_the_merge_is_not_a_second_one(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, photos_dir
+    ) -> None:
+        """The phone still holds the link of the merged card, and the answer to its photo got lost."""
+        target = await _card(db_session, test_event, "Hauptstrasse 6")
+        dup = await _card(db_session, test_event, "Hauptstr. 6", status="reko")
+        target_id, dup_id = target.id, dup.id
+        image = BytesIO()
+        Image.new("RGB", (8, 8), "red").save(image, format="JPEG")
+
+        async def send() -> str:
+            response = await editor_client.post(
+                f"/api/reko/{dup_id}/photos",
+                headers={"X-Reko-Token": generate_form_token(str(dup_id))},
+                data={"client_photo_id": "5f0f6b0e-7d8e-4c51-8f2b-0a4f6f1f7c11"},
+                files={"file": ("a.jpg", image.getvalue(), "image/jpeg")},
+            )
+            assert response.status_code == 200, response.text
+            return response.json()["filename"]
+
+        name = await send()
+        await _merge(editor_client, dup_id, target_id)
+        assert await send() == name
+
+        listed = await db_session.scalar(select(RekoReport.photos_json).where(RekoReport.incident_id == target_id))
+        assert listed == [name]
+        assert [f.name for f in (photos_dir / str(target_id)).iterdir()] == [name]
 
     async def test_two_reko_reports_each_stay_on_their_card(
         self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, photos_dir

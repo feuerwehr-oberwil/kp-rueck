@@ -115,6 +115,82 @@ async def test_two_uploads_at_once_both_stay_on_the_rapport(board, monkeypatch):
     assert sorted(listed) == sorted(a.json()["filename"] for a in answers)
 
 
+def photo_door(door: str, incident_id: UUID) -> tuple[str, type[RekoReport] | type[SchadenplatzReport]]:
+    if door == "rapport":
+        return f"/api/incidents/{incident_id}/rapport/photos", SchadenplatzReport
+    return f"/api/reko/{incident_id}/photos", RekoReport
+
+
+@pytest.mark.parametrize("door", ["rapport", "reko"])
+async def test_the_same_photo_sent_again_is_one_photo(board, door):
+    """The answer to the first upload got lost: the phone sends the same photo with its id again."""
+    client, sessions, incident_id = board
+    url, model = photo_door(door, incident_id)
+    body = {"client_photo_id": str(uuid4())}
+
+    answers = [await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}) for _ in range(2)]
+    # Another photo in between must not be answered as the repeat's.
+    other = await client.post(
+        url, data={"client_photo_id": str(uuid4())}, files={"file": ("b.jpg", jpeg(), "image/jpeg")}
+    )
+    answers.append(await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}))
+
+    assert [a.status_code for a in answers] == [200, 200, 200]
+    name = answers[0].json()["filename"]
+    assert {a.json()["filename"] for a in answers} == {name}
+    async with sessions() as db:
+        listed = await db.scalar(select(model.photos_json).where(model.incident_id == incident_id))
+    assert listed == [name, other.json()["filename"]]
+    assert {f.name for f in files_of(incident_id)} == set(listed)
+
+
+@pytest.mark.parametrize("door", ["rapport", "reko"])
+async def test_the_same_photo_twice_at_once_is_one_photo(board, monkeypatch, door):
+    client, sessions, incident_id = board
+    url, model = photo_door(door, incident_id)
+    body = {"client_photo_id": str(uuid4())}
+    # The first upload opens the report, so both requests below meet on the row that exists.
+    assert (await client.post(url, files={"file": ("x.jpg", jpeg(), "image/jpeg")})).status_code == 200
+    save = photo_storage.save_photo
+    inside, release = asyncio.Event(), asyncio.Event()
+
+    async def held(*args, **kwargs):
+        inside.set()
+        await release.wait()
+        return await save(*args, **kwargs)
+
+    monkeypatch.setattr(photo_storage, "save_photo", held)
+    first = asyncio.create_task(client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}))
+    await inside.wait()
+    second = asyncio.create_task(client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")}))
+    try:
+        await wait_until_blocked(sessions)
+    finally:
+        release.set()
+        answers = [await first, await second]
+
+    assert [a.status_code for a in answers] == [200, 200]
+    assert answers[0].json()["filename"] == answers[1].json()["filename"]
+    async with sessions() as db:
+        listed = await db.scalar(select(model.photos_json).where(model.incident_id == incident_id))
+    assert len(listed) == 2
+    assert len(files_of(incident_id)) == 2
+
+
+@pytest.mark.parametrize("door", ["rapport", "reko"])
+async def test_a_repeat_on_a_full_report_is_not_refused(board, monkeypatch, door):
+    client, _, incident_id = board
+    url, _ = photo_door(door, incident_id)
+    monkeypatch.setattr(photo_storage, "max_photos", 1)
+    body = {"client_photo_id": str(uuid4())}
+
+    first = await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+    again = await client.post(url, data=body, files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert again.json()["filename"] == first.json()["filename"]
+
+
 @pytest.mark.parametrize("door", ["rapport", "reko"])
 async def test_a_refused_upload_leaves_no_file_behind(board, monkeypatch, door):
     client, _, incident_id = board

@@ -4130,6 +4130,8 @@ export interface paths {
          *     Args:
          *         incident_id: Incident UUID
          *         file: Uploaded image file
+         *         client_photo_id: The client's own id for this photo. Sent again with the same id, it is
+         *             answered with the photo stored the first time.
          *         x_reko_token: Form access token (from header), for the field door
          *         db: Database session
          *
@@ -6969,16 +6971,28 @@ export interface components {
         Body_upload_photo_api_feld_incidents__incident_id__photos_post: {
             /** File */
             file: string;
+            /**
+             * Client Photo Id
+             * @description The phone's own id for this photo, for a repeat
+             */
+            client_photo_id?: string | null;
         };
         /** Body_upload_photo_api_reko__incident_id__photos_post */
         Body_upload_photo_api_reko__incident_id__photos_post: {
             /** File */
             file: string;
+            /** Client Photo Id */
+            client_photo_id?: string | null;
         };
         /** Body_upload_rapport_photo_api_incidents__incident_id__rapport_photos_post */
         Body_upload_rapport_photo_api_incidents__incident_id__rapport_photos_post: {
             /** File */
             file: string;
+            /**
+             * Client Photo Id
+             * @description The board's own id for this photo, for a repeat
+             */
+            client_photo_id?: string | null;
         };
         /** Body_upload_report_logo_api_settings_branding_logo_put */
         Body_upload_report_logo_api_settings_branding_logo_put: {

@@ -11,6 +11,7 @@ from fastapi import (
     BackgroundTasks,
     Depends,
     File,
+    Form,
     Query,
     Request,
     Response,
@@ -1097,6 +1098,9 @@ async def upload_rapport_photo(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
     file: UploadFile = File(...),
+    client_photo_id: Annotated[
+        uuid.UUID | None, Form(description="The board's own id for this photo, for a repeat")
+    ] = None,
 ) -> schemas.RapportPhotosResponse:
     """The KP twin of the `/feld` photo upload — the WhatsApp-photo case (§6.1).
 
@@ -1108,12 +1112,10 @@ async def upload_rapport_photo(
     if not incident or incident.deleted_at is not None:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
     actor = feld_crud.FieldActor(user=current_user)
-    photos = await feld_crud.add_photo(db, incident, actor=actor, file=file, request=request)
-    return schemas.RapportPhotosResponse(
-        incident_id=incident.id,
-        photos=photos,
-        filename=photos[-1] if photos else None,
+    photos, filename = await feld_crud.add_photo(
+        db, incident, actor=actor, file=file, client_photo_id=client_photo_id, request=request
     )
+    return schemas.RapportPhotosResponse(incident_id=incident.id, photos=photos, filename=filename)
 
 
 @router.delete(

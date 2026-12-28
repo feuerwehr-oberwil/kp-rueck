@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 from fastapi import HTTPException, UploadFile
 from PIL import Image
@@ -161,16 +161,6 @@ class PhotoStorageService:
         except Exception:
             raise CodedHTTPException(400, ErrorCode.PHOTO_INVALID, "Ungültige oder beschädigte Bilddatei") from None
 
-    def _sanitize_filename(self, filename: str) -> str:
-        """
-        Sanitize filename to prevent security issues.
-
-        Returns a safe UUID-based filename.
-        """
-        # Always generate a new safe filename regardless of input
-        # This prevents any path traversal or malicious filename attempts
-        return f"{uuid.uuid4()}.jpg"
-
     def _scan_for_malware(self, content: bytes) -> None:
         """
         Hook for virus/malware scanning.
@@ -219,6 +209,7 @@ class PhotoStorageService:
         incident_id: uuid.UUID,
         file: UploadFile,
         current_photos: list[str] | None,
+        filename: str | None = None,
     ) -> str:
         """
         Save and compress photo for Reko report.
@@ -227,6 +218,7 @@ class PhotoStorageService:
             incident_id: Incident UUID
             file: Uploaded file
             current_photos: List of existing photo filenames (or None if empty)
+            filename: The name to store it under (`uploaded_photo_name`), else a random one
 
         Returns:
             Filename of saved photo (UUID.jpg)
@@ -269,8 +261,8 @@ class PhotoStorageService:
             chunks.append(chunk)
         content = b"".join(chunks)
 
-        # Generate safe, unique filename (always use UUID to prevent attacks)
-        filename = self._sanitize_filename(file.filename or "photo.jpg")
+        # Never the uploaded file's own name: a UUID cannot traverse a path.
+        filename = filename or f"{uuid.uuid4()}.jpg"
         incident_dir = self._get_incident_dir(incident_id)
         file_path = incident_dir / filename
 
@@ -489,7 +481,7 @@ photo_storage = PhotoStorageService()
 DEMO_MAX_PHOTO_BYTES = 1 * 1024 * 1024
 DEMO_MAX_PHOTOS = 15
 #: The demo seed's Reko illustrations are named UUIDv5 (`seed_photo_name`); uploads are
-#: always UUIDv4 (`_generate_filename`). Both pass the `UUID.jpg` rule in `get_photo_path`.
+#: always UUIDv4 (`save_photo`, `uploaded_photo_name`). Both pass the `UUID.jpg` rule in `get_photo_path`.
 SEED_PHOTO_NAMESPACE = uuid.UUID("5f0c6b7e-3a52-4d1e-9c8a-2b7d0e4f1a63")
 
 
@@ -498,8 +490,28 @@ def seed_photo_name(incident_id: uuid.UUID) -> str:
     return f"{uuid.uuid5(SEED_PHOTO_NAMESPACE, str(incident_id))}.jpg"
 
 
+def uploaded_photo_name(
+    report: Literal["reko", "rapport"], incident_id: uuid.UUID, client_photo_id: uuid.UUID | None
+) -> str | None:
+    """The filename of an upload that carries the client's own id for the photo; None without one.
+
+    The same photo sent again (its answer got lost) has the same name, so a caller that finds
+    the name in the report's list, under the report's lock, answers it instead of storing a
+    second photo. `incident_id` is the one the client addressed, not the card a merge moved the
+    report to: the name must stay the same across the merge.
+    """
+    if client_photo_id is None:
+        return None
+    digest = uuid.uuid5(client_photo_id, f"{report}/{incident_id}")
+    # Marked as version 4: version 5 is the seed's, which the demo's cap does not count.
+    return f"{uuid.UUID(bytes=digest.bytes, version=4)}.jpg"
+
+
 async def enforce_demo_photo_limits(
-    db: AsyncSession, file: UploadFile, photos_column: InstrumentedAttribute[list[Any] | None]
+    db: AsyncSession,
+    file: UploadFile,
+    photos_column: InstrumentedAttribute[list[Any] | None],
+    repeatable: str | None = None,
 ) -> None:
     """The demo's 1 MB / 15 photos cap, shared by the Reko form and `/feld` uploads.
 
@@ -509,6 +521,7 @@ async def enforce_demo_photo_limits(
     filenames of the report it copies (`crud.reko.get_or_create_reko_report`), so
     one file per incident counts once. The seed's illustrations (UUIDv5, see
     `seed_photo_name`) do not count, so sandboxes leave the visitors' budget alone.
+    A `repeatable` name (`uploaded_photo_name`) that a report lists already is no new photo.
     """
     if not settings.demo_mode:
         return
@@ -531,6 +544,8 @@ async def enforce_demo_photo_limits(
     )
     total = await db.scalar(uploads) or 0
     if total >= DEMO_MAX_PHOTOS:
+        if repeatable and await db.scalar(select(model.id).where(photos_column.contains([repeatable])).limit(1)):
+            return
         raise CodedHTTPException(
             403, ErrorCode.PHOTO_DEMO_LIMIT, f"Demo-Modus: Maximale Anzahl Fotos ({DEMO_MAX_PHOTOS}) erreicht."
         )

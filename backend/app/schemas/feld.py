@@ -994,7 +994,7 @@ class RapportPhotosResponse(BaseModel):
 
     incident_id: UUID
     photos: list[str] = []
-    # The file just stored; None on a delete.
+    # The file of this upload (stored now, or by the same photo sent before); None on a delete.
     filename: str | None = None
 
 
