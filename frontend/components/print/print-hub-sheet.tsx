@@ -179,6 +179,9 @@ export function PrintHubSheet({
   // gone home, which the board's personnel list cannot say.
   useEffect(() => {
     if (!open) return
+    // A slow answer of an earlier opening must not stand in for this one.
+    let current = true
+    setVehicleDrivers(undefined)
     setIsLoading(true)
     const loadData = async () => {
       try {
@@ -189,6 +192,7 @@ export function PrintHubSheet({
             ? apiClient.getEventCheckInList(selectedEvent.id).catch(() => ({ personnel: [] }))
             : Promise.resolve({ personnel: [] as ApiPersonnelListItem[] }),
         ])
+        if (!current) return
         setVehicles(vehiclesList)
         setAttendance(checkInList.personnel)
 
@@ -212,12 +216,14 @@ export function PrintHubSheet({
         setEventFunctions(functionMap)
       } catch (error) {
         console.error("Failed to load print data:", error)
-        setVehicleDrivers(undefined)
       } finally {
-        setIsLoading(false)
+        if (current) setIsLoading(false)
       }
     }
     void loadData()
+    return () => {
+      current = false
+    }
   }, [open, selectedEvent, tRoles])
 
   // Auftrag context per stop. Resolved here rather than in the print view so

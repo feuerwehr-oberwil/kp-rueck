@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { VehicleDrivers } from '@/lib/hooks/use-vehicle-drivers'
 
@@ -48,6 +48,24 @@ describe('the drivers on the printed board', () => {
 
     await waitFor(() => expect(console.error).toHaveBeenCalled())
     expect(screen.getByText('Wähle, wie die Lage auf Papier kommt.')).toBeInTheDocument()
+    expect(printed.drivers).toBeUndefined()
+  })
+
+  it('stay unknown when the answer of an earlier opening lands after a failed one', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let answer: (rows: never[]) => void = () => {}
+    api.getEventSpecialFunctions
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockRejectedValue(new Error('offline'))
+    const sheet = (isOpen: boolean) => (
+      <PrintHubSheet open={isOpen} onOpenChange={vi.fn()} onThermoPrint={vi.fn()} isThermoPrinting={false} printerEnabled={false} />
+    )
+    const { rerender } = renderWithIntl(sheet(true))
+    rerender(sheet(false))
+    rerender(sheet(true))
+    await waitFor(() => expect(console.error).toHaveBeenCalled())
+
+    await act(async () => answer([]))
     expect(printed.drivers).toBeUndefined()
   })
 
