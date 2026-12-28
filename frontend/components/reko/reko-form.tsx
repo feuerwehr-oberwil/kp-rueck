@@ -20,9 +20,12 @@ import {
   type RekoFormData,
 } from '@/components/reko/reko-report-form'
 import {
-  applyDraft, changedFields, conflictsWithServer, draftFields, draftOwner, ReportDrafts,
+  applyDraft, changedFields, conflictsWithServer, draftOwner, removeRevision, ReportDrafts,
   type DraftChanges, type RecoverableDraft, type StoredRevision,
 } from './field-draft'
+import { DraftSummary } from './draft-summary'
+import { OldNoteBox } from './old-note-box'
+import { addNote, readOldNotes, type OldNote } from './old-notes'
 import { telHref } from '@/lib/phone'
 import { ownPath } from '@/lib/own-path'
 import { unmutedToast } from '@/lib/toast-lifetime'
@@ -70,6 +73,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   const [syncedData, setSyncedData] = useState<RekoFormData | null>(null)
   const [drafts, setDrafts] = useState<ReportDrafts | null>(null)
   const [recovery, setRecovery] = useState<RecoverableDraft[]>([])
+  const [oldNotes, setOldNotes] = useState<OldNote[]>([])
   const restored = useRef<RecoverableDraft | null>(null)
   const [attempts, setAttempts] = useState<DraftChanges[]>([])
   const latestAttempts = useRef<DraftChanges[]>([])
@@ -274,6 +278,11 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
         setFormData(serverData)
         setServerHasReport(Object.keys(changedFields(INITIAL_FORM_DATA, serverData)).length > 0)
         try {
+          setOldNotes(readOldNotes(incidentId, data.id, serverData))
+        } catch (error) {
+          console.error('Failed to read old Reko notes:', error)
+        }
+        try {
           const candidates = store.read().filter(version => {
             const desired = applyDraft(serverData, version.draft.changes)
             return Object.keys(changedFields(serverData, desired, version.draft.attempts?.at(-1))).length > 0
@@ -336,6 +345,27 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   useEffect(() => {
     if (drafts && syncedData && !recovery.length) persist(drafts, syncedData, formData, attempts)
   }, [drafts, syncedData, recovery, formData, attempts])
+
+  /**
+   * «Übernehmen»: the note becomes ordinary input of the person who has the form open. The old
+   * key goes only when this phone has stored the new draft; text today's form has no field for
+   * keeps its box until «Verwerfen».
+   */
+  function takeNote(note: OldNote) {
+    if (!drafts || !syncedData) return
+    setFormData(current => addNote(current, note))
+    if (persist(drafts, syncedData, addNote(formData, note), attempts) === undefined) return
+    if (note.unknownText.length) {
+      setOldNotes(notes => notes.map(other => other === note ? { ...note, answers: {}, adds: {}, text: '' } : other))
+    } else {
+      dropNote(note)
+    }
+  }
+
+  function dropNote(note: OldNote) {
+    note.revisions.forEach(removeRevision)
+    setOldNotes(notes => notes.filter(other => other !== note))
+  }
 
   /**
    * The server answered the save that carried `form`. Its report – the KP's edits since
@@ -571,6 +601,11 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
           )}
         </div>
 
+        {oldNotes.map(note => (
+          <OldNoteBox key={note.revisions[0].key} note={note} disabled={isSubmitting}
+            onTake={() => takeNote(note)} onDiscard={() => dropNote(note)} />
+        ))}
+
         {/* The field set itself — the SAME component the board's incident detail
             mounts, with a different transport and identity (plan 26 §5.1). The
             shell (header, arrival ping, dummy generator) is what differs;
@@ -668,22 +703,4 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       </div>
     </PhotoViewerProvider>
   )
-}
-
-function DraftSummary({ changes }: { changes: DraftChanges }) {
-  const t = useTranslations('reko.form')
-  const report = useTranslations('reko.reportSection')
-  const labels: Record<string, string> = {
-    summary_text: t('summaryShort'), additional_notes: t('notes'), is_relevant: t('relevantQuestion'),
-    power_supply: t('powerSupply'), other_notes: t('otherDangers'), personnel_count: t('personnelCount'),
-    estimated_duration_hours: t('duration'), vehicles_needed: report('vehiclesLabel'), equipment_needed: report('equipmentLabel'),
-  }
-  return draftFields(changes).map(([key, value]) => {
-    const label = labels[key] ?? report(`dangerBadges.${key}`)
-    let content = value == null || value === '' ? '–' : String(value)
-    if (typeof value === 'boolean') content = t(value ? 'yes' : 'no')
-    if (Array.isArray(value)) content = value.join(', ') || '–'
-    if (key === 'power_supply' && t.has(`powerLabels.${value}`)) content = t(`powerLabels.${value}`)
-    return <span key={key} className="block break-words text-sm">{label}: {content}</span>
-  })
 }
