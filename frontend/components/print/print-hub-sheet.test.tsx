@@ -17,10 +17,16 @@ vi.mock('@/lib/contexts/groups-context', () => ({ useGroups: () => ({ groups: []
 const event = vi.hoisted(() => ({ selectedEvent: { id: 'e-1', name: 'Unwetter' } }))
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => event }))
 vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ isEditor: true }) }))
-const printed = vi.hoisted(() => ({ drivers: undefined as VehicleDrivers | undefined }))
+const printed = vi.hoisted(() => ({
+  drivers: undefined as VehicleDrivers | undefined,
+  attendance: undefined as unknown[] | undefined,
+  functions: undefined as Map<string, string> | undefined,
+}))
 vi.mock('./print-view', () => ({
-  PrintView: (props: { vehicleDrivers?: VehicleDrivers }) => {
+  PrintView: (props: { vehicleDrivers?: VehicleDrivers; attendance?: unknown[]; eventFunctions?: Map<string, string> }) => {
     printed.drivers = props.vehicleDrivers
+    printed.attendance = props.attendance
+    printed.functions = props.eventFunctions
     return null
   },
 }))
@@ -67,6 +73,27 @@ describe('the drivers on the printed board', () => {
 
     await act(async () => answer([]))
     expect(printed.drivers).toBeUndefined()
+  })
+
+  it('go with the people of the other Ereignis when the next load fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.getEventSpecialFunctions.mockResolvedValueOnce([
+      { personnel_id: 'p-1', function_type: 'driver', vehicle_id: 'v-1', vehicle_name: 'TLF 1' },
+    ])
+    api.getEventCheckInList.mockResolvedValueOnce({ personnel: [{ id: 'p-1' }] })
+    const sheet = () => (
+      <PrintHubSheet open onOpenChange={vi.fn()} onThermoPrint={vi.fn()} isThermoPrinting={false} printerEnabled={false} />
+    )
+    const { rerender } = renderWithIntl(sheet())
+    await waitFor(() => expect(printed.functions?.size).toBe(1))
+    expect(printed.attendance).toHaveLength(1)
+
+    api.getEventSpecialFunctions.mockRejectedValue(new Error('offline'))
+    event.selectedEvent = { id: 'e-2', name: 'Übung' }
+    rerender(sheet())
+    await waitFor(() => expect(console.error).toHaveBeenCalled())
+    expect(printed.functions?.size).toBe(0)
+    expect(printed.attendance).toEqual([])
   })
 
   it('are none when the list loaded and names nobody', async () => {

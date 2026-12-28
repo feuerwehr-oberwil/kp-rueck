@@ -179,9 +179,12 @@ export function PrintHubSheet({
   // gone home, which the board's personnel list cannot say.
   useEffect(() => {
     if (!open) return
-    // A slow answer of an earlier opening must not stand in for this one.
+    // Nothing of an earlier opening or another Ereignis may stand in for this one, also when
+    // this load fails or an older answer comes late.
     let current = true
     setVehicleDrivers(undefined)
+    setEventFunctions(new Map())
+    setAttendance([])
     setIsLoading(true)
     const loadData = async () => {
       try {
