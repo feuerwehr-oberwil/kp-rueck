@@ -463,7 +463,9 @@ BLOB_SETTING_KEYS = frozenset({BRANDING_REPORT_LOGO.key})
 # settings page does not render a JSON report as an editable value; it has its own read at
 # `GET /api/integrations/roster-snapshot`, and the generic PATCH refuses it because it is not in
 # DEFAULT_SETTINGS.
-STATE_SETTING_KEYS = frozenset({"roster_snapshot.status", "training_autogen.run", "training_regie.state"})
+STATE_SETTING_KEYS = frozenset(
+    {"offsite_backup.status", "roster_snapshot.status", "training_autogen.run", "training_regie.state"}
+)
 
 # The Übung's own rows: the Regie, the Automatik's run and its switch. A station has one Übung
 # control per installation; the public demo keeps one per Ereignis (`event_state_key`), so one

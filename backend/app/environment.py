@@ -157,3 +157,14 @@ def blocked_reason(domain: str) -> str | None:
     label = deployment_role_label()
     reason = _DOMAIN_REASONS.get(domain, f"„{domain}“ ist auf diesem System gesperrt")
     return f"{reason} ({label})." if label else f"{reason}."
+
+
+def offsite_backup_allowed() -> bool:
+    """May this deployment write to and delete from the off-site backup folder? Only the real
+    production: a staging copy, a mirror or a second hosted environment can carry its variables."""
+    hosted = os.getenv("RAILWAY_ENVIRONMENT_NAME") or os.getenv("RAILWAY_ENVIRONMENT") or ROLE_PRODUCTION
+    return (
+        is_production_environment()
+        and deployment_role() == ROLE_PRODUCTION
+        and hosted.strip().lower() == ROLE_PRODUCTION
+    )

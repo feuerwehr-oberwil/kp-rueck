@@ -215,7 +215,8 @@ run_backup() {
       || die photos 7 "photo directory $PHOTOS_DIR is missing. Is the volume mounted? Database-only on purpose: BACKUP_SKIP_PHOTOS=true."
     local ph_file="$DIR/daily/photos-$stamp.tar.gz"
     log "2/2  photos from $PHOTOS_DIR"
-    tar czf "$ph_file.part" -C "$PHOTOS_DIR" . \
+    # .offsite-backup: the app's own work files (docs/DEPLOYMENT.md, off-site backup), no photos.
+    tar czf "$ph_file.part" --exclude=./.offsite-backup -C "$PHOTOS_DIR" . \
       || { rm -f "$ph_file.part"; die photos 7 "photo tarball failed"; }
     mv "$ph_file.part" "$ph_file"
     tar tzf "$ph_file" >/dev/null 2>&1 \

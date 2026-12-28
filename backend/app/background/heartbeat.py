@@ -12,18 +12,24 @@ A ping says «the board works», not «the process lives»: it goes out only whe
 answers the check `GET /health` runs. A live process on a dead Postgres serves no board, so its
 pings stop too and the monitor alerts.
 
+A board that runs without its off-site backup needs a person too: when that is overdue
+(background/offsite_backup.py) the ping goes to ``<url>/fail`` with the reason as its body, the
+Healthchecks convention, so the alert says why.
+
 Fail-open towards the monitor. No URL configured → the job is never scheduled. A failed ping is
 logged and swallowed: a monitoring outage must never disturb an operational deployment, and a
 station whose board stops working because healthchecks.io is down would be a worse bug than
 the one this exists to catch.
 
 Mirrors kp-front's `scheduler.py::_heartbeat` — same env var name, same 60 s cadence, the ping
-withheld when the data layer fails — so the two deployments can be configured and reasoned
+withheld when the data layer fails, `/fail` when something needs a person – so the two
+deployments can be configured and reasoned
 about identically.
 """
 
 import asyncio
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -31,6 +37,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.background import offsite_backup
 from app.config import settings
 from app.database import async_session_maker
 from app.logging_config import get_logger
@@ -63,8 +70,19 @@ async def _database_answers(session_maker: Callable[[], AsyncSession]) -> bool:
     return True
 
 
+async def _concern(session_maker: Callable[[], AsyncSession]) -> str | None:
+    """What needs a person although the board runs. A question that fails must not cost the ping."""
+    try:
+        async with asyncio.timeout(DB_CHECK_TIMEOUT_SECONDS):
+            async with session_maker() as db:
+                return await offsite_backup.overdue(db)
+    except Exception:
+        logger.warning("Heartbeat: the backup status is unreadable (pinging success)", exc_info=True)
+        return None
+
+
 async def ping(session_maker: async_sessionmaker[AsyncSession] | None = None) -> bool:
-    """One tick: GET the configured ping URL if the database answers. Returns whether the ping
+    """One tick: ping the configured URL if the database answers. Returns whether the ping
     landed. Never raises.
 
     `session_maker` is for tests; the job uses the app's own.
@@ -73,10 +91,16 @@ async def ping(session_maker: async_sessionmaker[AsyncSession] | None = None) ->
         return False
     if not await _database_answers(async_session_maker if session_maker is None else session_maker):
         return False
+    concern = await _concern(session_maker or async_session_maker)
     # The session is closed again here: a monitor that answers slowly holds no pooled connection.
     try:
         async with httpx.AsyncClient(timeout=10) as client:
-            await client.get(settings.healthcheck_ping_url)
+            if concern:
+                url = urlsplit(settings.healthcheck_ping_url)
+                fail = url._replace(path=url.path.rstrip("/") + "/fail").geturl()
+                await client.post(fail, content=concern.encode())
+            else:
+                await client.get(settings.healthcheck_ping_url)
         return True
     except Exception:
         logger.warning("Heartbeat ping failed (non-fatal)")

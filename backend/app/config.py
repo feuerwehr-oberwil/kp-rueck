@@ -9,6 +9,7 @@ import httpx
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .offsite_store import PUBLIC_KEY
 from .telemetry.dsn import UPSTREAM_DSN
 
 logger = logging.getLogger(__name__)
@@ -272,6 +273,27 @@ class Settings(BaseSettings):
     # Same name, cadence and rule as kp-front, so both deployments configure identically. See
     # background/heartbeat.py.
     healthcheck_ping_url: str = ""
+
+    # --- Nightly encrypted off-site backup (background/offsite_backup.py, docs/DEPLOYMENT.md §6) ---
+    # Off while all six are empty; a half-set group stops the start. The Entra app may open the one
+    # folder only, and this server holds the PUBLIC key only: it cannot read its own backups.
+    offsite_backup_tenant_id: str = ""
+    offsite_backup_client_id: str = ""
+    offsite_backup_client_secret: str = ""
+    offsite_backup_drive_id: str = ""
+    offsite_backup_folder_id: str = ""
+    offsite_backup_age_recipient: str = ""
+
+    @model_validator(mode="after")
+    def _offsite_backup_complete(self) -> "Settings":
+        names = [name for name in type(self).model_fields if name.startswith("offsite_backup_")]
+        empty = [name.upper() for name in names if not getattr(self, name).strip()]
+        if empty and len(empty) < len(names):
+            raise ValueError(f"The off-site backup is half set. Missing: {', '.join(empty)}.")
+        if not empty and not PUBLIC_KEY.fullmatch(self.offsite_backup_age_recipient):
+            # the value is not repeated: it could be the private key
+            raise ValueError("OFFSITE_BACKUP_AGE_RECIPIENT must be a public age key (age1…).")
+        return self
 
     # Weather layer on the map (app/services/weather/): MeteoSwiss precipitation radar every
     # 5 min, MeteoSwiss warnings (via MeteoAlarm) and Alertswiss every 10 min, for the station
