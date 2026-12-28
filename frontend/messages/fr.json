@@ -3700,6 +3700,9 @@
     "hub": {
       "title": "Imprimer",
       "description": "Choisis comment mettre la situation sur papier.",
+      "vehiclesNotLoaded": "Véhicules et conducteurs non chargés",
+      "attendanceNotLoaded": "Présences non chargées",
+      "vehiclesAndAttendanceNotLoaded": "Véhicules, conducteurs et présences non chargés",
       "exportHeading": "Export",
       "exportHint": "Télécharger le fichier sur cet appareil.",
       "exportReport": "Journal d’intervention (PDF)",

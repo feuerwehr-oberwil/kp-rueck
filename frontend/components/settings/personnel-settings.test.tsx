@@ -1,9 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/render-with-intl";
 import userEvent from "@testing-library/user-event";
 
-import type { ApiDiveraSyncPreview, ApiDiveraSyncResult, ApiPersonnel } from "@/lib/api-client";
+import { ApiError, type ApiDiveraSyncPreview, type ApiDiveraSyncResult, type ApiPersonnel } from "@/lib/api-client";
 
 const apiPerson = (overrides: Partial<ApiPersonnel> = {}): ApiPersonnel => ({
   id: "11111111-1111-1111-1111-111111111111",
@@ -230,10 +230,10 @@ describe("PersonnelSettings", () => {
 });
 
 describe("the Grad short forms", () => {
-  const openShortForms = async () => {
+  const openShortForms = async (options: { strict?: boolean } = {}) => {
     getAllPersonnel.mockResolvedValue([apiPerson({ role: "Wachtmeister" })]);
     const user = userEvent.setup();
-    renderWithIntl(<PersonnelSettings />);
+    renderWithIntl(<PersonnelSettings />, { reactStrictMode: options.strict });
     await user.click(await screen.findByRole("tab", { name: /sortieren/i }));
     const field = within((await screen.findAllByText("Wachtmeister")).at(-1)!.parentElement!).getByRole("textbox");
     return { user, field };
@@ -248,6 +248,66 @@ describe("the Grad short forms", () => {
 
     expect(updateSetting).not.toHaveBeenCalled();
     expect(field).toBeDisabled();
+  });
+
+  it("say that they did not load, and come by themselves with the next try", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      getAllSettings
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
+      const { field } = await openShortForms();
+      expect(await screen.findByText("Nicht geladen")).toBeInTheDocument();
+      expect(field).toBeDisabled();
+
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(field).toBeEnabled();
+      expect(field).toHaveValue("Wm");
+      expect(screen.queryByText("Nicht geladen")).not.toBeInTheDocument();
+
+      // Loaded once is enough: a later answer would replace what somebody is typing.
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(getAllSettings).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keep what somebody types when the answer of an overlapping request comes late", async () => {
+    let late: (settings: Record<string, string>) => void = () => {};
+    getAllSettings
+      .mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+      .mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
+    const { user, field } = await openShortForms({ strict: true });
+    await waitFor(() => expect(field).toBeEnabled());
+    await user.clear(field);
+    await user.type(field, "Wmst");
+    await act(async () => late({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' }));
+    expect(field).toHaveValue("Wmst");
+  });
+
+  it("stay loaded when an overlapping request fails late", async () => {
+    let fail: (reason: Error) => void = () => {};
+    getAllSettings
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
+    const { field } = await openShortForms({ strict: true });
+    await waitFor(() => expect(field).toBeEnabled());
+    await act(async () => fail(new Error("offline")));
+    expect(screen.queryByText("Nicht geladen")).not.toBeInTheDocument();
+  });
+
+  it("are asked for once when the server refuses them", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      getAllSettings.mockRejectedValue(new ApiError("Nein", 403));
+      await openShortForms();
+      expect(await screen.findByText("Nicht geladen")).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(getAllSettings).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("are written when one changed, not when a field was only visited", async () => {
