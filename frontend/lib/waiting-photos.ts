@@ -3,9 +3,9 @@
  * closed tab or a tab the phone dropped loses none (`components/reko/photo-upload.tsx`).
  *
  *   const kept = await keepPhoto({ id, scope, name, file })   // false: only in memory
- *   const filename = await sendOnce(id, () => upload(…))      // confirmed: the entry goes
+ *   const filename = await sendOnce(id, () => upload(…), kept) // confirmed: the entry goes
  *   const waiting = await keptPhotos(scope)                    // when the form opens again
- *   await forgetPhoto(id)                                      // «Verwerfen»
+ *   const removed = await forgetPhoto(id)                      // «Verwerfen»
  *
  * `scope` is door, Einsatz and person (`PhotoTransport.scope`), never a token. Nothing here
  * throws for a storage that is full, blocked or missing: the photo then lives in memory only.
@@ -123,37 +123,57 @@ export async function keptPhotos(scope: string): Promise<WaitingPhoto[]> {
   }
 }
 
-/** The photo is at the KP, or the crew gave up on it. */
-export async function forgetPhoto(id: string): Promise<void> {
+/**
+ * The photo is at the KP, or the crew gave up on it. False when it is still on the device: it
+ * is sent again when the form opens next, and the server knows it by its id.
+ */
+export async function forgetPhoto(id: string): Promise<boolean> {
   try {
     await transact('readwrite', store => store.delete(id))
+    return true
   } catch (error) {
-    // It is sent again when the form opens next, and the server knows it by its id.
     console.error('Waiting photo not removed:', error)
+    return false
   }
 }
 
-/** The uploads this page has on their way: a form that opened again joins the closed one's. */
-const onTheirWay = new Map<string, Promise<string>>()
+/** Sent or discarded since it was kept, here or in another tab. A device that cannot be read
+ *  does not hold the photo back. */
+async function isGone(id: string): Promise<boolean> {
+  try {
+    return (await transact('readonly', store => store.count(id))) === 0
+  } catch (error) {
+    console.error('Waiting photo not readable:', error)
+    return false
+  }
+}
+
+/** The uploads of this page, on their way or arrived: a form that opened again joins the closed one's. */
+const uploads = new Map<string, Promise<string | null>>()
 
 /**
- * Send a photo unless this page is sending it already – then its answer counts here too.
- * Another tab's upload of the same photo is waited for. Resolves with the server's filename.
+ * Send a photo unless this page has sent it or is sending it – then that answer counts here
+ * too. Another tab's upload of the same photo is waited for. Resolves with the server's
+ * filename, or with null when a `kept` photo is not on the device any more: nothing is sent.
  */
-export function sendOnce(id: string, send: () => Promise<string>): Promise<string> {
-  const running = onTheirWay.get(id)
-  if (running) return running
-  const upload = afterOtherTabs(id, send)
-    .then(filename => {
-      void forgetPhoto(id)
+export function sendOnce(id: string, send: () => Promise<string>, kept: boolean): Promise<string | null> {
+  const known = uploads.get(id)
+  if (known) return known
+  const upload = afterOtherTabs(id, async () => (kept && (await isGone(id)) ? null : send())).then(
+    filename => {
+      if (filename !== null) void forgetPhoto(id)
       return filename
-    })
-    .finally(() => onTheirWay.delete(id))
-  onTheirWay.set(id, upload)
+    },
+    (error: unknown) => {
+      uploads.delete(id)
+      throw error
+    },
+  )
+  uploads.set(id, upload)
   return upload
 }
 
-async function afterOtherTabs(id: string, send: () => Promise<string>): Promise<string> {
+async function afterOtherTabs<T>(id: string, send: () => Promise<T>): Promise<T> {
   let started = false
   try {
     return await navigator.locks.request(`photo-${id}`, { signal: AbortSignal.timeout(OTHER_TAB_TIMEOUT_MS) }, () => {

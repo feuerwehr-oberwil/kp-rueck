@@ -258,6 +258,14 @@ export default function PhotoUpload({
     commitQueue(queueRef.current.map(item => (item.id === id ? { ...item, state } : item)))
   }, [commitQueue])
 
+  /** The photo leaves the list without having been sent from here. */
+  const dropRow = useCallback((id: string) => {
+    const item = queueRef.current.find(entry => entry.id === id)
+    if (item) URL.revokeObjectURL(item.previewUrl)
+    const rest = queueRef.current.filter(entry => entry.id !== id)
+    commitQueue(rest.every(entry => entry.state.status === 'done') ? [] : rest)
+  }, [commitQueue])
+
   // Revoke all blob URLs on unmount to prevent memory leaks. Through an effect event: a plain
   // mount-only cleanup closed over the first render's map, which is always empty.
   const revokePreviews = useEffectEvent(() => {
@@ -287,13 +295,22 @@ export default function PhotoUpload({
    */
   const sendOne = useCallback(async (item: QueuedPhoto) => {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      // Discarded since the last attempt.
+      if (!queueRef.current.some(entry => entry.id === item.id)) return
       patchQueue(item.id, { status: 'uploading', progress: 0, attempt })
       try {
-        const filename = await sendOnce(item.id, () =>
-          transport.upload(item.file, item.id, fraction =>
-            patchQueue(item.id, { status: 'uploading', progress: fraction, attempt }),
-          ),
+        const filename = await sendOnce(
+          item.id,
+          () =>
+            transport.upload(item.file, item.id, fraction =>
+              patchQueue(item.id, { status: 'uploading', progress: fraction, attempt }),
+            ),
+          item.kept,
         )
+        if (filename === null) {
+          dropRow(item.id)
+          return
+        }
         // The local blob keeps serving the preview, now under the server name.
         setLocalPreviews(prev => {
           const next = new Map(prev)
@@ -314,7 +331,7 @@ export default function PhotoUpload({
         await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS * attempt))
       }
     }
-  }, [transport, onPhotosChange, patchQueue, t])
+  }, [transport, onPhotosChange, patchQueue, dropRow, t])
 
   /** Drain the queue, one photo at a time. Re-entrant callers return at once,
    *  so a second batch joins the running loop instead of racing it. */
@@ -452,13 +469,15 @@ export default function PhotoUpload({
   }
 
   /** Give up on a photo. The file is dropped, so the sentence about nothing
-   *  being lost stops applying — which is why this is a deliberate tap. */
-  const discardOne = (id: string) => {
-    void forgetPhoto(id)
-    const item = queueRef.current.find(entry => entry.id === id)
-    if (item) URL.revokeObjectURL(item.previewUrl)
-    const rest = queueRef.current.filter(entry => entry.id !== id)
-    commitQueue(rest.every(entry => entry.state.status === 'done') ? [] : rest)
+   *  being lost stops applying — which is why this is a deliberate tap. The row
+   *  stays while the device still holds the photo: it would be sent next time. */
+  const discardOne = async ({ id, kept }: QueuedPhoto) => {
+    const removed = forgetPhoto(id)
+    if (kept && !(await removed)) {
+      toast.error(t('deleteFailed'))
+      return
+    }
+    dropRow(id)
   }
 
   const unsent = queue.filter(item => item.state.status !== 'done')
@@ -650,7 +669,7 @@ export default function PhotoUpload({
                       <Button type="button" size="xs" variant="outline" onClick={() => retryOne(item.id)}>
                         {t('rowRetry')}
                       </Button>
-                      <Button type="button" size="xs" variant="ghost" onClick={() => discardOne(item.id)}>
+                      <Button type="button" size="xs" variant="ghost" onClick={() => void discardOne(item)}>
                         {t('rowDiscard')}
                       </Button>
                     </div>
