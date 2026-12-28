@@ -358,8 +358,12 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   const saveRoleAbbreviations = async () => {
     const json = abbreviationsToJson(roleAbbreviations);
     if (storedAbbreviations === null || json === storedAbbreviations) return;
-    if (!(await abbreviationSaver.save(RANK_ABBREVIATIONS_KEY, json))) return;
+    // Counts as stored from here on: taking a change back while its save runs is a change again.
     setStoredAbbreviations(json);
+    if (!(await abbreviationSaver.save(RANK_ABBREVIATIONS_KEY, json))) {
+      setStoredAbbreviations((stored) => (stored === json ? storedAbbreviations : stored));
+      return;
+    }
     // The board reads the module mirror — update it now, not on next load.
     setGlobalRankAbbreviations(json);
   };

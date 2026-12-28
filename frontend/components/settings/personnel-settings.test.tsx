@@ -268,6 +268,23 @@ describe("the Grad short forms", () => {
       ),
     );
   });
+
+  it("are written back when a change is undone while its save still runs", async () => {
+    getAllSettings.mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
+    updateSetting.mockReturnValueOnce(new Promise(() => {}));
+    const { user, field } = await openShortForms();
+    await waitFor(() => expect(field).toHaveValue("Wm"));
+
+    await user.type(field, ".");
+    await user.tab();
+    await user.type(field, "{Backspace}");
+    await user.tab();
+
+    await waitFor(() =>
+      expect(updateSetting).toHaveBeenLastCalledWith("personnel.role_abbreviations", '{"Wachtmeister":"Wm"}'),
+    );
+    expect(updateSetting).toHaveBeenCalledTimes(2);
+  });
 });
 
 // Phone sweep 14.11.2026: the desk toolbar (half-width search, two buttons, a five-column table)
