@@ -286,6 +286,17 @@ describe("the Grad short forms", () => {
     expect(field).toHaveValue("Wmst");
   });
 
+  it("stay loaded when an overlapping request fails late", async () => {
+    let fail: (reason: Error) => void = () => {};
+    getAllSettings
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
+    const { field } = await openShortForms({ strict: true });
+    await waitFor(() => expect(field).toBeEnabled());
+    await act(async () => fail(new Error("offline")));
+    expect(screen.queryByText("Nicht geladen")).not.toBeInTheDocument();
+  });
+
   it("are asked for once when the server refuses them", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

@@ -336,6 +336,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
     try {
       allSettings = await apiClient.getAllSettings();
     } catch (error) {
+      if (abbreviationsLoaded.current) return;
       setAbbreviationsFailed(error instanceof ApiError && error.status === 403 ? 'refused' : 'retry');
       return;
     }
