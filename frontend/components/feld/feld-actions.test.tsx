@@ -482,6 +482,67 @@ describe('delivery feedback (a phone on a bad connection)', () => {
     await waitFor(() => expect(screen.getByText(/beim KP angekommen/)).toBeInTheDocument())
   })
 
+  it('«Erneut senden» that arrives closes the message like a first send', async () => {
+    feldSendMessage.mockRejectedValueOnce(new Error('offline'))
+    const user = userEvent.setup()
+    const onSent = vi.fn()
+    render({}, vi.fn(), onSent)
+    await user.click(screen.getByRole('button', { name: 'Meldung an den KP' }))
+    await user.type(screen.getByPlaceholderText('Eigener Text …'), 'Keller 40cm Wasser')
+    await user.click(screen.getByRole('button', { name: 'Meldung senden' }))
+    await user.click(await screen.findByRole('button', { name: /Erneut senden/ }))
+
+    await waitFor(() => expect(screen.queryByPlaceholderText('Eigener Text …')).toBeNull())
+    expect(onSent).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'Meldung an den KP' }))
+    expect(screen.getByPlaceholderText('Eigener Text …')).toHaveValue('')
+  })
+
+  it('«Erneut senden» keeps a text that was changed after the failed send', async () => {
+    feldSendMessage.mockRejectedValueOnce(new Error('offline'))
+    const user = userEvent.setup()
+    render()
+    await user.click(screen.getByRole('button', { name: 'Meldung an den KP' }))
+    await user.type(screen.getByPlaceholderText('Eigener Text …'), 'Keller')
+    await user.click(screen.getByRole('button', { name: 'Meldung senden' }))
+    await screen.findByRole('button', { name: /Erneut senden/ })
+    await user.type(screen.getByPlaceholderText('Eigener Text …'), ' trocken')
+    await user.click(screen.getByRole('button', { name: /Erneut senden/ }))
+
+    await waitFor(() => expect(screen.getByText(/beim KP angekommen/)).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('Eigener Text …')).toHaveValue('Keller trocken')
+  })
+
+  it('«Erneut senden» closes the filled request once it arrived', async () => {
+    feldSendMessage.mockRejectedValueOnce(new Error('offline'))
+    const user = userEvent.setup()
+    render()
+    await user.click(screen.getByRole('button', { name: 'Meldung an den KP' }))
+    await user.click(screen.getByRole('button', { name: 'Material nötig' }))
+    await user.type(screen.getByPlaceholderText(/Material wählen/), 'Absperrband')
+    await user.click(screen.getByRole('button', { name: 'Anfordern' }))
+    await user.click(await screen.findByRole('button', { name: /Erneut senden/ }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Anfordern' })).toBeNull())
+    expect(feldSendMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('«Erneut senden» carries the pickup note as it stands now, and closes the panel', async () => {
+    feldReportPickup.mockRejectedValueOnce(new Error('offline'))
+    const user = userEvent.setup()
+    render({ field_complete_reported_at: '2026-08-09T21:00:00Z' })
+    await user.click(screen.getByRole('button', { name: 'Abholung anfordern' }))
+    const note = screen.getByRole('textbox')
+    await user.type(note, 'Bach')
+    await user.click(screen.getByRole('button', { name: 'Wir müssen abgeholt werden' }))
+    await screen.findByRole('button', { name: /Erneut senden/ })
+    await user.type(note, 'weg 3')
+    await user.click(screen.getByRole('button', { name: /Erneut senden/ }))
+
+    await waitFor(() => expect(feldReportPickup).toHaveBeenLastCalledWith('inc-1', 'p-1', 'tok', true, 'Bachweg 3'))
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+  })
+
   it('confirms Angekommen too, not just the free text', async () => {
     const user = userEvent.setup()
     render()
