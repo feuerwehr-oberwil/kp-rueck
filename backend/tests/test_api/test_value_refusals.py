@@ -252,23 +252,17 @@ async def test_a_value_that_does_not_fit_the_database_is_refused_with_its_reason
     assert (response.status_code, response.json()) == (422, {"detail": reason})
 
 
-@pytest.mark.parametrize(
-    ("webhook", "alarm"),
-    [
-        ("/api/alarms", {"source": "leitstelle", "source_id": "A-1", "title": "Baum auf Strasse\x00"}),
-        ("/api/divera/webhook", {"id": 4711, "title": "Baum auf Strasse\x00"}),
-    ],
-    ids=["the alarm webhook", "the Divera webhook"],
-)
-async def test_an_alarm_webhook_refuses_such_a_value_with_the_same_reason(
-    client: AsyncClient, db_session: AsyncSession, webhook: str, alarm: dict[str, object]
+async def test_the_alarm_webhook_refuses_such_an_identity_with_the_same_reason(
+    client: AsyncClient, db_session: AsyncSession
 ):
-    """The two webhooks have an answer of their own for a fault while they store an alarm. A value
-    that cannot be stored is not such a fault: the sender gets the reason."""
+    """The webhook has an answer of its own for a fault while it stores an alarm. A value that cannot
+    be stored is not such a fault: the sender gets the reason. Only an identity still gets there –
+    the texts of an alarm lose such a character and the alarm comes in (`AlarmPayload`)."""
     db_session.add(Setting(key="alarm_webhook_secret", value="test_secret"))
     await db_session.commit()
 
-    response = await client.post(webhook, params={"secret": "test_secret"}, json=alarm)
+    alarm = {"source": "leitstelle", "source_id": "A\x001", "title": "Baum auf Strasse"}
+    response = await client.post("/api/alarms", params={"secret": "test_secret"}, json=alarm)
 
     assert (response.status_code, response.json()) == (422, {"detail": CHARACTER_NOT_STORABLE})
 

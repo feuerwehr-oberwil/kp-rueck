@@ -7,11 +7,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
-from .alarms import AlarmPosition
+from .alarms import AlarmPayload
 from .incidents import IncidentResponse
 
 
-class DiveraWebhookPayload(AlarmPosition):
+class DiveraWebhookPayload(AlarmPayload):
     """Divera 24/7 webhook payload structure (actual format from Divera PRO)."""
 
     # The pool's column limits (`divera_id` INTEGER).

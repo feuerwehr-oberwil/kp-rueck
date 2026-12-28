@@ -328,6 +328,8 @@ will keep holding.
 - **An alarm with a wrong position still comes in.** Coordinates that are no WGS84 degrees (Swiss grid
   metres, for example) made KP Rück refuse the alarm, from Divera, FireHub and `POST /api/alarms`. It
   comes in now, and its card has no pin until somebody sets one. KP Front takes such an alarm too.
+- **A broken character no longer keeps an alarm out.** A zero byte or half an emoji in the title, text or address
+  made KP Rück refuse it. The character is dropped now, and the alarm comes in.
 - **«Verschieben oder vormerken?» keeps the keyboard after a failed answer.** V, D and Enter did nothing
   then, and a key could reach the board under the question.
 - **A photo that waits for the network survives a reload.** On the Reko link, on `/feld` and on the
