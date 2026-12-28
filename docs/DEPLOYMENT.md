@@ -620,8 +620,9 @@ files in its recycle bin for 93 days, so a stolen app secret does not end every 
 
 3. Run it again without `--check` and with the target: `-e RESTORE_DATABASE_URL` (exported before, so
    the password is in no command line). `--set <name>` takes an older night than the newest.
-   For a database in Docker Compose, which has no public address, add `--network <project>_default`
-   before the image name (`docker network ls` shows the name).
+   For a database in Docker Compose, which has no public address, add `--network kp-rueck_kprueck`
+   before the image name and use `db` as the host in the address. With your own Compose project name
+   it is `<project>_kprueck` (`docker network ls` shows the name).
 4. It checks every file against its checksum, moves the files into place, then restores the database in
    one transaction and compares the number of rows of every table. A wrong key, a missing file or a cut
    file stops it, and the target stays as it was. If the machine stops in between, the database is
