@@ -80,6 +80,16 @@ describe('NotificationSettingsCard', () => {
     expect(screen.getByRole('spinbutton', { name: 'Atemschutz' })).toHaveValue(12)
   })
 
+  it('shows the active material threshold again when the field is left empty', async () => {
+    renderCard()
+    const threshold = await screen.findByRole('spinbutton', { name: 'Atemschutz' })
+    const active = (threshold as HTMLInputElement).valueAsNumber
+    await userEvent.clear(threshold)
+    await userEvent.tab()
+    expect(threshold).toHaveValue(active)
+    expect(mocks.updateNotificationSettings).not.toHaveBeenCalled()
+  })
+
   it('offers nothing to change while the values are on their way, and says so', async () => {
     let arrive: (settings: NotificationSettings) => void = () => {}
     mocks.getNotificationSettings.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
