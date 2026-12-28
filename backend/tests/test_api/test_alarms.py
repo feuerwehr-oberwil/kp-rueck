@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import DiveraEmergency, Event, Incident, Setting
+from app.services.divera_poller import divera_poller
 
 SECRET = "test_secret"
 
@@ -325,9 +326,49 @@ async def test_alarm_rejects_lat_without_lng(client: AsyncClient, webhook_secret
 
 @pytest.mark.asyncio
 @pytest.mark.api
-async def test_alarm_rejects_out_of_range_coordinates(client: AsyncClient, webhook_secret: str):
-    response = await _post(client, alarm_payload(lat=91.0, lng=7.7))
-    assert response.status_code == 422
+@pytest.mark.parametrize(
+    "position",
+    [
+        "1267000.0, 2608000.0",
+        "91.0, 7.7",
+        "47.5, 200.0",
+        "NaN, 7.5",
+        "Infinity, 7.5",
+        '"", 7.5',
+        '"unbekannt", ""',
+        "true, 7.5",
+    ],
+)
+@pytest.mark.parametrize("door", ["alarms", "divera", "firehub"])
+async def test_a_position_that_is_not_wgs84_costs_no_alarm(
+    client: AsyncClient, db_session: AsyncSession, webhook_secret: str, door: str, position: str
+):
+    """Swiss grid metres were refused (422) and the alarm was lost. It comes in without a position."""
+    lat, lng = position.split(", ")
+    url, body = {
+        "alarms": ("/api/alarms", '{"title": "Brand", "address": "Bachweg 17", %s}'),
+        "divera": ("/api/divera/webhook", '{"id": 77, "title": "Brand", "address": "Bachweg 17", %s}'),
+        "firehub": (
+            "/api/firehub/webhook",
+            '{"operation": {"opsID": 77, "title": "Brand", "street": "Bachweg 17", %s}, "trigger": {"action": "start"}}',
+        ),
+    }[door]
+    # by hand: `json=` refuses NaN, a sender's JSON does not
+    response = await client.post(
+        url,
+        params={"secret": webhook_secret},
+        content=body % f'"lat": {lat}, "lng": {lng}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code in (200, 201), response.text
+    alarm = (await db_session.execute(select(DiveraEmergency))).scalar_one()
+    assert (alarm.address, alarm.latitude, alarm.longitude) == ("Bachweg 17", None, None)
+
+
+def test_a_polled_alarm_with_a_position_that_is_not_wgs84_is_kept():
+    item = {"id": 77, "title": "Brand", "address": "Bachweg 17", "lat": 1267000.0, "lng": 2608000.0}
+    [alarm] = divera_poller._parse_alarms_response({"success": True, "data": {"items": {"77": item}}})
+    assert (alarm.id, alarm.lat, alarm.lng) == (77, None, None)
 
 
 # ============================================

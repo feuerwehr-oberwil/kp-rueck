@@ -325,6 +325,9 @@ will keep holding.
 
 ### Fixed
 
+- **An alarm with a wrong position still comes in.** Coordinates that are no WGS84 degrees (Swiss grid
+  metres, for example) made KP Rück refuse the alarm, from Divera, FireHub and `POST /api/alarms`. It
+  comes in now, and its card has no pin until somebody sets one. KP Front takes such an alarm too.
 - **«Verschieben oder vormerken?» keeps the keyboard after a failed answer.** V, D and Enter did nothing
   then, and a key could reach the board under the question.
 - **A photo that waits for the network survives a reload.** On the Reko link, on `/feld` and on the

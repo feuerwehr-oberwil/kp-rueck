@@ -7,13 +7,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
+from .alarms import AlarmPosition
 from .incidents import IncidentResponse
 
 
-class DiveraWebhookPayload(BaseModel):
+class DiveraWebhookPayload(AlarmPosition):
     """Divera 24/7 webhook payload structure (actual format from Divera PRO)."""
 
-    # The pool's column limits (`divera_id` INTEGER, coordinates NUMERIC(10,8)/(11,8)).
+    # The pool's column limits (`divera_id` INTEGER).
     id: int = Field(ge=0, le=2_147_483_647)
     # The pool's column limits (`DiveraEmergency`): longer used to reach the database and
     # answer 500 – it is the sender's input to fix, so 422 (hunt 2026-11-24).
@@ -22,8 +23,6 @@ class DiveraWebhookPayload(BaseModel):
     title: str = Field(max_length=255)
     text: str | None = None
     address: str | None = None
-    lat: float | None = Field(default=None, ge=-90, le=90)
-    lng: float | None = Field(default=None, ge=-180, le=180)
     # priority is inferred from title/text content, not from Divera payload
     cluster: list[str] | None = None
     group: list[str] | None = None

@@ -6467,6 +6467,10 @@ export interface components {
          * @description A provider-neutral alarm as delivered by an external dispatch system.
          */
         AlarmIn: {
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
             /**
              * Source
              * @default webhook
@@ -6480,10 +6484,6 @@ export interface components {
             text?: string | null;
             /** Address */
             address?: string | null;
-            /** Lat */
-            lat?: number | null;
-            /** Lng */
-            lng?: number | null;
             /** Number */
             number?: string | null;
             /** Type */
@@ -7844,6 +7844,10 @@ export interface components {
          * @description Divera 24/7 webhook payload structure (actual format from Divera PRO).
          */
         DiveraWebhookPayload: {
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
             /** Id */
             id: number;
             /** Number */
@@ -7854,10 +7858,6 @@ export interface components {
             text?: string | null;
             /** Address */
             address?: string | null;
-            /** Lat */
-            lat?: number | null;
-            /** Lng */
-            lng?: number | null;
             /** Cluster */
             cluster?: string[] | null;
             /** Group */
@@ -9293,6 +9293,10 @@ export interface components {
          *     FireHub may add later never break intake before we map them.
          */
         FireHubOperation: {
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
             /** Opsid */
             opsID: number;
             /** Opsnumber */
@@ -9307,10 +9311,6 @@ export interface components {
             city?: string | null;
             /** Created */
             created?: string | null;
-            /** Lat */
-            lat?: number | null;
-            /** Lng */
-            lng?: number | null;
         };
         /**
          * FireHubStartAck
