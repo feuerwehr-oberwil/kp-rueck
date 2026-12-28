@@ -101,3 +101,44 @@ describe('the drivers on the printed board', () => {
     await waitFor(() => expect(printed.drivers).toEqual(new Map()))
   })
 })
+
+/** The A4 print still goes out with a list missing, so the sheet says which one. */
+describe('the line about lists that did not load', () => {
+  const sheet = (isOpen: boolean) => (
+    <PrintHubSheet open={isOpen} onOpenChange={vi.fn()} onThermoPrint={vi.fn()} isThermoPrinting={false} printerEnabled={false} />
+  )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.getVehicles.mockResolvedValue([{ id: 'v-1', name: 'TLF 1' }])
+    api.getEventSpecialFunctions.mockResolvedValue([])
+    api.getEventCheckInList.mockResolvedValue({ personnel: [{ id: 'p-1' }] })
+  })
+
+  it('names vehicles and drivers, keeps the roll-call and goes with the next good load', async () => {
+    api.getEventSpecialFunctions.mockRejectedValueOnce(new Error('offline'))
+    const { rerender } = renderWithIntl(sheet(true))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Fahrzeuge und Fahrer nicht geladen$/)
+    expect(printed.attendance).toHaveLength(1)
+
+    rerender(sheet(false))
+    rerender(sheet(true))
+    await waitFor(() => expect(printed.drivers).toEqual(new Map()))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('names the roll-call alone when only that is missing', async () => {
+    api.getEventCheckInList.mockRejectedValue(new Error('offline'))
+    renderWithIntl(sheet(true))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Anwesenheit nicht geladen$/)
+    expect(printed.drivers).toEqual(new Map())
+  })
+
+  it('names all of them when nothing loaded', async () => {
+    api.getVehicles.mockRejectedValue(new Error('offline'))
+    api.getEventCheckInList.mockRejectedValue(new Error('offline'))
+    renderWithIntl(sheet(true))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Fahrzeuge, Fahrer und Anwesenheit nicht geladen$/)
+  })
+})

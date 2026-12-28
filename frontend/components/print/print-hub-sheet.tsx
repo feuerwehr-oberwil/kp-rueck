@@ -148,6 +148,8 @@ export function PrintHubSheet({
   const [eventFunctions, setEventFunctions] = useState<Map<string, string>>(new Map())
   const [attendance, setAttendance] = useState<ApiPersonnelListItem[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  /** What the last load did not get. The print still goes out, so a line above its button names it. */
+  const [notLoaded, setNotLoaded] = useState({ vehicles: false, attendance: false })
   const [exporting, setExporting] = useState<EventExportKind | null>(null)
   /** The A4 sheet is ready for the printer — see `PrintView.onMapReady`. */
   const [printReady, setPrintReady] = useState(false)
@@ -185,43 +187,49 @@ export function PrintHubSheet({
     setVehicleDrivers(undefined)
     setEventFunctions(new Map())
     setAttendance([])
+    setNotLoaded({ vehicles: false, attendance: false })
     setIsLoading(true)
     const loadData = async () => {
-      try {
-        const [vehiclesList, specialFunctions, checkInList] = await Promise.all([
+      // Vehicles and functions count as one: a driver needs the vehicle's name. The roll-call
+      // stands on its own.
+      const [board, checkIn] = await Promise.allSettled([
+        Promise.all([
           apiClient.getVehicles(),
-          selectedEvent ? apiClient.getEventSpecialFunctions(selectedEvent.id) : Promise.resolve([]),
-          selectedEvent
-            ? apiClient.getEventCheckInList(selectedEvent.id).catch(() => ({ personnel: [] }))
-            : Promise.resolve({ personnel: [] as ApiPersonnelListItem[] }),
-        ])
-        if (!current) return
-        setVehicles(vehiclesList)
-        setAttendance(checkInList.personnel)
-
-        const vehicleIdToName = new Map<string, string>()
-        vehiclesList.forEach((v) => vehicleIdToName.set(v.id, v.name))
-
-        setVehicleDrivers(driversFromSpecialFunctions(specialFunctions))
-
-        // The same rows, read the other way round: what each PERSON holds here.
-        // A driver's vehicle is named, because «Fahrer» without it is the one
-        // label on the sheet that raises a question instead of answering one.
-        const functionMap = new Map<string, string>()
-        specialFunctions.forEach((f) => {
-          const label =
-            f.function_type === "driver"
-              ? tRoles("driver", { vehicle: f.vehicle_name ?? vehicleIdToName.get(f.vehicle_id ?? "") ?? "" }).trim()
-              : tRoles(f.function_type)
-          const previous = functionMap.get(f.personnel_id)
-          functionMap.set(f.personnel_id, previous ? `${previous} · ${label}` : label)
-        })
-        setEventFunctions(functionMap)
-      } catch (error) {
-        console.error("Failed to load print data:", error)
-      } finally {
-        if (current) setIsLoading(false)
+          selectedEvent ? apiClient.getEventSpecialFunctions(selectedEvent.id) : [],
+        ]),
+        selectedEvent
+          ? apiClient.getEventCheckInList(selectedEvent.id)
+          : { personnel: [] as ApiPersonnelListItem[] },
+      ])
+      for (const result of [board, checkIn]) {
+        if (result.status === "rejected") console.error("Failed to load print data:", result.reason)
       }
+      if (!current) return
+      setIsLoading(false)
+      setNotLoaded({ vehicles: board.status === "rejected", attendance: checkIn.status === "rejected" })
+      if (checkIn.status === "fulfilled") setAttendance(checkIn.value.personnel)
+      if (board.status === "rejected") return
+
+      const [vehiclesList, specialFunctions] = board.value
+      setVehicles(vehiclesList)
+      setVehicleDrivers(driversFromSpecialFunctions(specialFunctions))
+
+      const vehicleIdToName = new Map<string, string>()
+      vehiclesList.forEach((v) => vehicleIdToName.set(v.id, v.name))
+
+      // The same rows, read the other way round: what each PERSON holds here.
+      // A driver's vehicle is named, because «Fahrer» without it is the one
+      // label on the sheet that raises a question instead of answering one.
+      const functionMap = new Map<string, string>()
+      specialFunctions.forEach((f) => {
+        const label =
+          f.function_type === "driver"
+            ? tRoles("driver", { vehicle: f.vehicle_name ?? vehicleIdToName.get(f.vehicle_id ?? "") ?? "" }).trim()
+            : tRoles(f.function_type)
+        const previous = functionMap.get(f.personnel_id)
+        functionMap.set(f.personnel_id, previous ? `${previous} · ${label}` : label)
+      })
+      setEventFunctions(functionMap)
     }
     void loadData()
     return () => {
@@ -366,6 +374,15 @@ export function PrintHubSheet({
                     {printOptions.includeMaterials &&
                       `, ${t("optionsModal.summaryMaterials", { count: materials.length })}`}
                   </p>
+                  {(notLoaded.vehicles || notLoaded.attendance) && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {notLoaded.vehicles && notLoaded.attendance
+                        ? t("hub.vehiclesAndAttendanceNotLoaded")
+                        : notLoaded.vehicles
+                          ? t("hub.vehiclesNotLoaded")
+                          : t("hub.attendanceNotLoaded")}
+                    </p>
+                  )}
                   {/* Held until the sheet is drawn: the map is a WebGL canvas and
                       goes onto paper exactly as it stands at the moment of the
                       print call, so an early click prints an empty frame. */}

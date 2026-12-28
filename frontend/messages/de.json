@@ -3342,6 +3342,9 @@
     "hub": {
       "title": "Drucken",
       "description": "Wähle, wie die Lage auf Papier kommt.",
+      "vehiclesNotLoaded": "Fahrzeuge und Fahrer nicht geladen",
+      "attendanceNotLoaded": "Anwesenheit nicht geladen",
+      "vehiclesAndAttendanceNotLoaded": "Fahrzeuge, Fahrer und Anwesenheit nicht geladen",
       "exportHeading": "Export",
       "exportHint": "Datei auf dieses Gerät laden.",
       "exportReport": "Einsatztagebuch (PDF)",
