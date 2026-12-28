@@ -10,6 +10,7 @@ tree to the next is doing.
 
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
@@ -641,6 +642,37 @@ class TestKorrektur:
         assert response.json()["editable"] is True
         await db_session.refresh(incident)
         assert incident.location_address == "Rebbergweg 41, Oberwil"
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_an_address_without_a_place_takes_the_old_pin_away(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        person = await _person(db_session)
+        incident = await _report(client, test_event, db_session, person)
+        pin = {"location_lat": "47.514000", "location_lng": "7.556000"}
+        assert (await _correct(client, test_event, db_session, person, incident, **pin)).status_code == 200
+
+        # A correction that does not name the pin leaves it.
+        await _correct(client, test_event, db_session, person, incident, description="Keller")
+        await db_session.refresh(incident)
+        assert (incident.location_lat, incident.location_lng) == (Decimal("47.514"), Decimal("7.556"))
+
+        response = await _correct(
+            client,
+            test_event,
+            db_session,
+            person,
+            incident,
+            location_address="Hinter dem Werkhof",
+            location_lat=None,
+            location_lng=None,
+        )
+
+        assert response.status_code == 200, response.text
+        await db_session.refresh(incident)
+        assert incident.location_address == "Hinter dem Werkhof"
+        assert (incident.location_lat, incident.location_lng) == (None, None)
 
     @pytest.mark.asyncio
     @pytest.mark.api

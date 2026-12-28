@@ -702,10 +702,12 @@ async def update_field_report(
     # The shared validator hands a coordinate over as a string; the column is
     # Numeric, so the conversion happens here rather than at the driver, and it
     # goes through str/Decimal rather than float to keep the exact digits.
-    if payload.location_lat is not None:
-        incident.location_lat = Decimal(payload.location_lat)
-    if payload.location_lng is not None:
-        incident.location_lng = Decimal(payload.location_lng)
+    # Presence decides, not the value: the phone sends null for an address without a place, and
+    # the old pin would point somewhere else. The twin of `api/intake.py`.
+    if "location_lat" in payload.model_fields_set:
+        incident.location_lat = Decimal(payload.location_lat) if payload.location_lat is not None else None
+    if "location_lng" in payload.model_fields_set:
+        incident.location_lng = Decimal(payload.location_lng) if payload.location_lng is not None else None
     if payload.contact is not None:
         incident.contact = payload.contact or None
     if payload.contact_phone is not None:
