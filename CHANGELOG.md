@@ -328,7 +328,7 @@ will keep holding.
 - **An alarm with a wrong position still comes in.** Coordinates that are no WGS84 degrees (Swiss grid
   metres, for example) made KP Rück refuse the alarm, from Divera, FireHub and `POST /api/alarms`. It
   comes in now, and its card has no pin until somebody sets one. KP Front takes such an alarm too.
-- **A broken character no longer keeps an alarm out.** A zero byte or half an emoji in a text of the alarm
+- **A broken character no longer keeps an alarm out.** A zero byte or half an emoji in the title, text or address
   made KP Rück refuse it. The character is dropped now, and the alarm comes in.
 - **A photo that waits for the network survives a reload.** On the Reko link, on `/feld` and on the
   board, waiting photos were lost with the page, although the screen said that nothing gets lost.

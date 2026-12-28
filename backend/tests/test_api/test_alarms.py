@@ -21,6 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import DiveraEmergency, Event, Incident, Setting
+from app.schemas.alarms import AlarmIn
 from app.services.divera_poller import divera_poller
 
 SECRET = "test_secret"
@@ -392,6 +393,14 @@ async def test_texts_no_database_stores_cost_no_alarm(
     assert response.status_code in (200, 201), response.text
     alarm_row = (await db_session.execute(select(DiveraEmergency))).scalar_one()
     assert (alarm_row.title, alarm_row.address) == ("Brand im Keller", "Bachweg 17")
+
+
+def test_an_identity_or_a_position_is_never_cleaned():
+    """«1<zero byte>2» is not alarm 12, and «4<zero byte>7» is not 47 degrees."""
+    alarm = AlarmIn(
+        title="Brand", source_id="A\x00B", upstream_source="divera", upstream_id="1\x002", lat="4\x007", lng=7
+    )
+    assert (alarm.source_id, alarm.upstream_id, alarm.lat, alarm.lng) == ("A\x00B", "1\x002", None, None)
 
 
 def test_a_polled_alarm_with_a_text_no_database_stores_is_kept():
