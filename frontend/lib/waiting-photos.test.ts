@@ -1,12 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Just enough IndexedDB for `lib/waiting-photos.ts` (jsdom has none; the real one is proven in
- *  tests/e2e/23-feld/waiting-photos.spec.ts). `works` false: every request is refused. */
-const device = { photos: new Map<string, { id: string; scope: string; savedAt: number }>(), works: true }
+ *  tests/e2e/23-feld/waiting-photos.spec.ts). `works` false: every request is refused. While `held` is
+ *  an array, requests wait in it instead of being answered. */
+const device = {
+  photos: new Map<string, { id: string; scope: string; savedAt: number }>(),
+  works: true,
+  held: null as (() => void)[] | null,
+}
+const wake = () => {
+  const held = device.held ?? []
+  device.held = null
+  held.forEach(run => run())
+}
 
-function answer<T>(result: () => T, transaction?: { oncomplete?: () => void }) {
+function answer<T>(result: () => T, transaction?: { oncomplete?: () => void; aborted: boolean }) {
   const request: { result?: T; onsuccess?: () => void } = {}
-  queueMicrotask(() => {
+  const enqueue = (run: () => void) => (device.held ? device.held.push(run) : queueMicrotask(run))
+  enqueue(() => {
+    if (transaction?.aborted) return
     request.result = result()
     request.onsuccess?.()
     transaction?.oncomplete?.()
@@ -22,6 +34,8 @@ const fakeIndexedDB = {
         if (!device.works) throw new Error('blocked')
         const transaction = {
           oncomplete: undefined as (() => void) | undefined,
+          aborted: false,
+          abort() { this.aborted = true },
           objectStore: () => ({
             put: (photo: { id: string; scope: string; savedAt: number }) => answer(() => device.photos.set(photo.id, photo), transaction),
             delete: (id: string) => answer(() => device.photos.delete(id), transaction),
@@ -44,6 +58,7 @@ const photo = (id: string) => ({ id, scope: 'reko/i-1@p-1', name: 'a.png', file:
 beforeEach(async () => {
   device.photos.clear()
   device.works = true
+  device.held = null
   vi.stubGlobal('indexedDB', fakeIndexedDB)
   vi.stubGlobal('IDBKeyRange', { upperBound: () => null })
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -105,6 +120,49 @@ describe('a device without a storage', () => {
     device.works = false
     expect(await lib.keepPhoto(photo('id-5'))).toBe(false)
     expect(await lib.forgetPhoto('id-5')).toBe(false)
-    expect(await lib.keptPhotos('reko/i-1@p-1')).toEqual([])
+    expect(await lib.keptPhotos('reko/i-1@p-1')).toBeNull()
+  })
+})
+
+describe('a storage that hangs', () => {
+  /** How long the page waits for the answer, in ms. */
+  async function waitedFor(work: Promise<unknown>) {
+    const start = Date.now()
+    let done = 0
+    void work.then(() => { done = Date.now() })
+    await vi.advanceTimersByTimeAsync(60_000)
+    return done - start
+  }
+
+  it('costs its time limit once, not per photo, and nothing lands later', async () => {
+    vi.useFakeTimers()
+    await lib.keepPhoto(photo('id-6'))
+    device.held = []
+    const kept: boolean[] = []
+    const send = vi.fn(async () => 'a.jpg')
+    const batch = (async () => {
+      for (const id of ['id-7', 'id-8', 'id-9']) kept.push(await lib.keepPhoto(photo(id)))
+      await lib.sendOnce('id-6', send, true)
+    })()
+
+    expect(await waitedFor(batch)).toBe(5_000)
+    expect(kept).toEqual([false, false, false])
+    expect(send).toHaveBeenCalledOnce()
+    wake()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(device.photos.has('id-7')).toBe(false)
+  })
+
+  it('is used again once it answers', async () => {
+    vi.useFakeTimers()
+    device.photos.set('id-6', { ...photo('id-6'), savedAt: 1 })
+    device.held = []
+    const first = lib.keptPhotos('reko/i-1@p-1')
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await first).toBeNull()
+
+    device.held = null
+    expect(await lib.keptPhotos('reko/i-1@p-1')).toEqual([expect.objectContaining({ id: 'id-6' })])
+    expect(await lib.keepPhoto(photo('id-7'))).toBe(true)
   })
 })

@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { WaitingPhoto } from '@/lib/waiting-photos'
 import { useKeptPhotos } from './use-kept-photos'
 
-const { keptPhotos } = vi.hoisted(() => ({ keptPhotos: vi.fn<(scope: string) => Promise<WaitingPhoto[]>>() }))
+const { keptPhotos } = vi.hoisted(() => ({ keptPhotos: vi.fn<(scope: string) => Promise<WaitingPhoto[] | null>>() }))
 vi.mock('@/lib/waiting-photos', () => ({ keptPhotos }))
 
 const photo = (id: string): WaitingPhoto => ({ id, name: `${id}.jpg`, file: new File(['x'], `${id}.jpg`) })
@@ -39,5 +39,28 @@ describe('useKeptPhotos', () => {
     await act(async () => rerender({ disabled: false }))
 
     expect(onFound).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['comes online', () => window.dispatchEvent(new Event('online'))],
+    ['is visible again', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ])('reads again when the page %s, only until it could read', async (_, wake) => {
+    keptPhotos.mockResolvedValueOnce(null).mockResolvedValue([photo('a')])
+    renderHook(() => useKeptPhotos('feld/i-1@p-1', false, onFound))
+    await act(async () => {})
+    expect(onFound).not.toHaveBeenCalled()
+    await act(async () => { wake() })
+    await act(async () => { wake() })
+
+    expect(keptPhotos).toHaveBeenCalledTimes(2)
+    expect(onFound).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 'a' })])
+  })
+
+  it('does not read twice at once', async () => {
+    keptPhotos.mockReturnValue(new Promise(() => {}))
+    renderHook(() => useKeptPhotos('feld/i-1@p-1', false, onFound))
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+
+    expect(keptPhotos).toHaveBeenCalledOnce()
   })
 })

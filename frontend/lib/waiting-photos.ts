@@ -65,15 +65,22 @@ function openStore(): Promise<IDBDatabase> {
   })
 }
 
+/** The storage let a request run into its time limit and has answered none since. What holds a
+ *  photo back from being sent does not ask it then, so a hanging storage costs its limit once. */
+let silent = false
+
 /** One transaction; resolves with its request's result once it is on the disk. */
 async function transact<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  let abandoned = false
+  let transaction: IDBTransaction | undefined
   const attempt = async () => {
     const db = await (connection ??= openStore())
+    if (abandoned) throw new Error('IndexedDB answered too late')
+    const running = (transaction = db.transaction(STORE, mode, { durability: 'strict' }))
     return new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(STORE, mode, { durability: 'strict' })
-      const request = work(transaction.objectStore(STORE))
-      transaction.oncomplete = () => resolve(request.result)
-      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB'))
+      const request = work(running.objectStore(STORE))
+      running.oncomplete = () => resolve(request.result)
+      running.onabort = () => reject(running.error ?? new Error('IndexedDB'))
     })
   }
   const attempts = async () => {
@@ -81,6 +88,7 @@ async function transact<T>(mode: IDBTransactionMode, work: (store: IDBObjectStor
     try {
       return await attempt()
     } catch (error) {
+      if (abandoned) throw error
       connection = null
       // iOS drops the connection of a page in the background: once more on a new one.
       if (!reused) throw error
@@ -88,11 +96,24 @@ async function transact<T>(mode: IDBTransactionMode, work: (store: IDBObjectStor
     }
   }
   let timer: ReturnType<typeof setTimeout> | undefined
-  const silent = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('IndexedDB does not answer')), STORAGE_TIMEOUT_MS)
+  const timeLimit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      abandoned = true
+      silent = true
+      connection = null
+      reject(new Error('IndexedDB does not answer'))
+      try {
+        // The caller goes on as if nothing was written: nothing may land later.
+        transaction?.abort()
+      } catch {
+        // Finished in this moment.
+      }
+    }, STORAGE_TIMEOUT_MS)
   })
   try {
-    return await Promise.race([attempts(), silent])
+    const result = await Promise.race([attempts(), timeLimit])
+    silent = false
+    return result
   } finally {
     clearTimeout(timer)
   }
@@ -100,6 +121,7 @@ async function transact<T>(mode: IDBTransactionMode, work: (store: IDBObjectStor
 
 /** Store the photo. False when this device cannot: the caller must not promise anything. */
 export async function keepPhoto({ id, scope, name, file }: WaitingPhoto & { scope: string }): Promise<boolean> {
+  if (silent) return false
   try {
     const photo: StoredPhoto = { id, scope, name, bytes: await file.arrayBuffer(), savedAt: Date.now() }
     await transact('readwrite', store => store.put(photo))
@@ -110,8 +132,9 @@ export async function keepPhoto({ id, scope, name, file }: WaitingPhoto & { scop
   }
 }
 
-/** What waits for this door, Einsatz and person, oldest first. */
-export async function keptPhotos(scope: string): Promise<WaitingPhoto[]> {
+/** What waits for this door, Einsatz and person, oldest first. Null when the storage could not
+ *  be read: ask again later. */
+export async function keptPhotos(scope: string): Promise<WaitingPhoto[] | null> {
   try {
     const stored = await transact<StoredPhoto[]>('readonly', store => store.index('scope').getAll(scope))
     return stored
@@ -119,7 +142,7 @@ export async function keptPhotos(scope: string): Promise<WaitingPhoto[]> {
       .map(({ id, name, bytes }) => ({ id, name, file: new File([bytes], name, { type: 'image/jpeg' }) }))
   } catch (error) {
     console.error('Waiting photos not readable:', error)
-    return []
+    return null
   }
 }
 
@@ -140,6 +163,7 @@ export async function forgetPhoto(id: string): Promise<boolean> {
 /** Sent or discarded since it was kept, here or in another tab. A device that cannot be read
  *  does not hold the photo back. */
 async function isGone(id: string): Promise<boolean> {
+  if (silent) return false
   try {
     return (await transact('readonly', store => store.count(id))) === 0
   } catch (error) {
