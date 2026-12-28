@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { type Choice, ChoiceDiagram, ChoiceDialog } from '@/components/ui/choice-dialog'
 
@@ -13,6 +14,32 @@ const choice = (shortcut: string, label: string): Choice => ({
 })
 
 describe('ChoiceDialog', () => {
+  // `disabled` buttons dropped the focus out of the dialog: after a failed answer no key worked.
+  it('keeps the focus while an answer runs, and takes the next key after it failed', async () => {
+    let fail = () => {}
+    const move = { ...choice('v', 'Jetzt verschieben'), onSelect: () => new Promise<void>((_, reject) => { fail = () => reject(new Error('offline')) }) }
+    const plan = choice('d', 'Danach vormerken')
+    const onCancel = vi.fn()
+    const onWindow = vi.fn()
+    window.addEventListener('keydown', onWindow)
+    renderWithIntl(<ChoiceDialog title="Doppelbelegung" description="…" choices={[move, plan]} onCancel={onCancel} />)
+    const cancel = screen.getByRole('button', { name: 'Abbrechen' })
+
+    await userEvent.keyboard('v')
+    expect(cancel).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.keyboard('d0{Enter}')
+    expect(cancel).toHaveFocus()
+    expect(plan.onSelect).not.toHaveBeenCalled()
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(onWindow).not.toHaveBeenCalled()
+
+    fail()
+    await waitFor(() => expect(cancel).toHaveAttribute('aria-disabled', 'false'))
+    await userEvent.keyboard('d')
+    expect(plan.onSelect).toHaveBeenCalledOnce()
+    window.removeEventListener('keydown', onWindow)
+  })
+
   // Sol review E round 3: on a short screen the stacked cards pushed Abbrechen off-screen. The
   // height cap and the scroll itself are geometry jsdom cannot measure; the structure it can.
   it('scrolls only the cards: title and Abbrechen stay outside the scroller', () => {
