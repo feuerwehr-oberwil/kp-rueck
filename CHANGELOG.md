@@ -336,6 +336,11 @@ will keep holding.
   board, waiting photos were lost with the page, although the screen said that nothing gets lost.
   They stay on the device now and go to the KP by themselves when the same person opens the same
   Einsatz again. A device that cannot store photos says so. No migration.
+- **A Reko note that an older version never sent shows again.** It stayed on the phone after an
+  update, unseen. The Reko form now shows it in a box. «Übernehmen» puts it in the form and overwrites
+  nothing; from then on it is saved like typed input. An answer that differs from the form stays in the
+  box. «Verwerfen» deletes the note after a question. Nothing goes to the KP without a tap. After an update
+  from v0.6.0 or earlier it needs a new Reko link to the same Einsatz. No migration.
 - **A photo whose confirmation got lost arrives once.** The automatic retries stored it up to three times.
 - **Every danger of the Reko is on the paper and in the message.** The Einsatzzettel left out
   «Brandgefahr» and the free text «Weitere Gefahren»; the free text was missing on `/feld`, in the

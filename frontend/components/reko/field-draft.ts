@@ -70,6 +70,13 @@ export interface StoredRevision {
   raw: string
 }
 
+/** Deletes only the revision as it was read: a key rewritten since is left alone. */
+export function removeRevision(revision: StoredRevision) {
+  if (localStorage.getItem(revision.key) === revision.raw) localStorage.removeItem(revision.key)
+}
+
+export const DRAFT_KEY = 'reko-report-draft-'
+
 export interface RecoverableDraft {
   draft: FieldDraft
   savedAt: number
@@ -96,14 +103,14 @@ export function draftOwner(personnelId: string | null, token: string): string {
 // handed to the next crew member must not restore – and send under their name – what the
 // previous one left unsent (Sol review G round 2, S1), and two unnamed links issued apart are
 // two people (round 3, S3). Older keys (per report only, incident-wide, or `@link`) cannot say
-// whose they are and are not read.
+// whose they are: `old-notes.ts` shows them, and only a tap takes one.
 export class ReportDrafts {
   private readonly prefix: string
   private own: StoredRevision | null = null
   private currentData: string | null = null
 
   constructor(reportId: string, personnelId: string | null, token: string) {
-    this.prefix = `reko-report-draft-${reportId}@${draftOwner(personnelId, token)}`
+    this.prefix = `${DRAFT_KEY}${reportId}@${draftOwner(personnelId, token)}`
   }
 
   read(): RecoverableDraft[] {
@@ -143,12 +150,12 @@ export class ReportDrafts {
       this.own = null
     }
     this.currentData = data
-    if (old) this.remove(old)
+    if (old) removeRevision(old)
     return this.own
   }
 
   acknowledge(revision: StoredRevision) {
-    this.remove(revision)
+    removeRevision(revision)
     if (this.own?.key === revision.key) {
       this.own = null
       this.currentData = null
@@ -156,11 +163,6 @@ export class ReportDrafts {
   }
 
   retire(version: RecoverableDraft) {
-    for (const revision of version.revisions) this.remove(revision)
-  }
-
-  private remove(revision: StoredRevision) {
-    // Only the revision as it was read: a key rewritten since is left alone.
-    if (localStorage.getItem(revision.key) === revision.raw) localStorage.removeItem(revision.key)
+    for (const revision of version.revisions) removeRevision(revision)
   }
 }

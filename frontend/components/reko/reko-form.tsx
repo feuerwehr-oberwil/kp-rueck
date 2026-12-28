@@ -4,6 +4,7 @@ import { formatTime } from '@/lib/format-time'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { flushSync } from 'react-dom'
 import { useTranslations } from 'next-intl'
 import { useIntlLocale } from '@/lib/date-locale'
 import { Button } from '@/components/ui/button'
@@ -20,9 +21,12 @@ import {
   type RekoFormData,
 } from '@/components/reko/reko-report-form'
 import {
-  applyDraft, changedFields, conflictsWithServer, draftFields, draftOwner, ReportDrafts,
+  applyDraft, changedFields, conflictsWithServer, draftOwner, removeRevision, ReportDrafts,
   type DraftChanges, type RecoverableDraft, type StoredRevision,
 } from './field-draft'
+import { DraftSummary } from './draft-summary'
+import { OldNoteBox } from './old-note-box'
+import { addNote, compareNote, isStored, readOldNotes, storeRest, type OldNote } from './old-notes'
 import { telHref } from '@/lib/phone'
 import { ownPath } from '@/lib/own-path'
 import { unmutedToast } from '@/lib/toast-lifetime'
@@ -70,6 +74,9 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   const [syncedData, setSyncedData] = useState<RekoFormData | null>(null)
   const [drafts, setDrafts] = useState<ReportDrafts | null>(null)
   const [recovery, setRecovery] = useState<RecoverableDraft[]>([])
+  const [oldNotes, setOldNotes] = useState<OldNote[]>([])
+  const [reportId, setReportId] = useState('')
+  const page = useRef<HTMLDivElement>(null)
   const restored = useRef<RecoverableDraft | null>(null)
   const [attempts, setAttempts] = useState<DraftChanges[]>([])
   const latestAttempts = useRef<DraftChanges[]>([])
@@ -270,9 +277,15 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
         const store = new ReportDrafts(data.id, personnelId, token)
         const serverData = toRekoFormData(data)
         setDrafts(store)
+        setReportId(data.id)
         setSyncedData(serverData)
         setFormData(serverData)
         setServerHasReport(Object.keys(changedFields(INITIAL_FORM_DATA, serverData)).length > 0)
+        try {
+          setOldNotes(readOldNotes(incidentId, data.id, serverData))
+        } catch (error) {
+          console.error('Failed to read old Reko notes:', error)
+        }
         try {
           const candidates = store.read().filter(version => {
             const desired = applyDraft(serverData, version.draft.changes)
@@ -336,6 +349,42 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   useEffect(() => {
     if (drafts && syncedData && !recovery.length) persist(drafts, syncedData, formData, attempts)
   }, [drafts, syncedData, recovery, formData, attempts])
+
+  /**
+   * «Übernehmen»: the note becomes ordinary input of the person who has the form open. The old
+   * key goes only when this phone has stored the new draft; what the form did not take keeps a
+   * box. Not while a save runs: its answer brings the KP's text, which the note goes below.
+   */
+  function takeNote(note: OldNote) {
+    if (!drafts || !syncedData || saving.current || isSubmittingRef.current) return
+    changeNote(note, () => {
+      const taken = addNote(formData, note)
+      // At once: a second note taken right after this one must find the first in the form.
+      flushSync(() => setFormData(current => addNote(current, note)))
+      if (persist(drafts, syncedData, taken, attempts) === undefined) throw new Error('The draft was not stored')
+      return storeRest(reportId, note, compareNote(taken, note).differs)
+    })
+  }
+
+  function discardNote(note: OldNote) {
+    changeNote(note, () => {
+      note.revisions.forEach(removeRevision)
+      return null
+    })
+  }
+
+  /** Puts what `change` returns in the note's place. A note another tab changed only loses its box. */
+  function changeNote(note: OldNote, change: () => OldNote | null) {
+    try {
+      const rest = isStored(note) ? change() : null
+      flushSync(() => setOldNotes(notes => notes.flatMap(other => other === note ? rest ?? [] : other)))
+      // The tapped button is gone: on to the next box, or to the first field.
+      page.current?.querySelector<HTMLElement>('[data-slot="alert"] button:enabled, form button:enabled')?.focus()
+    } catch (error) {
+      console.error('Failed to change an old Reko note:', error)
+      toast.error(t('oldNoteStorageFailed'))
+    }
+  }
 
   /**
    * The server answered the save that carried `form`. Its report – the KP's edits since
@@ -535,7 +584,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
 
   return (
     <PhotoViewerProvider incidentLabel={incidentDetails.location || incidentTitle} fallback={viewerPhotos}>
-      <div className="space-y-5">
+      <div ref={page} className="space-y-5">
         {/* Training Mode Dummy Data Generator */}
         <RekoDummyGenerator
           isTraining={isTraining}
@@ -570,6 +619,11 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
             </div>
           )}
         </div>
+
+        {oldNotes.map(note => (
+          <OldNoteBox key={note.revisions[0].key} note={note} form={formData} saving={isSaving || isSubmitting}
+            onTake={() => takeNote(note)} onDiscard={() => discardNote(note)} />
+        ))}
 
         {/* The field set itself — the SAME component the board's incident detail
             mounts, with a different transport and identity (plan 26 §5.1). The
@@ -668,22 +722,4 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       </div>
     </PhotoViewerProvider>
   )
-}
-
-function DraftSummary({ changes }: { changes: DraftChanges }) {
-  const t = useTranslations('reko.form')
-  const report = useTranslations('reko.reportSection')
-  const labels: Record<string, string> = {
-    summary_text: t('summaryShort'), additional_notes: t('notes'), is_relevant: t('relevantQuestion'),
-    power_supply: t('powerSupply'), other_notes: t('otherDangers'), personnel_count: t('personnelCount'),
-    estimated_duration_hours: t('duration'), vehicles_needed: report('vehiclesLabel'), equipment_needed: report('equipmentLabel'),
-  }
-  return draftFields(changes).map(([key, value]) => {
-    const label = labels[key] ?? report(`dangerBadges.${key}`)
-    let content = value == null || value === '' ? '–' : String(value)
-    if (typeof value === 'boolean') content = t(value ? 'yes' : 'no')
-    if (Array.isArray(value)) content = value.join(', ') || '–'
-    if (key === 'power_supply' && t.has(`powerLabels.${value}`)) content = t(`powerLabels.${value}`)
-    return <span key={key} className="block break-words text-sm">{label}: {content}</span>
-  })
 }

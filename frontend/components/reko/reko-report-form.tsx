@@ -53,7 +53,7 @@ const DANGER_KEYS = ['fire_danger', 'explosion', 'collapse', 'chemical', 'electr
 const POWER_OPTIONS = ['unknown', 'available', 'unavailable', 'emergency_needed'] as const satisfies readonly ApiPowerSupply[]
 
 /** The Select hands back a string: one of the four, or nothing to write. */
-function isPowerSupply(value: string): value is ApiPowerSupply {
+export function isPowerSupply(value: string): value is ApiPowerSupply {
   return POWER_OPTIONS.some(option => option === value)
 }
 
