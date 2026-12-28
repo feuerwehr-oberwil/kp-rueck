@@ -416,6 +416,11 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   (`useRegisterPhotos`) and opens the viewer on a tap (`usePhotoViewer`,
   `lib/hooks/use-photo-viewer.ts`). The viewer runs Reko then Rapport photos, ← → / swipe, Esc /
   pull down. The image loads from the photo endpoint itself, so every view stays logged.
+- **A photo stays on the device until the KP has it** (`lib/waiting-photos.ts`, IndexedDB): it is
+  stored before its row says «Wartet» and goes on by itself when the form opens again. Each door
+  names whose photos they are (`PhotoTransport.scope`: door, Einsatz, person – never a token). Each
+  photo has an id of its own; the server answers a repeat with the photo it has
+  (`uploaded_photo_name`, `backend/app/services/photo_storage.py`).
 - **The Reko tab is THE report, always editable** (owner pick 23.11.2026): one Reko report per
   Einsatz that the field and the KP edit together; no «Ergänzen» step, no earlier reports. Who
   changed what is in the Chronik (`reko_change`, `lib/reko-change.ts`), not in the tab.
