@@ -184,6 +184,7 @@ export function PrintHubSheet({
     // Nothing of an earlier opening or another Ereignis may stand in for this one, also when
     // this load fails or an older answer comes late.
     let current = true
+    setVehicles([])
     setVehicleDrivers(undefined)
     setEventFunctions(new Map())
     setAttendance([])
@@ -192,22 +193,34 @@ export function PrintHubSheet({
     const loadData = async () => {
       // Vehicles and functions count as one: a driver needs the vehicle's name. The roll-call
       // stands on its own.
-      const [board, checkIn] = await Promise.allSettled([
-        Promise.all([
-          apiClient.getVehicles(),
-          selectedEvent ? apiClient.getEventSpecialFunctions(selectedEvent.id) : [],
-        ]),
-        selectedEvent
-          ? apiClient.getEventCheckInList(selectedEvent.id)
-          : { personnel: [] as ApiPersonnelListItem[] },
+      let attendanceLoaded = false
+      const checkInLoad = (async () => {
+        if (selectedEvent) {
+          const { personnel: rollCall } = await apiClient.getEventCheckInList(selectedEvent.id)
+          if (!current) return
+          setAttendance(rollCall)
+        }
+        attendanceLoaded = true
+        setNotLoaded((previous) => ({ ...previous, attendance: false }))
+      })()
+      const boardLoad = Promise.all([
+        apiClient.getVehicles(),
+        selectedEvent ? apiClient.getEventSpecialFunctions(selectedEvent.id) : [],
       ])
+      // Without the vehicles the print waits for nothing more: a roll-call that hangs counts as
+      // missing until it arrives.
+      boardLoad.catch(() => {
+        if (!current) return
+        setNotLoaded({ vehicles: true, attendance: !attendanceLoaded })
+        setIsLoading(false)
+      })
+      const [board, checkIn] = await Promise.allSettled([boardLoad, checkInLoad])
       for (const result of [board, checkIn]) {
         if (result.status === "rejected") console.error("Failed to load print data:", result.reason)
       }
       if (!current) return
       setIsLoading(false)
       setNotLoaded({ vehicles: board.status === "rejected", attendance: checkIn.status === "rejected" })
-      if (checkIn.status === "fulfilled") setAttendance(checkIn.value.personnel)
       if (board.status === "rejected") return
 
       const [vehiclesList, specialFunctions] = board.value

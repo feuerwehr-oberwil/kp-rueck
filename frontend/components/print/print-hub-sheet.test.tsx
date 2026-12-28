@@ -21,12 +21,14 @@ const printed = vi.hoisted(() => ({
   drivers: undefined as VehicleDrivers | undefined,
   attendance: undefined as unknown[] | undefined,
   functions: undefined as Map<string, string> | undefined,
+  vehicles: undefined as unknown[] | undefined,
 }))
 vi.mock('./print-view', () => ({
-  PrintView: (props: { vehicleDrivers?: VehicleDrivers; attendance?: unknown[]; eventFunctions?: Map<string, string> }) => {
+  PrintView: (props: { vehicles?: unknown[]; vehicleDrivers?: VehicleDrivers; attendance?: unknown[]; eventFunctions?: Map<string, string> }) => {
     printed.drivers = props.vehicleDrivers
     printed.attendance = props.attendance
     printed.functions = props.eventFunctions
+    printed.vehicles = props.vehicles
     return null
   },
 }))
@@ -133,6 +135,28 @@ describe('the line about lists that did not load', () => {
     renderWithIntl(sheet(true))
     expect(await screen.findByRole('alert')).toHaveTextContent(/^Anwesenheit nicht geladen$/)
     expect(printed.drivers).toEqual(new Map())
+  })
+
+  it('prints no vehicle of an earlier opening when the next load fails', async () => {
+    const { rerender } = renderWithIntl(sheet(true))
+    await waitFor(() => expect(printed.vehicles).toHaveLength(1))
+    rerender(sheet(false))
+    api.getVehicles.mockRejectedValue(new Error('offline'))
+    rerender(sheet(true))
+    await screen.findByRole('alert')
+    expect(printed.vehicles).toEqual([])
+  })
+
+  it('does not wait for a roll-call that hangs once the vehicles failed', async () => {
+    let answer: (list: { personnel: { id: string }[] }) => void = () => {}
+    api.getVehicles.mockRejectedValue(new Error('offline'))
+    api.getEventCheckInList.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    renderWithIntl(sheet(true))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Fahrzeuge, Fahrer und Anwesenheit nicht geladen$/)
+
+    await act(async () => answer({ personnel: [{ id: 'p-1' }] }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Fahrzeuge und Fahrer nicht geladen$/)
+    expect(printed.attendance).toHaveLength(1)
   })
 
   it('names all of them when nothing loaded', async () => {
