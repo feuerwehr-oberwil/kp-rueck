@@ -28,6 +28,8 @@ const getAllPersonnel = vi.fn();
 const createPersonnel = vi.fn();
 const updatePersonnel = vi.fn();
 const deletePersonnel = vi.fn();
+const getAllSettings = vi.fn();
+const updateSetting = vi.fn();
 const getDiveraSyncPreview = vi.fn<() => Promise<ApiDiveraSyncPreview>>();
 const executeDiveraSync = vi.fn<() => Promise<ApiDiveraSyncResult>>();
 /** Capability registry – decides whether the «Mit Divera abgleichen» button is live. */
@@ -42,8 +44,8 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
     deletePersonnel: (...args: unknown[]) => deletePersonnel(...args),
     updatePersonnelCategorySortOrder: vi.fn(),
     // The Gradabkürzungen card loads its map from the settings row.
-    getAllSettings: vi.fn().mockResolvedValue({}),
-    updateSetting: vi.fn().mockResolvedValue({ key: '', value: '' }),
+    getAllSettings: (...args: unknown[]) => getAllSettings(...args),
+    updateSetting: (...args: unknown[]) => updateSetting(...args),
     getDiveraSyncPreview: () => getDiveraSyncPreview(),
     executeDiveraSync: () => executeDiveraSync(),
     getIntegrations: (...args: unknown[]) => getIntegrations(...args),
@@ -90,6 +92,8 @@ beforeEach(() => {
   createPersonnel.mockReset();
   updatePersonnel.mockReset();
   deletePersonnel.mockReset();
+  getAllSettings.mockReset().mockResolvedValue({});
+  updateSetting.mockReset().mockResolvedValue({ key: "", value: "" });
   getDiveraSyncPreview.mockReset();
   executeDiveraSync.mockReset();
   toastError.mockReset();
@@ -221,6 +225,47 @@ describe("PersonnelSettings", () => {
     await waitFor(() => expect(createPersonnel).toHaveBeenCalledTimes(1));
     expect(createPersonnel).toHaveBeenCalledWith(
       expect.objectContaining({ tags: ["Atemschutz"] }),
+    );
+  });
+});
+
+describe("the Grad short forms", () => {
+  const openShortForms = async () => {
+    getAllPersonnel.mockResolvedValue([apiPerson({ role: "Wachtmeister" })]);
+    const user = userEvent.setup();
+    renderWithIntl(<PersonnelSettings />);
+    await user.click(await screen.findByRole("tab", { name: /sortieren/i }));
+    const field = within((await screen.findAllByText("Wachtmeister")).at(-1)!.parentElement!).getByRole("textbox");
+    return { user, field };
+  };
+
+  it("are not written when the settings did not load", async () => {
+    getAllSettings.mockRejectedValue(new Error("offline"));
+    const { user, field } = await openShortForms();
+
+    await user.click(field);
+    await user.tab();
+
+    expect(updateSetting).not.toHaveBeenCalled();
+    expect(field).toBeDisabled();
+  });
+
+  it("are written when one changed, not when a field was only visited", async () => {
+    getAllSettings.mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm","Leutnant":"Lt"}' });
+    const { user, field } = await openShortForms();
+    await waitFor(() => expect(field).toHaveValue("Wm"));
+
+    await user.click(field);
+    await user.tab();
+    expect(updateSetting).not.toHaveBeenCalled();
+
+    await user.type(field, ".");
+    await user.tab();
+    await waitFor(() =>
+      expect(updateSetting).toHaveBeenCalledExactlyOnceWith(
+        "personnel.role_abbreviations",
+        '{"Wachtmeister":"Wm.","Leutnant":"Lt"}',
+      ),
     );
   });
 });
