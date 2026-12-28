@@ -44,6 +44,8 @@ import { rowState, rowStateRank, useArchivableInventory, useInventoryDialog } fr
 import {
   materialFormDefaults,
   materialFormSchema,
+  materialFormValuesFor,
+  materialUpdateFor,
   type MaterialFormValues,
 } from '@/lib/schemas/material';
 import { toast } from 'sonner';
@@ -136,7 +138,9 @@ export function MaterialSettings({ demoMode = false }: { demoMode?: boolean }) {
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       if (dialog.editing) {
-        await apiClient.updateMaterialResource(dialog.editing.id, values);
+        // Only what was changed here – see `materialUpdateFor`.
+        const update = materialUpdateFor(materialFormValuesFor(dialog.editing), values);
+        if (Object.keys(update).length > 0) await apiClient.updateMaterialResource(dialog.editing.id, update);
       } else {
         await apiClient.createMaterialResource(values);
       }
@@ -151,16 +155,7 @@ export function MaterialSettings({ demoMode = false }: { demoMode?: boolean }) {
   });
 
   const handleEdit = (material: ApiMaterialResource) => {
-    dialog.open(material, {
-      name: material.name,
-      type: material.type || '',
-      status:
-        material.status === 'available' || material.status === 'unavailable'
-          ? material.status
-          : 'available',
-      location: material.location || '',
-      consumable: material.consumable ?? false,
-    });
+    dialog.open(material, materialFormValuesFor(material));
   };
 
   const handleOpenCreate = () => {

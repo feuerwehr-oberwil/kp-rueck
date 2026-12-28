@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { translateOutsideReact } from "@/lib/i18n-messages";
+import type { ApiMaterialResource, ApiMaterialUpdate } from "@/lib/api-client";
 
 const materialStatusSchema = z.enum(["available", "unavailable"]);
 
@@ -36,3 +37,29 @@ export const materialFormDefaults: MaterialFormValues = {
   location: "",
   consumable: false,
 };
+
+/** What the edit dialog opens with for `material`. */
+export function materialFormValuesFor(material: ApiMaterialResource): MaterialFormValues {
+  return {
+    name: material.name,
+    type: material.type || "",
+    status: material.status === "available" || material.status === "unavailable" ? material.status : "available",
+    location: material.location || "",
+    consumable: material.consumable ?? false,
+  };
+}
+
+/**
+ * The update an edit sends: only the fields that differ from what the dialog opened with.
+ * An untouched field – readiness above all – must not overwrite what another desk set while
+ * the dialog was open. Empty = nothing to send. The twin of `vehicleUpdateFor`.
+ */
+export function materialUpdateFor(opened: MaterialFormValues, values: MaterialFormValues): ApiMaterialUpdate {
+  const update: ApiMaterialUpdate = {};
+  if (values.name !== opened.name) update.name = values.name;
+  if (values.type !== opened.type) update.type = values.type;
+  if (values.status !== opened.status) update.status = values.status;
+  if (values.location !== opened.location) update.location = values.location;
+  if (values.consumable !== opened.consumable) update.consumable = values.consumable;
+  return update;
+}
