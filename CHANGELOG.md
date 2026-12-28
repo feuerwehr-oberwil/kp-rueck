@@ -30,6 +30,13 @@ will keep holding.
 
 ### Added
 
+- **A nightly encrypted backup outside the station's own machine.** The backend can copy the database and
+  the photos into a SharePoint folder every night, encrypted so that only the holder of the private key can
+  read them, and one command restores both into an empty target. Off by default: it needs the six
+  `OFFSITE_BACKUP_*` settings. Two days without a success, or old backups that cannot be deleted, turn the
+  monitor behind `HEALTHCHECK_PING_URL` red. No migration
+  ([docs](docs/DEPLOYMENT.md#63-encrypted-off-site-backup-to-sharepoint)).
+
 - **«Lagemeldung» in Kennzahlen.** Four lines with the Lage – Ereignis and time, Einsätze by status and
   priority, the oldest open «Hoch», people present and free – and a «Kopieren» button for a chat or to read
   aloud. In an Übung the text starts with «ÜBUNG».

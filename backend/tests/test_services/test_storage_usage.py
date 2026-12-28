@@ -42,6 +42,14 @@ class TestMeasureTreeBytes:
 
         assert _measure_tree_bytes(tmp_path) == 3500
 
+    def test_the_off_site_backups_second_names_do_not_count_twice(self, tmp_path: Path):
+        (tmp_path / "incident-a").mkdir()
+        (tmp_path / "incident-a" / "one.jpg").write_bytes(b"x" * 1000)
+        (tmp_path / ".offsite-backup" / "work-1").mkdir(parents=True)
+        (tmp_path / ".offsite-backup" / "work-1" / "one.jpg").hardlink_to(tmp_path / "incident-a" / "one.jpg")
+
+        assert _measure_tree_bytes(tmp_path) == 1000
+
     def test_missing_directory_is_zero_not_failure(self, tmp_path: Path):
         """A station that has never had a Reko photo has zero bytes, not an error."""
         assert _measure_tree_bytes(tmp_path / "never-created") == 0

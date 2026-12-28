@@ -428,6 +428,7 @@ reading this section. Copy `$BACKUP_HOST_DIR` somewhere else – a NAS mount, `r
 host, a bucket, an external disk that lives in a different room. The files are plain and self
 contained; nothing about the restore below needs the tool you used to move them. If you encrypt
 them, keep the passphrase somewhere that is *not* only on this box.
+The app can also do it itself, encrypted: [§6.3](#63-encrypted-off-site-backup-to-sharepoint).
 
 Keep `SECRET_KEY` and `AUTH_SECRET_KEY` with the backup – restoring a database with different
 secrets logs everyone out and invalidates issued tokens.
@@ -548,6 +549,95 @@ box: volumes, permissions, disk space, the real photo files, and whether the cop
 building is actually readable. That is what this drill is for, and why it stays half-yearly work
 for a human.
 
+### 6.3 Encrypted off-site backup to SharePoint
+
+Optional, off by default, and the only backup here that leaves the machine without a script on the
+host. It is also the scheduled backup for a managed host such as Railway. Every night the app dumps
+the database, encrypts it and uploads it into one SharePoint folder, with every photo that is not
+there yet.
+
+- **What is kept:** the backups of the last 30 days and the first one of each month for a year. A photo
+  that was deleted in the app leaves the backup when the last kept night that needs it expires.
+- **Who can read it:** only the holder of the private key. The server holds the public key and cannot
+  read its own backups. Whoever may open the folder sees dates, sizes and random names.
+- **When it runs:** at 01:47, 02:47, 03:47 and 04:47 (Europe/Zurich), until one succeeded. The first
+  night copies all photos, one at a time; what a night does not finish, the next one continues. While
+  a real Ereignis is active, the first copy waits, also between two photos. Later only more than 200 MB
+  of new photos wait; a normal night goes through.
+- **When it fails:** the log says `BACKUP FAILED` with the reason. After two days without a success,
+  counted from the switch-on, the board reports «failed» to the monitor behind `HEALTHCHECK_PING_URL`
+  (§7). It also does so when a backup works but cannot delete old ones. ⚠️ Without that monitor only
+  the log shows it, so set both.
+- **When a photo is missing on the volume:** the backup is made without it, and the log names the photo.
+- **Where it never runs:** `DEPLOYMENT_ROLE=staging` or `standby`, a Railway environment that is not
+  named `production`, a development machine and the public demo, whatever their settings say.
+- ⚠️ **A cloned project** looks like the live one. Remove the `OFFSITE_BACKUP_*` settings from it before
+  it starts: two boards in one folder delete each other's files.
+- **What it needs:** temporary space on the photo volume for the encrypted dump and the largest photo.
+- ⚠️ `SECRET_KEY` and `AUTH_SECRET_KEY` are not in it. Keep them in the password manager.
+
+**Set it up**, once:
+
+1. Create the key pair on your own computer: `age-keygen -o kp-rueck-backup.txt`. The file holds the
+   private key: store it in the password manager and on paper, and never on the server. **Without it
+   every backup is worthless.** The line `# public key: age1…` is the setting `…_AGE_RECIPIENT`.
+2. Create a folder for the backups in SharePoint that only the responsible persons can open. The app
+   makes its own subfolder. KP Front can use the same folder.
+3. In Entra, register an app for this purpose only, with the Microsoft Graph **application**
+   permission `Files.SelectedOperations.Selected` and admin consent, and a client secret. Note the
+   secret's expiry date: the backup stops on it.
+4. Grant this app the role `write` on that one folder. An administrator sends
+   `POST /drives/{drive-id}/items/{folder-id}/permissions` with
+   `{"roles": ["write"], "grantedToV2": {"application": {"id": "<client id>"}}}`, for example in
+   Graph Explorer. The same drive id and folder id are the settings below.
+5. Set all six variables and create the container again (`docker compose up -d`; a `restart` keeps the
+   old settings. Railway deploys by itself). A half-set group stops the start and names what is missing.
+   `OFFSITE_BACKUP_TENANT_ID`, `OFFSITE_BACKUP_CLIENT_ID`, `OFFSITE_BACKUP_CLIENT_SECRET`,
+   `OFFSITE_BACKUP_DRIVE_ID`, `OFFSITE_BACKUP_FOLDER_ID`, `OFFSITE_BACKUP_AGE_RECIPIENT`.
+6. The next morning, look for `Off-site backup complete` in the log, then **do one restore** as below
+   before you rely on it.
+
+The app may also delete in this folder, because it removes expired backups. SharePoint keeps deleted
+files in its recycle bin for 93 days, so a stolen app secret does not end every copy at once.
+
+**Restore.** The target must be empty: a new database without tables and an empty photo directory
+(`lost+found` and similar files of the volume itself may be there). The script refuses anything else.
+⚠️ No board may run on the target during the restore: the script cannot see that.
+
+1. Copy the whole backup folder, the subfolder `kp-rueck-files` included, to the machine that restores
+   (OneDrive sync, or «Download» in the browser and unpack it). Put the private key file beside it.
+2. Prove the backup first. This changes nothing. Repeat it about once a quarter:
+   a night does not read the files again that are already in the folder, so only this finds a file that
+   was damaged there later:
+
+   ```bash
+   docker run --rm --entrypoint .venv/bin/python \
+     -v /path/to/copy:/backup:ro -v /path/to/keys:/keys:ro -v /path/to/new-photos:/photos \
+     ghcr.io/feuerwehr-oberwil/kp-rueck-backend:<tag> \
+     -m app.offsite_restore --app kp-rueck --folder /backup \
+     --key /keys/kp-rueck-backup.txt --storage /photos --check
+   ```
+
+3. Run it again without `--check` and with the target: `-e RESTORE_DATABASE_URL` (exported before, so
+   the password is in no command line). `--set <name>` takes an older night than the newest.
+   For a database in Docker Compose, which has no public address, add `--network kp-rueck_kprueck`
+   before the image name and use `db` as the host in the address. With your own Compose project name
+   it is `<project>_kprueck` (`docker network ls` shows the name).
+4. It checks every file against its checksum, moves the files into place, then restores the database in
+   one transaction and compares the number of rows of every table. A wrong key, a missing file or a cut
+   file stops it, and the target stays as it was. If the machine stops in between, look into the
+   database first with `psql`: `SELECT pg_advisory_lock(7340217);` waits until a restore that still runs
+   there has ended, then `\dt` lists the tables. No tables: empty the photo directory and run it again. Tables: the
+   restore was finished, keep the files and go on with step 5. Exit code 0 is a complete backup; **3 and
+   «INCOMPLETE»** mean that photos were already missing when the backup was made; the script names them.
+   For a volume that this machine cannot mount, restore into a local directory and copy its content
+   there. The backend takes ownership of the files when it starts.
+5. Start the board with the **same `SECRET_KEY` and `AUTH_SECRET_KEY`** as before, log in, open an
+   incident with photos.
+
+`scripts/offsite-drill.sh <backend image>` runs the whole way with example data and without
+SharePoint; the weekly `restore-drill` workflow includes it.
+
 ---
 
 ## 7. Knowing it broke before you need it
@@ -597,6 +687,10 @@ monitor (healthchecks.io, or a «Push» monitor in Uptime Kuma), then `docker co
   `SELECT 1` as `/health`, within 3 seconds.
 - The monitor alerts when the pings **stop**: the backend is dead or hangs, Postgres is down,
   the host is off, or the uplink is gone.
+- With the off-site backup switched on (§6.3) and none for two days, it posts to `<URL>/fail` instead
+  with the reason as text, the Healthchecks convention: the monitor alerts although the board runs.
+  An Uptime Kuma push monitor does not know `/fail`: it alerts because the ping is missing, without
+  the reason.
 - Give the check a period of 1 minute and a few minutes of grace.
 - Empty (the default) = no job. A ping that fails is logged and nothing more: a monitoring
   outage cannot disturb the board.

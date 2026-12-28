@@ -79,14 +79,16 @@ def _measure_tree_bytes(root: Path) -> int | None:
 
     Symlinked directories are not followed (``os.walk`` default), so a stray link cannot
     make the photo volume look like the whole host. Files that vanish mid-walk — an upload
-    being replaced, a deleted incident's folder — are skipped rather than raised on.
+    being replaced, a deleted incident's folder – are skipped rather than raised on. Hidden
+    directories are not photos: the off-site backup keeps second names of them there for a night.
     """
     if not root.is_dir():
         # No photos yet is a legitimate zero, not a failure.
         return 0 if not root.exists() else None
 
     total = 0
-    for dirpath, _dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [name for name in dirnames if not name.startswith(".")]
         for name in filenames:
             try:
                 total += os.lstat(os.path.join(dirpath, name)).st_size

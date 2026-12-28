@@ -241,8 +241,8 @@ almost always one of these refusing a weak or missing value, and the message nam
 
 Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`,
 `KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (a secret; «An KP Front übergeben», never on
-staging). See [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md), [`PRINT_AGENT.md`](PRINT_AGENT.md)
-and [`DEPLOYMENT.md`](DEPLOYMENT.md#kp-front-hand-over).
+staging), `OFFSITE_BACKUP_*` (six, one a secret; §9, never active on staging). See
+[`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md), [`PRINT_AGENT.md`](PRINT_AGENT.md) and [`DEPLOYMENT.md`](DEPLOYMENT.md#kp-front-hand-over).
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs
 it, so an external monitor (healthchecks.io or any cron monitor) alerts when the pings *stop*.
@@ -531,7 +531,7 @@ version does not have. That includes "just to see if it builds".
 **Railway is not the same problem as Compose, and this section says plainly what you do and do
 not get.** There is no cron container to lean on and no host filesystem outside the volume, so
 the scheduled sidecar from [`DEPLOYMENT.md` §6](DEPLOYMENT.md#6-backups) **does not exist here**.
-What you have instead is three things, two automatic and one not:
+What you have instead is four things: two automatic, one by hand, and one to switch on:
 
 **1. The database – covered, by Railway.** Managed PostgreSQL takes automatic backups with
 point-in-time recovery. Check the retention on your plan in the database service's *Backups*
@@ -553,13 +553,13 @@ schema.
 `PREMIGRATION_BACKUP=false` skips the snapshot – only after you have arranged another verified
 backup. A fresh empty database and a restart already at the newest migration need no snapshot.
 
-**3. The photos – NOT covered by anything automatic.** Reko photos live on the `/mnt/data`
+**3. The photos – NOT covered by anything that is on by default.** Reko photos live on the `/mnt/data`
 volume. They are not in the database, so Railway's database backup does not contain them, and
 Railway's volume backups (where offered) are not something this project can schedule for you. A
 database restored without them is a complete operational record pointing at missing images.
 
-So: **put a recurring reminder in the calendar** – monthly is a reasonable pace for a station,
-and after any big Einsatz with Reko photos. From a machine with `railway` and a Postgres client
+So switch on point 4 below, or **put a recurring reminder in the calendar** – monthly is a
+reasonable pace for a station, and after any big Einsatz with Reko photos. From a machine with `railway` and a Postgres client
 at least as new as the server (17.x today; `pg_dump` 15 will refuse outright with "server
 version mismatch"):
 
@@ -584,12 +584,12 @@ railway variables --service Postgres --kv | grep DATABASE_PUBLIC_URL   # host/po
 docker run --rm postgres:17-alpine pg_dump -Fc "postgresql://…" > kprueck-$(date +%F).dump
 ```
 
-**What is honestly not achievable here.** A scheduled, unattended backup of *both* halves,
-inside the Railway project, with retention this project controls. It would need either a cron
-service on the paid tier running the same script against `DATABASE_URL` and a shared volume, or
-an external machine that pulls on a timer – and an external machine that pulls is exactly what a
-Railway deployment was chosen to avoid. If your station cannot rely on a monthly manual pull,
-that is a real argument for the Compose path, not something to paper over.
+**4. Both halves, every night – when you switch it on.** The app's own encrypted off-site backup
+copies the database and the photos into a SharePoint folder, with retention:
+[`DEPLOYMENT.md` §6.3](DEPLOYMENT.md#63-encrypted-off-site-backup-to-sharepoint). It needs six
+variables on the backend service and runs only in the Railway environment named `production`. Set
+`HEALTHCHECK_PING_URL` too, or only the log says that it failed. Without it, the monthly pull above
+is the only copy of the photos.
 
 Verify a restore occasionally rather than assuming it works – a backup nobody has restored is a
 hypothesis. [`DEPLOYMENT.md`](DEPLOYMENT.md) §6.1 has the restore procedure and it applies here
