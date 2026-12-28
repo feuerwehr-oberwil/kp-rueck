@@ -11,6 +11,11 @@ import { translateOutsideReact } from '../i18n-messages';
 import { getCurrentUser, localLogin, login as apiLogin, microsoftLogin as apiMicrosoftLogin, logout as apiLogout, refreshToken, User } from '../auth-client';
 import { onAppEvent } from '@/lib/app-events';
 
+/** 30 minutes before the access token runs out (8 hours). */
+const RENEW_EVERY_MS = 450 * 60 * 1000;
+/** After a renewal that got no answer: many tries fit into those 30 minutes. */
+const RENEW_RETRY_MS = 60 * 1000;
+
 export interface AuthContextType {
   user: User | null;
   loading: boolean;
@@ -37,7 +42,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [sessionUnknown, setSessionUnknown] = useState(false);
   const localAsked = useRef(false);
-  const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
   // Mirror of `user` for the session-expired listener (registered once).
   const userRef = useRef<User | null>(null);
   userRef.current = user;
@@ -85,49 +89,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return onAppEvent('kp:session-expired', handleSessionExpired);
   }, []);
 
+  // Renew the login while somebody is signed in. A renewed user is a new object, so the effect
+  // runs again and the next renewal is due a full interval later.
   useEffect(() => {
-    // Set up token refresh interval when user is logged in
-    if (user) {
-      // Clear any existing interval
-      if (refreshIntervalRef.current) {
-        clearInterval(refreshIntervalRef.current);
-      }
-
-      // Never rejects: a failed refresh signs out.
-      const refreshSession = async () => {
-        try {
-          const refreshedUser = await refreshToken();
-          if (refreshedUser) {
-            setUser(refreshedUser);
-          } else {
-            // Refresh failed, user is logged out. Worth a line even in production:
-            // the session ends without anyone asking for it.
-            console.warn('[Auth] Auto-refresh failed, signing out');
-            setUser(null);
-          }
-        } catch (error) {
-          console.error('[Auth] Token refresh error:', error);
-          setUser(null);
-        }
-      };
-      // Set up token refresh interval (7.5 hours - 30 min before 8 hour expiration)
-      refreshIntervalRef.current = setInterval(() => void refreshSession(), 450 * 60 * 1000);
-    } else {
-      // User logged out - clear refresh interval
-      if (refreshIntervalRef.current) {
-        clearInterval(refreshIntervalRef.current);
-        refreshIntervalRef.current = null;
-      }
-    }
-
-    // Cleanup on unmount
-    return () => {
-      if (refreshIntervalRef.current) {
-        clearInterval(refreshIntervalRef.current);
-        refreshIntervalRef.current = null;
+    if (!user) return;
+    let ended = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const renew = async () => {
+      try {
+        const renewed = await refreshToken();
+        if (ended) return;
+        // Worth a line even in production: the session ends without anyone asking for it.
+        if (!renewed) console.warn('[Auth] Renewal refused, signing out');
+        setUser(renewed);
+      } catch (error) {
+        if (ended) return;
+        // The server did not say «no»: the login is still good, so ask again soon.
+        console.warn('[Auth] Login not renewed, trying again:', error);
+        timer = setTimeout(() => void renew(), RENEW_RETRY_MS);
       }
     };
-  }, [user]); // Re-run when user changes (login/logout)
+    timer = setTimeout(() => void renew(), RENEW_EVERY_MS);
+    return () => {
+      ended = true;
+      clearTimeout(timer);
+    };
+  }, [user]);
 
   const login = async (username: string, password: string) => {
     const loggedInUser = await apiLogin(username, password);

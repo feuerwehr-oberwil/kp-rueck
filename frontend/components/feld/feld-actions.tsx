@@ -95,7 +95,9 @@ type RunFn = (
   which: FeldActionKind,
   label: string,
   action: () => Promise<ApiFieldReportState | void>,
-) => Promise<boolean>
+  /** Runs once the KP has it – after the first send or after «Erneut senden» alike. */
+  onDelivered?: () => void,
+) => Promise<void>
 
 export interface FeldActionsProps {
   assignment: ApiFeldAssignment
@@ -143,6 +145,9 @@ export function FeldActions({
   const [askItem, setAskItem] = useState('')
   const [askQuantity, setAskQuantity] = useState(1)
   const [askNote, setAskNote] = useState('')
+  // What the fields hold now, for a retry: its closure is from the render of the first tap.
+  const draftRef = useRef({ note, message, ask: '' })
+  draftRef.current = { note, message, ask: JSON.stringify([askItem, askQuantity, askNote]) }
   // A send with nothing to send says so under the field (INT-07), never a silently greyed
   // button. A material request needs a material OR a note; a Verstärkung can go bare.
   const messageField = useRequiredField('feld-message', message, t('messageRequired'))
@@ -191,22 +196,21 @@ export function FeldActions({
   }, [delivery])
 
   const run = useCallback<RunFn>(
-    async (which, label, action) => {
+    async (which, label, action, onDelivered) => {
       const attempt = attemptRef.current + 1
       attemptRef.current = attempt
       retryRef.current = () => {
-        void run(which, label, action)
+        void run(which, label, action, onDelivered)
       }
       dispatch({ type: 'send', action: which, label, attempt })
       try {
         const state = await action()
         if (state) onReported(state)
         dispatch({ type: 'settled', ok: true, attempt })
-        return true
+        onDelivered?.()
       } catch (err) {
         console.error('Field action failed:', err)
         dispatch({ type: 'settled', ok: false, attempt, archived: ApiError.archivedReason(err) !== undefined })
-        return false
       }
     },
     [onReported],
@@ -219,28 +223,30 @@ export function FeldActions({
     )
   }
 
-  const handleComplete = async () => {
+  const handleComplete = () => {
     setPanel('none')
-    const ok = await run('complete', t('complete'), () =>
-      apiClient.feldReportComplete(assignment.incident_id, personnelId, token),
+    return run(
+      'complete',
+      t('complete'),
+      () => apiClient.feldReportComplete(assignment.incident_id, personnelId, token),
+      // The question is asked only once the report has actually landed — an
+      // "Abholung nötig" attached to a beendet-Meldung that never arrived would
+      // be a crew waiting for a car nobody was told to send.
+      () => setPanel('pickup-followup'),
     )
-    // The question is asked only once the report has actually landed — an
-    // "Abholung nötig" attached to a beendet-Meldung that never arrived would
-    // be a crew waiting for a car nobody was told to send.
-    if (ok) setPanel('pickup-followup')
-    // «Erneut senden» repeats the whole step, follow-up question included —
-    // `run`'s own retry would send the report and skip the question.
-    else retryRef.current = () => void handleComplete()
   }
 
   const handlePickup = async (needed: boolean) => {
     const label = needed ? tPickup('needPickup') : tPickup('selfReturn')
     // The note is read at call time on purpose: a retry after a failed send must
     // carry whatever is in the field now, not a stale copy.
-    const ok = await run('pickup', label, () =>
-      apiClient.feldReportPickup(assignment.incident_id, personnelId, token, needed, needed ? note : null),
+    await run(
+      'pickup',
+      label,
+      () =>
+        apiClient.feldReportPickup(assignment.incident_id, personnelId, token, needed, needed ? draftRef.current.note : null),
+      () => setPanel(open => (open === 'pickup' || open === 'pickup-followup' ? 'none' : open)),
     )
-    if (ok) setPanel('none')
   }
 
   const handleMessage = async (text: string) => {
@@ -250,16 +256,21 @@ export function FeldActions({
     // One id per send, built ONCE: «Erneut senden» repeats this exact payload,
     // so the server recognises the repeat instead of opening a second request.
     const payload: ApiFieldRequestCreate = { message: trimmed, client_request_id: randomUuid() }
-    const ok = await run('message', trimmed, async () => {
-      await apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload)
-    })
-    // The typed text survives a failure — the input is only cleared once the KP
-    // has it. Retyping a Meldung in the rain is not an acceptable retry.
-    if (ok) {
-      setMessage('')
-      setPanel('none')
-      onSent?.()
-    }
+    const sentWith = message
+    await run(
+      'message',
+      trimmed,
+      () => apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload),
+      () => {
+        onSent?.()
+        // The typed text survives a failure — the input is only cleared once the KP
+        // has it. Retyping a Meldung in the rain is not an acceptable retry. A text
+        // changed since the send is not at the KP yet: it stays.
+        if (draftRef.current.message !== sentWith) return
+        setMessage('')
+        setPanel(open => (open === 'message' ? 'none' : open))
+      },
+    )
   }
 
   /** Open the «what, how many» picker — with a sensible count for each kind. */
@@ -285,14 +296,18 @@ export function FeldActions({
       { kind, text: payload.message || null, item: payload.item ?? null, quantity: askQuantity, label: '' },
       tRequest,
     )
+    const sentWith = draftRef.current.ask
     // Built once per tap; «Erneut senden» repeats exactly this request.
-    const ok = await run('message', label, async () => {
-      await apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload)
-    })
-    if (ok) {
-      setPanel('none')
-      onSent?.()
-    }
+    await run(
+      'message',
+      label,
+      () => apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload),
+      () => {
+        onSent?.()
+        // A request changed since the send is a new one: it stays open.
+        if (draftRef.current.ask === sentWith) setPanel(open => (open === `request-${kind}` ? 'none' : open))
+      },
+    )
   }
 
   // Material names that match what is typed — tapped instead of spelled.

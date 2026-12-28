@@ -181,19 +181,22 @@ function CheckInKiosk({ token }: { token: string | null }) {
     }
   }
 
+  // The name as the server stores it (`PersonName`: trimmed, inner whitespace collapsed). The
+  // search uses it too: a phone keyboard leaves a space behind a suggested word.
+  const typedName = searchTerm.trim().split(/\s+/).join(' ')
+
   // Always alphabetical, and by the SAME comparator the Anwesenheit modal and the
   // /feld picker use (`lib/roster-order.ts`) — three lists of the same roster that
   // disagree on where the second Müller sits is three lists nobody can read.
   const filteredPersonnel = sortByName(
     personnel.filter(p =>
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (p.role && p.role.toLowerCase().includes(searchTerm.toLowerCase()))
+      p.name.toLowerCase().includes(typedName.toLowerCase()) ||
+      (p.role && p.role.toLowerCase().includes(typedName.toLowerCase()))
     )
   )
 
-  // The name the guest row would check in: what the server stores (`PersonName`: trimmed,
-  // inner whitespace collapsed, ≤100 characters). Anything else gets the plain empty state.
-  const typedName = searchTerm.trim().split(/\s+/).join(' ')
+  // The name the guest row would check in (≤100 characters). Anything else gets the plain
+  // empty state.
   const guestName = typedName.length > 0 && typedName.length <= 100 ? typedName : ''
 
   const stats = {

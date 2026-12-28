@@ -9,6 +9,7 @@ Tests cover:
 """
 
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -18,9 +19,10 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.database import Base
+from app.database import AppSession, Base
 from app.models import AuditLog, Event, Incident, IncidentAssignment, Personnel, PrintJob, User
 from app.seeds.demo import seed_demo_event_content, seed_demo_shared_resources
+from app.services.photo_storage import photo_storage
 from tests.conftest import statements
 
 
@@ -718,6 +720,58 @@ async def test_delete_event_is_recorded_in_the_audit_log(
     # And the incident really is gone — this test must not be read as "delete got softer".
     # Asked from the database: this session still holds the object that it added above.
     assert await db_session.scalar(select(func.count()).select_from(Incident).where(Incident.id == doomed.id)) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_delete_event_removes_its_photo_files_and_no_others(
+    admin_client: AsyncClient,
+    db_session: AsyncSession,
+    archived_event: Event,
+    test_event: Event,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(photo_storage, "photos_dir", tmp_path)
+    doomed, off_the_board, other = (
+        Incident(
+            id=uuid4(),
+            event_id=event.id,
+            title="Keller",
+            type="elementarereignis",
+            priority="medium",
+            status="incoming",
+            deleted_at=deleted_at,
+        )
+        for event, deleted_at in ((archived_event, None), (archived_event, datetime.now(UTC)), (test_event, None))
+    )
+    db_session.add_all([doomed, off_the_board, other])
+    await db_session.commit()
+    files = {}
+    for incident in (doomed, off_the_board, other):
+        files[incident.id] = tmp_path / str(incident.id) / f"{uuid4()}.jpg"
+        files[incident.id].parent.mkdir()
+        files[incident.id].write_bytes(b"jpeg")
+
+    # Refused (not archived): nothing goes.
+    assert (await admin_client.delete(f"/api/events/{test_event.id}")).status_code == 409
+    assert all(f.is_file() for f in files.values())
+
+    doomed_id, off_id, other_id = doomed.id, off_the_board.id, other.id
+    kept_until_commit = []
+    commit = AppSession.commit
+
+    async def spy(self: AppSession) -> None:
+        kept_until_commit.append(files[doomed_id].is_file())
+        await commit(self)
+
+    monkeypatch.setattr(AppSession, "commit", spy)
+    assert (await admin_client.delete(f"/api/events/{archived_event.id}")).status_code == 204
+
+    assert kept_until_commit[0]
+    assert not files[doomed_id].parent.exists()
+    assert not files[off_id].parent.exists()
+    assert files[other_id].is_file()
 
 
 @pytest.mark.asyncio

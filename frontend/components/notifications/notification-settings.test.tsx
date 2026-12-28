@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { DEFAULT_NOTIFICATION_SETTINGS, type NotificationSettings } from '@/lib/types/notification'
@@ -64,6 +64,46 @@ describe('NotificationSettingsCard', () => {
     await userEvent.type(duration, '12')
     await userEvent.tab()
     expect(mocks.updateNotificationSettings).toHaveBeenCalledExactlyOnceWith({ toast_duration_seconds: 12 })
+  })
+
+  it('saves a material threshold once it is typed out, also after the field was emptied', async () => {
+    renderCard()
+    const threshold = await screen.findByRole('spinbutton', { name: 'Atemschutz' })
+    await userEvent.clear(threshold)
+    await userEvent.type(threshold, '12')
+    expect(threshold).toHaveValue(12)
+    expect(mocks.updateNotificationSettings).not.toHaveBeenCalled()
+    await userEvent.tab()
+    expect(mocks.updateNotificationSettings).toHaveBeenCalledExactlyOnceWith({
+      material_depletion_threshold: { Atemschutz: 12 },
+    })
+    expect(screen.getByRole('spinbutton', { name: 'Atemschutz' })).toHaveValue(12)
+  })
+
+  it('shows the active material threshold again when the field is left empty', async () => {
+    renderCard()
+    const threshold = await screen.findByRole('spinbutton', { name: 'Atemschutz' })
+    const active = (threshold as HTMLInputElement).valueAsNumber
+    await userEvent.clear(threshold)
+    await userEvent.tab()
+    expect(threshold).toHaveValue(active)
+    await userEvent.clear(threshold)
+    await userEvent.type(threshold, '2.5')
+    await userEvent.tab()
+    expect(threshold).toHaveValue(active)
+    expect(mocks.updateNotificationSettings).not.toHaveBeenCalled()
+  })
+
+  it('shows the active material threshold again when the save fails', async () => {
+    renderCard()
+    const threshold = await screen.findByRole('spinbutton', { name: 'Atemschutz' })
+    const active = (threshold as HTMLInputElement).valueAsNumber
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.updateNotificationSettings.mockRejectedValueOnce(new Error('offline'))
+    await userEvent.clear(threshold)
+    await userEvent.type(threshold, '12')
+    await userEvent.tab()
+    await waitFor(() => expect(threshold).toHaveValue(active))
   })
 
   it('offers nothing to change while the values are on their way, and says so', async () => {

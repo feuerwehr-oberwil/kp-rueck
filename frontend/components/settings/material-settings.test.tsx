@@ -188,6 +188,25 @@ describe("MaterialSettings", () => {
     );
   });
 
+  it("leaves the readiness alone when only the name was edited – another desk may have changed it", async () => {
+    getAllMaterials.mockResolvedValue([apiMaterial()]);
+    updateMaterialResource.mockResolvedValue(apiMaterial());
+    const user = userEvent.setup();
+    renderWithIntl(<MaterialSettings />);
+    await screen.findByText("Tauchpumpe Gr.");
+
+    await user.click(rowButtons(/Tauchpumpe Gr\./)[0]);
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/^Name\s*\*?$/i), " 2");
+    await user.click(within(dialog).getByRole("button", { name: /Speichern|Aktualisieren/i }));
+
+    await waitFor(() =>
+      expect(updateMaterialResource).toHaveBeenCalledExactlyOnceWith("11111111-1111-1111-1111-111111111111", {
+        name: "Tauchpumpe Gr. 2",
+      }),
+    );
+  });
+
   it("greys the permanent delete on the API's own can_delete", async () => {
     getAllMaterials.mockResolvedValue([
       apiMaterial({

@@ -288,13 +288,23 @@ export function NotificationSettingsCard() {
                   aria-label={materialType}
                   type="number"
                   min="0"
-                  value={isDisabled ? '' : threshold}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value)
-                    if (!isNaN(val) && val >= 0) {
+                  // Keyed by the stored value: the switch beside it and a save from another desk
+                  // show here, and a half-typed number stays the operator's until they leave.
+                  key={threshold}
+                  defaultValue={isDisabled ? '' : threshold}
+                  onBlur={(e) => {
+                    const val = e.target.valueAsNumber
+                    if (!Number.isInteger(val) || val < 0) {
+                      e.target.value = String(threshold)
+                    } else if (val !== threshold) {
                       const newThresholds = { ...settings.material_depletion_threshold }
                       newThresholds[materialType] = val
-                      void updateSetting('material_depletion_threshold', newThresholds)
+                      // A saved number brings a new field (`key`); a refused one must not stand here
+                      // as if it were active.
+                      const field = e.target
+                      void updateSetting('material_depletion_threshold', newThresholds).then(() => {
+                        field.value = String(threshold)
+                      })
                     }
                   }}
                   disabled={isDisabled || savingKey === 'material_depletion_threshold'}

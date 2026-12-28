@@ -9,6 +9,7 @@ import json
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import asyncpg
 import httpx
@@ -16,6 +17,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from app import standby
 from app.database import Base
 from app.standby import install_guards, sync_once, take_over
 from app.standby_sync import (
@@ -887,3 +889,42 @@ async def test_the_sidecar_round_counts_what_waits_offline_and_sends_it_once_onl
         assert online["contact_at"] is not None
     finally:
         await box.close()
+
+
+@pytest.mark.asyncio
+async def test_a_photo_the_hosted_board_refuses_is_logged_and_left_alone_for_a_while(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    incident_id = uuid.uuid4()
+    refused, taken = f"{uuid.uuid4()}.jpg", f"{uuid.uuid4()}.jpg"
+    (tmp_path / str(incident_id)).mkdir()
+    for name in (refused, taken):
+        (tmp_path / str(incident_id) / name).write_bytes(b"\xff\xd8\xff")
+    monkeypatch.setenv("PHOTOS_DIR", str(tmp_path))
+    monkeypatch.setattr(standby, "PHOTO_PUSH_EVERY", timedelta(0))
+    monkeypatch.setattr(standby, "_photo_refused", {}, raising=False)
+    puts: list[str] = []
+
+    class Box:
+        async def fetch(self, *_: object) -> list[dict[str, object]]:
+            return [{"incident_id": incident_id, "name": name} for name in (refused, taken)]
+
+    def hosted_api(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"missing": json.loads(request.content)["photos"]})
+        puts.append(request.url.path.rsplit("/", 1)[1])
+        return httpx.Response(500 if puts[-1] == refused else 200)
+
+    async with httpx.AsyncClient(base_url="http://hosted.test", transport=httpx.MockTransport(hosted_api)) as client:
+        for _ in range(2):
+            await standby._push_photos(Box(), client, {}, [uuid.uuid4()])  # type: ignore[arg-type]
+
+        assert puts.count(refused) == 1
+        # What the board took is not held back by the refused one.
+        assert puts.count(taken) == 2
+        out = capsys.readouterr().out
+        assert out.count(refused) == 1 and "HTTP 500" in out
+
+        monkeypatch.setattr(standby, "PHOTO_PUSH_RETRY_AFTER", timedelta(0))
+        await standby._push_photos(Box(), client, {}, [uuid.uuid4()])  # type: ignore[arg-type]
+        assert puts.count(refused) == 2

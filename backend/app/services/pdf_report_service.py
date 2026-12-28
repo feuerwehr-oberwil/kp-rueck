@@ -906,6 +906,10 @@ def journal_row_text(row: JournalEntryOut) -> str:
         if action in ("merge", "merged_into", "unmerge"):
             other = data.get("other_title") or LABELS["none"]
             return LABELS[f"journal_incident_{action}"].format(other=_truncate(str(other), 60))
+        if action in ("items_moved", "items_returned"):
+            other = data.get("other_title") or LABELS["none"]
+            moved = LABELS[f"journal_incident_{action}"].format(other=_truncate(str(other), 60))
+            return f"{moved}: {row.text}" if row.text else moved
         title = row.incident_title or data.get("title") or LABELS["none"]
         text = LABELS["journal_incident_created"].format(title=_truncate(title, 60))
         source_label = _SOURCE_LABELS.get(data.get("source") or "")
@@ -930,7 +934,11 @@ def journal_row_text(row: JournalEntryOut) -> str:
             return LABELS["journal_divera_alarm"].format(count=count)
         return LABELS["journal_divera_alarm_plain"]
     if kind == "field":
-        field_label = _FIELD_LABELS.get(str(data.get("type") or ""))
+        field_type = str(data.get("type") or "")
+        field_label = _FIELD_LABELS.get(field_type)
+        if field_type in ("field_request_moved", "field_request_returned"):
+            other = data.get("other_title") or LABELS["none"]
+            field_label = LABELS[f"journal_{field_type}"].format(other=_truncate(str(other), 60))
         if field_label is None:
             return row.text or ""  # a field fact of a type this build does not know
         line = f"{field_label}: {row.text}" if row.text else field_label

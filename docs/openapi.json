@@ -33841,7 +33841,7 @@
         },
         "type": "object",
         "title": "FeldIncidentUpdate",
-        "description": "A correction to a Meldung that has not been disponiert yet.\n\nEvery field optional and `None` means \"unchanged\", not \"clear it\": the phone\nsends the form back and a Meldung whose description was fixed must not lose\nits address to an omitted key. Clearing a text field is done with `\"\"`.\n\nNo ``take_over`` — taking a Schadenplatz on happens once, at the moment of\nreporting, and re-running that logic on an edit would silently rebuild an\nAuftrag around a crew that has moved on since."
+        "description": "A correction to a Meldung that has not been disponiert yet.\n\nEvery field optional and `None` means \"unchanged\", not \"clear it\": the phone\nsends the form back and a Meldung whose description was fixed must not lose\nits address to an omitted key. Clearing a text field is done with `\"\"`. The two\ncoordinates are the exception: an explicit null clears them, an omitted key keeps them.\n\nNo ``take_over`` — taking a Schadenplatz on happens once, at the moment of\nreporting, and re-running that logic on an edit would silently rebuild an\nAuftrag around a crew that has moved on since."
       },
       "FeldMaterialItem": {
         "properties": {

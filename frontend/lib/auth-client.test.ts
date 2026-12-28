@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthErrorType, fetchWsToken, localLogin, microsoftLogin, startMicrosoftLogin } from './auth-client';
+import { AuthErrorType, fetchWsToken, localLogin, microsoftLogin, refreshToken, startMicrosoftLogin } from './auth-client';
 
 vi.mock('./env', () => ({ getApiUrl: () => '/backend-api' }));
 vi.mock('./i18n-messages', () => ({ translateOutsideReact: () => 'Anmeldung fehlgeschlagen' }));
@@ -96,5 +96,22 @@ describe('passwordless local login', () => {
   it('answers null when the backend cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     expect(await localLogin()).toBeNull();
+  });
+});
+
+describe('refreshToken', () => {
+  it.each([401, 403])('answers null for a refusal (%i)', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status })));
+    expect(await refreshToken()).toBeNull();
+  });
+
+  it.each([429, 502])('throws for a fault that says nothing about the login (%i)', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status })));
+    await expect(refreshToken()).rejects.toThrow();
+  });
+
+  it('throws when no answer comes', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(refreshToken()).rejects.toThrow();
   });
 });

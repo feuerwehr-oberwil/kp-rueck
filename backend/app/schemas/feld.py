@@ -1124,7 +1124,8 @@ class FeldIncidentUpdate(LocationFields):
 
     Every field optional and `None` means "unchanged", not "clear it": the phone
     sends the form back and a Meldung whose description was fixed must not lose
-    its address to an omitted key. Clearing a text field is done with `""`.
+    its address to an omitted key. Clearing a text field is done with `""`. The two
+    coordinates are the exception: an explicit null clears them, an omitted key keeps them.
 
     No ``take_over`` — taking a Schadenplatz on happens once, at the moment of
     reporting, and re-running that logic on an edit would silently rebuild an

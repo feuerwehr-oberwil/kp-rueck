@@ -142,7 +142,8 @@ export function PrintHubSheet({
   })
 
   const [vehicles, setVehicles] = useState<ApiVehicle[]>([])
-  const [vehicleDrivers, setVehicleDrivers] = useState<VehicleDrivers>(new Map())
+  /** Undefined = not known: the print then says nothing about drivers instead of «ohne Fahrer». */
+  const [vehicleDrivers, setVehicleDrivers] = useState<VehicleDrivers>()
   /** personnel id → «Fahrer TLF 1 · Reko», for the Personal list on the printout. */
   const [eventFunctions, setEventFunctions] = useState<Map<string, string>>(new Map())
   const [attendance, setAttendance] = useState<ApiPersonnelListItem[]>([])
@@ -178,6 +179,12 @@ export function PrintHubSheet({
   // gone home, which the board's personnel list cannot say.
   useEffect(() => {
     if (!open) return
+    // Nothing of an earlier opening or another Ereignis may stand in for this one, also when
+    // this load fails or an older answer comes late.
+    let current = true
+    setVehicleDrivers(undefined)
+    setEventFunctions(new Map())
+    setAttendance([])
     setIsLoading(true)
     const loadData = async () => {
       try {
@@ -188,6 +195,7 @@ export function PrintHubSheet({
             ? apiClient.getEventCheckInList(selectedEvent.id).catch(() => ({ personnel: [] }))
             : Promise.resolve({ personnel: [] as ApiPersonnelListItem[] }),
         ])
+        if (!current) return
         setVehicles(vehiclesList)
         setAttendance(checkInList.personnel)
 
@@ -212,10 +220,13 @@ export function PrintHubSheet({
       } catch (error) {
         console.error("Failed to load print data:", error)
       } finally {
-        setIsLoading(false)
+        if (current) setIsLoading(false)
       }
     }
     void loadData()
+    return () => {
+      current = false
+    }
   }, [open, selectedEvent, tRoles])
 
   // Auftrag context per stop. Resolved here rather than in the print view so

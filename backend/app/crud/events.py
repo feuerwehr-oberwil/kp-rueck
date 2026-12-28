@@ -9,8 +9,10 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..database import after_commit
 from ..models import DiveraEmergency, Event, Incident, PrintJob, User
 from ..services.audit import log_action
+from ..services.photo_storage import photo_storage
 from ..utils.error_codes import DomainError, ErrorCode
 from . import auftrag_templates as auftrag_templates_crud
 from .locking import lock_incident_numbering
@@ -330,6 +332,8 @@ async def delete_event(
     )
 
     await purge_events(db, [event_id])
+    # Their photo files, once the delete stands: each Einsatz has a directory of its own.
+    after_commit(db, photo_storage.delete_incident_photos, [row.id for row in doomed_incidents])
     return True
 
 

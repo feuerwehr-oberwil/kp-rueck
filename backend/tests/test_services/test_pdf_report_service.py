@@ -36,7 +36,7 @@ from app.models import (
 from app.schemas.journal import JournalEntryOut
 from app.services.address_display import format_location_for_display
 from app.services.audit_export_service import EventReportData, collect_event_report_data
-from app.services.pdf_report_service import build_event_report_pdf, build_journal_entries
+from app.services.pdf_report_service import build_event_report_pdf, build_journal_entries, journal_row_text
 from app.services.rapport_rows import (
     LOCAL_TZ,
     extra_material_left_on_site_names,
@@ -836,6 +836,20 @@ class TestEinsatztagebuch:
         )
         entries = build_journal_entries(data)
         assert entries[0].text == "Einsatz erstellt: «Wassereinbruch Keller» (Telefon)"
+
+    @pytest.mark.parametrize(
+        ("kind", "data", "text", "line"),
+        [
+            ("incident", {"action": "items_moved"}, "TLF 1, Meier Hans", "Übernommen von «Keller»: TLF 1, Meier Hans"),
+            ("incident", {"action": "items_returned"}, "TLF 1", "Zurück von «Keller»: TLF 1"),
+            ("incident", {"action": "items_moved"}, None, "Übernommen von «Keller»"),
+            ("field", {"type": "field_request_moved"}, "Pumpe ×2", "Anforderung übernommen von «Keller»: Pumpe ×2"),
+            ("field", {"type": "field_request_returned"}, "Pumpe ×2", "Anforderung zurück von «Keller»: Pumpe ×2"),
+        ],
+    )
+    def test_work_that_moved_with_a_merge_says_what_and_from_where(self, kind: str, data: dict, text: str, line: str):
+        row = _row(kind, datetime(2026, 6, 1, 9, 0, tzinfo=UTC), data=data | {"other_title": "Keller"}, text=text)
+        assert journal_row_text(row) == line
 
     def test_pdf_renders_journal_chapter_with_full_mix(self, simple_event: Event, simple_incident: Incident):
         data = _journal_fixture_data(simple_event, simple_incident)

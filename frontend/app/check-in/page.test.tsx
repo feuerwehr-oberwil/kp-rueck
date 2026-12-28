@@ -108,6 +108,17 @@ describe('/check-in', () => {
     expect(toast).not.toHaveBeenCalled()
   })
 
+  it('finds a name part with a space behind it, as a phone keyboard leaves it, and offers no guest', async () => {
+    roster()
+    const user = userEvent.setup()
+    renderWithIntl(<CheckInPage />)
+
+    await user.type(await screen.findByPlaceholderText('Personal suchen …'), 'Reto ')
+
+    expect(screen.getByRole('button', { name: /Acker Reto/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /als Gast/ })).toBeNull()
+  })
+
   it('a check-out says so with «Rückgängig», which checks the person back in', async () => {
     roster()
     api.checkOutPersonnel.mockResolvedValue(undefined)

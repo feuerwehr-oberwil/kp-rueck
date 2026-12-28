@@ -728,7 +728,10 @@ async def run_once(setup: bool) -> bool:
 
 # Photos taken here go up at this pace; a sync round runs every few seconds.
 PHOTO_PUSH_EVERY = timedelta(seconds=30)
+# A photo the hosted board refuses waits this long, and is logged once per answer.
+PHOTO_PUSH_RETRY_AFTER = timedelta(minutes=15)
 _photos_pushed_at: datetime | None = None
+_photo_refused: dict[tuple[str, str], tuple[datetime, int]] = {}
 _reported_held: set[str] = set()
 
 
@@ -873,12 +876,23 @@ async def _push_photos(
     resp.raise_for_status()
     sent = 0
     for ref in resp.json()["missing"]:
+        key = (ref["incident_id"], ref["name"])
+        refused_at, refused_with = _photo_refused.get(key, (None, None))
+        if refused_at and now - refused_at < PHOTO_PUSH_RETRY_AFTER:
+            continue
         content = (photos_dir / ref["incident_id"] / ref["name"]).read_bytes()
         put = await client.put(
             f"/api/standby/photos/{ref['incident_id']}/{ref['name']}", content=content, headers=headers
         )
         if put.status_code == 200:
+            _photo_refused.pop(key, None)
             sent += 1
+        elif put.status_code == 429:
+            break  # too many at once, nothing wrong with this photo: the next round goes on
+        else:
+            _photo_refused[key] = (now, put.status_code)
+            if refused_with != put.status_code:
+                _log(f"WAIT   [photos] {'/'.join(key)}: the hosted board refused it (HTTP {put.status_code})")
     return sent
 
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { SearchEmptyState } from "@/components/ui/empty-state"
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
@@ -108,6 +108,14 @@ function comparePersonnel(a: ApiPersonnel, b: ApiPersonnel, column: SortColumn):
  * `isAdmin` unlocks the sync's «nicht mehr in Divera entfernen» option – deleting
  * personnel through the sync is admin-only on the backend (`remove_stale`).
  */
+/** The Grad short forms as their settings row holds them: without the empty ones, '' for none. */
+function abbreviationsToJson(abbreviations: Record<string, string>): string {
+  const clean = Object.entries(abbreviations)
+    .map(([role, abbreviation]) => [role, abbreviation.trim()])
+    .filter(([, abbreviation]) => abbreviation);
+  return clean.length > 0 ? JSON.stringify(Object.fromEntries(clean)) : '';
+}
+
 export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoMode?: boolean; isAdmin?: boolean }) {
   const t = useTranslations('settings');
   // On a phone: a read-only list, see the phone branch above the main return.
@@ -314,19 +322,27 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
    * render, so an empty input is a visible «default», not a mystery.
    */
   const [roleAbbreviations, setRoleAbbreviations] = useState<Record<string, string>>({});
+  /** The stored value as this form writes it; null until the settings are here. Without it the
+   *  empty fields would be saved over the station's short forms. */
+  const [storedAbbreviations, setStoredAbbreviations] = useState<string | null>(null);
   const abbreviationSaver = useSettingSaver(t('personnel.abbreviationsSaveError'));
+  /** One save after the other: the last edit is the one that stays on the server. */
+  const lastAbbreviationSave = useRef<Promise<boolean>>(Promise.resolve(true));
   useEffect(() => {
     apiClient
       .getAllSettings()
       .then((allSettings) => {
+        let stored: Record<string, string> = {};
         try {
           const parsed: unknown = JSON.parse(allSettings[RANK_ABBREVIATIONS_KEY] || '{}');
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            setRoleAbbreviations(parsed as Record<string, string>);
+            stored = parsed as Record<string, string>;
           }
         } catch {
-          // A malformed value renders as empty inputs; saving heals it.
+          // A malformed value renders as empty inputs; saving an edit heals it.
         }
+        setRoleAbbreviations(stored);
+        setStoredAbbreviations(abbreviationsToJson(stored));
       })
       .catch(() => {});
   }, []);
@@ -342,14 +358,19 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   };
 
   const saveRoleAbbreviations = async () => {
-    const clean = Object.fromEntries(
-      Object.entries(roleAbbreviations)
-        .map(([role, abbreviation]) => [role, abbreviation.trim()])
-        .filter(([, abbreviation]) => abbreviation),
-    );
-    const json = Object.keys(clean).length > 0 ? JSON.stringify(clean) : '';
+    const json = abbreviationsToJson(roleAbbreviations);
+    if (storedAbbreviations === null || json === storedAbbreviations) return;
+    // Counts as stored from here on: taking a change back while its save runs is a change again.
+    setStoredAbbreviations(json);
+    const saved = lastAbbreviationSave.current.then(() => abbreviationSaver.save(RANK_ABBREVIATIONS_KEY, json));
+    lastAbbreviationSave.current = saved;
+    if (!(await saved)) {
+      // What the server holds is not known now: the next field left writes, whatever it says.
+      setStoredAbbreviations('');
+      return;
+    }
     // The board reads the module mirror — update it now, not on next load.
-    if (await abbreviationSaver.save(RANK_ABBREVIATIONS_KEY, json)) setGlobalRankAbbreviations(json);
+    setGlobalRankAbbreviations(json);
   };
 
   const handleSaveRoleSortOrder = async (categories: Array<{ name: string; sort_order: number }>) => {
@@ -648,6 +669,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
                       placeholder={builtinAbbreviation(category.name)}
                       className="h-8 w-28 text-sm"
                       maxLength={12}
+                      disabled={storedAbbreviations === null}
                       onChange={(e) =>
                         setRoleAbbreviations((prev) => ({ ...prev, [category.name]: e.target.value }))
                       }
