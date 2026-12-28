@@ -609,17 +609,17 @@ export default function PhotoUpload({
       {/* No network and photos still in hand: not a fault, and the important
           sentence is the last one — the picture is on the phone, so nobody has
           to walk back and take it again. A phone that cannot store it says so
-          instead: then only this open page holds the picture. */}
-      {!online && queuedCount > 0 && (
+          instead, with a network too: then only this open page holds the picture. */}
+      {queuedCount > 0 && (!online || !allKept) && (
         <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-          <p className="font-medium">{t('offlineTitle', { count: queuedCount })}</p>
+          {!online && <p className="mb-0.5 font-medium">{t('offlineTitle', { count: queuedCount })}</p>}
           {allKept ? (
             <>
-              <p className="mt-0.5">{t('offlineBody')}</p>
+              <p>{t('offlineBody')}</p>
               <p className="mt-1 text-xs text-muted-foreground">{t('offlineHint')}</p>
             </>
           ) : (
-            <p className="mt-0.5">{t('notKept')}</p>
+            <p>{t('notKept')}</p>
           )}
         </div>
       )}

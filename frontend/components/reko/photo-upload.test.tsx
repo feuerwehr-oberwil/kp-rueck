@@ -223,4 +223,17 @@ describe('PhotoUpload – photos the KP has not confirmed', () => {
     // Sent from memory either way.
     expect(upload).toHaveBeenCalledOnce()
   })
+
+  it.each(['uploading', 'failed'])('says it also while the phone believes it is online (%s)', async status => {
+    vi.useFakeTimers()
+    device.blocked = true
+    upload.mockImplementation(() => (status === 'failed' ? Promise.reject(new Error('502')) : new Promise(() => {})))
+    const { container } = open('reko/i-1@p-1')
+    await take(container)
+    await act(async () => { await vi.advanceTimersByTimeAsync(6_000) })
+
+    expect(screen.queryByRole('button', { name: 'Verwerfen' }) !== null).toBe(status === 'failed')
+    expect(screen.getByText('Dieses Gerät kann Fotos nicht sichern. Seite offen lassen, bis alles gesendet ist.')).toBeInTheDocument()
+    expect(screen.queryByText(/auf Verbindung/)).not.toBeInTheDocument()
+  })
 })
