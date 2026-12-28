@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/render-with-intl";
 import userEvent from "@testing-library/user-event";
 
@@ -248,6 +248,29 @@ describe("the Grad short forms", () => {
 
     expect(updateSetting).not.toHaveBeenCalled();
     expect(field).toBeDisabled();
+  });
+
+  it("say that they did not load, and come by themselves with the next try", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      getAllSettings
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue({ "personnel.role_abbreviations": '{"Wachtmeister":"Wm"}' });
+      const { field } = await openShortForms();
+      expect(await screen.findByText("Nicht geladen")).toBeInTheDocument();
+      expect(field).toBeDisabled();
+
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(field).toBeEnabled();
+      expect(field).toHaveValue("Wm");
+      expect(screen.queryByText("Nicht geladen")).not.toBeInTheDocument();
+
+      // Loaded once is enough: a later answer would replace what somebody is typing.
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(getAllSettings).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("are written when one changed, not when a field was only visited", async () => {

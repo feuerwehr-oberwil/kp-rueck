@@ -1,7 +1,7 @@
 'use client';
 
 import { SearchEmptyState } from "@/components/ui/empty-state"
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
@@ -72,6 +72,7 @@ import {
 } from '@/lib/roster-order';
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader';
 import { useIsMobile } from '@/components/ui/use-mobile';
+import { usePolling } from '@/lib/hooks/use-polling';
 
 type SortColumn = 'name' | 'role' | 'status';
 
@@ -328,24 +329,30 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   const abbreviationSaver = useSettingSaver(t('personnel.abbreviationsSaveError'));
   /** One save after the other: the last edit is the one that stays on the server. */
   const lastAbbreviationSave = useRef<Promise<boolean>>(Promise.resolve(true));
-  useEffect(() => {
-    apiClient
-      .getAllSettings()
-      .then((allSettings) => {
-        let stored: Record<string, string> = {};
-        try {
-          const parsed: unknown = JSON.parse(allSettings[RANK_ABBREVIATIONS_KEY] || '{}');
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            stored = parsed as Record<string, string>;
-          }
-        } catch {
-          // A malformed value renders as empty inputs; saving an edit heals it.
-        }
-        setRoleAbbreviations(stored);
-        setStoredAbbreviations(abbreviationsToJson(stored));
-      })
-      .catch(() => {});
+  const [abbreviationsFailed, setAbbreviationsFailed] = useState(false);
+  const loadAbbreviations = useCallback(async () => {
+    let allSettings: Record<string, string>;
+    try {
+      allSettings = await apiClient.getAllSettings();
+    } catch {
+      setAbbreviationsFailed(true);
+      return;
+    }
+    let stored: Record<string, string> = {};
+    try {
+      const parsed: unknown = JSON.parse(allSettings[RANK_ABBREVIATIONS_KEY] || '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        stored = parsed as Record<string, string>;
+      }
+    } catch {
+      // A malformed value renders as empty inputs; saving an edit heals it.
+    }
+    setRoleAbbreviations(stored);
+    setStoredAbbreviations(abbreviationsToJson(stored));
+    setAbbreviationsFailed(false);
   }, []);
+  // Asks again until the settings are here, then never: a later answer would replace an edit.
+  usePolling(loadAbbreviations, { intervalMs: 10_000, enabled: storedAbbreviations === null });
 
   /** The built-in default an empty field falls back to — shown as placeholder.
    *  Computed WITHOUT the station overrides, or editing a row would show the
@@ -677,6 +684,9 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
                     />
                   </div>
                 ))}
+                {abbreviationsFailed && (
+                  <p role="status" className="text-sm text-destructive">{t('common.loadError')}</p>
+                )}
                 {/* One setting holds all of them: one line under the list. */}
                 <SettingSaveLine
                   saving={abbreviationSaver.isSaving(RANK_ABBREVIATIONS_KEY)}
