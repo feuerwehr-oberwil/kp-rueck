@@ -562,12 +562,17 @@ there yet.
   read its own backups. Whoever may open the folder sees dates, sizes and random names.
 - **When it runs:** at 01:47, 02:47, 03:47 and 04:47 (Europe/Zurich), until one succeeded. The first
   night copies all photos, one at a time; what a night does not finish, the next one continues. While
-  a real Ereignis is active, more than 200 MB of new photos wait; a normal night goes through.
-- **When it fails:** the log says `BACKUP FAILED` with the reason. After two days without a success the
-  board reports «failed» to the monitor behind `HEALTHCHECK_PING_URL` (§7). ⚠️ Without that monitor
-  only the log shows it, so set both.
+  a real Ereignis is active, the first copy does not start, and later more than 200 MB of new photos
+  wait; a normal night goes through.
+- **When it fails:** the log says `BACKUP FAILED` with the reason. After two days without a success,
+  counted from the switch-on, the board reports «failed» to the monitor behind `HEALTHCHECK_PING_URL`
+  (§7). It also does so when a backup works but cannot delete old ones. ⚠️ Without that monitor only
+  the log shows it, so set both.
+- **When a photo is missing on the volume:** the backup is made without it, and the log names the photo.
 - **Where it never runs:** `DEPLOYMENT_ROLE=staging` or `standby`, a Railway environment that is not
   named `production`, a development machine and the public demo, whatever their settings say.
+- ⚠️ **A cloned project** looks like the live one. Remove the `OFFSITE_BACKUP_*` settings from it before
+  it starts: two boards in one folder delete each other's files.
 - **What it needs:** temporary space on the photo volume for the encrypted dump and the largest photo.
 - ⚠️ `SECRET_KEY` and `AUTH_SECRET_KEY` are not in it. Keep them in the password manager.
 
@@ -585,7 +590,8 @@ there yet.
    `POST /drives/{drive-id}/items/{folder-id}/permissions` with
    `{"roles": ["write"], "grantedToV2": {"application": {"id": "<client id>"}}}`, for example in
    Graph Explorer. The same drive id and folder id are the settings below.
-5. Set all six variables and restart. A half-set group stops the start and names what is missing.
+5. Set all six variables and create the container again (`docker compose up -d`; a `restart` keeps the
+   old settings. Railway deploys by itself). A half-set group stops the start and names what is missing.
    `OFFSITE_BACKUP_TENANT_ID`, `OFFSITE_BACKUP_CLIENT_ID`, `OFFSITE_BACKUP_CLIENT_SECRET`,
    `OFFSITE_BACKUP_DRIVE_ID`, `OFFSITE_BACKUP_FOLDER_ID`, `OFFSITE_BACKUP_AGE_RECIPIENT`.
 6. The next morning, look for `Off-site backup complete` in the log, then **do one restore** as below
@@ -594,8 +600,9 @@ there yet.
 The app may also delete in this folder, because it removes expired backups. SharePoint keeps deleted
 files in its recycle bin for 93 days, so a stolen app secret does not end every copy at once.
 
-**Restore.** The target must be empty: a new database without tables and an empty photo directory.
-The script refuses anything else.
+**Restore.** The target must be empty: a new database without tables and an empty photo directory
+(`lost+found` and similar files of the volume itself may be there). The script refuses anything else.
+⚠️ No board may run on the target during the restore: the script cannot see that.
 
 1. Copy the whole backup folder, the subfolder `kp-rueck-files` included, to the machine that restores
    (OneDrive sync, or «Download» in the browser and unpack it). Put the private key file beside it.
@@ -611,10 +618,13 @@ The script refuses anything else.
 
 3. Run it again without `--check` and with the target: `-e RESTORE_DATABASE_URL` (exported before, so
    the password is in no command line). `--set <name>` takes an older night than the newest.
-4. It checks every file against its checksum, restores the database in one transaction and compares the
-   number of rows of every table. A wrong key, a missing file or a cut file stops it, and the target
-   stays as it was. For a volume that this machine cannot mount, restore into a local directory and
-   copy its content there. The backend takes ownership of the files when it starts.
+4. It checks every file against its checksum, moves the files into place, then restores the database in
+   one transaction and compares the number of rows of every table. A wrong key, a missing file or a cut
+   file stops it, and the target stays as it was. If the machine stops in between, the database is
+   still empty: empty the photo directory and run it again. Exit code 0 is a complete backup; **3 and
+   «INCOMPLETE»** mean that photos were already missing when the backup was made; the script names them.
+   For a volume that this machine cannot mount, restore into a local directory and copy its content
+   there. The backend takes ownership of the files when it starts.
 5. Start the board with the **same `SECRET_KEY` and `AUTH_SECRET_KEY`** as before, log in, open an
    incident with photos.
 
@@ -672,6 +682,8 @@ monitor (healthchecks.io, or a «Push» monitor in Uptime Kuma), then `docker co
   the host is off, or the uplink is gone.
 - With the off-site backup switched on (§6.3) and none for two days, it posts to `<URL>/fail` instead
   with the reason as text, the Healthchecks convention: the monitor alerts although the board runs.
+  An Uptime Kuma push monitor does not know `/fail`: it alerts because the ping is missing, without
+  the reason.
 - Give the check a period of 1 minute and a few minutes of grace.
 - Empty (the default) = no job. A ping that fails is logged and nothing more: a monitoring
   outage cannot disturb the board.
