@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app import offsite_store
-from app.background import heartbeat, offsite_backup
+from app.background import heartbeat, jobs, offsite_backup
 from app.config import Settings, settings
 from app.models import Event, Incident, RekoReport, Setting
 from app.offsite_store import BackupError
@@ -216,12 +216,40 @@ async def test_two_days_without_a_success_turn_the_monitor_red(live, session_fac
     def ago(hours: int) -> str:
         return (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
 
+    async def note_switch() -> dict:
+        await offsite_backup.note_switch(session_factory)
+        async with session_factory() as db:
+            return json.loads((await db.get(Setting, offsite_backup.STATUS_KEY)).value)
+
+    def said(monitor: tuple[list, list]) -> str:
+        got, [failed] = monitor
+        assert got == [] and failed.args == ("https://hc-ping.com/check/fail",)
+        return failed.kwargs["content"].decode()
+
+    # Not even the switch-on was noted: the job never ran.
+    assert said(await ping()) == "Externe Sicherung: überfällig (noch keine erfolgreich)"
+    assert (await note_switch())["since"] == (await note_switch())["since"]  # a restart changes nothing
     assert (await ping(since=ago(40)))[1] == []
     assert (await ping(since=ago(90), last_success=ago(47)))[1] == []
+    assert (await ping(since=ago(1), last_success=ago(900)))[1] == []  # on again after months
     for overdue in ({"since": ago(50)}, {"since": ago(90), "last_success": ago(49)}):
-        got, [failed] = await ping(**overdue)
-        assert got == [] and failed.args == ("https://hc-ping.com/check/fail",)
-        body = failed.kwargs["content"].decode()
+        body = said(await ping(**overdue))
         assert body.startswith("Externe Sicherung: überfällig") and "403" not in body
+    kept = {"since": ago(90), "last_success": ago(1), "report": {"cleanupError": "the object list of x"}}
+    assert said(await ping(**kept)) == "Externe Sicherung: alte Sicherungen nicht gelöscht"
+
+    monkeypatch.setattr(offsite_backup, "_status", AsyncMock(side_effect=OSError))
+    assert said(await ping()) == "Externe Sicherung: Stand nicht lesbar"
     monkeypatch.setattr(settings, "offsite_backup_folder_id", "")
-    assert (await ping(since=ago(50)))[1] == []
+    assert (await ping())[1] == []
+
+
+async def test_the_app_notes_the_switch_when_it_starts(live, session_factory, monkeypatch):
+    monkeypatch.setattr("app.database.async_session_maker", session_factory)
+    [job] = [job for job in jobs.lifespan_jobs(AsyncIOScheduler()) if job.name == "offsite_backup"]
+    for folder, noted in (("folder", True), ("", False)):
+        monkeypatch.setattr(settings, "offsite_backup_folder_id", folder)
+        await jobs.start_jobs([job], standby=False, demo=False)
+        async with session_factory() as db:
+            row = await db.get(Setting, offsite_backup.STATUS_KEY)
+            assert row is not None and bool(json.loads(row.value)["since"]) is noted

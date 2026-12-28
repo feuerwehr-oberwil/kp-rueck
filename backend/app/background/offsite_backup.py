@@ -168,17 +168,30 @@ async def _record(sessions: Sessions, **changes: Any) -> None:
         await db.commit()  # a job of its own, no request around it
 
 
+async def note_switch(sessions: Sessions) -> None:
+    """Keep the moment this backup was switched on (``since``), and drop it when it is off, so that
+    :func:`overdue` also misses a backup whose job never runs."""
+    async with sessions() as db:
+        noted = bool((await _status(db)).get("since"))
+    if enabled() and not noted:
+        await _record(sessions, since=datetime.now(UTC).isoformat())
+    elif noted and not enabled():
+        await _record(sessions, since=None, report=None)
+
+
 async def overdue(db: AsyncSession) -> str | None:
-    """What the monitor's alert says when there was no backup for ``OVERDUE``, else None. Counted from
-    the first attempt while none has succeeded."""
+    """What the monitor's alert says when there was no backup for ``OVERDUE``, counted from the
+    switch-on if that is later (never noted: at once), or when old sets could not be deleted."""
     if not enabled():
         return None
     status = await _status(db)
-    since = status.get("last_success") or status.get("since")
-    if since is None or datetime.now(UTC) - datetime.fromisoformat(since) <= OVERDUE:
-        return None
+    succeeded = status.get("last_success")
+    known = [datetime.fromisoformat(stamp) for stamp in (succeeded, status.get("since")) if stamp]
     # The reason stays in the log: the monitor is somebody else's server.
-    last = f"letzte am {since[:16].replace('T', ' ')} UTC" if "last_success" in status else "noch keine erfolgreich"
+    if known and datetime.now(UTC) - max(known) <= OVERDUE:
+        failed = (status.get("report") or {}).get("cleanupError")
+        return "Externe Sicherung: alte Sicherungen nicht gelöscht" if failed else None
+    last = f"letzte am {succeeded[:16].replace('T', ' ')} UTC" if succeeded else "noch keine erfolgreich"
     return f"Externe Sicherung: überfällig ({last})"
 
 
@@ -197,7 +210,7 @@ async def attempt(engine: AsyncEngine, sessions: Sessions) -> None:
             status = await _status(db)
         if (last := status.get("last_success")) and now - datetime.fromisoformat(last) < FRESH:
             return
-        await _record(sessions, since=status.get("since", now.isoformat()), last_attempt=now.isoformat())
+        await _record(sessions, since=status.get("since") or now.isoformat(), last_attempt=now.isoformat())
         async with httpx.AsyncClient(timeout=120) as client:
             report = await run(engine, sessions, client)
         await _record(sessions, last_success=datetime.now(UTC).isoformat(), error=None, report=report)
@@ -209,8 +222,16 @@ async def attempt(engine: AsyncEngine, sessions: Sessions) -> None:
         logger.info("Off-site backup complete: %s", report)
 
 
+async def start(scheduler: AsyncIOScheduler) -> None:
+    """At the start of the app (background/jobs.py)."""
+    from app.database import async_session_maker
+
+    schedule(scheduler)
+    await note_switch(async_session_maker)
+
+
 def schedule(scheduler: AsyncIOScheduler) -> None:
-    """Add the nightly attempts to the app's scheduler (background/jobs.py). Nothing when off."""
+    """Add the nightly attempts to the app's scheduler. Nothing when off."""
     if not enabled():
         logger.info("Off-site backup disabled (OFFSITE_BACKUP_* unset, or not the live board)")
         return

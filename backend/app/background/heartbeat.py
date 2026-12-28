@@ -13,8 +13,8 @@ answers the check `GET /health` runs. A live process on a dead Postgres serves n
 pings stop too and the monitor alerts.
 
 A board that runs without its off-site backup needs a person too: when that is overdue
-(background/offsite_backup.py) the ping goes to ``<url>/fail`` with the reason as its body, the
-Healthchecks convention, so the alert says why.
+or cannot delete its old sets (background/offsite_backup.py) the ping goes to ``<url>/fail`` with the
+reason as its body, the Healthchecks convention, so the alert says why.
 
 Fail-open towards the monitor. No URL configured → the job is never scheduled. A failed ping is
 logged and swallowed: a monitoring outage must never disturb an operational deployment, and a
@@ -71,14 +71,14 @@ async def _database_answers(session_maker: Callable[[], AsyncSession]) -> bool:
 
 
 async def _concern(session_maker: Callable[[], AsyncSession]) -> str | None:
-    """What needs a person although the board runs. A question that fails must not cost the ping."""
+    """What needs a person although the board runs. A backup whose status cannot be read counts."""
     try:
         async with asyncio.timeout(DB_CHECK_TIMEOUT_SECONDS):
             async with session_maker() as db:
                 return await offsite_backup.overdue(db)
     except Exception:
-        logger.warning("Heartbeat: the backup status is unreadable (pinging success)", exc_info=True)
-        return None
+        logger.warning("Heartbeat: the backup status is unreadable", exc_info=True)
+        return "Externe Sicherung: Stand nicht lesbar" if offsite_backup.enabled() else None
 
 
 async def ping(session_maker: async_sessionmaker[AsyncSession] | None = None) -> bool:

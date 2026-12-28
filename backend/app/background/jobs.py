@@ -133,7 +133,7 @@ def lifespan_jobs(scheduler: AsyncIOScheduler) -> tuple[Job, ...]:
         # The station's published roster file; nothing without a source. The demo's roster is its seed.
         Job(name="roster_snapshot", start=on(roster_snapshot.schedule), standby="skip", demo="skip"),
         # Nothing without OFFSITE_BACKUP_*. The mirror has the hosted board's data, the demo none.
-        Job(name="offsite_backup", start=on(offsite_backup.schedule), standby="skip", demo="skip"),
+        Job(name="offsite_backup", start=lambda: offsite_backup.start(scheduler), standby="skip", demo="skip"),
         # The demo's reset empties the audit log (background/demo_reset.py).
         Job(name="audit_cleanup", start=on(audit_cleanup.schedule), standby="skip", demo="skip"),
         # A fresh demo on every boot, and at midnight while somebody uses it. Required: a boot
