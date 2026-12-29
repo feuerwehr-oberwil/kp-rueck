@@ -41,6 +41,7 @@ from ..services import duplicates, incident_display, incident_history, kp_front_
 from ..services.audit import log_action
 from ..services.board_cards import board_response, broadcast_repointed
 from ..services.rapport_rows import STATUS_LABELS
+from ..storable_body import StorableRoute
 from ..utils.answers import EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
@@ -54,7 +55,7 @@ from ..websocket_manager import (
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/incidents", tags=["incidents"])
+router = APIRouter(prefix="/incidents", tags=["incidents"], route_class=StorableRoute)
 
 
 @router.get("/", response_model=list[schemas.IncidentResponse])

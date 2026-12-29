@@ -181,6 +181,18 @@ describe('field report autosave', () => {
     expect(saveRekoDraft).toHaveBeenLastCalledWith('same-incident', 'link-a', { summary_text: 'A' })
   })
 
+  it('takes its own draft up again when the server dropped a broken character from it', async () => {
+    vi.useFakeTimers()
+    const first = await openReport('link-a', 'report-a', 'A')
+    saveRekoDraft.mockRejectedValueOnce(new TypeError('B landed but the response was lost'))
+    fireEvent.change(screen.getByDisplayValue('A'), { target: { value: 'B\ud83d' } })
+    await tick()
+    fireEvent.change(screen.getByDisplayValue('B\ud83d'), { target: { value: 'B\ud83d im Keller' } })
+    first.unmount()
+    await openReport('link-a', 'report-a', 'B')
+    expect(screen.getByDisplayValue('B im Keller')).toBeInTheDocument()
+  })
+
   it('lets the crew recover each unsent version without erasing the other one', async () => {
     vi.useFakeTimers()
     const first = await openReport('link-a', 'report-a')

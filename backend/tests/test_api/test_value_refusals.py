@@ -5,7 +5,8 @@ Two parts hold it:
 - the request models and the routes: a new Einsatz takes both coordinates or none, a change takes
   no null for a column that needs a value, and an id of a row that is gone answers «nicht gefunden»;
 - one handler for a value that does not fit the database (`app/value_refusal.py`): a number out of
-  range, a text that is too long, a NUL character, a text that is no id.
+  range, a text that is too long, a NUL character, a text that is no id. The texts that people write
+  in an Einsatz lose such a character instead (`test_storable_text.py`).
 
 An error of a rule between rows (the same value two times, a row that is missing) is not in the
 handler: it can be a defect of the code, and it must stay a server error.
@@ -223,7 +224,7 @@ NUL: list[Case] = [
     ("POST", "/api/materials/", None, {"name": "Pumpe\x00", "type": "Pumpe", "location": "Magazin"}),
     ("POST", "/api/events/", None, {"name": "Sturm\x00"}),
     ("POST", "/api/incident-groups/", None, {"event_id": "{event}", "name": "Nord\x00"}),
-    ("POST", "/api/events/{event}/journal", None, {"text": "Funk\x00", "client_id": "nul-1"}),
+    ("POST", "/api/events/{event}/journal", None, {"text": "Funk", "client_id": "nul\x00"}),
     ("PATCH", "/api/settings/funkrufname", None, {"value": "Florian\x00"}),
 ]
 LONG: list[Case] = [

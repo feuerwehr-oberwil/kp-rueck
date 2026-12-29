@@ -85,13 +85,14 @@ from ..services.tokens import (
     generate_form_token,
     validate_feld_token,
 )
+from ..storable_body import StorableRoute
 from ..utils.answers import EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, FeldDoorRefusal, photo_file, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..websocket_manager import broadcast_incident_update, broadcast_personnel_update
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/feld", tags=["feld"])
+router = APIRouter(prefix="/feld", tags=["feld"], route_class=StorableRoute)
 
 # The reasons of these routes, for the API description.
 _OTHER_PERSON = "The link is not of this person, or the person has nothing in this Ereignis."

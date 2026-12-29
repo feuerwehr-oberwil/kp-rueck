@@ -94,7 +94,8 @@ async def _guard_text_base(
         if field not in update_data:
             continue
         current = getattr(incident, field) or ""
-        if current in (base, update_data[field] or ""):
+        # The base as the client typed it: the columns hold it stripped (`IncidentUpdate`).
+        if current in (base, base.strip(), update_data[field] or ""):
             continue
         last = (
             await db.execute(

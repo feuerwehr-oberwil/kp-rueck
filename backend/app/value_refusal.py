@@ -5,6 +5,9 @@ in `main.py` for each route: a number out of the range of its column, a text lon
 column, a NUL character in a text, a text that is no id. The answer is a short German reason
 and no detail of the database.
 
+The texts that people write in an Einsatz never get here with a NUL character: their routes drop it
+and store the rest (`storable_body.py`). Their ids, settings, station data and imports do.
+
 Not here, on purpose: an error of a rule between rows (unique, foreign key, not null, check).
 Such an error can be a defect of the code. It stays a server error, so the log shows it.
 """

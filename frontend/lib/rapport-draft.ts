@@ -17,6 +17,7 @@ import type {
   ApiRapportVehicleRow,
   ApiSchadenplatzRapport,
 } from '@/lib/api/types'
+import { storable } from '@/lib/utils/storable-text'
 
 /** The form's own state — flat, all strings where the input is a string. */
 export interface RapportFormData {
@@ -108,9 +109,10 @@ export interface RapportDraft {
  */
 export function mergeDraft(
   server: ApiSchadenplatzRapport,
-  local: RapportDraft | null,
+  stored: RapportDraft | null,
 ): { form: RapportFormData; usedLocal: boolean; leftOut: string[] } {
   const theirs = toFormData(server)
+  const local = storable(stored)
   if (!local) return { form: theirs, usedLocal: false, leftOut: [] }
 
   const mine: RapportFormData = { ...EMPTY_RAPPORT_FORM, ...local.data }

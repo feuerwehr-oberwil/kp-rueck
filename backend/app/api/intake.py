@@ -41,13 +41,14 @@ from ..services.tokens import (
     generate_form_token,
     validate_form_token,
 )
+from ..storable_body import StorableRoute
 from ..utils.answers import EVENT_ARCHIVED, LINK_ENDED, NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_incident_update
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/intake", tags=["intake"])
+router = APIRouter(prefix="/intake", tags=["intake"], route_class=StorableRoute)
 
 #: Form-token flavour for the receipt. Deliberately its own string: the reko
 #: form's token is checked with ``form_type="reko"``, so a receipt cannot be
