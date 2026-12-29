@@ -1244,7 +1244,9 @@ async def _send_lost(client: AsyncClient, front: StubFront, card: Incident, *, a
 async def test_a_merge_after_a_lost_answer_opens_no_second_einsatz(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront, arrives: bool
 ):
-    survivor = await _card(db_session, test_incident, "Rauch im Treppenhaus")
+    survivor = await _card(
+        db_session, test_incident, "Rauch im Treppenhaus", created_at=datetime.now(UTC) + timedelta(minutes=5)
+    )
     await _send_lost(editor_client, front, test_incident, arrives=arrives)
     await _merge(editor_client, test_incident, survivor)
 
@@ -1257,6 +1259,7 @@ async def test_a_merge_after_a_lost_answer_opens_no_second_einsatz(
     # What was confirmed is what went, under the first send's reference.
     assert json.loads(front.requests[-1].content) == shown["alarm"]
     assert shown["alarm"]["title"] == "Rauch im Treppenhaus"
+    assert shown["alarm"]["started_at"] == json.loads(front.requests[0].content)["started_at"]
     assert list(front.known) == [("kp-rueck", str(test_incident.id))]
     assert sent.json()["created"] is not arrives
     assert await _status(editor_client, survivor) == ("unconfirmed" if arrives else "same")

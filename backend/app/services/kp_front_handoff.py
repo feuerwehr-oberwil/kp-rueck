@@ -256,14 +256,22 @@ async def _first_send(db: AsyncSession, incident: Incident) -> FirstSend:
             its_pair = await upstream(db, card)
             # Every try named the alarm it still has: KP Front finds it by that alarm too.
             by_alarm = its_pair != (None, None) and its_pair == _upstream_of(noted)
-            sends.append((noted.source_id, its_pair if by_alarm else None))
+            sends.append((noted.source_id, its_pair if by_alarm else None, card.created_at))
     if not sends:
         return FirstSend(alarm, started_at is not None, pair)
     # A send that only its reference finds goes first.
     first = min(sends, key=lambda send: (send[1] is not None, send[0] != alarm.source_id))
     others = [send for send in sends if send is not first]
-    pair = next((its_pair for _, its_pair in others if its_pair), pair)
-    alarm = alarm.model_copy(update={"source_id": first[0], "upstream_source": pair[0], "upstream_id": pair[1]})
+    pair = next((its_pair for _, its_pair, _ in others if its_pair), pair)
+    alarm = alarm.model_copy(
+        update={
+            "source_id": first[0],
+            "upstream_source": pair[0],
+            "upstream_id": pair[1],
+            # Without an alarm time, when the card under that reference was typed in.
+            "started_at": started_at or first[2],
+        }
+    )
     lookup = (SOURCE, others[0][0]) if others and pair == (None, None) else pair
     return FirstSend(alarm, started_at is not None, lookup)
 
