@@ -15,6 +15,8 @@ class AuditLogEntry(BaseModel):
 
     id: UUID
     user_id: UUID | None = None
+    # The account's display name (or its login), read with the row; None = the system.
+    user_name: str | None = None
     action_type: str
     # Stays a bare `str`, and is NOT the assignment `ResourceType`. This is whatever the
     # audited action touched – 'setting', 'bulk_data', 'incident', 'user', 'event',

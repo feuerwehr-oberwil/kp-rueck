@@ -140,6 +140,12 @@ describe('MobileBottomNavigation tabs', () => {
     renderWithIntl(<MobileBottomNavigation currentPage="map" />)
     await userEvent.click(screen.getByRole('button', { name: 'Personal' }))
     expect(screen.getByTestId('quick-sheet')).toHaveTextContent('personnel')
+    expect(screen.getByRole('button', { name: 'Personal' })).toHaveClass('bg-foreground/[0.09]')
+  })
+
+  it('keeps the Personal tile lit on Einstellungen › Personal', () => {
+    renderWithIntl(<MobileBottomNavigation currentPage="personnel" />)
+    expect(screen.getByRole('button', { name: 'Personal' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('keeps Personal shut without an Ereignis', () => {

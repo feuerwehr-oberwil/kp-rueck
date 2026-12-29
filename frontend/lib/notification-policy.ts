@@ -74,11 +74,24 @@ export const TOAST_BURST_LIMIT = 3
  */
 export const TOAST_STORM_THRESHOLD = 9
 
+/** «1h 16' im Status «Reko»»: a card has stood in one column past its limit. Not the other
+ *  `time_overdue` row (finished, but not archived). */
+export function isLongWait(notification: Pick<Notification, 'type' | 'params'>): boolean {
+  return notification.type === 'time_overdue' && notification.params?.variant === 'status'
+}
+
+/** How many Einsätze those warnings are about (two warnings of one Einsatz count once). */
+export const longWaitCount = (notifications: readonly Notification[]): number =>
+  new Set(notifications.filter(isLongWait).map((n) => n.incident_id ?? n.id)).size
+
 export interface ToastPlan {
   /** Toasted individually, oldest first — the order they happened in. */
   toast: Notification[]
   /** Not toasted individually; summarised as "+N weitere" (0 = no summary). */
   overflow: Notification[]
+  /** Long-wait warnings said in ONE message («8 Einsätze warten lange»); empty when there is only
+   *  one open, which is toasted with its own text. */
+  longWaits: Notification[]
   /** Bell/sidebar only — no toast, no summary. */
   quiet: Notification[]
   /** The batch reached `TOAST_STORM_THRESHOLD`: `toast` is empty, `overflow` is all of it, and
@@ -96,26 +109,34 @@ export interface ToastPlan {
  * Ordering is oldest-first. The API returns `created_at DESC`, and firing the
  * toasts in that order made a burst read backwards *and* put the oldest event
  * on top of the stack.
+ *
+ * `openLongWaits`: how many Einsätze have an open long-wait warning, the ones shown before included –
+ * a second one that arrives later joins the first in one message.
  */
 export function planToastBurst(
   notifications: Notification[],
-  limit: number = TOAST_BURST_LIMIT
+  limit: number = TOAST_BURST_LIMIT,
+  openLongWaits: number = longWaitCount(notifications)
 ): ToastPlan {
   const ordered = [...notifications].sort(byOccurrence)
 
   const quiet: Notification[] = []
   const urgent: Notification[] = []
   const normal: Notification[] = []
+  const longWaits = openLongWaits > 1 ? ordered.filter(isLongWait) : []
 
   for (const notification of ordered) {
+    if (longWaits.includes(notification)) continue
     const policy = toastPolicyFor(notification)
     if (policy === 'quiet') quiet.push(notification)
     else if (policy === 'urgent') urgent.push(notification)
     else normal.push(notification)
   }
 
-  if (urgent.length + normal.length >= TOAST_STORM_THRESHOLD) {
-    return { toast: [], overflow: [...urgent, ...normal].sort(byOccurrence), quiet, storm: true }
+  // The one long-wait message counts as one, here and in the budget below.
+  const merged = longWaits.length > 0 ? 1 : 0
+  if (urgent.length + normal.length + merged >= TOAST_STORM_THRESHOLD) {
+    return { toast: [], overflow: [...urgent, ...normal, ...longWaits].sort(byOccurrence), longWaits: [], quiet, storm: true }
   }
 
   // Urgent first come, urgent first served: they take the budget, and if they
@@ -124,11 +145,11 @@ export function planToastBurst(
   // The "+N weitere" summary occupies a slot of its own, so it is subtracted
   // from the budget whenever it will be needed — otherwise the cap that exists
   // to keep the stack short is quietly one taller than it claims.
-  const budget = Math.max(0, limit - urgent.length)
+  const budget = Math.max(0, limit - urgent.length - merged)
   const room = normal.length > budget ? Math.max(0, budget - 1) : budget
   const toast = [...urgent, ...normal.slice(0, room)].sort(byOccurrence)
 
-  return { toast, overflow: normal.slice(room), quiet, storm: false }
+  return { toast, overflow: normal.slice(room), longWaits, quiet, storm: false }
 }
 
 /** Oldest first. Same-millisecond ties (a seeded event, a bulk evaluation) must still have ONE

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   toastCalls: [] as Array<{ level: string; title: unknown; options: Record<string, unknown> }>,
   dismiss: vi.fn(),
   navigateToIncident: vi.fn(),
+  openSidebar: vi.fn(),
   dismissNotification: vi.fn(),
   notifications: [] as Notification[],
   operations: [] as Array<{ id: string; status: string; assignedReko?: { id: string; name: string } | null }>,
@@ -58,7 +59,7 @@ vi.mock("@/lib/contexts/notification-context", () => ({
     dismissNotification: mocks.dismissNotification,
     isSidebarOpen: false,
     settings: DEFAULT_NOTIFICATION_SETTINGS,
-    openSidebar: vi.fn(),
+    openSidebar: mocks.openSidebar,
     navigateToIncident: mocks.navigateToIncident,
     canNavigateToIncident: mocks.canNavigateToIncident,
   }),
@@ -146,6 +147,25 @@ describe("NotificationToasts", () => {
     expect(mocks.toastCalls).toHaveLength(1)
     expect(mocks.toastCalls[0].title).toBe("12 offene Meldungen")
     expect(mocks.toastCalls[0].options.id).toBe("notification-overflow")
+  })
+
+  it("says eight long waits in one message whose button opens the list", () => {
+    mocks.notifications = Array.from({ length: 8 }, (_, i) =>
+      fieldMessage({ id: `wait-${i}`, type: "time_overdue", severity: "critical", incident_id: `i-${i}`, params: { variant: "status" } }),
+    )
+    render(
+      <NextIntlClientProvider locale="de" messages={loadMessages("de")}>
+        <NotificationToasts />
+      </NextIntlClientProvider>,
+    )
+    expect(mocks.toastCalls).toHaveLength(1)
+    const { title, options } = mocks.toastCalls[0]
+    expect(title).toBe("8 Einsätze warten lange")
+    const action = options.action as { label: string; onClick: () => void }
+    expect(action.label).toBe("Anzeigen")
+    action.onClick()
+    expect(mocks.openSidebar).toHaveBeenCalled()
+    expect(mocks.dismissNotification).not.toHaveBeenCalled()
   })
 
   it("reads what is asked first, then where · who, with the field glyph", () => {

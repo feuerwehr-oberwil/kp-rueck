@@ -139,6 +139,22 @@ describe('planToastBurst', () => {
     expect(new Set(seen).size).toBe(burst.length)
   })
 
+  it('says several long waits in one message, and leaves a single one its own text', () => {
+    const wait = (incident_id: string, params: Notification['params'] = { variant: 'status' }) =>
+      make('time_overdue', 'critical', { incident_id, params })
+    const eight = Array.from({ length: 8 }, (_, i) => wait(`i-${i}`))
+    const other = make('field_message', 'info')
+    expect(planToastBurst([...eight, other])).toMatchObject({ toast: [other], longWaits: eight, overflow: [] })
+
+    const one = wait('i-1')
+    expect(planToastBurst([one])).toMatchObject({ toast: [one], longWaits: [] })
+    // A second one that arrives later joins the one already on screen.
+    expect(planToastBurst([one], TOAST_BURST_LIMIT, 2)).toMatchObject({ toast: [], longWaits: [one] })
+    // «Not archived yet» is another warning and keeps its text.
+    const others = [wait('i-1', { variant: 'archive' }), wait('i-2', { variant: 'archive' })]
+    expect(planToastBurst(others)).toMatchObject({ toast: others, longWaits: [] })
+  })
+
   it('does not mutate the input array', () => {
     const burst = [
       make('vehicle_arrived', 'info', { created_at: new Date(9000) }),

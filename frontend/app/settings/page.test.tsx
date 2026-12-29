@@ -332,7 +332,7 @@ describe('Einstellungen › Audit — Filter gehen an den Server, die Suche nich
 
     const [resourceSelect] = screen.getAllByRole('combobox').filter((el) => el.textContent === 'Alle Ressourcen')
     await user.click(resourceSelect)
-    await user.click(await screen.findByRole('option', { name: 'incident' }))
+    await user.click(await screen.findByRole('option', { name: 'Einsatz' }))
     await waitFor(() => expect(api.getAuditLogs).toHaveBeenLastCalledWith({ limit: 100, resource_type: 'incident' }))
 
     await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }))
@@ -346,7 +346,7 @@ describe('Einstellungen › Audit — Filter gehen an den Server, die Suche nich
     await screen.findByText('2 Einträge')
     const [actionSelect] = screen.getAllByRole('combobox').filter((el) => el.textContent === 'Alle Aktionen')
     await user.click(actionSelect)
-    await user.click(await screen.findByRole('option', { name: 'delete' }))
+    await user.click(await screen.findByRole('option', { name: 'Gelöscht' }))
     await waitFor(() => expect(api.getAuditLogs).toHaveBeenLastCalledWith({ limit: 100, action_type: 'delete' }))
   })
 

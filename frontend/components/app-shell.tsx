@@ -86,7 +86,8 @@ export function AppShell({ children }: AppShellProps) {
       <DeploymentBanner />
       <StandbyBand />
       <DemoBanner />
-      <div className="flex flex-1 min-h-0">
+      {/* `relative`: the box the notification rail lies in when it stands over the board. */}
+      <div className="relative flex flex-1 min-h-0">
         <main className="flex-1 min-h-0 overflow-auto">
           {children}
         </main>

@@ -13,6 +13,8 @@ import { isDisplayPath } from '@/lib/utils/display-retry'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { isStringArray, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
 import {
+  isLongWait,
+  longWaitCount,
   planToastBurst,
   supersededNewIncidentNotifications,
   TOAST_BURST_LIMIT,
@@ -23,6 +25,8 @@ import { NOTIFICATION_SOURCE_ICON } from './notification-source-icon'
 
 const TOAST_DATA_KEY = 'shownToastData'
 const LEGACY_TOAST_IDS_KEY = 'shownToastIds'
+/** One id for the merged long-wait message: a later warning updates it in place. */
+const LONG_WAIT_TOAST_ID = 'notification-long-wait'
 
 interface ShownToast {
   id: string
@@ -134,6 +138,9 @@ export function NotificationToasts() {
   // this, and never a wall display: it is a write on everybody's behalf.
   const { operations } = useOperations()
   const silencedIds = useRef<Set<string>>(new Set())
+  // A single long-wait toast that gives way to the merged one: gone from the screen, but nobody
+  // dismissed the warning, so it stays open in the bell.
+  const mergedIds = useRef<Set<string>>(new Set())
   const autoDismiss = isEditor && !isDisplay
   useEffect(() => {
     if (!autoDismiss) return
@@ -187,7 +194,12 @@ export function NotificationToasts() {
       // in whatever order the API happened to return.
       // From TOAST_STORM_THRESHOLD on (opening a busy Ereignis, a reconnect) nothing toasts on
       // its own: one summary with the whole count.
-      const { toast: toBeToasted, overflow, storm } = planToastBurst(newNotifications, TOAST_BURST_LIMIT)
+      const openLongWaits = notifications.filter((n) => !n.dismissed && isLongWait(n))
+      const { toast: toBeToasted, overflow, longWaits, storm } = planToastBurst(
+        newNotifications,
+        TOAST_BURST_LIMIT,
+        longWaitCount(openLongWaits),
+      )
 
       // Everything in the batch counts as seen, including the quiet and the
       // summarised ones: they are in the bell, and re-toasting them on the next
@@ -265,7 +277,7 @@ export function NotificationToasts() {
           icon: Icon ? <Icon aria-hidden="true" /> : undefined,
           // Dismiss notification when toast is closed by any means (editors only)
           onDismiss: () => {
-            if (isEditor) void dismissNotification(notification.id)
+            if (isEditor && !mergedIds.current.has(notification.id)) void dismissNotification(notification.id)
           },
         }
 
@@ -279,6 +291,26 @@ export function NotificationToasts() {
           toast.info(title, toastOptions)
         }
       })
+
+      // Closing it closes the message only: the warnings stay in the list it leads to.
+      if (longWaits.length > 0) {
+        for (const { id } of openLongWaits) {
+          mergedIds.current.add(id)
+          toast.dismiss(id)
+        }
+        const Timer = NOTIFICATION_SOURCE_ICON.time
+        toast.warning(tToasts('longWait', { count: longWaitCount(openLongWaits) }), {
+          id: LONG_WAIT_TOAST_ID,
+          icon: Timer ? <Timer aria-hidden="true" /> : undefined,
+          action: {
+            label: tToasts('longWaitAction'),
+            onClick: () => {
+              toast.dismiss(LONG_WAIT_TOAST_ID)
+              openSidebar()
+            },
+          },
+        })
+      }
 
       // The rest is one line, not fifteen toasts. Fixed id so a second burst
       // replaces the summary instead of stacking another one behind it.

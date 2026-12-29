@@ -6718,6 +6718,8 @@ export interface components {
             id: string;
             /** User Id */
             user_id?: string | null;
+            /** User Name */
+            user_name?: string | null;
             /** Action Type */
             action_type: string;
             /** Resource Type */

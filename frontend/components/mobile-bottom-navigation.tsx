@@ -55,9 +55,9 @@ import { useBellCount, useOpenFieldRequests } from '@/lib/hooks/use-field-reques
 import { useTodos } from '@/lib/hooks/use-todos'
 import { GPS_TODO_TYPES } from '@/lib/todos'
 
-/** The tiles that are a place: the two pages and «Mehr». Personal and Meldungen open a sheet
- *  over the page and are never where the operator is. */
-type NavTab = 'kanban' | 'map' | 'more'
+/** The tiles that can light: the two pages, «Mehr», and Personal – while its sheet is open and on
+ *  the personnel list of the Einstellungen. Meldungen opens a sheet over the page and never lights. */
+type NavTab = 'kanban' | 'map' | 'personnel' | 'more'
 
 /** The pages that show the bottom nav, and the tab each one lights: the two real tabs, «Mehr»
  *  for the Übungs-Steuerung reached from it, none for the Ereignis pill's pages («Alle
@@ -69,6 +69,7 @@ const TAB_OF_PAGE = {
   events: null,
   training: 'more',
   settings: null,
+  personnel: 'personnel',
   help: null,
 } as const satisfies Record<string, NavTab | null>
 
@@ -105,9 +106,10 @@ export function MobileBottomNavigation({
   // The tab just tapped, while its page is still on the way: it lights at once. Tied to the
   // page it was tapped on, so once the route has moved on (or back) it no longer applies.
   const [pending, setPending] = useState<{ tab: NavTab; from: NavPage } | null>(null)
-  const litTab: NavTab | null = pending?.from === currentPage ? pending.tab : TAB_OF_PAGE[currentPage]
   // The sheet a tile or Schnellzugriff opened over the page (`PhoneQuickSheets`, phone only).
   const [quickSheet, setQuickSheet] = useState<PhoneQuickSheet | null>(null)
+  const pageTab: NavTab | null = pending?.from === currentPage ? pending.tab : TAB_OF_PAGE[currentPage]
+  const litTab = quickSheet === 'personnel' ? 'personnel' : pageTab
   const isMobile = useIsMobile()
   // Publishes this bar's measured height as `--nav-reserve` — the one number every phone list
   // pads its end by (`pb-nav-reserve`) and the toast lane clears.
@@ -207,19 +209,19 @@ export function MobileBottomNavigation({
           )
         })}
 
-        {/* Personal and Meldungen open a sheet over the page they are tapped on; neither is a
-            page, so neither ever lights. */}
+        {/* Personal and Meldungen open a sheet over the page they are tapped on. */}
         <button
           ref={personnelTileRef}
           type="button"
-          className={cn(tabClass, litClass(null), "disabled:opacity-40")}
+          className={cn(tabClass, litClass('personnel'), "disabled:opacity-40")}
           aria-haspopup="dialog"
+          aria-current={TAB_OF_PAGE[currentPage] === 'personnel' ? 'page' : undefined}
           // the roster of the open Ereignis: without one there is nothing to show
           disabled={!selectedEvent}
           onClick={() => setQuickSheet('personnel')}
         >
           <Users className="h-5 w-5" aria-hidden="true" />
-          <span className="text-xs font-medium">{t('personnel')}</span>
+          <span className={cn("text-xs font-medium", litTab === 'personnel' && "font-semibold")}>{t('personnel')}</span>
         </button>
         {/* Signed in only (/help is public) – its place is kept while the session is being asked,
             so the four tiles beside it do not close up and spread again. Its count subscribes to the bell and the

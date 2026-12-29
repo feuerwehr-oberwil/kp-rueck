@@ -218,7 +218,7 @@ describe("ConnectionNotice", () => {
     mockLastSyncAt = new Date(2026, 9, 2, 9, 41, 7);
     renderWithIntl(<ConnectionNotice compact />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await act(async () => screen.getByRole("button", { name: "Stand 09:41:07" }).click());
+    await act(async () => screen.getByRole("button", { name: /^Offline\s·\sStand\s09:41$/ }).click());
     expect(screen.getByRole("dialog")).toHaveTextContent("Verbindung verlorenDaten sind möglicherweise veraltet.Stand 09:41:07");
   });
 

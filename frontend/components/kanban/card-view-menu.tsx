@@ -20,7 +20,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
-import { TOOLBAR_ICON } from '@/components/kanban/toolbar-overflow'
+import { TOOLBAR_ICON, TOOLBAR_MARK, TOOLBAR_STACK, TOOLBAR_WORD } from '@/components/kanban/toolbar-overflow'
 import {
   CARD_VIEW_KEYS,
   CARD_VIEW_PRESET_ORDER,
@@ -50,15 +50,15 @@ export function CardViewMenu({
         <Button
           size="xs"
           variant="ghost"
-          className="px-2.5 text-muted-foreground transition-colors hover:text-foreground data-[state=open]:bg-foreground/[0.09] data-[state=open]:text-foreground"
+          className={cn(TOOLBAR_STACK, "px-2.5 text-muted-foreground transition-colors hover:text-foreground data-[state=open]:bg-foreground/[0.09] data-[state=open]:text-foreground")}
           title={t('tooltip')}
           aria-label={t('label')}
         >
-          <SlidersHorizontal {...TOOLBAR_ICON} />
-          {/* Same rule as the ToolbarToggle pills next to it: below `xl` the
-              footer is icons, because a labelled row is wider than the window
-              and a footer that cannot shrink drags the whole page sideways. */}
-          <span className="hidden text-xs xl:inline">{t('label')}</span>
+          {/* Same rule as the ToolbarToggle pills next to it. */}
+          <span {...TOOLBAR_MARK}>
+            <SlidersHorizontal {...TOOLBAR_ICON} />
+          </span>
+          <span className={TOOLBAR_WORD}>{t('label')}</span>
           <span className="hidden text-2xs tabular-nums xl:inline">
             {preset ? t(`preset.${preset}`) : t('custom', { count: activeCount })}
           </span>

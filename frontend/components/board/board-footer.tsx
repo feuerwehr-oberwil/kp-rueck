@@ -24,7 +24,7 @@ import { FooterSheet as FooterSheetPanel } from "@/components/ui/footer-sheet"
 import { SheetTitle } from "@/components/ui/sheet"
 import { CardViewMenu } from "@/components/kanban/card-view-menu"
 import type { selectFiledRapports, selectOpenRapports } from "@/components/kanban/rapport-backlog-sheet"
-import { TOOLBAR_ICON, ToolbarOverflow } from "@/components/kanban/toolbar-overflow"
+import { TOOLBAR_ICON, TOOLBAR_MARK, TOOLBAR_STACK, TOOLBAR_WORD, ToolbarOverflow } from "@/components/kanban/toolbar-overflow"
 import { EventSetupChecklist } from "@/components/event-setup-checklist"
 import { useEvent } from "@/lib/contexts/event-context"
 import { cn } from "@/lib/utils"
@@ -43,15 +43,9 @@ export type FooterSheet = 'links' | 'vehicles' | 'print' | 'auftraege' | 'rappor
  * that only differed in icon/label/state — each with its own template-literal
  * className doing the same active/inactive ternary.
  *
- * **The label is hidden below `xl`.** The centre group grew to nine entries and
- * a row of nine labelled pills is wider than a 1280px window; because a footer
- * cannot shrink below its content, that width was pushing the whole application
- * sideways — board, sidebars and header together — rather than just itself.
- * Dropping to icons is the option that keeps every control one click away: an
- * overflow menu hides half of them behind a second click, and a scrolling bar
- * hides them behind a gesture nobody looks for in a 40px strip. The name stays
- * reachable as a tooltip and as the accessible name, which is unchanged for a
- * screen reader either way.
+ * **Below `xl` (a tablet) the word stands under the glyph** (`TOOLBAR_STACK`):
+ * a row of glyph-and-word pills is wider than the window there, and bare glyphs
+ * name nothing on a screen without a hover.
  */
 export function ToolbarToggle({
   icon: Icon,
@@ -72,9 +66,7 @@ export function ToolbarToggle({
   title?: string
   /** The board key that does the same (`lib/hooks/use-kanban-shortcuts.ts`), shown as a cap. */
   shortcut?: string
-  /** Optional count badge. It survives the icon-only collapse below `xl`, for the
-   *  same reason the Bereitschaft badge does: the number IS the information, and
-   *  an icon on its own does not carry it. */
+  /** Optional count badge; below `xl` it stands beside the glyph. */
   count?: number
   /** `count` is the last visit's, holding the badge's room until this one's is in. */
   countPending?: boolean
@@ -89,6 +81,7 @@ export function ToolbarToggle({
         // Explicit px: these sit in a gap-less row, so the button's own padding
         // is the only thing keeping one item's label off the next item's icon.
         "px-2.5 transition-colors",
+        TOOLBAR_STACK,
         // Where-you-are (an open panel) is an ink tint, not a colour: red means
         // priority/danger here, the selection blue means «chosen» (DESIGN.md → Colour roles).
         active ? "bg-foreground/[0.09] text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -103,17 +96,17 @@ export function ToolbarToggle({
         if (e.detail === 0) onActivate()
       }}
       disabled={disabled}
-      // The tooltip carries the name (and the key) at every width, so the icon-only
-      // mode is never a control nobody can identify.
       aria-label={label}
     >
-      <Icon {...TOOLBAR_ICON} />
-      <span className="hidden text-xs xl:inline">{label}</span>
-      {count !== undefined && (
-        <Badge variant="secondary" className={cn("h-4 px-1.5 text-[11px] font-medium tabular-nums", countPending && "invisible")}>
-          {count}
-        </Badge>
-      )}
+      <span {...TOOLBAR_MARK}>
+        <Icon {...TOOLBAR_ICON} />
+        {count !== undefined && (
+          <Badge variant="secondary" className={cn("h-4 px-1.5 text-[11px] font-medium tabular-nums", countPending && "invisible")}>
+            {count}
+          </Badge>
+        )}
+      </span>
+      <span className={TOOLBAR_WORD}>{label}</span>
     </Button>
     </ShortcutTooltip>
   )
@@ -230,11 +223,10 @@ export function BoardFooter({
           `min-width: auto`, i.e. it refuses to shrink below its content —
           so a toolbar wider than the window made the whole column wider
           than the window, and `<main>`'s own `overflow-auto` then scrolled
-          the board, both sidebars and the header together. The label
-          collapse below is what makes it fit at 1024; this is what makes it
-          *impossible* for it not to.
+          the board, both sidebars and the header together.
 
-          Labels come back in two stages, because measurement says one
+          Below xl each word stands under its glyph. From xl up it stands
+          beside it, in two stages, because measurement says one
           breakpoint cannot serve both cases (widths from Chrome, de-DE):
 
             fully labelled, training event ....... 1414px needed
@@ -283,25 +275,26 @@ export function BoardFooter({
             <Button
               size="sm"
               variant="outline"
-              className={cn(checklistPopoverOpen && "bg-foreground/[0.09]", !answered && "invisible")}
+              className={cn("max-xl:flex-col max-xl:gap-0", checklistPopoverOpen && "bg-foreground/[0.09]", !answered && "invisible")}
               onClick={() => {
                 if (!checklistPopoverOpen) setActiveFooterSheet(null)
                 handleChecklistOpenChange(!checklistPopoverOpen)
               }}
               aria-expanded={checklistPopoverOpen}
-              // Icon-only below 2xl, so the tooltip has to carry the name —
-              // same contract as `ToolbarToggle`.
+              // Icon-only from xl to 2xl, so the tooltip has to carry the name.
               title={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
               aria-label={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
             >
-              <SURFACE_ICONS.checkliste {...TOOLBAR_ICON} />
-              {/* The word collapses like every other footer label; the
-                  badge never does — `n/m` is the informative half, and
-                  the clipboard icon alone does not carry a count. */}
-              <span className="hidden 2xl:inline">{tDash('readiness')}</span>
-              <Badge variant="secondary" className="h-5 px-1.5 text-xs font-medium tabular-nums">
-                {checklist.completed}/{checklist.total}
-              </Badge>
+              {/* The word goes between xl and 2xl; the badge never does — `n/m`
+                  is the informative half, and the clipboard icon alone does not
+                  carry a count. */}
+              <span {...TOOLBAR_MARK}>
+                <SURFACE_ICONS.checkliste {...TOOLBAR_ICON} />
+                <Badge variant="secondary" className="h-5 max-xl:h-4 px-1.5 text-xs font-medium tabular-nums">
+                  {checklist.completed}/{checklist.total}
+                </Badge>
+              </span>
+              <span className="text-2xs xl:hidden 2xl:inline 2xl:text-sm">{tDash('readiness')}</span>
             </Button>
           )}
         </div>
@@ -314,9 +307,7 @@ export function BoardFooter({
             made to fit by choosing breakpoints: with the Meldungs-Leiste open
             at 1280 four controls fell off the end entirely and a fifth
             rendered as «Ansic». `ToolbarOverflow` measures instead of
-            guessing — see the note there. The label collapse stays: it is
-            still the cheapest width saving, and every control it does not
-            save is reachable in the panel.
+            guessing — see the note there.
 
             Order is the contract. Items overflow from the end, so the pill
             an operator reaches for on a live board (Links & QR) is the
@@ -459,11 +450,16 @@ export function BoardFooter({
                         variant="ghost"
                         // A tool like its neighbours, in their ink: amber means «schau hin»,
                         // and Übung has no hue (DESIGN.md → Colour roles).
-                        className="text-muted-foreground hover:text-foreground"
+                        className={cn(TOOLBAR_STACK, "text-muted-foreground hover:text-foreground")}
                         title={tDash('trainingControl')}
                         aria-label={tDash('trainingControl')}
                       >
-                        <Sparkles {...TOOLBAR_ICON} />
+                        <span {...TOOLBAR_MARK}>
+                          <Sparkles {...TOOLBAR_ICON} />
+                        </span>
+                        {/* On a tablet the short word «Übung» under the glyph; the panel
+                            («Mehr») has the whole name. */}
+                        <span data-toolbar-short className="text-2xs xl:hidden">{tDash('training')}</span>
                         {/* Second collapse stage, at 2xl rather than xl. This is the
                             longest label in the row (143px) and the only pill that
                             is not part of the everyday live board — dropping its

@@ -24,9 +24,15 @@ import { TodoSection } from '@/components/notifications/todo-section'
 const WIDTH_VAR = '--notification-sidebar-width'
 const publishWidth = (width: number) => document.documentElement.style.setProperty(WIDTH_VAR, `${width}px`)
 
+/** On the board below `xl` (a tablet) the rail lies over the page. Over the footer too, but under
+ *  a dialog, like the footer itself (`html[data-modal] footer`, globals.css). */
+const OVER_THE_BOARD =
+  'max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-footer max-xl:shadow-xl max-xl:in-data-modal:z-page-chrome'
+
 /**
  * The bell's rail («Meldungen») on the right of every desktop page (app-shell.tsx): a SlideRail
- * that pushes the page, its width the operator's. Phone: nothing (the bell opens a sheet).
+ * that pushes the page, its width the operator's – except over the board on a tablet
+ * (`OVER_THE_BOARD`), where the push left one column. Phone: nothing (the bell opens a sheet).
  */
 export function PersistentNotificationSidebar() {
   const t = useTranslations('notifications.sidebar')
@@ -118,6 +124,7 @@ export function PersistentNotificationSidebar() {
       resize={resize}
       gripLabel={tPanels('resize.notifications')}
       gripHint={tPanels('resizeHint')}
+      className={pathname === '/' ? OVER_THE_BOARD : undefined}
     >
     <aside className="flex h-full w-full flex-col border-l border-border bg-card">
       {/* Header */}

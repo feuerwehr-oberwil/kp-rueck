@@ -19,8 +19,8 @@
  * cut.
  *
  * The panel holds the REAL controls, not lookalikes: each item can supply a
- * `panelNode` (the same control with its label forced on, since the strip drops
- * labels below `xl`). A copy that only mimicked the control would drift.
+ * `panelNode` (the same control drawn for the panel). A copy that only mimicked
+ * the control would drift.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -52,6 +52,15 @@ export interface ToolbarOverflowItem {
  * the label beside it sits at the buttons' 6px gap (`gap-1.5`).
  */
 export const TOOLBAR_ICON = { className: 'size-3.5', strokeWidth: 1.75, absoluteStrokeWidth: true } as const
+
+/**
+ * A footer control below `xl` (a tablet): the word stands under the glyph. Put the glyph and its
+ * badge in a `<span {...TOOLBAR_MARK}>`, the word after it; from `xl` up the three are one line
+ * again, the badge last.
+ */
+export const TOOLBAR_STACK = 'max-xl:min-h-9 max-xl:flex-col max-xl:gap-0.5 max-xl:px-2'
+export const TOOLBAR_MARK = { 'data-toolbar-mark': '', className: 'flex h-4 items-center gap-1 xl:contents [&>[data-slot=badge]]:order-last' } as const
+export const TOOLBAR_WORD = 'text-2xs xl:text-xs'
 
 /** The `gap-0.5` between items, in px — the measurement has to add it back. */
 const ITEM_GAP = 2
@@ -148,17 +157,20 @@ export function ToolbarOverflow({
       variant="ghost"
       className={cn(
         'px-2.5 transition-colors',
+        TOOLBAR_STACK,
         open ? 'bg-foreground/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
         overflow.length === 0 && 'invisible',
       )}
       title={moreTitle(overflow.length)}
       aria-label={moreTitle(overflow.length)}
     >
-      <MoreHorizontal {...TOOLBAR_ICON} />
-      <span className="hidden text-xs xl:inline">{moreLabel}</span>
-      <Badge variant="secondary" className="h-4 px-1.5 text-[11px] font-medium tabular-nums">
-        {overflow.length}
-      </Badge>
+      <span {...TOOLBAR_MARK}>
+        <MoreHorizontal {...TOOLBAR_ICON} />
+        <Badge variant="secondary" className="h-4 px-1.5 text-[11px] font-medium tabular-nums">
+          {overflow.length}
+        </Badge>
+      </span>
+      <span className={TOOLBAR_WORD}>{moreLabel}</span>
     </Button>
   )
 
@@ -223,14 +235,15 @@ export function ToolbarOverflow({
                 // shrink-to-fit. In a vertical list they read as a menu only if
                 // they fill the width and line their glyphs up on the left.
                 '[&_button]:w-full [&_button]:justify-start [&_a]:block [&_a]:w-full',
-                // …and only if they are labelled. The strip drops labels below
-                // `xl` (and «Übungs-Steuerung» below `2xl`) by putting `hidden`
-                // on the label span; in here that would leave a column of bare
+                // One line each here, also where the strip stacks glyph and word.
+                '[&_button]:flex-row [&_button]:gap-1.5 [&_[data-toolbar-mark]]:contents',
+                // …and only if they are labelled. The strip drops «Übungs-Steuerung»
+                // below `2xl` by putting `hidden` on the label span; in here that would leave a column of bare
                 // glyphs. `span.hidden` beats the plain `.hidden` utility on
                 // specificity, so the label comes back without every control
                 // needing a prop for it. Badges are `<span data-slot="badge">`
                 // and carry no `hidden`, so they keep their own display.
-                '[&_span.hidden]:inline',
+                '[&_span.hidden]:inline [&_[data-toolbar-short]]:hidden',
               )}
               // Picking something here is done — the panel gets out of the way so
               // it does not sit on top of the sheet that just opened. On `click`,
