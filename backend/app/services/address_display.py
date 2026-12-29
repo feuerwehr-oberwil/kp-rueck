@@ -191,6 +191,11 @@ def _render_street_first(kept: list[str], street_idx: int) -> str:
     return ", ".join([kept[street_idx], *(p for i, p in enumerate(kept) if i != street_idx)])
 
 
+def names_home_city(full_address: str, home_city: str) -> bool:
+    """Whether the address itself says that it is in the station's own town."""
+    return any(is_home_city(part, home_city) for part in _components(full_address))
+
+
 def street_first(full_address: str) -> str:
     """The address as the address search reads it: the street with its house number in front.
 

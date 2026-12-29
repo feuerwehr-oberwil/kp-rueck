@@ -12,7 +12,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
@@ -28,6 +28,12 @@ from app.services.geocoding import GeocodingBusyError, GeocodingUnavailableError
 SECRET = "test_secret"
 ADDRESS = "Teststrasse 12, Oberwil"
 PLACE = (47.51, 7.55)
+STATION = {
+    "alarm_webhook_secret": SECRET,
+    "home_city": "Oberwil, BL",
+    "firestation_latitude": "47.51",
+    "firestation_longitude": "7.56",
+}
 
 pytestmark = pytest.mark.usefixtures("real_commits")
 
@@ -83,7 +89,7 @@ async def sessions(test_engine, monkeypatch, start_alarm_lookups) -> AsyncGenera
     monkeypatch.setattr(divera_poller, "async_session_maker", maker)
     monkeypatch.setattr(alarm_pin, "_start", start_alarm_lookups)
     async with maker() as db:
-        db.add(Setting(key="alarm_webhook_secret", value=SECRET))
+        db.add_all(Setting(key=key, value=value) for key, value in STATION.items())
         await db.commit()
     yield maker
     await alarm_pin.stop_lookups()
@@ -177,7 +183,7 @@ async def test_each_door_gets_the_pin_after_its_answer(door, sessions, event, pr
     [
         ("firehub", ADDRESS, True),
         ("divera", "Oberwil (BL), Teststrasse 12", True),  # Divera writes the town first
-        ("divera", "Therwil, Teststrasse 12", False),  # the same street, but not in that town
+        ("divera", "Oberwil (BL), Teststrasse 12, Therwil", False),  # names a second town
     ],
 )
 async def test_the_real_address_search_sets_it_and_holds_no_connection_while_it_asks(
@@ -201,14 +207,6 @@ async def test_the_real_address_search_sets_it_and_holds_no_connection_while_it_
     monkeypatch.setattr(geocoding, "DISPATCH_INTERVAL", timedelta(seconds=0.2))
     monkeypatch.setattr(alarm_pin, "DISPATCH_INTERVAL", timedelta(seconds=0.2))
     async with sessions() as db:
-        db.add_all(
-            [
-                Setting(key="home_city", value="Oberwil, BL"),
-                Setting(key="firestation_latitude", value="47.51"),
-                Setting(key="firestation_longitude", value="7.56"),
-            ]
-        )
-        await db.commit()
         await geocoding.reserve_dispatch(db)
     before = test_engine.pool.checkedout()
 
@@ -334,6 +332,25 @@ async def test_a_position_that_came_from_the_sender_during_the_lookup_stays(door
     await _deliver(door, "divera")
     await _lookups_done()
     assert await _pins(sessions) == ((47.4, 7.4), (47.4, 7.4))
+
+
+@pytest.mark.parametrize("address", ["Arlesheim, Teststrasse 12", "Teststrasse 12", "Teststrasse 12, Oberwil BE"])
+async def test_an_address_that_does_not_name_the_own_town_is_not_looked_up(door, sessions, event, provider, address):
+    """A provider may name Oberwil's district («Bezirk Arlesheim») in the hit, which reads as a match."""
+    await _deliver(door, "divera", address)
+    await _lookups_done()
+    assert provider.asked == []
+    assert await _pins(sessions) == (None, None)
+
+
+async def test_without_the_position_of_the_station_nothing_is_looked_up(door, sessions, event, provider):
+    """There is an Oberwil in Bern too: only the box around the Magazin tells them apart."""
+    async with sessions() as db:
+        await db.execute(delete(Setting).where(Setting.key == "firestation_latitude"))
+        await db.commit()
+    await _deliver(door, "divera")
+    await _lookups_done()
+    assert provider.asked == []
 
 
 async def test_a_simulated_alarm_is_never_looked_up(sessions, provider):

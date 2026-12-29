@@ -111,13 +111,14 @@ Kommt ein neuer Alarm mit Adresse, aber ohne brauchbare Koordinaten, sucht KP R�
 setzt den Pin – bei jedem Absender (Divera, FireHub, `POST /api/alarms`), auch im Alarmeingang.
 
 - **Der Alarm wartet nie darauf.** Antwort, Karte und Meldung ans Brett kommen zuerst, der Pin kurz
-  danach. Bei vielen Alarmen auf einmal folgen die Pins nacheinander, etwa alle fünf Sekunden einer.
+  danach. Bei vielen Alarmen auf einmal folgen die Pins nacheinander, höchstens etwa alle fünf Sekunden einer.
 - **Nur ein eindeutiger Treffer zählt:** Strasse und Hausnummer, genau einmal in der eigenen Gemeinde
   (Einstellungen: Ort und Koordinaten des Magazins). `Teststrasse 12, Oberwil` geht, und auch
-  `Oberwil (BL), Teststrasse 12`, wie Divera es schreibt. Fehlt die Hausnummer, steht noch anderer
-  Text in der Adresse oder liegt sie in einer anderen Gemeinde, bleibt die Karte ohne Pin, bis
+  `Oberwil (BL), Teststrasse 12`, wie Divera es schreibt. Fehlt der Ort oder die Hausnummer, steht noch
+  anderer Text in der Adresse oder liegt sie in einer anderen Gemeinde, bleibt die Karte ohne Pin, bis
   jemand ihn setzt.
 - **Von Hand Gesetztes bleibt:** ein Pin, eine inzwischen geänderte Adresse, eine gelöschte Karte.
+- **Der erste Ort zählt:** Schickt der Absender später eigene Koordinaten, bleibt der Pin aus der Adresse.
 - Antwortet der Adressdienst nicht, bleibt die Karte ohne Pin; es wird später nichts nachgeholt.
 - `GEOCODING_PROVIDER=disabled` schaltet es ab. Was an den Adressdienst geht:
   [PRIVACY.md](../PRIVACY.md#online-services-and-integrations).
