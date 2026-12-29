@@ -222,10 +222,18 @@ async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload)
     sent, stored = (payload.address or "").strip(), (known.address or "").strip()
     if sent and stored and sent != stored:
         return
-    emergency = await divera_crud.lock_divera_emergency(db, known.id)
+    await fill_pin(db, known.id, *place)
+
+
+async def fill_pin(db: AsyncSession, emergency_id: uuid.UUID, lat: float | str, lng: float | str) -> None:
+    """The place of an alarm that has none yet: from its sender's repeat (``fill_late_pin``) or from
+    its address (``alarm_pin``). Under the alarm's lock, so of two places the first one stays; which
+    cards take it says ``fill_late_pin``. Flushes; the caller commits, and the boards hear it then.
+    """
+    emergency = await divera_crud.lock_divera_emergency(db, emergency_id)
     if emergency is None or pin(emergency.latitude, emergency.longitude):
         return
-    emergency.latitude, emergency.longitude = payload.lat, payload.lng
+    emergency.latitude, emergency.longitude = float(lat), float(lng)
     # An open Alarmeingang reads the pool again; no Ereignis or Einsatz has new Rückmeldungen.
     after_commit(db, broadcast_divera_responses_update, set(), set())
     card = await lock_incident(db, emergency.created_incident_id) if emergency.created_incident_id else None
@@ -237,12 +245,12 @@ async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload)
     ):
         await db.flush()
         return
-    card.location_lat, card.location_lng = Decimal(place[0]), Decimal(place[1])
+    card.location_lat, card.location_lng = Decimal(str(lat)), Decimal(str(lng))
     card.updated_at = datetime.now(UTC)
     await db.flush()
     response = await board_response(db, card)
     after_commit(db, broadcast_incident_update, response.model_dump(mode="json"), "update")
-    logger.info("Alarm %s: late coordinates filled in on card %s", emergency.id, card.id)
+    logger.info("Alarm %s: coordinates filled in on card %s", emergency.id, card.id)
 
 
 _LINK_CHANGES = "kp_alarm_link_changes"

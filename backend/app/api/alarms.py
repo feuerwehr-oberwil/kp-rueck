@@ -29,6 +29,7 @@ from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..schemas.alarms import RESERVED_ALARM_SOURCES
 from ..services.alarm_attach import try_auto_attach
+from ..services.alarm_pin import look_up_after_commit
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
 from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
@@ -74,6 +75,8 @@ async def receive_alarm(
     4. Auto-attaches it (as a new incident) to the newest active event that has
        auto-attach enabled — otherwise it stays in the pool for manual attachment
     5. Broadcasts a WebSocket notification to all connected clients
+    6. After the answer: an alarm with an address and no position gets its pin from the
+       address lookup (``services/alarm_pin.py``)
     """
     await _check_webhook_secret(db, request)
 
@@ -105,6 +108,7 @@ async def receive_alarm(
         )
 
         incident = await try_auto_attach(db, emergency)
+        look_up_after_commit(db, emergency)
 
         background_tasks.add_task(
             broadcast_emergency_received,

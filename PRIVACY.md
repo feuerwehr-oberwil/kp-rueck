@@ -74,7 +74,11 @@ is logged and not retried: the demo then keeps the earlier data until the next r
   IP address and normal HTTP metadata. The backend does not forward browser cookies, login
   tokens or the device's IP address. Queries can reveal an incident location; do not include
   names, notes or other confidential text in address searches.
-  Set `GEOCODING_PROVIDER=disabled` to turn off these online suggestions and reverse lookups.
+  **The address of an incoming alarm goes to that service too, without anybody typing it:** when an
+  alarm (Divera, FireHub, `POST /api/alarms`) brings an address and no usable position, the backend
+  looks the address up once to set the pin. Only the address is sent – not the title, the text or
+  the alarm number. An address field that holds more than an address is sent as it is.
+  Set `GEOCODING_PROVIDER=disabled` to turn off all of these lookups, the one for alarms included.
   Manual address text, coordinates and map placement remain available. This setting does not
   disable online map tiles or other integrations.
 - **Address lookup retention:** successful responses and their query keys use a bounded

@@ -3,7 +3,7 @@
 import asyncio
 import contextlib
 import os
-from collections.abc import AsyncGenerator, Coroutine, Iterator
+from collections.abc import AsyncGenerator, Callable, Coroutine, Iterator
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -31,6 +31,7 @@ from app.models import (
     User,
     Vehicle,
 )
+from app.services import alarm_pin
 from app.services.photo_storage import photo_storage
 from app.traccar import traccar_client
 from tests.described_answers import DescribedAnswers
@@ -564,6 +565,15 @@ async def _bind_divera_send_record_to_test_db(db_session, monkeypatch):
         "app.api.divera.async_session_maker",
         async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint"),
     )
+
+
+@pytest.fixture(autouse=True)
+def start_alarm_lookups(monkeypatch: pytest.MonkeyPatch) -> Callable[[UUID], None]:
+    """No test looks up an alarm's address behind its back: that needs sessions of its own and the
+    provider. Returns the real start; tests/test_services/test_alarm_pin.py puts it back."""
+    real = alarm_pin._start
+    monkeypatch.setattr(alarm_pin, "_start", lambda _alarm_id: None)
+    return real
 
 
 @pytest_asyncio.fixture

@@ -36,6 +36,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from ..auth.login_throttle import login_throttle
 from ..auth.token_blocklist import token_blocklist
+from ..services.alarm_pin import stop_lookups
 from ..services.divera_poller import divera_poller, start_divera_polling
 from ..services.traccar_poller import traccar_poller
 from ..services.training_autogen_task import training_autogen_task
@@ -152,6 +153,9 @@ def lifespan_jobs(scheduler: AsyncIOScheduler) -> tuple[Job, ...]:
             standby="also",
             demo="also",
         ),
+        # Started per alarm (services/alarm_pin.py), not here; this row ends them at shutdown, after
+        # the poll below that may still start one. Mirrored and simulated alarms start none.
+        Job(name="alarm_pin", start=lambda: None, stop=stop_lookups, standby="also", demo="also"),
         # Alarms are polled (and auto-attached) whether or not a board is open; nothing
         # without DIVERA_ACCESS_KEY. Never on the public demo: its alarms are simulated.
         Job(

@@ -20,6 +20,7 @@ DEMO_SAFE = {
     "telemetry_flush",
     "weather",
     "websocket_cleanup",
+    "alarm_pin",
     "traccar_poller",
     "login_throttle_cleanup",
 }

@@ -191,6 +191,30 @@ def _render_street_first(kept: list[str], street_idx: int) -> str:
     return ", ".join([kept[street_idx], *(p for i, p in enumerate(kept) if i != street_idx)])
 
 
+def own_town_address(full_address: str, home_city: str) -> str | None:
+    """«Oberwil (BL), Talstrasse 61» → «Talstrasse 61, Oberwil»: the text the address search can
+    match, for a hit that nobody looks at before it is used.
+
+    None unless the address is one street with its house number and the station's own town, with
+    nothing else but a postcode or a canton. A second town or a building name is not weighed: a
+    provider also names the district of a hit («Bezirk Arlesheim»), which reads as that town.
+    """
+    parts = _components(full_address)
+    streets = _street_component_indexes(parts)
+    if len(streets) != 1:
+        return None
+    street = parts.pop(streets[0])
+    towns = [part for part in parts if is_home_city(part, home_city)]
+    if len(towns) != 1 or not all(p in towns or _POSTCODE_RE.fullmatch(p) or _is_canton_abbrev(p) for p in parts):
+        return None
+    # Not every provider abbreviates the canton, so it is left out – but only when the setting
+    # names the same one. Else it stays, as the postcode does: both tell two towns of one name apart.
+    written = _CANTON_PAREN_RE.match(towns[0]) or _CANTON_BARE_RE.match(towns[0])
+    known = written and written.group(2).lower() == _parse_home_city(home_city)[1]
+    town = written.group(1) if written and known else towns[0]
+    return ", ".join([street, *(town if part in towns else part for part in parts)])
+
+
 def format_location_for_display(full_address: str | None, home_city: str) -> str:
     """Python mirror of the frontend ``formatLocationForDisplay`` (lib/utils.ts).
 

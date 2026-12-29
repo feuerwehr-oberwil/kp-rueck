@@ -331,7 +331,7 @@ class Geocoder:
             return []
         # The box around the station is the search's bias when the caller sends none (/alarm and
         # /feld cannot read the settings), and with the home city it is the station's area.
-        station_box = await _station_viewbox(db)
+        station_box = await station_viewbox(db)
         home_city = await read(db, HOME_CITY)
         viewbox = query.viewbox or station_box
         if swiss:
@@ -459,7 +459,7 @@ def _address_label(properties: dict[str, Any]) -> str:
     return ", ".join(filter(None, (street, _label(properties.get("zip_label")))))
 
 
-async def _station_viewbox(db: AsyncSession) -> str | None:
+async def station_viewbox(db: AsyncSession) -> str | None:
     """«west,south,east,north» around the configured station, or None when it has no coordinates."""
     station = await get_station_coordinates(db)
     if station is None:
