@@ -13,6 +13,7 @@ import { isDisplayPath } from '@/lib/utils/display-retry'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { isStringArray, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
 import {
+  isLongWait,
   longWaitCount,
   openLongWaitsOf,
   planToastBurst,
@@ -141,6 +142,8 @@ export function NotificationToasts() {
   // A single long-wait toast that gives way to the merged one: gone from the screen, but nobody
   // dismissed the warning, so it stays open in the bell.
   const mergedIds = useRef<Set<string>>(new Set())
+  // The count the merged message says while it is on screen, else null.
+  const longWaitShown = useRef<number | null>(null)
   const autoDismiss = isEditor && !isDisplay
   useEffect(() => {
     if (!autoDismiss) return
@@ -184,6 +187,30 @@ export function NotificationToasts() {
       (n) => !n.dismissed && !shownToastIds.has(n.id)
     )
 
+    const openLongWaits = openLongWaitsOf(notifications, operations)
+    const longWaitsNow = longWaitCount(openLongWaits)
+    // Closing it closes the message only: the warnings stay in the list it leads to.
+    const showLongWaits = () => {
+      const Timer = NOTIFICATION_SOURCE_ICON.time
+      const gone = () => {
+        longWaitShown.current = null
+      }
+      longWaitShown.current = longWaitsNow
+      toast.warning(tToasts('longWait', { count: longWaitsNow }), {
+        id: LONG_WAIT_TOAST_ID,
+        icon: Timer ? <Timer aria-hidden="true" /> : undefined,
+        onDismiss: gone,
+        onAutoClose: gone,
+        action: {
+          label: tToasts('longWaitAction'),
+          onClick: () => {
+            toast.dismiss(LONG_WAIT_TOAST_ID)
+            openSidebar()
+          },
+        },
+      })
+    }
+
     // Guarded rather than early-returned: the dismissal sweep at the bottom has
     // to run on every pass, new notifications or not.
     if (newNotifications.length > 0) {
@@ -194,11 +221,11 @@ export function NotificationToasts() {
       // in whatever order the API happened to return.
       // From TOAST_STORM_THRESHOLD on (opening a busy Ereignis, a reconnect) nothing toasts on
       // its own: one summary with the whole count.
-      const openLongWaits = openLongWaitsOf(notifications, operations)
+      // A long wait whose card has moved on is not said any more; the bell keeps it.
       const { toast: toBeToasted, overflow, longWaits, storm } = planToastBurst(
-        newNotifications,
+        newNotifications.filter((n) => !isLongWait(n) || openLongWaits.includes(n)),
         TOAST_BURST_LIMIT,
-        longWaitCount(openLongWaits),
+        longWaitsNow,
       )
 
       // Everything in the batch counts as seen, including the quiet and the
@@ -216,24 +243,12 @@ export function NotificationToasts() {
       writeJson(TOAST_DATA_KEY, storedData)
 
       // Before the others: the stack shows the three newest, and an urgent one must be among them.
-      // Closing it closes the message only: the warnings stay in the list it leads to.
       if (longWaits.length > 0) {
         for (const { id } of openLongWaits) {
           mergedIds.current.add(id)
           toast.dismiss(id)
         }
-        const Timer = NOTIFICATION_SOURCE_ICON.time
-        toast.warning(tToasts('longWait', { count: longWaitCount(openLongWaits) }), {
-          id: LONG_WAIT_TOAST_ID,
-          icon: Timer ? <Timer aria-hidden="true" /> : undefined,
-          action: {
-            label: tToasts('longWaitAction'),
-            onClick: () => {
-              toast.dismiss(LONG_WAIT_TOAST_ID)
-              openSidebar()
-            },
-          },
-        })
+        showLongWaits()
       }
 
       toBeToasted.forEach((notification) => {
@@ -328,6 +343,12 @@ export function NotificationToasts() {
           },
         })
       }
+    }
+
+    // A card moved on or a warning was closed: the message on screen follows, without a new warning.
+    if (longWaitShown.current !== null && longWaitShown.current !== longWaitsNow) {
+      if (longWaitsNow === 0) toast.dismiss(LONG_WAIT_TOAST_ID)
+      else showLongWaits()
     }
 
     // Dismiss toasts for notifications that have been dismissed elsewhere (e.g., in sidebar)
