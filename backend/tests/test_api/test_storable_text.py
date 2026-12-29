@@ -208,6 +208,17 @@ async def test_an_einsatz_is_edited_and_the_next_edit_is_no_conflict(
     ], after.text
 
 
+async def test_a_blank_left_at_the_end_is_no_conflict(editor_client: AsyncClient, ids: dict[str, str]):
+    """Without the broken character a blank stands last, and the column holds the text stripped."""
+    url = f"/api/incidents/{ids['incident']}"
+    base = {"description": "Brand in Mehrfamilienhaus"}
+    await _send(editor_client, "PATCH", url, {"description": "Rauch \0", "text_base": base})
+    after = await _send(
+        editor_client, "PATCH", url, {"description": "Rauch im Keller", "text_base": {"description": "Rauch \0"}}
+    )
+    assert (after.status_code, after.json().get("description")) == (200, "Rauch im Keller"), after.text
+
+
 async def test_the_note_of_a_status_change_is_stored(editor_client: AsyncClient, ids: dict[str, str], bad: str):
     move = {"from_status": "active", "to_status": "returning", "notes": bad}
 
