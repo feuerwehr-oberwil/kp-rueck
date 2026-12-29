@@ -154,7 +154,7 @@ bricht):
 | `title` | ✅ bei beiden Pflicht | – |
 | `source` | ✅ | Höchstens 16 Zeichen und nach `^[a-z0-9][a-z0-9_-]*$` – KP Front ist strenger |
 | `source_id` | ✅ | **Bei beiden optional** (KP Front seit 2026-08-11). Ohne ihn gibt es **keine Deduplizierung**: eine Wiederholung erzeugt bei beiden einen zweiten Eintrag. Wer wiederholen kann, sendet ihn |
-| `text`, `address` | ✅ | KP Front nimmt höchstens 255 Zeichen Adresse; der Text ist portabel bis 5000 |
+| `text`, `address` | ✅ | KP Front kürzt eine Adresse über 255 Zeichen (mit «…» am Ende) und eröffnet den Einsatz; der Text ist portabel bis 5000 |
 | `lat` + `lng` | ✅ | WGS84, nur beide zusammen |
 | `number` | ✅ angenommen | KP Rück zeigt ihn im Pool («E-123»); KP Front speichert ihn beim Einsatz und findet ihn in der Suche |
 | `type`, `priority` | ⚠️ nur `priority` `HIGH`/`LOW` | KP Rück nimmt beide seit 2026-08-11 und **lässt sie die Stichwort-Erkennung schlagen** (gross/klein egal). Unbekannte Werte fallen auf die Erkennung zurück, statt den Alarm abzulehnen – ein Tippfehler in einem optionalen Feld darf keinen Alarm kosten. Werte hier: `type` = die 13 Einsatzarten (siehe [Payload](#payload)), `priority` = `low`/`medium`/`high`. KP Front nimmt nur `HIGH`/`LOW` (`medium` ist dort eine 422) und speichert `type` wörtlich. **Ein Relais an beide** sendet `priority` als `HIGH` oder `LOW` und lässt `type` weg (oder übersetzt ihn je Ziel). Die Übergabe an KP Front macht aus «Niedrig» und «Mittel» «Normal» und sagt es in der Vorschau |
