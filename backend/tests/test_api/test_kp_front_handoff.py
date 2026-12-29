@@ -24,6 +24,7 @@ from app.crud.locking import lock_pair
 from app.models import AuditLog, DiveraEmergency, Event, EventLead, Incident, JournalEntry, User
 from app.schemas.alarms import RESERVED_ALARM_SOURCES, AlarmIn
 from app.services import duplicates, kp_front_handoff
+from app.utils.error_codes import DomainError
 
 URL = "https://front.example.org/api/alarms"
 SECRET = "s" * 40
@@ -1590,3 +1591,134 @@ async def test_an_alarm_merged_in_again_does_not_hide_a_try_without_it(
     await _merge(editor_client, test_incident, survivor)
     front.answer = _joins(front, {})
     assert (await _send(editor_client, survivor)).json()["created"] is False
+
+
+# A correction whose answer never came.
+
+
+async def _corrected_and_lost(
+    client: AsyncClient, db_session: AsyncSession, front: StubFront, card: Incident
+) -> tuple[str, str]:
+    """Hand the card over, correct its address, lose the answer, set the address back; (old, new)."""
+    assert (await _send(client, card)).json()["created"] is True
+    old, new = str(card.location_address), "Hauptstrasse 12, 4104 Oberwil"
+    await _moved(db_session, card, new)
+    await _send_lost(client, front, card)
+    await _moved(db_session, card, old)
+    return old, new
+
+
+@pytest.mark.asyncio
+async def test_an_address_set_back_after_a_lost_correction_goes_again(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """KP Front may offer the new address to its crew: only another send withdraws it."""
+    old, new = await _corrected_and_lost(editor_client, db_session, front, test_incident)
+
+    assert await _status(editor_client, test_incident) == "changed"
+    shown = (await editor_client.get(_url(test_incident))).json()
+    assert (shown["sent"], shown["correction"]) == ("changed", True)
+    # The confirm names what it takes back.
+    assert (shown["previous"]["address"], shown["alarm"]["address"]) == (new, old)
+
+    sent = await _send(editor_client, test_incident)
+    assert (sent.status_code, sent.json()["corrected"]) == (200, True)
+    assert json.loads(front.requests[-1].content)["address"] == old
+    # KP Front confirms no correction, this one neither; and nothing is left to send.
+    assert await _status(editor_client, test_incident) == "correction_unconfirmed"
+    assert (await _send(editor_client, test_incident)).json()["created"] is None
+    rows = (await db_session.scalars(select(JournalEntry).where(JournalEntry.incident_id == test_incident.id))).all()
+    corrections = [r.data for r in rows if (r.data or {}).get("correction_to")]
+    assert [(c["correction_from"], c["correction_to"]) for c in corrections] == [(new, old)]
+
+
+@pytest.mark.asyncio
+async def test_a_refused_correction_leaves_nothing_open(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """A definite 4xx: KP Front stored no offer. What it heard by radio before still counts."""
+    assert (await _send(editor_client, test_incident)).json()["created"] is True
+    old = test_incident.location_address
+    assert (await _by_radio(editor_client, test_incident)).json()["kp_front_status"] == "radio"
+    await _moved(db_session, test_incident)
+    front.answer = lambda _request: httpx.Response(422, json={"detail": "nope"})
+    assert (await _send(editor_client, test_incident)).status_code == 502
+    front.answer = None
+    await _moved(db_session, test_incident, old)
+    assert await _status(editor_client, test_incident) == "radio"
+    assert (await editor_client.get(_url(test_incident))).json()["correction"] is False
+
+    # … but the refusal of a retry says nothing about the lost correction before it.
+    await _moved(db_session, test_incident)
+    await _send_lost(editor_client, front, test_incident)
+    front.answer = lambda _request: httpx.Response(403, json={"detail": "nope"})
+    assert (await _send(editor_client, test_incident)).status_code == 502
+    await _moved(db_session, test_incident, old)
+    assert (await editor_client.get(_url(test_incident))).json()["correction"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_lost_correction_outdates_what_was_said_by_radio_before_it(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    assert (await _send(editor_client, test_incident)).json()["created"] is True
+    old = test_incident.location_address
+    assert (await _by_radio(editor_client, test_incident)).json()["kp_front_status"] == "radio"
+    await _moved(db_session, test_incident)
+    await _send_lost(editor_client, front, test_incident)
+    await _moved(db_session, test_incident, old)
+    assert await _status(editor_client, test_incident) == "changed"
+    # Read out after the lost send, it is what KP Front heard last.
+    assert (await _by_radio(editor_client, test_incident)).json()["kp_front_status"] == "radio"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+async def test_an_answer_settles_only_the_correction_it_carried(
+    test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch
+):
+    """Correction 1 is out while correction 2 is sent and lost; then the answer of 1 arrives."""
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    user_id, _event_id, card_id, _ = await _two_cards(sessions)
+    arrived, release = asyncio.Event(), asyncio.Event()
+
+    async def reply(request: httpx.Request) -> httpx.Response:
+        address = json.loads(request.content)["address"]
+        response = front(request)
+        if address == "Testweg 2":
+            arrived.set()
+            await release.wait()
+        if address == "Testweg 3":
+            raise httpx.ReadTimeout("answer lost", request=request)
+        return response
+
+    monkeypatch.setattr(kp_front_handoff, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(reply)))
+    request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 0)})
+
+    async def send(address: str) -> None:
+        async with sessions() as db:
+            user, card = await db.get(User, user_id), await db.get(Incident, card_id)
+            assert user is not None and card is not None
+            card.location_address = address
+            await db.commit()
+            fingerprint = (await kp_front_handoff.preview(db, card)).fingerprint
+            await kp_front_handoff.hand_over(db, card_id, fingerprint, user, request)
+            await db.commit()
+
+    async def run() -> None:
+        await send("Testweg 1")
+        first = asyncio.create_task(send("Testweg 2"))
+        await arrived.wait()
+        with pytest.raises(DomainError):
+            await send("Testweg 3")
+        release.set()
+        await first
+
+    await asyncio.wait_for(run(), timeout=10)
+    async with sessions() as db:
+        card = await db.get(Incident, card_id)
+        assert card is not None
+        card.location_address = "Testweg 2"
+        shown = await kp_front_handoff.preview(db, card)
+        assert (shown.sent, shown.correction) == ("changed", True)
+        assert shown.previous is not None and shown.previous.address == "Testweg 3"

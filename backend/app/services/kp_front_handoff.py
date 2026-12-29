@@ -29,7 +29,9 @@ crash or a merge while it is out does not lose it. It says only that KP Front ma
 under this card's reference; no screen shows it. A definite refusal takes it off again. The card
 that survives a merge finds it through `merged_into_id` and sends under that reference
 (`_first_send`), and an answer marks the card it was sent for and every card that one was merged
-into (`_lock_survivors`).
+into (`_lock_survivors`). A correction is noted the same way: until KP Front answered it, the card says
+«seither geändert» and can be sent again, also with the address KP Front confirmed – only another
+send withdraws the offer KP Front may show its crew (`_open_correction`).
 
 `created: false` is no confirmation of what was sent (owner, 22.12.2026). KP Front keeps its own
 version, offers a new address to its crew while the Einsatz is open there, does nothing on a closed
@@ -39,8 +41,8 @@ version (`kp_front_handoff_sent`); any other stays `kp_front_handoff_unconfirmed
 abgeglichen», `mark_radio`; owner pick 6A, 23.12.2026). That holds for the version read out: a later
 change of the card, or a send of another version, makes the chip amber again.
 
-Off in the demo, in an Übung, for a card from an exercise alarm, on a deployment role that refuses `handoff` (staging), and on
-the system that does not lead the Ereignis (app/services/event_lead.py): while a standby box
+Off in the demo, in an Übung, for a card from an exercise alarm, on a deployment role that refuses
+`handoff` (staging), and on the system that does not lead the Ereignis (app/services/event_lead.py): while a standby box
 leads it, the box hands over, and the hosted board does not.
 """
 
@@ -149,11 +151,11 @@ class KpFrontPreview(BaseModel):
     sent: KpFrontStatus | None = None
     #: When it was handed over: the confirm's own word, not the board's card.
     handed_at: datetime | None = None
-    #: The version sent last, confirmed or not: the correction's old address.
+    #: The version sent last, answered or not: the correction's old address.
     previous: KpFrontAlarm | None = None
-    #: The address moved since that version: the send goes as a correction (mock pick 23 A) –
-    #: KP Front offers the new address and pin to the crew (kp-front #995). Only the address:
-    #: KP Front compares nothing else on a repeat, the rest goes by radio.
+    #: The address moved since that version, or a correction is still open: the send goes as a
+    #: correction – KP Front offers the new address and pin to its crew. Only the address: KP Front
+    #: compares nothing else on a repeat, the rest goes by radio.
     correction: bool = False
     #: The card's Meldung alone, without the reference `alarm.text` ends with: what is read out by
     #: radio.
@@ -185,6 +187,7 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
         alarm = _as_sent(incident, previous)
         fingerprint = hashlib.sha256(f"{_digest(alarm)}|{_digest(previous)}".encode()).hexdigest()
         time_known = previous.started_at != incident.created_at
+    open_correction = _open_correction(incident)
     status = handoff_status(incident)
     if status == "unknown":
         # Handed over before the versions were stored: the fingerprint tells.
@@ -196,13 +199,13 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
         alarm_time_known=time_known,
         sent=status,
         handed_at=incident.kp_front_handoff_at,
-        previous=previous,
+        previous=open_correction if open_correction and open_correction.address != alarm.address else previous,
         # KP Front offers a new address, never an empty one. A mark carried in by a merge is
         # another card's Einsatz: under this card's reference KP Front would open a second one.
         correction=previous is not None
         and previous.source_id == str(incident.id)
         and bool(alarm.address)
-        and previous.address != alarm.address,
+        and (open_correction is not None or previous.address != alarm.address),
         meldung=(incident.description or "").strip(),
         read_also=_read_also(incident, alarm),
     )
@@ -227,7 +230,7 @@ async def _first_send(db: AsyncSession, incident: Incident) -> FirstSend:
 
     Several open sends in one card: one POST settles them all. It goes under the reference of one,
     and its upstream pair names another – that one's alarm, or its reference where it has none. KP
-    Front looks for the reference first, then for the pair, before it opens anything. The other sends
+    Front looks for both before it opens anything. The other sends
     stay open on their own cards and count again only after «Trennen». An extra Einsatz stays possible
     where a POST cannot name the send that arrived: beside a third identity (another open send, or an
     alarm that belongs to neither), and when the second one came from an alarm of the generic webhook
@@ -291,11 +294,30 @@ def _digest(alarm: KpFrontAlarm) -> str:
 
 
 def _last_sent(incident: Incident) -> KpFrontAlarm | None:
-    """The version that went to KP Front last, confirmed or not, when this system knows it."""
+    """The version KP Front answered last, confirmed or not, when this system knows it."""
     stored = incident.kp_front_handoff_unconfirmed or incident.kp_front_handoff_sent
     if incident.kp_front_handoff_at is None or stored is None:
         return None
     return KpFrontAlarm.model_validate(stored)
+
+
+def _open_correction(incident: Incident) -> KpFrontAlarm | None:
+    """The correction KP Front has not answered: its crew may see that address on offer. None for a
+    mark a merge carried in – an open send of such a card is its own first one (`_first_send`)."""
+    answered = _last_sent(incident)
+    if answered is None or answered.source_id != str(incident.id) or incident.kp_front_handoff_started is None:
+        return None
+    return KpFrontAlarm.model_validate(incident.kp_front_handoff_started)
+
+
+def _settles(answered: KpFrontAlarm, card: Incident) -> bool:
+    """Whether the answer to `answered` settles the open send of the card: the note has its content,
+    not that of another send since. The pair does not count (`_post_noted` can leave it out)."""
+    if card.kp_front_handoff_started is None:
+        return False
+    no_pair = {"upstream_source": None, "upstream_id": None}
+    noted = KpFrontAlarm.model_validate(card.kp_front_handoff_started)
+    return noted.model_copy(update=no_pair) == answered.model_copy(update=no_pair)
 
 
 def _as_sent(incident: Incident, previous: KpFrontAlarm) -> KpFrontAlarm:
@@ -326,7 +348,7 @@ def handoff_status(incident: Incident) -> KpFrontStatus | None:
     if previous is None:
         # Marked before the versions were stored: a fingerprint says that KP Front opened it.
         return "unconfirmed" if incident.kp_front_handoff_fingerprint is None else "unknown"
-    if _as_sent(incident, previous) != previous:
+    if _open_correction(incident) is not None or _as_sent(incident, previous) != previous:
         return "changed"
     if incident.kp_front_handoff_unconfirmed is None:
         # Not `same` once KP Front heard a version by radio, also when that was taken back.
@@ -546,7 +568,11 @@ async def _record_correction(
     once: the same correction writes one Verlauf line; of two different ones the last answer is
     kept – when that is not the card's address, the card says «seither geändert» and offers it again.
     """
-    if _last_sent(locked) != now.alarm:
+    settled = _settles(now.alarm, locked)
+    if settled:
+        locked.kp_front_handoff_started = None
+    # Settled with the version answered last: it withdrew a correction whose answer was lost.
+    if settled or _last_sent(locked) != now.alarm:
         locked.kp_front_handoff_unconfirmed = now.alarm.model_dump(mode="json")
         if locked.kp_front_radio_fingerprint != _digest(now.alarm):
             # KP Front has now been sent something else than it heard by radio.
@@ -705,15 +731,21 @@ async def _lock_survivors(db: AsyncSession, incident_id: uuid.UUID) -> list[Inci
     return [cards[i] for i in ids if i in cards]
 
 
-async def _note_started(db: AsyncSession, card: Incident, started: dict[str, Any] | None) -> None:
-    """Write the open send of a card. `updated_at` stays: nothing changed that a board shows."""
+async def _note_started(db: AsyncSession, card: Incident, started: dict[str, Any] | None, *, radio: str | None) -> None:
+    """Write the open send of a card, and the version KP Front heard by radio. `updated_at` stays:
+    the board shows what changes here only with the next edit or answer, and both stamp it."""
     await db.execute(
         update(Incident)
         .where(Incident.id == card.id)
-        .values(kp_front_handoff_started=null() if started is None else started, updated_at=Incident.updated_at)
+        .values(
+            kp_front_handoff_started=null() if started is None else started,
+            kp_front_radio_fingerprint=radio,
+            updated_at=Incident.updated_at,
+        )
         .execution_options(synchronize_session=False)
     )
     set_committed_value(card, "kp_front_handoff_started", started)
+    set_committed_value(card, "kp_front_radio_fingerprint", radio)
 
 
 async def _post_noted(db: AsyncSession, card: Incident, alarm: KpFrontAlarm, wire: KpFrontAlarm) -> KpFrontAnswer:
@@ -724,19 +756,23 @@ async def _post_noted(db: AsyncSession, card: Incident, alarm: KpFrontAlarm, wir
     without it is found by the card's reference alone (`_first_send`).
     A definite refusal puts back what stood there before: this try opened nothing, an earlier lost
     one may have. Not when another desk's try was noted since – that one is still out.
+
+    What KP Front heard by radio before counts no longer once a send says something else; a refusal
+    puts that back too.
     """
     before, attempt = card.kp_front_handoff_started, uuid.uuid4().hex
+    radio = card.kp_front_radio_fingerprint
     noted = {**alarm.model_dump(mode="json"), "attempt": attempt}
     if before is not None and _upstream_of(KpFrontAlarm.model_validate(before)) != _upstream_of(alarm):
         noted |= {"upstream_source": None, "upstream_id": None}
-    await _note_started(db, card, noted)
+    await _note_started(db, card, noted, radio=radio if radio == _digest(alarm) else None)
     await db.commit()
     try:
         return await post_alarm(wire)
     except NothingOpenedError:
         locked = await lock_incident(db, card.id)
         if locked is not None and (locked.kp_front_handoff_started or {}).get("attempt") == attempt:
-            await _note_started(db, locked, before)
+            await _note_started(db, locked, before, radio=locked.kp_front_radio_fingerprint or radio)
         # The refusal goes on to the board, and with it the rollback of this request.
         await db.commit()
         raise
@@ -808,13 +844,12 @@ async def hand_over(
             "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden.",
         )
 
-    # Both ways commit first and hand the pooled connection back before talking to KP Front (up to
+    # `_post_noted` commits and hands the pooled connection back before it talks to KP Front (up to
     # TIMEOUT_SECONDS): a slow front post must not leave the board without connections.
     # `expire_on_commit=False` keeps the loaded rows usable.
     sent_for = uuid.UUID(now.alarm.source_id)
     if now.correction:
-        await db.commit()
-        answer = await post_alarm(now.alarm)
+        answer = await _post_noted(db, incident, now.alarm, now.alarm)
     else:
         lookup_source, lookup_id = (await _first_send(db, incident)).lookup
         wire = now.alarm.model_copy(update={"upstream_source": lookup_source, "upstream_id": lookup_id})
@@ -835,7 +870,8 @@ async def _record_answer(
     """Mark the card the send went for with KP Front's answer, under its lock."""
     if now.correction and not answer.created:
         return await _record_correction(db, locked, now, answer, user, request)
-    locked.kp_front_handoff_started = None
+    if _settles(now.alarm, locked):
+        locked.kp_front_handoff_started = None
     version = now.alarm.model_dump(mode="json")
     if locked.kp_front_handoff_at is not None and not now.correction and await _handed_over_itself(db, locked):
         # Another desk's send marked it while this one was out. KP Front opened the Einsatz from

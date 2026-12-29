@@ -814,7 +814,8 @@ class Incident(Base):
     # or a hand-over of an Einsatz it had already. KP Front does not say what became of it.
     kp_front_handoff_unconfirmed: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     # The payload of a send under this card's reference that KP Front has not answered: it may have
-    # opened an Einsatz from it. Stays on this card when it is merged; no screen reads it.
+    # opened an Einsatz from it, or offer its address as a correction. Stays on this card when it is
+    # merged.
     kp_front_handoff_started: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     # «Per Funk abgeglichen»: when the KP last read the card out to KP Front, and the fingerprint of
     # the version it read. A time without a fingerprint: taken back, or another version was sent

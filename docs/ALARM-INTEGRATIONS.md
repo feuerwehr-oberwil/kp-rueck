@@ -154,9 +154,9 @@ bricht):
 | `title` | ✅ bei beiden Pflicht | – |
 | `source` | ✅ | Höchstens 16 Zeichen und nach `^[a-z0-9][a-z0-9_-]*$` – KP Front ist strenger |
 | `source_id` | ✅ | **Bei beiden optional** (KP Front seit 2026-08-11). Ohne ihn gibt es **keine Deduplizierung**: eine Wiederholung erzeugt bei beiden einen zweiten Eintrag. Wer wiederholen kann, sendet ihn |
-| `text`, `address` | ✅ | – |
+| `text`, `address` | ✅ | KP Front nimmt höchstens 255 Zeichen Adresse; der Text ist portabel bis 5000 |
 | `lat` + `lng` | ✅ | WGS84, nur beide zusammen |
-| `number` | ✅ angenommen | KP Rück zeigt ihn im Pool («E-123»); KP Front hat kein Feld dafür und **ignoriert ihn bewusst** |
+| `number` | ✅ angenommen | KP Rück zeigt ihn im Pool («E-123»); KP Front speichert ihn beim Einsatz und findet ihn in der Suche |
 | `type`, `priority` | ⚠️ nur `priority` `HIGH`/`LOW` | KP Rück nimmt beide seit 2026-08-11 und **lässt sie die Stichwort-Erkennung schlagen** (gross/klein egal). Unbekannte Werte fallen auf die Erkennung zurück, statt den Alarm abzulehnen – ein Tippfehler in einem optionalen Feld darf keinen Alarm kosten. Werte hier: `type` = die 13 Einsatzarten (siehe [Payload](#payload)), `priority` = `low`/`medium`/`high`. KP Front nimmt nur `HIGH`/`LOW` (`medium` ist dort eine 422) und speichert `type` wörtlich. **Ein Relais an beide** sendet `priority` als `HIGH` oder `LOW` und lässt `type` weg (oder übersetzt ihn je Ziel). Die Übergabe an KP Front macht aus «Niedrig» und «Mittel» «Normal» und sagt es in der Vorschau |
 | `started_at` | ✅ angenommen | Wann der Alarm beim Sender losging. KP Front setzt damit `started_at`, KP Rück legt ihn zur Nutzlast |
 | `upstream_source` + `upstream_id` | ✅ angenommen | Beide oder keiner (sonst 422 bei beiden); ein reservierter Slug ist hier erlaubt. KP Front sucht damit den Einsatz, der den Alarm schon hat; KP Rück ignoriert das Paar |
@@ -186,7 +186,7 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
 - **Was gesendet wird:** die portable Nutzlast oben – `title`, `text` (die Meldung, darunter
   «Übergeben von KP Rück · Einsatz 14»), `address`, `lat`/`lng`, `type` (die Einsatzart als
   deutsches Label, wie KP Front sie führt), `priority` (`HIGH` bei «Hoch», sonst `LOW`),
-  `started_at` (wann der Einsatz hier einging), `number`, `source` = `kp-rueck` und `source_id` =
+  `started_at` (die früheste Alarmzeit seiner Alarme, sonst wann er hier erfasst wurde), `number`, `source` = `kp-rueck` und `source_id` =
   die ID des Einsatzes. Kam der Einsatz als Alarm (eine Karte aus dem Pool), dazu
   `upstream_source` + `upstream_id` = Sender und Alarm-ID von damals, z.B. `divera` + die
   Divera-ID. Ein hier erfasster Einsatz, in den genau ein Alarm zusammengeführt wurde, nennt
@@ -236,8 +236,10 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   Front noch hat, zählen nur Adresse und Koordinate. Die Antwort sagt `corrected: true`, der Verlauf
   «Korrektur an KP Front gesendet, nicht bestätigt: alt → neu»; Fassung und Zeit der Übergabe
   bleiben. Hat KP Front seinen Einsatz gelöscht, legt es einen neuen an (`created: true`): eine neue
-  Übergabe. Keine Korrektur auf eine leere Adresse und keine von einer Karte, die die Übergabe nur
-  aus einer Zusammenführung hat.
+  Übergabe. Ging die Antwort auf eine Korrektur verloren, bleibt die Karte
+  «seither geändert» und lässt sich nochmals senden, auch mit der alten Adresse: nur so nimmt KP
+  Front das Angebot der verlorenen Korrektur zurück. Keine Korrektur auf eine leere Adresse und
+  keine von einer Karte, die die Übergabe nur aus einer Zusammenführung hat.
 - **Kein zweiter Einsatz für denselben Alarm:** ein Divera-Alarm erreicht beide Apps. Hat KP
   Front den Alarm (`upstream_source` + `upstream_id`) schon in einem Einsatz, antwortet es
   `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.

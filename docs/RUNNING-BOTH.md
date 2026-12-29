@@ -194,7 +194,7 @@ So your dispatch integration is **built once**. What still has to exist twice is
 *delivery*: **one webhook per system**, each against its own URL and its own secret. That is
 not a payload difference, it is two independent deployments – see the separate secrets above.
 
-**Five rules keep a body portable.** They are the tighter of each product's two limits, and
+**Six rules keep a body portable.** They are the tighter of each product's two limits, and
 they are the whole list:
 
 | Rule | Why it is the ceiling |
@@ -202,6 +202,7 @@ they are the whole list:
 | `source` ≤ 16 chars, lowercase slug | KP Front's `incidents.source` column. KP Rück allowed 20 until 2026-08-19. |
 | `source_id` ≤ 128 chars | KP Front's cap; KP Rück allows 255. Optional in both – omit it and redeliveries stop deduplicating. |
 | `title` ≤ 255 chars, not blank | KP Rück's cap. Whitespace-only is refused by both since 2026-08-19. |
+| `address` ≤ 255 chars, `text` ≤ 5000, `type` and `number` ≤ 50 | KP Front's cap on the address, KP Rück's on the others. |
 | `priority` is `HIGH`, `LOW` or absent | KP Front pins the two values; KP Rück treats anything else as a hint. |
 | `lat`/`lng` both present, or both absent | KP Rück refuses half a pair; KP Front does not. A pair that is not WGS84 (Swiss grid metres) counts as no position in both: the alarm comes in, KP Front places the pin by the address, KP Rück shows a card without a pin. |
 
