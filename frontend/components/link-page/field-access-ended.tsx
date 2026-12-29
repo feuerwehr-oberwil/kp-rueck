@@ -5,9 +5,8 @@ import { Archive, RefreshCw } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { Button } from '@/components/ui/button'
-import { DRAFT_KEY } from '@/components/reko/field-draft'
+import { OLD_REKO_DRAFT_KEY, RAPPORT_DRAFT_KEY, RAPPORT_LEFT_OUT_KEY, REKO_DRAFT_KEY } from '@/lib/draft-keys'
 import { queryKeys } from '@/lib/query/keys'
-import { RAPPORT_DRAFT_KEY, RAPPORT_LEFT_OUT_KEY } from '@/lib/rapport-draft'
 import { countKeptPhotos } from '@/lib/waiting-photos'
 
 interface Unsent {
@@ -26,7 +25,7 @@ async function readUnsent(): Promise<Unsent> {
     // A browser that keeps nothing holds nothing.
   }
   // A Reko report can have several stored revisions, one per tab: `<key><report>@<owner>/<revision>`.
-  const rekos = new Set(keys.filter(key => key.startsWith(DRAFT_KEY)).map(key => key.split('/')[0]))
+  const rekos = new Set(keys.filter(key => key.startsWith(REKO_DRAFT_KEY) || key.startsWith(OLD_REKO_DRAFT_KEY)).map(key => key.split('/')[0]))
   return {
     rapports: keys.filter(key => key.startsWith(RAPPORT_DRAFT_KEY) && !key.startsWith(RAPPORT_LEFT_OUT_KEY)).length,
     rekos: rekos.size,

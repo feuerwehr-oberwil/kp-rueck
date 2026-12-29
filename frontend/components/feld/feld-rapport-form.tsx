@@ -85,13 +85,12 @@ import {
   hasContent,
   isCorrected,
   mergeDraft,
-  RAPPORT_DRAFT_KEY,
-  RAPPORT_LEFT_OUT_KEY,
   toFormData,
   toUpdate,
   type RapportDraft,
   type RapportFormData,
 } from '@/lib/rapport-draft'
+import { RAPPORT_DRAFT_KEY, RAPPORT_LEFT_OUT_KEY } from '@/lib/draft-keys'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 
 /**

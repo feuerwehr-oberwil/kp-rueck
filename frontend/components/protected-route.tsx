@@ -33,7 +33,7 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { checkBackendHealth } from '@/lib/auth-client';
 import { useCallback, useEffect, useState } from 'react';
-import { AccountPending } from '@/components/auth/account-pending';
+import { AccountPending } from '@/components/lazy-surfaces';
 import { BootScreen } from '@/components/boot-screen';
 import { SERVER_RETRY_MS, ServerUnreachable } from '@/components/server-unreachable';
 import { useBootGate, useLaunchCoverUp } from '@/lib/boot-cover';

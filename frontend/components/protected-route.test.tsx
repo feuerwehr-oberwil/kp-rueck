@@ -55,16 +55,16 @@ describe('ProtectedRoute without an answer from the server', () => {
 })
 
 describe('ProtectedRoute for an account no administrator allowed yet', () => {
-  it('shows whom to ask instead of the page, and lets the person check again or sign out', () => {
+  it('shows whom to ask instead of the page, and lets the person check again or sign out', async () => {
     Object.assign(auth, { user: { role: 'pending', display_name: 'Muster Anna' }, sessionUnknown: false })
     checkBackendHealth.mockResolvedValue(true)
     page()
 
+    expect(await screen.findByRole('heading', { name: 'Konto noch nicht freigegeben' })).toBeInTheDocument()
     expect(screen.queryByText('Board')).toBeNull()
     // The board below never loads for this account; the launch cover must not wait for it.
     act(() => bootGates.set('board', { ready: false, rank: 1 }))
     expect(bootGates.snapshot().open).toBe(true)
-    expect(screen.getByRole('heading', { name: 'Konto noch nicht freigegeben' })).toBeInTheDocument()
     expect(screen.getByText('Angemeldet als Muster Anna')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }))
     expect(auth.recheckSession).toHaveBeenCalled()
