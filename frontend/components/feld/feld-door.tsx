@@ -265,11 +265,6 @@ export function useFeldDoor({
     codeScreen: (
       <FeldCodeScreen
         codeError={contextFailure ?? codeError}
-        onRetry={() => {
-          setCodeInput('')
-          setCodeError(null)
-          void contextQuery.refetch()
-        }}
         setCodeError={setCodeError}
         codeInput={codeInput}
         // More digits than the door asks for are a new code being checked: show them all.
@@ -322,11 +317,8 @@ function FeldCodeScreen({
   lockRemaining,
   unlocking,
   submitCode,
-  onRetry,
 }: {
   codeError: FeldUnlockFailure | null
-  /** Ask the door again after its access had ended. */
-  onRetry: () => void
   setCodeError: Dispatch<SetStateAction<FeldUnlockFailure | null>>
   codeInput: string
   /** How many boxes to draw. */
@@ -354,9 +346,10 @@ function FeldCodeScreen({
     )
   }
   if (codeError?.kind === 'ended') {
+    // A whole new start: a signed-in phone goes to the picker without the code.
     return (
       <div className="min-h-dvh bg-background flex flex-col justify-center p-4">
-        <div className="mx-auto w-full max-w-md"><FieldAccessEnded reason={codeError.reason} onRetry={onRetry} /></div>
+        <div className="mx-auto w-full max-w-md"><FieldAccessEnded reason={codeError.reason} onRetry={() => window.location.reload()} /></div>
       </div>
     )
   }

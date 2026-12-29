@@ -332,18 +332,14 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     expect(screen.queryByTestId('feld-rapport-form')).not.toBeInTheDocument()
   })
 
-  it('says that the access has ended before anybody types a code, and asks again on the tap', async () => {
+  it('says that the access has ended before anybody types a code', async () => {
     forgetDevice()
     getFeldContext.mockRejectedValueOnce(new FeldUnlockError({ kind: 'ended', reason: 'Ruf das Kommando an.' }))
     setParams({ token: 'feld-token' })
     renderWithIntl(<FeldPage />)
     expect(await screen.findByText('Ruf das Kommando an.')).toBeInTheDocument()
     expect(unlockFeld).not.toHaveBeenCalled()
-
-    getFeldContext.mockResolvedValue(SIX_DIGIT_DOOR)
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
-    await waitFor(() => expect(screen.queryByText('Ruf das Kommando an.')).toBeNull())
-    expect(screen.getByText('Sturm', { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
   })
 
   it('an address that is not the poster link asks for the QR code again, not for the digits', async () => {
