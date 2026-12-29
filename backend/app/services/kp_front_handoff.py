@@ -65,7 +65,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 from ..config import settings
 from ..crud.locking import lock_incident
 from ..environment import blocked_reason
-from ..models import AuditLog, DiveraEmergency, Event, Incident, JournalEntry, User
+from ..models import AuditLog, DiveraEmergency, Event, Incident, JournalEntry, Notification, User
 from ..schemas.incidents import KpFrontStatus
 from ..utils.error_codes import DomainError, ErrorCode
 from .audit import log_action
@@ -410,6 +410,18 @@ async def _alarms(db: AsyncSession, incident: Incident) -> list[DiveraEmergency]
     linked = DiveraEmergency.created_incident_id.in_(cards)
     alarms = await db.scalars(select(DiveraEmergency).where(or_(linked, named) if named is not None else linked))
     return list(alarms)
+
+
+async def _from_exercise(db: AsyncSession, incident: Incident) -> bool:
+    """Whether the Übungssteuerung made or played this card, or one merged into it: through a pool
+    alarm, or straight onto the board, where only the bell's message names the card."""
+    if any(alarm.is_training for alarm in await _alarms(db, incident)):
+        return True
+    played = select(Notification.id).where(
+        Notification.type == "training_emergency",
+        Notification.incident_id.in_([incident.id, *await merged_into_ids(db, incident.id)]),
+    )
+    return await db.scalar(played.limit(1)) is not None
 
 
 #: Typed in here, through the public form, or reported from /feld: no alarm upstream that
@@ -833,8 +845,8 @@ async def hand_over(
     if incident.kp_front_handoff_at is not None and _last_sent(incident) is None:
         return HandedOver(incident, None)
     event = await db.get(Event, incident.event_id)
-    # The alarm counts too: the flag of the Ereignis can change after the exercise made its cards.
-    if (event is not None and event.training_flag) or any(a.is_training for a in await _alarms(db, incident)):
+    # The card counts too: the flag of the Ereignis can change after the exercise made its cards.
+    if (event is not None and event.training_flag) or await _from_exercise(db, incident):
         raise DomainError(ErrorCode.KP_FRONT_OFF, "In einer Übung wird nichts an KP Front übergeben.", status_code=403)
     if not (await system_leads(db))(incident.event_id):
         raise DomainError(

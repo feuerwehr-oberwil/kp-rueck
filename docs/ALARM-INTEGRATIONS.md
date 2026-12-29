@@ -245,7 +245,7 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   `created: false` mit diesem Einsatz, statt einen zweiten anzulegen – die App sagt es wie oben.
 - **Aus:** im Demo, in einer Übung (dort zeigt jede Übung den Knopf, auch ohne KP Front: die
   Liste und wie man die Übergabe per Funk übt; Senden bleibt aus), für eine Karte aus einem
-  Übungsalarm auch dann, wenn das Ereignis keine Übung mehr ist, auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
+  Übungsalarm oder aus der Übungssteuerung auch dann, wenn das Ereignis keine Übung mehr ist, auf `DEPLOYMENT_ROLE=staging` und auf dem System, das das
   Ereignis gerade nicht führt (Standby, [`STANDBY.md`](STANDBY.md)) – dort übergibt das andere.
   `GET /api/integrations` meldet den Zustand unter `kp_front` (`off`, `demo`, `blocked`, `ready`).
 

@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, settings
 from app.crud.locking import lock_pair
-from app.models import AuditLog, DiveraEmergency, Event, EventLead, Incident, JournalEntry, User
+from app.models import AuditLog, DiveraEmergency, EmergencyTemplate, Event, EventLead, Incident, JournalEntry, User
 from app.schemas.alarms import RESERVED_ALARM_SOURCES, AlarmIn
 from app.services import duplicates, kp_front_handoff
 from app.utils.error_codes import DomainError
@@ -356,6 +356,45 @@ async def test_an_exercise_alarm_never_goes_even_after_the_ereignis_became_real(
     resp = await _send(editor_client, card)
     assert (resp.status_code, resp.json()["code"]) == (403, "kp_front_off")
     assert resp.json()["detail"] == "In einer Übung wird nichts an KP Front übergeben."
+    assert front.requests == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("merged", [False, True])
+async def test_a_card_from_the_uebungssteuerung_never_goes_either(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_incident: Incident,
+    test_event: Event,
+    front: StubFront,
+    merged: bool,
+):
+    """«Alarm auslösen» puts a card on the board without a pool alarm."""
+    test_event.training_flag = True
+    template = EmergencyTemplate(
+        title_pattern="Wohnungsbrand",
+        message_pattern="Rauch gemeldet",
+        category="normal",
+        incident_type="brandbekaempfung",
+        is_active=True,
+    )
+    db_session.add(template)
+    await db_session.commit()
+    pin = {"latitude": 47.51, "longitude": 7.55, "address": "Hauptstrasse 1, Oberwil"}
+    made = await editor_client.post(
+        f"/api/training/events/{test_event.id}/dispatch/", json={"template_id": str(template.id), **pin}
+    )
+    assert made.status_code == 200, made.text
+    card = await db_session.get(Incident, UUID(made.json()["id"]))
+    assert card is not None
+    if merged:
+        await _merge(editor_client, card, test_incident)
+        card = test_incident
+    changed = await editor_client.put(f"/api/events/{test_event.id}", json={"training_flag": False})
+    assert changed.status_code == 200, changed.text
+
+    resp = await _send(editor_client, card)
+    assert (resp.status_code, resp.json()["code"]) == (403, "kp_front_off")
     assert front.requests == []
 
 
