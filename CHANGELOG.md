@@ -335,6 +335,9 @@ will keep holding.
   comes in now, and its card has no pin until somebody sets one. KP Front takes such an alarm too.
 - **A broken character no longer keeps an alarm out.** A zero byte or half an emoji in the title, text or address
   made KP Rück refuse it. The character is dropped now, and the alarm comes in.
+- **A broken character no longer stops a form.** One zero byte or half an emoji, from a paste for example, kept
+  a whole Reko form, Rapport, message, Einsatz or Einsatztagebuch line from being saved. The character is
+  dropped now, and the rest is saved. Settings, station data and imports still refuse it. No migration.
 - **«Verschieben oder vormerken?» keeps the keyboard after a failed answer.** V, D and Enter did nothing
   then, and a key could reach the board under the question.
 - **A photo that waits for the network survives a reload.** On the Reko link, on `/feld` and on the

@@ -29,12 +29,13 @@ from ..crud import events as events_crud
 from ..database import get_db
 from ..models import Event, Incident, JournalEntry, Notification, User
 from ..services.journal import entry_out, event_open_pendenzen, journal_rows
+from ..storable_body import StorableRoute
 from ..utils.answers import NO_EVENT, refusals
 from ..utils.error_codes import DomainError
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_journal_update, broadcast_notification_update
 
-router = APIRouter(prefix="/events", tags=["journal"])
+router = APIRouter(prefix="/events", tags=["journal"], route_class=StorableRoute)
 
 EVENT_NOT_FOUND = "Ereignis nicht gefunden"
 CLIENT_ID_REUSED = "Diese Eintrags-ID ist bereits mit einem anderen Text vergeben"

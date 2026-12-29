@@ -1,5 +1,6 @@
 import { decodeJwtPayload } from '@/lib/jwt-payload'
 import { isRecord } from '@/lib/utils/safe-storage'
+import { storable } from '@/lib/utils/storable-text'
 import { randomUuid } from '@/lib/utils/validation'
 import type { ApiDangersAssessment, ApiEffortEstimation } from '@/lib/api/types'
 import { EMPTY_REKO_FORM, type RekoFormData } from './reko-report-form'
@@ -121,7 +122,8 @@ export class ReportDrafts {
       const raw = localStorage.getItem(key)
       if (!raw) continue
       try {
-        const stored: unknown = JSON.parse(raw)
+        const parsed: unknown = JSON.parse(raw)
+        const stored = storable(parsed)
         // `write` below stored it; a damaged or foreign value is skipped.
         if (!isRecord(stored) || !isRecord(stored.changes) || !isRecord(stored.previous)) continue
         const draft = { changes: stored.changes, previous: stored.previous, attempts: stored.attempts } as FieldDraft

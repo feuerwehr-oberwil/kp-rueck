@@ -38,23 +38,35 @@ RESERVED_ALARM_SOURCES = {"divera", "feld", "intake", "manual", "migrated", "ope
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
-def _storable(value: Any) -> Any:
-    """A text, or a list of texts, without zero bytes and half emojis (lone surrogates): PostgreSQL
-    stores neither, and one of them kept the whole alarm out."""
+# Taken as sent, besides each `…_id` and `…_ids`: a cleaned identity or credential could be that of
+# something else, a cleaned position another place.
+_NEVER_CLEANED = {
+    *("id", "opsID", "source", "upstream_source"),
+    *("token", "code", "device", "fingerprint"),
+    *("lat", "lng", "location_lat", "location_lng"),
+}
+
+
+def storable(value: Any) -> Any:
+    """JSON data whose texts have no zero bytes and no half emojis (lone surrogates): PostgreSQL stores
+    neither, and one of them kept the whole alarm or form out. For the alarm intake (`AlarmPayload`)
+    and the routes where people write (`app/storable_body.py`)."""
     if isinstance(value, str):
         return value.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
     if isinstance(value, list):
-        return [_storable(inner) for inner in value]
+        return [storable(inner) for inner in value]
+    if isinstance(value, dict):
+        return {key: inner if _is_taken_as_sent(key) else storable(inner) for key, inner in value.items()}
     return value
 
 
-# Taken as sent: a cleaned identity could be that of another alarm, a cleaned position another place.
-_NEVER_CLEANED = {"id", "opsID", "ops_id", "source", "source_id", "upstream_source", "upstream_id", "lat", "lng"}
+def _is_taken_as_sent(key: str) -> bool:
+    return key in _NEVER_CLEANED or key.endswith(("_id", "_ids"))
 
 
 class AlarmPayload(BaseModel):
     """What every alarm sender's payload has in common (Divera, ``POST /api/alarms``, FireHub): the alarm
-    comes in whatever stands in one field. Texts lose what no database stores (`_storable`).
+    comes in whatever stands in one field. Texts lose what no database stores (`storable`).
 
     A position that is no WGS84 coordinate (Swiss grid metres, NaN, a text) counts as no position:
     the pin then comes from the address, if that names one place (`services/alarm_pin.py`). Refused,
@@ -67,9 +79,7 @@ class AlarmPayload(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _storable_texts(cls, data: Any) -> Any:
-        if not isinstance(data, dict):
-            return data
-        return {key: value if key in _NEVER_CLEANED else _storable(value) for key, value in data.items()}
+        return storable(data)
 
     @field_validator("lat", "lng", mode="wrap")
     @classmethod

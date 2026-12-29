@@ -42,6 +42,7 @@ from ..database import after_commit, after_rollback, get_db
 from ..logging_config import get_logger
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Event, Incident, IncidentAssignment, Personnel, RekoReport, User
+from ..storable_body import StorableRoute
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
@@ -64,7 +65,7 @@ from ..services.tokens import (
 )
 from ..utils.answers import NO_INCIDENT, NOT_ASSIGNABLE, photo_file, refusals
 
-router = APIRouter(prefix="/reko", tags=["reko"])
+router = APIRouter(prefix="/reko", tags=["reko"], route_class=StorableRoute)
 
 # The reasons of these routes, for the API description.
 _WRONG_LINK = "The Reko link is not valid."

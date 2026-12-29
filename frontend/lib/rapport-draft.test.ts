@@ -151,6 +151,16 @@ describe('mergeDraft', () => {
     expect(result).toMatchObject({ usedLocal: false, leftOut: ['Vom Trupp', 'Herr Meier'] })
   })
 
+  it('knows its own words again when the server dropped a broken character from them', () => {
+    const sent = form({ kurzbericht: 'Rauch\ud83d', owner_name: 'A.\0 Bürgin', extra_materials: [{ name: 'Pumpe\ud83d', left_on_site: false }] })
+    const server = rapport({ kurzbericht: 'Rauch', owner_name: 'A. Bürgin', extra_materials: [{ name: 'Pumpe', left_on_site: false }] })
+    const result = mergeDraft(server, { data: { ...sent, kurzbericht: 'Rauch\ud83d im Keller 🔥' }, base: form(), sent: [sent] })
+    expect(result.leftOut).toEqual([])
+    expect(result.form).toMatchObject({
+      kurzbericht: 'Rauch im Keller 🔥', owner_name: 'A. Bürgin', extra_materials: [{ name: 'Pumpe', left_on_site: false }],
+    })
+  })
+
   it('shows the text it keeps out even when both begin with the same words', () => {
     for (const [here, there] of [['Gas ausgetreten', 'Gas aus'], ['Gas aus', 'Gas ausgetreten']]) {
       const result = mergeDraft(rapport({ kurzbericht: there }), draft({ kurzbericht: here }))
