@@ -10,7 +10,8 @@
  * page. A viewer on anything wider never reaches the interactive app: it is sent to
  * `/display/board`, the read-only wall view the shared/kiosk viewer account exists for
  * (`backend/app/seeds/boot.py`). The gate follows the viewport: a phone turned past `md` goes to
- * the wall board.
+ * the wall board. An account that no administrator allowed yet (`pending`) gets `AccountPending`
+ * instead of any page.
  *
  * Two consequences worth knowing before changing anything here:
  *
@@ -32,6 +33,7 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { checkBackendHealth } from '@/lib/auth-client';
 import { useCallback, useEffect, useState } from 'react';
+import { AccountPending } from '@/components/lazy-surfaces';
 import { BootScreen } from '@/components/boot-screen';
 import { SERVER_RETRY_MS, ServerUnreachable } from '@/components/server-unreachable';
 import { useBootGate, useLaunchCoverUp } from '@/lib/boot-cover';
@@ -47,6 +49,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   // Render: may this user see this page? The redirect below asks the viewport itself –
   // the hydrating render answers «desktop» (`useIsMobile`), which must not bounce a phone.
   const isMobile = useIsMobile();
+  const isPending = user?.role === 'pending';
   const mayEnter = !!user && mayOpen(user.role, pathname, isMobile);
   const [backendAvailable, setBackendAvailable] = useState(true);
   const [checkingBackend, setCheckingBackend] = useState(false);
@@ -64,7 +67,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
           router.push('/login');
         }
       });
-    } else if (!loading && user) {
+    } else if (!loading && user && user.role !== 'pending') {
       const phone = isMobileViewport();
       // A viewer off its pages: the phone board on a phone, the wall board anywhere wider
       if (!mayOpen(user.role, pathname, phone)) router.replace(homeFor(user.role, phone));
@@ -87,7 +90,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   // Signed out and bounced viewers are on their way to another route, which lifts the cover.
   useBootGate(
     'session',
-    !loading && !checkingBackend && (user ? mayEnter : unreachable),
+    !loading && !checkingBackend && (user ? mayEnter || isPending : unreachable),
     loading ? t('preparingLogin') : t('checkingServer'),
     0,
   );
@@ -104,6 +107,8 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (unreachable) {
     return <ServerUnreachable />;
   }
+
+  if (isPending) return <AccountPending />;
 
   // Signed out, or a viewer on its way home — don't flash the page it may not open
   if (!mayEnter) return null;

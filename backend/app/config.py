@@ -239,8 +239,8 @@ class Settings(BaseSettings):
 
     # SSO provisioning
     # Comma-separated emails (case-insensitive) that get role=editor on first
-    # Microsoft login. Everyone else is provisioned as viewer – any tenant
-    # member can reach the login, so write access must be an explicit grant.
+    # Microsoft login. Everyone else gets `pending` (no right until an admin gives a role):
+    # any tenant member can reach the login, so every right must be an explicit grant.
     sso_editor_allowlist: str = ""
     # Comma-separated Entra object IDs (the user's «Object ID» in the Entra portal) of guest
     # or external accounts that may sign in. Every other guest is refused: a guest is in the

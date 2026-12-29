@@ -86,6 +86,16 @@ export const IncidentDetailModal = lazySurface(
   { closed: (props) => !props.open, close: (props) => props.onOpenChange(false) },
 )
 
+/** Instead of any page, for an account that no administrator allowed yet (`ProtectedRoute`). */
+export const AccountPending = lazySurface(
+  () => import('@/components/auth/account-pending').then((m) => m.AccountPending),
+)
+
+/** /feld and /reko: the card of an Ereignis whose phones have ended. */
+export const FieldAccessEnded = lazySurface(
+  () => import('@/components/link-page/field-access-ended').then((m) => m.FieldAccessEnded),
+)
+
 /** /feld: «＋ Neuer Schadenplatz» and its correction. */
 export const FeldMeldenSheet = lazySurface(
   () => import('@/components/feld/feld-melden-sheet').then((m) => m.FeldMeldenSheet),

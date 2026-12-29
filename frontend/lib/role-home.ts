@@ -13,6 +13,9 @@ import type { User } from '@/lib/auth-client'
  * - anywhere wider, the wall board (`/display/board`): a viewer account is a TV, a kiosk or a
  *   tablet at the station, and the desk board's controls are not gated for it.
  *
+ * `pending` (no administrator allowed the account yet): no page; its start is `/`, where
+ * `ProtectedRoute` says so.
+ *
  * Not the security boundary: the backend refuses every write to a viewer (`CurrentEditor`).
  */
 
@@ -31,5 +34,6 @@ export function homeFor(role: Role, phone: boolean): string {
 
 /** May `role` open `pathname` (an interactive page behind `ProtectedRoute`)? */
 export function mayOpen(role: Role, pathname: string, phone: boolean): boolean {
+  if (role === 'pending') return false
   return role !== 'viewer' || (phone && VIEWER_PHONE_PAGES.has(pathname))
 }

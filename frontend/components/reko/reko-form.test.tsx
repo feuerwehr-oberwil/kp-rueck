@@ -59,6 +59,30 @@ describe('RekoForm — a dead link', () => {
     expect(getRekoForm).not.toHaveBeenCalled()
   })
 
+  it('a link that ended with the archiving says whom to call and what is still here, and opens again', async () => {
+    params.value = new URLSearchParams({ incident_id: 'inc-1', token: 'ok' })
+    localStorage.setItem('reko-report-draft-r-1@p-1/tab-1', '{}')
+    localStorage.setItem('reko-report-draft-r-1@p-1/tab-2', '{}')
+    localStorage.setItem('reko-form-inc-2', '{}')
+    localStorage.setItem('feld-rapport-inc-1', '{}')
+    localStorage.setItem('feld-rapport-left-out-inc-1', '{}')
+    getRekoForm
+      .mockRejectedValueOnce(new ApiError('Ruf das Kommando an.', 410, undefined, 'feld_event_ended'))
+      .mockRejectedValueOnce(new ApiError('Forbidden', 403))
+    renderWithIntl(<RekoForm />)
+
+    expect(await screen.findByRole('heading', { name: 'Zugang beendet' })).toBeInTheDocument()
+    expect(screen.getByText('Ruf das Kommando an.')).toBeInTheDocument()
+    expect((await screen.findAllByRole('listitem')).map(line => line.textContent)).toEqual([
+      '1 Rapport', '2 Reko-Berichte', 'Fotos: auf diesem Telefon nicht lesbar',
+    ])
+    expect(localStorage.length).toBe(5)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(await screen.findByRole('heading', { name: 'Link ungültig oder abgelaufen' })).toBeInTheDocument()
+    localStorage.clear()
+  })
+
   it('a connection failure is not called a dead link', async () => {
     params.value = new URLSearchParams({ incident_id: 'inc-1', token: 'ok' })
     getRekoForm.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new ApiError('Forbidden', 403))
@@ -123,6 +147,32 @@ describe('field report autosave', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
     }
     expect(saveRekoDraft).toHaveBeenCalledExactlyOnceWith('same-incident', 'link-a', { summary_text: 'D' })
+  })
+
+  it('an open form stays when the access ends: whom to call in the footer, and the text goes out after the reopening', async () => {
+    vi.useFakeTimers()
+    const reason = 'Ruf das Kommando an.'
+    const ended = () => new ApiError(reason, 410, undefined, 'feld_event_ended')
+    await openReport('link-a', 'report-a')
+    fireEvent.change(screen.getByDisplayValue('Vom KP erfasst'), { target: { value: 'Noch nicht gesendet' } })
+    saveRekoDraft.mockRejectedValueOnce(ended())
+    await tick()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+
+    submitRekoReport.mockRejectedValueOnce(ended())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Übermitteln' })) })
+    expect(toast.error).toHaveBeenCalledWith(expect.any(String), { description: reason })
+    expect(screen.getByDisplayValue('Noch nicht gesendet')).toBeInTheDocument()
+    expect(localStorage.length).toBeGreaterThan(0)
+
+    saveRekoDraft.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await tick()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByDisplayValue('Noch nicht gesendet'), { target: { value: 'Jetzt gesendet' } })
+    await tick()
+    expect(screen.queryByText(reason)).toBeNull()
+    expect(localStorage.length).toBe(0)
   })
 
   it('a delayed acknowledgement in one tab preserves the other tab’s later draft across reopening', async () => {

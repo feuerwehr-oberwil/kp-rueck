@@ -58,6 +58,9 @@ const scoped = <const K extends string>(kind: K) => ({
 export const queryKeys = {
   /** Deployment configuration: read once per page load. */
   deployment: publicKind("deployment"),
+  /** What this phone still holds unsent (`components/link-page/field-access-ended.tsx`): read
+   *  from the device, whoever wrote it. */
+  unsentOnDevice: publicKind("unsent-on-device"),
   integrations: privateKind("integrations"),
   telemetry: privateKind("telemetry"),
 

@@ -27,8 +27,38 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...config import settings
 from ...database import execute_dml
 from ...models import Event, EventAttendance, FeldCodeAttempt, FeldDeviceClaim, FeldUnlockClaim, new_feld_code
+from ...services.settings import FIRESTATION_NAME, read
+from ...utils.error_codes import CodedHTTPException, ErrorCode
 
 FELD_UNLOCK_MINUTES = 5
+
+#: Phones, the Feld-Code and the Reko links of an Ereignis end this long after its archiving.
+#: Computed from `Event.archived_at` on every request and stored nowhere, so an Ereignis that is
+#: opened again brings them back, and the standby box knows it without the hosted board.
+FIELD_ACCESS_AFTER_ARCHIVE = timedelta(hours=48)
+
+
+async def field_access_ended(db: AsyncSession, event_id: uuid.UUID) -> bool:
+    """False for an unknown Ereignis: the route has its own answer for it."""
+    archived_at = await db.scalar(select(Event.archived_at).where(Event.id == event_id))
+    return archived_at is not None and datetime.now(UTC) >= archived_at + FIELD_ACCESS_AFTER_ARCHIVE
+
+
+async def refuse_after_end(db: AsyncSession, event_id: uuid.UUID) -> None:
+    """410 when the field access of this Ereignis has ended. Not 401: to a phone that means
+    «signed out», and it would forget who it is."""
+    if not await field_access_ended(db, event_id):
+        return
+    station = await read(db, FIRESTATION_NAME)
+    raise CodedHTTPException(
+        410,
+        ErrorCode.FELD_EVENT_ENDED,
+        "Dieses Ereignis ist archiviert, der Zugang vom Telefon ist beendet. Was noch nicht gesendet ist, "
+        f"bleibt auf diesem Telefon. Bitte beim Kommando anrufen ({station}): Es kann das Ereignis wieder öffnen.",
+        # A browser keeps a 410 for good unless told otherwise, and would never ask again.
+        headers={"Cache-Control": "no-store"},
+        params={"station": station},
+    )
 
 
 async def lock_event(db: AsyncSession, event_id: uuid.UUID) -> Event | None:
@@ -272,7 +302,6 @@ async def claim_is_live(db: AsyncSession, claim_id: uuid.UUID, event_id: uuid.UU
             FeldDeviceClaim.event_id == event_id,
             FeldDeviceClaim.personnel_id == personnel_id,
             FeldDeviceClaim.revoked_at.is_(None),
-            FeldDeviceClaim.revoked_at.is_(None),
         )
         .limit(1)
     )
@@ -284,7 +313,8 @@ async def live_device_count(db: AsyncSession, event_id: uuid.UUID) -> int:
 
     What the board shows next to the code. Decision 28 chose *visible* sharing
     over a hard cap: a number the KP can react to beats an endpoint that starts
-    refusing real firefighters on the one night they need it.
+    refusing real firefighters on the one night they need it. Those of an archived Ereignis count
+    on after their access ended: they return with it, unless «Alle Geräte abmelden» revokes them.
     """
     result = await db.execute(
         select(sa_func.count())

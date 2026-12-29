@@ -364,6 +364,15 @@
     "link": {
       "invalidTitle": "Lien non valable ou échu",
       "invalidHint": "Demande un nouveau lien au PC.",
+      "ended": {
+        "title": "Accès terminé",
+        "unsentTitle": "Pas encore envoyé, sur ce téléphone :",
+        "rapports": "{count, plural, one {# rapport} other {# rapports}}",
+        "rekos": "{count, plural, one {# rapport de reco} other {# rapports de reco}}",
+        "photos": "{count, plural, one {# photo} other {# photos}}",
+        "photosUnknown": "Photos : illisibles sur ce téléphone",
+        "unsentHint": "Cela reste sur ce téléphone. N’efface pas les données du navigateur. Quand l’événement est rouvert, ouvre cette page et envoie."
+      },
       "unreachableTitle": "Pas de connexion",
       "unreachableHint": "Le lien n’a pas pu être vérifié. Vérifie le réseau, puis réessaie.",
       "retry": "Réessayer"
@@ -693,6 +702,7 @@
       "feld_token_invalid": "Code d’accès invalide ou expiré",
       "feld_device_signed_out": "Cet appareil a été déconnecté. Saisis à nouveau le code.",
       "feld_code_reenter": "Saisis à nouveau le code.",
+      "feld_event_ended": "Cet événement est archivé, l’accès par téléphone est terminé. Appelle le commandement ({station}) : il peut rouvrir l’événement.",
       "feld_reopen_qr": "Ouvre à nouveau le code QR",
       "feld_code_first": "Saisis d’abord le code",
       "feld_device_not_signed_in": "Cet appareil n’est pas connecté",
@@ -737,6 +747,8 @@
       "resource_out_of_service": "« {name} » est hors service et ne peut pas être attribué.",
       "event_archived": "L’événement est archivé – plus rien ne peut être attribué.",
       "event_archived_no_new": "L’événement est archivé – plus rien de nouveau ne peut y être ajouté.",
+      "event_archived_editors_only": "Seuls les éditeurs et les administrateurs voient les événements archivés. Demande-leur, ou fais rouvrir l’événement.",
+      "account_pending": "Ton compte n’est pas encore autorisé. Demande à un administrateur.",
       "event_archive_check_changed": "Quelque chose a changé depuis la vérification – merci de vérifier à nouveau.",
       "person_guest_elsewhere": "« {name} » est invité dans un autre événement.",
       "incident_closed": "L’intervention est clôturée – plus rien ne peut être attribué.",
@@ -817,7 +829,8 @@
       "title": "Événement archivé · état à {time}",
       "byWho": "{name} a archivé – plus rien de nouveau n’y est ajouté. Les corrections restent possibles.",
       "noWho": "Plus rien de nouveau n’y est ajouté. Les corrections restent possibles.",
-      "choose": "Choisir l’événement actuel"
+      "choose": "Choisir l’événement actuel",
+      "editorsOnlyTitle": "Événement archivé"
     },
     "page": {
       "title": "Événements",
@@ -2979,6 +2992,14 @@
       "backToLogin": "Retour à la connexion",
       "processing": "Traitement de la connexion …"
     },
+    "pending": {
+      "title": "Compte pas encore autorisé",
+      "signedInAs": "Connecté en tant que {name}",
+      "whatToDo": "Demande à un administrateur de KP Rück. Il autorise ton compte sous Réglages → Utilisateurs en lui donnant un rôle.",
+      "field": "En intervention, le code QR et le code terrain te donnent accès même sans autorisation.",
+      "checkAgain": "Vérifier à nouveau",
+      "logout": "Se déconnecter"
+    },
     "protectedRoute": {
       "preparingLogin": "Préparation de la connexion …",
       "checkingServer": "Vérification de la liaison au serveur …",
@@ -4764,7 +4785,8 @@
       "roles": {
         "admin": "Admin",
         "editor": "Éditeur",
-        "viewer": "Observateur"
+        "viewer": "Observateur",
+        "pending": "Pas autorisé"
       },
       "errors": {
         "usernameRequired": "Le nom d’utilisateur est obligatoire",
@@ -4812,9 +4834,10 @@
       "permanentDeleteDescription": "L’utilisateur {name} sera supprimé de manière irréversible. Cette action ne peut pas être annulée.",
       "deleting": "Suppression …",
       "permanentDeleteAction": "Supprimer définitivement",
+      "pendingChooseRole": "Pas encore de rôle – à choisir",
       "roleHints": {
         "editor": "Tient le tableau : ouvrir des interventions, attribuer des ressources, modifier les réglages.",
-        "viewer": "Ne voit que l’affichage mural. Après la connexion, y arrive directement et ne peut ni ouvrir ni utiliser le tableau.",
+        "viewer": "Ne voit que l’affichage mural. Après la connexion, y arrive directement et ne peut ni ouvrir ni utiliser le tableau. Ce rôle ne voit pas les événements archivés.",
         "admin": "Comme l’éditeur, et gère en plus les comptes d’utilisateurs."
       },
       "editAria": "Modifier : {name}",

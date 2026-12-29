@@ -90,6 +90,7 @@ import {
   type RapportDraft,
   type RapportFormData,
 } from '@/lib/rapport-draft'
+import { RAPPORT_DRAFT_KEY, RAPPORT_LEFT_OUT_KEY } from '@/lib/draft-keys'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 
 /**
@@ -156,13 +157,13 @@ export const CONCURRENT_EDITOR_TTL_MS = 5 * 60 * 1000
 const KP_DEBOUNCE_MS = 2000
 
 function localStorageKey(incidentId: string): string {
-  return `feld-rapport-${incidentId}`
+  return `${RAPPORT_DRAFT_KEY}${incidentId}`
 }
 
 /** The words that somebody else's version kept out, until the crew closes their note. Apart from
  *  the draft: they are never sent, and nothing counts them as unsent. */
 function leftOutKey(incidentId: string): string {
-  return `feld-rapport-left-out-${incidentId}`
+  return `${RAPPORT_LEFT_OUT_KEY}${incidentId}`
 }
 
 /** A draft `saveToLocalStorage` wrote. */

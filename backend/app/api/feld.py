@@ -54,6 +54,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..archive_scope import open_archive
 from ..auth.dependencies import CurrentEditor, OptionalUser
 from ..auth.schemes import link_token
 from ..crud import events as events_crud
@@ -104,7 +105,7 @@ _NOT_YOURS = "The link is not of this person, or the Einsatz is not theirs."
 FELD_LINK_VALID_HOURS = 720  # 30 days
 
 
-async def require_feld_claims(
+async def require_feld_token(
     token: str = Query(..., description="Access token from the generated /feld link"),
     db: AsyncSession = Depends(get_db),
     _scheme: Annotated[str | None, Security(link_token)] = None,
@@ -112,7 +113,8 @@ async def require_feld_claims(
     """Step 1: the token must be a valid, unexpired `feld` token.
 
     Validate stored grants even on context/picker/exchange endpoints. Revoked
-    credentials must not regain access through a weaker stage of the door.
+    credentials must not regain access through a weaker stage of the door. On its own only for
+    signing out, which works after the end too; every other route asks `require_feld_claims`.
     """
     claims = validate_feld_token(token)
     if claims is None:
@@ -128,6 +130,15 @@ async def require_feld_claims(
         raise CodedHTTPException(401, ErrorCode.FELD_CODE_REENTER, "Bitte den Code neu eingeben.")
     # The public demo: a phone on /feld is its visitor being here (app/demo_activity.py).
     visitor_seen(claims.event_id)
+    return claims
+
+
+async def require_feld_claims(
+    claims: Annotated[FeldTokenClaims, Depends(require_feld_token)],
+    db: AsyncSession = Depends(get_db),
+) -> FeldTokenClaims:
+    """Step 1, second half: the Ereignis still lets phones in (`crud/feld/access.py`)."""
+    await crud.refuse_after_end(db, claims.event_id)
     return claims
 
 
@@ -349,8 +360,9 @@ async def unlock_feld(
     if claims.unlocked or claims.personnel_id is not None or claims.claim_id is not None:
         raise CodedHTTPException(403, ErrorCode.FELD_REOPEN_QR, "Bitte den QR-Code erneut öffnen")
     # The link and the code are the door here, not a demo visitor's login (app/demo_scope.py):
-    # the login only stands in for the code on an Ereignis of its own.
+    # the login only stands in for the code on an Ereignis of its own. Nor is a viewer's login.
     demo_login = release_scope(db)
+    open_archive(db)
     event = await _load_event(db, claims.event_id, lock=True)
 
     def locked(wait: int) -> HTTPException:
@@ -520,7 +532,11 @@ async def claim_feld_person(
     responses=refusals({403: "This device is not signed in."}),
 )
 @limiter.limit(RateLimits.FELD)
-async def logout_feld(request: Request, claims: FeldClaims, db: AsyncSession = Depends(get_db)) -> Response:
+async def logout_feld(
+    request: Request,
+    claims: Annotated[FeldTokenClaims, Depends(require_feld_token)],
+    db: AsyncSession = Depends(get_db),
+) -> Response:
     """Revoke this phone's credential before the browser forgets it."""
     if claims.personnel_id is None or claims.claim_id is None:
         raise CodedHTTPException(403, ErrorCode.FELD_DEVICE_NOT_SIGNED_IN, "Dieses Gerät ist nicht angemeldet")
@@ -1429,9 +1445,8 @@ async def serve_feld_photo(
     return FileResponse(
         file_path,
         media_type="image/jpeg",
-        # `private` and short: the URL carries a token, and a shared cache must
-        # never hold a photo that a later, tokenless request could be served.
-        headers={"Cache-Control": "private, no-store" if view else "private, max-age=3600"},
+        # The URL carries a token that can end: every look asks again.
+        headers={"Cache-Control": "private, no-store"},
     )
 
 

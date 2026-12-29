@@ -1,3 +1,4 @@
+import { REKO_DRAFT_KEY } from '@/lib/draft-keys'
 import { decodeJwtPayload } from '@/lib/jwt-payload'
 import { isRecord } from '@/lib/utils/safe-storage'
 import { storable } from '@/lib/utils/storable-text'
@@ -76,8 +77,6 @@ export function removeRevision(revision: StoredRevision) {
   if (localStorage.getItem(revision.key) === revision.raw) localStorage.removeItem(revision.key)
 }
 
-export const DRAFT_KEY = 'reko-report-draft-'
-
 export interface RecoverableDraft {
   draft: FieldDraft
   savedAt: number
@@ -111,7 +110,7 @@ export class ReportDrafts {
   private currentData: string | null = null
 
   constructor(reportId: string, personnelId: string | null, token: string) {
-    this.prefix = `${DRAFT_KEY}${reportId}@${draftOwner(personnelId, token)}`
+    this.prefix = `${REKO_DRAFT_KEY}${reportId}@${draftOwner(personnelId, token)}`
   }
 
   read(): RecoverableDraft[] {

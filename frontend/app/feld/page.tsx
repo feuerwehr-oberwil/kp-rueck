@@ -54,6 +54,7 @@ import {
   owesRapport,
   rekoWindowClosed,
 } from '@/lib/feld-assignment'
+import { FieldAccessEnded } from '@/components/lazy-surfaces'
 import { LinkInvalidCard, LinkUnreachableCard } from '@/components/link-page/link-page'
 import { ApiError, isRefused } from '@/lib/api/types/common'
 
@@ -104,6 +105,7 @@ function FeldSurface() {
     loadingAssignments,
     syncedAt,
     syncFailed,
+    ended,
     materials,
     load,
     lastAsked,
@@ -388,7 +390,9 @@ function FeldSurface() {
       // QR-Code erneut scannen» to somebody standing in a cellar sends them
       // back to a poster in the vehicle hall for nothing — and the screen it
       // said it on had no way out at all.
-      setError(isRefused(err) ? <LinkInvalidCard /> : <LinkUnreachableCard description={t('claim.offline')} />)
+      const endedReason = ApiError.fieldEndedReason(err)
+      if (endedReason) setError(<FieldAccessEnded reason={endedReason} />)
+      else setError(isRefused(err) ? <LinkInvalidCard /> : <LinkUnreachableCard description={t('claim.offline')} />)
       setErrorRecoverable(true)
     }
   }, [token, admit, setFeld, loadAssignments, forgetDevice, t])
@@ -487,7 +491,9 @@ function FeldSurface() {
     void openAssignment(match)
   }, [assignments, preselectIncidentId, openAssignment])
 
-  useFeldRefresh(selectedPerson?.personnel_id, token, loadAssignments)
+  // A phone whose first load failed knows its person only from its token.
+  const refreshedPerson = selectedPerson?.personnel_id ?? (token ? decodeFeldCredential(token)?.personnelId : null)
+  useFeldRefresh(refreshedPerson ?? undefined, token, loadAssignments)
 
   /** The check-in's writes, folded into the list. Page-level, so a check-in still out stays
    *  busy while a Schadenplatz is open (`useFeldCheckIn`). */
@@ -572,7 +578,9 @@ function FeldSurface() {
 
   /** Under the identity bar, list and detail: the last good load, once one has failed. The
    *  check-in tablet's «Letzter Stand» band, same look. The 10 s poll clears it on its own. */
-  const staleBand = syncFailed && syncedAt ? (
+  const staleBand = ended ? (
+    <p role="status" className="bg-warning/15 px-4 py-2 text-center text-warning-foreground">{ended}</p>
+  ) : syncFailed && syncedAt ? (
     <p role="status" className="bg-warning/15 px-4 py-2 text-center text-warning-foreground">
       {t('sync.stale', { time: formatTime(syncedAt, intlLocale) })}
     </p>
@@ -679,13 +687,14 @@ function FeldSurface() {
         onNotMe={askNotMe}
         trailing={melden.button}
       />
-      {staleBand}
+      {!ended && staleBand}
 
       <div className="max-w-md mx-auto space-y-3 p-4">
+        {ended && <FieldAccessEnded reason={ended} />}
         {/* Not here yet: the one thing worth a full-width button, because it is
             what somebody arriving does before anything else exists for them. */}
         {/* Not after a failed first load: «nicht anwesend» would be a guess, nothing was loaded. */}
-        {!checkedIn && !(syncFailed && !syncedAt) && (
+        {!checkedIn && !ended && !(syncFailed && !syncedAt) && (
           <FeldCheckIn checkIn={checkIn} planFrom={planFrom} planUntil={planUntil} />
         )}
 
@@ -713,7 +722,7 @@ function FeldSurface() {
               {t('sync.retry')}
             </Button>
           </div>
-        ) : feed.length === 0 && !functions.includes('magazin') ? (
+        ) : ended && !syncedAt ? null : feed.length === 0 && !functions.includes('magazin') ? (
           <FeldEmptyFeed functions={functions} driverVehicles={driverVehicles} checkedIn={checkedIn} />
         ) : (
           <FeldAssignmentFeed

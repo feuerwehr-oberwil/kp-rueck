@@ -35,6 +35,9 @@ export function useFeldLoad() {
    *  and a first load that failed must not look like a confirmed empty list. */
   const [syncedAt, setSyncedAt] = useState<Date | null>(null)
   const [syncFailed, setSyncFailed] = useState(false)
+  /** Why the phones of this Ereignis have ended, or null. The rows stay, and the poll goes on: it
+   *  answers again once the KP opened the Ereignis again. */
+  const [ended, setEnded] = useState<string | null>(null)
   // The Magazin's inventory. Only ever fetched for somebody holding the role —
   // the endpoint 403s for anybody else, which is what makes it defensible to
   // serve the whole station's material through a login-less door.
@@ -63,6 +66,7 @@ export function useFeldLoad() {
     setFeld(null)
     setSyncedAt(null)
     setSyncFailed(false)
+    setEnded(null)
     setLoadingAssignments(false)
     loadGeneration.current += 1
     loadInFlight.current = null
@@ -101,6 +105,7 @@ export function useFeldLoad() {
       setFeld(data)
       setSyncedAt(new Date())
       setSyncFailed(false)
+      setEnded(null)
       // Chased rather than awaited: the inventory is a second section, and a
       // crew standing at an address must not wait on the Magazin's table for
       // their own rows. A failure here leaves the last table standing, and so
@@ -129,6 +134,12 @@ export function useFeldLoad() {
       // code — not an empty list that looks like "you have nothing to do".
       if (err instanceof ApiError && err.status === 401) {
         options.onSignedOut()
+        return
+      }
+      const endedReason = ApiError.fieldEndedReason(err)
+      if (endedReason) {
+        setEnded(endedReason)
+        setSyncFailed(false)
         return
       }
       // A 403 is the server saying this list is not ours to see — the one
@@ -207,6 +218,7 @@ export function useFeldLoad() {
     loadingAssignments,
     syncedAt,
     syncFailed,
+    ended,
     materials,
     load,
     lastAsked,

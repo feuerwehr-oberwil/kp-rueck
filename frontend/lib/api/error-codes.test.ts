@@ -97,6 +97,13 @@ describe('unlockFeld reads the code of a refused door', () => {
     expect(await failure(apiClient.unlockFeld('device-token', '1234'))).toEqual({ kind: 'reopen' })
   })
 
+  it('feld_event_ended: the access ended with the archiving, and the sentence says whom to call', async () => {
+    answer({ detail: 'x', code: 'feld_event_ended', params: { station: 'Feuerwehr Muster' } }, 410)
+    expect(await failure(apiClient.unlockFeld('link-token', '1234'))).toEqual({
+      kind: 'ended', reason: expect.stringContaining('Kommando an (Feuerwehr Muster)'),
+    })
+  })
+
   it('a wrong code stays «wrong», with the attempts left', async () => {
     answer({ detail: { error: 'wrong_code', attempts_left: 3, message: 'Falscher Code' } }, 403)
     expect(await failure(apiClient.unlockFeld('link-token', '1234'))).toEqual({ kind: 'wrong', attemptsLeft: 3 })

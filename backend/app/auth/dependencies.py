@@ -11,9 +11,11 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..archive_scope import keep_to_running
 from ..database import get_db
 from ..demo_scope import scope_to_login
 from ..models import User
+from ..utils.error_codes import CodedHTTPException, ErrorCode
 from .config import auth_settings
 from .schemes import SessionToken
 from .security import SessionFamily, decode_token, session_family
@@ -22,16 +24,16 @@ from .token_blocklist import token_blocklist
 logger = logging.getLogger(__name__)
 
 
-async def get_current_user(
+async def get_session_user(
     request: Request,
     access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """
-    Get the currently authenticated user from JWT cookie.
+    Who is signed in, from the JWT cookie – also an account that has no right yet.
 
-    Dependency injection:
-        current_user: User = Depends(get_current_user)
+    Only for the routes about the login itself (`/auth/me`, `/auth/logout`). Everything else asks
+    `get_current_user`.
 
     Raises:
         HTTPException 401: If token missing, invalid, or user not found
@@ -128,6 +130,35 @@ async def get_current_user(
     return user
 
 
+async def get_current_user(
+    request: Request,
+    access_token: SessionToken = None,
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """
+    The signed-in user with a right on the board (viewer, editor or admin).
+
+    Dependency injection:
+        current_user: User = Depends(get_current_user)
+
+    A viewer's request reads the running Ereignisse only (app/archive_scope.py).
+
+    Raises:
+        HTTPException 401: If token missing, invalid, or user not found
+        CodedHTTPException 403: If no administrator allowed the account yet, or a viewer asks for
+            an archived Ereignis
+    """
+    user = await get_session_user(request, access_token, db)
+    if user.role == "pending":
+        raise CodedHTTPException(
+            status.HTTP_403_FORBIDDEN,
+            ErrorCode.ACCOUNT_PENDING,
+            "Dieses Konto ist noch nicht freigegeben. Bitte einen Administrator um die Freigabe.",
+        )
+    await keep_to_running(db, user, request)
+    return user
+
+
 async def get_current_editor(current_user: Annotated[User, Depends(get_current_user)]) -> User:
     """
     Verify current user has 'editor' or 'admin' role.
@@ -170,10 +201,15 @@ async def get_optional_user(
     session counts IN PLACE OF the code, never in addition to it – the caller decides which
     roles qualify (the Feld door: editor and admin only) – and every check
     `get_current_user` makes (expiry, logout, deactivation, session version) still decides —
-    an expired session is simply «no session», and the caller falls back to the code.
+    an expired session is simply «no session», and the caller falls back to the code. An account
+    without a right yet counts as no session too.
     """
     try:
         return await get_current_user(request, access_token, db)
+    except CodedHTTPException as exc:
+        if exc.code == ErrorCode.ACCOUNT_PENDING:
+            return None
+        raise
     except HTTPException as exc:
         if exc.status_code == status.HTTP_401_UNAUTHORIZED:
             return None
@@ -182,6 +218,7 @@ async def get_optional_user(
 
 # Convenience type aliases
 OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+SessionUser = Annotated[User, Depends(get_session_user)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 CurrentEditor = Annotated[User, Depends(get_current_editor)]
 CurrentAdmin = Annotated[User, Depends(get_current_admin)]

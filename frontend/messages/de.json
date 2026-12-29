@@ -255,6 +255,15 @@
     "link": {
       "invalidTitle": "Link ungültig oder abgelaufen",
       "invalidHint": "Beim KP einen neuen Link verlangen.",
+      "ended": {
+        "title": "Zugang beendet",
+        "unsentTitle": "Noch nicht gesendet, auf diesem Telefon:",
+        "rapports": "{count, plural, one {# Rapport} other {# Rapporte}}",
+        "rekos": "{count, plural, one {# Reko-Bericht} other {# Reko-Berichte}}",
+        "photos": "{count, plural, one {# Foto} other {# Fotos}}",
+        "photosUnknown": "Fotos: auf diesem Telefon nicht lesbar",
+        "unsentHint": "Das bleibt auf diesem Telefon. Browserdaten nicht löschen. Ist das Ereignis wieder offen, diese Seite öffnen und senden."
+      },
       "unreachableTitle": "Keine Verbindung",
       "unreachableHint": "Der Link konnte nicht geprüft werden. Netz prüfen, dann erneut versuchen.",
       "retry": "Erneut versuchen"
@@ -2793,7 +2802,8 @@
       "roles": {
         "admin": "Admin",
         "editor": "Bearbeiter",
-        "viewer": "Betrachter"
+        "viewer": "Betrachter",
+        "pending": "Nicht freigegeben"
       },
       "errors": {
         "usernameRequired": "Benutzername ist erforderlich",
@@ -2841,9 +2851,10 @@
       "permanentDeleteDescription": "Der Benutzer {name} wird unwiderruflich gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
       "deleting": "Wird gelöscht …",
       "permanentDeleteAction": "Endgültig löschen",
+      "pendingChooseRole": "Noch keine Rolle – bitte wählen",
       "roleHints": {
         "editor": "Führt das Board: Einsätze eröffnen, Ressourcen zuweisen, Einstellungen ändern.",
-        "viewer": "Sieht nur die Wandanzeige. Landet nach dem Anmelden direkt dort und kann das Board weder öffnen noch bedienen.",
+        "viewer": "Sieht nur die Wandanzeige. Landet nach dem Anmelden direkt dort und kann das Board weder öffnen noch bedienen. Archivierte Ereignisse sieht diese Rolle nicht.",
         "admin": "Wie Bearbeiter, und verwaltet zusätzlich die Benutzerkonten."
       },
       "editAria": "Bearbeiten: {name}",
@@ -2989,6 +3000,14 @@
       "backToLogin": "Zurück zur Anmeldung",
       "processing": "Anmeldung wird verarbeitet …"
     },
+    "pending": {
+      "title": "Konto noch nicht freigegeben",
+      "signedInAs": "Angemeldet als {name}",
+      "whatToDo": "Frag einen Administrator von KP Rück. Er gibt dein Konto unter Einstellungen → Benutzer mit einer Rolle frei.",
+      "field": "Im Einsatz kommst du mit dem QR-Code und dem Feld-Code auch ohne Freigabe hinein.",
+      "checkAgain": "Erneut prüfen",
+      "logout": "Abmelden"
+    },
     "protectedRoute": {
       "preparingLogin": "Anmeldung wird vorbereitet …",
       "checkingServer": "Serververbindung wird geprüft …",
@@ -3049,7 +3068,8 @@
       "title": "Ereignis archiviert · Stand {time}",
       "byWho": "{name} hat archiviert – hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
       "noWho": "Hier kommt nichts Neues mehr dazu. Korrekturen bleiben möglich.",
-      "choose": "Aktuelles Ereignis wählen"
+      "choose": "Aktuelles Ereignis wählen",
+      "editorsOnlyTitle": "Ereignis archiviert"
     },
     "page": {
       "title": "Ereignisse",
@@ -4044,6 +4064,7 @@
       "feld_token_invalid": "Ungültiger oder abgelaufener Zugriffscode",
       "feld_device_signed_out": "Dieses Gerät wurde abgemeldet. Bitte den Code neu eingeben.",
       "feld_code_reenter": "Bitte den Code neu eingeben.",
+      "feld_event_ended": "Dieses Ereignis ist archiviert, der Zugang vom Telefon ist beendet. Ruf das Kommando an ({station}): Es kann das Ereignis wieder öffnen.",
       "feld_reopen_qr": "Bitte den QR-Code erneut öffnen",
       "feld_code_first": "Zuerst den Code eingeben",
       "feld_device_not_signed_in": "Dieses Gerät ist nicht angemeldet",
@@ -4088,6 +4109,8 @@
       "resource_out_of_service": "«{name}» ist nicht einsatzbereit und kann nicht zugewiesen werden.",
       "event_archived": "Das Ereignis ist archiviert – es kann nichts mehr zugewiesen werden.",
       "event_archived_no_new": "Das Ereignis ist archiviert – es kommt nichts Neues mehr dazu.",
+      "event_archived_editors_only": "Archivierte Ereignisse sehen nur Bearbeiter und Administratoren. Frag dort nach, oder lass das Ereignis wieder öffnen.",
+      "account_pending": "Dein Konto ist noch nicht freigegeben. Frag einen Administrator.",
       "event_archive_check_changed": "Seit der Prüfung hat sich etwas geändert – bitte erneut prüfen.",
       "person_guest_elsewhere": "«{name}» ist Gast eines anderen Ereignisses.",
       "incident_closed": "Der Einsatz ist abgeschlossen – es kann nichts mehr zugewiesen werden.",

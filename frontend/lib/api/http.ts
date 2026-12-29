@@ -287,6 +287,10 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
       emitAppEvent('kp:session-expired')
     }
 
+    // One sentence for the whole page, not one per list it reads: the event context says it.
+    const archiveRefused = ApiError.isArchiveRefusal(error)
+    if (archiveRefused) emitAppEvent('kp:archive-refused')
+
     // No toast for 401 (the session-expired event above says it once) nor for 409 (the
     // caller says it with context).
     if (!skipToast && isFault) {
@@ -295,7 +299,7 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
       const [title, description] = ownSentence ? [translateOutsideReact('errors.api.title'), ownSentence] : [errorMessage]
       if (isGetRequest) showFailedRead(title, description)
       else toast.error(title, { id: `api-write-failed:${description ?? title}`, description })
-    } else if (!skipToast && response.status !== 401 && !isConflict) {
+    } else if (!skipToast && response.status !== 401 && !isConflict && !archiveRefused) {
       toast.error(translateOutsideReact('errors.api.title'), {
         description: errorMessage,
       })

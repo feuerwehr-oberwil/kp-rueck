@@ -15,8 +15,8 @@ import { useAlarmInboxOpen } from './alarm-inbox-store'
  */
 export function AlarmInboxNews() {
   const t = useTranslations('divera.pool')
-  const { user, isViewer } = useAuth()
-  const listens = useAlarmInboxOpen() && !!user && !isViewer
+  const { isAuthenticated, isViewer } = useAuth()
+  const listens = useAlarmInboxOpen() && isAuthenticated && !isViewer
 
   useEffect(() => {
     if (!listens) return

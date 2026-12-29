@@ -8,7 +8,7 @@ const socket = vi.hoisted(() => ({ on: vi.fn((_event: string, _listener: (data: 
 const toast = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/websocket-client', () => ({ wsClient: socket }))
 vi.mock('sonner', () => ({ toast }))
-vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' }, isViewer: false }) }))
+vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' }, isAuthenticated: true, isViewer: false }) }))
 
 beforeEach(() => resetAlarmInboxForTests())
 

@@ -396,7 +396,8 @@ export interface paths {
          * Get Current User Info
          * @description Get current authenticated user info.
          *
-         *     Used by frontend to verify authentication status.
+         *     Used by frontend to verify authentication status. Also answers an account without a right yet
+         *     (role `pending`): the app shows it a page that says so.
          */
         get: operations["get_current_user_info_api_auth_me_get"];
         put?: never;
@@ -499,7 +500,8 @@ export interface paths {
          *         2. Validate & decode ID token
          *         3. Extract the identity (tenant id + object id); refuse a guest that is not allow-listed
          *         4. Find the user by that identity; else link an existing account by e-mail once;
-         *            else create a viewer (editor when on SSO_EDITOR_ALLOWLIST)
+         *            else create a `pending` account, which waits for an administrator (editor when on
+         *               SSO_EDITOR_ALLOWLIST)
          *         5. Issue app JWT tokens as httpOnly cookies
          */
         post: operations["microsoft_login_api_auth_microsoft_login_post"];
@@ -8065,7 +8067,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "alerting_changed" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "alerting_changed" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -14047,7 +14049,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "admin" | "editor" | "viewer";
+            role: "admin" | "editor" | "viewer" | "pending";
             /**
              * Display Name
              * @default
@@ -15080,7 +15082,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15154,7 +15156,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15219,7 +15221,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15270,7 +15272,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15339,7 +15341,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Not available in the public demo. «Ersetzen» needs an admin. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Not available in the public demo. «Ersetzen» needs an admin. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15404,7 +15406,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15754,6 +15756,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The session must be refreshed first (`session_refresh_required`). */
             409: {
                 headers: {
@@ -15955,7 +15966,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15995,6 +16006,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16044,7 +16064,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16111,7 +16131,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16167,7 +16187,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16238,7 +16258,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16370,6 +16390,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     telemetry_status_api_diag_telemetry_get: {
@@ -16399,7 +16428,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16450,7 +16479,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16506,7 +16535,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16544,7 +16573,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16678,6 +16707,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -16711,6 +16749,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16765,7 +16812,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16845,7 +16892,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16932,7 +16979,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17019,7 +17066,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17102,7 +17149,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Not available in the public demo. The account may only read. */
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17162,7 +17209,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Not available in the public demo. To remove people needs an admin. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Not available in the public demo. To remove people needs an admin. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17242,7 +17289,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Alerting is off, or this deployment does not send. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Alerting is off, or this deployment does not send. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17325,7 +17372,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17372,7 +17419,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17428,7 +17475,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17488,7 +17535,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Alerting is off, or this deployment does not send. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Alerting is off, or this deployment does not send. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17566,7 +17613,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Alerting is off, or this deployment does not send. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Alerting is off, or this deployment does not send. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17633,7 +17680,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17689,6 +17736,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     list_events_api_events__get: {
@@ -17715,6 +17771,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17773,7 +17838,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17849,6 +17914,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Ereignis does not exist. */
             404: {
                 headers: {
@@ -17911,7 +17985,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17976,7 +18050,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -18043,6 +18117,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Ereignis does not exist. */
             404: {
                 headers: {
@@ -18097,7 +18180,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -18164,7 +18247,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -18221,7 +18304,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -18288,6 +18371,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Ereignis does not exist. */
             404: {
                 headers: {
@@ -18332,6 +18424,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18401,7 +18502,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -18491,7 +18592,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -18581,7 +18682,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -18737,6 +18838,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -18789,6 +18899,15 @@ export interface operations {
             };
             /** @description No live session, field device or alarm link. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18854,7 +18973,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -18930,7 +19049,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19006,7 +19125,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19082,7 +19201,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19161,6 +19280,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -19212,7 +19340,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19288,6 +19416,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -19321,6 +19458,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19367,6 +19513,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19425,7 +19580,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19501,6 +19656,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Einsatz does not exist. */
             404: {
                 headers: {
@@ -19548,7 +19712,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19619,7 +19783,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19704,7 +19868,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19775,7 +19939,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19851,6 +20015,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Einsatz does not exist. */
             404: {
                 headers: {
@@ -19913,7 +20086,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19989,6 +20162,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Einsatz does not exist. */
             404: {
                 headers: {
@@ -20051,7 +20233,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20111,6 +20293,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20180,7 +20371,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20261,7 +20452,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20350,7 +20541,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20417,7 +20608,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20488,7 +20679,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20568,7 +20759,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20645,7 +20836,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20715,7 +20906,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20786,7 +20977,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20853,6 +21044,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Einsatz does not exist. */
             404: {
                 headers: {
@@ -20895,6 +21095,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20951,7 +21160,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21031,7 +21240,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21107,7 +21316,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21174,7 +21383,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21232,7 +21441,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21303,7 +21512,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Off in the demo, in an Übung, or on this deployment. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Off in the demo, in an Übung, or on this deployment. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21401,7 +21610,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21477,7 +21686,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21548,7 +21757,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21624,6 +21833,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -21675,7 +21893,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21760,7 +21978,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21816,7 +22034,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21887,7 +22105,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21967,7 +22185,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22045,7 +22263,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22134,7 +22352,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22223,7 +22441,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22310,7 +22528,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22385,7 +22603,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22456,7 +22674,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22531,7 +22749,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22582,6 +22800,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22643,7 +22870,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22717,6 +22944,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     get_roster_snapshot_status_api_integrations_roster_snapshot_get: {
@@ -22739,6 +22975,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22788,7 +23033,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22868,7 +23113,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22943,7 +23188,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23002,7 +23247,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23070,7 +23315,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23137,6 +23382,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -23191,7 +23445,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23269,6 +23523,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -23302,6 +23565,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23360,7 +23632,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23434,7 +23706,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23505,7 +23777,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23572,7 +23844,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23639,6 +23911,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -23690,7 +23971,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23764,7 +24045,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23844,7 +24125,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23921,6 +24202,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -23972,7 +24262,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24048,6 +24338,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The person does not exist. */
             404: {
                 headers: {
@@ -24110,7 +24409,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24184,7 +24483,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24262,7 +24561,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24321,7 +24620,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24790,7 +25089,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24857,7 +25156,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25005,6 +25304,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     queue_assignment_print_api_print_assignment__incident_id___post: {
@@ -25045,7 +25353,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25114,7 +25422,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25190,7 +25498,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25255,7 +25563,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25306,7 +25614,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25425,7 +25733,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25481,7 +25789,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25700,6 +26008,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -25751,7 +26068,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25810,6 +26127,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -25843,6 +26169,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25912,7 +26247,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25980,7 +26315,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26047,7 +26382,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26114,7 +26449,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26173,6 +26508,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -26224,7 +26568,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26284,6 +26628,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26353,7 +26706,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26421,7 +26774,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26488,7 +26841,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26555,7 +26908,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26624,7 +26977,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26680,6 +27033,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     create_material_group_api_material_groups__post: {
@@ -26722,7 +27084,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26793,7 +27155,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26858,7 +27220,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26954,6 +27316,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -27026,6 +27397,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The body is too large. */
             413: {
                 headers: {
@@ -27086,8 +27466,26 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The report does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27179,6 +27577,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The body is too large. */
             413: {
                 headers: {
@@ -27221,6 +27628,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27290,6 +27706,15 @@ export interface operations {
             };
             /** @description The Einsatz does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27397,6 +27822,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -27463,6 +27897,15 @@ export interface operations {
             };
             /** @description The Einsatz does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27558,6 +28001,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -27598,7 +28050,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -27660,7 +28112,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -27738,7 +28190,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -27801,7 +28253,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -27879,7 +28331,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -27956,7 +28408,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -28006,7 +28458,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -28065,7 +28517,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -28124,7 +28576,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -28185,6 +28637,15 @@ export interface operations {
             };
             /** @description The Ereignis does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28282,6 +28743,15 @@ export interface operations {
                     "application/json": components["schemas"]["FeldDoorRefusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The body is too large. */
             413: {
                 headers: {
@@ -28365,6 +28835,15 @@ export interface operations {
             };
             /** @description The Ereignis does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28506,6 +28985,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -28576,6 +29064,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -28638,6 +29135,15 @@ export interface operations {
             };
             /** @description The Ereignis does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28717,6 +29223,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -28782,6 +29297,15 @@ export interface operations {
             };
             /** @description The Ereignis is archived. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28874,6 +29398,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The body is too large. */
             413: {
                 headers: {
@@ -28957,6 +29490,15 @@ export interface operations {
             };
             /** @description The person is still assigned or not available, or the Ereignis is archived. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29056,6 +29598,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The body is too large. */
             413: {
                 headers: {
@@ -29122,6 +29673,15 @@ export interface operations {
             };
             /** @description The link is not of this person, or the person has nothing in this Ereignis. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29214,6 +29774,15 @@ export interface operations {
             };
             /** @description The Einsatz to merge into is closed, the Ereignis is archived, or the person cannot be assigned. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29315,6 +29884,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The body is too large. */
             413: {
                 headers: {
@@ -29387,6 +29965,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -29443,6 +30030,15 @@ export interface operations {
             };
             /** @description The link is not of this person, or the Einsatz is not theirs. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29528,6 +30124,15 @@ export interface operations {
             };
             /** @description The Einsatz does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29622,6 +30227,15 @@ export interface operations {
             };
             /** @description The Einsatz does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29733,6 +30347,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The photo has no such part. */
             416: {
                 headers: {
@@ -29815,6 +30438,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -29882,6 +30514,15 @@ export interface operations {
             };
             /** @description The link is not of this person, or the Einsatz is not theirs. A standby mirror is look-only until it leads an Ereignis. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29975,8 +30616,26 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The photo does not exist, or the token does not reach it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Ereignis was archived more than 48 hours ago. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30033,6 +30692,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     get_report_logo_api_settings_branding_logo_get: {
@@ -30055,6 +30723,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30115,7 +30792,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30178,7 +30855,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30216,7 +30893,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30263,7 +30940,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30321,7 +30998,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The value is a credential. */
+            /** @description The value is a credential. No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30392,7 +31069,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The setting has a route of its own. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description The setting has a route of its own. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30557,6 +31234,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -30610,7 +31296,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30697,7 +31383,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30765,6 +31451,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -30825,7 +31520,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30892,7 +31587,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30959,7 +31654,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31021,7 +31716,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31097,6 +31792,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Ereignis does not exist. */
             404: {
                 headers: {
@@ -31139,6 +31843,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31193,6 +31906,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     get_vehicle_positions_api_traccar_positions_get: {
@@ -31215,6 +31937,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31265,6 +31996,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31331,6 +32071,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -31382,7 +32131,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31456,6 +32205,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     update_notification_settings_api_notifications_settings__patch: {
@@ -31498,7 +32256,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31569,7 +32327,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31667,7 +32425,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31752,6 +32510,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -31783,6 +32550,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31834,7 +32610,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31914,7 +32690,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31990,7 +32766,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32058,7 +32834,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32126,7 +32902,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32203,7 +32979,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32270,7 +33046,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32338,7 +33114,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32410,7 +33186,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32496,7 +33272,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32577,7 +33353,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32663,7 +33439,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32728,6 +33504,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     stop_gps_simulation_api_training_gps_sim_stop_post: {
@@ -32770,7 +33555,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32846,6 +33631,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The Ereignis does not exist. */
             404: {
                 headers: {
@@ -32908,7 +33702,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32989,7 +33783,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33070,7 +33864,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33144,7 +33938,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33195,7 +33989,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Not available in the public demo. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33262,7 +34056,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account is not an admin. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33333,7 +34127,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Not available in the public demo. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33418,7 +34212,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Not available in the public demo. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33496,7 +34290,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description Not available in the public demo. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33564,7 +34358,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33754,7 +34548,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;

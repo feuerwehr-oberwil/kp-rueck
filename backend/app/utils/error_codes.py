@@ -44,6 +44,9 @@ class ErrorCode(StrEnum):
     FELD_CODE_FIRST = "feld_code_first"
     FELD_DEVICE_NOT_SIGNED_IN = "feld_device_not_signed_in"
     FELD_FORM_TOKEN_INVALID = "feld_form_token_invalid"  # noqa: S105 — an error code, not a secret
+    # 48 hours after the archiving (410; `crud/feld/access.py`; params: station). What the phone
+    # still holds stays on it, and the access comes back when the Ereignis is opened again.
+    FELD_EVENT_ENDED = "feld_event_ended"
     # Who may do what
     FELD_EVENT_NOT_FOUND = "feld_event_not_found"
     FELD_PERSON_NOT_FOUND = "feld_person_not_found"
@@ -104,6 +107,10 @@ class ErrorCode(StrEnum):
     RESOURCE_ARCHIVED = "resource_archived"
     RESOURCE_OUT_OF_SERVICE = "resource_out_of_service"
     EVENT_ARCHIVED = "event_archived"
+    # A reading login asks for an archived Ereignis (403, `app/archive_scope.py`).
+    EVENT_ARCHIVED_EDITORS_ONLY = "event_archived_editors_only"
+    # A Microsoft login that no administrator allowed yet (403, `auth/dependencies.py`).
+    ACCOUNT_PENDING = "account_pending"
     # New open work on an archived Ereignis (409; a desk that missed the archive): a card, a
     # reopen, restore or unmerge, a check-in, a Pendenz, an Abholung (`events.ensure_event_open`).
     EVENT_ARCHIVED_NO_NEW = "event_archived_no_new"

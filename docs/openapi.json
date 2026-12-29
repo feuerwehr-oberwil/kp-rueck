@@ -152,7 +152,7 @@
             }
           },
           "403": {
-            "description": "A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -239,7 +239,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -317,7 +317,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -388,7 +388,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -486,7 +486,7 @@
             }
           },
           "403": {
-            "description": "Not available in the public demo. «Ersetzen» needs an admin. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Not available in the public demo. «Ersetzen» needs an admin. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -571,7 +571,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1004,7 +1004,7 @@
           "authentication"
         ],
         "summary": "Get Current User Info",
-        "description": "Get current authenticated user info.\n\nUsed by frontend to verify authentication status.",
+        "description": "Get current authenticated user info.\n\nUsed by frontend to verify authentication status. Also answers an account without a right yet\n(role `pending`): the app shows it a page that says so.",
         "operationId": "get_current_user_info_api_auth_me_get",
         "responses": {
           "200": {
@@ -1056,6 +1056,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1152,7 +1162,7 @@
           "authentication"
         ],
         "summary": "Microsoft Login",
-        "description": "Login with Microsoft Entra ID authorization code.\n\nFlow:\n    1. Exchange auth code for tokens via Microsoft\n    2. Validate & decode ID token\n    3. Extract the identity (tenant id + object id); refuse a guest that is not allow-listed\n    4. Find the user by that identity; else link an existing account by e-mail once;\n       else create a viewer (editor when on SSO_EDITOR_ALLOWLIST)\n    5. Issue app JWT tokens as httpOnly cookies",
+        "description": "Login with Microsoft Entra ID authorization code.\n\nFlow:\n    1. Exchange auth code for tokens via Microsoft\n    2. Validate & decode ID token\n    3. Extract the identity (tenant id + object id); refuse a guest that is not allow-listed\n    4. Find the user by that identity; else link an existing account by e-mail once;\n       else create a `pending` account, which waits for an administrator (editor when on\n          SSO_EDITOR_ALLOWLIST)\n    5. Issue app JWT tokens as httpOnly cookies",
         "operationId": "microsoft_login_api_auth_microsoft_login_post",
         "requestBody": {
           "content": {
@@ -1427,7 +1437,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1481,6 +1491,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1545,7 +1565,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1632,7 +1652,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1743,7 +1763,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1830,7 +1850,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1979,6 +1999,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2018,7 +2048,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2085,7 +2115,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2159,7 +2189,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2206,7 +2236,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2456,6 +2486,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -2514,6 +2554,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2590,7 +2640,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2706,7 +2756,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2825,7 +2875,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2934,7 +2984,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3038,7 +3088,7 @@
             }
           },
           "403": {
-            "description": "Not available in the public demo. The account may only read.",
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3115,7 +3165,7 @@
             }
           },
           "403": {
-            "description": "Not available in the public demo. To remove people needs an admin. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Not available in the public demo. To remove people needs an admin. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3236,7 +3286,7 @@
             }
           },
           "403": {
-            "description": "Alerting is off, or this deployment does not send. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Alerting is off, or this deployment does not send. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3335,7 +3385,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3396,7 +3446,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3467,7 +3517,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3544,7 +3594,7 @@
             }
           },
           "403": {
-            "description": "Alerting is off, or this deployment does not send. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Alerting is off, or this deployment does not send. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3648,7 +3698,7 @@
             }
           },
           "403": {
-            "description": "Alerting is off, or this deployment does not send. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Alerting is off, or this deployment does not send. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3749,7 +3799,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3809,6 +3859,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3894,6 +3954,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -3967,7 +4037,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4072,6 +4142,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Ereignis does not exist.",
             "content": {
@@ -4167,7 +4247,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4254,7 +4334,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4341,6 +4421,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4456,7 +4546,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4552,7 +4642,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4645,7 +4735,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4744,6 +4834,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Ereignis does not exist.",
             "content": {
@@ -4822,6 +4922,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4925,7 +5035,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5061,7 +5171,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5197,7 +5307,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5458,6 +5568,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -5571,6 +5691,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -5666,7 +5796,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5773,7 +5903,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5880,7 +6010,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5987,7 +6117,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6135,6 +6265,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -6208,7 +6348,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6317,6 +6457,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -6374,6 +6524,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6528,6 +6688,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -6598,7 +6768,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6708,6 +6878,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Einsatz does not exist.",
             "content": {
@@ -6803,7 +6983,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6900,7 +7080,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6982,7 +7162,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7093,7 +7273,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7198,6 +7378,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Einsatz does not exist.",
             "content": {
@@ -7293,7 +7483,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7402,6 +7592,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Einsatz does not exist.",
             "content": {
@@ -7497,7 +7697,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7588,6 +7788,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7691,7 +7901,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7817,7 +8027,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7943,7 +8153,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8039,7 +8249,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8143,7 +8353,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8259,7 +8469,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8374,7 +8584,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8482,7 +8692,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8586,7 +8796,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8681,6 +8891,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Einsatz does not exist.",
             "content": {
@@ -8749,6 +8969,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8834,7 +9064,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8950,7 +9180,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9056,7 +9286,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9152,7 +9382,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9238,7 +9468,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9342,7 +9572,7 @@
             }
           },
           "403": {
-            "description": "Off in the demo, in an Übung, or on this deployment. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Off in the demo, in an Übung, or on this deployment. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9478,7 +9708,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9582,7 +9812,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9688,7 +9918,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9797,6 +10027,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -9870,7 +10110,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9972,7 +10212,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10083,7 +10323,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10170,7 +10410,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10276,7 +10516,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10385,7 +10625,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10511,7 +10751,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10637,7 +10877,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10756,7 +10996,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10865,7 +11105,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10971,7 +11211,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11080,7 +11320,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11161,6 +11401,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11266,7 +11516,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11353,6 +11603,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -11383,6 +11643,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11456,7 +11726,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11577,7 +11847,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11686,7 +11956,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11782,7 +12052,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11889,7 +12159,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11980,6 +12250,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12085,7 +12365,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12200,6 +12480,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -12262,6 +12552,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12343,7 +12643,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12469,7 +12769,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12556,7 +12856,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12650,7 +12950,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12749,6 +13049,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -12822,7 +13132,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12948,7 +13258,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13045,7 +13355,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13161,6 +13471,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -13234,7 +13554,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13339,6 +13659,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The person does not exist.",
             "content": {
@@ -13434,7 +13764,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13531,7 +13861,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13630,7 +13960,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13723,7 +14053,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14586,7 +14916,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14686,7 +15016,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14925,6 +15255,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -14991,7 +15331,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15080,7 +15420,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15191,7 +15531,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15270,7 +15610,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15337,7 +15677,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15542,7 +15882,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15619,7 +15959,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15952,6 +16292,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -16025,7 +16375,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16116,6 +16466,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -16174,6 +16534,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16277,7 +16647,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16376,7 +16746,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16472,7 +16842,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16568,7 +16938,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16659,6 +17029,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -16732,7 +17112,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16819,6 +17199,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16922,7 +17312,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17021,7 +17411,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17117,7 +17507,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17213,7 +17603,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17302,7 +17692,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17378,6 +17768,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -17435,7 +17835,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17546,7 +17946,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17633,7 +18033,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17784,6 +18184,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -17885,6 +18295,16 @@
           },
           "404": {
             "description": "The Einsatz or the report does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18048,6 +18468,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is too large.",
             "content": {
@@ -18151,8 +18581,28 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The report does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18223,6 +18673,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18328,6 +18788,16 @@
           },
           "404": {
             "description": "The Einsatz does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18515,6 +18985,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -18632,6 +19112,16 @@
           },
           "404": {
             "description": "The Einsatz does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18784,6 +19274,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -18851,7 +19351,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18947,7 +19447,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19075,7 +19575,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19187,7 +19687,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19296,7 +19796,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19404,7 +19904,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19482,7 +19982,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19570,7 +20070,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19658,7 +20158,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19746,6 +20246,16 @@
           },
           "404": {
             "description": "The Ereignis does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19892,6 +20402,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is too large.",
             "content": {
@@ -20018,6 +20538,16 @@
           },
           "404": {
             "description": "The Ereignis does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -20213,6 +20743,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -20320,6 +20860,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -20419,6 +20969,16 @@
           },
           "404": {
             "description": "The Ereignis does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -20546,6 +21106,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -20657,6 +21227,16 @@
           },
           "409": {
             "description": "The Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -20804,6 +21384,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is too large.",
             "content": {
@@ -20942,6 +21532,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -21071,6 +21671,16 @@
           },
           "409": {
             "description": "The person is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21241,6 +21851,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -21372,6 +21992,16 @@
           },
           "409": {
             "description": "The Einsatz to merge into is closed, the Ereignis is archived, or the person cannot be assigned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21529,6 +22159,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is too large.",
             "content": {
@@ -21648,6 +22288,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -21749,6 +22399,16 @@
           },
           "403": {
             "description": "The link is not of this person, or the Einsatz is not theirs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21886,6 +22546,16 @@
           },
           "404": {
             "description": "The Einsatz does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22043,6 +22713,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The photo is larger than the station allows. The body is too large.",
             "content": {
@@ -22173,6 +22853,16 @@
           },
           "404": {
             "description": "The Einsatz or the photo does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22359,6 +23049,16 @@
               }
             }
           },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "416": {
             "description": "The photo has no such part.",
             "content": {
@@ -22483,6 +23183,16 @@
           },
           "403": {
             "description": "The link is not of this person, or the Einsatz is not theirs. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22680,8 +23390,28 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The photo does not exist, or the token does not reach it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Ereignis was archived more than 48 hours ago.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22752,6 +23482,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -22783,6 +23523,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22861,7 +23611,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22936,7 +23686,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22983,7 +23733,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23040,7 +23790,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23123,7 +23873,7 @@
             }
           },
           "403": {
-            "description": "The value is a credential.",
+            "description": "The value is a credential. No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23226,7 +23976,7 @@
             }
           },
           "403": {
-            "description": "The setting has a route of its own. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "The setting has a route of its own. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23453,6 +24203,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -23538,7 +24298,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23655,7 +24415,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23764,6 +24524,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -23853,7 +24623,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23949,7 +24719,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24045,7 +24815,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24141,7 +24911,7 @@
             }
           },
           "403": {
-            "description": "The account may only read.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24246,6 +25016,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Ereignis does not exist.",
             "content": {
@@ -24326,6 +25106,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Ereignis does not exist.",
             "content": {
@@ -24384,6 +25174,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -24418,6 +25218,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24500,6 +25310,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24600,6 +25420,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -24687,7 +25517,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24774,6 +25604,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -24831,7 +25671,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24946,7 +25786,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25082,7 +25922,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25212,6 +26052,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -25257,6 +26107,16 @@
           },
           "401": {
             "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25340,7 +26200,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25456,7 +26316,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25560,7 +26420,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25666,7 +26526,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25772,7 +26632,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25888,7 +26748,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25984,7 +26844,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26090,7 +26950,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26206,7 +27066,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26332,7 +27192,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26465,7 +27325,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26591,7 +27451,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26672,6 +27532,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -26731,7 +27601,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26841,6 +27711,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The Ereignis does not exist.",
             "content": {
@@ -26936,7 +27816,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27062,7 +27942,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27188,7 +28068,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27281,7 +28161,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27346,7 +28226,7 @@
             }
           },
           "403": {
-            "description": "Not available in the public demo. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27447,7 +28327,7 @@
             }
           },
           "403": {
-            "description": "The account is not an admin.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27551,7 +28431,7 @@
             }
           },
           "403": {
-            "description": "Not available in the public demo. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27668,7 +28548,7 @@
             }
           },
           "403": {
-            "description": "Not available in the public demo. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27777,7 +28657,7 @@
             }
           },
           "403": {
-            "description": "Not available in the public demo. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27875,7 +28755,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -28173,7 +29053,7 @@
             }
           },
           "403": {
-            "description": "The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -32366,6 +33246,7 @@
           "feld_code_first",
           "feld_device_not_signed_in",
           "feld_form_token_invalid",
+          "feld_event_ended",
           "feld_event_not_found",
           "feld_person_not_found",
           "feld_person_no_access",
@@ -32405,6 +33286,8 @@
           "resource_archived",
           "resource_out_of_service",
           "event_archived",
+          "event_archived_editors_only",
+          "account_pending",
           "event_archived_no_new",
           "event_archive_check_changed",
           "person_guest_elsewhere",
@@ -46401,7 +47284,8 @@
             "enum": [
               "admin",
               "editor",
-              "viewer"
+              "viewer",
+              "pending"
             ],
             "title": "Role"
           },

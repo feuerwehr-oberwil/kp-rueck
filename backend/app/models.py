@@ -61,7 +61,10 @@ class User(Base):
     Roles:
         - admin: Full access including user management
         - editor: Full operational access (incidents, events, resources)
-        - viewer: Read-only access (login + cookie, no mutations) for shared/kiosk PCs
+        - viewer: Read-only access (login + cookie, no mutations) for shared/kiosk PCs;
+          running Ereignisse only (app/archive_scope.py)
+        - pending: no right yet – a first Microsoft sign-in that nobody allowed. The session
+          works, every route but the account's own refuses it (auth/dependencies.py)
 
     Note: A public, login-free viewer is also available via signed link tokens.
     """
@@ -72,7 +75,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    role: Mapped[Literal["admin", "editor", "viewer"]] = mapped_column(String(20), nullable=False)
+    role: Mapped[Literal["admin", "editor", "viewer", "pending"]] = mapped_column(String(20), nullable=False)
     display_name: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     session_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
@@ -95,7 +98,7 @@ class User(Base):
     setting_updates: Mapped[list["Setting"]] = relationship("Setting", back_populates="updater")
 
     __table_args__ = (
-        CheckConstraint("role IN ('admin', 'editor', 'viewer')", name="valid_user_role"),
+        CheckConstraint("role IN ('admin', 'editor', 'viewer', 'pending')", name="valid_user_role"),
         UniqueConstraint("microsoft_tid", "microsoft_oid", name="uq_users_microsoft_identity"),
     )
 

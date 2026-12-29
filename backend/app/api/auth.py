@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import schemas
 from ..auth import local_autologin
 from ..auth.config import auth_settings
-from ..auth.dependencies import CurrentUser, get_current_user
+from ..auth.dependencies import CurrentUser, SessionUser, get_session_user
 from ..auth.login_throttle import login_throttle
 from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken, refresh_cookie
 from ..auth.security import (
@@ -365,7 +365,7 @@ async def logout(
     current_user = None
     if access_token:
         try:  # noqa: SIM105 — the comment below is the point; suppress() would hide it
-            current_user = await get_current_user(request=request, access_token=access_token, db=db)
+            current_user = await get_session_user(request=request, access_token=access_token, db=db)
         except HTTPException:
             # If token is invalid/expired, that's fine - just clear cookies
             pass
@@ -420,11 +420,12 @@ async def logout(
 
 
 @router.get("/me", response_model=schemas.UserResponse)
-async def get_current_user_info(current_user: CurrentUser) -> User:
+async def get_current_user_info(current_user: SessionUser) -> User:
     """
     Get current authenticated user info.
 
-    Used by frontend to verify authentication status.
+    Used by frontend to verify authentication status. Also answers an account without a right yet
+    (role `pending`): the app shows it a page that says so.
     """
     return current_user
 
@@ -581,7 +582,8 @@ async def microsoft_login(
         2. Validate & decode ID token
         3. Extract the identity (tenant id + object id); refuse a guest that is not allow-listed
         4. Find the user by that identity; else link an existing account by e-mail once;
-           else create a viewer (editor when on SSO_EDITOR_ALLOWLIST)
+           else create a `pending` account, which waits for an administrator (editor when on
+              SSO_EDITOR_ALLOWLIST)
         5. Issue app JWT tokens as httpOnly cookies
     """
     if not settings.microsoft_auth_enabled:
@@ -695,11 +697,11 @@ async def microsoft_login(
     if user is None:
         username = await _free_username(db, identity.email.split("@")[0])
         # Create new user from Microsoft login. Any tenant member can reach
-        # this, so default to read-only; editor rights are an explicit grant
-        # via SSO_EDITOR_ALLOWLIST. Existing users keep their role on
+        # this, so the account has no right until an administrator gives it one;
+        # SSO_EDITOR_ALLOWLIST is that word in advance. Existing users keep their role on
         # re-login — allowlist changes never downgrade, and promotion of an
         # already-provisioned user stays a manual admin action.
-        role = "editor" if _is_on_editor_allowlist(identity.email) else "viewer"
+        role = "editor" if _is_on_editor_allowlist(identity.email) else "pending"
         user = User(
             username=username,
             email=identity.email,

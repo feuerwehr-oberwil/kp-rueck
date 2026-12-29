@@ -39,10 +39,12 @@ const fakeIndexedDB = {
           objectStore: () => ({
             put: (photo: { id: string; scope?: string; savedAt: number }) => answer(() => device.photos.set(photo.id, photo), transaction),
             delete: (id: string) => answer(() => device.photos.delete(id), transaction),
+            getAll: () => answer(() => [...device.photos.values()], transaction),
             get: (id: string) => answer(() => device.photos.get(id), transaction),
             index: () => ({
               openCursor: () => answer(() => null),
               getAll: (scope: string) => answer(() => [...device.photos.values()].filter(photo => photo.scope === scope), transaction),
+              count: () => answer(() => [...device.photos.values()].filter(photo => photo.scope !== undefined).length, transaction),
             }),
           }),
         }
@@ -168,5 +170,20 @@ describe('a storage that hangs', () => {
     device.held = null
     expect(await lib.keptPhotos('reko/i-1@p-1')).toEqual([expect.objectContaining({ id: 'id-6' })])
     expect(await lib.keepPhoto(photo('id-7'))).toBe(true)
+  })
+})
+
+describe('countKeptPhotos', () => {
+  it('counts what waits on the device, whoever took it, without the discarded ones', async () => {
+    await lib.keepPhoto(photo('id-20'))
+    await lib.keepPhoto({ ...photo('id-21'), scope: 'rapport/i-2@p-2' })
+    await lib.keepPhoto(photo('id-22'))
+    await lib.discardPhoto('id-22')
+    expect(await lib.countKeptPhotos()).toBe(2)
+  })
+
+  it('does not answer «none» when the storage cannot be read', async () => {
+    device.works = false
+    expect(await lib.countKeptPhotos()).toBeNull()
   })
 })

@@ -31,7 +31,8 @@ Environment (the sidecar):
     PHOTOS_DIR             where this box keeps photos            (default /mnt/data/photos)
     STANDBY_STATUS_DIR     where last-status.json goes            (default /mnt/data/standby)
     STANDBY_SYNC_TOKEN     the key to the hosted board's `POST /api/standby/sync` (the same
-                           value as its STANDBY_SYNC_TOKEN); without it nothing goes up
+                           value as its STANDBY_SYNC_TOKEN); without it nothing goes up,
+                           and the photos of archived Ereignisse do not come down
     STANDBY_INTERVAL_SECONDS  pace of the mirror loop             (default 30)
     STANDBY_SYNC_SECONDS      pace of the two-way sync            (default 5)
 """
@@ -601,8 +602,13 @@ _photo_failed: dict[tuple[uuid.UUID, str], datetime] = {}
 _login_failed_at: datetime | None = None
 
 
-async def fetch_photos(conn: asyncpg.Connection, photos_dir: Path, api: str, user: str, password: str) -> int:
-    """Download the missing photos from the hosted board, with a read-only login. Returns how many."""
+async def fetch_photos(
+    conn: asyncpg.Connection, photos_dir: Path, api: str, user: str, password: str, sync_key: str = ""
+) -> int:
+    """Download the missing photos from the hosted board. Returns how many.
+
+    With a read-only login, which does not get those of an archived Ereignis (403): the box's sync
+    key does, when it has one."""
     global _login_failed_at
     now = datetime.now(UTC)
     wanted = [
@@ -621,6 +627,12 @@ async def fetch_photos(conn: asyncpg.Connection, photos_dir: Path, api: str, use
         _login_failed_at = None
         for incident_id, name in wanted:
             resp = await client.get(f"/api/photos/{incident_id}/{name}")
+            if resp.status_code == 403 and sync_key:
+                resp = await client.get(
+                    f"/api/standby/photos/{incident_id}/{name}", headers={"Authorization": f"Bearer {sync_key}"}
+                )
+                if resp.status_code == 429:
+                    break  # a long archive: the next round goes on
             if resp.status_code != 200:
                 _photo_failed[(incident_id, name)] = now  # removed meanwhile, or not readable this way
                 continue
@@ -704,7 +716,12 @@ async def run_once(setup: bool) -> bool:
             api = os.environ.get("STANDBY_SOURCE_API", "")
             if source is not None and user and password and api:
                 details["photos_fetched"] = await fetch_photos(
-                    local, Path(os.environ.get("PHOTOS_DIR", "/mnt/data/photos")), api, user, password
+                    local,
+                    Path(os.environ.get("PHOTOS_DIR", "/mnt/data/photos")),
+                    api,
+                    user,
+                    password,
+                    os.environ.get("STANDBY_SYNC_TOKEN", ""),
                 )
         finally:
             await local.close()
