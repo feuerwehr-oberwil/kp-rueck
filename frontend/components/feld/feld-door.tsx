@@ -28,7 +28,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ShellLoader } from '@/components/ui/shell-loader'
-import { FieldAccessEnded } from '@/components/link-page/field-access-ended'
+import { FieldAccessEnded } from '@/components/lazy-surfaces'
 import { LinkInvalidCard } from '@/components/link-page/link-page'
 import { clearCookie, readCookie, writeCookie } from '@/lib/cookie'
 import { decodeFeldCredential } from '@/lib/feld-assignment'

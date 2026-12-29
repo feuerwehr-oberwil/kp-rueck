@@ -54,7 +54,7 @@ import {
   owesRapport,
   rekoWindowClosed,
 } from '@/lib/feld-assignment'
-import { FieldAccessEnded } from '@/components/link-page/field-access-ended'
+import { FieldAccessEnded } from '@/components/lazy-surfaces'
 import { LinkInvalidCard, LinkUnreachableCard } from '@/components/link-page/link-page'
 import { ApiError, isRefused } from '@/lib/api/types/common'
 

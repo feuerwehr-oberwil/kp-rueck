@@ -13,7 +13,7 @@ import { AlertCircle, Binoculars, MapPin, CircleCheck, CloudCheck, CloudOff } fr
 import { toast } from 'sonner'
 import { apiClient, type ApiDangersAssessment, type ApiEffortEstimation, type ApiRekoReportResponse } from '@/lib/api-client'
 import { ApiError, isRefused } from '@/lib/api/types'
-import { FieldAccessEnded } from '@/components/link-page/field-access-ended'
+import { FieldAccessEnded } from '@/components/lazy-surfaces'
 import { LinkInvalidCard, LinkUnreachableCard } from '@/components/link-page/link-page'
 import {
   EMPTY_REKO_FORM,
