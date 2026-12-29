@@ -183,7 +183,7 @@ async def test_each_door_gets_the_pin_after_its_answer(door, sessions, event, pr
     [
         ("firehub", ADDRESS, True),
         ("divera", "Oberwil (BL), Teststrasse 12", True),  # Divera writes the town first
-        ("divera", "Oberwil (BL), Teststrasse 12, Therwil", False),  # names a second town
+        ("divera", "9999 Oberwil, Teststrasse 12", False),  # another Oberwil, by its postcode
     ],
 )
 async def test_the_real_address_search_sets_it_and_holds_no_connection_while_it_asks(
@@ -334,13 +334,42 @@ async def test_a_position_that_came_from_the_sender_during_the_lookup_stays(door
     assert await _pins(sessions) == ((47.4, 7.4), (47.4, 7.4))
 
 
-@pytest.mark.parametrize("address", ["Arlesheim, Teststrasse 12", "Teststrasse 12", "Teststrasse 12, Oberwil BE"])
-async def test_an_address_that_does_not_name_the_own_town_is_not_looked_up(door, sessions, event, provider, address):
+@pytest.mark.parametrize(
+    "address",
+    [
+        "Arlesheim, Teststrasse 12",
+        "Oberwil, Teststrasse 12, Arlesheim",
+        "Teststrasse 12",
+        "Teststrasse 12, Oberwil BE",
+        "Hauptstrasse 3, Teststrasse 12, Oberwil",
+        "Oberwil (BL), Teststrasse 12, Coop Center",
+    ],
+)
+async def test_an_address_that_is_not_a_plain_one_in_the_own_town_is_not_looked_up(
+    door, sessions, event, provider, address
+):
     """A provider may name Oberwil's district («Bezirk Arlesheim») in the hit, which reads as a match."""
     await _deliver(door, "divera", address)
     await _lookups_done()
     assert provider.asked == []
     assert await _pins(sessions) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("sent", "asked"),
+    [
+        ("Teststrasse 12, 4104 Oberwil", "Teststrasse 12, 4104 Oberwil"),
+        ("Teststrasse 12 4104 Oberwil BL", "Teststrasse 12, 4104 Oberwil"),
+        ("4104 Oberwil (BL), Teststrasse 12a", "Teststrasse 12a, 4104 Oberwil"),
+        ("Teststrasse 12, 4104, Oberwil", "Teststrasse 12, 4104, Oberwil"),
+    ],
+)
+async def test_the_search_is_asked_with_the_street_first_and_the_postcode_kept(
+    door, sessions, event, provider, sent, asked
+):
+    await _deliver(door, "divera", sent)
+    await _lookups_done()
+    assert provider.asked == [asked]
 
 
 async def test_without_the_position_of_the_station_nothing_is_looked_up(door, sessions, event, provider):

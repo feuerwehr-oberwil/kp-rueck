@@ -115,7 +115,7 @@ setzt den Pin – bei jedem Absender (Divera, FireHub, `POST /api/alarms`), auch
 - **Nur ein eindeutiger Treffer zählt:** Strasse und Hausnummer, genau einmal in der eigenen Gemeinde
   (Einstellungen: Ort und Koordinaten des Magazins). `Teststrasse 12, Oberwil` geht, und auch
   `Oberwil (BL), Teststrasse 12`, wie Divera es schreibt. Fehlt der Ort oder die Hausnummer, steht noch
-  anderer Text in der Adresse oder liegt sie in einer anderen Gemeinde, bleibt die Karte ohne Pin, bis
+  anderer Text in der Adresse (etwa ein Gebäudename) oder liegt sie in einer anderen Gemeinde, bleibt die Karte ohne Pin, bis
   jemand ihn setzt.
 - **Von Hand Gesetztes bleibt:** ein Pin, eine inzwischen geänderte Adresse, eine gelöschte Karte.
 - **Der erste Ort zählt:** Schickt der Absender später eigene Koordinaten, bleibt der Pin aus der Adresse.

@@ -24,7 +24,7 @@ from .. import models
 from ..config import settings
 from ..database import after_commit, async_session_maker
 from ..schemas.geocoding import AddressSearch, AddressSuggestion
-from .address_display import names_home_city, street_first
+from .address_display import own_town_address
 from .alarm_attach import fill_pin
 from .divera_intake import pin
 from .geocoding import DISPATCH_INTERVAL, GeocodingBusyError, geocoder, station_viewbox
@@ -87,14 +87,14 @@ async def _set_pin(emergency_id: uuid.UUID) -> None:
     # The sender's own position may have come while this alarm waited for its turn.
     if emergency is None or pin(emergency.latitude, emergency.longitude):
         return
-    # Nobody looks at this hit before it is pinned, so it needs more than `exact`: the address
-    # must name the station's town, and the box around the Magazin must rule out a town of the
-    # same name elsewhere.
-    address = emergency.address or ""
-    if not has_box or not names_home_city(address, home_city):
-        logger.info("Alarm %s: no lookup, its address or the settings do not name the station's town", emergency_id)
+    # Nobody looks at this hit before it is pinned, so it needs more than `exact`: an address
+    # that says street and own town only, and the box around the Magazin, which rules out a town
+    # of the same name elsewhere.
+    address = own_town_address(emergency.address or "", home_city) if has_box else None
+    if address is None:
+        logger.info("Alarm %s: no lookup, its address is not a plain one in the station's town", emergency_id)
         return
-    hit = await _exact_hit(AddressSearch(q=street_first(address)))
+    hit = await _exact_hit(AddressSearch(q=address))
     if hit is None:
         logger.info("Alarm %s: its address names no single place in the station's area", emergency_id)
         return
