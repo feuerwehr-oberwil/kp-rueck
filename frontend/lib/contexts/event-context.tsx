@@ -262,13 +262,14 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
       if (ApiError.isArchiveRefusal(error)) {
         setSelectedEvent(null)
         sayArchived(error)
+        void readEvents({ skipToast: true }) // The list still offers it as running.
         return true
       }
       return false
     } finally {
       rereading.current--
     }
-  }, [take, setSelectedEvent])
+  }, [take, setSelectedEvent, readEvents])
   // Without the push (a socket that is down) a list of the board is refused first. Its refusal may
   // be about the Ereignis open before, so the open one is asked for; that read refuses too, hence
   // the count.

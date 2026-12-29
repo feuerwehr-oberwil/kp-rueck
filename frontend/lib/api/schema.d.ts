@@ -500,7 +500,8 @@ export interface paths {
          *         2. Validate & decode ID token
          *         3. Extract the identity (tenant id + object id); refuse a guest that is not allow-listed
          *         4. Find the user by that identity; else link an existing account by e-mail once;
-         *            else create a viewer (editor when on SSO_EDITOR_ALLOWLIST)
+         *            else create a `pending` account, which waits for an administrator (editor when on
+         *               SSO_EDITOR_ALLOWLIST)
          *         5. Issue app JWT tokens as httpOnly cookies
          */
         post: operations["microsoft_login_api_auth_microsoft_login_post"];
@@ -18713,6 +18714,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description No administrator allowed the account yet. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -18765,6 +18775,15 @@ export interface operations {
             };
             /** @description No live session, field device or alarm link. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

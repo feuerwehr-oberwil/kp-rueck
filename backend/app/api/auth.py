@@ -582,7 +582,8 @@ async def microsoft_login(
         2. Validate & decode ID token
         3. Extract the identity (tenant id + object id); refuse a guest that is not allow-listed
         4. Find the user by that identity; else link an existing account by e-mail once;
-           else create a viewer (editor when on SSO_EDITOR_ALLOWLIST)
+           else create a `pending` account, which waits for an administrator (editor when on
+              SSO_EDITOR_ALLOWLIST)
         5. Issue app JWT tokens as httpOnly cookies
     """
     if not settings.microsoft_auth_enabled:

@@ -44,6 +44,7 @@ const fakeIndexedDB = {
             index: () => ({
               openCursor: () => answer(() => null),
               getAll: (scope: string) => answer(() => [...device.photos.values()].filter(photo => photo.scope === scope), transaction),
+              count: () => answer(() => [...device.photos.values()].filter(photo => photo.scope !== undefined).length, transaction),
             }),
           }),
         }

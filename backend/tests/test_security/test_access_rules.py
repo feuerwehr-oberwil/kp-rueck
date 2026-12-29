@@ -86,14 +86,12 @@ async def test_a_login_without_a_right_reads_only_itself(client: AsyncClient, lo
 async def test_every_route_of_a_session_refuses_a_login_without_a_right(client: AsyncClient, login: Login):
     """Read off the routes: a new route is covered without a line here."""
     await login("pending")
-    open_to_all = []
-    for route, method, path in _session_routes():
-        if path in ("/api/auth/me",):
-            continue
+    not_refused = []
+    for route, method, path in _session_routes(reads_only=False):
         answer = await client.request(method, _filled(path), params=_query(route, uuid4()))
-        if answer.status_code < 400:
-            open_to_all.append(f"{method} {path}")
-    assert open_to_all == []
+        if answer.status_code != 403 or answer.json().get("code") != "account_pending":
+            not_refused.append(f"{method} {path} {answer.status_code}")
+    assert not_refused == []
 
 
 @pytest.mark.asyncio
@@ -168,8 +166,9 @@ async def archived(db_session: AsyncSession, test_event: Event, test_incident: I
     return test_incident
 
 
-def _session_routes() -> list[tuple[APIRoute, str, str]]:
-    """Every read route behind a session (not the editor-only ones, which refuse a viewer anyway)."""
+def _session_routes(*, reads_only: bool = True) -> list[tuple[APIRoute, str, str]]:
+    """Every route behind a session. `reads_only`: what a viewer may read – not the editor-only ones,
+    which refuse a viewer anyway."""
     from app.api_description import _dependencies
     from app.auth.dependencies import get_current_user
 
@@ -178,8 +177,11 @@ def _session_routes() -> list[tuple[APIRoute, str, str]]:
         if not isinstance(context.original_route, APIRoute):
             continue
         calls = set(_dependencies(context.dependant))
-        if get_current_user in calls and not calls & {get_current_editor, get_current_admin}:
-            found += [(context, method, context.path_format) for method in context.methods if method == "GET"]
+        if get_current_user not in calls or (reads_only and calls & {get_current_editor, get_current_admin}):
+            continue
+        found += [
+            (context, method, context.path_format) for method in context.methods if not reads_only or method == "GET"
+        ]
     return found
 
 

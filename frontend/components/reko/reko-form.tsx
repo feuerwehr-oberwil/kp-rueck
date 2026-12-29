@@ -454,7 +454,8 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     } catch (error) {
       console.error('Auto-save failed:', error)
       setUnsent(true)
-      setEnded(ApiError.fieldEndedReason(error) ?? null)
+      // A failure without an answer does not take the reason away; a save that arrives does.
+      setEnded(known => ApiError.fieldEndedReason(error) ?? known)
     } finally {
       saving.current = null
       setIsSaving(false)
@@ -526,7 +527,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       console.error('Submit failed:', error)
       const reason = ApiError.fieldEndedReason(error)
       setUnsent(true)
-      setEnded(reason ?? null)
+      setEnded(known => reason ?? known)
       toast.error(t('submitError'), ...(reason ? [{ description: reason }] : []))
       // Only re-enable submission (and auto-save) after a failed submit
       isSubmittingRef.current = false

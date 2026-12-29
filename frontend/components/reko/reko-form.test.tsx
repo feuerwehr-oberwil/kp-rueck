@@ -63,6 +63,7 @@ describe('RekoForm — a dead link', () => {
     params.value = new URLSearchParams({ incident_id: 'inc-1', token: 'ok' })
     localStorage.setItem('reko-report-draft-r-1@p-1/tab-1', '{}')
     localStorage.setItem('reko-report-draft-r-1@p-1/tab-2', '{}')
+    localStorage.setItem('reko-form-inc-2', '{}')
     localStorage.setItem('feld-rapport-inc-1', '{}')
     localStorage.setItem('feld-rapport-left-out-inc-1', '{}')
     getRekoForm
@@ -73,9 +74,9 @@ describe('RekoForm — a dead link', () => {
     expect(await screen.findByRole('heading', { name: 'Zugang beendet' })).toBeInTheDocument()
     expect(screen.getByText('Ruf das Kommando an.')).toBeInTheDocument()
     expect((await screen.findAllByRole('listitem')).map(line => line.textContent)).toEqual([
-      '1 Rapport', '1 Reko-Bericht', 'Fotos: auf diesem Telefon nicht lesbar',
+      '1 Rapport', '2 Reko-Berichte', 'Fotos: auf diesem Telefon nicht lesbar',
     ])
-    expect(localStorage.length).toBe(4)
+    expect(localStorage.length).toBe(5)
 
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(await screen.findByRole('heading', { name: 'Link ungültig oder abgelaufen' })).toBeInTheDocument()
@@ -164,6 +165,11 @@ describe('field report autosave', () => {
     expect(screen.getByDisplayValue('Noch nicht gesendet')).toBeInTheDocument()
     expect(localStorage.length).toBeGreaterThan(0)
 
+    saveRekoDraft.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await tick()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByDisplayValue('Noch nicht gesendet'), { target: { value: 'Jetzt gesendet' } })
     await tick()
     expect(screen.queryByText(reason)).toBeNull()
     expect(localStorage.length).toBe(0)

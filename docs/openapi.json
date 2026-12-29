@@ -1162,7 +1162,7 @@
           "authentication"
         ],
         "summary": "Microsoft Login",
-        "description": "Login with Microsoft Entra ID authorization code.\n\nFlow:\n    1. Exchange auth code for tokens via Microsoft\n    2. Validate & decode ID token\n    3. Extract the identity (tenant id + object id); refuse a guest that is not allow-listed\n    4. Find the user by that identity; else link an existing account by e-mail once;\n       else create a viewer (editor when on SSO_EDITOR_ALLOWLIST)\n    5. Issue app JWT tokens as httpOnly cookies",
+        "description": "Login with Microsoft Entra ID authorization code.\n\nFlow:\n    1. Exchange auth code for tokens via Microsoft\n    2. Validate & decode ID token\n    3. Extract the identity (tenant id + object id); refuse a guest that is not allow-listed\n    4. Find the user by that identity; else link an existing account by e-mail once;\n       else create a `pending` account, which waits for an administrator (editor when on\n          SSO_EDITOR_ALLOWLIST)\n    5. Issue app JWT tokens as httpOnly cookies",
         "operationId": "microsoft_login_api_auth_microsoft_login_post",
         "requestBody": {
           "content": {
@@ -5511,6 +5511,16 @@
               }
             }
           },
+          "403": {
+            "description": "No administrator allowed the account yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -5616,6 +5626,16 @@
           },
           "401": {
             "description": "No live session, field device or alarm link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet.",
             "content": {
               "application/json": {
                 "schema": {

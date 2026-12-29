@@ -274,6 +274,7 @@ describe('a reading login whose Ereignis is archived', () => {
   it('lets the selection go and says why once, also when only a list of the board was refused', async () => {
     const { result } = await openOnTheBoard()
     mocks.getEvent.mockRejectedValue(refused())
+    const lists = mocks.getEvents.mock.calls.length
 
     act(() => {
       emitAppEvent('kp:archive-refused')
@@ -283,6 +284,7 @@ describe('a reading login whose Ereignis is archived', () => {
     await waitFor(() => expect(result.current.selectedEvent).toBeNull())
     expect(storage.has('kp-rueck-selected-event')).toBe(false)
     expect(mocks.getEvent).toHaveBeenCalledTimes(2)
+    expect(mocks.getEvents).toHaveBeenCalledTimes(lists + 1)
     expect(mocks.toastInfo).toHaveBeenCalledExactlyOnceWith('Ereignis archiviert', expect.objectContaining({
       description: expect.stringContaining('Bearbeiter'),
     }))

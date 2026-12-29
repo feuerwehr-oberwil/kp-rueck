@@ -23,7 +23,12 @@ from ..utils.answers import refusals
 router = APIRouter(
     prefix="/geocoding",
     tags=["geocoding"],
-    responses=refusals({401: "No live session, field device or alarm link."}),
+    responses=refusals(
+        {
+            401: "No live session, field device or alarm link.",
+            403: "No administrator allowed the account yet.",
+        }
+    ),
 )
 
 session_cookie = APIKeyCookie(

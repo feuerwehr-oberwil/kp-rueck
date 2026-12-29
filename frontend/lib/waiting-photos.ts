@@ -158,8 +158,8 @@ export async function keptPhotos(scope: string): Promise<WaitingPhoto[] | null> 
 /** How many photos wait on this device, whoever took them. Null when the storage could not be read. */
 export async function countKeptPhotos(): Promise<number | null> {
   try {
-    const stored = await transact<(StoredPhoto | DiscardedPhoto)[]>('readonly', store => store.getAll())
-    return stored.filter(photo => !('discarded' in photo)).length
+    // A discarded entry has no scope, so the index does not hold it.
+    return await transact('readonly', store => store.index('scope').count())
   } catch (error) {
     console.error('Waiting photos not readable:', error)
     return null
