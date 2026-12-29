@@ -207,10 +207,11 @@ def own_town_address(full_address: str, home_city: str) -> str | None:
     towns = [part for part in parts if is_home_city(part, home_city)]
     if len(towns) != 1 or not all(p in towns or _POSTCODE_RE.fullmatch(p) or _is_canton_abbrev(p) for p in parts):
         return None
-    # The canton agrees with the setting (`is_home_city`), and not every provider abbreviates it.
-    # The postcode stays: it tells two towns of one name apart.
+    # Not every provider abbreviates the canton, so it is left out – but only when the setting
+    # names the same one. Else it stays, as the postcode does: both tell two towns of one name apart.
     written = _CANTON_PAREN_RE.match(towns[0]) or _CANTON_BARE_RE.match(towns[0])
-    town = written.group(1) if written and written.group(2).lower() in _CANTON_ABBREVS else towns[0]
+    known = written and written.group(2).lower() == _parse_home_city(home_city)[1]
+    town = written.group(1) if written and known else towns[0]
     return ", ".join([street, *(town if part in towns else part for part in parts)])
 
 

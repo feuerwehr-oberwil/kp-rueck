@@ -12,7 +12,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
@@ -370,6 +370,16 @@ async def test_the_search_is_asked_with_the_street_first_and_the_postcode_kept(
     await _deliver(door, "divera", sent)
     await _lookups_done()
     assert provider.asked == [asked]
+
+
+async def test_a_canton_the_setting_does_not_name_stays_in_the_search(door, sessions, event, provider):
+    """«Oberwil (BE)» is not the Oberwil of a station that never said its canton."""
+    async with sessions() as db:
+        await db.execute(update(Setting).where(Setting.key == "home_city").values(value="Oberwil"))
+        await db.commit()
+    await _deliver(door, "divera", "Teststrasse 12, Oberwil (BE)")
+    await _lookups_done()
+    assert provider.asked == ["Teststrasse 12, Oberwil (BE)"]
 
 
 async def test_without_the_position_of_the_station_nothing_is_looked_up(door, sessions, event, provider):
