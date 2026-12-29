@@ -1395,14 +1395,8 @@ async def test_two_open_sends_in_one_card_open_one_einsatz(
     assert (await _send(editor_client, survivor)).json()["created"] is None
 
 
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("real_commits")
-@pytest.mark.parametrize("resend_first", [False, True])
-async def test_a_late_answer_lands_on_the_card_that_survived(
-    test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch, resend_first: bool
-):
-    """A's send is out, the merge into B commits, then the answer arrives – also after B was sent."""
-    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+async def _two_cards(sessions: async_sessionmaker[AsyncSession]) -> tuple[UUID, UUID, UUID, UUID]:
+    """A user, an Ereignis and two cards A and B, committed for real; their ids."""
     user_id, event_id, a_id, b_id = uuid4(), uuid4(), uuid4(), uuid4()
     async with sessions() as db:
         db.add_all(
@@ -1424,6 +1418,18 @@ async def test_a_late_answer_lands_on_the_card_that_survived(
                 )
             )
         await db.commit()
+    return user_id, event_id, a_id, b_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+@pytest.mark.parametrize("resend_first", [False, True])
+async def test_a_late_answer_lands_on_the_card_that_survived(
+    test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch, resend_first: bool
+):
+    """A's send is out, the merge into B commits, then the answer arrives – also after B was sent."""
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    user_id, event_id, a_id, b_id = await _two_cards(sessions)
 
     arrived, release = asyncio.Event(), asyncio.Event()
 
@@ -1478,3 +1484,109 @@ async def test_a_late_answer_lands_on_the_card_that_survived(
         # Sent again, nothing goes.
         assert (await send(b_id)) is not None
         assert len(front.known) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+async def test_a_cards_own_late_answer_is_its_own_under_a_carried_mark(
+    test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch
+):
+    """A and B are both out, A is merged into B, A's answer marks both, then B's own answer comes."""
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    user_id, _event_id, a_id, b_id = await _two_cards(sessions)
+    out = {str(i): asyncio.Event() for i in (a_id, b_id)}
+    release = {str(i): asyncio.Event() for i in (a_id, b_id)}
+
+    async def held(request: httpx.Request) -> httpx.Response:
+        response = front(request)
+        card = json.loads(request.content)["source_id"]
+        out[card].set()
+        await release[card].wait()
+        return response
+
+    monkeypatch.setattr(kp_front_handoff, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(held)))
+    request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 0)})
+
+    async def send(incident_id: UUID) -> None:
+        async with sessions() as db:
+            user, incident = await db.get(User, user_id), await db.get(Incident, incident_id)
+            assert user is not None and incident is not None
+            fingerprint = (await kp_front_handoff.preview(db, incident)).fingerprint
+            await kp_front_handoff.hand_over(db, incident_id, fingerprint, user, request)
+            await db.commit()
+
+    async def run() -> None:
+        first, second = asyncio.create_task(send(a_id)), asyncio.create_task(send(b_id))
+        await asyncio.gather(*(event.wait() for event in out.values()))
+        async with sessions() as db:
+            report, target = await lock_pair(db, a_id, b_id)
+            assert report is not None and target is not None
+            await duplicates.merge_report(db, report=report, target=target, user=await db.get(User, user_id))
+            await db.commit()
+        for card, task in ((a_id, first), (b_id, second)):
+            release[str(card)].set()
+            await task
+        async with sessions() as db:
+            report, _ = await lock_pair(db, a_id, b_id)
+            assert report is not None
+            await duplicates.unmerge_report(db, report, user=await db.get(User, user_id))
+            await db.commit()
+
+    await asyncio.wait_for(run(), timeout=10)
+
+    async with sessions() as db:
+        for card_id in (a_id, b_id):
+            card = await db.get(Incident, card_id)
+            assert card is not None and card.kp_front_status == "same"
+            assert card.kp_front_handoff_sent is not None
+            assert card.kp_front_handoff_sent["source_id"] == str(card_id)
+            rows = (await db.scalars(select(JournalEntry).where(JournalEntry.incident_id == card_id))).all()
+            assert len([r for r in rows if (r.data or {}).get("action") == "kp_front_handoff"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("into_a_third", [False, True])
+async def test_a_retry_after_trennen_does_not_name_the_alarm_that_left(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_incident: Incident,
+    front: StubFront,
+    into_a_third: bool,
+):
+    """Alarm D merged into A, A's send lost before KP Front, D separated: A is no report of D's.
+    Neither is it one when A is merged into a card with an open send of its own."""
+    alarm = await _card(db_session, test_incident, "Alarm", source="divera", source_ref="777")
+    held = {("divera", "777"): str(uuid4())}
+    await _merge(editor_client, alarm, test_incident)
+    assert (await editor_client.get(_url(test_incident))).json()["alarm"]["upstream_id"] == "777"
+    await _send_lost(editor_client, front, test_incident, arrives=False)
+    await _unmerge(editor_client, alarm)
+    card = test_incident
+    if into_a_third:
+        card = await _card(db_session, test_incident, "Rauch im Treppenhaus")
+        await _send_lost(editor_client, front, card, arrives=False)
+        await _merge(editor_client, test_incident, card)
+
+    front.answer = _joins(front, held)
+    sent = await _send(editor_client, card)
+    assert (sent.status_code, sent.json()["created"]) == (200, True)
+    assert json.loads(front.requests[-1].content)["upstream_source"] != "divera"
+
+
+@pytest.mark.asyncio
+async def test_an_alarm_merged_in_again_does_not_hide_a_try_without_it(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """A was tried with alarm D, then without – that try arrived –, then D came back: only A's own
+    reference finds its Einsatz, so an open send with an alarm yields to it."""
+    alarm = await _card(db_session, test_incident, "Alarm", source="divera", source_ref="777")
+    survivor = await _card(db_session, test_incident, "Rauch im Treppenhaus", source="divera", source_ref="888")
+    await _send_lost(editor_client, front, survivor, arrives=False)
+    await _merge(editor_client, alarm, test_incident)
+    await _send_lost(editor_client, front, test_incident, arrives=False)
+    await _unmerge(editor_client, alarm)
+    await _send_lost(editor_client, front, test_incident)
+    await _merge(editor_client, alarm, test_incident)
+    await _merge(editor_client, test_incident, survivor)
+    front.answer = _joins(front, {})
+    assert (await _send(editor_client, survivor)).json()["created"] is False

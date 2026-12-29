@@ -222,13 +222,16 @@ async def _first_send(db: AsyncSession, incident: Incident) -> FirstSend:
     """What a card KP Front has not confirmed sends: the card as it is, under the reference of the
     send still open on it or on a card merged into it, else under its own.
 
+    The upstream pair is always that of the cards as they are now: an alarm that «Trennen» took out
+    since would lead KP Front to that alarm's Einsatz.
+
     Several open sends in one card: one POST settles them all. It goes under the reference of one,
     and its upstream pair names another – that one's alarm, or its reference where it has none. KP
-    Front looks for both before it opens anything, so it answers with the Einsatz that either
-    send opened and opens one only when neither arrived. The other sends stay open on their own
-    cards and count again only after «Trennen». A POST can name no more than two: where three
-    lost sends meet and only the third arrived, KP Front opens another Einsatz – rather that than a
-    report that never goes.
+    Front looks for the reference first, then for the pair, before it opens anything. The other sends
+    stay open on their own cards and count again only after «Trennen». An extra Einsatz stays possible
+    where a POST cannot name the send that arrived: beside a third identity (another open send, or an
+    alarm that belongs to neither), and when the second one came from an alarm of the generic webhook
+    – KP Front finds an Einsatz by the alarm it was handed over with only for Divera.
     """
     started_at = await alarm_started_at(db, incident)
     pair = await upstream(db, incident)
@@ -243,18 +246,22 @@ async def _first_send(db: AsyncSession, incident: Incident) -> FirstSend:
         )
         .order_by(Incident.created_at, Incident.id)
     )
-    sends = [
-        KpFrontAlarm.model_validate(card.kp_front_handoff_started) for card in cards if card.kp_front_handoff_started
-    ]
+    sends = []
+    for card in cards:
+        if card.kp_front_handoff_started:
+            noted = KpFrontAlarm.model_validate(card.kp_front_handoff_started)
+            its_pair = await upstream(db, card)
+            # Every try named the alarm it still has: KP Front finds it by that alarm too.
+            by_alarm = its_pair != (None, None) and its_pair == _upstream_of(noted)
+            sends.append((noted.source_id, its_pair if by_alarm else None))
     if not sends:
         return FirstSend(alarm, started_at is not None, pair)
-    # A send without an alarm is found by its reference alone, one with an alarm by either.
-    first = min(sends, key=lambda send: (send.upstream_id is not None, send.source_id != alarm.source_id))
+    # A send that only its reference finds goes first.
+    first = min(sends, key=lambda send: (send[1] is not None, send[0] != alarm.source_id))
     others = [send for send in sends if send is not first]
-    pairs = [p for send in (*others, first) if (p := _upstream_of(send)) != (None, None)]
-    pair = pairs[0] if pairs else pair
-    alarm = alarm.model_copy(update={"source_id": first.source_id, "upstream_source": pair[0], "upstream_id": pair[1]})
-    lookup = (SOURCE, others[0].source_id) if others and pair == (None, None) else pair
+    pair = next((its_pair for _, its_pair in others if its_pair), pair)
+    alarm = alarm.model_copy(update={"source_id": first[0], "upstream_source": pair[0], "upstream_id": pair[1]})
+    lookup = (SOURCE, others[0][0]) if others and pair == (None, None) else pair
     return FirstSend(alarm, started_at is not None, lookup)
 
 
@@ -620,6 +627,16 @@ def carry_mark(source: Incident | None, target: Incident) -> None:
     target.kp_front_radio_fingerprint = source.kp_front_radio_fingerprint if source else None
 
 
+async def _handed_over_itself(db: AsyncSession, card: Incident) -> bool:
+    """True when the card's mark is its own: its Verlauf line says so. A carried mark has none."""
+    line = await db.scalar(
+        select(JournalEntry.id)
+        .where(JournalEntry.incident_id == card.id, JournalEntry.data["action"].astext == AUDIT_ACTION)
+        .limit(1)
+    )
+    return line is not None
+
+
 async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uuid.UUID) -> None:
     """«Trennen» of `leaving_id` from `target`: the mark a merge carried in goes with it.
 
@@ -628,12 +645,7 @@ async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uu
     card's mark came from the cards merged into it (``duplicates.merge_report``): it takes the
     earliest one still merged in, or none.
     """
-    own = await db.scalar(
-        select(JournalEntry.id)
-        .where(JournalEntry.incident_id == target.id, JournalEntry.data["action"].astext == AUDIT_ACTION)
-        .limit(1)
-    )
-    if own is not None:
+    if await _handed_over_itself(db, target):
         return
     source = await db.scalar(
         select(Incident)
@@ -708,15 +720,15 @@ async def _post_noted(db: AsyncSession, card: Incident, alarm: KpFrontAlarm, wir
     """POST `wire` (`alarm` with its `FirstSend.lookup`) with the open send noted on `card`, the one
     the alarm names, committed before anything leaves.
 
-    A retry keeps the upstream pair of the first try: an Einsatz opened without one is found by the
-    card's reference alone, whatever a later try names (`_first_send`).
+    The note keeps an upstream pair only while every try named the same one: an Einsatz opened
+    without it is found by the card's reference alone (`_first_send`).
     A definite refusal puts back what stood there before: this try opened nothing, an earlier lost
     one may have. Not when another desk's try was noted since – that one is still out.
     """
     before, attempt = card.kp_front_handoff_started, uuid.uuid4().hex
     noted = {**alarm.model_dump(mode="json"), "attempt": attempt}
-    if before is not None:
-        noted |= {key: before[key] for key in ("upstream_source", "upstream_id")}
+    if before is not None and _upstream_of(KpFrontAlarm.model_validate(before)) != _upstream_of(alarm):
+        noted |= {"upstream_source": None, "upstream_id": None}
     await _note_started(db, card, noted)
     await db.commit()
     try:
@@ -825,7 +837,7 @@ async def _record_answer(
         return await _record_correction(db, locked, now, answer, user, request)
     locked.kp_front_handoff_started = None
     version = now.alarm.model_dump(mode="json")
-    if locked.kp_front_handoff_at is not None and not now.correction:
+    if locked.kp_front_handoff_at is not None and not now.correction and await _handed_over_itself(db, locked):
         # Another desk's send marked it while this one was out. KP Front opened the Einsatz from
         # THIS payload (`created`) – its version, even if the other answer named none, but only
         # when it is the Einsatz the mark names: a different payload (an alarm merged in between)
@@ -840,7 +852,8 @@ async def _record_answer(
             if locked.kp_front_handoff_unconfirmed == version:
                 locked.kp_front_handoff_unconfirmed = None
         return HandedOver(locked, answer.created)
-    # The first hand-over – or a correction KP Front opened a new Einsatz from, because it had
+    # The first hand-over, also under a mark a merge carried in: «Trennen» takes that one away and
+    # leaves the card its own. Or a correction KP Front opened a new Einsatz from, because it had
     # deleted its own: a hand-over like the first (Sol review #503 S2).
     locked.kp_front_handoff_at = datetime.now(UTC)
     locked.kp_front_handoff_fingerprint = _digest(now.alarm) if answer.created else None

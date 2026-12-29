@@ -209,8 +209,10 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   unter der Referenz des offenen Sendens (`source_id` = jene Karte), und KP Front antwortet mit dem
   Einsatz, den es vielleicht schon hat. Eine späte Antwort markiert auch die verbleibende Karte.
   Treffen sich zwei offene Senden, nennt `upstream_source` + `upstream_id` das andere: seinen Alarm,
-  sonst `kp-rueck` + die ID jener Karte. Mehr als zwei kann eine Nutzlast nicht nennen. «Trennen»
-  lässt jeder Karte ihr eigenes Senden.
+  sonst `kp-rueck` + die ID jener Karte. Es zählt der Alarm, den die Karte jetzt hat, nicht einer,
+  der mit «Trennen» wegging. Ein dritter Bezug (ein weiteres offenes Senden, ein fremder Alarm) und
+  ein zweites Senden aus einem Alarm des generischen Webhooks lassen sich so nicht nennen: dort kann
+  KP Front einen zusätzlichen Einsatz anlegen. «Trennen» lässt jeder Karte ihr eigenes Senden.
 - **Bestätigt ist nur `created: true`:** dann hat KP Front seinen Einsatz aus dieser Fassung
   angelegt (`incidents.kp_front_handoff_sent`). `created: false` heisst nur, dass KP Front einen
   Einsatz dazu hat: es behält seine Fassung, bietet eine neue Adresse der Mannschaft an, solange
