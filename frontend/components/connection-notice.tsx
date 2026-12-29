@@ -92,15 +92,15 @@ export function useConnectionState(): (ConnectionState & { reconnect: () => Prom
   };
   const confirmedAt = lastSyncAt ? formatConfirmedTime(lastSyncAt) : null;
   // The non-breaking spaces keep «Stand 09:55» together where the line wraps after «Offline ·».
-  const offlineShort = [t("offline"), lastSyncAt && t("confirmedAt", { time: formatTime(lastSyncAt, getIntlLocale()) }).replaceAll(" ", "\u00a0")]
+  const words = [t("offline"), lastSyncAt && t("confirmedAt", { time: formatTime(lastSyncAt, getIntlLocale()) }).replaceAll(" ", "\u00a0")]
     .filter(Boolean)
     .join("\u00a0· ");
+  // A server that answers is not «offline», whatever the socket or the last load says.
+  const short = restReachable ? undefined : words;
   if (boardNeverLoaded) {
     return pathname === "/" ? null : { title: tLoad("title"), confirmedAt, neverLoaded: true, action: t("reload"), reconnect };
   }
   if (loadError !== null) {
-    // A server that answers with a fault is not «offline».
-    const short = restReachable ? undefined : offlineShort;
     return { title: t("loadFailed"), detail: t("showsLastLoaded"), confirmedAt, short, action: t("reload"), reconnect };
   }
   // The socket is up again but no load has got through since: the connection is not what is
@@ -108,7 +108,7 @@ export function useConnectionState(): (ConnectionState & { reconnect: () => Prom
   if (wsStatus === "connected" && restReachable && !isLiveConfirmed({ wsStatus, lastSyncAt, liveSince })) {
     return { title: t("connectionBack"), detail: t("notConfirmed"), confirmedAt, action: t("reconnect"), reconnect };
   }
-  return { title: t("connectionLost"), detail: t("maybeOutdated"), confirmedAt, short: offlineShort, action: t("reconnect"), reconnect };
+  return { title: t("connectionLost"), detail: t("maybeOutdated"), confirmedAt, short, action: t("reconnect"), reconnect };
 }
 
 /** The notice of a page head. It takes the room the head leaves free and shows as much as fits:

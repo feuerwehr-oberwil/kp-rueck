@@ -215,6 +215,27 @@ export function NotificationToasts() {
       // exactly the moment the UI was already busy.
       writeJson(TOAST_DATA_KEY, storedData)
 
+      // Before the others: the stack shows the three newest, and an urgent one must be among them.
+      // Closing it closes the message only: the warnings stay in the list it leads to.
+      if (longWaits.length > 0) {
+        for (const { id } of openLongWaits) {
+          mergedIds.current.add(id)
+          toast.dismiss(id)
+        }
+        const Timer = NOTIFICATION_SOURCE_ICON.time
+        toast.warning(tToasts('longWait', { count: longWaitCount(openLongWaits) }), {
+          id: LONG_WAIT_TOAST_ID,
+          icon: Timer ? <Timer aria-hidden="true" /> : undefined,
+          action: {
+            label: tToasts('longWaitAction'),
+            onClick: () => {
+              toast.dismiss(LONG_WAIT_TOAST_ID)
+              openSidebar()
+            },
+          },
+        })
+      }
+
       toBeToasted.forEach((notification) => {
         // Line 1 = what is asked, line 2 = where · who (lib/notification-format.ts).
         // The whole sentence used to be one bold, dotted-underlined block — the
@@ -291,26 +312,6 @@ export function NotificationToasts() {
           toast.info(title, toastOptions)
         }
       })
-
-      // Closing it closes the message only: the warnings stay in the list it leads to.
-      if (longWaits.length > 0) {
-        for (const { id } of openLongWaits) {
-          mergedIds.current.add(id)
-          toast.dismiss(id)
-        }
-        const Timer = NOTIFICATION_SOURCE_ICON.time
-        toast.warning(tToasts('longWait', { count: longWaitCount(openLongWaits) }), {
-          id: LONG_WAIT_TOAST_ID,
-          icon: Timer ? <Timer aria-hidden="true" /> : undefined,
-          action: {
-            label: tToasts('longWaitAction'),
-            onClick: () => {
-              toast.dismiss(LONG_WAIT_TOAST_ID)
-              openSidebar()
-            },
-          },
-        })
-      }
 
       // The rest is one line, not fifteen toasts. Fixed id so a second burst
       // replaces the summary instead of stacking another one behind it.

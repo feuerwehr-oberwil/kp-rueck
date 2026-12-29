@@ -123,12 +123,15 @@ export function planToastBurst(
   const quiet: Notification[] = []
   const urgent: Notification[] = []
   const normal: Notification[] = []
-  const longWaits = openLongWaits > 1 ? ordered.filter(isLongWait) : []
+  const waits = ordered.filter(isLongWait)
+  const longWaits = openLongWaits > 1 ? waits : []
 
   for (const notification of ordered) {
     if (longWaits.includes(notification)) continue
     const policy = toastPolicyFor(notification)
-    if (policy === 'quiet') quiet.push(notification)
+    // The server warns about one Einsatz again and again: only the newest one is said.
+    const outdated = isLongWait(notification) && notification !== waits.at(-1)
+    if (policy === 'quiet' || outdated) quiet.push(notification)
     else if (policy === 'urgent') urgent.push(notification)
     else normal.push(notification)
   }

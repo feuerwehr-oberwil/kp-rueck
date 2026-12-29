@@ -151,6 +151,9 @@ describe('planToastBurst', () => {
     // A second one that arrives later joins the one already on screen.
     expect(planToastBurst([one], TOAST_BURST_LIMIT, 2)).toMatchObject({ toast: [], longWaits: [one] })
     // «Not archived yet» is another warning and keeps its text.
+    // two warnings about the same Einsatz: the newest is said, both stay in the bell
+    const [older, newer] = [wait('i-1'), wait('i-1')]
+    expect(planToastBurst([older, newer])).toMatchObject({ toast: [newer], quiet: [older], longWaits: [] })
     const others = [wait('i-1', { variant: 'archive' }), wait('i-2', { variant: 'archive' })]
     expect(planToastBurst(others)).toMatchObject({ toast: others, longWaits: [] })
   })

@@ -191,7 +191,7 @@ export function AuditLogSection({
                   <TableHead className="w-40">{t('page.audit.timeHead')}</TableHead>
                   <TableHead>{t('page.audit.action')}</TableHead>
                   <TableHead>{t('page.audit.resource')}</TableHead>
-                  <TableHead className="hidden lg:table-cell">{t('page.audit.userHead')}</TableHead>
+                  <TableHead>{t('page.audit.userHead')}</TableHead>
                   <TableHead>{t('page.audit.detailsHead')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -209,7 +209,7 @@ export function AuditLogSection({
                     <TableCell>
                       <Badge variant="outline">{words.resource(entry.resource_type)}</Badge>
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell text-muted-foreground">
+                    <TableCell className="text-muted-foreground">
                       {auditUser(entry) ?? <em>{t('page.audit.system')}</em>}
                     </TableCell>
                     <TableCell>
