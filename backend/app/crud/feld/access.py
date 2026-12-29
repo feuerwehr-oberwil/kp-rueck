@@ -311,10 +311,9 @@ async def live_device_count(db: AsyncSession, event_id: uuid.UUID) -> int:
 
     What the board shows next to the code. Decision 28 chose *visible* sharing
     over a hard cap: a number the KP can react to beats an endpoint that starts
-    refusing real firefighters on the one night they need it. None once the access has ended.
+    refusing real firefighters on the one night they need it. Those of an archived Ereignis count
+    on after their access ended: they return with it, unless «Alle Geräte abmelden» revokes them.
     """
-    if await field_access_ended(db, event_id):
-        return 0
     result = await db.execute(
         select(sa_func.count())
         .select_from(FeldDeviceClaim)

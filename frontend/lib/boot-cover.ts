@@ -25,6 +25,8 @@ export interface BootGate {
   label?: string
   /** Lower first: the session before the data, so the phase reads in launch order. */
   rank: number
+  /** This screen stands instead of the page: the gates of the page below never open. */
+  alone?: boolean
 }
 
 const gates = new Map<string, BootGate>()
@@ -48,6 +50,7 @@ function recompute() {
     open = false
     if (!holding || gate.rank < holding.rank) holding = gate
   }
+  for (const gate of gates.values()) if (gate.alone && gate.ready) open = true
   // Once open, keep saying what was last loading: the cover still has a frame and a fade to
   // go, and falling back to the first phase there read as the start beginning again.
   const label = holding?.label ?? (open ? snapshot.label : undefined)
@@ -144,6 +147,14 @@ export function useBootGate(key: string, ready: boolean, label?: string, rank = 
     bootGates.set(key, { ready, label, rank })
   }, [key, ready, label, rank])
   useLayoutEffect(() => () => bootGates.remove(key), [key])
+}
+
+/** Lift the launch cover for a screen shown instead of the page (`BootGate.alone`). */
+export function useBootGateAlone(key: string) {
+  useLayoutEffect(() => {
+    bootGates.set(key, { ready: true, rank: 0, alone: true })
+    return () => bootGates.remove(key)
+  }, [key])
 }
 
 export function useBootGates(): BootGatesSnapshot {

@@ -432,14 +432,12 @@ async def broadcast_divera_responses_update(event_ids: set[Any], incident_ids: s
     )
 
 
-#: Fields of a vehicle or material counted on the sender's board. The public demo's boards
-#: refetch their own (app/demo_scope.py), so the shared push leaves them out there.
+#: Fields of a vehicle or material counted for the sender: over the sandbox in the demo, over the
+#: archive for an editor. Every board refetches its own, so the shared push leaves them out.
 PER_BOARD_RESOURCE_FIELDS = ("assignment_count", "can_delete")
 
 
 def _shared_resource(data: dict[str, Any]) -> dict[str, Any]:
-    if not settings.demo_mode:
-        return data
     return {key: value for key, value in data.items() if key not in PER_BOARD_RESOURCE_FIELDS}
 
 

@@ -988,6 +988,7 @@ describe('/feld without a connection', () => {
     renderWithIntl(<FeldPage />)
     expect(await screen.findByRole('heading', { name: 'Zugang beendet' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Einchecken/ })).toBeNull()
+    expect(screen.queryByText(/kein Schadenplatz/)).toBeNull()
     expect(document.cookie).toContain('feld-device-token=bound-token')
   })
 

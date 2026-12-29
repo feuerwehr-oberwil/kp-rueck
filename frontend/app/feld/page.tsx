@@ -722,7 +722,7 @@ function FeldSurface() {
               {t('sync.retry')}
             </Button>
           </div>
-        ) : feed.length === 0 && !functions.includes('magazin') ? (
+        ) : ended && !syncedAt ? null : feed.length === 0 && !functions.includes('magazin') ? (
           <FeldEmptyFeed functions={functions} driverVehicles={driverVehicles} checkedIn={checkedIn} />
         ) : (
           <FeldAssignmentFeed

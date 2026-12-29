@@ -1445,9 +1445,8 @@ async def serve_feld_photo(
     return FileResponse(
         file_path,
         media_type="image/jpeg",
-        # `private` and short: the URL carries a token, and a shared cache must
-        # never hold a photo that a later, tokenless request could be served.
-        headers={"Cache-Control": "private, no-store" if view else "private, max-age=3600"},
+        # The URL carries a token that can end: every look asks again.
+        headers={"Cache-Control": "private, no-store"},
     )
 
 

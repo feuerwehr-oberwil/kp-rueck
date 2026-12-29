@@ -371,18 +371,15 @@ async def test_a_phone_that_ended_can_still_sign_out(
 
 
 @pytest.mark.asyncio
-async def test_the_board_counts_no_phone_after_the_end(
+async def test_phones_can_be_signed_out_after_the_end(
     client: AsyncClient, db_session: AsyncSession, phone, login: Login, test_event: Event
 ):
+    """They would come back with the Ereignis, so the board still counts them for its button."""
     await login("editor")
-    for age, count in ((timedelta(0), 1), (FIELD_ACCESS_AFTER_ARCHIVE, 0)):
-        test_event.archived_at = datetime.now(UTC) - age
-        await db_session.commit()
-        access = await client.get("/api/feld/access", params={"event_id": str(test_event.id)})
-        assert access.json()["device_count"] == count
-
-
-# --- the standby box ---------------------------------------------------------------------------
+    test_event.archived_at = datetime.now(UTC) - FIELD_ACCESS_AFTER_ARCHIVE
+    await db_session.commit()
+    access = await client.get("/api/feld/access", params={"event_id": str(test_event.id)})
+    assert access.json()["device_count"] == 1
 
 
 @pytest.mark.asyncio

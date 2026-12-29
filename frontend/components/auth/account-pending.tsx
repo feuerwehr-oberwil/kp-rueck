@@ -5,6 +5,7 @@ import { Hourglass } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { ShellLoader } from '@/components/ui/shell-loader';
+import { useBootGateAlone } from '@/lib/boot-cover';
 import { useAuth } from '@/lib/contexts/auth-context';
 
 /**
@@ -15,6 +16,7 @@ import { useAuth } from '@/lib/contexts/auth-context';
  */
 export function AccountPending() {
   const t = useTranslations('login.pending');
+  useBootGateAlone('account-pending');
   const { user, recheckSession, logout } = useAuth();
   const [checking, setChecking] = useState(false);
   const check = async () => {

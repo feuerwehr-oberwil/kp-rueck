@@ -16,6 +16,7 @@ vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => auth }))
 const checkBackendHealth = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth-client', () => ({ checkBackendHealth }))
 
+import { bootGates } from '@/lib/boot-cover'
 import { ProtectedRoute } from './protected-route'
 
 const page = () => renderWithIntl(<ProtectedRoute>Board</ProtectedRoute>)
@@ -60,6 +61,9 @@ describe('ProtectedRoute for an account no administrator allowed yet', () => {
     page()
 
     expect(screen.queryByText('Board')).toBeNull()
+    // The board below never loads for this account; the launch cover must not wait for it.
+    act(() => bootGates.set('board', { ready: false, rank: 1 }))
+    expect(bootGates.snapshot().open).toBe(true)
     expect(screen.getByRole('heading', { name: 'Konto noch nicht freigegeben' })).toBeInTheDocument()
     expect(screen.getByText('Angemeldet als Muster Anna')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }))
