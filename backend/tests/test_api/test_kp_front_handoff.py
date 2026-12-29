@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, settings
 from app.crud.locking import lock_pair
-from app.models import AuditLog, Event, EventLead, Incident, JournalEntry, User
+from app.models import AuditLog, DiveraEmergency, Event, EventLead, Incident, JournalEntry, User
 from app.schemas.alarms import RESERVED_ALARM_SOURCES, AlarmIn
 from app.services import duplicates, kp_front_handoff
 
@@ -320,6 +320,41 @@ async def test_off_in_an_uebung(
     await db_session.commit()
     resp = await _send(editor_client, test_incident)
     assert (resp.status_code, resp.json()["code"]) == (403, "kp_front_off")
+    assert front.requests == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("merged", [False, True])
+async def test_an_exercise_alarm_never_goes_even_after_the_ereignis_became_real(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_incident: Incident,
+    test_event: Event,
+    front: StubFront,
+    merged: bool,
+):
+    """The flag of the Ereignis can change; the alarm of the card stays an exercise."""
+    test_event.training_flag = True
+    db_session.add(
+        DiveraEmergency(
+            divera_id=-12_345_678,
+            title="Übungsalarm",
+            is_training=True,
+            attached_to_event_id=test_event.id,
+            created_incident_id=test_incident.id,
+        )
+    )
+    await db_session.commit()
+    card = test_incident
+    if merged:
+        card = await _card(db_session, test_incident, "Rauch im Treppenhaus")
+        await _merge(editor_client, test_incident, card)
+    changed = await editor_client.put(f"/api/events/{test_event.id}", json={"training_flag": False})
+    assert (changed.status_code, changed.json()["training_flag"]) == (200, False), changed.text
+
+    resp = await _send(editor_client, card)
+    assert (resp.status_code, resp.json()["code"]) == (403, "kp_front_off")
+    assert resp.json()["detail"] == "In einer Übung wird nichts an KP Front übergeben."
     assert front.requests == []
 
 

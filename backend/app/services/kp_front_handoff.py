@@ -39,7 +39,7 @@ version (`kp_front_handoff_sent`); any other stays `kp_front_handoff_unconfirmed
 abgeglichen», `mark_radio`; owner pick 6A, 23.12.2026). That holds for the version read out: a later
 change of the card, or a send of another version, makes the chip amber again.
 
-Off in the demo, in an Übung, on a deployment role that refuses `handoff` (staging), and on
+Off in the demo, in an Übung, for a card from an exercise alarm, on a deployment role that refuses `handoff` (staging), and on
 the system that does not lead the Ereignis (app/services/event_lead.py): while a standby box
 leads it, the box hands over, and the hosted board does not.
 """
@@ -356,6 +356,12 @@ async def alarm_started_at(db: AsyncSession, incident: Incident) -> datetime | N
     """The alarm time of the alarm(s) this Einsatz came from – its own, or one merged into it –
     the earliest when several. None for a card typed in here (Astra hunt 2026-12-12,
     kp-rueck-X3: the hand-over sent the card's creation as the alarm time)."""
+    times = [time for alarm in await _alarms(db, incident) if (time := alarm_sent_at(alarm)) is not None]
+    return min(times) if times else None
+
+
+async def _alarms(db: AsyncSession, incident: Incident) -> list[DiveraEmergency]:
+    """The pool alarms this Einsatz came from: its own, and those of the cards merged into it."""
     cards = [incident.id, *await merged_into_ids(db, incident.id)]
     # By the card's link, and by the alarm each card names (`source`, `source_ref`): attaching
     # the alarm to another Ereignis moves the link, but this card still came from that alarm.
@@ -366,8 +372,7 @@ async def alarm_started_at(db: AsyncSession, incident: Incident) -> datetime | N
     named = tuple_(DiveraEmergency.source, DiveraEmergency.source_id).in_(pairs) if pairs else None
     linked = DiveraEmergency.created_incident_id.in_(cards)
     alarms = await db.scalars(select(DiveraEmergency).where(or_(linked, named) if named is not None else linked))
-    times = [time for alarm in alarms if (time := alarm_sent_at(alarm)) is not None]
-    return min(times) if times else None
+    return list(alarms)
 
 
 #: Typed in here, through the public form, or reported from /feld: no alarm upstream that
@@ -772,7 +777,8 @@ async def hand_over(
     if incident.kp_front_handoff_at is not None and _last_sent(incident) is None:
         return HandedOver(incident, None)
     event = await db.get(Event, incident.event_id)
-    if event is not None and event.training_flag:
+    # The alarm counts too: the flag of the Ereignis can change after the exercise made its cards.
+    if (event is not None and event.training_flag) or any(a.is_training for a in await _alarms(db, incident)):
         raise DomainError(ErrorCode.KP_FRONT_OFF, "In einer Übung wird nichts an KP Front übergeben.", status_code=403)
     if not (await system_leads(db))(incident.event_id):
         raise DomainError(
