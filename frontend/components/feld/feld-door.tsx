@@ -123,6 +123,7 @@ export function useFeldDoor({
     staleTime: Infinity,
   })
   const doorContext = contextQuery.data ?? null
+  const contextFailure = contextQuery.error instanceof FeldUnlockError ? contextQuery.error.failure : null
   /** The length `/unlock` answered for a code of another length (409 `code_length`): newer than
    *  the proof of place – «Neu» while the phone waited – and there when the proof never came. */
   const [heard, setHeard] = useState<{ link: string; length: number } | null>(null)
@@ -263,7 +264,12 @@ export function useFeldDoor({
     askNotMe: () => setConfirmNotMe(true),
     codeScreen: (
       <FeldCodeScreen
-        codeError={codeError}
+        codeError={contextFailure ?? codeError}
+        onRetry={() => {
+          setCodeInput('')
+          setCodeError(null)
+          void contextQuery.refetch()
+        }}
         setCodeError={setCodeError}
         codeInput={codeInput}
         // More digits than the door asks for are a new code being checked: show them all.
@@ -316,8 +322,11 @@ function FeldCodeScreen({
   lockRemaining,
   unlocking,
   submitCode,
+  onRetry,
 }: {
   codeError: FeldUnlockFailure | null
+  /** Ask the door again after its access had ended. */
+  onRetry: () => void
   setCodeError: Dispatch<SetStateAction<FeldUnlockFailure | null>>
   codeInput: string
   /** How many boxes to draw. */
@@ -347,7 +356,7 @@ function FeldCodeScreen({
   if (codeError?.kind === 'ended') {
     return (
       <div className="min-h-dvh bg-background flex flex-col justify-center p-4">
-        <div className="mx-auto w-full max-w-md"><FieldAccessEnded reason={codeError.reason} onRetry={() => { setCodeInput(''); setCodeError(null) }} /></div>
+        <div className="mx-auto w-full max-w-md"><FieldAccessEnded reason={codeError.reason} onRetry={onRetry} /></div>
       </div>
     )
   }

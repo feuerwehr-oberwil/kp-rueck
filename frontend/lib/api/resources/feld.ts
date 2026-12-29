@@ -105,19 +105,23 @@ export class FeldApi {
 
   /** The door's proof of place and code length: station + Ereignis, with the LINK token alone.
    *  Plain fetch, silent failure — the code screen renders without the proof
-   *  rather than blocking the door on a cosmetic fetch. */
+   *  rather than blocking the door on a cosmetic fetch. Only «the access has ended» rejects
+   *  (`FeldUnlockError`): no code opens this door. */
   async getFeldContext(token: string): Promise<ApiFeldContextResponse | null> {
+    let ended: string | undefined
     try {
       const response = await fetch(
         `${getApiUrl()}/api/feld/context?token=${encodeURIComponent(token)}`,
         { credentials: 'include', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
       )
-      if (!response.ok) return null
       const context: unknown = await response.json()
-      return context as ApiFeldContextResponse
+      if (response.ok) return context as ApiFeldContextResponse
+      ended = endedReason(context)
     } catch {
       return null
     }
+    if (ended) throw new FeldUnlockError({ kind: 'ended', reason: ended })
+    return null
   }
 
   /** The Feld-Code, and how many devices redeemed it. Editor only. */
