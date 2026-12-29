@@ -29303,6 +29303,17 @@
             ],
             "title": "User Id"
           },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
           "action_type": {
             "type": "string",
             "title": "Action Type"

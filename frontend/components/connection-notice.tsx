@@ -15,6 +15,7 @@ import { getRestReachable, onRestReachableChange } from "@/lib/api-client";
 import { useClaimConnectionLost } from "@/lib/hooks/use-connection-lost";
 import { isLiveConfirmed, shouldShowConnectionNotice } from "@/lib/stale-data";
 import { getIntlLocale } from "@/lib/date-locale";
+import { formatTime } from "@/lib/format-time";
 import { cn } from "@/lib/utils";
 
 /**
@@ -41,7 +42,8 @@ import { cn } from "@/lib/utils";
  *  - the socket is back, but no load got through since: «Verbindung steht wieder».
  *
  * The board's confirmed time has SECONDS – «Stand 09:55:12» – rather than «vor 2 Minuten»: it is
- * compared with the wall clock and with what another screen shows, and read out on the radio.
+ * compared with the wall clock and with what another screen shows, and read out on the radio. While
+ * the device is offline a narrow bar says «Offline · Stand 09:55» instead; the seconds are one tap away.
  *
  * While it shows, it is the ONE voice of the outage (`useOutageVoice`): no «Server nicht
  * erreichbar» toast says it a second time (UX-DESKTOP-11). A read that fails for a reason of its
@@ -54,6 +56,8 @@ export interface ConnectionState {
   detail?: string;
   /** hh:mm:ss of the last confirmed board; null when there never was one. */
   confirmedAt: string | null;
+  /** «Offline · Stand 09:55» for a bar without room for the title; only while there is no connection. */
+  short?: string;
   /** Nothing of this Ereignis is on screen: every read fails for the same reason. */
   neverLoaded?: boolean;
   action: string;
@@ -87,18 +91,24 @@ export function useConnectionState(): (ConnectionState & { reconnect: () => Prom
     await refreshOperations();
   };
   const confirmedAt = lastSyncAt ? formatConfirmedTime(lastSyncAt) : null;
+  // The non-breaking spaces keep «Stand 09:55» together where the line wraps after «Offline ·».
+  const words = [t("offline"), lastSyncAt && t("confirmedAt", { time: formatTime(lastSyncAt, getIntlLocale()) }).replaceAll(" ", "\u00a0")]
+    .filter(Boolean)
+    .join("\u00a0· ");
+  // A server that answers is not «offline», whatever the socket or the last load says.
+  const short = restReachable ? undefined : words;
   if (boardNeverLoaded) {
     return pathname === "/" ? null : { title: tLoad("title"), confirmedAt, neverLoaded: true, action: t("reload"), reconnect };
   }
   if (loadError !== null) {
-    return { title: t("loadFailed"), detail: t("showsLastLoaded"), confirmedAt, action: t("reload"), reconnect };
+    return { title: t("loadFailed"), detail: t("showsLastLoaded"), confirmedAt, short, action: t("reload"), reconnect };
   }
   // The socket is up again but no load has got through since: the connection is not what is
   // missing, the confirmation is.
   if (wsStatus === "connected" && restReachable && !isLiveConfirmed({ wsStatus, lastSyncAt, liveSince })) {
     return { title: t("connectionBack"), detail: t("notConfirmed"), confirmedAt, action: t("reconnect"), reconnect };
   }
-  return { title: t("connectionLost"), detail: t("maybeOutdated"), confirmedAt, action: t("reconnect"), reconnect };
+  return { title: t("connectionLost"), detail: t("maybeOutdated"), confirmedAt, short, action: t("reconnect"), reconnect };
 }
 
 /** The notice of a page head. It takes the room the head leaves free and shows as much as fits:
@@ -151,7 +161,7 @@ export function ConnectionNoticeView({
 }
 
 function Notice({
-  state: { title, detail, neverLoaded = false, action },
+  state: { title, detail, neverLoaded = false, short, action },
   stand,
   onAction,
   compact = false,
@@ -200,7 +210,10 @@ function Notice({
             <span
               className={cn("w-min shrink-0 text-xs font-semibold leading-tight tabular-nums", !compact && "@lg:w-auto @lg:text-sm @lg:font-normal", !stand && "@lg:hidden")}
             >
-              {stand ?? t(neverLoaded ? "notLoaded" : "unconfirmed")}
+              {short && <span className={cn(!compact && "@lg:hidden")}>{short}</span>}
+              {!(short && compact) && (
+                <span className={cn(short && "hidden @lg:inline")}>{stand ?? t(neverLoaded ? "notLoaded" : "unconfirmed")}</span>
+              )}
             </span>
           </PopoverTrigger>
           <PopoverContent align="end" collisionPadding={8} className="w-[min(20rem,calc(100vw-1rem))] space-y-1 text-sm">

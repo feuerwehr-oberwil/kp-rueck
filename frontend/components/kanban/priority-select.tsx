@@ -1,8 +1,9 @@
 "use client"
 
 /**
- * The Priorität picker of «Neuer Einsatz» and of the detail's Übersicht – one
- * component, because the two forms share one field order (and so one field).
+ * The two Priorität controls: `PriorityRadio` in «Neuer Einsatz» (the three levels
+ * in view, one press) and `PrioritySelect` in the detail's Übersicht (one line of
+ * a dense panel). Both draw the same mark and word.
  *
  * The word comes with the board's priority shape before it (hill climb r16):
  * chevron up / dash / chevron down, drawn by the Lagekarte's
@@ -14,12 +15,14 @@
  * so the closed trigger (Radix copies the chosen item's text into `SelectValue`)
  * and the open list draw the same thing.
  *
- * Usage: `<PrioritySelect value={p} onValueChange={setP} id="priority" className="w-full" />`
+ * Usage: `<PrioritySelect value={p} onValueChange={setP} id="priority" className="w-full" />`,
+ * `<PriorityRadio value={p} onValueChange={setP} label={t("common.priority")} />`
  */
 
-import type { ComponentProps } from "react"
+import { useId, type ComponentProps } from "react"
 import { useTranslations } from "next-intl"
 
+import { buttonVariants } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { priorityGlyphPath } from "@/lib/map-priority"
 import { PRIORITY_TEXT_CLASSES, type Priority } from "@/lib/priority"
@@ -85,5 +88,50 @@ export function PrioritySelect({
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+/** The buttons' order: the most urgent first. */
+const RADIO_ORDER = ["high", "medium", "low"] as const satisfies readonly Priority[]
+
+/**
+ * The three levels as buttons in one row. Native radio inputs under the buttons, so the arrow
+ * keys, Tab (one stop) and the screen reader's «1 of 3» come from the browser. `label` names the
+ * group: a `<label for>` cannot point at a group.
+ */
+export function PriorityRadio({
+  value,
+  onValueChange,
+  label,
+}: {
+  value: Priority
+  onValueChange: (priority: Priority) => void
+  label: string
+}) {
+  const t = useTranslations("kanban")
+  const name = useId()
+  return (
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-2">
+      {RADIO_ORDER.map((priority) => (
+        <label
+          key={priority}
+          className={cn(
+            buttonVariants({ variant: value === priority ? "selected" : "outline", size: "sm" }),
+            "relative min-w-0 gap-1.5 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:pointer-events-none has-disabled:opacity-50",
+          )}
+        >
+          <input
+            type="radio"
+            name={name}
+            value={priority}
+            checked={value === priority}
+            onChange={() => onValueChange(priority)}
+            className="absolute inset-0 cursor-pointer appearance-none rounded-[inherit] outline-none"
+          />
+          <PriorityGlyph priority={priority} />
+          {t(PRIORITY_LABEL_KEYS[priority])}
+        </label>
+      ))}
+    </div>
   )
 }

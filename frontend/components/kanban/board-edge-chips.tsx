@@ -142,16 +142,17 @@ function chipFacts(columns: ReadonlyArray<ChipColumn>, ids: readonly string[], o
 interface EdgeChipProps extends ChipFacts {
   side: 'left' | 'right'
   onShow: (id: string) => void
-  /** Title and «n Hoch» left out (both stay in the tooltip and the accessible name). */
-  compact: boolean
+  /** `named`: the short column name, no «n Hoch» and no chevron. `compact`: no name either. What is
+   *  left out stays in the tooltip and the accessible name. */
+  form: 'full' | 'named' | 'compact'
 }
 
 /** One hidden column: chevron toward its edge, status bar, title, count – with the card's Hoch
  *  mark (`PriorityGlyph`) before the count while the column holds a Hoch (r21: it was a red
  *  corner dot, which read as an unread badge and said it by colour alone).
  *  A real button, and a drop target for its column – a card dragged onto it lands there.
- *  `compact` when the bar runs short: status bar, count and chevron only. */
-function EdgeChip({ column, count, high, side, onShow, compact }: EdgeChipProps) {
+ *  `form` says how much of it shows when the bar runs short. */
+function EdgeChip({ column, count, high, side, onShow, form }: EdgeChipProps) {
   const t = useTranslations('kanban')
   const ref = useRef<HTMLButtonElement | null>(null)
   const [isOver, setIsOver] = useState(false)
@@ -170,7 +171,7 @@ function EdgeChip({ column, count, high, side, onShow, compact }: EdgeChipProps)
     })
   }, [column.id])
 
-  const chevron = <span aria-hidden className="shrink-0 text-muted-foreground">
+  const chevron = form !== 'named' && <span aria-hidden className="shrink-0 text-muted-foreground">
     {side === 'right' ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
   </span>
   return (
@@ -183,7 +184,8 @@ function EdgeChip({ column, count, high, side, onShow, compact }: EdgeChipProps)
       title={t('edgeTabs.label', { title, count, high })}
       className={cn(
         'flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-sm border border-border bg-card transition-colors hover:bg-secondary',
-        compact ? 'px-1.5' : 'px-2.5',
+        form === 'full' ? 'px-2.5' : 'px-1.5',
+        form === 'named' && 'gap-1.5',
         isOver && 'drop-zone-active',
       )}
     >
@@ -191,7 +193,12 @@ function EdgeChip({ column, count, high, side, onShow, compact }: EdgeChipProps)
       {/* The status key: a 3 × 14px bar in the column's header-line colour, 6px to the
           label (the button's 8px gap less 2). At 1–2px it read as a pipe, «| RÜCKFAHRT». */}
       <span aria-hidden className={cn('-mr-0.5 h-3.5 w-[3px] shrink-0 rounded-full', STATUS_ACCENT[column.id]?.dot)} />
-      {!compact && <span aria-hidden className={cn(COLUMN_HEADER_CLASS, 'whitespace-nowrap')}>{title}</span>}
+      {form === 'full' && <span aria-hidden className={cn(COLUMN_HEADER_CLASS, 'whitespace-nowrap')}>{title}</span>}
+      {form === 'named' && (
+        <span aria-hidden className="whitespace-nowrap text-xs font-semibold">
+          {column.id === 'enroute' ? t('edgeTabs.enrouteShort') : title}
+        </span>
+      )}
       {/* The board card's Hoch drawing (a 12px mark), 8px before the count; the button's
           name already says «n Hoch», so the glyph stays out of the accessibility tree. */}
       {high > 0 && (
@@ -202,7 +209,7 @@ function EdgeChip({ column, count, high, side, onShow, compact }: EdgeChipProps)
       <span aria-hidden className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-sm bg-foreground/10 px-1.5 text-foreground type-label tabular-nums">
         {count}
       </span>
-      {high > 0 && !compact && (
+      {high > 0 && form === 'full' && (
         <span aria-hidden className="whitespace-nowrap text-xs font-semibold text-destructive">
           {t('edgeTabs.high', { count: high })}
         </span>
@@ -261,6 +268,11 @@ function EdgeSummaryChip({ facts, side, onPage }: { facts: ChipFacts[]; side: 'l
   )
 }
 
+/** The steps the bar goes down until it fits. On `named` and `summary` the header makes the room
+ *  (`data-edge-room`, board-header.tsx). */
+const NEXT_FIT = { full: 'named', named: 'compact', compact: 'summary', summary: 'none', none: 'none' } as const
+type Fit = keyof typeof NEXT_FIT
+
 interface BoardEdgeChipBarProps {
   /** The hidden column ids per side, from `useBoardEdgeOverflow`. */
   left: readonly string[]
@@ -278,8 +290,9 @@ interface BoardEdgeChipBarProps {
  * chips in the board's top bar (UX-DESKTOP-07, owner pick «C», 2026-10-25): left-hidden ones
  * at the bar's start, right-hidden ones at its end, nothing laid over the board – a partly
  * visible column, its cards and the sidebar handles stay clear. Fills the free room between
- * the Ereignis title and the search; when the full chips do not fit there they turn compact
- * («6 ›»), and when not even those fit (a laptop with both sidebars) each side becomes one
+ * the Ereignis title and the search. When the full chips do not fit there, they keep their short
+ * names and the search gives up the room (`named`, «Disponiert ▲ 6»); then they turn compact
+ * («6 ›»); and when not even those fit (a laptop with both sidebars) each side becomes one
  * summary chip («4 Spalten · 11 · 2 Hoch ›», `EdgeSummaryChip`) whose room the header keeps.
  * Only when the header cannot hold even that (a very narrow window) does the bar stay empty
  * rather than show a clipped chip. Empty when every column shows.
@@ -288,7 +301,7 @@ export function BoardEdgeChipBar({ left, right, columns, operations, onShow, onP
   const t = useTranslations('kanban')
   const ref = useRef<HTMLDivElement | null>(null)
   const [room, setRoom] = useState(0)
-  const [fit, setFit] = useState<'full' | 'compact' | 'summary' | 'none'>('full')
+  const [fit, setFit] = useState<Fit>('full')
 
   const chips = { left: chipFacts(columns, left, operations), right: chipFacts(columns, right, operations) }
 
@@ -303,10 +316,10 @@ export function BoardEdgeChipBar({ left, right, columns, operations, onShow, onP
     setFit('full')
   }
 
-  // The room, from what the summary step does not move: the header's width less the clock
+  // The room, from what the steps do not move: the header's width less the clock
   // and tabs (`data-header-fixed`) and the title's full text (`data-header-title`, its
   // scrollWidth whether cut or not) – board-header.tsx. The bar's own width will not do:
-  // the summary step changes how the header shares out its width.
+  // two of the steps change how the header shares out its width.
   useEffect(() => {
     const header = ref.current?.closest('header')
     if (!header) return
@@ -319,18 +332,20 @@ export function BoardEdgeChipBar({ left, right, columns, operations, onShow, onP
     return () => resize.disconnect()
   }, [])
 
-  // Before paint: chips that overflow the room step down – full → compact → summary → none.
-  // The summary chip does not shrink, so its step overflows only when the title side it
-  // stands in (the bar's parent) cannot hold the 6rem title and the chip.
+  const keepsRoom = fit === 'named' || fit === 'summary'
+
+  // Before paint: chips that overflow the room step down (`NEXT_FIT`). Where the header makes the
+  // room the chips do not shrink, so that step overflows only when the title side they stand in
+  // (the bar's parent) cannot hold them beside the shortest title.
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || fit === 'none') return
     const side = el.parentElement
-    const over = fit === 'summary'
+    const over = keepsRoom
       ? !!side && side.scrollWidth > side.clientWidth
       : el.scrollWidth > el.clientWidth
-    if (over) setFit(fit === 'full' ? 'compact' : fit === 'compact' ? 'summary' : 'none')
-  }, [fit, fitKey])
+    if (over) setFit(NEXT_FIT[fit])
+  }, [fit, keepsRoom, fitKey])
 
   const nav = (side: 'left' | 'right') => chips[side].length > 0 && fit !== 'none' && (
     <nav
@@ -341,23 +356,23 @@ export function BoardEdgeChipBar({ left, right, columns, operations, onShow, onP
       {fit === 'summary' && chips[side].length > 1
         ? <EdgeSummaryChip facts={chips[side]} side={side} onPage={onPage} />
         : chips[side].map((facts) => (
-          <EdgeChip key={facts.column.id} {...facts} side={side} onShow={onShow} compact={fit === 'compact'} />
+          <EdgeChip key={facts.column.id} {...facts} side={side} onShow={onShow} form={fit === 'named' || fit === 'compact' ? fit : 'full'} />
         ))}
     </nav>
   )
 
   // `overflow-hidden` keeps the overflowing step from showing for the one measuring render;
-  // the padding keeps the focus ring unclipped (and `-mx-1` the chips in line). On the
-  // summary step the bar takes its chip's width (`shrink-0`, nothing to clip, no negative
+  // the padding keeps the focus ring unclipped (and `-mx-1` the chips in line). Where the
+  // header makes the room the bar takes its chips' width (`shrink-0`, nothing to clip, no negative
   // margin – it would count as overflow above) and the header makes the room for it
   // (`data-edge-room`, board-header.tsx).
   return (
     <div
       ref={ref}
-      data-edge-room={fit === 'summary' ? '' : undefined}
+      data-edge-room={keepsRoom ? fit : undefined}
       className={cn(
         'flex items-center gap-1.5 overflow-hidden px-1 py-1',
-        fit === 'summary' ? 'shrink-0' : '-mx-1 min-w-0 flex-1',
+        keepsRoom ? 'shrink-0' : '-mx-1 min-w-0 flex-1',
       )}
     >
       {nav('left')}

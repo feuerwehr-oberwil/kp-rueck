@@ -2029,6 +2029,11 @@ class AuditLog(Base):
     # Relationships
     user: Mapped[Optional["User"]] = relationship("User", back_populates="audit_logs")
 
+    @property
+    def user_name(self) -> str | None:
+        """Who did it, in words. The query must load `user` (`joinedload`): no lazy load in async."""
+        return (self.user.display_name or self.user.username) if self.user else None
+
     __table_args__ = (
         Index("idx_audit_user", "user_id"),
         Index("idx_audit_resource", "resource_type", "resource_id"),

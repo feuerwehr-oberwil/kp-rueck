@@ -344,6 +344,10 @@ export default function SettingsPage() {
   // Active section from URL, resolved against what this role may see (or the default)
   const activeSection = resolveSection(searchParams.get('section'), visibleSections, isMobile ? PHONE_DEFAULT_SECTION : DEFAULT_SECTION);
 
+  // On a phone the personnel list is what the nav's «Personal» tab is about: the page takes its name
+  // and lights it.
+  const isPhonePersonnel = isMobile && activeSection === 'personnel';
+
   // Are there real offline map tiles on this server? Answered next to the Karten-Modus
   // select, because that is where «Nur Offline» gets chosen – and choosing it without
   // tiles blanks the map for the whole station, silently.
@@ -889,7 +893,7 @@ export default function SettingsPage() {
         {/* Header – no Ereignis pill on a phone: nothing here belongs to the open Ereignis
             (owner, sign-off 24.11.2026). */}
         <header data-page-head className="flex items-center justify-between gap-4 border-b px-4 md:px-6 demo:pl-16 py-2 min-h-14">
-          <h1 className="min-w-0 truncate text-xl md:text-2xl font-bold tracking-tight">{t('page.title')}</h1>
+          <h1 className="min-w-0 truncate text-xl md:text-2xl font-bold tracking-tight">{isPhonePersonnel ? t('page.sections.personnel') : t('page.title')}</h1>
           <ConnectionNotice />
           {!isMobile && <PageNavigation currentPage="settings" />}
         </header>
@@ -1099,7 +1103,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Mobile Bottom Navigation */}
-        <MobileBottomNavigation currentPage="settings" />
+        <MobileBottomNavigation currentPage={isPhonePersonnel ? 'personnel' : 'settings'} />
 
         {/* UI #17 – confirm before replace-mode import wipes existing data.
             The dialog reports both halves of the trade: what arrives, and what

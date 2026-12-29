@@ -2,6 +2,38 @@
 
 Digitaler Ersatz für die Magnettafel im Kommandoposten. Einsätze, Personal und Material zentral und in Echtzeit verwalten.
 
+## Die fünf wichtigsten Aufgaben
+
+Board, Zuweisen und Status bearbeitest du am Computer oder Tablet. Auf dem Handy erfasst du neue Einsätze, siehst die Lage und druckst.
+
+### Einsatz erfassen
+1. «Neuer Einsatz» klicken oder `N` drücken.
+2. Einsatzort eingeben. Ohne Ort lässt sich der Einsatz nicht erstellen.
+3. Einsatzart und Priorität wählen – Hoch, Mittel oder Niedrig. «Niedrig» ist vorgewählt.
+4. «Einsatz erstellen» klicken. Die Karte steht in «Eingegangen».
+
+### Kräfte zuweisen
+1. Person oder Material aus der Seitenleiste auf die Karte ziehen.
+2. Oder: Rechtsklick auf die Karte → «Mannschaft zuweisen», «Fahrzeug zuweisen» oder «Material zuweisen».
+3. Für ein Fahrzeug geht es auch so: Karte anklicken, dann die Zahl des Fahrzeugs drücken (`1-9`).
+
+### Status ändern
+1. Karte in die nächste Spalte ziehen.
+2. Oder: Karte anklicken und im Detail unter **Status** die Spalte wählen.
+3. Fehlt etwas, fragt KP Rück nach.
+
+### Rapport
+1. Der Trupp füllt den Schadenplatz-Rapport auf dem Handy aus, über den Feld-Link.
+2. Oder du schreibst ihn am Board: Einsatz öffnen → Reiter **Feld**. Jede Angabe wird automatisch gespeichert.
+3. Ist der Schadenplatz abgeschlossen, zeigt «Rapporte» in der Fusszeile (`O`), ob der Rapport noch fehlt.
+
+Einen Rapport gibt es erst, wenn der Einsatz disponiert wurde.
+
+### Drucken
+1. «Drucken» in der Fusszeile klicken oder `D` drücken; auf dem Handy unter «Mehr».
+2. Wählen: Thermodruck, A4-Druck oder Export als Datei.
+3. Nur einen Einsatz drucken: Rechtsklick auf die Karte → «Einsatzzettel drucken». Dafür muss der Thermodrucker eingeschaltet sein.
+
 ## Ansichten
 
 ### Board (`G B`)
@@ -9,7 +41,7 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 
 **Die Ansicht bleibt, wie man sie eingestellt hat.** Zugeklappte Seitenleisten, das Seitenpanel und eine weggeklickte Einrichtungs-Checkliste überstehen einen Reload – pro Gerät gemerkt, wie die übrigen Anzeige-Einstellungen.
 
-**Spalten ausserhalb des Bildes stehen als Chips in der Kopfleiste.** Mit beiden Seitenleisten passen auf 1920 px fünf Spalten ganz ins Bild. Was rechts davon verschwunden ist, nennt ein Chip vor dem Suchfeld – etwa «Rückfahrt 2 ›», «Abgeschlossen 0 ›», «Im Einsatz 2 · ^ 1 ›» (das Hoch-Zeichen vor der Zahl heisst: Hoch drin); nach rechts gescrollt stehen die Spalten links davon als «‹ …» gleich nach dem Ereignisnamen. Ein Klick (oder `Tab` + `Enter`) scrollt die Spalte ins Bild. Ein Chip erscheint nur für eine Spalte, die ganz verdeckt ist oder von der nur noch ein schmaler Streifen (unter rund 96 px) zu sehen ist. Sobald mehr davon zu sehen ist, verschwindet der Chip. Eine Karte lässt sich auch direkt auf einen Chip ziehen. Ist die Kopfleiste knapp, wird zuerst der Spaltenname gekürzt (der volle Name steht im Tooltip). Reicht auch das nicht (etwa auf einem Laptop mit beiden Seitenleisten), fasst ein Chip pro Seite alles zusammen – «4 Spalten · 11 · 2 Hoch ›»; ein Klick schiebt das Board um eine Bildschirmbreite weiter. Für diesen Chip macht das Suchfeld Platz, nötigenfalls auch der Ereignisname. Auf ihn lässt sich keine Karte ziehen, er steht ja für mehrere Spalten. Keine Spalte wird dafür schmaler; passt alles (Seitenleisten zu, breiterer Bildschirm), gibt es keine Chips.
+**Spalten ausserhalb des Bildes stehen als Chips in der Kopfleiste.** Was rechts verschwunden ist, nennt ein Chip vor dem Suchfeld – etwa «Rückfahrt 2 ›» oder «Im Einsatz 2 · ^ 1 ›» (das Hoch-Zeichen vor der Zahl heisst: Hoch drin); nach rechts gescrollt stehen die Spalten links davon als «‹ …» gleich nach dem Ereignisnamen. Ein Klick (oder `Tab` + `Enter`) scrollt die Spalte ins Bild. Eine Karte lässt sich auch direkt auf einen Chip ziehen. Was bei wenig Platz geschieht, steht unter [Chips in der Kopfleiste](#chips-in-der-kopfleiste).
 
 **«3 Geräte vor Ort» am Kopf der Material-Leiste.** Material, das ein Trupp irgendwo stehen liess, ist auf dem Board sonst unsichtbar – es ist weder frei noch erkennbar im Gebrauch. Die Aufklappliste nennt Gerät, Adresse und seit wann, das Älteste zuoberst; ein Klick öffnet den zugehörigen Einsatz. Sie erscheint nur, wenn wirklich etwas draussen steht.
 
@@ -48,7 +80,7 @@ Geografische Übersicht aller Einsatzorte. Die Marker zeigen die Priorität (Gra
 **Wetter.** Der Schalter «Wetter» im Menü «Ansicht» (auf `/map` und auf der Wandkarte `/display/map`) legt das Niederschlagsradar von MeteoSchweiz unter alle Marker und Auftragslinien. Das Feld unten links spielt mit ▶ die letzte Stunde in 5-Minuten-Schritten ab; der Regler wählt ein Bild und sagt, wie alt es ist («vor 40'»), dazu Deckkraft und Farbskala. Amtliche Warnungen für den Standort der Feuerwehr – von MeteoSchweiz und von Alertswiss, z. B. ein kantonales Feuerverbot – stehen als Chip oben rechts auf der Karte, auch wenn das Radar aus ist; ein Tipp darauf zeigt den Originaltext mit Gebiet, Gültigkeit und Quelle. Daten, die nicht mehr nachkommen, erscheinen grau mit ihrer Zeit («Veraltet – Stand 17:05»), statt als aktuell durchzugehen. Grundlage sind die Koordinaten unter Einstellungen → Allgemein; der Server braucht dafür Internet.
 
 ### Seitenpanel (Kanban)
-Auf breiten Bildschirmen (>1280px) erscheint rechts ein Seitenpanel mit den **Details** des ausgewählten Einsatzes (Einsatzbearbeitung). Mit `I` bzw. `\` ein- und ausklappen. Eine Mini-Karte im Panel gibt es nicht mehr – die Karte ist eine eigene Seite (`G M`), und `K` öffnet den ausgewählten Einsatz dort.
+Auf [breiten Bildschirmen](#bildschirmbreiten) erscheint rechts ein Seitenpanel mit den **Details** des ausgewählten Einsatzes (Einsatzbearbeitung). Mit `I` bzw. `\` ein- und ausklappen. Eine Mini-Karte im Panel gibt es nicht mehr – die Karte ist eine eigene Seite (`G M`), und `K` öffnet den ausgewählten Einsatz dort.
 
 **Klick-Verhalten:**
 - **Einfach-Klick**: Zeigt Einsatz-Details im Seitenpanel
@@ -593,6 +625,7 @@ Gr. ×2» statt Prosa.
 - Mit `S` oder `/` die richtige Karte gezielt suchen, statt das Board von Auge abzusuchen
 - Prioritäten helfen beim Überblick (Rot = dringend)
 - Alters-Badges zeigen, welche Einsätze lange offen sind
+- Werden mehrere gleichzeitig überfällig, kommt eine einzige Meldung («8 Einsätze warten lange»); «Anzeigen» öffnet die Liste
 - Seitenpanel für die Details nutzen (auf breiten Bildschirmen), Karte auf `G M`
 - Im offenen Detail-Dialog wechseln `←`/`→` zwischen den Reitern
 
@@ -1009,6 +1042,8 @@ Im Benutzermenü (oben rechts) zeigt der Bereich «Verbindung» den Status aller
 | **Laufende Aktualisierung** | Änderungen der anderen erscheinen sofort (sonst alle paar Sekunden) |
 | **Drucker** | Thermodrucker-Status: Deaktiviert / Bereit / Fehler |
 
+**Offline.** Ist KP Rück nicht erreichbar, steht oben rechts auf dem Board statt der Uhr «Offline · Stand 01:27» – so alt ist, was du siehst. Ein Klick darauf zeigt die Einzelheiten.
+
 **Neue Version verfügbar.** Läuft auf dem Server eine neuere Version als die offene Seite, erscheint leise «Neue Version verfügbar · Neu laden» – neu laden, sobald es passt. Wandanzeigen laden sich selbst neu, einmal pro neuer Version. Die Versionsangabe («v‹Version› · ‹Commit› · ‹Datum›») steht im Benutzermenü unter «Abmelden».
 
 ---
@@ -1187,3 +1222,19 @@ Um unnötige Abfragen zu vermeiden, verwendet der Agent **adaptives Polling**:
 - **Nach einem Druckauftrag**: Wechsel auf **5 Sekunden** für **15 Minuten**, danach zurück auf 60s
 
 So werden im Normalbetrieb nur ca. 60 Anfragen pro Stunde gesendet, während bei aktiven Einsätzen weitere Druckaufträge fast sofort verarbeitet werden.
+
+---
+
+## Technische Angaben
+
+### Chips in der Kopfleiste
+Mit beiden Seitenleisten passen auf 1920 px fünf Spalten ganz ins Bild. Ein Chip erscheint nur für eine Spalte, die ganz verdeckt ist oder von der nur noch ein schmaler Streifen (unter rund 96 px) zu sehen ist. Sobald mehr davon zu sehen ist, verschwindet der Chip. Keine Spalte wird für die Chips schmaler; passt alles (Seitenleisten zu, breiterer Bildschirm), gibt es keine.
+
+Ist die Kopfleiste knapp, geht es in dieser Reihenfolge:
+
+1. Der Chip zeigt einen kurzen Spaltennamen («Disponiert» statt «Disponiert / Anfahrt»), und das Suchfeld wird schmaler. Klickst du hinein, wird es wieder breit und liegt so lange über den Chips.
+2. Der Name fällt weg, Zahl und Hoch-Zeichen bleiben. Der volle Name steht im Tooltip.
+3. Ein Chip pro Seite fasst alles zusammen – «4 Spalten · 11 · 2 Hoch ›»; ein Klick schiebt das Board um eine Bildschirmbreite weiter. Für diesen Chip macht das Suchfeld Platz, nötigenfalls auch der Ereignisname. Auf ihn lässt sich keine Karte ziehen, er steht ja für mehrere Spalten.
+
+### Bildschirmbreiten
+Das Seitenpanel mit den Details gibt es ab 1536 px Breite. Darunter öffnen sich die Details in einem Fenster.

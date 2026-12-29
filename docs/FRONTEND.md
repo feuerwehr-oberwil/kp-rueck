@@ -326,6 +326,8 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
 - **Focus goes back by itself**: `DialogContent`, `SheetContent` and `AlertDialogContent` carry
   `ReturnFocus`. It also goes past a menu or a sheet that handed over. Write
   `onCloseAutoFocus` only when the focus belongs somewhere else.
+- **Several long-wait warnings are ONE toast** («8 Einsätze warten lange», `planToastBurst` in
+  `lib/notification-policy.ts`); its button opens the list, which still names each of them.
 - **Notification text**: toasts and the bell show a notification as line 1 = what is asked,
   line 2 = where · who, source as glyph (`lib/notification-format.ts`). The backend sends
   `type` + `params` (the facts, one shape per type) and a German `message`. One function in
@@ -370,7 +372,8 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   (`data-connection-lost`, globals.css; `lib/theme-color.ts`). A connected WebSocket vouches for the board only after a load got through
   AFTER the socket came up (`BoardSyncStatus.liveSince`). «connected»/«connecting» alone never
   hide the warning. In a bar with a clock (board, Lagekarte, wall) it takes the clock's place
-  (`ClockSlot`), so the bar keeps every width. Who says the outage on screen claims it
+  (`ClockSlot`), so the bar keeps every width; without a connection a narrow one says
+  «Offline · Stand 09:55» (`ConnectionState.short`). Who says the outage on screen claims it
   (`useOutageVoice`): then no toast repeats it. A failed read (5xx) still gets its toast, one per
   message – except while nothing was loaded at all (`reads: true`), where the head or
   `BoardLoadErrorPanel` / `EventsNotLoaded` says it with the retry. The pages without a page head (/feld, /reko,

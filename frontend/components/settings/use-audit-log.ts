@@ -11,6 +11,23 @@ import { useIntlLocale } from '@/lib/date-locale';
 // Audit log constants
 export const AUDIT_ACTION_TYPES = ['create', 'update', 'delete', 'assign', 'login_success', 'login_failure', 'logout'];
 export const AUDIT_RESOURCE_TYPES = ['incident', 'personnel', 'vehicle', 'material', 'user', 'api'];
+
+/** The word for an action or a resource of the log. Both are open vocabularies (a new audited call
+ *  site brings a new one, old rows keep theirs), so an unknown value is shown as it is. */
+export function useAuditWords() {
+  const t = useTranslations('settings.page.audit');
+  const word = (kind: 'actions' | 'resources', value: string) =>
+    t.has(`${kind}.${value}`) ? t(`${kind}.${value}`) : value;
+  return {
+    action: (value: string) => word('actions', value),
+    resource: (value: string) => word('resources', value),
+  };
+}
+
+/** Who did it: the name, or the start of the id for an account without one; null = the system. */
+export const auditUser = (entry: Pick<ApiAuditLog, 'user_id' | 'user_name'>): string | null =>
+  entry.user_name || (entry.user_id ? `${entry.user_id.substring(0, 8)}…` : null);
+
 /** How many audit rows the page asks for. Was component state, but nothing ever changed it. */
 const AUDIT_LOG_LIMIT = 100;
 
@@ -34,6 +51,7 @@ export function useAuditLog({
   events: ReturnType<typeof useEvent>['events'];
 }) {
   const t = useTranslations('settings');
+  const words = useAuditWords();
   const intlLocale = useIntlLocale();
   // Audit export state
   const [auditExportEventId, setAuditExportEventId] = useState<string>('');
@@ -112,6 +130,9 @@ export function useAuditLog({
     if (!auditSearchQuery) return true;
     const query = auditSearchQuery.toLowerCase();
     return (
+      words.action(entry.action_type).toLowerCase().includes(query) ||
+      words.resource(entry.resource_type).toLowerCase().includes(query) ||
+      (entry.user_name && entry.user_name.toLowerCase().includes(query)) ||
       entry.action_type.toLowerCase().includes(query) ||
       entry.resource_type.toLowerCase().includes(query) ||
       (entry.resource_id && entry.resource_id.toLowerCase().includes(query)) ||

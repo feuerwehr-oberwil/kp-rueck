@@ -70,6 +70,21 @@ class TestAuditLogQuery:
     """Test audit log query endpoint."""
 
     @pytest.mark.asyncio
+    async def test_entries_name_the_user(
+        self, admin_client: AsyncClient, db_session: AsyncSession, test_editor: User, test_audit_entries: list[AuditLog]
+    ):
+        """An entry carries the account's name; one of the system carries none."""
+        db_session.add(
+            AuditLog(id=uuid4(), action_type="purge", resource_type="audit_log", timestamp=datetime.now(UTC))
+        )
+        await db_session.commit()
+        response = await admin_client.get("/api/audit")
+        assert response.status_code == 200
+        names = {e["action_type"]: e["user_name"] for e in response.json()}
+        assert names["purge"] is None
+        assert names["delete"] == (test_editor.display_name or test_editor.username)
+
+    @pytest.mark.asyncio
     async def test_query_audit_log_no_filters(self, admin_client: AsyncClient, test_audit_entries: list[AuditLog]):
         """Verify default query returns entries ordered by timestamp desc."""
         response = await admin_client.get("/api/audit")

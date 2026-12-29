@@ -6,6 +6,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from .. import schemas
 from ..auth.dependencies import CurrentAdmin
@@ -73,7 +74,7 @@ async def query_audit_log(
         except ValueError:
             raise HTTPException(status_code=422, detail=f"Ungültiges Datumsformat für end_date: {end_date}") from None
 
-    query = select(AuditLog).order_by(AuditLog.timestamp.desc())
+    query = select(AuditLog).options(joinedload(AuditLog.user)).order_by(AuditLog.timestamp.desc())
 
     # Apply filters
     if resource_type:

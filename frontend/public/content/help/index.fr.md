@@ -2,6 +2,38 @@
 
 Remplacement numérique du tableau magnétique du poste de commandement. Gère les interventions, le personnel et le matériel de manière centralisée et en temps réel.
 
+## Les cinq tâches principales
+
+Le tableau, les attributions et les statuts se gèrent sur l’ordinateur ou la tablette. Sur le téléphone, tu saisis de nouvelles interventions, tu consultes la situation et tu imprimes.
+
+### Saisir une intervention
+1. Cliquer sur « Nouvelle intervention » ou appuyer sur `N`.
+2. Saisir le lieu d’intervention. Sans lieu, l’intervention ne peut pas être créée.
+3. Choisir le type et la priorité – haute, moyenne ou basse. « Basse » est présélectionnée.
+4. Cliquer sur « Créer l’intervention ». La carte apparaît dans « Reçu ».
+
+### Attribuer des moyens
+1. Glisser une personne ou du matériel de la barre latérale sur la carte.
+2. Ou : clic droit sur la carte → « Attribuer de l’effectif », « Attribuer un véhicule » ou « Attribuer du matériel ».
+3. Pour un véhicule, on peut aussi cliquer sur la carte, puis appuyer sur le chiffre du véhicule (`1-9`).
+
+### Changer le statut
+1. Glisser la carte dans la colonne suivante.
+2. Ou : cliquer sur la carte et choisir la colonne sous **Statut** dans le détail.
+3. S’il manque quelque chose, KP Rück pose la question.
+
+### Rapport
+1. L’équipe remplit le rapport de place sinistrée sur le téléphone, par le lien terrain.
+2. Ou tu l’écris au tableau : ouvrir l’intervention → onglet **Terrain**. Chaque saisie est enregistrée automatiquement.
+3. Une fois la place sinistrée terminée, « Rapports » dans la barre du bas (`O`) montre s’il manque encore.
+
+Un rapport n’existe qu’une fois l’intervention engagée.
+
+### Imprimer
+1. Cliquer sur « Imprimer » dans la barre du bas ou appuyer sur `D` ; sur le téléphone, sous « Plus ».
+2. Choisir : impression thermique, impression A4 ou export en fichier.
+3. Pour une seule intervention : clic droit sur la carte → « Imprimer la fiche d’intervention ». L’imprimante thermique doit être activée.
+
 ## Vues
 
 ### Tableau (Board) (`G B`)
@@ -9,7 +41,7 @@ Vue principale au chargement de l’application. Affiche toutes les intervention
 
 **La vue reste telle qu’on l’a réglée.** Les barres latérales repliées, le panneau latéral et une liste de contrôle de mise en place masquée survivent à un rechargement – mémorisés par appareil, comme les autres réglages d’affichage.
 
-**Les colonnes hors de l’écran apparaissent comme puces dans la barre du haut.** Avec les deux barres latérales, cinq colonnes tiennent entièrement sur 1920 px. Ce qui a disparu à droite est nommé par une puce devant le champ de recherche – par exemple « Retour 2 › », « Clôturé 0 › », « En intervention 2 · ^ 1 › » (le signe de priorité haute devant le nombre signale une priorité haute) ; une fois défilé vers la droite, les colonnes de gauche apparaissent en « ‹ … » juste après le nom de l’événement. Un clic (ou `Tab` + `Entrée`) amène la colonne à l’écran. Une colonne dont seule une bande étroite (moins d’environ 96 px) est visible compte comme masquée : la bande reste affichée et la colonne a quand même sa puce. Dès qu’on en voit davantage, la puce disparaît. On peut aussi glisser une carte directement sur une puce. Si la barre manque de place, le nom de la colonne est raccourci en premier (le nom complet figure dans l’infobulle). Si cela ne suffit pas (par exemple sur un portable avec les deux barres latérales), une puce par côté résume tout – « 4 colonnes · 11 · 2 haute › » ; un clic fait défiler le tableau d’une largeur d’écran. Le champ de recherche lui cède la place, au besoin aussi le nom de l’événement. On ne peut pas y glisser de carte, puisqu’elle représente plusieurs colonnes. Aucune colonne ne rétrécit pour autant ; quand tout tient (barres latérales fermées, écran plus large), il n’y a pas de puces.
+**Les colonnes hors de l’écran apparaissent comme puces dans la barre du haut.** Ce qui a disparu à droite est nommé par une puce devant le champ de recherche – par exemple « Retour 2 › » ou « En intervention 2 · ^ 1 › » (le signe de priorité haute devant le nombre signale une priorité haute) ; une fois défilé vers la droite, les colonnes de gauche apparaissent en « ‹ … » juste après le nom de l’événement. Un clic (ou `Tab` + `Entrée`) amène la colonne à l’écran. On peut aussi glisser une carte directement sur une puce. Ce qui se passe quand la place manque figure sous [Puces de la barre du haut](#puces-de-la-barre-du-haut).
 
 **« 3 pièces de matériel sur place » en tête de la barre du matériel.** Le matériel qu’une équipe a laissé quelque part est autrement invisible sur le tableau – il n’est ni libre ni visiblement en service. La liste dépliante indique l’engin, l’adresse et depuis quand, le plus ancien en haut ; un clic ouvre l’intervention correspondante. Elle n’apparaît que s’il y a réellement quelque chose dehors.
 
@@ -48,7 +80,7 @@ Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs
 **Météo.** Le commutateur « Météo » du menu « Vue » (sur `/map` et sur la carte murale `/display/map`) place le radar des précipitations de MétéoSuisse sous tous les marqueurs et lignes de mission. Le panneau en bas à gauche rejoue avec ▶ la dernière heure par pas de 5 minutes ; le curseur choisit une image et indique son âge (« il y a 40' »), avec l’opacité et l’échelle de couleurs. Les alertes officielles pour l’emplacement du corps – de MétéoSuisse et d’Alertswiss, p. ex. une interdiction cantonale de faire du feu – apparaissent comme pastille en haut à droite de la carte, même si le radar est éteint ; un toucher affiche le texte original avec la région, la validité et la source. Les données qui ne se mettent plus à jour apparaissent grisées avec leur heure (« Obsolète – état 17:05 ») au lieu de passer pour actuelles. La base est constituée des coordonnées sous Réglages → Général ; le serveur a besoin d’Internet pour cela.
 
 ### Panneau latéral (kanban)
-Sur les écrans larges (>1280 px), un panneau latéral apparaît à droite avec les **détails** de l’intervention sélectionnée (édition de l’intervention). Se replie et se déplie avec `I` ou `\`. Il n’y a plus de mini-carte dans le panneau – la carte est une page à part (`G M`), et `K` y ouvre l’intervention sélectionnée.
+Sur les [écrans larges](#largeurs-décran), un panneau latéral apparaît à droite avec les **détails** de l’intervention sélectionnée (édition de l’intervention). Se replie et se déplie avec `I` ou `\`. Il n’y a plus de mini-carte dans le panneau – la carte est une page à part (`G M`), et `K` y ouvre l’intervention sélectionnée.
 
 **Comportement au clic :**
 - **Simple clic** : affiche les détails de l’intervention dans le panneau latéral
@@ -590,6 +622,7 @@ d’une phrase.
 - Chercher la bonne carte avec `S` ou `/` plutôt que de la chercher des yeux
 - Les priorités aident à garder la vue d’ensemble (rouge = urgent)
 - Les badges d’ancienneté montrent quelles interventions sont ouvertes depuis longtemps
+- Quand plusieurs dépassent le délai en même temps, il n’y a qu’une seule annonce (« 8 interventions attendent depuis longtemps ») ; « Afficher » ouvre la liste
 - Utiliser le panneau latéral pour les détails (sur les écrans larges), la carte est sur `G M`
 - Dans la fenêtre de détail ouverte, `←`/`→` passent d’un onglet à l’autre
 
@@ -1009,6 +1042,8 @@ Dans le menu utilisateur (en haut à droite), la section « Liaison » montre 
 | **Mise à jour en direct** | Les changements des autres apparaissent aussitôt (sinon toutes les quelques secondes) |
 | **Imprimante** | État de l’imprimante thermique : désactivée / prête / erreur |
 
+**Hors ligne.** Si KP Rück n’est pas joignable, « Hors ligne · État 01:27 » s’affiche en haut à droite du tableau à la place de l’heure – c’est l’âge de ce que tu vois. Un clic donne les détails.
+
 **Nouvelle version disponible.** Si le serveur fait tourner une version plus récente que la page ouverte, « Nouvelle version disponible · Recharger » apparaît discrètement – recharger quand cela convient. Les écrans muraux se rechargent d’eux-mêmes, une fois par nouvelle version. L’indication de version (« v‹version› · ‹commit› · ‹date› ») figure dans le menu utilisateur sous « Se déconnecter ».
 
 ---
@@ -1191,3 +1226,19 @@ Pour éviter les requêtes inutiles, l’agent utilise une **interrogation adapt
 - **Après un travail d’impression** : passage à **5 secondes** pendant **15 minutes**, puis retour à 60 s
 
 Ainsi, en exploitation normale, seules environ 60 requêtes par heure sont envoyées, tandis que lors d’interventions actives les travaux suivants sont traités presque immédiatement.
+
+---
+
+## Indications techniques
+
+### Puces de la barre du haut
+Avec les deux barres latérales, cinq colonnes tiennent entièrement sur 1920 px. Une puce n’apparaît que pour une colonne entièrement cachée ou dont seule une bande étroite (moins d’environ 96 px) est visible. Dès qu’on en voit davantage, la puce disparaît. Aucune colonne ne rétrécit pour les puces ; quand tout tient (barres latérales fermées, écran plus large), il n’y en a pas.
+
+Si la barre manque de place, cela se passe dans cet ordre :
+
+1. La puce porte un nom de colonne court (« Engagé » au lieu de « Engagé / en route ») et le champ de recherche rétrécit. Un clic dans le champ le rouvre en grand, par-dessus les puces tant qu’on y écrit.
+2. Le nom disparaît, le nombre et le signe de priorité haute restent. Le nom complet figure dans l’infobulle.
+3. Une puce par côté résume tout – « 4 colonnes · 11 · 2 haute › » ; un clic fait défiler le tableau d’une largeur d’écran. Le champ de recherche lui cède la place, au besoin aussi le nom de l’événement. On ne peut pas y glisser de carte, puisqu’elle représente plusieurs colonnes.
+
+### Largeurs d’écran
+Le panneau latéral avec les détails existe à partir d’une largeur de 1536 px. En dessous, les détails s’ouvrent dans une fenêtre.

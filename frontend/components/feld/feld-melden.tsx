@@ -19,7 +19,7 @@ const atTheStation = (roles: readonly string[]) =>
 /**
  * «＋ Neuer Schadenplatz» — the crew reporting something they are standing in front of.
  *
- * The ink square on the right of the header (owner pick 1A, 14.11.2026), on
+ * The ink button «+ Schadenplatz» on the right of the header, on
  * the list and on the detail alike. The person who spots the next tree is the
  * one already four taps deep at a Schadenplatz, and having to find the way
  * back to the list first is how a Meldung turns into a radio call — or into
@@ -30,7 +30,7 @@ const atTheStation = (roles: readonly string[]) =>
  * of state; the sheet closing when the crew leaves the detail is wanted.
  *
  * The Telefondienst's form writes down somebody else's report, so their
- * square says «Anruf erfassen».
+ * button says «+ Anruf».
  *
  * The page puts `button` in the identity bar's trailing slot, `sheet` on the list and on the
  * detail, `correctionSheet` on the list, and hands `editReport` to «Was ich gemeldet habe».
@@ -57,16 +57,18 @@ export function useFeldMelden({
   const [editingReport, setEditingReport] = useState<ApiFeldOwnReport | null>(null)
 
   const showMelden = !!token && !!personnelId && !atTheStation(functions)
-  const meldenLabel = functions.includes('telefondienst') ? t('melden.fabPhone') : t('melden.fab')
+  const isPhoneDesk = functions.includes('telefondienst')
+  const meldenLabel = isPhoneDesk ? t('melden.fabPhone') : t('melden.fab')
   const meldenButton = showMelden ? (
     <Button
-      size="icon"
-      className="shrink-0"
+      // The word beside the «+» is the short form; the whole name stays the accessible one.
+      className="gap-1.5 has-[>svg]:px-3"
       aria-label={meldenLabel}
       title={meldenLabel}
       onClick={() => setMeldenOpen(true)}
     >
       <Plus className="size-5" />
+      {isPhoneDesk ? t('melden.fabPhoneShort') : t('melden.fabShort')}
     </Button>
   ) : null
   const meldenSheet =
@@ -76,7 +78,7 @@ export function useFeldMelden({
         onOpenChange={setMeldenOpen}
         personnelId={personnelId}
         token={token}
-        isPhoneDesk={functions.includes('telefondienst')}
+        isPhoneDesk={isPhoneDesk}
         // A Reko trupp cannot "take it on": they were sent to look and
         // report back. The escape hatch is crew work the reko fallback
         // cannot swallow — a squad assigned to an Auftrag holds no personnel

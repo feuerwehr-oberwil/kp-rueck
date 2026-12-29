@@ -69,7 +69,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { PrioritySelect } from "@/components/kanban/priority-select"
+import { PriorityRadio } from "@/components/kanban/priority-select"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -533,10 +533,9 @@ export function NewEmergencyModal({
               </Select>
             </DetailField>
 
-            <DetailField label={t('common.priority')} htmlFor="priority">
-              <PrioritySelect
-                id="priority"
-                className="w-full"
+            <DetailField label={t('common.priority')}>
+              <PriorityRadio
+                label={t('common.priority')}
                 value={formData.priority}
                 onValueChange={(priority) => updateForm((prev) => ({ ...prev, priority }))}
               />

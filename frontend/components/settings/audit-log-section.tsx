@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader';
 import { SettingCard } from '@/components/settings/setting-row';
-import { AUDIT_ACTION_TYPES, AUDIT_RESOURCE_TYPES, type AuditLog } from '@/components/settings/use-audit-log';
+import { AUDIT_ACTION_TYPES, AUDIT_RESOURCE_TYPES, auditUser, useAuditWords, type AuditLog } from '@/components/settings/use-audit-log';
 import type { useEvent } from '@/lib/contexts/event-context';
 import { TrainingBadge } from '@/components/training-mode-chrome'
 
@@ -32,6 +32,7 @@ export function AuditLogSection({
   eventsLoading: boolean;
 }) {
   const t = useTranslations('settings');
+  const words = useAuditWords();
   const tLoading = useTranslations('common.loadingWhat');
   const {
     auditExportEventId,
@@ -133,24 +134,24 @@ export function AuditLogSection({
       {/* Filters - Compact row */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Select value={auditResourceFilter} onValueChange={setAuditResourceFilter}>
-          <SelectTrigger className="w-36 h-9">
+          <SelectTrigger className="h-9 w-auto min-w-36">
             <SelectValue placeholder={t('page.audit.resource')} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t('page.audit.allResources')}</SelectItem>
             {AUDIT_RESOURCE_TYPES.map((type) => (
-              <SelectItem key={type} value={type}>{type}</SelectItem>
+              <SelectItem key={type} value={type}>{words.resource(type)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select value={auditActionFilter} onValueChange={setAuditActionFilter}>
-          <SelectTrigger className="w-36 h-9">
+          <SelectTrigger className="h-9 w-auto min-w-36">
             <SelectValue placeholder={t('page.audit.action')} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t('page.audit.allActions')}</SelectItem>
             {AUDIT_ACTION_TYPES.map((type) => (
-              <SelectItem key={type} value={type}>{type}</SelectItem>
+              <SelectItem key={type} value={type}>{words.action(type)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -190,7 +191,7 @@ export function AuditLogSection({
                   <TableHead className="w-40">{t('page.audit.timeHead')}</TableHead>
                   <TableHead>{t('page.audit.action')}</TableHead>
                   <TableHead>{t('page.audit.resource')}</TableHead>
-                  <TableHead className="hidden lg:table-cell">{t('page.audit.userHead')}</TableHead>
+                  <TableHead>{t('page.audit.userHead')}</TableHead>
                   <TableHead>{t('page.audit.detailsHead')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -202,14 +203,14 @@ export function AuditLogSection({
                     </TableCell>
                     <TableCell>
                       <Badge variant={getAuditBadgeVariant(entry.action_type)}>
-                        {entry.action_type}
+                        {words.action(entry.action_type)}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{entry.resource_type}</Badge>
+                      <Badge variant="outline">{words.resource(entry.resource_type)}</Badge>
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell font-mono text-xs text-muted-foreground">
-                      {entry.user_id ? `${entry.user_id.substring(0, 8)}...` : <em>{t('page.audit.system')}</em>}
+                    <TableCell className="text-muted-foreground">
+                      {auditUser(entry) ?? <em>{t('page.audit.system')}</em>}
                     </TableCell>
                     <TableCell>
                       {entry.changes_json ? (
@@ -235,9 +236,9 @@ export function AuditLogSection({
               <Card key={entry.id} className="p-4">
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <Badge variant={getAuditBadgeVariant(entry.action_type)}>
-                    {entry.action_type}
+                    {words.action(entry.action_type)}
                   </Badge>
-                  <Badge variant="outline">{entry.resource_type}</Badge>
+                  <Badge variant="outline">{words.resource(entry.resource_type)}</Badge>
                 </div>
                 <p className="font-mono text-xs text-muted-foreground mb-2">
                   {formatAuditTimestamp(entry.timestamp)}
@@ -245,7 +246,7 @@ export function AuditLogSection({
                 {entry.user_id && (
                   <p className="text-xs text-muted-foreground">
                     <User className="h-3 w-3 inline mr-1" />
-                    {entry.user_id.substring(0, 8)}...
+                    {auditUser(entry)}
                   </p>
                 )}
                 {entry.changes_json && (

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  openLongWaitsOf,
   planToastBurst,
   supersededNewIncidentNotifications,
   toastPolicyFor,
@@ -137,6 +138,28 @@ describe('planToastBurst', () => {
     const plan = planToastBurst(burst, TOAST_BURST_LIMIT)
     const seen = [...plan.toast, ...plan.overflow, ...plan.quiet].map((n) => n.id)
     expect(new Set(seen).size).toBe(burst.length)
+  })
+
+  it('says several long waits in one message, and leaves a single one its own text', () => {
+    const wait = (incident_id: string, params: Notification['params'] = { variant: 'status' }) =>
+      make('time_overdue', 'critical', { incident_id, params })
+    const eight = Array.from({ length: 8 }, (_, i) => wait(`i-${i}`))
+    const other = make('field_message', 'info')
+    expect(planToastBurst([...eight, other])).toMatchObject({ toast: [other], longWaits: eight, overflow: [] })
+
+    const one = wait('i-1')
+    expect(planToastBurst([one])).toMatchObject({ toast: [one], longWaits: [] })
+    // A second one that arrives later joins the one already on screen.
+    expect(planToastBurst([one], TOAST_BURST_LIMIT, 2)).toMatchObject({ toast: [], longWaits: [one] })
+    // «Not archived yet» is another warning and keeps its text.
+    // a card that has moved on waits no more, its warning stays in the bell
+    const [here, gone, unknown] = [wait('i-1', { variant: 'status', status: 'reko' }), wait('i-2', { variant: 'status', status: 'reko' }), wait('i-3', { variant: 'status', status: 'reko' })]
+    expect(openLongWaitsOf([here, gone, unknown], [{ id: 'i-1', status: 'reko' }, { id: 'i-2', status: 'complete' }])).toEqual([here, unknown])
+    // two warnings about the same Einsatz: the newest is said, both stay in the bell
+    const [older, newer] = [wait('i-1'), wait('i-1')]
+    expect(planToastBurst([older, newer])).toMatchObject({ toast: [newer], quiet: [older], longWaits: [] })
+    const others = [wait('i-1', { variant: 'archive' }), wait('i-2', { variant: 'archive' })]
+    expect(planToastBurst(others)).toMatchObject({ toast: others, longWaits: [] })
   })
 
   it('does not mutate the input array', () => {
