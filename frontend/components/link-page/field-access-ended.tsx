@@ -1,9 +1,10 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { Archive } from 'lucide-react'
+import { Archive, RefreshCw } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
+import { Button } from '@/components/ui/button'
 import { DRAFT_KEY } from '@/components/reko/field-draft'
 import { queryKeys } from '@/lib/query/keys'
 import { RAPPORT_DRAFT_KEY, RAPPORT_LEFT_OUT_KEY } from '@/lib/rapport-draft'
@@ -36,11 +37,12 @@ async function readUnsent(): Promise<Unsent> {
 /**
  * The phones and Reko links of an Ereignis end 48 hours after its archiving (`/feld`, `/reko`):
  * why, whom to call (`reason`, the server's sentence), and what is still on this phone. It stays
- * there – the page keeps its token and its drafts, and opens by itself once the KP opened the
- * Ereignis again.
+ * there: the page keeps its token and its drafts. `onRetry` where the page does not ask again by
+ * itself.
  */
-export function FieldAccessEnded({ reason }: { reason: string }) {
+export function FieldAccessEnded({ reason, onRetry }: { reason: string; onRetry?: () => void }) {
   const t = useTranslations('common.link.ended')
+  const tLink = useTranslations('common.link')
   // Read from this phone, not from the server: also without a connection, and fresh each time.
   const { data: unsent } = useQuery({
     queryKey: queryKeys.unsentOnDevice,
@@ -67,7 +69,12 @@ export function FieldAccessEnded({ reason }: { reason: string }) {
           <p className="mt-2">{t('unsentHint')}</p>
         </div>
       )}
-      {waiting && waiting.length === 0 && <p className="mt-4 text-sm">{t('allSent')}</p>}
+      {onRetry && (
+        <Button size="lg" variant="outline" className="mt-6 w-full" onClick={onRetry}>
+          <RefreshCw aria-hidden="true" />
+          {tLink('retry')}
+        </Button>
+      )}
     </div>
   )
 }

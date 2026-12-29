@@ -371,8 +371,7 @@
         "rekos": "{count, plural, one {# rapport de reco} other {# rapports de reco}}",
         "photos": "{count, plural, one {# photo} other {# photos}}",
         "photosUnknown": "Photos : illisibles sur ce téléphone",
-        "unsentHint": "Cela reste sur ce téléphone. N’efface pas les données du navigateur. Quand l’événement est rouvert, ouvre cette page et envoie.",
-        "allSent": "Plus rien n’attend sur ce téléphone."
+        "unsentHint": "Cela reste sur ce téléphone. N’efface pas les données du navigateur. Quand l’événement est rouvert, ouvre cette page et envoie."
       },
       "unreachableTitle": "Pas de connexion",
       "unreachableHint": "Le lien n’a pas pu être vérifié. Vérifie le réseau, puis réessaie.",
@@ -3895,7 +3894,6 @@
       "oldNoteDiscardAt": "La note du {date}, {time} sera supprimée de ce téléphone.",
       "oldNoteDiscardUnknown": "Elle sera supprimée de ce téléphone.",
       "oldNoteStorageFailed": "Cela n’a pas fonctionné sur ce téléphone. La note reste affichée.",
-      "checkAgain": "Vérifier à nouveau",
       "loadError": "Le formulaire n’a pas pu être chargé. Vérifie le réseau, puis réessaie.",
       "relevantRequired": "Réponds à « Intervention pertinente ? »",
       "submitError": "Non transmis – le rapport reste dans le formulaire.",

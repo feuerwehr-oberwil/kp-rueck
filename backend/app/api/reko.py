@@ -29,7 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
-from ..archive_scope import refuse_archived
+from ..archive_scope import ARCHIVE_ROLES, refuse_archived
 from ..auth.dependencies import CurrentEditor, CurrentUser, get_current_user
 from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken, link_token, reko_header, reko_query
 from ..config import settings
@@ -1049,13 +1049,14 @@ async def serve_photo(
         request=request,
     )
 
-    # Field credentials and viewer links are revocable; their photos must be reauthorized on reload.
-    by_link = reko_token is not None or viewer_event_id is not None
+    # Links are revocable and a viewer account loses the Ereignis with its archiving: their photos
+    # must be reauthorized on reload.
+    keeps = current_user is not None and current_user.role in ARCHIVE_ROLES
     return FileResponse(
         file_path,
         media_type="image/jpeg",
         headers={
-            "Cache-Control": "private, no-store" if by_link or view else "private, max-age=3600",
+            "Cache-Control": "private, max-age=3600" if keeps and not view else "private, no-store",
             "Referrer-Policy": "no-referrer",
         },
     )

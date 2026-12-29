@@ -123,7 +123,8 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   // The server refused the link: the /alarm card (as for a link without a token) — one
   // message in the crew's words, not «Token» plus an «API Fehler» toast.
   const [linkInvalid, setLinkInvalid] = useState(false)
-  /** The Reko links of this Ereignis have ended: the server's sentence. What is unsent stays here. */
+  /** The Reko links of this Ereignis have ended: the server's sentence. Instead of the form when it
+   *  could not be loaded; an open form stays, with the sentence in its footer until a save arrives. */
   const [ended, setEnded] = useState<string | null>(null)
   // Constant until the backend returns the event's training_flag on the Reko form
   // response (see the NOTE in the loader below); the dummy generator stays hidden.
@@ -181,7 +182,8 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       }
     } catch (error) {
       console.error('Failed to mark arrived:', error)
-      toast.error(t('arrivalError'))
+      const reason = ApiError.fieldEndedReason(error)
+      toast.error(t('arrivalError'), ...(reason ? [{ description: reason }] : []))
     } finally {
       setIsMarkingArrived(false)
     }
@@ -425,6 +427,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     rememberAttempts([])
     setSyncedData(server)
     setUnsent(false)
+    setEnded(null)
   }
 
   function sending(base: RekoFormData, fields: DraftChanges) {
@@ -451,6 +454,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     } catch (error) {
       console.error('Auto-save failed:', error)
       setUnsent(true)
+      setEnded(ApiError.fieldEndedReason(error) ?? null)
     } finally {
       saving.current = null
       setIsSaving(false)
@@ -520,7 +524,10 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       }, 1000)
     } catch (error) {
       console.error('Submit failed:', error)
-      toast.error(t('submitError'))
+      const reason = ApiError.fieldEndedReason(error)
+      setUnsent(true)
+      setEnded(reason ?? null)
+      toast.error(t('submitError'), ...(reason ? [{ description: reason }] : []))
       // Only re-enable submission (and auto-save) after a failed submit
       isSubmittingRef.current = false
       setIsSubmitting(false)
@@ -543,18 +550,12 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     )
   }
 
-  if (ended) {
+  if (ended && !syncedData) {
     return (
-      <div className="space-y-3">
-        <FieldAccessEnded reason={ended} />
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => { setEnded(null); setIsLoading(true); setLoadRound(round => round + 1) }}
-        >
-          {t('checkAgain')}
-        </Button>
-      </div>
+      <FieldAccessEnded
+        reason={ended}
+        onRetry={() => { setEnded(null); setIsLoading(true); setLoadRound(round => round + 1) }}
+      />
     )
   }
 
@@ -727,9 +728,9 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
                 <p className="min-w-0 flex-1">
                   <span className="block font-medium">{t('unsentTitle')}</span>
                   <span className="block text-xs">
-                    {lastSaved
+                    {ended ?? (lastSaved
                       ? t('kpStand', { time: formatTime(lastSaved, intlLocale) })
-                      : serverHasReport ? t('kpEarlier') : t('kpNothing')}
+                      : serverHasReport ? t('kpEarlier') : t('kpNothing'))}
                   </span>
                 </p>
                 <Button type="button" size="sm" variant="outline" className="shrink-0" disabled={isSaving} onClick={() => void saveDraft()}>

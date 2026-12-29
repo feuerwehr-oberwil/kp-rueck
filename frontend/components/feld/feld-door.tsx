@@ -347,7 +347,7 @@ function FeldCodeScreen({
   if (codeError?.kind === 'ended') {
     return (
       <div className="min-h-dvh bg-background flex flex-col justify-center p-4">
-        <div className="mx-auto w-full max-w-md"><FieldAccessEnded reason={codeError.reason} /></div>
+        <div className="mx-auto w-full max-w-md"><FieldAccessEnded reason={codeError.reason} onRetry={() => { setCodeInput(''); setCodeError(null) }} /></div>
       </div>
     )
   }

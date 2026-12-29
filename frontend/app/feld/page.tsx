@@ -491,7 +491,9 @@ function FeldSurface() {
     void openAssignment(match)
   }, [assignments, preselectIncidentId, openAssignment])
 
-  useFeldRefresh(selectedPerson?.personnel_id, token, loadAssignments)
+  // A phone whose first load failed knows its person only from its token.
+  const refreshedPerson = selectedPerson?.personnel_id ?? (token ? decodeFeldCredential(token)?.personnelId : null)
+  useFeldRefresh(refreshedPerson ?? undefined, token, loadAssignments)
 
   /** The check-in's writes, folded into the list. Page-level, so a check-in still out stays
    *  busy while a Schadenplatz is open (`useFeldCheckIn`). */

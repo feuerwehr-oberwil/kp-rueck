@@ -991,6 +991,17 @@ describe('/feld without a connection', () => {
     expect(document.cookie).toContain('feld-device-token=bound-token')
   })
 
+  it('opens by itself after that, once the KP opened the Ereignis again', async () => {
+    const bound = `h.${btoa(JSON.stringify({ type: 'feld', unlocked: true, personnel_id: 'p-1', claim_id: 'c-1' })).replaceAll('=', '')}.s`
+    setParams({ token: bound })
+    getFeldAssignments.mockRejectedValueOnce(ended()).mockResolvedValue(answer)
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Zugang beendet' })
+    act(() => void window.dispatchEvent(new Event('focus')))
+    expect(await screen.findByText('Hauptstrasse 1')).toBeInTheDocument()
+    expect(getFeldAssignments).toHaveBeenLastCalledWith('p-1', bound)
+  })
+
   it('an older load failing after a newer one landed does not bring the band back', async () => {
     let failOld: (err: Error) => void = () => {}
     getFeldAssignments

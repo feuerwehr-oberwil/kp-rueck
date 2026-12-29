@@ -246,6 +246,11 @@ async def test_a_viewer_reads_a_running_ereignis_with_its_phone_numbers(
     await login("viewer")
     assert (await client.get(f"/api/incidents/{archived.id}")).json()["contact_phone"] == "061 000 00 00"
     assert (await client.get(f"/api/events/{test_event.id}")).status_code == 200
+    # Not kept by the browser: the next look, after the archiving, asks again.
+    report = await db_session.scalar(select(RekoReport).where(RekoReport.incident_id == archived.id))
+    assert report is not None
+    photo = await client.get(f"/api/photos/{archived.id}/{report.photos_json[0]}")
+    assert (photo.status_code, photo.headers["cache-control"]) == (200, "private, no-store")
 
 
 @pytest.mark.asyncio

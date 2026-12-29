@@ -77,7 +77,7 @@ describe('RekoForm — a dead link', () => {
     ])
     expect(localStorage.length).toBe(4)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(await screen.findByRole('heading', { name: 'Link ungültig oder abgelaufen' })).toBeInTheDocument()
     localStorage.clear()
   })
@@ -146,6 +146,27 @@ describe('field report autosave', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
     }
     expect(saveRekoDraft).toHaveBeenCalledExactlyOnceWith('same-incident', 'link-a', { summary_text: 'D' })
+  })
+
+  it('an open form stays when the access ends: whom to call in the footer, and the text goes out after the reopening', async () => {
+    vi.useFakeTimers()
+    const reason = 'Ruf das Kommando an.'
+    const ended = () => new ApiError(reason, 410, undefined, 'feld_event_ended')
+    await openReport('link-a', 'report-a')
+    fireEvent.change(screen.getByDisplayValue('Vom KP erfasst'), { target: { value: 'Noch nicht gesendet' } })
+    saveRekoDraft.mockRejectedValueOnce(ended())
+    await tick()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+
+    submitRekoReport.mockRejectedValueOnce(ended())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Übermitteln' })) })
+    expect(toast.error).toHaveBeenCalledWith(expect.any(String), { description: reason })
+    expect(screen.getByDisplayValue('Noch nicht gesendet')).toBeInTheDocument()
+    expect(localStorage.length).toBeGreaterThan(0)
+
+    await tick()
+    expect(screen.queryByText(reason)).toBeNull()
+    expect(localStorage.length).toBe(0)
   })
 
   it('a delayed acknowledgement in one tab preserves the other tab’s later draft across reopening', async () => {
