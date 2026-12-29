@@ -13,8 +13,8 @@ import { isDisplayPath } from '@/lib/utils/display-retry'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { isStringArray, readJson, removeItem, writeJson } from '@/lib/utils/safe-storage'
 import {
-  isLongWait,
   longWaitCount,
+  openLongWaitsOf,
   planToastBurst,
   supersededNewIncidentNotifications,
   TOAST_BURST_LIMIT,
@@ -194,7 +194,7 @@ export function NotificationToasts() {
       // in whatever order the API happened to return.
       // From TOAST_STORM_THRESHOLD on (opening a busy Ereignis, a reconnect) nothing toasts on
       // its own: one summary with the whole count.
-      const openLongWaits = notifications.filter((n) => !n.dismissed && isLongWait(n))
+      const openLongWaits = openLongWaitsOf(notifications, operations)
       const { toast: toBeToasted, overflow, longWaits, storm } = planToastBurst(
         newNotifications,
         TOAST_BURST_LIMIT,
@@ -341,6 +341,7 @@ export function NotificationToasts() {
       // Keep in shownToastIds to prevent re-showing
     })
   }, [
+    operations,
     notifications,
     shownToastIds,
     dismissNotification,

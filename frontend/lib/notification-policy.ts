@@ -80,6 +80,20 @@ export function isLongWait(notification: Pick<Notification, 'type' | 'params'>):
   return notification.type === 'time_overdue' && notification.params?.variant === 'status'
 }
 
+/** The open long-wait warnings that still hold: the card stands in the column the warning names.
+ *  One the board has not loaded counts. */
+export function openLongWaitsOf(
+  notifications: readonly Notification[],
+  operations: readonly Pick<SupersedeOperation, 'id' | 'status'>[],
+): Notification[] {
+  const status = new Map(operations.map((o) => [o.id, o.status]))
+  return notifications.filter((n) => {
+    if (n.dismissed || !isLongWait(n)) return false
+    const now = n.incident_id ? status.get(n.incident_id) : undefined
+    return now === undefined || now === n.params?.status
+  })
+}
+
 /** How many Einsätze those warnings are about (two warnings of one Einsatz count once). */
 export const longWaitCount = (notifications: readonly Notification[]): number =>
   new Set(notifications.filter(isLongWait).map((n) => n.incident_id ?? n.id)).size

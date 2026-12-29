@@ -24,8 +24,8 @@ Le tableau, les attributions et les statuts se gèrent sur l’ordinateur ou la 
 
 ### Rapport
 1. L’équipe remplit le rapport de place sinistrée sur le téléphone, par le lien terrain.
-2. Ou tu l’écris au tableau : ouvrir l’intervention → onglet **Terrain**. Chaque saisie est enregistrée aussitôt.
-3. Ce qui manque encore figure sous « Rapports » dans la barre du bas (`O`).
+2. Ou tu l’écris au tableau : ouvrir l’intervention → onglet **Terrain**. Chaque saisie est enregistrée automatiquement.
+3. Une fois la place sinistrée terminée, « Rapports » dans la barre du bas (`O`) montre s’il manque encore.
 
 Un rapport n’existe qu’une fois l’intervention engagée.
 

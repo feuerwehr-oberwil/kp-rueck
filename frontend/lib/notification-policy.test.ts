@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  openLongWaitsOf,
   planToastBurst,
   supersededNewIncidentNotifications,
   toastPolicyFor,
@@ -151,6 +152,9 @@ describe('planToastBurst', () => {
     // A second one that arrives later joins the one already on screen.
     expect(planToastBurst([one], TOAST_BURST_LIMIT, 2)).toMatchObject({ toast: [], longWaits: [one] })
     // «Not archived yet» is another warning and keeps its text.
+    // a card that has moved on waits no more, its warning stays in the bell
+    const [here, gone, unknown] = [wait('i-1', { variant: 'status', status: 'reko' }), wait('i-2', { variant: 'status', status: 'reko' }), wait('i-3', { variant: 'status', status: 'reko' })]
+    expect(openLongWaitsOf([here, gone, unknown], [{ id: 'i-1', status: 'reko' }, { id: 'i-2', status: 'complete' }])).toEqual([here, unknown])
     // two warnings about the same Einsatz: the newest is said, both stay in the bell
     const [older, newer] = [wait('i-1'), wait('i-1')]
     expect(planToastBurst([older, newer])).toMatchObject({ toast: [newer], quiet: [older], longWaits: [] })

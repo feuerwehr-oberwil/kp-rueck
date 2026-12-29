@@ -25,7 +25,7 @@ Board, Zuweisen und Status bearbeitest du am Computer oder Tablet. Auf dem Handy
 ### Rapport
 1. Der Trupp füllt den Schadenplatz-Rapport auf dem Handy aus, über den Feld-Link.
 2. Oder du schreibst ihn am Board: Einsatz öffnen → Reiter **Feld**. Jede Angabe wird automatisch gespeichert.
-3. Was noch fehlt, zeigt «Rapporte» in der Fusszeile (`O`).
+3. Ist der Schadenplatz abgeschlossen, zeigt «Rapporte» in der Fusszeile (`O`), ob der Rapport noch fehlt.
 
 Einen Rapport gibt es erst, wenn der Einsatz disponiert wurde.
 
