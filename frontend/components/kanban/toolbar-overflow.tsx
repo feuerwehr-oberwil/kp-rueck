@@ -56,9 +56,10 @@ export const TOOLBAR_ICON = { className: 'size-3.5', strokeWidth: 1.75, absolute
 /**
  * A footer control below `xl` (a tablet): the word stands under the glyph. Put the glyph and its
  * badge in a `<span {...TOOLBAR_MARK}>`, the word after it; from `xl` up the three are one line
- * again, the badge last.
+ * again, the badge last. The side padding is said here: `Button` narrows its own only for a glyph
+ * that is its direct child.
  */
-export const TOOLBAR_STACK = 'max-xl:min-h-9 max-xl:flex-col max-xl:gap-0.5 max-xl:px-2'
+export const TOOLBAR_STACK = 'max-xl:min-h-9 max-xl:flex-col max-xl:gap-0.5 px-2'
 export const TOOLBAR_MARK = { 'data-toolbar-mark': '', className: 'flex h-4 items-center gap-1 xl:contents [&>[data-slot=badge]]:order-last' } as const
 export const TOOLBAR_WORD = 'text-2xs xl:text-xs'
 
@@ -156,7 +157,7 @@ export function ToolbarOverflow({
       size="xs"
       variant="ghost"
       className={cn(
-        'px-2.5 transition-colors',
+        'transition-colors',
         TOOLBAR_STACK,
         open ? 'bg-foreground/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
         overflow.length === 0 && 'invisible',

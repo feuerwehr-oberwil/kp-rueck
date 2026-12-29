@@ -50,7 +50,7 @@ export function CardViewMenu({
         <Button
           size="xs"
           variant="ghost"
-          className={cn(TOOLBAR_STACK, "px-2.5 text-muted-foreground transition-colors hover:text-foreground data-[state=open]:bg-foreground/[0.09] data-[state=open]:text-foreground")}
+          className={cn(TOOLBAR_STACK, "text-muted-foreground transition-colors hover:text-foreground data-[state=open]:bg-foreground/[0.09] data-[state=open]:text-foreground")}
           title={t('tooltip')}
           aria-label={t('label')}
         >

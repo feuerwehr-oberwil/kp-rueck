@@ -78,9 +78,7 @@ export function ToolbarToggle({
       size="xs"
       variant="ghost"
       className={cn(
-        // Explicit px: these sit in a gap-less row, so the button's own padding
-        // is the only thing keeping one item's label off the next item's icon.
-        "px-2.5 transition-colors",
+        "transition-colors",
         TOOLBAR_STACK,
         // Where-you-are (an open panel) is an ink tint, not a colour: red means
         // priority/danger here, the selection blue means «chosen» (DESIGN.md → Colour roles).
@@ -275,7 +273,7 @@ export function BoardFooter({
             <Button
               size="sm"
               variant="outline"
-              className={cn("max-xl:flex-col max-xl:gap-0", checklistPopoverOpen && "bg-foreground/[0.09]", !answered && "invisible")}
+              className={cn("px-2.5 max-xl:flex-col max-xl:gap-0", checklistPopoverOpen && "bg-foreground/[0.09]", !answered && "invisible")}
               onClick={() => {
                 if (!checklistPopoverOpen) setActiveFooterSheet(null)
                 handleChecklistOpenChange(!checklistPopoverOpen)
