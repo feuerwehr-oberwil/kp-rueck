@@ -12,6 +12,7 @@ import type {
   ApiDiveraEmergencyListResponse,
   ApiDiveraSyncPreview,
   ApiDiveraSyncResult,
+  ApiAlarmTarget,
   ApiDiveraAlarmResult,
   ApiDiveraMemberPreview,
   ApiDiveraGroup,
@@ -142,6 +143,11 @@ export class DiveraApi {
       skipToast: true,
       reportsOutage: false,
     })
+  }
+
+  /** Who alarms the people of an Einsatz now, whether phones ring, and whom it can reach. */
+  async getAlarmTarget(): Promise<ApiAlarmTarget> {
+    return httpRequest<ApiAlarmTarget>('/api/divera/alarm-target', { skipToast: true })
   }
 
   /** List Divera members (id + name) – for picking a test-alarm recipient. */

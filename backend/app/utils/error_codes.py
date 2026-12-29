@@ -196,6 +196,7 @@ class ErrorCode(StrEnum):
     ALERTING_SEND_FAILED = "alerting_send_failed"
     # The provider gave no answer (timeout, connection cut, 5xx) – 502. It can have arrived.
     ALERTING_NO_ANSWER = "alerting_no_answer"
+    ALERTING_CHANGED = "alerting_changed"
     # «An KP Front übergeben» (services/kp_front_handoff.py).
     KP_FRONT_NOT_CONFIGURED = "kp_front_not_configured"
     # Off here: the demo, an Übung, or a deployment role that refuses it (403).

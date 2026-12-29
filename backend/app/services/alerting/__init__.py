@@ -1,8 +1,8 @@
 """Provider registry for outbound alerting.
 
 The active provider is derived from environment configuration (secrets are
-env-only; the DB stores behavior, not credentials). Currently Divera is the
-only implemented provider; adding another means one adapter module plus an
+env-only; the DB stores behavior, not credentials): Divera, and KP Alarm, the
+station's own alarm server. Adding another means one adapter module plus an
 entry here.
 
 This is also the seam at which a deployment role can refuse to alert at all —
@@ -14,9 +14,11 @@ from typing import Any
 
 from ...config import settings
 from ...environment import blocked_reason, is_domain_blocked
+from .. import alarm_server
 from .base import (
     AlarmBlockedError,
     AlarmChannels,
+    AlarmModeChangedError,
     AlarmNoAnswerError,
     AlarmProvider,
     AlarmResult,
@@ -25,16 +27,20 @@ from .base import (
     MessageResult,
 )
 from .divera import DiveraAlarmProvider
+from .kp_alarm import KpAlarmProvider
 
 __all__ = [
     "AlarmBlockedError",
     "AlarmChannels",
+    "AlarmModeChangedError",
     "AlarmNoAnswerError",
     "AlarmProvider",
     "AlarmResult",
     "AlarmSendError",
+    "KpAlarmProvider",
     "MessageNotSupportedError",
     "MessageResult",
+    "get_incident_provider",
     "get_provider",
 ]
 
@@ -70,8 +76,12 @@ def _configured_provider() -> AlarmProvider | None:
     return None
 
 
+def _guarded(provider: AlarmProvider) -> AlarmProvider:
+    return BlockedAlarmProvider(provider) if is_domain_blocked("alerting") else provider
+
+
 def get_provider() -> AlarmProvider | None:
-    """The outbound alerting provider, or None when none is set up.
+    """The outbound alerting provider for messages and the test alarm, or None when none is set up.
 
     On a deployment whose role blocks alerting, the real provider is wrapped so that every
     send — incident alarm, setup test alarm, anything added later — fails loudly at this one
@@ -79,6 +89,19 @@ def get_provider() -> AlarmProvider | None:
     copied database and is exactly what the role exists to overrule.
     """
     provider = _configured_provider()
-    if provider is not None and is_domain_blocked("alerting"):
-        return BlockedAlarmProvider(provider)
-    return provider
+    return _guarded(provider) if provider else None
+
+
+async def get_incident_provider() -> tuple[AlarmProvider, alarm_server.Mode | None] | None:
+    """Who alarms people for an Einsatz now, and whether phones ring (``None`` = not known).
+
+    KP Alarm only while it is live: its trial run must not take a working Divera alarm away. A
+    station without Divera gets it in every mode, and the page then says that nothing rings.
+    """
+    divera = _configured_provider()
+    if not alarm_server.configured():
+        return (_guarded(divera), "live") if divera else None
+    mode = await alarm_server.mode()
+    if divera and mode != "live":
+        return _guarded(divera), "live"
+    return _guarded(KpAlarmProvider(mode)), mode

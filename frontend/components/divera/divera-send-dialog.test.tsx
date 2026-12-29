@@ -10,7 +10,7 @@ import { PROXY_TIMEOUT_MS } from '@/lib/proxy-body'
 import { setAlarmProgress } from '@/lib/alarm-progress'
 
 const { api, toast, people } = vi.hoisted(() => ({
-  api: { sendIncidentDiveraAlarm: vi.fn() },
+  api: { sendIncidentDiveraAlarm: vi.fn(), getAlarmTarget: vi.fn() },
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), dismiss: vi.fn() },
   people: [{ id: 'p-1', name: 'Muster Anna', diveraLinked: true, isDriver: false }],
 }))
@@ -39,7 +39,14 @@ const SENT: ApiDiveraAlarmResult = {
   count_recipients: 1,
   error: null,
   simulated: false,
+  provider: 'divera',
+  mode: null,
+  phones: null,
+  without_phone: 0,
+  repeated: false,
 }
+const DIVERA = { provider: 'divera', display_name: 'DIVERA 24/7', mode: 'live', linked_personnel_ids: ['p-1'] }
+const KP_ALARM = { ...DIVERA, provider: 'kp-alarm', display_name: 'KP Alarm' }
 
 /** The answer of one send, given by the test when it wants. */
 function answer() {
@@ -63,7 +70,7 @@ async function open() {
 const press = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const NO_ANSWER = /Es ist vielleicht trotzdem angekommen/
 
-beforeEach(() => { vi.useFakeTimers() })
+beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); api.getAlarmTarget.mockResolvedValue(DIVERA) })
 afterEach(() => {
   setAlarmProgress(op.id, { sending: false, unanswered: false })
   vi.useRealTimers()
@@ -212,4 +219,61 @@ it('waits longer than the server tries, and shorter than our proxy', async () =>
   expect(timeout).toHaveBeenCalledWith(ALARM_TIMEOUT_MS)
   expect(fetched.mock.calls[0][1]?.signal).toBe(limit)
   vi.restoreAllMocks()
+})
+
+describe('through KP Alarm', () => {
+  const orders = () => api.sendIncidentDiveraAlarm.mock.calls.map(([, o]) => o)
+  const BY_KP_ALARM: ApiDiveraAlarmResult = { ...SENT, provider: 'kp-alarm', mode: 'live', phones: 2 }
+
+  it('says before the order that no phone rings in the trial run, and never «gesendet» after it', async () => {
+    api.getAlarmTarget.mockResolvedValue({ ...KP_ALARM, mode: 'shadow' })
+    const server = answer()
+    await open()
+    expect(screen.getByText(/Probebetrieb: Kein Telefon klingelt/)).toBeInTheDocument()
+    press(/^Aufgebot senden/)
+    await server.comes({ ...BY_KP_ALARM, mode: 'shadow', phones: 0 })
+    expect(orders()[0]).toMatchObject({ expected_provider: 'kp-alarm', expected_mode: 'shadow' })
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/Kein Telefon klingelt/), expect.anything())
+  })
+
+  it('repeats an unanswered order under its reference; after an answer the same words are a new alarm', async () => {
+    api.getAlarmTarget.mockResolvedValue(KP_ALARM)
+    let server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.fails(new NetworkError('gone'))
+    expect(screen.getByText(/Kein Telefon klingelt zweimal/)).toBeInTheDocument()
+    server = answer()
+    press(/^Nochmals senden/)
+    await server.comes({ ...BY_KP_ALARM, repeated: true })
+    expect(toast.warning).toHaveBeenLastCalledWith(expect.stringMatching(/schon beim ersten Versuch hinaus, an 2 Telefone/), expect.anything())
+    server = answer()
+    press(/^Aufgebot senden/)
+    await server.comes(BY_KP_ALARM)
+    const [first, second, third] = orders().map((o) => o.order_ref)
+    expect(first).toMatch(/^.{8,}$/)
+    expect(second).toBe(first)
+    expect(third).not.toBe(first)
+  })
+
+  it('shows the present state when it is no longer as shown, and sends nothing by itself', async () => {
+    api.getAlarmTarget.mockResolvedValueOnce(KP_ALARM).mockResolvedValue({ ...KP_ALARM, mode: 'off' })
+    const server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.fails(new ApiError('anders', 409, false, 'alerting_changed'))
+    await act(async () => {})
+    expect(screen.getByText(/Alarmversand ist ausgeschaltet: Kein Telefon klingelt/)).toBeInTheDocument()
+    expect(orders()).toHaveLength(1)
+  })
+
+  it('names those without a phone', async () => {
+    api.getAlarmTarget.mockResolvedValue(KP_ALARM)
+    const server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.comes({ ...BY_KP_ALARM, without_phone: 1 })
+    expect(toast.warning).toHaveBeenCalledWith('Aufgebot an 2 Telefone gesendet', expect.objectContaining({ description: '1 ohne Telefon' }))
+  })
 })

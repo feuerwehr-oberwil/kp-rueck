@@ -90,7 +90,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'exportEventEinsaetze', 'exportEventLageblatt', 'exportEventReport', 'feldPhotoUrl', 'feldReportArrived',
     'feldReportComplete', 'feldReportPickup', 'feldSendMessage', 'generateAlarmLink', 'generateCheckInLink',
     'generateFeldLink', 'generateRekoLink', 'generateTrainingEmergency', 'generateViewerLink',
-    'getAlarmWebhookSecret', 'getAllMaterials', 'getAllPersonnel', 'getAllSettings', 'getAssignmentsByEvent',
+    'getAlarmTarget', 'getAlarmWebhookSecret', 'getAllMaterials', 'getAllPersonnel', 'getAllSettings', 'getAssignmentsByEvent',
     'getAuditLogs', 'getAuftragTemplates', 'getAvailableRekoPersonnel', 'getBoardIncidents', 'getCheckInList', 'getClosures',
     'getDemoStatus', 'getDeployment', 'getDiveraEmergencies', 'getDiveraGroups',
     'getDiveraMembers', 'getDiveraPollingStatus', 'getDiveraSyncPreview', 'getDuplicateCandidates',
@@ -220,6 +220,7 @@ const rows: Row[] = [
   // Audit
   ['getAuditLogs', () => apiClient.getAuditLogs({ resource_type: 'incident', limit: 100 }), 'GET', '/api/audit?resource_type=incident&limit=100'],
   ['getAuditLogs(none)', () => apiClient.getAuditLogs(), 'GET', '/api/audit'],
+  ['getAlarmTarget', () => apiClient.getAlarmTarget(), 'GET', '/api/divera/alarm-target'],
   // Feld — the token is always URL-encoded, and so is the personnel id in `feldQuery`.
   ['claimFeldPerson', () => apiClient.claimFeldPerson('t/x', 'p1'), 'POST', '/api/feld/claim?token=t%2Fx', { personnel_id: 'p1' }],
   ['createFeldIncident', () => apiClient.createFeldIncident('p1', 't', { title: 'Keller' } as never), 'POST', '/api/feld/incidents?token=t&personnel_id=p1', { title: 'Keller' }],

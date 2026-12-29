@@ -8,7 +8,7 @@ this package implementing the protocol below, registered in ``__init__``.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 
 class AlarmSendError(Exception):
@@ -17,6 +17,10 @@ class AlarmSendError(Exception):
 
 class AlarmNoAnswerError(AlarmSendError):
     """The provider did not answer: it can have arrived. Never call this one «not sent»."""
+
+
+class AlarmModeChangedError(AlarmSendError):
+    """The provider runs in another mode than the operator saw, and sent nothing."""
 
 
 class MessageNotSupportedError(Exception):
@@ -50,8 +54,17 @@ class AlarmChannels:
 class AlarmResult:
     """Provider-neutral result of a send."""
 
-    provider_alarm_id: int | None = None
+    provider_alarm_id: int | str | None = None
     count_recipients: int | None = None
+    #: A provider with a trial run: only «live» rings phones. None = it has no such thing.
+    mode: Literal["off", "shadow", "live"] | None = None
+    phones: int | None = None
+    #: Alarmed people whom no phone reached
+    without_phone: int = 0
+    #: This order went out before; it rang nobody again
+    repeated: bool = False
+    #: The given ``external_ids`` nobody at the provider has
+    unknown_ids: list[str] = field(default_factory=list)
     raw: dict[str, Any] = field(default_factory=dict)
 
 

@@ -79,13 +79,13 @@ export function EventSetupChecklist({
     m2: DEFAULT_WHATSAPP_MESSAGE_2,
   })
   // The same text, sent as a Divera Mitteilung instead of pasted into WhatsApp.
-  // Offered only where it can actually work — an alerting provider is configured
-  // AND Ausalarmierung is switched on — because a button that always 403s is
+  // Offered only where it can actually work — Divera is configured (KP Alarm
+  // takes no Mitteilung) AND Ausalarmierung is switched on — because a button that always 403s is
   // worse than no button. Nothing is sent from here: the page opens a
   // confirmation sheet where the groups are picked.
-  const [alertingConfigured, setAlertingConfigured] = useState(false)
+  const [diveraConfigured, setDiveraConfigured] = useState(false)
   const [alertingEnabled, setAlertingEnabled] = useState(false)
-  const diveraMessageAvailable = alertingConfigured && alertingEnabled
+  const diveraMessageAvailable = diveraConfigured && alertingEnabled
 
   // Which provider this station has, if any — configuration, not state, so it is
   // asked once rather than on every refresh of the rows.
@@ -94,7 +94,7 @@ export function EventSetupChecklist({
     apiClient
       .getIntegrations()
       .then((integrations) => {
-        if (!cancelled) setAlertingConfigured(integrations.alerting.configured)
+        if (!cancelled) setDiveraConfigured(integrations.alerting.provider === "divera")
       })
       .catch(() => {})
     return () => {

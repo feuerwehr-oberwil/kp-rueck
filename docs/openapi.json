@@ -3175,7 +3175,7 @@
           "divera"
         ],
         "summary": "Send Incident Alarm",
-        "description": "Send an outbound Divera alarm to selected personnel assigned to an incident.\n\nEditor role. Off by default: requires ``alerting.enabled = true`` and a\nconfigured alerting provider. Never sends for training events or in demo\nmode. Recipients are restricted to personnel actually assigned to the\nincident; anyone not linked to the provider is skipped and reported, not\nsilently dropped.",
+        "description": "Alarm selected personnel assigned to an incident, through Divera or KP Alarm.\n\nEditor role. Off by default: requires ``alerting.enabled = true`` and a\nconfigured alerting provider. Never sends for training events or in demo\nmode. Recipients are restricted to personnel actually assigned to the\nincident; anyone not linked to the provider is skipped and reported, not\nsilently dropped.",
         "operationId": "send_incident_alarm_api_divera_incidents__incident_id__alarm_post",
         "security": [
           {
@@ -3255,6 +3255,16 @@
               }
             }
           },
+          "409": {
+            "description": "The provider or its mode is not the one the page showed. Nothing was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is too large.",
             "content": {
@@ -3293,6 +3303,53 @@
             }
           }
         }
+      }
+    },
+    "/api/divera/alarm-target": {
+      "get": {
+        "tags": [
+          "divera"
+        ],
+        "summary": "Get Alarm Target",
+        "description": "Who alarms the people of an Einsatz now, whether phones ring, and whom it can reach.",
+        "operationId": "get_alarm_target_api_divera_alarm_target_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmTarget"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may only read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
       }
     },
     "/api/divera/members": {
@@ -3651,7 +3708,7 @@
           "divera"
         ],
         "summary": "Get Event Divera Responses",
-        "description": "Who answered «kommt» / «kommt nicht» on the Divera alarms of this Ereignis, merged.\n\nWhat the Appell and the Personen-Leiste show as «Anrückend». Readable by every role that\nmay check people in (editor, admin) – same as KP Front; a viewer gets 403. Read-only: an\nanswer never checks anybody in. `available: false` when\nDivera is not configured or no alarm of this Ereignis came from Divera.",
+        "description": "Who answered «kommt» / «kommt nicht» on the alarms of this Ereignis, in Divera or KP Alarm, merged.\n\nWhat the Appell and the Personen-Leiste show as «Anrückend». Readable by every role that\nmay check people in (editor, admin) – same as KP Front; a viewer gets 403. Read-only: an\nanswer never checks anybody in. `available: false` when\nneither is configured or no alarm of this Ereignis has answers.",
         "operationId": "get_event_divera_responses_api_divera_events__event_id__responses_get",
         "security": [
           {
@@ -28926,6 +28983,60 @@
         "title": "AlarmIn",
         "description": "A provider-neutral alarm as delivered by an external dispatch system."
       },
+      "AlarmTarget": {
+        "properties": {
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "shadow",
+                  "live"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "linked_personnel_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Linked Personnel Ids",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "AlarmTarget",
+        "description": "Who alarms the people of an Einsatz now, for the send window."
+      },
       "AlarmWebhookSecret": {
         "properties": {
           "secret": {
@@ -30874,6 +30985,46 @@
             "minItems": 1,
             "title": "Personnel Ids"
           },
+          "expected_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Provider"
+          },
+          "expected_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "shadow",
+                  "live"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Mode"
+          },
+          "order_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Ref"
+          },
           "title": {
             "anyOf": [
               {
@@ -30976,6 +31127,54 @@
               }
             ],
             "title": "Count Recipients"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "shadow",
+                  "live"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "phones": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phones"
+          },
+          "without_phone": {
+            "type": "integer",
+            "title": "Without Phone",
+            "default": 0
+          },
+          "repeated": {
+            "type": "boolean",
+            "title": "Repeated",
+            "default": false
           },
           "error": {
             "anyOf": [
@@ -31513,6 +31712,36 @@
               }
             ],
             "title": "Updated At"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "divera",
+              "kp-alarm"
+            ],
+            "title": "Source",
+            "default": "divera"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open"
+          },
+          "unreachable": {
+            "type": "boolean",
+            "title": "Unreachable",
+            "default": false
+          },
+          "poll": {
+            "type": "boolean",
+            "title": "Poll",
+            "default": false
           }
         },
         "type": "object",
@@ -32235,6 +32464,7 @@
           "alerting_demo",
           "alerting_send_failed",
           "alerting_no_answer",
+          "alerting_changed",
           "kp_front_not_configured",
           "kp_front_off",
           "kp_front_not_leading",

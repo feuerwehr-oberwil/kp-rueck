@@ -49,6 +49,18 @@ async def set_identity(
     return identity
 
 
+async def get_all_identities(db: AsyncSession, personnel_ids: list[UUID] | None = None) -> dict[UUID, list[str]]:
+    """Map personnel_id -> every id of the person as ``provider:external_id`` (optionally restricted)."""
+    identity = models.PersonnelExternalIdentity
+    query = select(identity.personnel_id, identity.provider, identity.external_id).order_by(identity.provider)
+    if personnel_ids is not None:
+        query = query.where(identity.personnel_id.in_(personnel_ids))
+    out: dict[UUID, list[str]] = {}
+    for pid, provider, external_id in await db.execute(query):
+        out.setdefault(pid, []).append(f"{provider}:{external_id}")
+    return out
+
+
 async def get_identity_map(db: AsyncSession, provider: str, personnel_ids: list[UUID] | None = None) -> dict[UUID, str]:
     """Map personnel_id -> external_id at a provider (optionally restricted)."""
     query = select(

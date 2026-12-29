@@ -518,6 +518,8 @@ are live, and the UI adapts rather than hard-coding vendors.
 
 - **Divera 24/7** – `DIVERA_ACCESS_KEY` covers inbound alarms, outbound alerting
   (Ausalarmierung), and roster sync. From Divera: Administration › Settings › Interfaces › API.
+- **KP Alarm** – `ALARM_SERVER_URL` + `ALARM_SERVER_KEY`: the station's own alarm server, for who is
+  coming and for alarms by hand ([`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md#kp-alarm)).
 - **Any other dispatch system** – `POST /api/alarms` works with no vendor account. Set its shared
   secret in `.env`, where it **wins over the database value** – this is the scriptable way to
   provision a deployment:

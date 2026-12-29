@@ -30,6 +30,9 @@ will keep holding.
 
 ### Added
 
+- **KP Alarm as a second way to call people up.** A station with its own alarm server sets `ALARM_SERVER_URL` and
+  `ALARM_SERVER_KEY`: «Anrückend» then shows its answers, and «Aufgebot senden» rings its phones while it is live
+  (`docs/ALARM-INTEGRATIONS.md`). Off until both are set.
 - **An alarm that brings only an address gets its pin.** FireHub never sends coordinates, other senders sometimes
   leave them out. KP Rück now looks up the address and sets the pin a moment after the card is on the board – only
   when the address names exactly one place in the station's own town. The alarm never waits for it, and a point

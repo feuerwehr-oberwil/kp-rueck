@@ -422,6 +422,38 @@ Dieselben Regeln setzt KP Front um.
 Mitglieder füllt oder nur für das, was dieser Schlüssel «sieht». Geprüft wurde mit Fixtures,
 nicht gegen DIVERA – das gehört auf eine DIVERA-Test-Einheit, nie auf den Produktivschlüssel.
 
+## KP Alarm
+
+**KP Alarm** ist der eigene Alarmserver einer Feuerwehr: Er lässt die Telefone klingeln und sammelt
+die Antworten. KP Rück liest und fragt dort nur – es kennt keine Telefone und verschickt nichts
+selbst. Freiwillig, aus, bis beide Werte gesetzt sind:
+
+```
+ALARM_SERVER_URL=https://alarm.example.ch   # ohne Pfad
+ALARM_SERVER_KEY=…                          # Schlüssel aus KP Alarm: Antworten mit Namen, alarmieren
+```
+
+Der Schlüssel bleibt im Backend, die Tafel sieht ihn nie.
+
+- **Gleicher Alarm = gleiche Nummer.** Ein Alarm wird nur über die Nummer des Alarmierungssystems
+  gefunden (`divera_number`, bei anderen Quellen `source_id`), nie über Titel oder Zeit.
+- **Gleiche Person = gemeinsame Id** (`personnel_external_identities`: Anbieter + Id), nie der Name.
+  Wer keine gemeinsame Id hat, wird nur gezählt.
+- **«Anrückend»:** Läuft ein Alarm bei KP Alarm **scharf und offen**, stehen dessen Antworten statt
+  jener aus DIVERA, dazu die Zahl der offenen. Im Probebetrieb hat kein Telefon geklingelt – dann
+  bleiben die DIVERA-Antworten stehen. Antwortet KP Alarm nicht, steht das im Block.
+  `GET /api/divera/events/{id}/responses` trägt dafür `source`, `open`, `unreachable` und `poll`
+  (KP Alarm meldet nichts per WebSocket, die Tafel fragt darum alle 5 s).
+- **Aufgebot von Hand:** Ist KP Alarm scharf, geht das Aufgebot dorthin. Im Probebetrieb,
+  ausgeschaltet oder ohne Antwort geht es weiterhin über DIVERA – ein Probebetrieb nimmt keinen
+  funktionierenden Weg weg. Eine Feuerwehr ohne DIVERA sieht im Fenster, dass kein Telefon klingelt.
+  - Die Tafel schickt mit, was sie gezeigt hat (`expected_provider`, `expected_mode`). Gilt es nicht
+    mehr, wird nichts gesendet (409 `alerting_changed`) und das Fenster zeigt den neuen Stand.
+  - Dasselbe Aufgebot nochmals trägt dieselbe `order_ref`, bis eine Antwort kam: Kein Telefon klingelt
+    zweimal. Keine Antwort oder ein 503 mit `unknown` heisst «vielleicht gesendet».
+  - Der Schalter `alerting.enabled`, die Übung und der Rollen-Riegel gelten wie bei DIVERA.
+- Mitteilungen und der Testalarm der Einstellungen gehen weiterhin nur über DIVERA.
+
 ## Capability-Registry
 
 `GET /api/integrations` (angemeldet) zeigt pro Bereich, welcher Anbieter
@@ -456,7 +488,7 @@ medizinische Angaben unbenannt ankommen könnten, und eine nicht zuordenbare Per
 Bericht gezählt und mit Grund gemeldet, **nie stillschweigend verworfen**.
 
 Die Ausalarmierung läuft intern über ein Provider-Protokoll
-(`backend/app/services/alerting/`): ein neuer Anbieter (z. B. Alamos) ist ein
+(`backend/app/services/alerting/`, heute DIVERA und KP Alarm): ein neuer Anbieter (z. B. Alamos) ist ein
 Modul, das `send_alarm(...)` und `send_message(...)` implementiert, plus ein
 Eintrag in der Registry – kein Umbau am Endpunkt oder an der Personen-Verknüpfung
 nötig (`personnel_external_identities` speichert Identitäten pro Anbieter).

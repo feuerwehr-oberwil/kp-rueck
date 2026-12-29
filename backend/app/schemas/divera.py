@@ -169,6 +169,20 @@ class DiveraSyncResult(BaseModel):
 
 
 # Outbound alarm (ausalarmierung)
+AlarmMode = Literal["off", "shadow", "live"]
+
+
+class AlarmTarget(BaseModel):
+    """Who alarms the people of an Einsatz now, for the send window."""
+
+    provider: str | None = None  # None = nobody does
+    display_name: str | None = None
+    # Only «live» rings phones; None = not known
+    mode: AlarmMode | None = None
+    # Our people who can be named to the provider
+    linked_personnel_ids: list[UUID] = []
+
+
 class DiveraAlarmRequest(BaseModel):
     """Request to send an outbound Divera alarm for an incident.
 
@@ -178,6 +192,11 @@ class DiveraAlarmRequest(BaseModel):
     """
 
     personnel_ids: Annotated[list[UUID], Field(json_schema_extra={"minItems": 1, "maxItems": 200})]
+    # What the page showed (`GET /alarm-target`). When it is no longer so, nothing is sent (409).
+    expected_provider: str | None = None
+    expected_mode: AlarmMode | None = None
+    # Made by the page, one per order: at KP Alarm the same one again rings nobody twice.
+    order_ref: str | None = Field(default=None, min_length=8, max_length=200)
     title: str | None = None  # falls back to the divera.alarm_title_template setting
     text: str | None = None  # falls back to the divera.alarm_text_template setting
     priority: bool = False
@@ -226,6 +245,13 @@ class DiveraAlarmResponse(BaseModel):
     sent: list[DiveraAlarmRecipient] = []
     skipped: list[DiveraAlarmRecipient] = []
     count_recipients: int | None = None
+    # From KP Alarm only (`provider` kp-alarm): whether phones ring, how many, how many of `sent`
+    # no phone reached, and whether this order had gone out before.
+    provider: str | None = None
+    mode: AlarmMode | None = None
+    phones: int | None = None
+    without_phone: int = 0
+    repeated: bool = False
     error: str | None = None
     # True when this was a training run: the flow ran end-to-end but nothing was
     # actually sent to Divera (no external request). Lets the UI show a clearly
@@ -335,6 +361,14 @@ class DiveraResponsesSummary(BaseModel):
     # Answers from Divera members no roster person is linked to (count only, in `counts` too).
     unmapped: int = 0
     updated_at: datetime | None = None
+    # KP Alarm answers for the alarms it rings, in the place of Divera.
+    source: Literal["divera", "kp-alarm"] = "divera"
+    # Alarmed people without an answer; Divera does not say it.
+    open: int | None = None
+    # KP Alarm is connected and did not answer: what is shown can lack its answers.
+    unreachable: bool = False
+    # True = the answers can change without a `divera_responses_update`: read again.
+    poll: bool = False
 
 
 class DiveraPollingStatus(BaseModel):

@@ -523,6 +523,12 @@ class Settings(BaseSettings):
     # At least 1: 0 or less would silently stop the intake while the poll reports success.
     divera_poll_max_alarms: int = Field(default=50, ge=1)
 
+    # KP Alarm, the station's own alarm server (optional — docs/ALARM-INTEGRATIONS.md «KP Alarm»):
+    # who is coming, and alarms by hand. The address has no path. Both or nothing.
+    # ⚠️ The key can ring phones.
+    alarm_server_url: str = ""
+    alarm_server_key: str = ""
+
     # Station index (optional — docs/ROSTER-SNAPSHOT.md «Station index», app/station_index.py):
     # ONE address for all the station's published data, an index.json listing the files by kind
     # with checksums. When it lists a roster, that roster is read and ROSTER_SNAPSHOT_SOURCE below

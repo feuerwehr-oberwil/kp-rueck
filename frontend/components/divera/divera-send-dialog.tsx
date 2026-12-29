@@ -29,9 +29,10 @@ import { SubjectLine } from "@/components/ui/subject-line"
 import { incidentSubject } from "@/lib/incident-types"
 import { getMessageTemplates } from "@/lib/message-template"
 import { apiClient } from "@/lib/api-client"
+import { alarmOrderAnswered, alarmOrderRef } from "@/lib/alarm-order"
 import { setAlarmProgress, useAlarmProgress } from "@/lib/alarm-progress"
 import { isAlarmUnanswered } from "@/lib/api/resources/divera"
-import { ApiError } from "@/lib/api/types"
+import { ApiError, type ApiAlarmTarget, type ApiDiveraAlarmResult } from "@/lib/api/types"
 import { useDeploymentBlock } from "@/lib/hooks/use-deployment"
 import { toast } from "sonner"
 import { UnsavedChangesDialog } from "@/components/ui/unsaved-changes-dialog"
@@ -54,6 +55,13 @@ interface Recipient {
 
 /** An answer normally comes long before this; from here on the operator reads what goes on. */
 const SLOW_AFTER_MS = 5_000
+
+/** Which sentence says how an order to KP Alarm went; never a plain «sent». */
+function kpAlarmOutcome(result: ApiDiveraAlarmResult): "modeShadow" | "modeOff" | "sentNobody" | "sentBefore" | "sentPhones" {
+  if (result.mode !== "live") return result.mode === "off" ? "modeOff" : "modeShadow"
+  if (!result.phones) return "sentNobody"
+  return result.repeated ? "sentBefore" : "sentPhones"
+}
 
 export function DiveraSendDialog({ open, onOpenChange, operation, materials }: DiveraSendDialogProps) {
   const t = useTranslations("divera.sendDialog")
@@ -92,6 +100,13 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
     ]
   }, [operation, personnel])
 
+  // Asked when the window opens. Null = not known yet, or no answer: then the board's own Divera
+  // links decide, and the server refuses an order that would not ring as this window says.
+  const [target, setTarget] = useState<ApiAlarmTarget | null>(null)
+  const viaKpAlarm = target?.provider === "kp-alarm"
+  const silent = viaKpAlarm && target.mode !== "live" ? t(target.mode === "shadow" ? "modeShadow" : target.mode === "off" ? "modeOff" : "modeUnknown") : null
+  const isLinked = (person: Person) => (target ? target.linked_personnel_ids.includes(person.id) : Boolean(person.diveraLinked))
+
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [title, setTitle] = useState("")
   const [text, setText] = useState("")
@@ -122,13 +137,10 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
   // while the dialog is open does not overwrite what the operator is editing.
   const prefill = useEffectEvent(() => {
     if (!operation) return
-    setSelected(
-      new Set(
-        recipients
-          .filter((r) => !r.isDriverRow && r.person.diveraLinked)
-          .map((r) => r.person.id),
-      ),
-    )
+    const preselect = (linked: (person: Person) => boolean) =>
+      setSelected(new Set(recipients.filter((r) => !r.isDriverRow && linked(r.person)).map((r) => r.person.id)))
+    preselect((person) => Boolean(person.diveraLinked))
+    setTarget(null)
     setPriority(false)
     setTried(false)
     setTemplatesReady(false)
@@ -136,8 +148,10 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
     // resolves, the fields stay empty and the send button is disabled, so we can
     // never POST a blank message just because the fetch hadn't finished.
     let cancelled = false
-    void getMessageTemplates().then(({ alarmTitle, alarmText }) => {
+    void Promise.all([getMessageTemplates(), apiClient.getAlarmTarget().catch(() => null)]).then(([{ alarmTitle, alarmText }, now]) => {
       if (cancelled) return
+      setTarget(now)
+      if (now?.provider === "kp-alarm") preselect((person) => now.linked_personnel_ids.includes(person.id))
       const isTraining = selectedEvent?.training_flag ?? false
       const baseTitle = formatAlarmTitle(operation, alarmTitle)
       const body = formatAlarmMessage({ operation, materials, template: alarmText, personText })
@@ -173,15 +187,15 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
   }
 
   const selectedLinkedCount = recipients.filter(
-    (r) => selected.has(r.person.id) && r.person.diveraLinked,
+    (r) => selected.has(r.person.id) && isLinked(r.person),
   ).length
   const recipientsError = tried && selectedLinkedCount === 0 ? t("noRecipientsError") : undefined
   // The first tickable row – where the cursor goes when nobody is ticked.
-  const firstLinkedId = recipients.find((r) => r.person.diveraLinked)?.person.id
+  const firstLinkedId = recipients.find((r) => isLinked(r.person))?.person.id
 
   const handleSend = async () => {
     const personnelIds = recipients
-      .filter((r) => selected.has(r.person.id) && r.person.diveraLinked)
+      .filter((r) => selected.has(r.person.id) && isLinked(r.person))
       .map((r) => r.person.id)
     if (personnelIds.length === 0) {
       // Said under the list, not as a toast; the button stays live.
@@ -195,6 +209,7 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
     const elsewhere = () =>
       shownId.current === id ? undefined : subject.number != null ? `${subject.number} · ${subject.place}` : subject.place
     const noAnswerToast = `alarm-no-answer:${id}`
+    const order = JSON.stringify([id, title, text, [...personnelIds].sort()])
     setAlarmProgress(id, { sending: true })
     try {
       const result = await apiClient.sendIncidentDiveraAlarm(id, {
@@ -203,7 +218,10 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
         text,
         priority,
         send_push: true, // push only — no SMS/call/mail
+        ...(target?.provider ? { expected_provider: target.provider, expected_mode: target.mode } : {}),
+        ...(viaKpAlarm ? { order_ref: alarmOrderRef(order) } : {}),
       })
+      alarmOrderAnswered(order)
       if (result.success) {
         setAlarmProgress(id, { unanswered: false })
         toast.dismiss(noAnswerToast)
@@ -211,6 +229,15 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
           toast.success(t("simulatedTitle"), {
             description: t("simulatedDescription"),
           })
+        } else if (result.provider === "kp-alarm") {
+          const said = kpAlarmOutcome(result)
+          const missed = [
+            result.without_phone > 0 && t("withoutPhone", { count: result.without_phone }),
+            result.skipped.length > 0 && t("skipped", { count: result.skipped.length }),
+          ].filter(Boolean).join(", ")
+          const note = [elsewhere(), missed].filter(Boolean).join(". ") || undefined
+          const say = said === "sentPhones" && !missed ? toast.success : toast.warning
+          say(t(said, { count: result.phones ?? 0 }), { description: note })
         } else {
           toast.success(
             result.skipped.length > 0
@@ -228,8 +255,13 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
         setAlarmProgress(id, { unanswered: true })
         const place = elsewhere()
         if (place) {
-          toast.warning(t("noAnswerTitle"), { id: noAnswerToast, description: `${place}. ${t("noAnswer")}`, duration: Infinity })
+          toast.warning(t("noAnswerTitle"), { id: noAnswerToast, description: `${place}. ${t(viaKpAlarm ? "noAnswerKpAlarm" : "noAnswer")}`, duration: Infinity })
         }
+      } else if (error instanceof ApiError && error.code === "alerting_changed") {
+        // Nothing went out. The window shows the present state; the next press confirms it.
+        toast.warning(t("changed"), { description: elsewhere() })
+        const now = await apiClient.getAlarmTarget().catch(() => null)
+        if (shownId.current === id) setTarget(now)
       } else if (error instanceof ApiError && error.status !== 401) {
         // 401: the session's own notice says it.
         toast.error(t("sendError"), { description: [elsewhere(), error.message].filter(Boolean).join(". ") })
@@ -266,13 +298,22 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
               </p>
             )}
 
+            {silent && !blockedReason && (
+              <p
+                role="note"
+                className="mb-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm leading-relaxed"
+              >
+                {silent}
+              </p>
+            )}
+
             <DetailField label={t("recipients", { count: selectedLinkedCount })} alignStart>
               {recipients.length === 0 ? (
                 <p className="py-1 text-sm text-muted-foreground">{t("noAssigned")}</p>
               ) : (
                 <div className="max-h-48 overflow-y-auto rounded-lg border border-border">
                   {recipients.map((r) => {
-                    const linked = Boolean(r.person.diveraLinked)
+                    const linked = isLinked(r.person)
                     return (
                       <label
                         key={r.person.id}
@@ -355,7 +396,7 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
             />
 
             <FormMessage tone="advice">
-              {slow ? t("stillSending") : noAnswer && !isSending ? `${t("noAnswerTitle")}. ${t("noAnswer")}` : null}
+              {slow ? t(viaKpAlarm ? "stillSendingKpAlarm" : "stillSending") : noAnswer && !isSending ? `${t("noAnswerTitle")}. ${t(viaKpAlarm ? "noAnswerKpAlarm" : "noAnswer")}` : null}
             </FormMessage>
 
             {/* Actions. A send cannot be taken back, so its window has no «Abbrechen». */}

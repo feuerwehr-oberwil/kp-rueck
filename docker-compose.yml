@@ -128,6 +128,8 @@ services:
       VIEWER_PASSWORD: ${VIEWER_PASSWORD:-}
       # Optional integrations – leave blank to disable. See .env.example.
       DIVERA_ACCESS_KEY: ${DIVERA_ACCESS_KEY:-}
+      ALARM_SERVER_URL: ${ALARM_SERVER_URL:-}
+      ALARM_SERVER_KEY: ${ALARM_SERVER_KEY:-}
       TRACCAR_URL: ${TRACCAR_URL:-}
       TRACCAR_EMAIL: ${TRACCAR_EMAIL:-}
       TRACCAR_PASSWORD: ${TRACCAR_PASSWORD:-}

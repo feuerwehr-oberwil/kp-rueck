@@ -18,20 +18,20 @@ export interface StationCapabilities {
 
 /**
  * What this station can do from the board and the Lagekarte – the print and the
- * Divera send buttons render only when they would work. One copy for both pages
+ * «Aufgebot» buttons render only when they would work. One copy for both pages
  * (they had diverged: the map showed the print button for a printer without an
  * address).
  *
  * Funkrufname and the Divera switch come from the board sync's settings
  * (`useOperations().settings`); the two status probes run once per sign-in, and
- * the Divera one again when the switch flips.
+ * the alerting one again when the switch flips.
  */
 export function useStationCapabilities(): StationCapabilities {
   const { isAuthenticated } = useAuth()
   const { settings } = useOperations()
   const [printerEnabled, setPrinterEnabled] = useState(false)
-  const [diveraConfigured, setDiveraConfigured] = useState(false)
-  const diveraSwitchedOn = settings["alerting.enabled"] === "true"
+  const [alertingConfigured, setAlertingConfigured] = useState(false)
+  const alertingOn = settings["alerting.enabled"] === "true"
 
   useEffect(() => {
     if (!isAuthenticated) return
@@ -49,23 +49,23 @@ export function useStationCapabilities(): StationCapabilities {
   }, [isAuthenticated])
 
   useEffect(() => {
-    if (!isAuthenticated || !diveraSwitchedOn) return
+    if (!isAuthenticated || !alertingOn) return
     let cancelled = false
     apiClient
-      .getDiveraPollingStatus()
-      // The send button needs the switch AND a configured access key —
+      .getIntegrations()
+      // The send button needs the switch AND a provider (Divera or KP Alarm) —
       // otherwise it would render and then 400 on send.
-      .then((status) => !cancelled && setDiveraConfigured(status.configured === true))
+      .then(({ alerting }) => !cancelled && setAlertingConfigured(alerting.configured))
       // Status endpoint unavailable — trust the switch.
-      .catch(() => !cancelled && setDiveraConfigured(true))
+      .catch(() => !cancelled && setAlertingConfigured(true))
     return () => {
       cancelled = true
     }
-  }, [isAuthenticated, diveraSwitchedOn])
+  }, [isAuthenticated, alertingOn])
 
   return {
     printerEnabled,
-    diveraEnabled: diveraSwitchedOn && diveraConfigured,
+    diveraEnabled: alertingOn && alertingConfigured,
     funkrufname: settings.funkrufname || DEFAULT_FUNKRUFNAME,
   }
 }

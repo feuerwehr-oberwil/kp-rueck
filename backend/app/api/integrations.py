@@ -22,7 +22,7 @@ from ..config import settings
 from ..database import get_db
 from ..environment import blocked_domains, blocked_reason, deployment_role, deployment_role_label
 from ..schemas.integrations import RosterSnapshotResponse, RosterSnapshotStatus
-from ..services import alerting
+from ..services import alarm_server, alerting
 from ..services.kp_front_handoff import HandoffState, handoff_state
 from ..utils.answers import refusals
 
@@ -121,7 +121,9 @@ def integrations() -> IntegrationsResponse:
     """Derive the capability registry from environment configuration."""
     divera = bool(settings.divera_access_key)
     traccar = bool(settings.traccar_url and settings.traccar_email and settings.traccar_password)
-    provider = alerting.get_provider()
+    provider: alerting.AlarmProvider | None = alerting.get_provider()
+    if provider is None and alarm_server.configured():
+        provider = alerting.KpAlarmProvider(None)
     snapshot = bool(settings.station_index_source.strip() or settings.roster_snapshot_source.strip())
 
     return IntegrationsResponse(
@@ -135,7 +137,7 @@ def integrations() -> IntegrationsResponse:
             provider=provider.slug if provider else None,
             display_name=provider.display_name if provider else None,
             configured=provider is not None,
-            capabilities=["push", "sms", "call", "mail"] if provider else [],
+            capabilities=[] if not provider else ["push", "sms", "call", "mail"] if divera else ["push"],
             blocked=bool(blocked_reason("alerting")),
             blocked_reason=blocked_reason("alerting"),
         ),
@@ -175,11 +177,20 @@ def integrations() -> IntegrationsResponse:
                 capabilities=["webhook", "pool", "auto-attach", "lifecycle"],
             ),
             KnownProvider(
-                provider=provider.slug if provider else "divera",
-                display_name=provider.display_name if provider else "DIVERA 24/7",
+                provider="divera",
+                display_name="DIVERA 24/7",
                 domain="alerting",
-                configured=provider is not None,
+                configured=divera,
                 capabilities=["push", "sms", "call", "mail"],
+            ),
+            # The station's own alarm server (services/alarm_server): alarms by hand, and its
+            # answers in «Anrückend».
+            KnownProvider(
+                provider="kp-alarm",
+                display_name="KP Alarm",
+                domain="alerting",
+                configured=alarm_server.configured(),
+                capabilities=["push", "answers"],
             ),
             KnownProvider(
                 provider="divera",
