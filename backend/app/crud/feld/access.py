@@ -55,6 +55,8 @@ async def refuse_after_end(db: AsyncSession, event_id: uuid.UUID) -> None:
         ErrorCode.FELD_EVENT_ENDED,
         "Dieses Ereignis ist archiviert, der Zugang vom Telefon ist beendet. Was noch nicht gesendet ist, "
         f"bleibt auf diesem Telefon. Bitte beim Kommando anrufen ({station}): Es kann das Ereignis wieder öffnen.",
+        # A browser keeps a 410 for good unless told otherwise, and would never ask again.
+        headers={"Cache-Control": "no-store"},
         params={"station": station},
     )
 

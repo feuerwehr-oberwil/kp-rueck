@@ -329,6 +329,8 @@ async def _doors(client: AsyncClient, phone, event: Event, incident: Incident) -
         if doors[name].status_code == 410:
             body = doors[name].json()
             assert body["code"] == "feld_event_ended", name
+            # A browser that kept it would not notice that the Ereignis is open again.
+            assert doors[name].headers["cache-control"] == "no-store", name
             assert "archiviert" in body["detail"] and "Kommando" in body["detail"], name
     return {name: answer.status_code for name, answer in doors.items()}
 
