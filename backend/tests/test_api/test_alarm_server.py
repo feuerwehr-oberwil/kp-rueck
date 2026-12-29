@@ -9,10 +9,11 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
-from app.config import settings
+from app.config import Settings, settings
 from app.models import (
+    AlarmOrder,
     AuditLog,
     DiveraEmergency,
     Event,
@@ -23,8 +24,12 @@ from app.models import (
     Setting,
 )
 from app.services import alarm_server
+from app.services.alerting import AlarmResult
+from app.services.alerting.divera import DiveraAlarmProvider
 
 KEY = "consumer-key-for-tests"
+#: Words of the other server, which nobody may read here.
+SECRET_WORDS = "words of the other server"
 pytestmark = [pytest.mark.asyncio, pytest.mark.api]
 
 
@@ -43,6 +48,10 @@ def alarm(people: list[dict] | None, **over) -> dict:
     return {"kind": "alarm", "mode": "live", "open": True, "counts": counts, "people": people} | over
 
 
+def refusal(status: int, code: str) -> httpx.Response:
+    return httpx.Response(status, json={"detail": {"code": code, "message": SECRET_WORDS}})
+
+
 class Fake:
     def __init__(self) -> None:
         self.mode = "live"
@@ -50,17 +59,20 @@ class Fake:
         self.orders: list[dict] = []
         self.unknown: list[dict] = []
         self.down = False
-        self.dispatch_says: httpx.Response | None = None
+        self.dispatch_says: httpx.Response | Exception | None = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if self.down:
             raise httpx.ConnectError(f"no route to {request.url}")
         if request.headers.get("authorization") != f"Bearer {KEY}":
-            return httpx.Response(401, json={"detail": "The key is missing or wrong"})
+            return refusal(401, "key_wrong")
         path = request.url.path.removeprefix("/api/station")
         if path == "/state":
             return httpx.Response(200, json={"mode": self.mode})
         if path == "/dispatch" and self.dispatch_says:
+            self.orders.append(json.loads(request.content))
+            if isinstance(self.dispatch_says, Exception):
+                raise self.dispatch_says
             return self.dispatch_says
         if path == "/dispatch":
             order = json.loads(request.content)
@@ -159,31 +171,131 @@ async def test_a_server_that_is_away_leaves_divera_and_says_so(editor_client, se
     assert "example.ch" not in caplog.text and KEY not in caplog.text
 
 
-async def test_an_alarm_by_hand_names_every_id_and_says_whom_it_missed(editor_client, server, board, db_session):
+async def send(client, incident, *people, **over) -> httpx.Response:
+    order = {"personnel_ids": [str(p.id) for p in people], "title": "Nachalarm", "text": "Magazin"}
+    return await client.post(f"/api/divera/incidents/{incident.id}/alarm", json=order | over)
+
+
+async def test_an_alarm_by_hand_says_whom_it_missed(editor_client, server, board, db_session):
     _, incident, anna, beat = board
-    server.unknown = [{"provider": "divera", "external_id": "101"}]
     target = (await editor_client.get("/api/divera/alarm-target")).json()
     assert (target["provider"], target["mode"], target["linked_personnel_ids"]) == ("kp-alarm", "live", [str(anna.id)])
-    order = {
-        "personnel_ids": [str(anna.id), str(beat.id)],
-        "title": "Nachalarm",
-        "text": "Magazin",
-        "expected_provider": "kp-alarm",
-        "expected_mode": "live",
-        "order_ref": "order-0001",
-    }
     for repeated in (False, True):
-        sent = (await editor_client.post(f"/api/divera/incidents/{incident.id}/alarm", json=order)).json()
-        # one unknown id is no gap: the server found them by the other one
+        shown = {"expected_provider": "kp-alarm", "expected_mode": "live"}
+        sent = (await send(editor_client, incident, anna, beat, **shown)).json()
         assert [r["name"] for r in sent["sent"]] == ["Muster Anna"]
         assert [r["name"] for r in sent["skipped"]] == ["Beispiel Beat"]
         assert (sent["mode"], sent["phones"], sent["without_phone"], sent["repeated"]) == ("live", 2, 1, repeated)
-    assert {i["external_id"] for i in server.orders[0]["identities"]} == {"101", "7"}
-    assert [o["external_ref"] for o in server.orders] == ["order-0001", "order-0001"]
     logged = (
         (await db_session.execute(select(AuditLog).where(AuditLog.action_type == "divera_alarm"))).scalars().first()
     )
     assert logged and logged.changes_json["divera_alarm_id"] == "hand-1"
+
+
+@pytest.mark.parametrize(("roster", "named"), [("roster", "7"), (None, "101")])
+async def test_a_person_is_named_by_one_id_that_of_the_roster(
+    editor_client, server, board, db_session, monkeypatch, roster, named
+):
+    """Two ids can belong to two people of KP Alarm: both would ring."""
+    _, incident, anna, beat = board
+    db_session.add(PersonnelExternalIdentity(personnel_id=beat.id, provider="hr", external_id="9"))
+    if roster:
+        monkeypatch.setattr(settings, "roster_snapshot_source", "https://example.ch/roster.json")
+        good = {"provider": roster, "generatedAt": "2026-01-01T00:00:00Z", "sha256": "0", "count": 2}
+        db_session.add(Setting(key="roster_snapshot.status", value=json.dumps({"lastGood": good})))
+    await db_session.commit()
+    assert (await send(editor_client, incident, anna, beat)).status_code == 200
+    assert [i["external_id"] for i in server.orders[0]["identities"]] == [named, "9"]
+
+
+async def test_every_device_gets_the_same_reference_for_the_same_order(
+    editor_client, admin_client, server, board, db_session
+):
+    """The reference is made here: the board of another device knows nothing of the first try."""
+    _, incident, anna, _ = board
+
+    async def age(**by) -> None:
+        past = timedelta(**by)
+        await db_session.execute(
+            update(AlarmOrder).values(created_at=AlarmOrder.created_at - past, rang_at=AlarmOrder.rang_at - past)
+        )
+        await db_session.commit()
+
+    server.dispatch_says = httpx.Response(504)
+    await send(editor_client, incident, anna)
+    await age(hours=5)
+    server.dispatch_says = None
+    await send(admin_client, incident, anna)
+    await send(editor_client, incident, anna)
+    await send(editor_client, incident, anna, text="Anderer Ort")
+    await age(minutes=11)
+    await send(editor_client, incident, anna)
+    lost, answered, second_press, other_words, later = [o["external_ref"] for o in server.orders]
+    assert lost == answered == second_press
+    assert len({lost, other_words, later}) == 3
+
+
+async def test_an_order_without_an_answer_goes_to_divera_on_the_operators_word_only(
+    editor_client, server, board, db_session, monkeypatch
+):
+    _, incident, anna, _ = board
+    db_session.expunge_all()  # a refusal rolls back, and the test still needs their ids
+    monkeypatch.setattr(settings, "divera_access_key", "TEST-KEY")
+    by_divera = []
+
+    async def divera(_self, **order):
+        by_divera.append(order)
+        return AlarmResult(provider_alarm_id=1)
+
+    monkeypatch.setattr(DiveraAlarmProvider, "send_alarm", divera)
+    server.dispatch_says = httpx.ReadTimeout("late")
+    assert (await send(editor_client, incident, anna)).json()["code"] == "alerting_no_answer"
+    server.down = True
+    for words in ({}, {"title": "Anders"}):
+        r = await send(editor_client, incident, anna, **words)
+        assert (r.status_code, r.json()["code"], by_divera) == (409, "alerting_unanswered", [])
+    r = await send(editor_client, incident, anna, despite_unanswered=True)
+    assert (r.status_code, len(by_divera)) == (200, 1)
+
+
+async def test_a_trial_run_or_a_refusal_does_not_hold_the_reference(editor_client, server, board, db_session):
+    """⚠️ Else the first real alarm after the trial would be a repeat of it, and ring nobody."""
+    _, incident, anna, _ = board
+    server.mode = "shadow"
+    await send(editor_client, incident, anna, expected_mode="shadow")
+    server.mode, server.dispatch_says = "live", refusal(503, "not_sent")
+    await send(editor_client, incident, anna)
+    assert await db_session.scalar(select(func.count()).select_from(AlarmOrder)) == 0
+    server.dispatch_says = httpx.Response(504)
+    await send(editor_client, incident, anna)
+    server.dispatch_says = refusal(503, "not_sent")
+    await send(editor_client, incident, anna)
+    # the first try is still open
+    assert await db_session.scalar(select(func.count()).select_from(AlarmOrder)) == 1
+
+
+async def test_no_database_connection_is_held_while_the_mode_is_asked(
+    editor_client, server, board, db_session, monkeypatch
+):
+    held = []
+
+    async def mode() -> str:
+        held.append(db_session.in_transaction())
+        return "live"
+
+    monkeypatch.setattr(alarm_server, "mode", mode)
+    await editor_client.get("/api/divera/alarm-target")
+    await send(editor_client, board[1], board[2])
+    assert held == [False, False]
+
+
+@pytest.mark.parametrize("url", ["http://alarm.example.ch", "http://10.0.0.5:8000", "http://localhost.example.ch"])
+async def test_the_key_travels_over_https_only(server, monkeypatch, url):
+    with pytest.raises(ValueError, match="https"):
+        Settings(alarm_server_url=url)
+    monkeypatch.setattr(settings, "alarm_server_url", url)
+    assert await alarm_server.mode() is None
+    assert Settings(alarm_server_url="http://localhost:8080").alarm_server_url == "http://localhost:8080"
 
 
 async def test_an_order_in_another_mode_than_shown_sends_nothing(editor_client, server, board, monkeypatch):
@@ -214,18 +326,33 @@ async def test_a_trial_run_does_not_take_the_divera_alarm_away(editor_client, se
     assert (target["provider"], target["mode"]) == ("divera", "live")
 
 
-async def test_no_answer_can_have_arrived_and_a_refusal_has_not(editor_client, server, board):
-    _, incident, anna, _ = board
-    order = {"personnel_ids": [str(anna.id)], "title": "Probe", "text": "x"}
-    url = f"/api/divera/incidents/{incident.id}/alarm"
-    for status, body, code in (
-        (502, {"message": "Application failed to respond"}, "alerting_no_answer"),
-        (503, {"detail": {"code": "unknown", "message": "Vielleicht gesendet"}}, "alerting_no_answer"),
-        (503, {"detail": "Nichts gesendet"}, "alerting_send_failed"),
-    ):
-        server.dispatch_says = httpx.Response(status, json=body)
-        r = await editor_client.post(url, json=order)
-        assert (r.status_code, r.json()["code"]) == (502, code)
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(200, html="<h1>Welcome</h1>"),
+        httpx.Response(200, json={"ok": True}),
+        httpx.Response(302, headers={"location": "https://example.ch"}),
+        httpx.Response(403, html="Forbidden"),
+        httpx.Response(502, json={"message": "Application failed to respond"}),
+        httpx.Response(503, json={"detail": "Service unavailable"}),
+        httpx.Response(503, json={"detail": {"code": "maintenance", "message": "Later"}}),
+        refusal(503, "unknown"),
+        httpx.RemoteProtocolError("cut"),
+    ],
+    ids=str,
+)
+async def test_what_is_not_kp_alarms_own_answer_is_perhaps_sent(editor_client, server, board, answer):
+    server.dispatch_says = answer
+    r = await send(editor_client, board[1], board[2])
+    assert (r.status_code, r.json()["code"]) == (502, "alerting_no_answer")
+
+
+@pytest.mark.parametrize("answer", [refusal(503, "not_sent"), refusal(422, "nobody"), httpx.ConnectError("no route")])
+async def test_a_refusal_of_kp_alarm_sent_nothing_and_speaks_our_words(editor_client, server, board, caplog, answer):
+    server.dispatch_says = answer
+    r = await send(editor_client, board[1], board[2])
+    assert (r.status_code, r.json()["code"]) == (502, "alerting_send_failed")
+    assert SECRET_WORDS not in r.text and SECRET_WORDS not in caplog.text
 
 
 async def test_a_staging_copy_and_a_viewer_ring_nobody(editor_client, viewer_client, server, board, monkeypatch):

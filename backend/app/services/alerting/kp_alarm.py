@@ -7,14 +7,25 @@ from .base import (
     AlarmNoAnswerError,
     AlarmResult,
     AlarmSendError,
+    AlarmTakenError,
     MessageNotSupportedError,
     MessageResult,
 )
 
+#: Our own words for a refusal. Those of the other server go neither to the board nor into a log.
+_SAYS = {
+    "nobody": "KP Alarm kennt keine dieser Personen",
+    "invalid": "KP Alarm kann dieses Aufgebot nicht lesen",
+    "not_sent": "KP Alarm kann im Moment nicht senden",
+    "sending_off": "Der Alarmversand von KP Alarm ist ausgeschaltet",
+    "key_wrong": "KP Alarm lehnt den Schlüssel ab",
+    "right_missing": "Der Schlüssel darf bei KP Alarm nicht alarmieren",
+    "no_consumer": "KP Alarm lehnt den Schlüssel ab",
+}
+
 
 class KpAlarmProvider:
-    """People are named by every id the station knows of them (``provider:external_id``): the
-    alarm server finds them by any one, and names those it does not know."""
+    """People are named by one id each, ``provider:external_id``. The alarm server names those it does not know."""
 
     slug = "kp-alarm"
     display_name = "KP Alarm"
@@ -53,13 +64,15 @@ class KpAlarmProvider:
                 }
             )
         except alarm_server.AlarmServerError as e:
-            if e.problem == "unreachable":
+            if e.maybe_sent:
                 raise AlarmNoAnswerError("Keine Antwort von KP Alarm") from e
-            detail = e.body.get("detail") if isinstance(e.body, dict) else None
-            if isinstance(detail, dict) and detail.get("code") == "crew_sender_mode":
+            if e.code == "crew_sender_mode":
                 raise AlarmModeChangedError("KP Alarm läuft anders als angezeigt") from e
-            said = detail.get("message") if isinstance(detail, dict) else detail
-            raise AlarmSendError(said if isinstance(said, str) else f"KP Alarm: HTTP {e.status}") from e
+            if e.code == "crew_other_target":
+                raise AlarmTakenError("Dieses Aufgebot ging schon an andere Empfänger. Text ändern") from e
+            if e.problem == "unreachable":
+                raise AlarmSendError("KP Alarm ist nicht erreichbar") from e
+            raise AlarmSendError(_SAYS.get(e.code or "", "KP Alarm hat das Aufgebot abgelehnt")) from e
         return AlarmResult(
             provider_alarm_id=sent.alarm_id,
             count_recipients=None,

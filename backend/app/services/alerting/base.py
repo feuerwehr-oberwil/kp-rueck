@@ -19,6 +19,10 @@ class AlarmNoAnswerError(AlarmSendError):
     """The provider did not answer: it can have arrived. Never call this one «not sent»."""
 
 
+class AlarmTakenError(AlarmSendError):
+    """The provider has this order already, for other people: it went out before."""
+
+
 class AlarmModeChangedError(AlarmSendError):
     """The provider runs in another mode than the operator saw, and sent nothing."""
 

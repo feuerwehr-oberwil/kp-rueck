@@ -95,6 +95,12 @@ async def read_status(db: AsyncSession) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
+async def roster_provider(db: AsyncSession) -> str:
+    """Who keeps the Mannschaft: the published roster where the station has one, else Divera."""
+    good = LastGood.from_json((await read_status(db) or {}).get("lastGood")) if configured() else None
+    return good.provider if good else "divera"
+
+
 async def _write_status(db: AsyncSession, status: dict[str, Any]) -> None:
     """Stage the status row in the CALLER's transaction — the report and the roster it
     describes commit together or not at all."""

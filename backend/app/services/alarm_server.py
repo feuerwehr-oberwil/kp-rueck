@@ -9,7 +9,8 @@ KP Rück is one of its consumers: it reads who is coming and it can order an ala
 * **Only a live, open alarm speaks.** In a trial run (``shadow``) no phone rang, so its «nobody
   answered» says nothing and must not hide the answers people gave in Divera.
 * **People are matched by an id that both know** (provider + external id), never by name.
-* An error never carries the address or the key.
+* An error never carries the address, the key or a word of the other server: the board and the log say our own
+  sentence for its ``code``.
 """
 
 import asyncio
@@ -18,7 +19,7 @@ import time
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 import httpx
@@ -33,6 +34,19 @@ logger = logging.getLogger(__name__)
 
 Mode = Literal["off", "shadow", "live"]
 Problem = Literal["unreachable", "refused"]
+#: Its refusals after which nothing went out (``unknown`` is not one of them).
+NOTHING_SENT = {
+    "crew_sender_mode",
+    "crew_other_target",
+    "unknown_target",
+    "nobody",
+    "invalid",
+    "not_sent",
+    "sending_off",
+    "key_wrong",
+    "right_missing",
+    "no_consumer",
+}
 
 READ_SECONDS = 5.0
 DISPATCH_SECONDS = 15.0
@@ -45,11 +59,14 @@ _MAX_NUMBER = 120
 
 
 class AlarmServerError(Exception):
-    """``unreachable``: no answer, so an order can have gone out. ``refused``: it said no."""
+    """``unreachable``: no answer. ``refused``: it, or something else at that address, said no.
 
-    def __init__(self, problem: Problem, status: int = 0, body: Any = None) -> None:
+    ⚠️ ``maybe_sent``: the request left and no answer of the server's own says that nothing went out. A page of a
+    proxy, also a «200» or a «503», proves nothing."""
+
+    def __init__(self, problem: Problem, status: int = 0, *, code: str | None = None, maybe_sent: bool = True) -> None:
         super().__init__(problem)
-        self.problem, self.status, self.body = problem, status, body
+        self.problem, self.status, self.code, self.maybe_sent = problem, status, code, maybe_sent
 
 
 class ExternalId(BaseModel):
@@ -96,29 +113,38 @@ def configured() -> bool:
     return bool(settings.alarm_server_url.strip() and settings.alarm_server_key.strip())
 
 
+def secure(url: str) -> bool:
+    """The key travels over https only; plain http to this machine is for a test."""
+    parts = urlsplit(url)
+    return parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1", "::1"))
+
+
 async def _call(method: str, path: str, *, json: dict[str, Any] | None = None, seconds: float = READ_SECONDS) -> Any:
     url = settings.alarm_server_url.strip().rstrip("/") + "/api/station" + path
+    if not secure(url):
+        raise AlarmServerError("unreachable", maybe_sent=False)
     headers = {"Authorization": f"Bearer {settings.alarm_server_key.strip()}"}
     try:
         async with asyncio.timeout(seconds), httpx.AsyncClient(timeout=seconds) as client:
             answer = await client.request(method, url, json=json, headers=headers)
-    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, ValueError) as e:
+    except (httpx.ConnectError, httpx.ConnectTimeout, httpx.InvalidURL, httpx.UnsupportedProtocol) as e:
+        logger.warning("Alarm server: no connection (%s)", type(e).__name__)
+        raise AlarmServerError("unreachable", maybe_sent=False) from None
+    except (httpx.HTTPError, TimeoutError, ValueError) as e:
         logger.warning("Alarm server: no answer (%s)", type(e).__name__)
         raise AlarmServerError("unreachable") from None
     try:
         body = answer.json()
     except ValueError:
         body = None
-    # Only the server's own 503 says that nothing happened, and not when it says «unknown» itself. Any other 5xx,
-    # a proxy's page or its JSON, leaves open whether an order went out.
-    said = body.get("detail") if answer.status_code == 503 and isinstance(body, dict) else None
-    if answer.is_server_error and (not said or (isinstance(said, dict) and said.get("code") == "unknown")):
-        logger.warning("Alarm server: HTTP %s", answer.status_code)
-        raise AlarmServerError("unreachable", answer.status_code)
-    if not answer.is_success or body is None:
-        logger.warning("Alarm server: refused with HTTP %s", answer.status_code)
-        raise AlarmServerError("refused", answer.status_code, body)
-    return body
+    if answer.is_success and body is not None:
+        return body
+    logger.warning("Alarm server: HTTP %s", answer.status_code)
+    detail = body.get("detail") if isinstance(body, dict) else None
+    code = detail.get("code") if isinstance(detail, dict) else None
+    if isinstance(code, str) and code in NOTHING_SENT:
+        raise AlarmServerError("refused", answer.status_code, code=code, maybe_sent=False)
+    raise AlarmServerError("unreachable" if answer.is_server_error else "refused", answer.status_code)
 
 
 async def mode() -> Mode | None:
@@ -130,7 +156,7 @@ async def mode() -> Mode | None:
 
 
 async def dispatch(order: dict[str, Any]) -> Dispatched:
-    """⚠️ After ``unreachable`` the alarm can have gone out: repeat it with the same ``external_ref`` only."""
+    """⚠️ After an error with ``maybe_sent`` repeat it with the same ``external_ref`` only."""
     try:
         return Dispatched.model_validate(await _call("POST", "/dispatch", json=order, seconds=DISPATCH_SECONDS))
     except ValidationError:

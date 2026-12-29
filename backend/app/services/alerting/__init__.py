@@ -23,6 +23,7 @@ from .base import (
     AlarmProvider,
     AlarmResult,
     AlarmSendError,
+    AlarmTakenError,
     MessageNotSupportedError,
     MessageResult,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "AlarmProvider",
     "AlarmResult",
     "AlarmSendError",
+    "AlarmTakenError",
     "KpAlarmProvider",
     "MessageNotSupportedError",
     "MessageResult",

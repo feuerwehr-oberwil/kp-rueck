@@ -49,15 +49,19 @@ async def set_identity(
     return identity
 
 
-async def get_all_identities(db: AsyncSession, personnel_ids: list[UUID] | None = None) -> dict[UUID, list[str]]:
-    """Map personnel_id -> every id of the person as ``provider:external_id`` (optionally restricted)."""
+async def get_one_identity(db: AsyncSession, first: str, personnel_ids: list[UUID] | None = None) -> dict[UUID, str]:
+    """Map personnel_id -> ONE id of the person as ``provider:external_id``, that of ``first`` before any other.
+
+    Never two: where they belong to two people of the other system, both would be alarmed."""
     identity = models.PersonnelExternalIdentity
-    query = select(identity.personnel_id, identity.provider, identity.external_id).order_by(identity.provider)
+    query = select(identity.personnel_id, identity.provider, identity.external_id).order_by(
+        identity.provider != first, identity.provider
+    )
     if personnel_ids is not None:
         query = query.where(identity.personnel_id.in_(personnel_ids))
-    out: dict[UUID, list[str]] = {}
+    out: dict[UUID, str] = {}
     for pid, provider, external_id in await db.execute(query):
-        out.setdefault(pid, []).append(f"{provider}:{external_id}")
+        out.setdefault(pid, f"{provider}:{external_id}")
     return out
 
 

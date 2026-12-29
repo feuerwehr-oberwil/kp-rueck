@@ -529,6 +529,15 @@ class Settings(BaseSettings):
     alarm_server_url: str = ""
     alarm_server_key: str = ""
 
+    @field_validator("alarm_server_url")
+    @classmethod
+    def alarm_server_is_https(cls, v: str) -> str:
+        """The key must not travel readable: https, or plain http to this machine (a test server)."""
+        host = urlsplit(v.strip()).hostname
+        if v.strip() and not v.strip().startswith("https://") and host not in ("localhost", "127.0.0.1", "::1"):
+            raise ValueError("ALARM_SERVER_URL must be https – plain http is for this machine only")
+        return v
+
     # Station index (optional — docs/ROSTER-SNAPSHOT.md «Station index», app/station_index.py):
     # ONE address for all the station's published data, an index.json listing the files by kind
     # with checksums. When it lists a roster, that roster is read and ROSTER_SNAPSHOT_SOURCE below

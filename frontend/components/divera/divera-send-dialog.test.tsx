@@ -70,7 +70,7 @@ async function open() {
 const press = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const NO_ANSWER = /Es ist vielleicht trotzdem angekommen/
 
-beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); api.getAlarmTarget.mockResolvedValue(DIVERA) })
+beforeEach(() => { vi.useFakeTimers(); api.getAlarmTarget.mockResolvedValue(DIVERA) })
 afterEach(() => {
   setAlarmProgress(op.id, { sending: false, unanswered: false })
   vi.useRealTimers()
@@ -237,7 +237,7 @@ describe('through KP Alarm', () => {
     expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/Kein Telefon klingelt/), expect.anything())
   })
 
-  it('repeats an unanswered order under its reference; after an answer the same words are a new alarm', async () => {
+  it('asks for the same order again without an answer, and says when it had gone out before', async () => {
     api.getAlarmTarget.mockResolvedValue(KP_ALARM)
     let server = answer()
     await open()
@@ -247,14 +247,21 @@ describe('through KP Alarm', () => {
     server = answer()
     press(/^Nochmals senden/)
     await server.comes({ ...BY_KP_ALARM, repeated: true })
-    expect(toast.warning).toHaveBeenLastCalledWith(expect.stringMatching(/schon beim ersten Versuch hinaus, an 2 Telefone/), expect.anything())
-    server = answer()
+    expect(toast.warning).toHaveBeenLastCalledWith(expect.stringMatching(/ging schon hinaus, an 2 Telefone/), expect.anything())
+    expect(orders()[1]).toEqual(orders()[0])
+  })
+
+  it('sends an order that perhaps went out through Divera only when the operator says so', async () => {
+    const server = answer()
+    await open()
     press(/^Aufgebot senden/)
-    await server.comes(BY_KP_ALARM)
-    const [first, second, third] = orders().map((o) => o.order_ref)
-    expect(first).toMatch(/^.{8,}$/)
-    expect(second).toBe(first)
-    expect(third).not.toBe(first)
+    await server.fails(new ApiError('vielleicht', 409, false, 'alerting_unanswered'))
+    expect(orders()).toHaveLength(1)
+    expect(orders()[0].despite_unanswered).toBe(false)
+    expect(screen.getByText(/Über DIVERA klingelt es dann ein zweites Mal/)).toBeInTheDocument()
+    answer()
+    press(/^Trotzdem über DIVERA senden/)
+    expect(orders()[1].despite_unanswered).toBe(true)
   })
 
   it('shows the present state when it is no longer as shown, and sends nothing by itself', async () => {
@@ -274,6 +281,6 @@ describe('through KP Alarm', () => {
     await open()
     press(/^Aufgebot senden/)
     await server.comes({ ...BY_KP_ALARM, without_phone: 1 })
-    expect(toast.warning).toHaveBeenCalledWith('Aufgebot an 2 Telefone gesendet', expect.objectContaining({ description: '1 ohne Telefon' }))
+    expect(toast.warning).toHaveBeenCalledWith('Aufgebot geht an 2 Telefone', expect.objectContaining({ description: '1 ohne Telefon' }))
   })
 })

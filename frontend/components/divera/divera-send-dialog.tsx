@@ -29,7 +29,6 @@ import { SubjectLine } from "@/components/ui/subject-line"
 import { incidentSubject } from "@/lib/incident-types"
 import { getMessageTemplates } from "@/lib/message-template"
 import { apiClient } from "@/lib/api-client"
-import { alarmOrderAnswered, alarmOrderRef } from "@/lib/alarm-order"
 import { setAlarmProgress, useAlarmProgress } from "@/lib/alarm-progress"
 import { isAlarmUnanswered } from "@/lib/api/resources/divera"
 import { ApiError, type ApiAlarmTarget, type ApiDiveraAlarmResult } from "@/lib/api/types"
@@ -119,6 +118,8 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
   const slow = useSettledAfter(open && isSending, SLOW_AFTER_MS)
   // Set by a send without a recipient: from then on the list says so.
   const [tried, setTried] = useState(false)
+  // An alarm of this Einsatz perhaps went out through KP Alarm: Divera only on the operator's word.
+  const [ringsTwice, setRingsTwice] = useState(false)
   // True once the async template fetch has populated title/text. Guards against
   // sending while the editable fields are still empty (the fetch hadn't resolved).
   const [templatesReady, setTemplatesReady] = useState(false)
@@ -143,6 +144,7 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
     setTarget(null)
     setPriority(false)
     setTried(false)
+    setRingsTwice(false)
     setTemplatesReady(false)
     // Prefill title/text from the editable templates (fetched async). Until this
     // resolves, the fields stay empty and the send button is disabled, so we can
@@ -209,7 +211,6 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
     const elsewhere = () =>
       shownId.current === id ? undefined : subject.number != null ? `${subject.number} · ${subject.place}` : subject.place
     const noAnswerToast = `alarm-no-answer:${id}`
-    const order = JSON.stringify([id, title, text, [...personnelIds].sort()])
     setAlarmProgress(id, { sending: true })
     try {
       const result = await apiClient.sendIncidentDiveraAlarm(id, {
@@ -219,9 +220,8 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
         priority,
         send_push: true, // push only — no SMS/call/mail
         ...(target?.provider ? { expected_provider: target.provider, expected_mode: target.mode } : {}),
-        ...(viaKpAlarm ? { order_ref: alarmOrderRef(order) } : {}),
+        despite_unanswered: ringsTwice,
       })
-      alarmOrderAnswered(order)
       if (result.success) {
         setAlarmProgress(id, { unanswered: false })
         toast.dismiss(noAnswerToast)
@@ -261,7 +261,14 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
         // Nothing went out. The window shows the present state; the next press confirms it.
         toast.warning(t("changed"), { description: elsewhere() })
         const now = await apiClient.getAlarmTarget().catch(() => null)
-        if (shownId.current === id) setTarget(now)
+        if (shownId.current === id) {
+          setTarget(now)
+          setRingsTwice(false)
+        }
+      } else if (error instanceof ApiError && error.code === "alerting_unanswered") {
+        // Nothing went out. The window says why, and its button now names the way.
+        if (shownId.current === id) setRingsTwice(true)
+        else toast.warning(t("perhapsSent"), { description: elsewhere() })
       } else if (error instanceof ApiError && error.status !== 401) {
         // 401: the session's own notice says it.
         toast.error(t("sendError"), { description: [elsewhere(), error.message].filter(Boolean).join(". ") })
@@ -396,7 +403,7 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
             />
 
             <FormMessage tone="advice">
-              {slow ? t(viaKpAlarm ? "stillSendingKpAlarm" : "stillSending") : noAnswer && !isSending ? `${t("noAnswerTitle")}. ${t(viaKpAlarm ? "noAnswerKpAlarm" : "noAnswer")}` : null}
+              {ringsTwice && !isSending ? t("perhapsSent") : slow ? t(viaKpAlarm ? "stillSendingKpAlarm" : "stillSending") : noAnswer && !isSending ? `${t("noAnswerTitle")}. ${t(viaKpAlarm ? "noAnswerKpAlarm" : "noAnswer")}` : null}
             </FormMessage>
 
             {/* Actions. A send cannot be taken back, so its window has no «Abbrechen». */}
@@ -416,7 +423,7 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
                 )}
                 {isSending
                   ? t("sending")
-                  : t(noAnswer ? "sendAgain" : "send", { count: selectedLinkedCount })}
+                  : t(ringsTwice ? "sendAnyway" : noAnswer ? "sendAgain" : "send", { count: selectedLinkedCount })}
               </Button>
             </DialogFooter>
           </div>

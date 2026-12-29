@@ -2478,3 +2478,21 @@ class TelemetryOutbox(Base):
 # (API, scheduler, seed script, test) imported the models. Imported last — it needs the
 # classes above.
 from .services import journal as _journal  # noqa: E402,F401
+
+
+class AlarmOrder(Base):
+    """An alarm by hand at KP Alarm, by the hash of its words and people (services/alarm_orders.py).
+
+    Its id names it there, so that the same order from another device rings nobody twice."""
+
+    __tablename__ = "alarm_orders"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    incident_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Tries whose outcome nobody knows (yet)
+    open_tries: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    rang_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

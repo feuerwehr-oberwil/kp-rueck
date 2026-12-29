@@ -26,7 +26,7 @@ from ..crud import special_functions as special_functions_crud
 from ..crud.locking import lock_incident
 from ..database import async_session_maker, deadlock_repeats, get_db
 from ..middleware.rate_limit import RateLimits, limiter
-from ..services import alerting, divera_responses, duplicates, incident_display
+from ..services import alarm_orders, alerting, divera_responses, duplicates, incident_display
 from ..services import settings as settings_service
 from ..services.alarm_attach import attach, fill_late_pin, try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
@@ -40,6 +40,7 @@ from ..services.divera_members import (
 )
 from ..services.divera_poller import divera_poller
 from ..services.rapport_rows import TYPE_LABELS
+from ..services.roster_snapshot_sync import roster_provider
 from ..utils.answers import DEMO_OFF, EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
@@ -115,12 +116,11 @@ async def _require_alerting_on(db: AsyncSession) -> None:
 
 async def _external_ids(
     db: AsyncSession, provider: alerting.AlarmProvider, personnel_ids: list[UUID] | None = None
-) -> dict[UUID, list[str]]:
-    """How to name our people to the provider: its own ids, and to KP Alarm every id we know."""
+) -> dict[UUID, str]:
+    """How to name our people to the provider: by its own id, and to KP Alarm by the one of our roster."""
     if provider.slug != alerting.KpAlarmProvider.slug:
-        own = await identities_crud.get_identity_map(db, provider.slug, personnel_ids)
-        return {pid: [external_id] for pid, external_id in own.items()}
-    return await identities_crud.get_all_identities(db, personnel_ids)
+        return await identities_crud.get_identity_map(db, provider.slug, personnel_ids)
+    return await identities_crud.get_one_identity(db, await roster_provider(db), personnel_ids)
 
 
 def _upstream_error(e: Exception) -> str:
@@ -781,7 +781,8 @@ async def _record_accepted_send(what: str, record: Callable[[AsyncSession], Awai
             400: "No alerting provider is configured.",
             403: "Alerting is off, or this deployment does not send.",
             404: NO_INCIDENT,
-            409: "The provider or its mode is not the one the page showed. Nothing was sent.",
+            409: "The provider or its mode is not the one the page showed, or an earlier alarm through KP Alarm "
+            "has no answer yet. Nothing was sent.",
             502: "The provider did not take the alarm, or gave no answer: then it can have arrived.",
         }
     ),
@@ -801,6 +802,7 @@ async def send_incident_alarm(
     incident; anyone not linked to the provider is skipped and reported, not
     silently dropped.
     """
+    await db.commit()  # nothing is pending; no connection is held while KP Alarm is asked for its mode
     target = await alerting.get_incident_provider()
     if target is None:
         raise CodedHTTPException(
@@ -843,7 +845,7 @@ async def send_incident_alarm(
 
     sent: list[schemas.DiveraAlarmRecipient] = []
     skipped: list[schemas.DiveraAlarmRecipient] = []
-    external_ids: dict[UUID, list[str]] = {}
+    external_ids: dict[UUID, str] = {}
     for pid in request_data.personnel_ids:
         person = await personnel_crud.get_personnel(db, pid)
         if person is None:
@@ -870,14 +872,11 @@ async def send_incident_alarm(
             schemas.DiveraAlarmRecipient(
                 personnel_id=pid,
                 name=person.name,
-                divera_user_id=int(known_as[0]) if known_as[0].isdigit() else None,
+                divera_user_id=int(known_as) if known_as.isdigit() else None,
             )
         )
 
-    # Divera updates one alarm per Einsatz. At KP Alarm each order is an alarm of its own.
     foreign_id = f"kprueck-{incident_id}"
-    if provider.slug == alerting.KpAlarmProvider.slug:
-        foreign_id = request_data.order_ref or f"{foreign_id}-{uuid4()}"
 
     if not sent:
         return schemas.DiveraAlarmResponse(
@@ -931,10 +930,23 @@ async def send_incident_alarm(
     # open, so the call below argues only with plain values.
     # Every recipient appended to `sent` above carries a non-None personnel_id and a matching
     # external_ids entry; the schema type (UUID | None) is wider.
-    alarm_external_ids = [e for r in sent for e in external_ids[r.personnel_id]]  # type: ignore[index]
+    alarm_external_ids = [external_ids[r.personnel_id] for r in sent]  # type: ignore[index]
     alarm_address = incident.location_address
     alarm_lat = float(incident.location_lat) if incident.location_lat is not None else None
     alarm_lng = float(incident.location_lng) if incident.location_lng is not None else None
+
+    # Divera updates one alarm per Einsatz. At KP Alarm each order is an alarm of its own.
+    order: UUID | None = None
+    if provider.slug == alerting.KpAlarmProvider.slug:
+        key = alarm_orders.fingerprint(external_ids, title, text, alarm_address or "")
+        order = await alarm_orders.reference(db, incident_id, key)
+        foreign_id = f"{foreign_id}-{order}"
+    elif not request_data.despite_unanswered and await alarm_orders.unanswered(db, incident_id):
+        raise CodedHTTPException(
+            status.HTTP_409_CONFLICT,
+            ErrorCode.ALERTING_UNANSWERED,
+            f"Vielleicht ging schon ein Aufgebot über KP Alarm hinaus. Über {provider.display_name} klingelt es dann nochmals",
+        )
 
     # Hand the pooled connection back before talking to the provider. `send_alarm` looks for an
     # earlier alarm and then tries three times against a 15 s timeout, so the worst case is
@@ -969,11 +981,18 @@ async def send_incident_alarm(
         )
     except alerting.AlarmSendError as e:
         logger.error("%s alarm failed for incident %s: %s", provider.slug, incident_id, e)
+        if order and isinstance(e, alerting.AlarmTakenError):
+            await alarm_orders.rang(db, order)
+        elif order and not isinstance(e, alerting.AlarmNoAnswerError):
+            await alarm_orders.not_sent(db, order)
+        await db.commit()
         raise _send_failed(e) from e
 
-    # One of somebody's ids is enough for the provider to find them.
-    unknown = set(result.unknown_ids)
-    missed = [r for r in sent if r.personnel_id and unknown.issuperset(external_ids[r.personnel_id])]
+    if order:
+        outcome = alarm_orders.rang if result.mode == "live" and result.phones else alarm_orders.forget
+        await _record_accepted_send("alarm", lambda record_db: outcome(record_db, order))
+
+    missed = [r for r in sent if r.personnel_id and external_ids[r.personnel_id] in result.unknown_ids]
     sent = [r for r in sent if r not in missed]
     skipped += [r.model_copy(update={"reason": f"bei {provider.display_name} nicht bekannt"}) for r in missed]
 
@@ -1018,6 +1037,7 @@ async def send_incident_alarm(
 @router.get("/alarm-target", response_model=schemas.AlarmTarget)
 async def get_alarm_target(current_user: CurrentEditor, db: AsyncSession = Depends(get_db)) -> schemas.AlarmTarget:
     """Who alarms the people of an Einsatz now, whether phones ring, and whom it can reach."""
+    await db.commit()  # nothing is pending; no connection is held while KP Alarm is asked for its mode
     target = await alerting.get_incident_provider()
     if target is None:
         return schemas.AlarmTarget()

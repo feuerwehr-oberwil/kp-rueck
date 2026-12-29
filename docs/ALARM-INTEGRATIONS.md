@@ -429,7 +429,7 @@ die Antworten. KP Rück liest und fragt dort nur – es kennt keine Telefone und
 selbst. Freiwillig, aus, bis beide Werte gesetzt sind:
 
 ```
-ALARM_SERVER_URL=https://alarm.example.ch   # ohne Pfad
+ALARM_SERVER_URL=https://alarm.example.ch   # ohne Pfad, nur https (http nur für einen Testserver auf dieser Maschine)
 ALARM_SERVER_KEY=…                          # Schlüssel aus KP Alarm: Antworten mit Namen, alarmieren
 ```
 
@@ -438,7 +438,8 @@ Der Schlüssel bleibt im Backend, die Tafel sieht ihn nie.
 - **Gleicher Alarm = gleiche Nummer.** Ein Alarm wird nur über die Nummer des Alarmierungssystems
   gefunden (`divera_number`, bei anderen Quellen `source_id`), nie über Titel oder Zeit.
 - **Gleiche Person = gemeinsame Id** (`personnel_external_identities`: Anbieter + Id), nie der Name.
-  Wer keine gemeinsame Id hat, wird nur gezählt.
+  Wer keine gemeinsame Id hat, wird nur gezählt. Ein Aufgebot nennt pro Person **eine** Id: jene des publizierten
+  Personenstamms, sonst jene von DIVERA, sonst eine andere. Zwei Ids könnten bei KP Alarm zwei Personen gehören.
 - **«Anrückend»:** Läuft ein Alarm bei KP Alarm **scharf und offen**, stehen dessen Antworten statt
   jener aus DIVERA, dazu die Zahl der offenen. Im Probebetrieb hat kein Telefon geklingelt – dann
   bleiben die DIVERA-Antworten stehen. Antwortet KP Alarm nicht, steht das im Block.
@@ -449,8 +450,15 @@ Der Schlüssel bleibt im Backend, die Tafel sieht ihn nie.
   funktionierenden Weg weg. Eine Feuerwehr ohne DIVERA sieht im Fenster, dass kein Telefon klingelt.
   - Die Tafel schickt mit, was sie gezeigt hat (`expected_provider`, `expected_mode`). Gilt es nicht
     mehr, wird nichts gesendet (409 `alerting_changed`) und das Fenster zeigt den neuen Stand.
-  - Dasselbe Aufgebot nochmals trägt dieselbe `order_ref`, bis eine Antwort kam: Kein Telefon klingelt
-    zweimal. Keine Antwort oder ein 503 mit `unknown` heisst «vielleicht gesendet».
+  - Den Namen eines Aufgebots macht das Backend (`alarm_orders`), nicht die Tafel: Gleicher Einsatz, gleiche
+    Personen und gleicher Text sind auf jedem Gerät dasselbe Aufgebot, solange niemand weiss, ob es hinausging
+    (bis zu einem Tag), und noch 10 Minuten, nachdem es geklingelt hat. Kein Telefon klingelt zweimal.
+  - Nur eine eigene Absage von KP Alarm oder gar keine Verbindung heisst «nicht gesendet». Alles andere – keine
+    Antwort, die Seite eines Proxys, auch ein fremdes 200 – heisst «vielleicht gesendet».
+  - Solange ein Aufgebot des Einsatzes «vielleicht gesendet» ist, geht keines von selbst über DIVERA (409
+    `alerting_unanswered`). Das Fenster sagt es, und «Trotzdem über DIVERA senden» schickt
+    `despite_unanswered: true`.
+  - Tafel und Log zeigen für die Codes von KP Alarm eigene Sätze, nie dessen Text.
   - Der Schalter `alerting.enabled`, die Übung und der Rollen-Riegel gelten wie bei DIVERA.
 - Mitteilungen und der Testalarm der Einstellungen gehen weiterhin nur über DIVERA.
 
