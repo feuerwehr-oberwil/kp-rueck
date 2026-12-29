@@ -9,19 +9,19 @@ Why these tests build their own sessions: the `db_session` and `client` fixtures
 session on ONE connection inside an outer transaction that is rolled back afterwards. That
 serialises everything by construction, so a test written on top of them can only ever make
 two *sequential* calls — which the buggy code passes. These open independent sessions on the
-shared test engine, commit for real, and therefore clean up after themselves.
+shared test engine and commit for real; `real_commits` empties the tables afterwards.
 """
 
 import asyncio
 import itertools
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.config import settings as app_settings
@@ -37,7 +37,7 @@ TIMEOUT_SECONDS = 15.0
 
 
 @pytest_asyncio.fixture
-async def sessions(test_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+async def sessions(test_engine: AsyncEngine, real_commits: None) -> async_sessionmaker[AsyncSession]:
     """Session factory whose sessions really commit, each on its own connection."""
     return async_sessionmaker(bind=test_engine, expire_on_commit=False)
 
@@ -45,14 +45,8 @@ async def sessions(test_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]
 @pytest_asyncio.fixture
 async def make_event(
     sessions: async_sessionmaker[AsyncSession],
-) -> AsyncIterator[Callable[..., Coroutine[Any, Any, UUID]]]:
-    """Create throwaway Ereignisse that survive a commit, and remove them again afterwards.
-
-    Everything here is created by the test itself in the test database; nothing pre-existing
-    is ever archived or deleted. Cleanup covers the audit rows too, since those deliberately
-    outlive the event they describe.
-    """
-    created: list[UUID] = []
+) -> Callable[..., Coroutine[Any, Any, UUID]]:
+    """Create throwaway Ereignisse that survive a commit."""
 
     async def _make(*, archived: bool, incident_titles: tuple[str, ...] = ()) -> UUID:
         event_id = uuid4()
@@ -77,15 +71,9 @@ async def make_event(
                     )
                 )
             await session.commit()
-        created.append(event_id)
         return event_id
 
-    yield _make
-
-    async with sessions() as session:
-        await session.execute(delete(AuditLog).where(AuditLog.resource_id.in_(created)))
-        await session.execute(delete(Event).where(Event.id.in_(created)))
-        await session.commit()
+    return _make
 
 
 async def _wait_until_blocked_or_done(engine: AsyncEngine, task: asyncio.Task[Any]) -> None:
