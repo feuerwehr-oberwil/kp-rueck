@@ -781,8 +781,8 @@ async def _record_accepted_send(what: str, record: Callable[[AsyncSession], Awai
             400: "No alerting provider is configured.",
             403: "Alerting is off, or this deployment does not send.",
             404: NO_INCIDENT,
-            409: "The provider or its mode is not the one the page showed, or an earlier alarm through KP Alarm "
-            "has no answer yet. Nothing was sent.",
+            409: "The provider or its mode is not the one the page showed, or an alarm went out through KP Alarm "
+            "a moment ago, or perhaps did. Nothing was sent.",
             502: "The provider did not take the alarm, or gave no answer: then it can have arrived.",
         }
     ),
@@ -941,11 +941,13 @@ async def send_incident_alarm(
         key = alarm_orders.fingerprint(external_ids, title, text, alarm_address or "")
         order = await alarm_orders.reference(db, incident_id, key)
         foreign_id = f"{foreign_id}-{order}"
-    elif not request_data.despite_unanswered and await alarm_orders.unanswered(db, incident_id):
+    elif not request_data.despite_earlier and (earlier := await alarm_orders.earlier(db, incident_id)):
+        code, went = {
+            "rang": (ErrorCode.ALERTING_RANG, "Vor Kurzem ging ein Aufgebot über KP Alarm hinaus"),
+            "perhaps": (ErrorCode.ALERTING_UNANSWERED, "Vielleicht ging schon ein Aufgebot über KP Alarm hinaus"),
+        }[earlier]
         raise CodedHTTPException(
-            status.HTTP_409_CONFLICT,
-            ErrorCode.ALERTING_UNANSWERED,
-            f"Vielleicht ging schon ein Aufgebot über KP Alarm hinaus. Über {provider.display_name} klingelt es dann nochmals",
+            status.HTTP_409_CONFLICT, code, f"{went}. Über {provider.display_name} klingelt es dann nochmals"
         )
 
     # Hand the pooled connection back before talking to the provider. `send_alarm` looks for an
@@ -983,8 +985,9 @@ async def send_incident_alarm(
         logger.error("%s alarm failed for incident %s: %s", provider.slug, incident_id, e)
         if order and isinstance(e, alerting.AlarmTakenError):
             await alarm_orders.rang(db, order)
-        elif order and not isinstance(e, alerting.AlarmNoAnswerError):
-            await alarm_orders.not_sent(db, order)
+        elif order and not isinstance(e, alerting.AlarmNoAnswerError) and await alarm_orders.not_sent(db, order):
+            # ⚠️ This try sent nothing, but an earlier one has no answer yet: only a confirmed order clears that.
+            e = alerting.AlarmNoAnswerError(str(e))
         await db.commit()
         raise _send_failed(e) from e
 

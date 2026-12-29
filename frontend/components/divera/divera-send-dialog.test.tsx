@@ -251,17 +251,29 @@ describe('through KP Alarm', () => {
     expect(orders()[1]).toEqual(orders()[0])
   })
 
-  it('sends an order that perhaps went out through Divera only when the operator says so', async () => {
+  it('leaves alone whom the operator unticked while KP Alarm is still asked', async () => {
+    let known = (_: typeof KP_ALARM) => {}
+    api.getAlarmTarget.mockReturnValue(new Promise((done) => { known = done }))
+    await open()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Muster Anna/ }))
+    await act(async () => known(KP_ALARM))
+    expect(screen.getByRole('checkbox', { name: /Muster Anna/ })).not.toBeChecked()
+  })
+
+  it.each([
+    ['alerting_unanswered', /Vielleicht ging schon.*Über DIVERA klingelt es dann ein zweites Mal/],
+    ['alerting_rang', /Vor Kurzem ging ein Aufgebot.*Über DIVERA klingelt es dann ein zweites Mal/],
+  ])('sends through Divera what went out before only when the operator says so: %s', async (code, says) => {
     const server = answer()
     await open()
     press(/^Aufgebot senden/)
-    await server.fails(new ApiError('vielleicht', 409, false, 'alerting_unanswered'))
+    await server.fails(new ApiError('klingelt zweimal', 409, false, code))
     expect(orders()).toHaveLength(1)
-    expect(orders()[0].despite_unanswered).toBe(false)
-    expect(screen.getByText(/Über DIVERA klingelt es dann ein zweites Mal/)).toBeInTheDocument()
+    expect(orders()[0].despite_earlier).toBe(false)
+    expect(screen.getByText(says)).toBeInTheDocument()
     answer()
     press(/^Trotzdem über DIVERA senden/)
-    expect(orders()[1].despite_unanswered).toBe(true)
+    expect(orders()[1].despite_earlier).toBe(true)
   })
 
   it('shows the present state when it is no longer as shown, and sends nothing by itself', async () => {

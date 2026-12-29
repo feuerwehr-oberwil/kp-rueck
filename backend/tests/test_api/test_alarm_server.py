@@ -254,8 +254,46 @@ async def test_an_order_without_an_answer_goes_to_divera_on_the_operators_word_o
     for words in ({}, {"title": "Anders"}):
         r = await send(editor_client, incident, anna, **words)
         assert (r.status_code, r.json()["code"], by_divera) == (409, "alerting_unanswered", [])
-    r = await send(editor_client, incident, anna, despite_unanswered=True)
+    r = await send(editor_client, incident, anna, despite_earlier=True)
     assert (r.status_code, len(by_divera)) == (200, 1)
+
+
+async def test_an_order_that_rang_does_not_ring_again_through_divera_by_itself(
+    editor_client, admin_client, server, board, db_session, monkeypatch
+):
+    """KP Alarm goes down, and another device repeats the order."""
+    _, incident, anna, _ = board
+    monkeypatch.setattr(settings, "divera_access_key", "TEST-KEY")
+    by_divera = []
+
+    async def divera(_self, **order):
+        by_divera.append(order)
+        return AlarmResult(provider_alarm_id=1)
+
+    monkeypatch.setattr(DiveraAlarmProvider, "send_alarm", divera)
+    db_session.expunge_all()  # a refusal rolls back, and the test still needs their ids
+    assert (await send(editor_client, incident, anna)).json()["phones"] == 2
+    server.down = True
+    r = await send(admin_client, incident, anna)
+    assert (r.status_code, r.json()["code"], by_divera) == (409, "alerting_rang", [])
+    await db_session.execute(update(AlarmOrder).values(rang_at=AlarmOrder.rang_at - timedelta(minutes=11)))
+    await db_session.commit()
+    assert (await send(admin_client, incident, anna)).status_code == 200
+    assert len(by_divera) == 1
+
+
+@pytest.mark.parametrize(
+    "answer", [refusal(503, "not_sent"), refusal(409, "crew_sender_mode"), httpx.ConnectError("no route")]
+)
+async def test_a_refusal_after_a_lost_answer_does_not_say_that_nothing_went_out(
+    editor_client, admin_client, server, board, answer
+):
+    _, incident, anna, _ = board
+    server.dispatch_says = httpx.Response(504)
+    await send(editor_client, incident, anna)
+    server.dispatch_says = answer
+    r = await send(admin_client, incident, anna)
+    assert (r.status_code, r.json()["code"]) == (502, "alerting_no_answer")
 
 
 async def test_a_trial_run_or_a_refusal_does_not_hold_the_reference(editor_client, server, board, db_session):

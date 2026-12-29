@@ -2,17 +2,18 @@
 
 KP Alarm rings nobody twice for one reference. So the same order – same Einsatz, same people, same words – keeps its
 reference while nobody knows whether it went out, and for some minutes after it rang: a second device, a reopened
-window or a second press must not ring the crew again. And while one is open, no alarm of that Einsatz goes to Divera
-without the operator's word (``unanswered``).
+window or a second press must not ring the crew again. And as long as that lasts, no alarm of that Einsatz goes to
+Divera without the operator's word (``earlier``).
 """
 
 import hashlib
 import json
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import ColumnElement, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..crud.locking import lock_incident
@@ -30,6 +31,14 @@ def fingerprint(people: Iterable[UUID], *words: str) -> str:
     return hashlib.sha256(json.dumps(same).encode()).hexdigest()
 
 
+def _counts(now: datetime) -> ColumnElement[bool]:
+    """It rang a moment ago, or nobody knows whether it went out."""
+    return or_(
+        AlarmOrder.rang_at > now - SAME_ORDER,
+        AlarmOrder.rang_at.is_(None) & (AlarmOrder.created_at > now - OPEN_ORDER),
+    )
+
+
 async def reference(db: AsyncSession, incident_id: UUID, key: str) -> UUID:
     """The order this one is, committed BEFORE anything is sent. Then call ``rang``, ``forget`` or ``not_sent``;
     none of them when the outcome is not known."""
@@ -40,10 +49,7 @@ async def reference(db: AsyncSession, incident_id: UUID, key: str) -> UUID:
         .where(
             AlarmOrder.incident_id == incident_id,
             AlarmOrder.fingerprint == key,
-            or_(
-                AlarmOrder.rang_at > now - SAME_ORDER,
-                AlarmOrder.rang_at.is_(None) & (AlarmOrder.created_at > now - OPEN_ORDER),
-            ),
+            _counts(now),
         )
         .order_by(AlarmOrder.created_at.desc())
         .limit(1)
@@ -71,25 +77,22 @@ async def forget(db: AsyncSession, order_id: UUID) -> None:
     await db.execute(delete(AlarmOrder).where(AlarmOrder.id == order_id))
 
 
-async def not_sent(db: AsyncSession, order_id: UUID) -> None:
-    """This try sent nothing. An earlier one without an answer keeps the order open."""
+async def not_sent(db: AsyncSession, order_id: UUID) -> bool:
+    """This try sent nothing. True = the order all the same went out earlier, or perhaps did."""
     await db.execute(update(AlarmOrder).where(AlarmOrder.id == order_id).values(open_tries=AlarmOrder.open_tries - 1))
     await db.execute(
         delete(AlarmOrder).where(AlarmOrder.id == order_id, AlarmOrder.open_tries <= 0, AlarmOrder.rang_at.is_(None))
     )
+    return await db.scalar(select(AlarmOrder.id).where(AlarmOrder.id == order_id)) is not None
 
 
-async def unanswered(db: AsyncSession, incident_id: UUID) -> bool:
-    """An alarm of this Einsatz perhaps went out through KP Alarm. Whatever its words: people and text differ
-    easily between the two ways."""
-    return bool(
-        await db.scalar(
-            select(AlarmOrder.id)
-            .where(
-                AlarmOrder.incident_id == incident_id,
-                AlarmOrder.rang_at.is_(None),
-                AlarmOrder.created_at > datetime.now(UTC) - OPEN_ORDER,
-            )
-            .limit(1)
-        )
+async def earlier(db: AsyncSession, incident_id: UUID) -> Literal["rang", "perhaps"] | None:
+    """An alarm of this Einsatz went out through KP Alarm a moment ago, or perhaps did. Whatever its words: people
+    and text differ easily between the two ways."""
+    rows = await db.scalars(
+        select(AlarmOrder.rang_at).where(AlarmOrder.incident_id == incident_id, _counts(datetime.now(UTC)))
     )
+    found = rows.all()
+    if not found:
+        return None
+    return "rang" if any(found) else "perhaps"

@@ -455,9 +455,10 @@ Der Schlüssel bleibt im Backend, die Tafel sieht ihn nie.
     (bis zu einem Tag), und noch 10 Minuten, nachdem es geklingelt hat. Kein Telefon klingelt zweimal.
   - Nur eine eigene Absage von KP Alarm oder gar keine Verbindung heisst «nicht gesendet». Alles andere – keine
     Antwort, die Seite eines Proxys, auch ein fremdes 200 – heisst «vielleicht gesendet».
-  - Solange ein Aufgebot des Einsatzes «vielleicht gesendet» ist, geht keines von selbst über DIVERA (409
-    `alerting_unanswered`). Das Fenster sagt es, und «Trotzdem über DIVERA senden» schickt
-    `despite_unanswered: true`.
+    Eine spätere Absage nimmt das «vielleicht» nicht weg, nur eine bestätigte Antwort.
+  - Solange ein Aufgebot des Einsatzes «vielleicht gesendet» ist (409 `alerting_unanswered`) und noch 10 Minuten,
+    nachdem eines geklingelt hat (409 `alerting_rang`), geht keines von selbst über DIVERA. Das Fenster sagt es, und
+    «Trotzdem über DIVERA senden» schickt `despite_earlier: true`.
   - Tafel und Log zeigen für die Codes von KP Alarm eigene Sätze, nie dessen Text.
   - Der Schalter `alerting.enabled`, die Übung und der Rollen-Riegel gelten wie bei DIVERA.
 - Mitteilungen und der Testalarm der Einstellungen gehen weiterhin nur über DIVERA.

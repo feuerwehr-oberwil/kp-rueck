@@ -3306,7 +3306,7 @@
             }
           },
           "409": {
-            "description": "The provider or its mode is not the one the page showed, or an earlier alarm through KP Alarm has no answer yet. Nothing was sent.",
+            "description": "The provider or its mode is not the one the page showed, or an alarm went out through KP Alarm a moment ago, or perhaps did. Nothing was sent.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31892,9 +31892,9 @@
             ],
             "title": "Expected Mode"
           },
-          "despite_unanswered": {
+          "despite_earlier": {
             "type": "boolean",
-            "title": "Despite Unanswered",
+            "title": "Despite Earlier",
             "default": false
           },
           "title": {
@@ -33341,6 +33341,7 @@
           "alerting_no_answer",
           "alerting_changed",
           "alerting_unanswered",
+          "alerting_rang",
           "kp_front_not_configured",
           "kp_front_off",
           "kp_front_not_leading",

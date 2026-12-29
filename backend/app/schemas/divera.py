@@ -195,9 +195,9 @@ class DiveraAlarmRequest(BaseModel):
     # What the page showed (`GET /alarm-target`). When it is no longer so, nothing is sent (409).
     expected_provider: str | None = None
     expected_mode: AlarmMode | None = None
-    # The operator knows that an alarm of this Einsatz perhaps went out through KP Alarm, and sends it
-    # through Divera all the same (else 409 `alerting_unanswered`).
-    despite_unanswered: bool = False
+    # The operator knows that an alarm of this Einsatz went out through KP Alarm, or perhaps did, and sends
+    # it through Divera all the same (else 409 `alerting_rang` or `alerting_unanswered`).
+    despite_earlier: bool = False
     title: str | None = None  # falls back to the divera.alarm_title_template setting
     text: str | None = None  # falls back to the divera.alarm_text_template setting
     priority: bool = False
