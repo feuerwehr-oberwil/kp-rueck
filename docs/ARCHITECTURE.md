@@ -13,7 +13,8 @@ This document describes the components that make up KP Rück, how they communica
 - **Sync**: Socket.IO pushes incident, driver and assignment updates from
   `backend/app/websocket_manager.py` (client: `lib/websocket-client.ts`). The client polls every
   ~5 s as a fallback: when the socket is down, and for entities not yet wired to WS events.
-- **Roles**: `admin`, `editor` (full CRUD), `viewer` (strictly read-only).
+- **Roles**: `admin`, `editor` (full CRUD), `viewer` (strictly read-only, running Ereignisse
+  only), `pending` (a new Microsoft account: no right until an admin gives it a role).
 - **Training vs live**: same database, filtered by `training_flag` on incidents.
 - Top-level layout: [`README.md`](../README.md#repository-layout) «Repository layout». Components, every table, the sync, print and
   alarm flows, the incident lifecycle: the sections below.
@@ -596,6 +597,12 @@ Every public token is a signed JWT scoped to **one** Ereignis (the Reko *form* t
 incident) and carries a hard expiry. The lifetimes below are the defaults in
 `backend/app/services/tokens.py` and `backend/app/auth/config.py`; nothing in the UI extends
 them, so **a link that has to keep working past its expiry has to be re-generated**.
+
+**Archiving narrows the access.** A viewer account loses the Ereignis at once
+(`backend/app/archive_scope.py`: a session hook on every read, plus an explicit refusal where a
+route names one Ereignis). The Feld-Code, the bound Feld tokens and all Reko form tokens end 48
+hours later (`FIELD_ACCESS_AFTER_ARCHIVE` in `backend/app/crud/feld/access.py`, `410
+feld_event_ended`). Both follow `events.archived_at`, so opening the Ereignis again undoes them.
 
 The viewer, check-in and alarm links can be **taken back** before they expire: each Ereignis
 keeps one generation number per kind, a link carries the number it was issued with, and

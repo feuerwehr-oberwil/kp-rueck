@@ -95,8 +95,10 @@ Ereignisse verwalten, wechseln, archivieren, exportieren.
 
 **Archivieren sagt, was noch offen ist.** Der Dialog listet, was das Archivieren abschneiden würde: nicht abgeschlossene Einsätze (mit «Auf dem Board zeigen»), offene Abholungen, Material noch am Schadenplatz und Personen, die noch anwesend sind. Das vorab angekreuzte «automatisch auschecken» checkt beim Archivieren alle aus – gegangen = Ereignisende. Solange etwas offen ist, heisst der Knopf «Trotzdem archivieren». Sind noch Einsätze offen, startet der Dialog auf «Abbrechen»: Enter archiviert dann nicht.
 
+**Wer ein archiviertes Ereignis noch sieht.** Nur Editoren und Admins. Viewer sehen laufende Ereignisse. Die Telefone im Feld, der Feld-Code und die Reko-Links enden 48 Stunden nach dem Archivieren. Was dort noch nicht gesendet ist, bleibt auf dem Telefon. Öffnest du das Ereignis wieder, gelten sie weiter, solange ihre eigene Frist läuft.
+
 ### Einstellungen (`G S`)
-System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das Audit-Protokoll sehen nur Admins. Die Koordinaten der Feuerwehr (Allgemein) stehen und speichern mit 6 Nachkommastellen (≈ 10 cm); mehr wird beim Verlassen des Felds gerundet.
+System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das Audit-Protokoll sehen nur Admins. Wer sich zum ersten Mal mit Microsoft anmeldet, sieht noch nichts: Ein Admin gibt das Konto unter «Benutzer» mit einer Rolle frei. Die Koordinaten der Feuerwehr (Allgemein) stehen und speichern mit 6 Nachkommastellen (≈ 10 cm); mehr wird beim Verlassen des Felds gerundet.
 
 ### Hilfe (`G H`)
 Diese Dokumentationsseite.

@@ -46,8 +46,12 @@ class WsTokenResponse(BaseModel):
     expires_in: int
 
 
-# CHECK `valid_user_role`. `viewer` is the read-only login.
-UserRole = Literal["admin", "editor", "viewer"]
+# What an administrator gives. `viewer` is the read-only login.
+GrantedRole = Literal["admin", "editor", "viewer"]
+
+# CHECK `valid_user_role`. `pending`: a first Microsoft sign-in, no right until an administrator
+# gives one.
+UserRole = Literal["admin", "editor", "viewer", "pending"]
 
 #: The rules of `auth/security.py::hash_password`, stated only: a password that breaks one is a
 #: 400 that does not repeat it.
@@ -79,6 +83,7 @@ class UserCreate(UserBase):
     """Schema for creating user (admin only)."""
 
     username: NewUsername
+    role: GrantedRole
     password: NewPassword
 
 
@@ -88,7 +93,7 @@ class UserUpdate(BaseModel):
     model_config = STATES_NOT_NULL
 
     username: NewUsername | None = None
-    role: UserRole | None = None
+    role: GrantedRole | None = None
     display_name: StatedText100 | None = None
     is_active: bool | None = None
 

@@ -9,7 +9,7 @@ import { getApiUrl } from '../../env'
 import { feldDeviceId } from '../../feld-device'
 import { translateOutsideReact } from '../../i18n-messages'
 import { markRestReachable, markRestUnreachable, linkRequest, request as httpRequest, REQUEST_TIMEOUT_MS, linkRequestVoid } from '../http'
-import { errorCodeOf } from '../error-codes'
+import { detailOf, errorCodeOf, messageForErrorCode } from '../error-codes'
 import { isRecord } from '../../utils/safe-storage'
 import {
   ApiError,
@@ -50,6 +50,8 @@ export type FeldUnlockFailure =
   | { kind: 'locked'; retryAfterSeconds: number; wholeEvent: boolean }
   /** The link token expired (30 days). The code cannot fix this. */
   | { kind: 'expired' }
+  /** The phones of this Ereignis have ended, 48 h after its archiving. `reason` is the sentence. */
+  | { kind: 'ended'; reason: string }
   /** The address is not the poster's link any more (backend `feld_reopen_qr`): scan the QR again. */
   | { kind: 'reopen' }
   /** The request never reached the server, or it had a fault: nothing was checked. */
@@ -76,6 +78,12 @@ export function feldQuery(incidentId: string, action: string, personnelId: strin
   )
 }
 
+/** The sentence of a `feld_event_ended` body, else undefined. */
+function endedReason(body: unknown): string | undefined {
+  if (errorCodeOf(body) !== 'feld_event_ended') return undefined
+  return messageForErrorCode(body) ?? detailOf(body)
+}
+
 export class FeldApi {
   // Feld (/feld) – the login-less field surface. One global link per Ereignis.
   //
@@ -97,19 +105,23 @@ export class FeldApi {
 
   /** The door's proof of place and code length: station + Ereignis, with the LINK token alone.
    *  Plain fetch, silent failure — the code screen renders without the proof
-   *  rather than blocking the door on a cosmetic fetch. */
+   *  rather than blocking the door on a cosmetic fetch. Only «the access has ended» rejects
+   *  (`FeldUnlockError`): no code opens this door. */
   async getFeldContext(token: string): Promise<ApiFeldContextResponse | null> {
+    let ended: string | undefined
     try {
       const response = await fetch(
         `${getApiUrl()}/api/feld/context?token=${encodeURIComponent(token)}`,
         { credentials: 'include', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
       )
-      if (!response.ok) return null
       const context: unknown = await response.json()
-      return context as ApiFeldContextResponse
+      if (response.ok) return context as ApiFeldContextResponse
+      ended = endedReason(context)
     } catch {
       return null
     }
+    if (ended) throw new FeldUnlockError({ kind: 'ended', reason: ended })
+    return null
   }
 
   /** The Feld-Code, and how many devices redeemed it. Editor only. */
@@ -169,6 +181,9 @@ export class FeldApi {
       return unlocked as ApiFeldUnlockResponse
     }
     if (response.status === 401 || response.status === 404) throw new FeldUnlockError({ kind: 'expired' })
+    const body: unknown = await response.json().catch(() => undefined)
+    const ended = endedReason(body)
+    if (ended) throw new FeldUnlockError({ kind: 'ended', reason: ended })
     return null
   }
 
@@ -221,6 +236,8 @@ export class FeldApi {
     if (response.status === 401 || response.status === 404) {
       throw new FeldUnlockError({ kind: 'expired' })
     }
+    const ended = endedReason(body)
+    if (ended) throw new FeldUnlockError({ kind: 'ended', reason: ended })
     // The URL carries a device credential, not the poster's link (a bookmarked or
     // shared address after unlocking). No code opens that door — it used to read
     // «Falscher Code», which sent people typing the right digits again and again.

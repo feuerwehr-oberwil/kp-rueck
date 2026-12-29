@@ -332,6 +332,16 @@ describe('/feld preselect from the Einsatzzettel QR', () => {
     expect(screen.queryByTestId('feld-rapport-form')).not.toBeInTheDocument()
   })
 
+  it('says that the access has ended before anybody types a code', async () => {
+    forgetDevice()
+    getFeldContext.mockRejectedValueOnce(new FeldUnlockError({ kind: 'ended', reason: 'Ruf das Kommando an.' }))
+    setParams({ token: 'feld-token' })
+    renderWithIntl(<FeldPage />)
+    expect(await screen.findByText('Ruf das Kommando an.')).toBeInTheDocument()
+    expect(unlockFeld).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
+  })
+
   it('an address that is not the poster link asks for the QR code again, not for the digits', async () => {
     // The backend answers `feld_reopen_qr`; this used to read «Falscher Code».
     forgetDevice()
@@ -966,6 +976,41 @@ describe('/feld without a connection', () => {
     })
     expect(await screen.findByText(/^Keine Verbindung – Stand \d\d:\d\d$/)).toBeInTheDocument()
     expect(screen.getByText('Hauptstrasse 1')).toBeInTheDocument()
+  })
+
+  const ended = () => new ApiError('Ruf das Kommando an.', 410, undefined, 'feld_event_ended')
+
+  it('keeps the rows when the access ended after archiving, says whom to call, and opens again', async () => {
+    getFeldAssignments.mockResolvedValueOnce(answer).mockRejectedValueOnce(ended()).mockResolvedValue(answer)
+    renderWithIntl(<FeldPage />)
+    await screen.findByText('Hauptstrasse 1')
+
+    act(() => void window.dispatchEvent(new Event('focus')))
+    expect(await screen.findByText('Ruf das Kommando an.')).toBeInTheDocument()
+    expect(screen.getByText('Hauptstrasse 1')).toBeInTheDocument()
+
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await waitFor(() => expect(screen.queryByText('Ruf das Kommando an.')).toBeNull())
+  })
+
+  it('a phone opened after the end shows why, not the check-in, and keeps its device token', async () => {
+    getFeldAssignments.mockRejectedValue(ended())
+    renderWithIntl(<FeldPage />)
+    expect(await screen.findByRole('heading', { name: 'Zugang beendet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Einchecken/ })).toBeNull()
+    expect(screen.queryByText(/kein Schadenplatz/)).toBeNull()
+    expect(document.cookie).toContain('feld-device-token=bound-token')
+  })
+
+  it('opens by itself after that, once the KP opened the Ereignis again', async () => {
+    const bound = `h.${btoa(JSON.stringify({ type: 'feld', unlocked: true, personnel_id: 'p-1', claim_id: 'c-1' })).replaceAll('=', '')}.s`
+    setParams({ token: bound })
+    getFeldAssignments.mockRejectedValueOnce(ended()).mockResolvedValue(answer)
+    renderWithIntl(<FeldPage />)
+    await screen.findByRole('heading', { name: 'Zugang beendet' })
+    act(() => void window.dispatchEvent(new Event('focus')))
+    expect(await screen.findByText('Hauptstrasse 1')).toBeInTheDocument()
+    expect(getFeldAssignments).toHaveBeenLastCalledWith('p-1', bound)
   })
 
   it('an older load failing after a newer one landed does not bring the band back', async () => {

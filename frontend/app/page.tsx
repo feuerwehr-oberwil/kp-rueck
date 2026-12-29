@@ -125,11 +125,14 @@ export default function FireStationDashboard() {
   // Keep the top progress bar visible for the whole pre-ready window — auth
   // check, event resolution and the first data load — so there's never a blank
   // gap without feedback and never a premature empty state before content lands.
+  // An account that waits for its role gets no board at all (`AccountPending`).
+  const { isEditor, user } = useAuth()
+  const boardComes = user?.role !== 'pending'
   useEffect(() => {
-    if (isLoaded) return
+    if (isLoaded || !boardComes) return
     topLoading.start()
     return () => topLoading.done()
-  }, [isLoaded])
+  }, [isLoaded, boardComes])
 
   // Distinct PLACES, not just crew rows: an Auftrag membership and the
   // whereabouts of a driven vehicle both commit a person — the Fahrer who was
@@ -166,7 +169,6 @@ export default function FireStationDashboard() {
   const { materials, materialGroups } = useMaterials()
   const { selectedEvent, isEventLoaded } = useEvent()
   // `isEditor` is off for a viewer and on a standby-led Ereignis.
-  const { isEditor } = useAuth()
   // While a standby box leads the open Ereignis this board is look-only, but new things – an
   // Einsatz, a Verlauf line – may still be added (`StandbyProvider`).
   const { canAddNew } = useStandby()

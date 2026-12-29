@@ -1,20 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }))
 const auth = vi.hoisted(() => ({
-  user: null as { role: string } | null,
+  user: null as { role: string; display_name?: string } | null,
   loading: false,
   sessionUnknown: true,
   recheckSession: vi.fn(),
+  logout: vi.fn(),
 }))
 vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => auth }))
 const checkBackendHealth = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth-client', () => ({ checkBackendHealth }))
 
+import { bootGates } from '@/lib/boot-cover'
 import { ProtectedRoute } from './protected-route'
 
 const page = () => renderWithIntl(<ProtectedRoute>Board</ProtectedRoute>)
@@ -49,5 +51,24 @@ describe('ProtectedRoute without an answer from the server', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(router.push).toHaveBeenCalledExactlyOnceWith('/login')
+  })
+})
+
+describe('ProtectedRoute for an account no administrator allowed yet', () => {
+  it('shows whom to ask instead of the page, and lets the person check again or sign out', async () => {
+    Object.assign(auth, { user: { role: 'pending', display_name: 'Muster Anna' }, sessionUnknown: false })
+    checkBackendHealth.mockResolvedValue(true)
+    page()
+
+    expect(await screen.findByRole('heading', { name: 'Konto noch nicht freigegeben' })).toBeInTheDocument()
+    expect(screen.queryByText('Board')).toBeNull()
+    // The board below never loads for this account; the launch cover must not wait for it.
+    act(() => bootGates.set('board', { ready: false, rank: 1 }))
+    expect(bootGates.snapshot().open).toBe(true)
+    expect(screen.getByText('Angemeldet als Muster Anna')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }))
+    expect(auth.recheckSession).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Abmelden' }))
+    expect(auth.logout).toHaveBeenCalledOnce()
   })
 })

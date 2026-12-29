@@ -129,7 +129,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <backend db user> IN SCHEMA public GRANT SELEC
 ```
 
 For the photos, a **viewer** account on the hosted board (Einstellungen › Benutzer) with a
-password – the seeded `viewer` will do.
+password – the seeded `viewer` will do. A viewer cannot open the photos of an archived Ereignis;
+for those the box shows its sync key (`STANDBY_SYNC_TOKEN`, below) on a route of its own that only
+reads photos. A box without the key does not copy them.
 
 For the way back, a key the box shows the hosted board: generate it (`openssl rand -hex 32`),
 keep it in your password vault, and set it on the hosted **backend** as `STANDBY_SYNC_TOKEN`
@@ -138,7 +140,7 @@ from the box, and the box's work stays on the box.
 
 **What the box can do with the hosted board.** It never holds the hosted database's own login.
 It reads through `kp_standby` (replication and `SELECT`, no write privilege on any table), and
-it writes only through `POST /api/standby/sync` with the key, which takes rows of one Ereignis
+it writes only through `POST /api/standby/sync` with the key (which also opens photos, read-only), which takes rows of one Ereignis
 at a time: the Ereignis's own tables (Einsätze, Aufträge, Mannschaft, Verlauf, Rapporte …),
 each row checked against the version the box last saw. Users, roster and settings are out of
 its reach. Which Ereignis is not: a takeover happens on the box, offline, and the hosted board

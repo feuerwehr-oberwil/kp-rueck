@@ -42,3 +42,18 @@ it("says at the field that a user name is needed, and sends nothing", async () =
   expect(name).toHaveFocus();
   expect(updateUser).not.toHaveBeenCalled();
 });
+
+it("lets an administrator allow a person who signed in with Microsoft, by a role", async () => {
+  Object.assign(user, { role: "pending" });
+  const actor = userEvent.setup();
+  renderWithIntl(<UserSettings />);
+  expect(await screen.findByText("Nicht freigegeben")).toBeInTheDocument();
+  await actor.click(screen.getByRole("button", { name: /Bearbeiten: Meier Anna|Meier Anna bearbeiten/ }));
+  const role = screen.getByRole("combobox");
+  expect(role).toHaveTextContent("Noch keine Rolle – bitte wählen");
+
+  await actor.click(role);
+  await actor.click(await screen.findByRole("option", { name: "Betrachter" }));
+  await actor.click(screen.getByRole("button", { name: "Speichern" }));
+  expect(updateUser).toHaveBeenCalledWith(user.id, expect.objectContaining({ role: "viewer" }));
+});

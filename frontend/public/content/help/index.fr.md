@@ -95,8 +95,10 @@ Gérer, changer, archiver et exporter les événements.
 
 **L’archivage dit ce qui est encore ouvert.** La fenêtre liste ce que l’archivage couperait : les interventions non clôturées (avec « Afficher sur le tableau »), les récupérations ouvertes, le matériel encore sur une place sinistrée et les personnes encore présentes. La case « annoncer partantes automatiquement », cochée par défaut, annonce le départ de tout le monde à l’archivage – heure de départ = fin de l’événement. Tant que quelque chose est ouvert, le bouton s’appelle « Archiver quand même ». Si des interventions sont encore ouvertes, la fenêtre démarre sur « Annuler » : Entrée n’archive alors pas.
 
+**Qui voit encore un événement archivé.** Seulement les éditeurs et les admins. Les lecteurs voient les événements en cours. Les téléphones sur le terrain, le code terrain et les liens de reco se terminent 48 heures après l’archivage. Ce qui n’y est pas encore envoyé reste sur le téléphone. Si tu rouvres l’événement, ils sont de nouveau valables tant que leur propre délai court.
+
 ### Réglages (`G S`)
-Configuration du système : utilisateurs, imprimante, style de carte et plus encore. Les utilisateurs et le journal d’audit ne sont visibles que pour les admins. Les coordonnées de la caserne (Général) s’affichent et s’enregistrent avec 6 décimales (≈ 10 cm) ; au-delà, elles sont arrondies en quittant le champ.
+Configuration du système : utilisateurs, imprimante, style de carte et plus encore. Les utilisateurs et le journal d’audit ne sont visibles que pour les admins. Qui se connecte avec Microsoft pour la première fois ne voit encore rien : un admin autorise le compte sous « Utilisateurs » en lui donnant un rôle. Les coordonnées de la caserne (Général) s’affichent et s’enregistrent avec 6 décimales (≈ 10 cm) ; au-delà, elles sont arrondies en quittant le champ.
 
 ### Aide (`G H`)
 Cette page de documentation.

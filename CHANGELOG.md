@@ -179,6 +179,16 @@ will keep holding.
 
 ### Changed
 
+- **A first Microsoft login sees nothing until an administrator allows it.** The account shows one page that
+  says so; an administrator gives it a role under Einstellungen › Benutzer. Accounts that exist keep their role,
+  and `SSO_EDITOR_ALLOWLIST` still makes its people editors at once. One migration.
+- **Archived Ereignisse are for editors and administrators.** A Betrachter login sees running Ereignisse only – in
+  lists, exports, prints, photos and live updates.
+- **Crew phones and Reko links end 48 hours after archiving.** The phone says whom to call and what it has not sent
+  yet; nothing is deleted. Opening the Ereignis again brings the access back. A photo that waits on a phone is now
+  kept for 90 days instead of 14. Standby box: photos of archived Ereignisse now need `STANDBY_SYNC_TOKEN` on both
+  sides ([docs](docs/STANDBY.md)).
+
 - **Polish for wet hands, night and the wall.** Buttons on the phone are 44 px, also sideways; amber
   and green stay readable at night. The wall map is drawn larger (18 px labels at 1920 px, 24 px at
   2560 px); every pin keeps its Einsatz number, the address shows where it has room.

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     getEvents: vi.fn(),
     unarchiveEvent: vi.fn(),
     archiveEvent: vi.fn(),
+    toastInfo: vi.fn(),
     listeners,
     statusListeners,
     ws: {
@@ -34,9 +35,14 @@ vi.mock('@/lib/api-client', async (importOriginal) => ({
   apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents, unarchiveEvent: mocks.unarchiveEvent, archiveEvent: mocks.archiveEvent },
 }))
 vi.mock('@/lib/websocket-client', () => ({ wsClient: mocks.ws }))
+vi.mock('sonner', async (original) => {
+  const { toast } = await original<typeof import('sonner')>()
+  return { toast: Object.assign(toast, { info: mocks.toastInfo }) }
+})
 vi.mock('./auth-context', () => ({ useAuth: () => ({ isAuthenticated: true, loading: false }) }))
 
 import { ApiError } from '@/lib/api-client'
+import { emitAppEvent } from '@/lib/app-events'
 import { EventProvider, useEvent } from './event-context'
 
 const ID = '7920dc15-1f39-45f0-924a-ac144dafa878'
@@ -260,3 +266,28 @@ describe('archiving and restoring on this desk', () => {
     expect(result.current.selectedEvent?.archived_at).toBeNull()
   })
 })
+
+describe('a reading login whose Ereignis is archived', () => {
+  const refused = () =>
+    new ApiError('Archivierte Ereignisse sehen nur Bearbeiter und Administratoren.', 403, undefined, 'event_archived_editors_only')
+
+  it('lets the selection go and says why once, also when only a list of the board was refused', async () => {
+    const { result } = await openOnTheBoard()
+    mocks.getEvent.mockRejectedValue(refused())
+    const lists = mocks.getEvents.mock.calls.length
+
+    act(() => {
+      emitAppEvent('kp:archive-refused')
+      emitAppEvent('kp:archive-refused')
+    })
+
+    await waitFor(() => expect(result.current.selectedEvent).toBeNull())
+    expect(storage.has('kp-rueck-selected-event')).toBe(false)
+    expect(mocks.getEvent).toHaveBeenCalledTimes(2)
+    expect(mocks.getEvents).toHaveBeenCalledTimes(lists + 1)
+    expect(mocks.toastInfo).toHaveBeenCalledExactlyOnceWith('Ereignis archiviert', expect.objectContaining({
+      description: expect.stringContaining('Bearbeiter'),
+    }))
+  })
+})
+

@@ -12,7 +12,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertCircle, Binoculars, MapPin, CircleCheck, CloudCheck, CloudOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { apiClient, type ApiDangersAssessment, type ApiEffortEstimation, type ApiRekoReportResponse } from '@/lib/api-client'
-import { isRefused } from '@/lib/api/types'
+import { ApiError, isRefused } from '@/lib/api/types'
+import { FieldAccessEnded } from '@/components/lazy-surfaces'
 import { LinkInvalidCard, LinkUnreachableCard } from '@/components/link-page/link-page'
 import {
   EMPTY_REKO_FORM,
@@ -122,6 +123,9 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   // The server refused the link: the /alarm card (as for a link without a token) — one
   // message in the crew's words, not «Token» plus an «API Fehler» toast.
   const [linkInvalid, setLinkInvalid] = useState(false)
+  /** The Reko links of this Ereignis have ended: the server's sentence. Instead of the form when it
+   *  could not be loaded; an open form stays, with the sentence in its footer until a save arrives. */
+  const [ended, setEnded] = useState<string | null>(null)
   // Constant until the backend returns the event's training_flag on the Reko form
   // response (see the NOTE in the loader below); the dummy generator stays hidden.
   const isTraining = false
@@ -178,7 +182,8 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       }
     } catch (error) {
       console.error('Failed to mark arrived:', error)
-      toast.error(t('arrivalError'))
+      const reason = ApiError.fieldEndedReason(error)
+      toast.error(t('arrivalError'), ...(reason ? [{ description: reason }] : []))
     } finally {
       setIsMarkingArrived(false)
     }
@@ -303,7 +308,10 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       } catch (error) {
         if (!active) return
         console.error('Failed to load form:', error)
-        if (isRefused(error)) {
+        const endedReason = ApiError.fieldEndedReason(error)
+        if (endedReason) {
+          setEnded(endedReason)
+        } else if (isRefused(error)) {
           setLinkInvalid(true)
         } else {
           setLoadFailed(true)
@@ -419,6 +427,7 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     rememberAttempts([])
     setSyncedData(server)
     setUnsent(false)
+    setEnded(null)
   }
 
   function sending(base: RekoFormData, fields: DraftChanges) {
@@ -445,6 +454,8 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     } catch (error) {
       console.error('Auto-save failed:', error)
       setUnsent(true)
+      // A failure without an answer does not take the reason away; a save that arrives does.
+      setEnded(known => ApiError.fieldEndedReason(error) ?? known)
     } finally {
       saving.current = null
       setIsSaving(false)
@@ -514,7 +525,10 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       }, 1000)
     } catch (error) {
       console.error('Submit failed:', error)
-      toast.error(t('submitError'))
+      const reason = ApiError.fieldEndedReason(error)
+      setUnsent(true)
+      setEnded(known => reason ?? known)
+      toast.error(t('submitError'), ...(reason ? [{ description: reason }] : []))
       // Only re-enable submission (and auto-save) after a failed submit
       isSubmittingRef.current = false
       setIsSubmitting(false)
@@ -534,6 +548,15 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       <div className="flex items-center justify-center py-12">
         <LoadingStatus size="surface" className="text-sm">{tLoading('loading')}</LoadingStatus>
       </div>
+    )
+  }
+
+  if (ended && !syncedData) {
+    return (
+      <FieldAccessEnded
+        reason={ended}
+        onRetry={() => { setEnded(null); setIsLoading(true); setLoadRound(round => round + 1) }}
+      />
     )
   }
 
@@ -706,9 +729,9 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
                 <p className="min-w-0 flex-1">
                   <span className="block font-medium">{t('unsentTitle')}</span>
                   <span className="block text-xs">
-                    {lastSaved
+                    {ended ?? (lastSaved
                       ? t('kpStand', { time: formatTime(lastSaved, intlLocale) })
-                      : serverHasReport ? t('kpEarlier') : t('kpNothing')}
+                      : serverHasReport ? t('kpEarlier') : t('kpNothing'))}
                   </span>
                 </p>
                 <Button type="button" size="sm" variant="outline" className="shrink-0" disabled={isSaving} onClick={() => void saveDraft()}>

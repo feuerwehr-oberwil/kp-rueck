@@ -15,6 +15,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.archive_scope import open_archive
 from app.auth.dependencies import get_current_user
 from app.auth.security import hash_password
 from app.database import AppSession, Base, get_db
@@ -549,12 +550,14 @@ async def _bind_socket_authorization_to_test_db(db_session, monkeypatch):
 
 
 @pytest_asyncio.fixture(autouse=True)
-async def _bind_demo_owners_to_test_db(db_session, monkeypatch):
-    """The demo's broadcast filter (`demo_scope.demo_owners`) reads the test transaction."""
-    monkeypatch.setattr(
-        "app.demo_scope.async_session_maker",
-        async_sessionmaker(bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint"),
+async def _bind_broadcast_filters_to_test_db(db_session, monkeypatch):
+    """The broadcast filters (`demo_scope.demo_owners`, `archive_scope.about_archived`) read the
+    test transaction."""
+    sessions = async_sessionmaker(
+        bind=db_session.bind, expire_on_commit=False, join_transaction_mode="create_savepoint"
     )
+    for module in ("demo_scope", "archive_scope"):
+        monkeypatch.setattr(f"app.{module}.async_session_maker", sessions)
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -595,9 +598,11 @@ async def client(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> A
             await (request_tx.rollback() if request_tx.is_active else db_session.rollback())
             raise
         finally:
-            # Production gives each request its own session; here the demo login a request
-            # stamped (app/demo_scope.py) must not outlive it into the test's own queries.
+            # Production gives each request its own session; here what a request stamped – the demo
+            # login (app/demo_scope.py), the closed archive (app/archive_scope.py) – must not
+            # outlive it into the test's own queries.
             db_session.info.pop(LOGIN_KEY, None)
+            open_archive(db_session)
 
     app.dependency_overrides[get_db] = override_get_db
     route_audit_into(db_session, monkeypatch)

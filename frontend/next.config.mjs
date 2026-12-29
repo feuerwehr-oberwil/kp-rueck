@@ -122,7 +122,7 @@ const nextConfig = {
   // Webpack only (`next build --webpack`, `next dev --webpack`): Turbopack ignores the `?raw`
   // rule below. With no `turbopack` key, a bare `next build` stops on this function instead of
   // building a bundle whose boot screen throws.
-  webpack: (config, { dev }) => {
+  webpack: (config, { dev, isServer }) => {
     config.resolve.alias['next-intl/config'] = fileURLToPath(new URL(requestConfig, import.meta.url))
 
     // `import svg from '…svg?raw'` → the file's text (types/svg-raw.d.ts). Only the shared
@@ -150,6 +150,15 @@ const nextConfig = {
             enforce: true,
           },
         },
+      }
+    } else if (!isServer) {
+      // What `ui/button` stands on, which every page loads: one chunk. Left to webpack, a new lazy
+      // surface that also has a button makes it copy these into two or three chunks of a page.
+      config.optimization.splitChunks.cacheGroups.button = {
+        name: 'button',
+        test: /[\\/]node_modules[\\/](?:@radix-ui[\\/]react-(?:slot|compose-refs)|class-variance-authority)[\\/]/,
+        chunks: 'all',
+        enforce: true,
       }
     }
     return config

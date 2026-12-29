@@ -16,6 +16,7 @@ from typing import Annotated, Any, Literal
 
 import asyncpg
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -277,6 +278,23 @@ async def photos_missing(
 
     # One stat per photo – off the event loop, the list is the box's whole Ereignis.
     return schemas.StandbyPhotosMissing(missing=await asyncio.to_thread(missing))
+
+
+@router.get("/photos/{incident_id}/{name}", response_class=FileResponse, include_in_schema=False)
+@limiter.limit(RateLimits.STANDBY_SYNC)
+async def photo_to_box(
+    incident_id: uuid.UUID,
+    name: str,
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+) -> FileResponse:
+    """A photo for the box's mirror. Its reading login does not get the photos of an archived
+    Ereignis (app/archive_scope.py); the mirror holds the whole board, so its key does."""
+    _require_box(authorization)
+    path = photo_storage.get_photo_path(incident_id, name)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Foto nicht gefunden.")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 
 @router.put("/photos/{incident_id}/{name}", response_model=schemas.StandbyPhotoWritten, include_in_schema=False)

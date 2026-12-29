@@ -28,6 +28,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ShellLoader } from '@/components/ui/shell-loader'
+import { FieldAccessEnded } from '@/components/lazy-surfaces'
 import { LinkInvalidCard } from '@/components/link-page/link-page'
 import { clearCookie, readCookie, writeCookie } from '@/lib/cookie'
 import { decodeFeldCredential } from '@/lib/feld-assignment'
@@ -122,6 +123,7 @@ export function useFeldDoor({
     staleTime: Infinity,
   })
   const doorContext = contextQuery.data ?? null
+  const contextFailure = contextQuery.error instanceof FeldUnlockError ? contextQuery.error.failure : null
   /** The length `/unlock` answered for a code of another length (409 `code_length`): newer than
    *  the proof of place – «Neu» while the phone waited – and there when the proof never came. */
   const [heard, setHeard] = useState<{ link: string; length: number } | null>(null)
@@ -262,7 +264,7 @@ export function useFeldDoor({
     askNotMe: () => setConfirmNotMe(true),
     codeScreen: (
       <FeldCodeScreen
-        codeError={codeError}
+        codeError={contextFailure ?? codeError}
         setCodeError={setCodeError}
         codeInput={codeInput}
         // More digits than the door asks for are a new code being checked: show them all.
@@ -340,6 +342,14 @@ function FeldCodeScreen({
     return (
       <div className="min-h-dvh bg-background flex flex-col justify-center p-4">
         <div className="mx-auto w-full max-w-md"><LinkInvalidCard /></div>
+      </div>
+    )
+  }
+  if (codeError?.kind === 'ended') {
+    // A whole new start: a signed-in phone goes to the picker without the code.
+    return (
+      <div className="min-h-dvh bg-background flex flex-col justify-center p-4">
+        <div className="mx-auto w-full max-w-md"><FieldAccessEnded reason={codeError.reason} onRetry={() => window.location.reload()} /></div>
       </div>
     )
   }

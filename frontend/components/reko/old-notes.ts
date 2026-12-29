@@ -1,7 +1,8 @@
 import { isRecord } from '@/lib/utils/safe-storage'
 import { randomUuid } from '@/lib/utils/validation'
 import type { ApiDangersAssessment, ApiEffortEstimation } from '@/lib/api/types'
-import { changedFields, DRAFT_KEY, removeRevision, type DraftChanges, type StoredRevision } from './field-draft'
+import { OLD_REKO_DRAFT_KEY, REKO_DRAFT_KEY } from '@/lib/draft-keys'
+import { changedFields, removeRevision, type DraftChanges, type StoredRevision } from './field-draft'
 import { EMPTY_REKO_FORM, isPowerSupply, type RekoFormData } from './reko-report-form'
 
 /**
@@ -21,7 +22,7 @@ export interface OldNote {
 }
 
 /** What «Übernehmen» left over. Its own prefix: a build after v0.9.0 restores and sends every value
- *  under `DRAFT_KEY`, and v0.9.0 and older cannot open a form over a `reko-form-…` value of another shape. */
+ *  under `REKO_DRAFT_KEY`, and v0.9.0 and older cannot open a form over a `reko-form-…` value of another shape. */
 const REST_KEY = 'reko-note-rest-'
 
 /** `part` stands in `text` as one uninterrupted piece, not inside a word or a number. */
@@ -158,10 +159,10 @@ function parse(raw: string): Omit<OldNote, 'revisions'> | null {
  * stays and is not shown.
  */
 export function readOldNotes(incidentId: string, reportId: string, server: RekoFormData): OldNote[] {
-  const report = DRAFT_KEY + reportId
+  const report = REKO_DRAFT_KEY + reportId
   // Never `…@<person>/` or `…@link-<id>/`: those have an owner (`ReportDrafts`).
   const keys = Object.keys(localStorage).filter(key =>
-    key === `reko-form-${incidentId}` || key === report || key.startsWith(`${report}/`) || key.startsWith(`${report}@link/`) ||
+    key === OLD_REKO_DRAFT_KEY + incidentId || key === report || key.startsWith(`${report}/`) || key.startsWith(`${report}@link/`) ||
     key.startsWith(`${REST_KEY}${reportId}/`))
   const notes = new Map<string, OldNote>()
   for (const key of keys) {

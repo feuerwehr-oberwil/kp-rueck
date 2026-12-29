@@ -202,7 +202,7 @@ The training simulation (the Regie's «Reko-Meldung» step, `services/training_s
 
 ### Access Control
 - **Upload**: Requires valid form token (generated per incident)
-- **Viewing**: **A session, or an event-scoped viewer token.** `GET /api/photos/{incident}/{file}` writes an audit entry (`action_type="view_photo"`, with `changes.via = "session" | "viewer_token"`) and responds `Cache-Control: private, max-age=3600`.
+- **Viewing**: **A session, or an event-scoped viewer token.** Of an archived Ereignis, among the sessions only an editor's or admin's. Archiving does not end a link at once: a viewer share token opens the photos until its own expiry, a Reko link until 48 hours after the archiving. `GET /api/photos/{incident}/{file}` writes an audit entry (`action_type="view_photo"`, with `changes.via = "session" | "viewer_token"`) and responds `Cache-Control: private, max-age=3600` (a viewer account and every link: `no-store`).
   A **viewer share token** (`/display/board?token=…`, 24 h, one event) also opens this route, but only for a photo that (a) belongs to an incident in that token's event AND (b) is listed by a **submitted** Reko report. Anything else answers `404`, never `403`, so a forwarded link cannot probe which photos exist. A Schadenplatz-Rapport photo sitting in the same directory on disk is NOT reachable this way, and neither are the photos of a draft Reko.
   **So Reko photos are not "never public": anybody holding a share link sees them.** Decide with that in mind who gets the link – see `_viewer_token_may_see_photo` in `backend/app/api/reko.py`.
 - **Deletion**: Requires valid form token (same as upload)
