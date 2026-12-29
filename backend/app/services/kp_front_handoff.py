@@ -87,7 +87,7 @@ RADIO_UNDONE_ACTION = "kp_front_radio_undone"
 TIMEOUT_SECONDS = 10.0
 
 # The portable limits (KP Front's docs/ALARM-INTEGRATIONS.md, «Talking to both»): KP Front
-# refuses an address over 255 characters with 422, KP Rück a text over 5000.
+# shortens an address over 255 characters, KP Rück refuses a text over 5000.
 _ADDRESS_MAX = 255
 _TEXT_MAX = 5_000
 
