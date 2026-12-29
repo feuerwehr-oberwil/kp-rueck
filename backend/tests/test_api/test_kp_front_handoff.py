@@ -20,9 +20,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, settings
+from app.crud.locking import lock_pair
 from app.models import AuditLog, Event, EventLead, Incident, JournalEntry, User
 from app.schemas.alarms import RESERVED_ALARM_SOURCES, AlarmIn
-from app.services import kp_front_handoff
+from app.services import duplicates, kp_front_handoff
 
 URL = "https://front.example.org/api/alarms"
 SECRET = "s" * 40
@@ -1159,3 +1160,286 @@ async def test_trennen_of_another_card_keeps_per_funk_abgeglichen(
     # The hand-over leaves with the card it came from, and the mark with it.
     assert (await editor_client.post(f"/api/incidents/{test_incident.id}/unmerge")).status_code == 200
     assert await _status(editor_client, survivor) is None
+
+
+# A started send whose answer never came, and the merge of its card.
+
+
+async def _card(db_session: AsyncSession, like: Incident, title: str, **fields: object) -> Incident:
+    card = Incident(
+        title=title,
+        type="brandbekaempfung",
+        priority="high",
+        location_address="Hauptstrasse 123, Basel",
+        status="incoming",
+        event_id=like.event_id,
+        **fields,
+    )
+    db_session.add(card)
+    await db_session.commit()
+    return card
+
+
+async def _merge(client: AsyncClient, card: Incident, into: Incident) -> None:
+    resp = await client.post(f"/api/incidents/{card.id}/merge", json={"target_id": str(into.id)})
+    assert resp.status_code == 200, resp.text
+
+
+async def _unmerge(client: AsyncClient, card: Incident) -> None:
+    resp = await client.post(f"/api/incidents/{card.id}/unmerge")
+    assert resp.status_code == 200, resp.text
+
+
+async def _send_lost(client: AsyncClient, front: StubFront, card: Incident, *, arrives: bool = True) -> None:
+    """A send without an answer: KP Front opened its Einsatz, or (`arrives=False`) never heard of it."""
+
+    def lost(request: httpx.Request) -> httpx.Response:
+        front.answer = None
+        if arrives:
+            front(request)
+        raise httpx.ReadTimeout("answer lost", request=request)
+
+    front.answer = lost
+    assert (await _send(client, card)).status_code == 502
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arrives", [True, False])
+async def test_a_merge_after_a_lost_answer_opens_no_second_einsatz(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront, arrives: bool
+):
+    survivor = await _card(db_session, test_incident, "Rauch im Treppenhaus")
+    await _send_lost(editor_client, front, test_incident, arrives=arrives)
+    await _merge(editor_client, test_incident, survivor)
+
+    # Not settled: nothing says that KP Front has it.
+    shown = (await editor_client.get(_url(survivor))).json()
+    assert (await _status(editor_client, survivor), shown["sent"], shown["handed_at"]) == (None, None, None)
+
+    sent = await _send(editor_client, survivor)
+    assert sent.status_code == 200, sent.text
+    # What was confirmed is what went, under the first send's reference.
+    assert json.loads(front.requests[-1].content) == shown["alarm"]
+    assert shown["alarm"]["title"] == "Rauch im Treppenhaus"
+    assert list(front.known) == [("kp-rueck", str(test_incident.id))]
+    assert sent.json()["created"] is not arrives
+    assert await _status(editor_client, survivor) == ("unconfirmed" if arrives else "same")
+
+    # «Trennen»: the hand-over is the merged card's; the survivor is a card KP Front does not have.
+    await _unmerge(editor_client, test_incident)
+    assert await _status(editor_client, test_incident) is not None
+    assert await _status(editor_client, survivor) is None
+    assert (await _send(editor_client, survivor)).json()["created"] is True
+
+
+@pytest.mark.asyncio
+async def test_trennen_before_the_retry_leaves_the_started_send_with_its_card(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    survivor = await _card(db_session, test_incident, "Rauch im Treppenhaus")
+    middle = await _card(db_session, test_incident, "Brandgeruch")
+    await _send_lost(editor_client, front, test_incident)
+    # Along a chain too: A into B, B into C.
+    await _merge(editor_client, test_incident, middle)
+    await _merge(editor_client, middle, survivor)
+    assert (await editor_client.get(_url(survivor))).json()["alarm"]["source_id"] == str(test_incident.id)
+
+    await _unmerge(editor_client, middle)
+    assert (await editor_client.get(_url(survivor))).json()["alarm"]["source_id"] == str(survivor.id)
+    await _unmerge(editor_client, test_incident)
+    assert (await editor_client.get(_url(middle))).json()["alarm"]["source_id"] == str(middle.id)
+    assert (await _send(editor_client, test_incident)).json()["created"] is False
+    assert len(front.known) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_started_send_survives_a_mark_carried_in_and_out(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """B started; A, handed over, is merged into B and separated again: B's own send is still open."""
+    b = await _card(db_session, test_incident, "Rauch im Treppenhaus")
+    survivor = await _card(db_session, test_incident, "Brandgeruch")
+    await _send_lost(editor_client, front, b)
+    assert (await _send(editor_client, test_incident)).json()["created"] is True
+    await _merge(editor_client, test_incident, b)
+    assert await _status(editor_client, b) == "changed"
+    await _unmerge(editor_client, test_incident)
+    assert await _status(editor_client, b) is None
+
+    await _merge(editor_client, b, survivor)
+    assert (await _send(editor_client, survivor)).json()["created"] is False
+    assert len(front.known) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [401, 403, 422])
+async def test_a_clear_refusal_leaves_no_started_send(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront, status: int
+):
+    survivor = await _card(db_session, test_incident, "Rauch im Treppenhaus")
+    front.answer = lambda _request: httpx.Response(status, json={"detail": "nope"})
+    assert (await _send(editor_client, test_incident)).status_code == 502
+    front.answer = None
+    await _merge(editor_client, test_incident, survivor)
+    assert (await editor_client.get(_url(survivor))).json()["alarm"]["source_id"] == str(survivor.id)
+
+
+@pytest.mark.asyncio
+async def test_a_refused_retry_does_not_settle_the_lost_send_before_it(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    """The 403 says that the retry opened nothing – not that the first send did not."""
+    survivor = await _card(db_session, test_incident, "Rauch im Treppenhaus")
+    await _send_lost(editor_client, front, test_incident)
+    front.answer = lambda _request: httpx.Response(403, json={"detail": "nope"})
+    assert (await _send(editor_client, test_incident)).status_code == 502
+    front.answer = None
+    await _merge(editor_client, test_incident, survivor)
+    assert (await _send(editor_client, survivor)).json()["created"] is False
+    assert len(front.known) == 1
+
+
+def _joins(front: StubFront, held: dict[tuple[str, str], str]) -> Handler:
+    """KP Front's intake with its order of lookups: the reference of an earlier hand-over, then the
+    upstream pair – an alarm it holds (`held`) or an Einsatz opened under that reference."""
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        own, pair = (body["source"], body["source_id"]), (body["upstream_source"], body["upstream_id"])
+        found = front.known.get(own) or held.get(pair) or front.known.get(pair)
+        front.known[own] = found or str(uuid4())
+        if pair != (None, None) and found is None:
+            held[pair] = front.known[own]
+        return httpx.Response(200 if found else 201, json={"incident_id": front.known[own], "created": found is None})
+
+    return reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arrived", [0, 1, None])
+@pytest.mark.parametrize("alarms", [(None, None), ("777", None), (None, "777"), ("777", "777"), ("777", "888")])
+@pytest.mark.parametrize("own_send", [True, False])
+async def test_two_open_sends_in_one_card_open_one_einsatz(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_incident: Incident,
+    front: StubFront,
+    arrived: int | None,
+    alarms: tuple[str | None, str | None],
+    own_send: bool,
+):
+    """Two lost sends meet in one card, and only one of them (or none) reached KP Front."""
+    held: dict[tuple[str, str], str] = {}
+    cards = [
+        await _card(db_session, test_incident, f"Meldung {i}", source="divera" if ref else "operator", source_ref=ref)
+        for i, ref in enumerate(alarms)
+    ]
+    survivor = cards[1] if own_send else await _card(db_session, test_incident, "Rauch im Treppenhaus")
+    for i, card in enumerate(cards):
+
+        def lost(request: httpx.Request, reached: bool = i == arrived) -> httpx.Response:
+            if reached:
+                _joins(front, held)(request)
+            raise httpx.ReadTimeout("answer lost", request=request)
+
+        front.answer = lost
+        assert (await _send(editor_client, card)).status_code == 502
+    for card in cards:
+        if card is not survivor:
+            await _merge(editor_client, card, survivor)
+
+    # The survivor's send is lost on its way as well, once.
+    await _send_lost(editor_client, front, survivor, arrives=False)
+    # The reference to the other send is KP Front's lookup, not an alarm the confirm names.
+    assert (await editor_client.get(_url(survivor))).json()["alarm"]["upstream_source"] in (None, "divera")
+    front.answer = _joins(front, held)
+    sent = await _send(editor_client, survivor)
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["created"] is (arrived is None)
+    assert len(set(front.known.values())) == 1
+    assert (await _send(editor_client, survivor)).json()["created"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_commits")
+@pytest.mark.parametrize("resend_first", [False, True])
+async def test_a_late_answer_lands_on_the_card_that_survived(
+    test_engine, front: StubFront, monkeypatch: pytest.MonkeyPatch, resend_first: bool
+):
+    """A's send is out, the merge into B commits, then the answer arrives – also after B was sent."""
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+    user_id, event_id, a_id, b_id = uuid4(), uuid4(), uuid4(), uuid4()
+    async with sessions() as db:
+        db.add_all(
+            [
+                User(id=user_id, username=f"late-{user_id}", password_hash="fixture-only", role="editor"),
+                Event(id=event_id, name="KP Front late answer"),
+            ]
+        )
+        await db.flush()
+        for incident_id, title in ((a_id, "Wohnungsbrand"), (b_id, "Rauch im Treppenhaus")):
+            db.add(
+                Incident(
+                    id=incident_id,
+                    title=title,
+                    type="brandbekaempfung",
+                    priority="high",
+                    status="incoming",
+                    event_id=event_id,
+                )
+            )
+        await db.commit()
+
+    arrived, release = asyncio.Event(), asyncio.Event()
+
+    async def held(request: httpx.Request) -> httpx.Response:
+        response = front(request)
+        if not arrived.is_set():
+            arrived.set()
+            await release.wait()
+        return response
+
+    monkeypatch.setattr(kp_front_handoff, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(held)))
+    request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 0)})
+
+    async def send(incident_id: UUID) -> kp_front_handoff.HandedOver | None:
+        async with sessions() as db:
+            user, incident = await db.get(User, user_id), await db.get(Incident, incident_id)
+            assert user is not None and incident is not None
+            fingerprint = (await kp_front_handoff.preview(db, incident)).fingerprint
+            handed = await kp_front_handoff.hand_over(db, incident_id, fingerprint, user, request)
+            await db.commit()
+            return handed
+
+    async def run() -> kp_front_handoff.HandedOver | None:
+        first = asyncio.create_task(send(a_id))
+        await arrived.wait()
+        async with sessions() as db:
+            report, target = await lock_pair(db, a_id, b_id)
+            assert report is not None and target is not None
+            await duplicates.merge_report(db, report=report, target=target, user=await db.get(User, user_id))
+            assert target.kp_front_status is None
+            await db.commit()
+        if resend_first:
+            resent = await send(b_id)
+            assert resent is not None and resent.created is False
+        release.set()
+        return await first
+
+    late = await asyncio.wait_for(run(), timeout=10)
+
+    # The board gets the card that is on it.
+    assert late is not None and (late.incident.id, late.created) == (b_id, True)
+    assert list(front.known) == [("kp-rueck", str(a_id))]
+    async with sessions() as db:
+        a, b = await db.get(Incident, a_id), await db.get(Incident, b_id)
+        assert a is not None and b is not None
+        assert a.kp_front_handoff_at is not None and a.kp_front_handoff_at == b.kp_front_handoff_at
+        # KP Front opened it from A's version.
+        assert b.kp_front_handoff_sent is not None and b.kp_front_handoff_sent["title"] == "Wohnungsbrand"
+        assert b.kp_front_status == ("correction_unconfirmed" if resend_first else "changed")
+        rows = (await db.scalars(select(JournalEntry).where(JournalEntry.event_id == event_id))).all()
+        assert len([r for r in rows if (r.data or {}).get("action") == "kp_front_handoff"]) == 1
+        # Sent again, nothing goes.
+        assert (await send(b_id)) is not None
+        assert len(front.known) == 1

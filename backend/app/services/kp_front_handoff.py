@@ -24,6 +24,13 @@ second click, a retry after a timeout or a send from the standby box as well nev
 second one. Here the mark is set once (`incidents.kp_front_handoff_at`), with one audit row
 that the journal hook turns into the Verlauf line.
 
+A send is on the card BEFORE the POST (`incidents.kp_front_handoff_started`), so a lost answer, a
+crash or a merge while it is out does not lose it. It says only that KP Front may have an Einsatz
+under this card's reference; no screen shows it. A definite refusal takes it off again. The card
+that survives a merge finds it through `merged_into_id` and sends under that reference
+(`_first_send`), and an answer marks the card it was sent for and every card that one was merged
+into (`_lock_survivors`).
+
 `created: false` is no confirmation of what was sent (owner, 22.12.2026). KP Front keeps its own
 version, offers a new address to its crew while the Einsatz is open there, does nothing on a closed
 one – and answers the same each time. So only a `created: true` payload counts as KP Front's
@@ -42,14 +49,16 @@ import contextlib
 import hashlib
 import re
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Literal, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 import httpx
 from fastapi import Request
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import or_, select, tuple_
+from sqlalchemy import null, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from ..config import settings
 from ..crud.locking import lock_incident
@@ -59,7 +68,7 @@ from ..schemas.incidents import KpFrontStatus
 from ..utils.error_codes import DomainError, ErrorCode
 from .audit import log_action
 from .event_lead import system_leads
-from .merge_links import merged_into_ids
+from .merge_links import MAX_HOPS, merged_into_ids
 from .rapport_rows import LOCAL_TZ, TYPE_LABELS
 
 #: KP Front's `source` slug for us: ≤16 characters, `^[a-z0-9][a-z0-9_-]*$`, none of its reserved ones.
@@ -170,10 +179,8 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
     """
     previous = _last_sent(incident)
     if previous is None:
-        started_at = await alarm_started_at(db, incident)
-        alarm = alarm_payload(incident, await upstream(db, incident), started_at=started_at)
+        alarm, time_known, _ = await _first_send(db, incident)
         fingerprint = _digest(alarm)
-        time_known = started_at is not None
     else:
         alarm = _as_sent(incident, previous)
         fingerprint = hashlib.sha256(f"{_digest(alarm)}|{_digest(previous)}".encode()).hexdigest()
@@ -199,6 +206,62 @@ async def preview(db: AsyncSession, incident: Incident) -> KpFrontPreview:
         meldung=(incident.description or "").strip(),
         read_also=_read_also(incident, alarm),
     )
+
+
+class FirstSend(NamedTuple):
+    """The send of a card without a hand-over mark (`_first_send`)."""
+
+    alarm: KpFrontAlarm
+    #: `KpFrontPreview.alarm_time_known`.
+    time_known: bool
+    #: The upstream pair that goes on the wire: the alarm's, or the reference of another open send.
+    lookup: tuple[str, str] | tuple[None, None]
+
+
+async def _first_send(db: AsyncSession, incident: Incident) -> FirstSend:
+    """What a card KP Front has not confirmed sends: the card as it is, under the reference of the
+    send still open on it or on a card merged into it, else under its own.
+
+    Several open sends in one card: one POST settles them all. It goes under the reference of one,
+    and its upstream pair names another – that one's alarm, or its reference where it has none. KP
+    Front looks for both before it opens anything, so it answers with the Einsatz that either
+    send opened and opens one only when neither arrived. The other sends stay open on their own
+    cards and count again only after «Trennen». A POST can name no more than two: where three
+    lost sends meet and only the third arrived, KP Front opens another Einsatz – rather that than a
+    report that never goes.
+    """
+    started_at = await alarm_started_at(db, incident)
+    pair = await upstream(db, incident)
+    alarm = alarm_payload(incident, pair, started_at=started_at)
+    if incident.kp_front_handoff_at is not None:
+        return FirstSend(alarm, started_at is not None, pair)
+    cards = await db.scalars(
+        select(Incident)
+        .where(
+            Incident.id.in_([incident.id, *await merged_into_ids(db, incident.id)]),
+            Incident.kp_front_handoff_at.is_(None),
+        )
+        .order_by(Incident.created_at, Incident.id)
+    )
+    sends = [
+        KpFrontAlarm.model_validate(card.kp_front_handoff_started) for card in cards if card.kp_front_handoff_started
+    ]
+    if not sends:
+        return FirstSend(alarm, started_at is not None, pair)
+    # A send without an alarm is found by its reference alone, one with an alarm by either.
+    first = min(sends, key=lambda send: (send.upstream_id is not None, send.source_id != alarm.source_id))
+    others = [send for send in sends if send is not first]
+    pairs = [p for send in (*others, first) if (p := _upstream_of(send)) != (None, None)]
+    pair = pairs[0] if pairs else pair
+    alarm = alarm.model_copy(update={"source_id": first.source_id, "upstream_source": pair[0], "upstream_id": pair[1]})
+    lookup = (SOURCE, others[0].source_id) if others and pair == (None, None) else pair
+    return FirstSend(alarm, started_at is not None, lookup)
+
+
+def _upstream_of(alarm: KpFrontAlarm) -> tuple[str, str] | tuple[None, None]:
+    if alarm.upstream_source and alarm.upstream_id:
+        return alarm.upstream_source, alarm.upstream_id
+    return None, None
 
 
 def _read_also(incident: Incident, alarm: KpFrontAlarm) -> list[ReadAlso]:
@@ -229,20 +292,17 @@ def _last_sent(incident: Incident) -> KpFrontAlarm | None:
 
 
 def _as_sent(incident: Incident, previous: KpFrontAlarm) -> KpFrontAlarm:
-    """The card as an alarm now, with the alarm time and upstream pair of the version sent."""
-    pair = (
-        (previous.upstream_source, previous.upstream_id)
-        if previous.upstream_source and previous.upstream_id
-        else (None, None)
-    )
-    return alarm_payload(incident, pair, started_at=previous.started_at)
+    """The card as an alarm now, with the reference, alarm time and upstream pair of the version sent."""
+    alarm = alarm_payload(incident, _upstream_of(previous), started_at=previous.started_at)
+    return alarm.model_copy(update={"source_id": previous.source_id})
 
 
 def _as_read(incident: Incident) -> str:
     """The fingerprint of what the card says now, for `mark_radio`: the same for the same card
-    whichever version went to KP Front."""
+    whichever version went to KP Front, and under whichever card's reference."""
     previous = _last_sent(incident)
-    return _digest(_as_sent(incident, previous) if previous else alarm_payload(incident))
+    alarm = _as_sent(incident, previous) if previous else alarm_payload(incident)
+    return _digest(alarm.model_copy(update={"source_id": str(incident.id)}))
 
 
 def handoff_status(incident: Incident) -> KpFrontStatus | None:
@@ -401,6 +461,10 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, follow_redirects=False, trust_env=False)
 
 
+class NothingOpenedError(DomainError):
+    """KP Front refused the send with a definite 4xx: it opened nothing from it."""
+
+
 async def post_alarm(alarm: KpFrontAlarm) -> KpFrontAnswer:
     """POST the alarm to KP Front and return its confirmation, or raise the coded 502."""
     try:
@@ -413,7 +477,7 @@ async def post_alarm(alarm: KpFrontAlarm) -> KpFrontAnswer:
     except (httpx.HTTPError, TimeoutError) as exc:
         raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502) from exc
     if response.status_code in (401, 403):
-        raise DomainError(
+        raise NothingOpenedError(
             ErrorCode.KP_FRONT_REFUSED,
             "KP Front lehnt das Secret ab (KP_FRONT_ALARM_SECRET). Nichts übergeben.",
             status_code=502,
@@ -421,7 +485,9 @@ async def post_alarm(alarm: KpFrontAlarm) -> KpFrontAnswer:
     if response.status_code >= 500:
         raise DomainError(ErrorCode.KP_FRONT_UNREACHABLE, UNANSWERED, status_code=502)
     if response.status_code not in (200, 201):
-        raise DomainError(
+        # 408 is a timeout, a 3xx an answer from somewhere on the way: neither says what KP Front did.
+        definite = 400 <= response.status_code < 500 and response.status_code != 408
+        raise (NothingOpenedError if definite else DomainError)(
             ErrorCode.KP_FRONT_REJECTED,
             f"KP Front hat den Einsatz nicht angenommen (HTTP {response.status_code}).",
             status_code=502,
@@ -580,6 +646,100 @@ async def mark_from_merged(db: AsyncSession, target: Incident, *, leaving_id: uu
     carry_mark(source, target)
 
 
+async def _lock_cards(
+    db: AsyncSession, read_ids: Callable[[], Awaitable[list[uuid.UUID]]]
+) -> tuple[list[uuid.UUID], dict[uuid.UUID, Incident]]:
+    """Row-lock the cards `read_ids` names, in id order (crud/locking.py), so no merge or «Trennen»
+    changes them until the commit. Which cards belong together is read before their locks: when it
+    changed until they were held, the locks go back and it starts over."""
+    for _ in range(MAX_HOPS):
+        ids = await read_ids()
+        savepoint = await db.begin_nested()
+        cards = {i: card for i in sorted(ids) if (card := await lock_incident(db, i)) is not None}
+        if await read_ids() == ids:
+            await savepoint.commit()  # RELEASE SAVEPOINT – the locks stay with the transaction
+            return ids, cards
+        await savepoint.rollback()
+    raise RuntimeError("The merges of a card kept changing while locking; giving up")
+
+
+async def _lock_with_merged(db: AsyncSession, incident_id: uuid.UUID) -> dict[uuid.UUID, Incident]:
+    """Lock the card and every card merged into it: their open sends are its own (`_first_send`)."""
+
+    async def read_ids() -> list[uuid.UUID]:
+        return [incident_id, *sorted(await merged_into_ids(db, incident_id))]
+
+    return (await _lock_cards(db, read_ids))[1]
+
+
+async def _lock_survivors(db: AsyncSession, incident_id: uuid.UUID) -> list[Incident]:
+    """Lock the card and the cards it was merged into, along the chain; the last one is on the board."""
+
+    async def read_ids() -> list[uuid.UUID]:
+        ids = [incident_id]
+        while len(ids) <= MAX_HOPS:
+            following = await db.scalar(select(Incident.merged_into_id).where(Incident.id == ids[-1]))
+            if following is None:
+                break
+            ids.append(following)
+        return ids
+
+    ids, cards = await _lock_cards(db, read_ids)
+    return [cards[i] for i in ids if i in cards]
+
+
+async def _note_started(db: AsyncSession, card: Incident, started: dict[str, Any] | None) -> None:
+    """Write the open send of a card. `updated_at` stays: nothing changed that a board shows."""
+    await db.execute(
+        update(Incident)
+        .where(Incident.id == card.id)
+        .values(kp_front_handoff_started=null() if started is None else started, updated_at=Incident.updated_at)
+        .execution_options(synchronize_session=False)
+    )
+    set_committed_value(card, "kp_front_handoff_started", started)
+
+
+async def _post_noted(db: AsyncSession, card: Incident, alarm: KpFrontAlarm, wire: KpFrontAlarm) -> KpFrontAnswer:
+    """POST `wire` (`alarm` with its `FirstSend.lookup`) with the open send noted on `card`, the one
+    the alarm names, committed before anything leaves.
+
+    A retry keeps the upstream pair of the first try: an Einsatz opened without one is found by the
+    card's reference alone, whatever a later try names (`_first_send`).
+    A definite refusal puts back what stood there before: this try opened nothing, an earlier lost
+    one may have. Not when another desk's try was noted since – that one is still out.
+    """
+    before, attempt = card.kp_front_handoff_started, uuid.uuid4().hex
+    noted = {**alarm.model_dump(mode="json"), "attempt": attempt}
+    if before is not None:
+        noted |= {key: before[key] for key in ("upstream_source", "upstream_id")}
+    await _note_started(db, card, noted)
+    await db.commit()
+    try:
+        return await post_alarm(wire)
+    except NothingOpenedError:
+        locked = await lock_incident(db, card.id)
+        if locked is not None and (locked.kp_front_handoff_started or {}).get("attempt") == attempt:
+            await _note_started(db, locked, before)
+        # The refusal goes on to the board, and with it the rollback of this request.
+        await db.commit()
+        raise
+
+
+def _carry_up(cards: list[Incident], marked_before: datetime | None) -> None:
+    """Put what an answer changed on the first card on the cards it was merged into, as the merge
+    would have: a card with a hand-over of its own keeps it. `marked_before`: the first card's mark
+    before the answer; a card that carries it follows. What was said by radio on it stays."""
+    first, *survivors = cards
+    for card in survivors:
+        if card.kp_front_handoff_at not in (None, marked_before):
+            continue
+        same_mark = card.kp_front_handoff_at is not None and first.kp_front_handoff_at == marked_before
+        radio = (card.kp_front_radio_at, card.kp_front_radio_fingerprint)
+        carry_mark(first, card)
+        if same_mark:
+            card.kp_front_radio_at, card.kp_front_radio_fingerprint = radio
+
+
 async def hand_over(
     db: AsyncSession, incident_id: uuid.UUID, fingerprint: str, user: User, request: Request
 ) -> HandedOver | None:
@@ -588,8 +748,9 @@ async def hand_over(
     ``fingerprint``: the one of the `preview` the operator confirmed; another one means the
     Einsatz changed since – 409 `kp_front_changed`, nothing sent. Returns the Einsatz (marked)
     with KP Front's answer, or None when it does not exist. An Einsatz already marked goes again
-    only as a correction of its address; otherwise it is returned without a send. Commits the request's transaction before the send, so no pooled connection
-    waits for KP Front.
+    only as a correction of its address; otherwise it is returned without a send. A card merged
+    into another one while its send was out is answered with that one. Commits the request's
+    transaction before the send, so no pooled connection waits for KP Front.
     """
     state = handoff_state()
     if state == "demo":
@@ -603,8 +764,10 @@ async def hand_over(
     if state == "blocked":
         raise DomainError(ErrorCode.KP_FRONT_OFF, blocked_reason("handoff") or "", status_code=403)
 
-    incident = await db.scalar(select(Incident).where(Incident.id == incident_id, Incident.deleted_at.is_(None)))
-    if incident is None:
+    # Locked until the send is noted: a merge comes before it and is in the preview, or finds the note.
+    cards = await _lock_with_merged(db, incident_id)
+    incident = cards.get(incident_id)
+    if incident is None or incident.deleted_at is not None:
         return None
     if incident.kp_front_handoff_at is not None and _last_sent(incident) is None:
         return HandedOver(incident, None)
@@ -627,18 +790,34 @@ async def hand_over(
             "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden.",
         )
 
-    # Hand the pooled connection back before talking to KP Front (up to TIMEOUT_SECONDS): a slow
-    # front post must not leave the board without connections. Nothing is pending – this request
-    # has only read – and `expire_on_commit=False` keeps the loaded rows usable.
-    await db.commit()
+    # Both ways commit first and hand the pooled connection back before talking to KP Front (up to
+    # TIMEOUT_SECONDS): a slow front post must not leave the board without connections.
+    # `expire_on_commit=False` keeps the loaded rows usable.
+    sent_for = uuid.UUID(now.alarm.source_id)
+    if now.correction:
+        await db.commit()
+        answer = await post_alarm(now.alarm)
+    else:
+        lookup_source, lookup_id = (await _first_send(db, incident)).lookup
+        wire = now.alarm.model_copy(update={"upstream_source": lookup_source, "upstream_id": lookup_id})
+        answer = await _post_noted(db, cards[sent_for], now.alarm, wire)
 
-    answer = await post_alarm(now.alarm)
-
-    locked = await lock_incident(db, incident_id)
-    if locked is None:
+    survivors = await _lock_survivors(db, sent_for)
+    if not survivors:
         return None
+    marked_before = survivors[0].kp_front_handoff_at
+    handed = await _record_answer(db, survivors[0], now, answer, user, request)
+    _carry_up(survivors, marked_before)
+    return handed._replace(incident=survivors[-1])
+
+
+async def _record_answer(
+    db: AsyncSession, locked: Incident, now: KpFrontPreview, answer: KpFrontAnswer, user: User, request: Request
+) -> HandedOver:
+    """Mark the card the send went for with KP Front's answer, under its lock."""
     if now.correction and not answer.created:
         return await _record_correction(db, locked, now, answer, user, request)
+    locked.kp_front_handoff_started = None
     version = now.alarm.model_dump(mode="json")
     if locked.kp_front_handoff_at is not None and not now.correction:
         # Another desk's send marked it while this one was out. KP Front opened the Einsatz from
@@ -648,7 +827,7 @@ async def hand_over(
         if (
             answer.created
             and locked.kp_front_handoff_sent is None
-            and await _marked_kp_front_incident(db, incident_id) == str(answer.incident_id)
+            and await _marked_kp_front_incident(db, locked.id) == str(answer.incident_id)
         ):
             locked.kp_front_handoff_fingerprint = _digest(now.alarm)
             locked.kp_front_handoff_sent = version
@@ -669,7 +848,7 @@ async def hand_over(
         db=db,
         action_type=AUDIT_ACTION,
         resource_type="incident",
-        resource_id=incident_id,
+        resource_id=locked.id,
         user=user,
         changes={"kp_front_incident_id": str(answer.incident_id), "created": answer.created},
         request=request,

@@ -201,8 +201,16 @@ synchronisiert – ausser einer Korrektur der Adresse (unten).
   Wiederholung nach einem Timeout oder dieselbe Übergabe von der Standby-Box ergibt keinen
   zweiten. Hier wartet die App auf KP Fronts Antwort, dann schreibt sie die Verlauf-Zeile
   «An KP Front übergeben» – bei `created: false` «An KP Front gesendet, nicht bestätigt» – und
-  markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort bleibt hier alles, wie es war:
+  markiert die Karte («an KP Front 21:04»). Ohne lesbare Antwort zeigt die Karte nichts davon:
   nochmals senden.
+- **Offenes Senden und Zusammenführen:** vor dem Senden steht die Nutzlast in
+  `incidents.kp_front_handoff_started`, bis KP Front antwortet; eine klare Ablehnung (4xx) nimmt sie
+  wieder weg. Wird die Karte inzwischen zusammengeführt, sendet die verbleibende Karte ihren Stand
+  unter der Referenz des offenen Sendens (`source_id` = jene Karte), und KP Front antwortet mit dem
+  Einsatz, den es vielleicht schon hat. Eine späte Antwort markiert auch die verbleibende Karte.
+  Treffen sich zwei offene Senden, nennt `upstream_source` + `upstream_id` das andere: seinen Alarm,
+  sonst `kp-rueck` + die ID jener Karte. Mehr als zwei kann eine Nutzlast nicht nennen. «Trennen»
+  lässt jeder Karte ihr eigenes Senden.
 - **Bestätigt ist nur `created: true`:** dann hat KP Front seinen Einsatz aus dieser Fassung
   angelegt (`incidents.kp_front_handoff_sent`). `created: false` heisst nur, dass KP Front einen
   Einsatz dazu hat: es behält seine Fassung, bietet eine neue Adresse der Mannschaft an, solange
