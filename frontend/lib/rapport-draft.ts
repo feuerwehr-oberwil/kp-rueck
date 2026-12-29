@@ -85,6 +85,11 @@ export function hasContent(form: RapportFormData): boolean {
   )
 }
 
+/** Where a phone keeps an unsent rapport, per Einsatz: `<key><incident>`. */
+export const RAPPORT_DRAFT_KEY = 'feld-rapport-'
+/** The words somebody else's version kept out, until the crew closes their note. */
+export const RAPPORT_LEFT_OUT_KEY = 'feld-rapport-left-out-'
+
 /** What the form keeps on the device while something is unsent. */
 export interface RapportDraft {
   data: RapportFormData

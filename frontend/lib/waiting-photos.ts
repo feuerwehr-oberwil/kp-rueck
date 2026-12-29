@@ -14,8 +14,9 @@
 const DB_NAME = 'kp-rueck-photos'
 const STORE = 'waiting'
 
-/** An entry nobody came back for goes after this. */
-const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000
+/** An entry nobody came back for goes after this. Long, because the KP can end the access of the
+ *  phones (48 h after archiving) and open the Ereignis again weeks later. */
+const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000
 
 /** A storage that does not answer must not hold the photo back from being sent. */
 const STORAGE_TIMEOUT_MS = 5000
@@ -148,6 +149,17 @@ export async function keptPhotos(scope: string): Promise<WaitingPhoto[] | null> 
     return stored
       .sort((a, b) => a.savedAt - b.savedAt)
       .map(({ id, name, bytes }) => ({ id, name, file: new File([bytes], name, { type: 'image/jpeg' }) }))
+  } catch (error) {
+    console.error('Waiting photos not readable:', error)
+    return null
+  }
+}
+
+/** How many photos wait on this device, whoever took them. Null when the storage could not be read. */
+export async function countKeptPhotos(): Promise<number | null> {
+  try {
+    const stored = await transact<(StoredPhoto | DiscardedPhoto)[]>('readonly', store => store.getAll())
+    return stored.filter(photo => !('discarded' in photo)).length
   } catch (error) {
     console.error('Waiting photos not readable:', error)
     return null

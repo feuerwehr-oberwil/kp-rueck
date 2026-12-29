@@ -4,7 +4,7 @@ import { openAlarmInbox } from '@/components/alarm-inbox/alarm-inbox-store'
 import { renderWithIntl as render } from '@/test-utils/render-with-intl'
 
 const auth = vi.hoisted((): { user: { role: string } | null } => ({ user: { role: 'editor' } }))
-vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: auth.user, isViewer: false }) }))
+vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: auth.user, isAuthenticated: !!auth.user, isViewer: false }) }))
 vi.mock('@/lib/contexts/operations-context', () => ({
   useOperations: () => ({
     vehicleNeedingDriver: null,

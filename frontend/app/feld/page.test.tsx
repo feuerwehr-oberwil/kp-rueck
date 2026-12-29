@@ -968,6 +968,29 @@ describe('/feld without a connection', () => {
     expect(screen.getByText('Hauptstrasse 1')).toBeInTheDocument()
   })
 
+  const ended = () => new ApiError('Ruf das Kommando an.', 410, undefined, 'feld_event_ended')
+
+  it('keeps the rows when the access ended after archiving, says whom to call, and opens again', async () => {
+    getFeldAssignments.mockResolvedValueOnce(answer).mockRejectedValueOnce(ended()).mockResolvedValue(answer)
+    renderWithIntl(<FeldPage />)
+    await screen.findByText('Hauptstrasse 1')
+
+    act(() => void window.dispatchEvent(new Event('focus')))
+    expect(await screen.findByText('Ruf das Kommando an.')).toBeInTheDocument()
+    expect(screen.getByText('Hauptstrasse 1')).toBeInTheDocument()
+
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await waitFor(() => expect(screen.queryByText('Ruf das Kommando an.')).toBeNull())
+  })
+
+  it('a phone opened after the end shows why, not the check-in, and keeps its device token', async () => {
+    getFeldAssignments.mockRejectedValue(ended())
+    renderWithIntl(<FeldPage />)
+    expect(await screen.findByRole('heading', { name: 'Zugang beendet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Einchecken/ })).toBeNull()
+    expect(document.cookie).toContain('feld-device-token=bound-token')
+  })
+
   it('an older load failing after a newer one landed does not bring the band back', async () => {
     let failOld: (err: Error) => void = () => {}
     getFeldAssignments

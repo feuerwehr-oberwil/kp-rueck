@@ -69,14 +69,15 @@ def cookie_identity(cookie_header: str) -> SocketIdentity | None:
 
 
 async def current_socket_roles(identities: list[SocketIdentity]) -> dict[SocketIdentity, str]:
-    """Recheck all recipients in two queries before sending operational data."""
+    """Recheck all recipients in two queries before sending operational data. An account without
+    a right yet has no role here, so it gets no socket."""
     live = [identity for identity in identities if identity.expires_at > time.time()]
     if not live:
         return {}
     async with async_session_maker() as db:
         rows = await db.execute(
             select(User.id, User.role, User.session_version).where(
-                User.id.in_({i.user_id for i in live}), User.is_active
+                User.id.in_({i.user_id for i in live}), User.is_active, User.role != "pending"
             )
         )
         users = {user_id: (role, version) for user_id, role, version in rows.tuples()}

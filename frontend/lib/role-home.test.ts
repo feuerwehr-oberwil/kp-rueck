@@ -9,6 +9,13 @@ describe('role home', () => {
     expect(homeFor('admin', true)).toBe('/')
   })
 
+  it('opens no page to an account that no administrator allowed yet', () => {
+    for (const page of ['/', '/map', '/events', '/settings']) {
+      expect(mayOpen('pending', page, true)).toBe(false)
+      expect(mayOpen('pending', page, false)).toBe(false)
+    }
+  })
+
   it('opens only the phone shell pages to a viewer, and only on a phone', () => {
     for (const page of ['/', '/map', '/events']) {
       expect(mayOpen('viewer', page, true)).toBe(true)

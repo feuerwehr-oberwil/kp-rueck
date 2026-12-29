@@ -84,13 +84,16 @@ function RoleHints() {
   );
 }
 
+/** The role an administrator gave this account; none while it waits for one. */
+const grantedRole = (user: ApiUser) => (user.role === 'pending' ? undefined : user.role);
+
 export function UserSettings() {
   const t = useTranslations('settings');
   const tLoading = useTranslations('common.loadingWhat');
   const intlLocale = useIntlLocale();
   const { user: currentUser } = useAuth();
   const roleLabel = (role: string) =>
-    role === 'admin' || role === 'editor' || role === 'viewer'
+    role === 'admin' || role === 'editor' || role === 'viewer' || role === 'pending'
       ? t(`users.roles.${role}`)
       : role;
   const [users, setUsers] = useState<ApiUser[]>([]);
@@ -106,7 +109,9 @@ export function UserSettings() {
   const [selectedUser, setSelectedUser] = useState<ApiUser | null>(null);
 
   // Form states
-  const [formData, setFormData] = useState<ApiUserCreate>({
+  // No role: the edited account has none yet (`pending`). The select then asks for one, and saving
+  // without one leaves the account as it is.
+  const [formData, setFormData] = useState<Omit<ApiUserCreate, 'role'> & { role?: ApiUserCreate['role'] }>({
     username: '',
     password: '',
     role: 'editor',
@@ -128,7 +133,7 @@ export function UserSettings() {
     !!selectedUser &&
     (formData.username !== selectedUser.username ||
       formData.display_name !== selectedUser.display_name ||
-      formData.role !== selectedUser.role);
+      formData.role !== grantedRole(selectedUser));
   const createGuard = useUnsavedChangesWarning({
     isDirty: createDirty,
     isOpen: createDialogOpen,
@@ -174,6 +179,7 @@ export function UserSettings() {
     try {
       await apiClient.createUser({
         ...formData,
+        role: formData.role ?? 'editor',
         display_name: formData.display_name || formData.username,
       });
       setCreateDialogOpen(false);
@@ -280,7 +286,7 @@ export function UserSettings() {
     setFormData({
       username: user.username,
       password: '',
-      role: user.role,
+      role: grantedRole(user),
       display_name: user.display_name,
     });
     editUsernameField.reset();
@@ -381,7 +387,10 @@ export function UserSettings() {
               </TableCell>
               <TableCell className="text-muted-foreground">@{user.username}</TableCell>
               <TableCell>
-                <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
+                <Badge
+                  variant={user.role === 'pending' ? 'outline' : 'secondary'}
+                  className={user.role === 'pending' ? 'border-warning/30 bg-warning/10 text-warning-foreground' : undefined}
+                >
                   {roleLabel(user.role)}
                 </Badge>
               </TableCell>
@@ -594,12 +603,12 @@ export function UserSettings() {
                 }
               >
                 <Select
-                  value={formData.role}
+                  value={formData.role ?? ''}
                   onValueChange={(value) => setFormData({ ...formData, role: value as 'admin' | 'editor' | 'viewer' })}
                   disabled={selectedUser?.id === currentUser?.id}
                 >
                   <SelectTrigger id="edit_role" className="w-full">
-                    <SelectValue />
+                    <SelectValue placeholder={t('users.pendingChooseRole')} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="editor">{t('users.roles.editor')}</SelectItem>

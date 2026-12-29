@@ -38,6 +38,17 @@ export class ApiError extends Error {
   static archivedReason(error: unknown): string | undefined {
     return error instanceof ApiError && error.code === 'event_archived_no_new' ? error.message : undefined
   }
+
+  /** The server's sentence when the phones and Reko links of the Ereignis have ended (48 h after
+   *  archiving), else undefined. Not «signed out»: the phone keeps its token and what it holds. */
+  static fieldEndedReason(error: unknown): string | undefined {
+    return error instanceof ApiError && error.code === 'feld_event_ended' ? error.message : undefined
+  }
+
+  /** Refused because the Ereignis is archived and this login sees only running ones. */
+  static isArchiveRefusal(error: unknown): error is ApiError {
+    return error instanceof ApiError && error.code === 'event_archived_editors_only'
+  }
 }
 
 /** 4xx = the server refused this request for good. 408 and 429 pass in a moment, like a 5xx. */

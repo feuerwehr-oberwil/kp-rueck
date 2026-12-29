@@ -550,10 +550,10 @@ are live, and the UI adapts rather than hard-coding vendors.
 - **Microsoft Entra ID** – set the four `MICROSOFT_*` values for SSO. This is the only external
   identity provider today; without it, local accounts are the path.
 
-  **Also set `SSO_EDITOR_ALLOWLIST`,** or nobody who signs in with Microsoft can change
-  anything. *Any* member of your tenant can reach the login, so write access is an explicit
-  grant rather than something membership confers: comma-separated e-mail addresses get
-  `role=editor` on first login, everyone else is provisioned as a viewer.
+  *Any* member of your tenant can reach the login, so every right is an explicit grant. A first
+  login gives an account that sees nothing until an administrator gives it a role under
+  Einstellungen › Benutzer. **Set `SSO_EDITOR_ALLOWLIST`** for the people who must be editors
+  from their first login: comma-separated e-mail addresses get `role=editor`.
 
   **Guests are refused.** A B2B guest or a personal Microsoft account in your tenant cannot
   sign in unless its Entra object ID is in `SSO_GUEST_ALLOWLIST`. KP Rück recognises a guest

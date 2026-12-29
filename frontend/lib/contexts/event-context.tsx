@@ -1,12 +1,15 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
+import { toast } from 'sonner'
 import { ApiError, apiClient, isRefused, type ApiEvent } from '@/lib/api-client'
 import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
 import { wsClient } from '@/lib/websocket-client'
 import { usePolling } from '@/lib/hooks/use-polling'
+import { onAppEvent } from '@/lib/app-events'
+import { translateOutsideReact } from '@/lib/i18n-messages'
 import { readItem, readJson, removeItem, writeItem, writeJson } from '@/lib/utils/safe-storage'
 
 /** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
@@ -68,6 +71,13 @@ export const apiEventToEvent = (apiEvent: ApiEvent): Event => ({
   last_activity_at: new Date(apiEvent.last_activity_at),
   incident_count: apiEvent.incident_count,
 })
+
+/** The server's reason why a reading login lost its Ereignis. */
+const sayArchived = (error: ApiError) =>
+  toast.info(translateOutsideReact('events.archivedStrip.editorsOnlyTitle'), {
+    id: 'event-archived-editors-only',
+    description: error.message,
+  })
 
 export function EventProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading: authLoading, sessionUnknown } = useAuth()
@@ -134,6 +144,11 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           if (stillAsked()) removeItem(SELECTED_EVENT_KEY)
+        } else if (ApiError.isArchiveRefusal(err)) {
+          if (stillAsked()) {
+            removeItem(SELECTED_EVENT_KEY)
+            sayArchived(err)
+          }
         } else if (!isRefused(err)) { // Another refusal (403) will not pass by asking again.
           // The list may name it although the read by id had a fault: «kein Ereignis» beside a
           // list that has it would invite a second one.
@@ -225,10 +240,14 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   // down is lost – and so does every board load. Only the state: the selection itself
   // (localStorage) stays, unless a 404 says it was deleted. A read overtaken by a newer answer
   // or another selection counts as done.
+  // A reading login loses an archived Ereignis (the server refuses it): the selection goes, and one
+  // toast says why.
+  const rereading = useRef(0)
   const rereadSelectedEvent = useCallback(async (): Promise<boolean> => {
     const eventId = selectedIdRef.current
     if (!eventId) return true
     const read = ++readSeq.current
+    rereading.current++
     const stillNewest = () => read === readSeq.current && selectedIdRef.current === eventId
     try {
       const event = apiEventToEvent(await apiClient.getEvent(eventId, { skipToast: true }))
@@ -240,9 +259,26 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         setSelectedEvent(null)
         return true
       }
+      if (ApiError.isArchiveRefusal(error)) {
+        setSelectedEvent(null)
+        sayArchived(error)
+        return true
+      }
       return false
+    } finally {
+      rereading.current--
     }
   }, [take, setSelectedEvent])
+  // Without the push (a socket that is down) a list of the board is refused first. Its refusal may
+  // be about the Ereignis open before, so the open one is asked for; that read refuses too, hence
+  // the count.
+  useEffect(
+    () =>
+      onAppEvent('kp:archive-refused', () => {
+        if (rereading.current === 0) void rereadSelectedEvent()
+      }),
+    [rereadSelectedEvent],
+  )
 
   // This desk's own archive/restore answer: the acting desk follows it, as it may not hear its
   // own push. A read that left meanwhile may be older or newer than it – the order is unknown,

@@ -14,11 +14,11 @@ import { dismissStatusConflict, useStatusConflict } from '@/lib/status-conflict'
  * to cancel. Cancelling here changes nothing on the board.
  */
 export function AppPromptsHost() {
-  const { user, isViewer } = useAuth()
+  const { user, isAuthenticated, isViewer } = useAuth()
   const { vehicleNeedingDriver, clearVehicleNeedingDriver, resourceConflict, cancelResourceConflict } = useOperations()
   const auftragStop = useAuftragStopQuestion()
   const statusConflict = useStatusConflict()
-  const inboxOpen = useAlarmInboxOpen() && !!user && !isViewer
+  const inboxOpen = useAlarmInboxOpen() && isAuthenticated && !isViewer
 
   // Signed out: the next sign-in starts with the Alarmeingang closed.
   useEffect(() => {

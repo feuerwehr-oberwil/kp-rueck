@@ -12,6 +12,9 @@ import type { IncidentHighlightOptions } from './notification-highlight'
 export interface AppEvents {
   /** A cookie-authenticated request answered 401 (`lib/api/http.ts` → auth context). */
   'kp:session-expired': void
+  /** A read was refused because its Ereignis is archived and this login may only see running ones
+   *  (`lib/api/http.ts` → event context, which lets go of it). */
+  'kp:archive-refused': void
   /** Open the Aufträge sheet on this route (board chips → `components/board/use-board-sheets.ts`). */
   'kp:open-auftraege': { groupId: string }
   /** Open «Links & QR» on the board (the demo's welcome → `components/board/use-board-sheets.ts`). */

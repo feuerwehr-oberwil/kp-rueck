@@ -12,7 +12,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertCircle, Binoculars, MapPin, CircleCheck, CloudCheck, CloudOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { apiClient, type ApiDangersAssessment, type ApiEffortEstimation, type ApiRekoReportResponse } from '@/lib/api-client'
-import { isRefused } from '@/lib/api/types'
+import { ApiError, isRefused } from '@/lib/api/types'
+import { FieldAccessEnded } from '@/components/link-page/field-access-ended'
 import { LinkInvalidCard, LinkUnreachableCard } from '@/components/link-page/link-page'
 import {
   EMPTY_REKO_FORM,
@@ -122,6 +123,8 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
   // The server refused the link: the /alarm card (as for a link without a token) — one
   // message in the crew's words, not «Token» plus an «API Fehler» toast.
   const [linkInvalid, setLinkInvalid] = useState(false)
+  /** The Reko links of this Ereignis have ended: the server's sentence. What is unsent stays here. */
+  const [ended, setEnded] = useState<string | null>(null)
   // Constant until the backend returns the event's training_flag on the Reko form
   // response (see the NOTE in the loader below); the dummy generator stays hidden.
   const isTraining = false
@@ -303,7 +306,10 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
       } catch (error) {
         if (!active) return
         console.error('Failed to load form:', error)
-        if (isRefused(error)) {
+        const endedReason = ApiError.fieldEndedReason(error)
+        if (endedReason) {
+          setEnded(endedReason)
+        } else if (isRefused(error)) {
           setLinkInvalid(true)
         } else {
           setLoadFailed(true)
@@ -533,6 +539,21 @@ function FieldReport({ incidentId, token, personnelId, returnTo }: {
     return (
       <div className="flex items-center justify-center py-12">
         <LoadingStatus size="surface" className="text-sm">{tLoading('loading')}</LoadingStatus>
+      </div>
+    )
+  }
+
+  if (ended) {
+    return (
+      <div className="space-y-3">
+        <FieldAccessEnded reason={ended} />
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => { setEnded(null); setIsLoading(true); setLoadRound(round => round + 1) }}
+        >
+          {t('checkAgain')}
+        </Button>
       </div>
     )
   }

@@ -18,11 +18,11 @@ from typing import Any
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 
-from app.api.feld import require_feld_claims
+from app.api.feld import require_feld_claims, require_feld_token
 from app.api.geocoding import require_geocoding_access
 from app.api.print import require_print_agent
 from app.api.weather import require_board_or_viewer_token
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_current_user, get_session_user
 from app.main import app
 
 
@@ -41,6 +41,7 @@ FELD_UNLOCK = Gate(
     "Feld poster token plus the Feld-Code, or an editor/admin session in place of the code", require_feld_claims
 )
 FELD_PICKER = Gate("unlocked Feld token not yet bound to a person: the five-minute picker grant", require_feld_claims)
+FELD_SIGN_OUT = Gate("Feld token bound to one person, also after the end of the field access", require_feld_token)
 FELD_DEVICE = Gate("Feld token bound to one person, with a live device claim", require_feld_claims)
 PRINT_AGENT = Gate("X-Agent-Token = PRINT_AGENT_TOKEN, 403 while the token is unset", require_print_agent)
 GEOCODING = Gate(
@@ -70,6 +71,9 @@ OPEN_ROUTES: dict[tuple[str, str], Gate] = {
         "the browser-bound login transaction (state + cookie, one use) and Microsoft's authorization code"
     ),
     ("POST", "/api/auth/logout"): Gate("public by design: ends the session of the cookies it is sent"),
+    ("GET", "/api/auth/me"): Gate(
+        "session, also of an account without a right yet: it answers that account only", get_session_user
+    ),
     ("GET", "/api/auth/microsoft-config"): Gate(
         "public by design: whether Microsoft sign-in is configured, with the client ID, tenant ID and redirect URI"
     ),
@@ -89,6 +93,7 @@ OPEN_ROUTES: dict[tuple[str, str], Gate] = {
     ("PATCH", "/api/print/jobs/{job_id}/complete/"): PRINT_AGENT,
     ("POST", "/api/standby/sync"): STANDBY_BOX,
     ("POST", "/api/standby/photos/missing"): STANDBY_BOX,
+    ("GET", "/api/standby/photos/{incident_id}/{name}"): STANDBY_BOX,
     ("PUT", "/api/standby/photos/{incident_id}/{name}"): STANDBY_BOX,
     # --- Signed links ---------------------------------------------------------------------
     ("GET", "/api/personnel/check-in/list"): CHECKIN_READ,
@@ -117,7 +122,7 @@ OPEN_ROUTES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/reko/generate-link"): Gate("editor session, checked in the handler (`get_current_user`)"),
     # --- The field surface ----------------------------------------------------------------
     ("GET", "/api/feld/context"): FELD_ANY,
-    ("POST", "/api/feld/logout"): FELD_DEVICE,
+    ("POST", "/api/feld/logout"): FELD_SIGN_OUT,
     ("POST", "/api/feld/unlock"): FELD_UNLOCK,
     ("POST", "/api/feld/claim"): FELD_PICKER,
     ("GET", "/api/feld/personnel"): FELD_PICKER,

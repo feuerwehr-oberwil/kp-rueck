@@ -16,10 +16,10 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, iter_route_contexts
 from pydantic import TypeAdapter
 
-from .api.feld import require_feld_claims
+from .api.feld import require_feld_claims, require_feld_token
 from .api.print import require_print_agent
 from .api.weather import require_board_or_viewer_token
-from .auth.dependencies import get_current_admin, get_current_editor, get_current_user
+from .auth.dependencies import get_current_admin, get_current_editor, get_current_user, get_session_user
 from .auth.schemes import link_token
 from .demo_station import refuse_station_writes
 from .middleware.rate_limit import limiter
@@ -30,10 +30,15 @@ type Operation = dict[str, Any]
 
 #: What a dependency answers on each route that has it.
 _BY_DEPENDENCY: dict[Callable[..., Any], tuple[tuple[int, str], ...]] = {
-    get_current_user: ((401, "Not signed in, or the session has ended."),),
+    get_session_user: ((401, "Not signed in, or the session has ended."),),
+    get_current_user: (
+        (401, "Not signed in, or the session has ended."),
+        (403, "No administrator allowed the account yet, or it reads only and the Ereignis is archived."),
+    ),
     get_current_editor: ((403, "The account may only read."),),
     get_current_admin: ((403, "The account is not an admin."),),
-    require_feld_claims: ((401, "The link is not valid, has ended, or its device was signed out."),),
+    require_feld_token: ((401, "The link is not valid, has ended, or its device was signed out."),),
+    require_feld_claims: ((410, "The Ereignis was archived more than 48 hours ago."),),
     require_board_or_viewer_token: ((401, "Nobody is signed in, and no live wall display link was sent."),),
     require_print_agent: (
         (401, "The agent token is wrong."),
@@ -110,7 +115,7 @@ class DescribedAPI(FastAPI):
                     operation = schema["paths"][route.path_format][method.lower()]
                     for status, reason, form in list(_wired_answers(route, method, operation)):
                         _add_answer(operation, status, reason, form)
-                    if require_feld_claims in _dependencies(route.dependant):
+                    if require_feld_token in _dependencies(route.dependant):
                         # Beside the link, never in its place: a session replaces only the Feld-Code.
                         link: dict[str, list[str]] = {link_token.scheme_name: []}
                         operation["security"] = [link | way for way in operation["security"]]

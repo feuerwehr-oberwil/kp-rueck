@@ -214,7 +214,7 @@ class TestMicrosoftProvisioning:
         existing_email,
     ):
         """The e-mail prefix «admin» is no claim on the account «admin»: the Microsoft
-        account gets its own viewer account with a numbered name."""
+        account gets its own account with a numbered name, and no right."""
         admin = User(username="admin", email=existing_email, password_hash=None, role="admin", is_active=True)
         db_session.add(admin)
         await db_session.commit()
@@ -222,11 +222,11 @@ class TestMicrosoftProvisioning:
         response = await _login(client, "admin@another.example")
 
         assert response.status_code == 200
-        assert (response.json()["username"], response.json()["role"]) == ("admin-2", "viewer")
+        assert (response.json()["username"], response.json()["role"]) == ("admin-2", "pending")
         await db_session.refresh(admin)
         assert (admin.email, admin.role, admin.microsoft_oid) == (existing_email, "admin", None)
 
-    async def test_new_user_defaults_to_viewer(
+    async def test_new_user_has_no_right(
         self, client: AsyncClient, db_session: AsyncSession, microsoft_auth_configured, monkeypatch
     ):
         monkeypatch.setattr(settings, "sso_editor_allowlist", "")
@@ -234,9 +234,9 @@ class TestMicrosoftProvisioning:
         response = await _login(client, "somebody@fwo.li")
 
         assert response.status_code == 200
-        assert response.json()["role"] == "viewer"
+        assert response.json()["role"] == "pending"
         result = await db_session.execute(select(User).where(User.email == "somebody@fwo.li"))
-        assert result.scalar_one().role == "viewer"
+        assert result.scalar_one().role == "pending"
 
     async def test_new_user_on_allowlist_gets_editor(
         self, client: AsyncClient, db_session: AsyncSession, microsoft_auth_configured, monkeypatch
@@ -354,11 +354,11 @@ class TestGuestDetection:
 class TestMicrosoftIdentity:
     """The account is found by tenant id + object id, not by e-mail."""
 
-    async def test_member_first_login_creates_a_linked_viewer(self, client, db_session, microsoft_auth_configured):
+    async def test_member_first_login_creates_a_linked_account(self, client, db_session, microsoft_auth_configured):
         response = await _login(client, "new.member@fwo.li")
 
         assert response.status_code == 200
-        assert response.json()["role"] == "viewer"
+        assert response.json()["role"] == "pending"
         user = (await db_session.execute(select(User).where(User.email == "new.member@fwo.li"))).scalar_one()
         assert (user.microsoft_tid, user.microsoft_oid) == (TENANT, _oid("new.member@fwo.li"))
 
@@ -472,7 +472,7 @@ class TestMicrosoftIdentity:
         response = await _login(client, "partner@another.example", idp=f"https://sts.windows.net/{OTHER_TENANT}/")
 
         assert response.status_code == 200
-        assert response.json()["role"] == "viewer"
+        assert response.json()["role"] == "pending"
 
     async def test_a_token_without_oid_is_refused(self, client, db_session, microsoft_auth_configured):
         response = await _login(client, "somebody@fwo.li", oid=None)

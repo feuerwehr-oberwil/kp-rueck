@@ -60,10 +60,15 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   shared by everybody behind that address) only slows username spraying. Tunable via
   `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_FAILED_LOCKOUT_SECONDS`, `LOGIN_FAILED_WINDOW_SECONDS`
   and `LOGIN_RATE_LIMIT_PER_IP`.
-- **Roles:** `admin`, `editor` (full CRUD) and `viewer` (read-only), enforced in the database by
-  a check constraint. Under Entra ID sign-in, editor is an **explicit grant** via
-  `SSO_EDITOR_ALLOWLIST` – any tenant member can reach the login, so membership alone provisions
-  a viewer and nothing more.
+- **Roles:** `admin`, `editor` (full CRUD), `viewer` (read-only) and `pending` (no right at
+  all), enforced in the database by a check constraint. Under Entra ID sign-in, every right is
+  an **explicit grant**: any tenant member can reach the login, so membership alone gives a
+  `pending` account. `SSO_EDITOR_ALLOWLIST` makes the listed addresses editors at their first
+  login.
+- **Archived Ereignisse are for editors and admins.** A viewer reads everything of the running
+  Ereignisse. From the archiving on, the lists, the single records, exports, prints, photos and
+  live updates of that Ereignis refuse or leave it out for a viewer account
+  (`backend/app/archive_scope.py`). Opening the Ereignis again brings it back.
 - **Live updates require a login.** The Socket.IO connection is rejected without a valid session
   cookie or a session-bound handshake token (`WS_REQUIRE_AUTH`, default on since 0.2; it defaulted **off** before that, so anything
   able to reach `/socket.io` could subscribe to live incident broadcasts). The CORS origin
@@ -84,9 +89,11 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   its address is set by its home tenant. A username prefix never links anything: a new account whose
   e-mail prefix is taken gets a numbered username. Administrators control the local e-mail address and the configured Entra
   tenant's account lifecycle.
-- **Members get a viewer account automatically, guests get nothing.** Any member of the
-  configured tenant who signs in is provisioned as a viewer (editor only via
-  `SSO_EDITOR_ALLOWLIST`), and a viewer reads the whole board. A guest or external account
+- **Members get an account without any right, guests get no account.** A member of the
+  configured tenant who signs in for the first time sees one page: the account waits for an
+  administrator, who gives it a role under Einstellungen › Benutzer. The server refuses such an
+  account everywhere else (`403 account_pending`, no live updates). Accounts that existed before
+  this rule keep their role. A guest or external account
   (B2B guest, personal Microsoft account, one-time passcode) is refused unless its Entra object
   ID is listed in `SSO_GUEST_ALLOWLIST`. A guest is recognised by the `idp` claim, which Entra
   sends when another identity provider authenticated the user, and by the optional `acct`
@@ -101,6 +108,10 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   revoked them, and no session or other link is touched. With a standby box, revoke on the
   system that leads the Ereignis: the other one follows at the next sync, not before. Links
   issued before this existed keep working until they expire or are revoked.
+- **Field access ends 48 hours after archiving.** Phones bound to a person, the Feld-Code and
+  every Reko link of an Ereignis then answer `410 feld_event_ended`, on the hosted board and on a
+  standby box. The credentials are not revoked: opening the Ereignis again brings them back while
+  their own time is not over. The phone keeps what it has not sent and says whom to call.
 - **Reko links: one kind can be taken back, one cannot.** The board's «Direkt-Link» for a Reko
   person is that person's Feld link: valid 72 hours and bound to a device claim. It is taken
   back like a Feld device: «Nicht ich», then «Abmelden» on the phone, or «Abmelden» beside the

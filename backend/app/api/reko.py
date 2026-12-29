@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..archive_scope import refuse_archived
 from ..auth.dependencies import CurrentEditor, CurrentUser, get_current_user
 from ..auth.schemes import NO_LOGIN_NEEDED, SessionToken, link_token, reko_header, reko_query
 from ..config import settings
@@ -71,6 +72,8 @@ router = APIRouter(prefix="/reko", tags=["reko"], route_class=StorableRoute)
 _WRONG_LINK = "The Reko link is not valid."
 _DEVICE_OUT = "The device behind the link was signed out."
 _NO_DOOR = "No session and no valid link, or the device behind the link was signed out."
+_NOT_THIS_LOGIN = "No administrator allowed the account yet, or it reads only and the Ereignis is archived."
+_ENDED = "The Ereignis was archived more than 48 hours ago."
 _OTHER_PERSON = "The token is of another person."
 _READ_ONLY = "The account may only read."
 
@@ -85,19 +88,23 @@ async def _require_form_token(
     claims = decode_form_token(token, str(incident_id))
     if claims is None:
         raise CodedHTTPException(400, ErrorCode.REKO_LINK_INVALID, "Ungültiger Reko-Link")
+    from ..crud.feld import claim_is_live, refuse_after_end
+
+    incident = await db.get(Incident, incident_id)
     binding = claims.field_binding
     if binding is None:
         # Standalone board-issued links have no field device to revoke.
+        if incident is not None:
+            await refuse_after_end(db, incident.event_id)
         return personnel_id
-    from ..crud.feld import claim_is_live
 
     if not await claim_is_live(db, binding.claim_id, binding.event_id, binding.personnel_id):
         raise CodedHTTPException(
             401, ErrorCode.FELD_DEVICE_SIGNED_OUT, "Dieses Gerät wurde abgemeldet. Bitte den Code neu eingeben."
         )
-    incident = await db.get(Incident, incident_id)
     if incident is None or incident.event_id != binding.event_id:
         raise CodedHTTPException(401, ErrorCode.FELD_FORM_TOKEN_INVALID, "Ungültiger Zugriffscode")
+    await refuse_after_end(db, binding.event_id)
     if personnel_id is not None and personnel_id != binding.personnel_id:
         raise CodedHTTPException(
             403, ErrorCode.FELD_TOKEN_OTHER_PERSON, "Der Zugriffscode gehört zu einer anderen Person."
@@ -127,6 +134,7 @@ async def _require_user_or_form_token(
         await _require_form_token(db, reko_token, incident_id)
         return None
     user = await get_current_user(request, access_token, db)
+    await refuse_archived(db, user, incident_id=incident_id)
     # The login scoped the session only now (app/demo_scope.py): whatever the route read
     # before must be on one of the demo visitor's own cards.
     if settings.demo_mode and await db.scalar(select(Incident.id).where(Incident.id == incident_id)) is None:
@@ -213,7 +221,7 @@ def _response(report: RekoReport, incident: Incident | None) -> schemas.RekoRepo
     "/form",
     response_model=schemas.RekoReportResponse,
     dependencies=[Security(link_token)],
-    responses=refusals({400: _WRONG_LINK, 401: _DEVICE_OUT, 403: _OTHER_PERSON, 404: NO_INCIDENT}),
+    responses=refusals({400: _WRONG_LINK, 401: _DEVICE_OUT, 403: _OTHER_PERSON, 404: NO_INCIDENT, 410: _ENDED}),
 )
 async def get_reko_form(
     incident_id: uuid.UUID = Query(...),
@@ -275,7 +283,13 @@ _EMPTY_LEGACY_DRAFT = schemas.RekoReportUpdate(
     response_model=schemas.RekoReportResponse,
     openapi_extra=NO_LOGIN_NEEDED,
     responses=refusals(
-        {400: _WRONG_LINK, 401: _NO_DOOR, 403: _READ_ONLY, 404: "The Einsatz or the report does not exist."}
+        {
+            400: _WRONG_LINK,
+            401: _NO_DOOR,
+            403: _READ_ONLY,
+            404: "The Einsatz or the report does not exist.",
+            410: _ENDED,
+        }
     ),
 )
 async def submit_reko_report(
@@ -365,6 +379,7 @@ async def submit_reko_report(
         {
             400: _WRONG_LINK,
             401: _NO_DOOR,
+            410: _ENDED,
             403: _READ_ONLY,
             404: "The report does not exist.",
             409: "The Einsatz was merged meanwhile.",
@@ -446,7 +461,9 @@ async def update_report(
     "/{report_id}",
     response_model=schemas.RekoReportResponse,
     dependencies=[Security(link_token)],
-    responses=refusals({400: _WRONG_LINK, 401: _NO_DOOR, 404: "The report does not exist."}),
+    responses=refusals(
+        {400: _WRONG_LINK, 401: _NO_DOOR, 403: _NOT_THIS_LOGIN, 404: "The report does not exist.", 410: _ENDED}
+    ),
 )
 async def get_report(
     report_id: uuid.UUID,
@@ -523,7 +540,7 @@ async def get_incident_reports(
     "/{incident_id}/arrived",
     response_model=schemas.RekoReportResponse,
     dependencies=[Security(link_token)],
-    responses=refusals({400: _WRONG_LINK, 401: _DEVICE_OUT, 404: NO_INCIDENT}),
+    responses=refusals({400: _WRONG_LINK, 401: _DEVICE_OUT, 404: NO_INCIDENT, 410: _ENDED}),
 )
 async def mark_reko_arrived(
     incident_id: uuid.UUID,
@@ -732,6 +749,7 @@ async def _record_photo_change(
         {
             400: "The Reko link is not valid, or the report has its number of photos.",
             401: _NO_DOOR,
+            410: _ENDED,
             403: "The account may only read, or the photo is too much for the public demo.",
             404: NO_INCIDENT,
             413: "The photo is larger than the station allows.",
@@ -811,7 +829,7 @@ async def upload_photo(
     response_model=schemas.RekoPhotoDeleted,
     dependencies=[Security(reko_header)],
     responses=refusals(
-        {400: _WRONG_LINK, 401: _NO_DOOR, 403: _READ_ONLY, 404: "The Einsatz or the photo does not exist."}
+        {400: _WRONG_LINK, 401: _NO_DOOR, 403: _READ_ONLY, 404: "The Einsatz or the photo does not exist.", 410: _ENDED}
     ),
 )
 async def delete_photo(
@@ -919,6 +937,8 @@ async def _viewer_token_may_see_photo(
         {
             400: "The Reko link or the file name is not valid.",
             401: _NO_DOOR,
+            403: _NOT_THIS_LOGIN,
+            410: _ENDED,
             404: "The photo does not exist, or the token does not reach it.",
         }
     ),

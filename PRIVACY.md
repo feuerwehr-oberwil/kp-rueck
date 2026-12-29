@@ -32,7 +32,9 @@ Of the records below, the app deletes nothing by age unless the line says so.
 - **Einsätze, reports and Verlauf – until the Ereignis is deleted.** An admin can delete an
   archived Ereignis, but not on the hosted board while a standby box leads it. Its Einsätze,
   their reports, its Verlauf, its attendance and its guests go with it, including the Melder's
-  contact and the owner block of a Rapport. Archiving alone deletes none of these. An Einsatz
+  contact and the owner block of a Rapport. Archiving alone deletes none of these, but it
+  narrows who reads them: editors and admins at once, crew phones and Reko links until 48 hours
+  later. Viewer and check-in links keep their own 24 hours. An Einsatz
   deleted on the board is hidden and can be restored: it stays until its Ereignis is deleted.
   The audit trail is not part of the Ereignis. Its entries stay with the values they hold, the
   Melder's name of a new Einsatz among them, and the entry for the deletion names the Ereignis
@@ -46,7 +48,10 @@ Of the records below, the app deletes nothing by age unless the line says so.
   until you remove them there.
   A photo the server has not confirmed yet also stays in the browser of the device that took it,
   with its file name, the Einsatz and the person's id: until it is sent or discarded. One nobody
-  came back for goes after 14 days, the next time the app reads this storage on that device.
+  came back for goes after 90 days, the next time the app reads this storage on that device. The
+  time is long because crew phones lose access 48 hours after the Ereignis is archived: what they
+  have not sent stays on them, and goes out when the Ereignis is opened again. A Rapport or Reko
+  report that was not sent stays in the browser until it is sent or its site data is deleted.
 - **Roster, vehicles and material – until you delete the entry.** They belong to the station,
   not to an Ereignis. Deleting a person also deletes that person's attendance in every
   Ereignis. What the Verlauf and the audit trail recorded under a name stays there.

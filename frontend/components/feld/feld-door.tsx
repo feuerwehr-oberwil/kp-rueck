@@ -28,6 +28,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ShellLoader } from '@/components/ui/shell-loader'
+import { FieldAccessEnded } from '@/components/link-page/field-access-ended'
 import { LinkInvalidCard } from '@/components/link-page/link-page'
 import { clearCookie, readCookie, writeCookie } from '@/lib/cookie'
 import { decodeFeldCredential } from '@/lib/feld-assignment'
@@ -340,6 +341,13 @@ function FeldCodeScreen({
     return (
       <div className="min-h-dvh bg-background flex flex-col justify-center p-4">
         <div className="mx-auto w-full max-w-md"><LinkInvalidCard /></div>
+      </div>
+    )
+  }
+  if (codeError?.kind === 'ended') {
+    return (
+      <div className="min-h-dvh bg-background flex flex-col justify-center p-4">
+        <div className="mx-auto w-full max-w-md"><FieldAccessEnded reason={codeError.reason} /></div>
       </div>
     )
   }

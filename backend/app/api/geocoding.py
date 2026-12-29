@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import get_current_user
 from ..crud import events as events_crud
-from ..crud.feld import claim_is_live
+from ..crud.feld import claim_is_live, field_access_ended
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..schemas.geocoding import AddressReverse, AddressSearch, AddressSuggestion, ReversedAddress
@@ -77,6 +77,7 @@ async def require_geocoding_access(
             and claims.personnel_id is not None
             and claims.claim_id is not None
             and await claim_is_live(db, claims.claim_id, claims.event_id, claims.personnel_id)
+            and not await field_access_ended(db, claims.event_id)
         ):
             return
     await get_current_user(request, access_token=access_token, db=db)

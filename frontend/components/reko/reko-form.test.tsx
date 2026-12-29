@@ -59,6 +59,29 @@ describe('RekoForm — a dead link', () => {
     expect(getRekoForm).not.toHaveBeenCalled()
   })
 
+  it('a link that ended with the archiving says whom to call and what is still here, and opens again', async () => {
+    params.value = new URLSearchParams({ incident_id: 'inc-1', token: 'ok' })
+    localStorage.setItem('reko-report-draft-r-1@p-1/tab-1', '{}')
+    localStorage.setItem('reko-report-draft-r-1@p-1/tab-2', '{}')
+    localStorage.setItem('feld-rapport-inc-1', '{}')
+    localStorage.setItem('feld-rapport-left-out-inc-1', '{}')
+    getRekoForm
+      .mockRejectedValueOnce(new ApiError('Ruf das Kommando an.', 410, undefined, 'feld_event_ended'))
+      .mockRejectedValueOnce(new ApiError('Forbidden', 403))
+    renderWithIntl(<RekoForm />)
+
+    expect(await screen.findByRole('heading', { name: 'Zugang beendet' })).toBeInTheDocument()
+    expect(screen.getByText('Ruf das Kommando an.')).toBeInTheDocument()
+    expect((await screen.findAllByRole('listitem')).map(line => line.textContent)).toEqual([
+      '1 Rapport', '1 Reko-Bericht', 'Fotos: auf diesem Telefon nicht lesbar',
+    ])
+    expect(localStorage.length).toBe(4)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }))
+    expect(await screen.findByRole('heading', { name: 'Link ungültig oder abgelaufen' })).toBeInTheDocument()
+    localStorage.clear()
+  })
+
   it('a connection failure is not called a dead link', async () => {
     params.value = new URLSearchParams({ incident_id: 'inc-1', token: 'ok' })
     getRekoForm.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new ApiError('Forbidden', 403))

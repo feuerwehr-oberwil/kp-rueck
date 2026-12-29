@@ -30,6 +30,8 @@ export interface AuthContextType {
   isAdmin: boolean;
   isEditor: boolean;  // true for both editor and admin roles
   isViewer: boolean;  // read-only viewer role
+  /** Signed in with a right. An account that no administrator allowed yet (role `pending`) is a
+   *  `user` but not authenticated: nothing of the app is read for it (`AccountPending`). */
   isAuthenticated: boolean;
 }
 
@@ -144,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAdmin: user?.role === 'admin',
       isEditor: user?.role === 'editor' || user?.role === 'admin',  // admin has editor privileges
       isViewer: user?.role === 'viewer',
-      isAuthenticated: !!user,
+      isAuthenticated: !!user && user.role !== 'pending',
     }}>
       {children}
     </AuthContext.Provider>

@@ -14,6 +14,7 @@ import socketio
 
 from app.environment import is_production_environment
 
+from .archive_scope import ARCHIVE_ROLES, about_archived
 from .auth.socket_sessions import SocketIdentity, cookie_identity, current_socket_roles, socket_identity
 from .config import settings
 from .demo_activity import visitor_seen
@@ -278,6 +279,9 @@ class WebSocketManager:
                 recipients = [sid for sid in recipients if self._login_of(sid) == login]
             elif settings.demo_mode:
                 recipients = await self._demo_recipients(event, data, recipients)
+            readers = [sid for sid in recipients if self.user_sessions[sid]["role"] not in ARCHIVE_ROLES]
+            if readers and await about_archived(event, data):
+                recipients = [sid for sid in recipients if sid not in readers]
             if recipients:
                 await sio.emit(event, data, to=recipients)
             logger.debug("Broadcasted %s to %s recipients", event, len(recipients))
