@@ -29,6 +29,10 @@ const summary: ApiDiveraResponsesSummary = {
   ],
   unmapped: 1,
   updated_at: '2026-10-08T19:42:00Z',
+  source: 'divera',
+  open: null,
+  unreachable: false,
+  poll: false,
 }
 
 const names = (people: ApiDiveraResponsePerson[]) => people.map((p) => p.name)

@@ -1,16 +1,17 @@
 'use client'
 
 /**
- * «Anrückend» — who answered «kommt» / «kommt nicht» on the Divera alarm and has not arrived.
+ * «Anrückend» — who answered «kommt» / «kommt nicht» on the alarm (Divera, or KP Alarm in its
+ * place) and has not arrived.
  *
  * Shown in the Appell and at the top of the Personen-Leiste, to editors and admins only (the
  * endpoint answers a viewer 403; the block does not even ask). Self-contained: it reads
  * `GET /api/divera/events/{id}/responses` while it is on screen and renders NOTHING when
- * Divera is not configured or nothing recent on this Ereignis came from Divera.
+ * neither is configured or nothing recent on this Ereignis has answers.
  *
  * Yes/no only (owner decision): names grouped by «kommt» / «kommt nicht» and the two counts —
  * no answer time, estimate, status name or note. The rules (shared with KP Front):
- * - A Divera answer never checks anybody in. Every row offers the ordinary check-in —
+ * - An answer never checks anybody in. Every row offers the ordinary check-in —
  *   one click, the same write the roll-call does — and the person then drops out of here.
  * - «kommt nicht» is its own group, muted but identifiable: ✕ and the words, never colour
  *   only, and not red (red is priority/danger on this board). Check-in is still offered —
@@ -23,6 +24,7 @@ import { toast } from 'sonner'
 import { ApiError } from '@/lib/api/types'
 import { Check, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FormMessage } from '@/components/ui/form-message'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { groupIncoming, showsIncoming, type IncomingPerson } from '@/lib/divera-responses'
 import { useDiveraResponses } from '@/lib/hooks/use-divera-responses'
@@ -76,10 +78,12 @@ export function DiveraIncomingBlock({
     }
   }
 
-  const answered = summary.counts.coming + summary.counts.not_coming
+  const answered = summary.counts.coming + summary.counts.not_coming + (summary.open ?? 0)
   const countParts = [
     t('countComing', { count: summary.counts.coming }),
     t('countNotComing', { count: summary.counts.not_coming }),
+    // Divera does not say who is still silent
+    ...(summary.open === null ? [] : [t('countOpen', { count: summary.open })]),
   ]
 
   const row = (person: IncomingPerson) => (
@@ -102,7 +106,7 @@ export function DiveraIncomingBlock({
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {t('title', { count: groups.coming.length })}
         </h3>
-        <span className="shrink-0 text-2xs text-muted-foreground">{t('source')}</span>
+        <span className="shrink-0 text-2xs text-muted-foreground">{t(summary.source === 'kp-alarm' ? 'sourceKpAlarm' : 'source')}</span>
       </div>
       <p className="px-1 text-xs text-muted-foreground break-words">
         {answered === 0
@@ -130,6 +134,12 @@ export function DiveraIncomingBlock({
           </h4>
           <ul className="mt-0.5 space-y-0.5">{groups.notComing.map(row)}</ul>
         </div>
+      )}
+
+      {summary.unreachable && (
+        <FormMessage tone="advice" className="mt-2 px-1">
+          {t('unreachable')}
+        </FormMessage>
       )}
 
       {groups.unmapped > 0 && (

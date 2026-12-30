@@ -8,11 +8,12 @@ import { useSyncExternalStore } from 'react'
  */
 interface AlarmProgress {
   readonly sending: boolean
-  /** Stays until an alarm of this Einsatz went out: also a refused second one leaves the first open. */
-  readonly unanswered: boolean
+  /** Which way the one without an answer went. Stays until an alarm of this Einsatz went out: also a refused
+   *  second one leaves the first open. */
+  readonly unanswered: 'kp-alarm' | 'divera' | null
 }
 
-const NONE: AlarmProgress = { sending: false, unanswered: false }
+const NONE: AlarmProgress = { sending: false, unanswered: null }
 const byIncident = new Map<string, AlarmProgress>()
 const listeners = new Set<() => void>()
 

@@ -76,6 +76,8 @@ export const queryKeys = {
   eventClosures: scoped("event-closures"),
   incidentParticipants: scoped("incident-participants"),
   incidentTimeline: scoped("incident-timeline"),
+  /** Who alarms the people of an Einsatz, for its open send window (`use-alarm-target.ts`). */
+  alarmTarget: scoped("alarm-target"),
   /** What «An KP Front übergeben» would send now (`kp-front-handoff-dialog.tsx`). */
   kpFrontPreview: scoped("kp-front-preview"),
   eventFigures: scoped("event-figures"),

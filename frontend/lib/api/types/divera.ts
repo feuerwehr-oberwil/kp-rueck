@@ -20,6 +20,9 @@ export type ApiDiveraSyncResult = Out<'DiveraSyncResult'>
 // Outbound alarm (ausalarmierung)
 export type ApiDiveraAlarmResult = Out<'DiveraAlarmResponse'>
 
+/** Who alarms the people of an Einsatz now: Divera, or KP Alarm with its mode. */
+export type ApiAlarmTarget = Out<'AlarmTarget'>
+
 // Mitteilung ("news") — informational, NOT an alarm
 export type ApiDiveraGroup = Out<'DiveraGroupPreview'>
 

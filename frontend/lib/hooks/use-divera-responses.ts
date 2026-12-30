@@ -15,16 +15,19 @@ import { usePollOptions } from "@/lib/query/poll"
  * on that event and on `personnel_update` (`lib/query/socket-bridge.ts`); without one it falls
  * back to the board's ~5 s rhythm. Nothing here talks to Divera. `null` until the first answer
  * — the caller shows nothing rather than a loader for a block that may not exist at all.
- * Divera not configured → it stops asking.
+ * Neither Divera nor KP Alarm configured → it stops asking. KP Alarm pushes nothing here, so with it
+ * (`poll`) the read repeats with a live socket too.
  */
 export function useDiveraResponses(eventId: string | null, enabled: boolean): ApiDiveraResponsesSummary | null {
   const poll = usePollOptions(5000, { skipWhileWsConnected: true })
+  const steady = usePollOptions(5000)
   const reader = useReader()
   const query = useQuery({
     queryKey: queryKeys.eventDiveraResponses.of(reader, eventId),
     queryFn: eventId ? () => apiClient.getEventDiveraResponses(eventId) : skipToken,
     enabled: (q) => enabled && q.state.data?.reason !== "not_configured",
     ...poll,
+    refetchInterval: (q) => (q.state.data?.poll ? steady : poll).refetchInterval,
   })
   return query.data ?? null
 }

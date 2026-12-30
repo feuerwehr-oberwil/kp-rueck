@@ -46,6 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..config import settings
 from ..crud import external_identities as identities_crud
+from . import alarm_server
 from .settings import DIVERA_RESPONSE_CLASSIFICATION, read
 
 logger = logging.getLogger(__name__)
@@ -506,11 +507,12 @@ async def broadcast_link_change(event_id: UUID | None, incident_id: UUID | None)
 
 
 async def emergencies_for_event(db: AsyncSession, event_id: UUID) -> list[models.DiveraEmergency]:
+    """Its alarms that somebody can have answered: with KP Alarm those of every source, else Divera's."""
     result = await db.execute(
         select(models.DiveraEmergency).where(
             models.DiveraEmergency.attached_to_event_id == event_id,
-            models.DiveraEmergency.divera_id.is_not(None),
             models.DiveraEmergency.is_training.is_(False),
+            *([] if alarm_server.configured() else [models.DiveraEmergency.divera_id.is_not(None)]),
         )
     )
     return list(result.scalars().all())
@@ -650,29 +652,43 @@ async def summary_for(
     Absent (`available: false`) when Divera is not configured, nothing here came from Divera
     (`not_linked`), or no alarm younger than the display window carries stored answers
     (`no_data` – including a unit key whose `/alarms` has no answer field at all).
+
+    With KP Alarm its answers stand in the place of Divera's for each alarm it rings now.
     """
-    if not settings.divera_access_key:
+    if not settings.divera_access_key and not alarm_server.configured():
         return not_available("not_configured")
     if not emergencies:
-        return not_available("not_linked")
+        return not_available("not_linked") | {"poll": alarm_server.configured()}
     window_start = _now() - DISPLAY_WINDOW
-    current = []
+    recent = [e for e in emergencies if e.received_at >= window_start]
+    own = await alarm_server.event_answers(db, recent) if alarm_server.configured() else alarm_server.EventAnswers()
+    current: list[tuple[Mapping[str, Any], datetime | None, datetime | None]] = []
     for e in emergencies:
+        if e.id in own.snapshots:
+            current.append((own.snapshots[e.id], e.received_at, None))
+            continue
         snapshot = e.responses_json
         if not isinstance(snapshot, dict) or snapshot.get("v") != SNAPSHOT_VERSION:
             continue
         went_out = alarm_time(snapshot, e.received_at)
         if (went_out or window_start) >= window_start:
             current.append((snapshot, went_out, e.responses_updated_at))
+    from_kp_alarm = {
+        "source": "kp-alarm" if own.snapshots else "divera",
+        "open": own.open,
+        "unreachable": own.unreachable,
+        "poll": alarm_server.configured(),
+    }
     if not current:
-        return not_available("no_data")
+        return not_available("no_data") | from_kp_alarm
     ids: set[UUID] = set()
-    for snapshot, _at, _changed in current:
-        for pid in snapshot.get("people") or {}:
+    for said, _at, _changed in current:
+        for pid in said.get("people") or {}:
             try:
                 ids.add(UUID(str(pid)))
             except ValueError:
                 continue
     if event_id is None:
         event_id = emergencies[0].attached_to_event_id
-    return summarize(current, await _roster_for(db, ids), attended=await _attended_on(db, event_id))
+    summary = summarize(current, await _roster_for(db, ids), attended=await _attended_on(db, event_id))
+    return summary | from_kp_alarm

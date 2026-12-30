@@ -10,7 +10,7 @@ import { PROXY_TIMEOUT_MS } from '@/lib/proxy-body'
 import { setAlarmProgress } from '@/lib/alarm-progress'
 
 const { api, toast, people } = vi.hoisted(() => ({
-  api: { sendIncidentDiveraAlarm: vi.fn() },
+  api: { sendIncidentDiveraAlarm: vi.fn(), getAlarmTarget: vi.fn() },
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), dismiss: vi.fn() },
   people: [{ id: 'p-1', name: 'Muster Anna', diveraLinked: true, isDriver: false }],
 }))
@@ -39,7 +39,14 @@ const SENT: ApiDiveraAlarmResult = {
   count_recipients: 1,
   error: null,
   simulated: false,
+  provider: 'divera',
+  mode: null,
+  phones: null,
+  without_phone: 0,
+  repeated: false,
 }
+const DIVERA = { provider: 'divera', display_name: 'DIVERA 24/7', mode: 'live', linked_personnel_ids: ['p-1'] }
+const KP_ALARM = { ...DIVERA, provider: 'kp-alarm', display_name: 'KP Alarm' }
 
 /** The answer of one send, given by the test when it wants. */
 function answer() {
@@ -57,15 +64,17 @@ const dialog = (operation: typeof op | null) => (
 )
 async function open() {
   const view = renderWithIntl(dialog(op))
-  await act(async () => {})
+  await settled()
   return view
 }
+/** A server read reaches the window a tick after its answer. */
+const settled = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
 const press = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const NO_ANSWER = /Es ist vielleicht trotzdem angekommen/
 
-beforeEach(() => { vi.useFakeTimers() })
+beforeEach(() => { vi.useFakeTimers(); api.getAlarmTarget.mockResolvedValue(DIVERA) })
 afterEach(() => {
-  setAlarmProgress(op.id, { sending: false, unanswered: false })
+  setAlarmProgress(op.id, { sending: false, unanswered: null })
   vi.useRealTimers()
   vi.clearAllMocks()
 })
@@ -212,4 +221,122 @@ it('waits longer than the server tries, and shorter than our proxy', async () =>
   expect(timeout).toHaveBeenCalledWith(ALARM_TIMEOUT_MS)
   expect(fetched.mock.calls[0][1]?.signal).toBe(limit)
   vi.restoreAllMocks()
+})
+
+describe('through KP Alarm', () => {
+  const orders = () => api.sendIncidentDiveraAlarm.mock.calls.map(([, o]) => o)
+  const BY_KP_ALARM: ApiDiveraAlarmResult = { ...SENT, provider: 'kp-alarm', mode: 'live', phones: 2 }
+
+  it('says before the order that no phone rings in the trial run, and never «gesendet» after it', async () => {
+    api.getAlarmTarget.mockResolvedValue({ ...KP_ALARM, mode: 'shadow' })
+    const server = answer()
+    await open()
+    expect(screen.getByText(/Probebetrieb: Kein Telefon klingelt/)).toBeInTheDocument()
+    press(/^Aufgebot senden/)
+    await server.comes({ ...BY_KP_ALARM, mode: 'shadow', phones: 0 })
+    expect(orders()[0]).toMatchObject({ expected_provider: 'kp-alarm', expected_mode: 'shadow' })
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/Kein Telefon klingelt/), expect.anything())
+  })
+
+  it('asks for the same order again without an answer, and says when it had gone out before', async () => {
+    api.getAlarmTarget.mockResolvedValue(KP_ALARM)
+    let server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.fails(new NetworkError('gone'))
+    expect(screen.getByText(/Kein Telefon klingelt zweimal/)).toBeInTheDocument()
+    server = answer()
+    press(/^Nochmals senden/)
+    await server.comes({ ...BY_KP_ALARM, repeated: true })
+    expect(toast.warning).toHaveBeenLastCalledWith(expect.stringMatching(/ging schon hinaus, an 2 Telefone/), expect.anything())
+    expect(orders()[1]).toEqual(orders()[0])
+  })
+
+  it('leaves alone whom the operator unticked while KP Alarm is still asked', async () => {
+    let known = (_: typeof KP_ALARM) => {}
+    api.getAlarmTarget.mockReturnValue(new Promise((done) => { known = done }))
+    await open()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Muster Anna/ }))
+    await act(async () => known(KP_ALARM))
+    await settled()
+    expect(screen.getByRole('button', { name: /^Aufgebot senden/ })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: /Muster Anna/ })).not.toBeChecked()
+  })
+
+  it.each([
+    ['alerting_unanswered', /Vielleicht ging schon.*Über DIVERA klingelt es dann ein zweites Mal/],
+    ['alerting_rang', /Vor Kurzem ging ein Aufgebot.*Über DIVERA klingelt es dann ein zweites Mal/],
+  ])('sends through Divera what went out before only when the operator says so: %s', async (code, says) => {
+    const server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.fails(new ApiError('klingelt zweimal', 409, false, code))
+    expect(orders()).toHaveLength(1)
+    expect(orders()[0].despite_earlier).toBe(false)
+    expect(screen.getByText(says)).toBeInTheDocument()
+    answer()
+    press(/^Trotzdem über DIVERA senden/)
+    expect(orders()[1].despite_earlier).toBe(true)
+  })
+
+  it('shows the present state when it is no longer as shown, and sends nothing by itself', async () => {
+    api.getAlarmTarget.mockResolvedValueOnce(KP_ALARM).mockResolvedValue({ ...KP_ALARM, mode: 'off' })
+    const server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.fails(new ApiError('anders', 409, false, 'alerting_changed'))
+    await settled()
+    expect(screen.getByText(/Alarmversand ist ausgeschaltet: Kein Telefon klingelt/)).toBeInTheDocument()
+    expect(orders()).toHaveLength(1)
+  })
+
+  const DIVERA = { ...KP_ALARM, provider: 'divera', display_name: 'DIVERA 24/7' }
+
+  it('keeps the warning for an order that perhaps went through KP Alarm when Divera takes over', async () => {
+    api.getAlarmTarget.mockResolvedValueOnce(KP_ALARM).mockResolvedValue(DIVERA)
+    let server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.fails(new NetworkError('gone'))
+    server = answer()
+    press(/^Nochmals senden/)
+    await server.fails(new ApiError('anders', 409, false, 'alerting_changed'))
+    await settled()
+    expect(toast.warning).toHaveBeenLastCalledWith(expect.stringMatching(/Dieser Versuch hat nichts gesendet/), expect.anything())
+    expect(screen.getByText(/Vielleicht ging schon.*über KP Alarm/)).toBeInTheDocument()
+    expect(screen.queryByText(/zuerst in Divera nachsehen/)).not.toBeInTheDocument()
+    answer()
+    press(/^Trotzdem über DIVERA senden/)
+    expect(orders()[2]).toMatchObject({ expected_provider: 'divera', despite_earlier: true })
+  })
+
+  it('sends only through the system that it names, so not while nobody says which one', async () => {
+    api.getAlarmTarget.mockRejectedValueOnce(new NetworkError('gone')).mockResolvedValue(DIVERA)
+    await open()
+    press(/^Aufgebot senden/)
+    expect(orders()).toHaveLength(0)
+    expect(screen.getByText(/lässt es sich nicht senden/)).toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_001) })
+    answer()
+    press(/^Aufgebot senden/)
+    expect(orders()).toEqual([expect.objectContaining({ expected_provider: 'divera' })])
+  })
+
+  it('does not promise a single ring for an order that perhaps went through Divera', async () => {
+    setAlarmProgress(op.id, { unanswered: 'divera' })
+    api.getAlarmTarget.mockResolvedValue(KP_ALARM)
+    await open()
+    expect(screen.getByText(/zuerst in Divera nachsehen/)).toBeInTheDocument()
+    expect(screen.queryByText(/klingelt zweimal/)).not.toBeInTheDocument()
+  })
+
+  it('names those without a phone', async () => {
+    api.getAlarmTarget.mockResolvedValue(KP_ALARM)
+    const server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.comes({ ...BY_KP_ALARM, without_phone: 1 })
+    expect(toast.warning).toHaveBeenCalledWith('Aufgebot geht an 2 Telefone', expect.objectContaining({ description: '1 ohne Telefon' }))
+  })
 })
