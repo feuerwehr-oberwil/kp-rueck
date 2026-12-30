@@ -3662,6 +3662,7 @@
       "modeShadow": "Probebetrieb: Kein Telefon klingelt.",
       "modeOff": "Der Alarmversand ist ausgeschaltet: Kein Telefon klingelt.",
       "modeUnknown": "Ob ein Telefon klingelt, ist offen: KP Alarm antwortet nicht oder lehnt den Schlüssel ab.",
+      "targetUnknown": "KP Rück weiss noch nicht, worüber das Aufgebot geht, und fragt weiter. Bis dahin lässt es sich nicht senden.",
       "changed": "Die Alarmierung läuft jetzt anders als angezeigt. Dieser Versuch hat nichts gesendet.",
       "sentPhones": "Aufgebot geht an {count, plural, one {# Telefon} other {# Telefone}}",
       "sentNobody": "Das Aufgebot ging an kein Telefon",

@@ -983,9 +983,9 @@ async def send_incident_alarm(
         )
     except alerting.AlarmSendError as e:
         logger.error("%s alarm failed for incident %s: %s", provider.slug, incident_id, e)
-        if order and isinstance(e, alerting.AlarmTakenError):
-            await alarm_orders.rang(db, order)
-        elif order and not isinstance(e, alerting.AlarmNoAnswerError) and await alarm_orders.not_sent(db, order):
+        # «Taken» says that it went out, not that a phone rang (a trial run): it stays open.
+        went_out = isinstance(e, alerting.AlarmNoAnswerError | alerting.AlarmTakenError)
+        if order and not went_out and await alarm_orders.not_sent(db, order):
             # ⚠️ This try sent nothing, but an earlier one has no answer yet: only a confirmed order clears that.
             e = alerting.AlarmNoAnswerError(str(e))
         await db.commit()

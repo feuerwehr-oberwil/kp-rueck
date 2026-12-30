@@ -450,12 +450,14 @@ Der Schlüssel bleibt im Backend, die Tafel sieht ihn nie.
   weiterhin über DIVERA – ein Probebetrieb nimmt keinen funktionierenden Weg weg. Eine Feuerwehr ohne DIVERA sieht im Fenster, dass kein Telefon klingelt.
   - Die Tafel schickt mit, was sie gezeigt hat (`expected_provider`, `expected_mode`). Gilt es nicht
     mehr, wird nichts gesendet (409 `alerting_changed`) und das Fenster zeigt den neuen Stand.
+    Weiss sie es nicht, fragt sie weiter und sendet bis dahin nichts.
   - Den Namen eines Aufgebots macht das Backend (`alarm_orders`), nicht die Tafel: Gleicher Einsatz, gleiche
     Personen und gleicher Text sind auf jedem Gerät dasselbe Aufgebot, solange niemand weiss, ob es hinausging
     (bis zu einem Tag), und noch 10 Minuten, nachdem es geklingelt hat. Kein Telefon klingelt zweimal.
   - Nur eine eigene Absage von KP Alarm oder gar keine Verbindung heisst «nicht gesendet». Alles andere – keine
     Antwort, die Seite eines Proxys, auch ein fremdes 200 – heisst «vielleicht gesendet».
     Eine spätere Absage nimmt das «vielleicht» nicht weg, nur eine bestätigte Antwort.
+    `crew_other_target` sagt nur, dass es hinausging, nicht dass ein Telefon klingelte: auch das bleibt offen.
   - Solange ein Aufgebot des Einsatzes «vielleicht gesendet» ist (409 `alerting_unanswered`) und noch 10 Minuten,
     nachdem eines geklingelt hat (409 `alerting_rang`), geht keines von selbst über DIVERA. Das Fenster sagt es, und
     «Trotzdem über DIVERA senden» schickt `despite_earlier: true`.

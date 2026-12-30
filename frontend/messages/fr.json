@@ -593,6 +593,7 @@
       "modeShadow": "Mode d’essai : aucun téléphone ne sonne.",
       "modeOff": "L’envoi des alarmes est désactivé : aucun téléphone ne sonne.",
       "modeUnknown": "On ne sait pas si un téléphone sonne : KP Alarm ne répond pas ou refuse la clé.",
+      "targetUnknown": "KP Rück ne sait pas encore par où part la convocation et continue de demander. D’ici là, l’envoi n’est pas possible.",
       "changed": "L’alarme fonctionne autrement qu’affiché. Cet essai n’a rien envoyé.",
       "sentPhones": "La convocation part vers {count, plural, one {# téléphone} other {# téléphones}}",
       "sentNobody": "La convocation n’est arrivée sur aucun téléphone",

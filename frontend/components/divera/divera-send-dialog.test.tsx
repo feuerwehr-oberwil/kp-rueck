@@ -64,9 +64,11 @@ const dialog = (operation: typeof op | null) => (
 )
 async function open() {
   const view = renderWithIntl(dialog(op))
-  await act(async () => {})
+  await settled()
   return view
 }
+/** A server read reaches the window a tick after its answer. */
+const settled = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
 const press = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const NO_ANSWER = /Es ist vielleicht trotzdem angekommen/
 
@@ -257,6 +259,8 @@ describe('through KP Alarm', () => {
     await open()
     fireEvent.click(screen.getByRole('checkbox', { name: /Muster Anna/ }))
     await act(async () => known(KP_ALARM))
+    await settled()
+    expect(screen.getByRole('button', { name: /^Aufgebot senden/ })).toBeEnabled()
     expect(screen.getByRole('checkbox', { name: /Muster Anna/ })).not.toBeChecked()
   })
 
@@ -282,7 +286,7 @@ describe('through KP Alarm', () => {
     await open()
     press(/^Aufgebot senden/)
     await server.fails(new ApiError('anders', 409, false, 'alerting_changed'))
-    await act(async () => {})
+    await settled()
     expect(screen.getByText(/Alarmversand ist ausgeschaltet: Kein Telefon klingelt/)).toBeInTheDocument()
     expect(orders()).toHaveLength(1)
   })
@@ -298,13 +302,25 @@ describe('through KP Alarm', () => {
     server = answer()
     press(/^Nochmals senden/)
     await server.fails(new ApiError('anders', 409, false, 'alerting_changed'))
-    await act(async () => {})
+    await settled()
     expect(toast.warning).toHaveBeenLastCalledWith(expect.stringMatching(/Dieser Versuch hat nichts gesendet/), expect.anything())
     expect(screen.getByText(/Vielleicht ging schon.*über KP Alarm/)).toBeInTheDocument()
     expect(screen.queryByText(/zuerst in Divera nachsehen/)).not.toBeInTheDocument()
     answer()
     press(/^Trotzdem über DIVERA senden/)
     expect(orders()[2]).toMatchObject({ expected_provider: 'divera', despite_earlier: true })
+  })
+
+  it('sends only through the system that it names, so not while nobody says which one', async () => {
+    api.getAlarmTarget.mockRejectedValueOnce(new NetworkError('gone')).mockResolvedValue(DIVERA)
+    await open()
+    press(/^Aufgebot senden/)
+    expect(orders()).toHaveLength(0)
+    expect(screen.getByText(/lässt es sich nicht senden/)).toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_001) })
+    answer()
+    press(/^Aufgebot senden/)
+    expect(orders()).toEqual([expect.objectContaining({ expected_provider: 'divera' })])
   })
 
   it('does not promise a single ring for an order that perhaps went through Divera', async () => {

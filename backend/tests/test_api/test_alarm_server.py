@@ -297,6 +297,19 @@ async def test_a_refusal_after_a_lost_answer_does_not_say_that_nothing_went_out(
     assert (r.status_code, r.json()["code"]) == (502, "alerting_no_answer")
 
 
+async def test_an_order_taken_in_the_trial_run_is_no_alarm_that_rang(
+    editor_client, server, board, db_session, monkeypatch
+):
+    """Its reply was lost, then their ids changed: KP Alarm says only that it has the reference."""
+    _, incident, anna, _ = board
+    db_session.expunge_all()  # a refusal rolls back, and the test still needs their ids
+    for says in (httpx.Response(504), refusal(409, "crew_other_target")):
+        server.mode, server.dispatch_says = "shadow", says
+        await send(editor_client, incident, anna, expected_mode="shadow")
+    monkeypatch.setattr(settings, "divera_access_key", "TEST-KEY")
+    assert (await send(editor_client, incident, anna)).json()["code"] == "alerting_unanswered"
+
+
 async def test_a_trial_run_or_a_refusal_does_not_hold_the_reference(editor_client, server, board, db_session):
     """⚠️ Else the first real alarm after the trial would be a repeat of it, and ring nobody."""
     _, incident, anna, _ = board
