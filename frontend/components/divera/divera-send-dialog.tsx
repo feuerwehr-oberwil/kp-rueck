@@ -121,7 +121,8 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
   // Set by a send without a recipient: from then on the list says so.
   const [tried, setTried] = useState(false)
   // An alarm of this Einsatz went out through KP Alarm, or perhaps did: Divera only on the operator's word.
-  const [ringsTwice, setRingsTwice] = useState<"rangBefore" | "perhapsSent" | null>(null)
+  const [heldBack, setHeldBack] = useState<"rangBefore" | "perhapsSent" | null>(null)
+  const ringsTwice = heldBack ?? (noAnswer === "kp-alarm" && target?.provider === "divera" ? "perhapsSent" : null)
   // Whom the operator ticked or unticked by hand: a late answer about the links leaves them alone.
   const byHand = useRef(new Set<string>())
   // True once the async template fetch has populated title/text. Guards against
@@ -154,7 +155,7 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
     setTargetAsked(false)
     setPriority(false)
     setTried(false)
-    setRingsTwice(null)
+    setHeldBack(null)
     setTemplatesReady(false)
     // Prefill title/text from the editable templates (fetched async). Until this
     // resolves, the fields stay empty and the send button is disabled, so we can
@@ -238,7 +239,7 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
         despite_earlier: ringsTwice !== null,
       })
       if (result.success) {
-        setAlarmProgress(id, { unanswered: false })
+        setAlarmProgress(id, { unanswered: null })
         toast.dismiss(noAnswerToast)
         if (result.simulated) {
           toast.success(t("simulatedTitle"), {
@@ -267,23 +268,23 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
       }
     } catch (error) {
       if (isAlarmUnanswered(error)) {
-        setAlarmProgress(id, { unanswered: true })
+        setAlarmProgress(id, { unanswered: viaKpAlarm ? "kp-alarm" : "divera" })
         const place = elsewhere()
         if (place) {
           toast.warning(t("noAnswerTitle"), { id: noAnswerToast, description: `${place}. ${t(viaKpAlarm ? "noAnswerKpAlarm" : "noAnswer")}`, duration: Infinity })
         }
       } else if (error instanceof ApiError && error.code === "alerting_changed") {
-        // Nothing went out. The window shows the present state; the next press confirms it.
+        // This press sent nothing. The window shows the present state; the next press confirms it.
         toast.warning(t("changed"), { description: elsewhere() })
         const now = await apiClient.getAlarmTarget().catch(() => null)
         if (shownId.current === id) {
           setTarget(now)
-          setRingsTwice(null)
+          setHeldBack(null)
         }
       } else if (error instanceof ApiError && (error.code === "alerting_unanswered" || error.code === "alerting_rang")) {
         // Nothing went out. The window says why, and its button now names the way.
         const why = error.code === "alerting_rang" ? "rangBefore" : "perhapsSent"
-        if (shownId.current === id) setRingsTwice(why)
+        if (shownId.current === id) setHeldBack(why)
         else toast.warning(t(why), { description: elsewhere() })
       } else if (error instanceof ApiError && error.status !== 401) {
         // 401: the session's own notice says it.
@@ -419,7 +420,7 @@ export function DiveraSendDialog({ open, onOpenChange, operation, materials }: D
             />
 
             <FormMessage tone="advice">
-              {ringsTwice && !isSending ? t(ringsTwice) : slow ? t(viaKpAlarm ? "stillSendingKpAlarm" : "stillSending") : noAnswer && !isSending ? `${t("noAnswerTitle")}. ${t(viaKpAlarm ? "noAnswerKpAlarm" : "noAnswer")}` : null}
+              {ringsTwice && !isSending ? t(ringsTwice) : slow ? t(viaKpAlarm ? "stillSendingKpAlarm" : "stillSending") : noAnswer && !isSending ? `${t("noAnswerTitle")}. ${t(noAnswer === "kp-alarm" ? "noAnswerKpAlarm" : "noAnswer")}` : null}
             </FormMessage>
 
             {/* Actions. A send cannot be taken back, so its window has no «Abbrechen». */}

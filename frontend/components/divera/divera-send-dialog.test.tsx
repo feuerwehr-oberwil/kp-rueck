@@ -72,7 +72,7 @@ const NO_ANSWER = /Es ist vielleicht trotzdem angekommen/
 
 beforeEach(() => { vi.useFakeTimers(); api.getAlarmTarget.mockResolvedValue(DIVERA) })
 afterEach(() => {
-  setAlarmProgress(op.id, { sending: false, unanswered: false })
+  setAlarmProgress(op.id, { sending: false, unanswered: null })
   vi.useRealTimers()
   vi.clearAllMocks()
 })
@@ -285,6 +285,34 @@ describe('through KP Alarm', () => {
     await act(async () => {})
     expect(screen.getByText(/Alarmversand ist ausgeschaltet: Kein Telefon klingelt/)).toBeInTheDocument()
     expect(orders()).toHaveLength(1)
+  })
+
+  const DIVERA = { ...KP_ALARM, provider: 'divera', display_name: 'DIVERA 24/7' }
+
+  it('keeps the warning for an order that perhaps went through KP Alarm when Divera takes over', async () => {
+    api.getAlarmTarget.mockResolvedValueOnce(KP_ALARM).mockResolvedValue(DIVERA)
+    let server = answer()
+    await open()
+    press(/^Aufgebot senden/)
+    await server.fails(new NetworkError('gone'))
+    server = answer()
+    press(/^Nochmals senden/)
+    await server.fails(new ApiError('anders', 409, false, 'alerting_changed'))
+    await act(async () => {})
+    expect(toast.warning).toHaveBeenLastCalledWith(expect.stringMatching(/Dieser Versuch hat nichts gesendet/), expect.anything())
+    expect(screen.getByText(/Vielleicht ging schon.*über KP Alarm/)).toBeInTheDocument()
+    expect(screen.queryByText(/zuerst in Divera nachsehen/)).not.toBeInTheDocument()
+    answer()
+    press(/^Trotzdem über DIVERA senden/)
+    expect(orders()[2]).toMatchObject({ expected_provider: 'divera', despite_earlier: true })
+  })
+
+  it('does not promise a single ring for an order that perhaps went through Divera', async () => {
+    setAlarmProgress(op.id, { unanswered: 'divera' })
+    api.getAlarmTarget.mockResolvedValue(KP_ALARM)
+    await open()
+    expect(screen.getByText(/zuerst in Divera nachsehen/)).toBeInTheDocument()
+    expect(screen.queryByText(/klingelt zweimal/)).not.toBeInTheDocument()
   })
 
   it('names those without a phone', async () => {

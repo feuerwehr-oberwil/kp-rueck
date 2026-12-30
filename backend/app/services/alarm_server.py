@@ -107,6 +107,8 @@ class Dispatched(BaseModel):
 
 class _State(BaseModel):
     mode: Mode
+    #: what our key may do; None = this server does not tell
+    rights: list[str] | None = None
 
 
 def configured() -> bool:
@@ -148,11 +150,13 @@ async def _call(method: str, path: str, *, json: dict[str, Any] | None = None, s
 
 
 async def mode() -> Mode | None:
-    """How the server runs now. None = not known (no answer, key refused, another website)."""
+    """How the server runs now. None = it cannot be asked to ring (no answer, another website, or a key that is
+    refused or may only read)."""
     try:
-        return _State.model_validate(await _call("GET", "/state")).mode
+        state = _State.model_validate(await _call("GET", "/state"))
     except (AlarmServerError, ValidationError):
         return None
+    return state.mode if state.rights is None or "dispatch" in state.rights else None
 
 
 async def dispatch(order: dict[str, Any]) -> Dispatched:

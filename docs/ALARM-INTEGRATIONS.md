@@ -446,8 +446,8 @@ Der Schlüssel bleibt im Backend, die Tafel sieht ihn nie.
   `GET /api/divera/events/{id}/responses` trägt dafür `source`, `open`, `unreachable` und `poll`
   (KP Alarm meldet nichts per WebSocket, die Tafel fragt darum alle 5 s).
 - **Aufgebot von Hand:** Ist KP Alarm scharf, geht das Aufgebot dorthin. Im Probebetrieb,
-  ausgeschaltet oder ohne Antwort geht es weiterhin über DIVERA – ein Probebetrieb nimmt keinen
-  funktionierenden Weg weg. Eine Feuerwehr ohne DIVERA sieht im Fenster, dass kein Telefon klingelt.
+  ausgeschaltet, ohne Antwort oder wenn unser Schlüssel nicht alarmieren darf (Recht `dispatch`), geht es
+  weiterhin über DIVERA – ein Probebetrieb nimmt keinen funktionierenden Weg weg. Eine Feuerwehr ohne DIVERA sieht im Fenster, dass kein Telefon klingelt.
   - Die Tafel schickt mit, was sie gezeigt hat (`expected_provider`, `expected_mode`). Gilt es nicht
     mehr, wird nichts gesendet (409 `alerting_changed`) und das Fenster zeigt den neuen Stand.
   - Den Namen eines Aufgebots macht das Backend (`alarm_orders`), nicht die Tafel: Gleicher Einsatz, gleiche

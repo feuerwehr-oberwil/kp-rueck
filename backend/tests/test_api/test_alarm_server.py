@@ -55,6 +55,7 @@ def refusal(status: int, code: str) -> httpx.Response:
 class Fake:
     def __init__(self) -> None:
         self.mode = "live"
+        self.rights = ["dispatch", "names", "read"]
         self.alarms: dict[str, dict] = {}
         self.orders: list[dict] = []
         self.unknown: list[dict] = []
@@ -68,7 +69,7 @@ class Fake:
             return refusal(401, "key_wrong")
         path = request.url.path.removeprefix("/api/station")
         if path == "/state":
-            return httpx.Response(200, json={"mode": self.mode})
+            return httpx.Response(200, json={"mode": self.mode, "rights": self.rights})
         if path == "/dispatch" and self.dispatch_says:
             self.orders.append(json.loads(request.content))
             if isinstance(self.dispatch_says, Exception):
@@ -360,6 +361,15 @@ async def test_an_order_in_another_mode_than_shown_sends_nothing(editor_client, 
 async def test_a_trial_run_does_not_take_the_divera_alarm_away(editor_client, server, board, monkeypatch, mode):
     monkeypatch.setattr(settings, "divera_access_key", "TEST-KEY")
     server.mode, server.down = mode, mode is None
+    target = (await editor_client.get("/api/divera/alarm-target")).json()
+    assert (target["provider"], target["mode"]) == ("divera", "live")
+
+
+async def test_a_key_that_may_only_read_does_not_take_the_divera_alarm_away(editor_client, server, board, monkeypatch):
+    server.rights = ["names", "read"]
+    target = (await editor_client.get("/api/divera/alarm-target")).json()
+    assert (target["provider"], target["mode"]) == ("kp-alarm", None)
+    monkeypatch.setattr(settings, "divera_access_key", "TEST-KEY")
     target = (await editor_client.get("/api/divera/alarm-target")).json()
     assert (target["provider"], target["mode"]) == ("divera", "live")
 
