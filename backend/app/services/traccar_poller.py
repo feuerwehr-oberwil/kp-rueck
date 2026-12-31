@@ -147,8 +147,8 @@ class TraccarPoller:
         from ..database import async_session_maker
         from ..models import Vehicle
 
-        # a simulated drive stands in for the real tracker of its vehicle, missing or not
-        if not self.is_configured or any(p.unique_id.startswith("sim-") for p in positions):
+        # a simulated drive (negative id) stands in for the real tracker of its vehicle, missing or not
+        if not self.is_configured or any(p.device_id < 0 for p in positions):
             self._matched = None
             return
         trackers = {p.device_name.lower() for p in positions}

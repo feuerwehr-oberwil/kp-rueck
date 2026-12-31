@@ -65,10 +65,10 @@ async def test_health_check_counts_the_vehicles_that_find_their_tracker(client: 
     monkeypatch.setattr(TraccarPoller, "is_configured", True)
     monkeypatch.setattr(database, "async_session_maker", lambda: nullcontext(db_session))
 
-    async def answer(*trackers: str, seconds_ago: int = 0, kind: str = "real") -> int | None:
+    async def answer(*trackers: str, seconds_ago: int = 0, device_id: int = 1) -> int | None:
         monkeypatch.setattr(traccar_poller, "_last_positions_at", now - timedelta(seconds=seconds_ago))
         await traccar_poller._count_matched(
-            [SimpleNamespace(device_name=name, unique_id=f"{kind}-{name}") for name in trackers]
+            [SimpleNamespace(device_name=name, device_id=device_id) for name in trackers]
         )
         response = await client.get("/health")
         assert response.status_code == 200
@@ -78,7 +78,7 @@ async def test_health_check_counts_the_vehicles_that_find_their_tracker(client: 
     assert await answer("wagen1", "Wagen zwei") == 1
     assert await answer() == 0, "Traccar answers, and shares no tracker"
     assert await answer("wagen1", seconds_ago=POSITION_CACHE_MAX_AGE_SECONDS + 5) is None
-    assert await answer("wagen1", kind="sim") is None, "a simulated drive can hide a missing tracker"
+    assert await answer("wagen1", device_id=-1) is None, "a simulated drive can hide a missing tracker"
 
 
 @pytest.mark.asyncio
