@@ -7,6 +7,7 @@ import { CheckCircle2, ChevronDown, FileText } from "lucide-react"
 import { DetailGroupHeading } from "@/components/kanban/detail-field"
 import { useFieldThread } from "@/components/kanban/field-reports-row"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import type { DetailTarget } from "@/lib/detail-target"
 import type { Operation } from "@/lib/contexts/operations-context"
 import type { IncidentTimelineState } from "@/lib/hooks/use-incident-timeline"
 import { formatTime } from "@/lib/format-time"
@@ -17,30 +18,35 @@ import { cn } from "@/lib/utils"
  * said, newest first, behind one tap. Read-only: writing stays on the desk's Feld tab. The words
  * come from the same thread as there; the KP's own messages to the squad and arrivals the GPS
  * stamped are left out, because nobody in the field said them. Nothing at all while nothing came
- * from the field – a read that failed says so instead, because it does not know. `defaultOpen`: a pointer to the Feld tab opened the sheet.
+ * from the field – a read that failed says so, because it does not know. `openFor`: the pointer to
+ * the Feld tab that opened the sheet; each new one unfolds the block.
  */
 export function PhoneFieldBlock({
   operation,
   timeline,
-  defaultOpen,
+  openFor,
 }: {
   operation: Operation
   timeline: IncidentTimelineState
-  defaultOpen: boolean
+  openFor: DetailTarget | null
 }) {
   const t = useTranslations("incidents.mobileDetail")
   const tState = useTranslations("feld.rapportState")
   const tThread = useTranslations("feld.kp")
   const tTabs = useTranslations("kanban.detail.tabs")
-  const [open, setOpen] = useState(defaultOpen)
+  const [open, setOpen] = useState(openFor !== null)
+  const [answered, setAnswered] = useState(openFor)
+  if (openFor !== answered) {
+    setAnswered(openFor)
+    if (openFor) setOpen(true)
+  }
   const said = useFieldThread(operation, timeline.events)
     .filter((entry) => !entry.toField && !entry.byAutomation)
     .reverse()
 
   const filed = Boolean(operation.hasSchadenplatzRapport)
   const draft = !filed && Boolean(operation.hasSchadenplatzRapportDraft)
-  const unread = timeline.failed && !timeline.events
-  if (!filed && !draft && said.length === 0 && !unread) return null
+  if (!filed && !draft && said.length === 0 && !timeline.failed) return null
 
   const state = (
     <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
@@ -86,7 +92,7 @@ export function PhoneFieldBlock({
           </>
         )}
       </Collapsible>
-      {unread && (
+      {timeline.failed && (
         <p className="mt-1 text-xs text-destructive">
           {tThread("messagesLoadFailed")}{" "}
           <button type="button" onClick={timeline.reload} className="relative hit-area underline">

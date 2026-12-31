@@ -30,7 +30,7 @@ vi.mock('@/lib/contexts/operations-context', async (importOriginal) => ({
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
 vi.mock('@/lib/contexts/personnel-context', () => ({ usePersonnel: () => ({ personnel: [] }) }))
 vi.mock('@/lib/hooks/use-incident-timeline', () => ({
-  useIncidentTimeline: () => ({ events: [], isLoading: false, failed: false, reload: vi.fn() }),
+  useIncidentTimeline: () => ({ events: [], isLoading: false, isFetching: false, failed: false, reload: vi.fn() }),
 }))
 vi.mock('@/lib/hooks/use-vehicle-drivers', () => ({ useVehicleDrivers: () => new Map() }))
 vi.mock('@/lib/contexts/groups-context', () => ({ useGroups: () => ({ groups: [] }) }))

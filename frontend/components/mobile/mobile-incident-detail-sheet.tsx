@@ -245,10 +245,10 @@ export function MobileIncidentDetailSheet({
   )
   const block = open ? phoneSheetBlock(target) : null
   // The field's messages: read while the sheet is open. The Feld block can appear above the block
-  // to scroll to, so the scroll waits for this answer too.
+  // to scroll to, or is that block, so the scroll waits for this answer too – not for an older one.
   const timeline = useIncidentTimeline(operation?.id ?? null, open)
   const blockReady =
-    !!operation && !timeline.isLoading && (block !== "reko" || !operation.hasCompletedReko || rekoReportLoadedFor === operation.id)
+    !!operation && !timeline.isFetching && (block !== "reko" || !operation.hasCompletedReko || rekoReportLoadedFor === operation.id)
   useScrollBlockIntoView(
     bodyRef,
     block === "reko" ? rekoRef : block === "resources" ? resourcesRef : block === "field" ? fieldRef : null,
@@ -375,7 +375,7 @@ export function MobileIncidentDetailSheet({
               key={operation.id}
               operation={operation}
               timeline={timeline}
-              defaultOpen={block === "field"}
+              openFor={block === "field" && target ? target : null}
             />
           </div>
 

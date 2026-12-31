@@ -96,6 +96,25 @@ describe('bridgeSocketToQueries', () => {
     stop()
   })
 
+  it('a change of an Einsatz re-reads its timeline; one that names none re-reads all', async () => {
+    const client = makeQueryClient()
+    const stop = bridgeSocketToQueries(client)
+    const reads = ['i-a', 'i-b'].map((incidentId) => {
+      const fetch = vi.fn(async () => ({ events: [] }))
+      new QueryObserver(client, { queryKey: queryKeys.incidentTimeline.of({ userId: 'u-1' }, incidentId), queryFn: fetch }).subscribe(() => {})
+      return fetch
+    })
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+
+    socket.emit('incident_update', { action: 'update', data: { id: 'i-b' } })
+    await vi.waitFor(() => expect(reads[1]).toHaveBeenCalledTimes(2))
+    expect(reads[0]).toHaveBeenCalledTimes(1)
+
+    socket.emit('incident_update', { action: 'refresh', data: {} })
+    await vi.waitFor(() => expect(reads[0]).toHaveBeenCalledTimes(2))
+    stop()
+  })
+
   // Sol review (kp-rueck-2): the footer's Pendenzen count.
   it('a journal line re-reads its Ereignis\'s Pendenzen; the standby sync re-reads every count', async () => {
     const client = makeQueryClient()

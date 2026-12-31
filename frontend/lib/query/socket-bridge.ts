@@ -49,6 +49,11 @@ const ROUTES: readonly Route[] = [
   refetch("closure_update", [queryKeys.eventPendenzen.all], (message) =>
     message.event_id ? [] : [queryKeys.eventPendenzen.all],
   ),
+  // A field message, a report, a status: all of it stands in the open Einsatz's timeline.
+  refetch("incident_update", [queryKeys.incidentTimeline.all], ({ data }) => {
+    const id = typeof data === "object" && data !== null && "id" in data ? data.id : null
+    return [typeof id === "string" ? queryKeys.incidentTimeline.byId(id) : queryKeys.incidentTimeline.all]
+  }),
 ]
 
 /**

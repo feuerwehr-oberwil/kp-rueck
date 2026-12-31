@@ -234,7 +234,11 @@ export default function HelpPage() {
           }
         });
       },
-      { rootMargin: '-20% 0px -70% 0px' }
+      // The scrolling text, not the window: on a phone the open «Inhalt» pushes it down.
+      {
+        root: document.getElementById(tableOfContents[0].id)?.closest('[data-slot="scroll-area-viewport"]'),
+        rootMargin: '-20% 0px -70% 0px',
+      }
     );
 
     // Observe all headings

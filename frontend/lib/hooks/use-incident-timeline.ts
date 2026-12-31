@@ -11,6 +11,8 @@ export interface IncidentTimelineState {
   events: ApiIncidentTimelineEvent[] | null
   /** No answer for this incident yet; a refresh keeps the held list on screen. */
   isLoading: boolean
+  /** A read is out, the first one or a refresh. */
+  isFetching: boolean
   failed: boolean
   reload: () => void
 }
@@ -24,7 +26,8 @@ export interface IncidentTimelineState {
  * the messages as a thread next to the Feldmeldungen.
  *
  * `enabled` is what keeps a board click cheap — the caller turns it on when one
- * of those two tabs is actually in front, and every re-enable reads again. A
+ * of those two tabs is actually in front, and every re-enable reads again; the socket reads it
+ * again when the Einsatz changes (`socket-bridge.ts`). A
  * history panel that quietly stopped updating while a running incident sat open
  * is worse than one that takes a moment to appear. A failure is non-fatal: the
  * surfaces show a retry rather than a toast.
@@ -41,6 +44,7 @@ export function useIncidentTimeline(incidentId: string | null, enabled: boolean)
   return {
     events,
     isLoading: query.isFetching && !events,
+    isFetching: query.isFetching,
     failed: query.isError && !query.isFetching,
     reload: () => void query.refetch(),
   }
