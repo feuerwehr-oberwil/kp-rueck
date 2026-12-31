@@ -5,9 +5,10 @@ import { useTranslations } from "next-intl"
 import { Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 import { FormMessage, fieldMessageProps, formMessageId } from "@/components/ui/form-message"
 import { Input } from "@/components/ui/input"
-import { ShellLoader } from "@/components/ui/shell-loader"
+import { LoadingStatus, ShellLoader } from "@/components/ui/shell-loader"
 import type { ApiClosure } from "@/lib/api/types"
 import { formatTime } from "@/lib/format-time"
 import { undoToast } from "@/lib/toast-undo"
@@ -39,6 +40,8 @@ const NODE = "absolute top-1 left-1 flex size-7 items-center justify-center"
  */
 export function ClosuresPanel({
   closures,
+  status,
+  onReload,
   selectedId,
   onSelect,
   draft,
@@ -50,6 +53,9 @@ export function ClosuresPanel({
   onExit,
 }: {
   closures: readonly ApiClosure[]
+  /** Without an answer the panel says so: «Noch keine Sperrung» would call a closed road open. */
+  status: "loading" | "failed" | "loaded"
+  onReload: () => void
   selectedId: string | null
   onSelect: (closureId: string) => void
   draft: ClosureDraft
@@ -61,6 +67,7 @@ export function ClosuresPanel({
   onExit: () => void
 }) {
   const t = useTranslations("map.closures")
+  const tCommon = useTranslations("common")
   const [editingId, setEditingId] = useState<string | null>(null)
   // A rename belongs to the picked row: another pick (here or on the map) closes it.
   const [editingFor, setEditingFor] = useState(selectedId)
@@ -99,11 +106,13 @@ export function ClosuresPanel({
 
       <div className="mb-2 flex items-center gap-2">
         <span className="text-sm font-semibold">{t("onMap")}</span>
-        <span className="text-xs text-muted-foreground">{t("count", { count: closures.length })}</span>
+        {status === "loaded" && <span className="text-xs text-muted-foreground">{t("count", { count: closures.length })}</span>}
       </div>
 
       <div className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1">
-        {closures.length === 0 && <p className="mb-2 text-sm text-muted-foreground">{t("empty")}</p>}
+        {status === "loading" && <LoadingStatus className="mb-2 text-sm">{tCommon("loading")}</LoadingStatus>}
+        {status === "failed" && <EmptyState compact title={t("loadFailed")} action={{ label: t("retry"), onClick: onReload }} />}
+        {status === "loaded" && closures.length === 0 && <p className="mb-2 text-sm text-muted-foreground">{t("empty")}</p>}
         <ol>
           {closures.map((closure) => {
             const selected = closure.id === selectedId

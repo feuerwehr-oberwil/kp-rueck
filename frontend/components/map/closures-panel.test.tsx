@@ -26,6 +26,8 @@ const tree: ApiClosure = {
 function renderPanel(props: Partial<ComponentProps<typeof ClosuresPanel>> = {}) {
   const all = {
     closures: [tree],
+    status: "loaded" as ComponentProps<typeof ClosuresPanel>["status"],
+    onReload: vi.fn(),
     selectedId: null,
     onSelect: vi.fn(),
     draft: { kind: "idle" } as const,
@@ -47,6 +49,20 @@ function renderPanel(props: Partial<ComponentProps<typeof ClosuresPanel>> = {}) 
 }
 
 describe("ClosuresPanel", () => {
+  it("says «Noch keine Sperrung» only after an answer, and offers another try after a failure", async () => {
+    const { rerender, onReload } = renderPanel({ closures: [], status: "loading" })
+    expect(screen.queryByText(/Noch keine Sperrung/)).toBeNull()
+
+    rerender({ status: "failed" })
+    expect(screen.getByText(/Sperrungen nicht geladen/)).toBeInTheDocument()
+    expect(screen.queryByText(/Noch keine Sperrung/)).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Erneut laden" }))
+    expect(onReload).toHaveBeenCalledTimes(1)
+
+    rerender({ status: "loaded" })
+    expect(screen.getByText(/Noch keine Sperrung/)).toBeInTheDocument()
+  })
+
   it("lists a Sperrung with its time; the selected one offers its actions to an editor only", () => {
     renderPanel({ selectedId: "c1" })
     expect(screen.getByText("1 Sperrung")).toBeInTheDocument()

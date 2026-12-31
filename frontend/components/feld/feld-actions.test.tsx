@@ -14,7 +14,17 @@ vi.mock('@/lib/api-client', () => ({
   apiClient: { feldReportArrived, feldReportComplete, feldReportPickup, feldSendMessage },
 }))
 
-import { FeldActions } from '@/components/feld/feld-actions'
+import { FeldActions, type FeldActionsProps } from '@/components/feld/feld-actions'
+import { useFeldPlaces } from '@/lib/hooks/use-feld-places'
+
+/** The actions with the page's half: the reports and texts are the page's (`useFeldPlaces`). */
+function Actions({ onReported, onSent = () => {}, ...props }: Omit<FeldActionsProps, 'place'> & {
+  onReported: (state: ApiFieldReportState) => void
+  onSent?: () => void
+}) {
+  const places = useFeldPlaces({ personnelId: props.personnelId, token: 'tok', onReported, onMessageSent: onSent })
+  return <FeldActions {...props} place={places.at(props.assignment.incident_id)} />
+}
 
 const STATE: ApiFieldReportState = {
   incident_id: 'inc-1',
@@ -79,10 +89,9 @@ function assignment(overrides: Partial<ApiFeldAssignment> = {}): ApiFeldAssignme
 
 function render(overrides: Partial<ApiFeldAssignment> = {}, onReported = vi.fn(), onSent = vi.fn()) {
   renderWithIntl(
-    <FeldActions
+    <Actions
       assignment={assignment(overrides)}
       personnelId="p-1"
-      token="tok"
       messageChips={['fertig in ~30 Min', 'Einsatzstelle übergeben']}
       requestMaterials={['Absperrband', 'Tauchpumpe Gr.', 'Tauchpumpe Kl.']}
       onReported={onReported}
@@ -135,6 +144,7 @@ async function confirmComplete(user: ReturnType<typeof userEvent.setup>) {
 }
 
 beforeEach(() => {
+  sessionStorage.clear()
   vi.clearAllMocks()
   feldReportArrived.mockResolvedValue(STATE)
   feldReportComplete.mockResolvedValue(STATE)
@@ -199,7 +209,7 @@ describe('the status footer', () => {
   it('holds the one button for the step owed now, asks there, and moves on to the next', async () => {
     const user = userEvent.setup()
     const { rerender } = renderWithIntl(
-      <FeldActions assignment={assignment()} personnelId="p-1" token="tok" messageChips={[]} onReported={vi.fn()} />,
+      <Actions assignment={assignment()} personnelId="p-1" messageChips={[]} onReported={vi.fn()} />,
     )
     const footer = () => document.querySelector('[data-slot="link-page-footer"]') as HTMLElement
     expect(screen.getByText('Angekommen – unten melden')).toBeInTheDocument()
@@ -209,11 +219,10 @@ describe('the status footer', () => {
     expect(footer()).toHaveTextContent('«Angekommen» ist beim KP angekommen.')
 
     rerender(
-      <FeldActions
+      <Actions
         assignment={assignment({ arrived_at: '2026-08-09T20:00:00Z' })}
         personnelId="p-1"
-        token="tok"
-        messageChips={[]}
+          messageChips={[]}
         onReported={vi.fn()}
       />,
     )
@@ -232,15 +241,14 @@ describe('the status footer', () => {
   it('hands the Rapport form its slot on the Rapport step – no button of its own there', () => {
     const slot = vi.fn()
     renderWithIntl(
-      <FeldActions
+      <Actions
         assignment={assignment({
           arrived_at: '2026-08-09T20:00:00Z',
           field_complete_reported_at: '2026-08-09T21:00:00Z',
           rapport_state: 'draft',
         })}
         personnelId="p-1"
-        token="tok"
-        messageChips={[]}
+          messageChips={[]}
         onReported={vi.fn()}
         rapportSubmitSlot={slot}
       />,

@@ -340,3 +340,38 @@ describe("a reopen out of «Abgeschlossen»", () => {
     expect(reopenKeptToast).not.toHaveBeenCalled()
   })
 })
+
+describe("a card edit the server did not take", () => {
+  const pin = { coordinates: [47.51, 7.56] as [number, number], location: "Baumgasse 7" }
+
+  it("an address and pin that were not saved go back to the server's, and the toast says so", async () => {
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", pin) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(result.current.operations[0].location).toBe("Baumgasse 7")
+    await act(async () => patches[0].reject(new ApiError("Bad Gateway", 502)))
+
+    await waitFor(() => expect(result.current.operations[0].location).toBe("Hauptstrasse 1"))
+    expect(toastMock.error).toHaveBeenLastCalledWith(
+      "Nicht gespeichert",
+      expect.objectContaining({ description: "Der Einsatz wurde auf den letzten Stand zurückgesetzt." }),
+    )
+  })
+
+  it("does not say it went back when the reload failed too", async () => {
+    const { result } = await renderLoaded()
+
+    act(() => { void result.current.updateOperation("1", pin) })
+    await waitFor(() => expect(patches).toHaveLength(1))
+    api.getBoardIncidents.mockRejectedValue(new ApiError("Bad Gateway", 502))
+    await act(async () => patches[0].reject(new ApiError("Bad Gateway", 502)))
+
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenLastCalledWith(
+        "Nicht gespeichert",
+        expect.objectContaining({ description: expect.stringContaining("Neu laden fehlgeschlagen") }),
+      ),
+    )
+  })
+})

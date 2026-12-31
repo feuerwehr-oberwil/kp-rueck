@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils'
 import { wsClient } from '@/lib/websocket-client'
 import { usePolling } from '@/lib/hooks/use-polling'
 import { getIntlLocale } from '@/lib/date-locale'
+import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingStatus } from '@/components/ui/shell-loader'
 
 interface RekoReportSectionProps {
@@ -83,10 +84,14 @@ export default function RekoReportSection({
 }: RekoReportSectionProps) {
   const t = useTranslations('reko.reportSection')
   const tLoading = useTranslations('common')
+  const tGate = useTranslations('kanban.rekoGate')
   /** The newest read – a fresh object per read, so the form takes each one in (below). */
   const [read, setRead] = useState<{ report: ApiRekoReportResponse | null } | null>(null)
   const report = read?.report ?? null
-  const [isLoading, setIsLoading] = useState(true)
+  // No answer yet and the last try failed: neither «noch keiner» nor an empty form, whose text
+  // no save would take (nothing saves before the first read).
+  const [failed, setFailed] = useState(false)
+  const isLoading = !read && !failed
   const [formData, setFormData] = useState<RekoFormData>(EMPTY_REKO_FORM)
   const { user } = useAuth()
   const userId = user?.id ?? null
@@ -108,10 +113,10 @@ export default function RekoReportSection({
       const data = await apiClient.getIncidentRekoReports(incidentId)
       if (read !== readRef.current) return
       setRead({ report: data[0] ?? null })
+      setFailed(false)
     } catch (error) {
       console.error('Failed to load Reko report:', error)
-    } finally {
-      setIsLoading(false)
+      if (read === readRef.current) setFailed(true)
     }
   }, [incidentId])
 
@@ -185,6 +190,19 @@ export default function RekoReportSection({
     return (
       <div className="flex items-center justify-center py-4">
         <LoadingStatus className="text-sm">{tLoading('loading')}</LoadingStatus>
+      </div>
+    )
+  }
+
+  if (!read) {
+    return (
+      <div ref={loadedRootRef}>
+        {dataSlot && <div className="mb-2">{dataSlot}</div>}
+        <EmptyState
+          compact
+          title={tGate('loadErrorTitle')}
+          action={{ label: tGate('retry'), onClick: () => { setFailed(false); void loadReport() } }}
+        />
       </div>
     )
   }

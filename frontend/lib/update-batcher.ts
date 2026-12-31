@@ -50,6 +50,11 @@ export class UpdateBatcher<T, R = void> {
     return this.pending.get(key)
   }
 
+  /** Whether an edit of any key waits for its flush. */
+  get waiting(): boolean {
+    return this.pending.size > 0
+  }
+
   /**
    * Fire every pending batch immediately, cancelling its timer. Called on
    * `pagehide`/`visibilitychange:hidden` so a debounced edit made just before

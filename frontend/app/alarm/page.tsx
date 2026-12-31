@@ -21,17 +21,19 @@ import { Textarea } from '@/components/ui/textarea'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { LocationInput } from '@/components/location/location-input'
-import { INCIDENT_TYPES } from '@/lib/types/incidents'
+import { asIncidentType, INCIDENT_TYPES } from '@/lib/types/incidents'
 import { getIncidentTypeLabel } from '@/lib/incident-types'
 import type { IncidentType, IncidentPriority } from '@/lib/types/incidents'
 import { apiClient } from '@/lib/api-client'
 import { REQUEST_TIMEOUT_MS } from '@/lib/api/http'
 import { ApiError, isRefused } from '@/lib/api/types/common'
 import { useHistoryLevel } from '@/lib/hooks/use-history-level'
+import { useTabDraft } from '@/lib/hooks/use-tab-draft'
 import { getApiUrl } from '@/lib/env'
 import { queryKeys } from '@/lib/query/keys'
 import { usePollOptions } from '@/lib/query/poll'
 import { useReader } from '@/lib/query/reader'
+import { addressAsTyped, draftNumber, draftText, keepTabDraft, readTabDraft } from '@/lib/utils/tab-draft'
 import { cn, CONTACT_PHONE_MAX, sanitizePhoneInput } from '@/lib/utils'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 import { FormMessage, focusFirstBlockingField, formMessageId } from '@/components/ui/form-message'
@@ -130,6 +132,22 @@ const EMPTY_DRAFT: AlarmDraft = {
   hints: '',
   contact: '',
   contactPhone: '',
+}
+
+/** The alarm kept for this tab under `key`, or an empty form. */
+function readAlarmDraft(key: string): AlarmDraft {
+  const kept = readTabDraft(key)
+  if (!kept) return EMPTY_DRAFT
+  return {
+    message: draftText(kept.message),
+    type: asIncidentType(draftText(kept.type)),
+    address: draftText(kept.address) || null,
+    lat: draftNumber(kept.lat),
+    lng: draftNumber(kept.lng),
+    hints: draftText(kept.hints),
+    contact: draftText(kept.contact),
+    contactPhone: draftText(kept.contactPhone),
+  }
 }
 
 /** What the KP has done with it so far — the two questions a paper receipt
@@ -394,6 +412,7 @@ function AlarmIntake() {
 
   return (
     <AlarmForm
+      key={token}
       token={token}
       eventName={eventName}
       trainingFlag={trainingFlag}
@@ -563,7 +582,10 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
   // Autofocus only with a mouse: on a touch screen it raised the keyboard over half the form
   // before anybody chose a field (phone sweep 14.11.2026).
   const pointerFine = usePointerFine()
-  const start = initial ?? EMPTY_DRAFT
+  // A new alarm is kept for this tab, per link: a phone that drops the tab while somebody looks
+  // up a number brings the caller's words back.
+  const draftKey = editing ? null : `alarm-draft:${token}`
+  const [start] = useState(() => initial ?? (draftKey ? readAlarmDraft(draftKey) : EMPTY_DRAFT))
   /** What the caller said the thing IS. Lands in the incident's `description`,
    *  which is the column the board labels «Meldung» — see the submit below. */
   const [message, setMessage] = useState(start.message)
@@ -623,6 +645,14 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
   ].filter(row => row.value)
 
   const draft: AlarmDraft = { message, type, address, lat, lng, hints, contact, contactPhone }
+  /** The address as it stands in the field while somebody types, before it is taken. */
+  const [typedAddress, setTypedAddress] = useState<string | null>(null)
+  const kept = { ...draft, ...addressAsTyped(draft, typedAddress) }
+  useTabDraft(
+    draftKey,
+    kept,
+    kept.lat === null && [message, kept.address ?? '', hints, contact, contactPhone].every(text => !text.trim()),
+  )
 
   const handleSubmit = async () => {
     if (incomplete || submitting) return
@@ -680,6 +710,7 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
         contact_phone: contactPhone.trim() || null,
         internal_notes: hints.trim() || null,
       })
+      if (draftKey) keepTabDraft(draftKey, null)
       // The rows as they stood when the alarm left — the form is about to be
       // reset for the next one, and the receipt has to outlive it.
       onSuccess({
@@ -790,7 +821,11 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
         address={address}
         latitude={lat}
         longitude={lng}
-        onAddressChange={setAddress}
+        onAddressChange={(next) => {
+          setTypedAddress(null)
+          setAddress(next)
+        }}
+        onTyping={setTypedAddress}
         onCoordinatesChange={(la, lo) => {
           setLat(la)
           setLng(lo)

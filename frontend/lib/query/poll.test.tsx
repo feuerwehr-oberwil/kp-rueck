@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useQuery } from '@tanstack/react-query'
 
-const ws = vi.hoisted(() => ({
-  getStatus: () => 'disconnected',
+const ws = vi.hoisted((): { status: string; getStatus: () => string; onStatusChange: () => () => void; forceDisconnect: ReturnType<typeof vi.fn> } => ({
+  status: 'disconnected',
+  getStatus: () => ws.status,
   onStatusChange: () => () => {},
   forceDisconnect: vi.fn(),
 }))
@@ -25,8 +26,33 @@ async function flush() {
   })
 }
 
-// One test, and it ends released: there is no way back from that but a new page.
+// The last test ends released: there is no way back from that but a new page.
 describe('usePollOptions', () => {
+  it('with the socket up, only a read that failed ticks – until one answers', async () => {
+    ws.status = 'connected'
+    const read = vi.fn().mockRejectedValueOnce(new Error('502')).mockResolvedValue('ok')
+    const { unmount } = renderHook(
+      () =>
+        useQuery({
+          queryKey: queryKeys.eventFigures.of({ userId: null }, 'event-2'),
+          queryFn: read,
+          ...usePollOptions(10_000, { skipWhileWsConnected: true }),
+          retry: false,
+        }),
+      { wrapper: queryWrapper() },
+    )
+    await flush()
+    expect(read).toHaveBeenCalledTimes(1)
+    await act(async () => { vi.advanceTimersByTime(10_000) })
+    await flush()
+    expect(read).toHaveBeenCalledTimes(2)
+    await act(async () => { vi.advanceTimersByTime(60_000) })
+    await flush()
+    expect(read).toHaveBeenCalledTimes(2)
+    unmount()
+    ws.status = 'disconnected'
+  })
+
   it("a wall's read never pauses – until the tab is released: then the socket goes and the read stops", async () => {
     const read = vi.fn().mockResolvedValue('ok')
     renderHook(

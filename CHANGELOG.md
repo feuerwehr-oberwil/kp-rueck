@@ -347,6 +347,14 @@ will keep holding.
 
 - **A very large board opens on a slow computer too.** With several hundred Einsätze it could stay on «Wird
   geladen …» for good. No migration.
+- **On `/feld`, a report that did not arrive is said on the list too.** A crew that sent «Einsatz beendet» or a
+  Meldung and went back to the list never saw that it had failed. Its row says so now, with «Erneut senden».
+- **Typed text survives a reload on `/alarm` and `/feld`.** When the phone dropped the tab, a half-filled alarm,
+  «Neuer Schadenplatz» or Meldung was gone. A changed correction asks before it closes.
+- **An address, pin or priority that was not saved goes back on the card.** The board kept showing it, although
+  no other board, printout or crew had it.
+- **A Reko or a list of Sperrungen that did not load says so**, with a button to try again. The Reko showed
+  «noch keiner» or an empty form that never saved, the Karte «Noch keine Sperrung».
 - **An alarm with a wrong position still comes in.** Coordinates that are no WGS84 degrees (Swiss grid
   metres, for example) made KP Rück refuse the alarm, from Divera, FireHub and `POST /api/alarms`. It
   comes in now, and its card has no pin until somebody sets one. KP Front takes such an alarm too.

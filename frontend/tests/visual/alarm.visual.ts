@@ -15,9 +15,13 @@ test('alarm, long address and Meldung', async ({ page, adminRequest, seededEvent
   expect(linkRes.ok()).toBeTruthy();
   const { link } = await linkRes.json();
 
+  // The address lookup stays unanswered: its hint under the field would depend on the network.
+  await page.route(/photon|nominatim|geocod/i, () => {});
   await page.goto(link);
   const address = page.getByPlaceholder(/Adresse (suchen|eingeben)/);
   await settle(page, address);
+  // The field takes the focus a moment after it is drawn; filled before that, its list opens again.
+  await expect(address).toBeFocused();
   await address.fill('Mühlemattstrasse 15, Hinterhaus, 4104 Oberwil BL');
   // Enter takes the free text; a blur with the geocoder list open does not.
   await address.press('Enter');
