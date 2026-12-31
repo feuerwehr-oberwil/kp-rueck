@@ -18,8 +18,11 @@ import { FeldActions, type FeldActionsProps } from '@/components/feld/feld-actio
 import { useFeldPlaces } from '@/lib/hooks/use-feld-places'
 
 /** The actions with the page's half: the reports and texts are the page's (`useFeldPlaces`). */
-function Actions({ onReported, ...props }: Omit<FeldActionsProps, 'place'> & { onReported: (state: ApiFieldReportState) => void }) {
-  const places = useFeldPlaces({ personnelId: props.personnelId, token: 'tok', onReported })
+function Actions({ onReported, onSent = () => {}, ...props }: Omit<FeldActionsProps, 'place'> & {
+  onReported: (state: ApiFieldReportState) => void
+  onSent?: () => void
+}) {
+  const places = useFeldPlaces({ personnelId: props.personnelId, token: 'tok', onReported, onMessageSent: onSent })
   return <FeldActions {...props} place={places.at(props.assignment.incident_id)} />
 }
 

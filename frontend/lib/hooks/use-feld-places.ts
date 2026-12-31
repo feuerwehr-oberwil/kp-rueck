@@ -109,7 +109,7 @@ function openPlace(key: string): PlaceState {
  * crew that goes back to the list while «Einsatz beendet» is still out must see there that it
  * failed, and find the text again. The text also survives a reload (`tab-draft.ts`).
  *
- *   const places = useFeldPlaces({ personnelId, token, onReported })
+ *   const places = useFeldPlaces({ personnelId, token, onReported, onMessageSent })
  *   <FeldActions place={places.at(incidentId)} … />
  *   places.unsent          // what the list says
  *   places.leave(id)       // back to the list: a question without an answer closes
@@ -118,10 +118,13 @@ export function useFeldPlaces({
   personnelId,
   token,
   onReported,
+  onMessageSent,
 }: {
   personnelId: string | undefined
   token: string | null
   onReported: (state: ApiFieldReportState) => void
+  /** A Meldung or request is at the KP – reload, so «Angefordert» shows it. */
+  onMessageSent: () => void
 }) {
   // By person and Schadenplatz: the next person on this phone never sees the last one's.
   const [places, setPlaces] = useState<ReadonlyMap<string, PlaceState>>(new Map())
@@ -129,9 +132,9 @@ export function useFeldPlaces({
   const retries = useRef(new Map<string, () => void>())
   /** One counter for all places: `deliveryReducer` drops an answer that is not the newest try's. */
   const attempts = useRef(0)
-  // A retry goes out with the door's token of now, not the one of the first try.
-  const door = useRef({ token, onReported })
-  door.current = { token, onReported }
+  // A retry or a late answer meets the page as it is now: its token, its person, its handlers.
+  const page = useRef({ token, personnelId, onReported, onMessageSent })
+  page.current = { token, personnelId, onReported, onMessageSent }
 
   const update = useCallback((key: string, change: (place: PlaceState) => PlaceState) => {
     const before = latest.current.get(key) ?? openPlace(key)
@@ -149,15 +152,20 @@ export function useFeldPlaces({
     const dispatch = (event: DeliveryEvent) =>
       update(key, place => ({ ...place, delivery: deliveryReducer(place.delivery, event) }))
     const send: Send = async (which, label, address, action, onDelivered) => {
+      // One report at a time per place: a second one would drop the first one's answer.
+      if (latest.current.get(key)?.delivery.status === 'pending') return
       const attempt = ++attempts.current
       retries.current.set(key, () => void send(which, label, address, action, onDelivered))
       update(key, place => ({ ...place, address }))
       dispatch({ type: 'send', action: which, label, attempt })
       try {
-        const state = await action(door.current.token ?? '')
-        if (state) door.current.onReported(state)
+        const state = await action(page.current.token ?? '')
+        // The phone may belong to somebody else by now: their list is not this answer's.
+        const stillTheirs = page.current.personnelId === personnelId
+        if (state && stillTheirs) page.current.onReported(state)
         dispatch({ type: 'settled', ok: true, attempt })
         onDelivered?.()
+        if (which === 'message' && stillTheirs) page.current.onMessageSent()
       } catch (err) {
         console.error('Field action failed:', err)
         dispatch({ type: 'settled', ok: false, attempt, archived: ApiError.archivedReason(err) !== undefined })
@@ -173,7 +181,7 @@ export function useFeldPlaces({
       retry: () => retries.current.get(key)?.(),
       clearReceipt: () => dispatch({ type: 'clear' }),
     }
-  }, [places, prefix, update])
+  }, [places, personnelId, prefix, update])
 
   const leave = useCallback(
     (incidentId: string) => update(prefix + incidentId, place => ({ ...place, panel: panelOf(place.draft) })),

@@ -412,6 +412,7 @@ function AlarmIntake() {
 
   return (
     <AlarmForm
+      key={token}
       token={token}
       eventName={eventName}
       trainingFlag={trainingFlag}

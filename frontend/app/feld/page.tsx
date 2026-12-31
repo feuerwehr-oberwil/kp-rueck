@@ -453,6 +453,8 @@ function FeldSurface() {
     personnelId: selectedPerson?.personnel_id,
     token,
     onReported: applyFieldReport,
+    // A sent request shows up in «Angefordert» at once, not on the next poll.
+    onMessageSent: () => { if (selectedPerson) void loadAssignments(selectedPerson.personnel_id, { silent: true }) },
   })
 
   /** Leaving via «Zurück» is the crew saying they are done with this one, so it
@@ -677,8 +679,6 @@ function FeldSurface() {
           messageChips={messageChips}
           driverMessageChips={driverMessageChips}
           requestMaterials={requestMaterials}
-          // A sent request shows up in «Angefordert» at once, not on the next poll.
-          onSent={() => { if (selectedPerson) void loadAssignments(selectedPerson.personnel_id, { silent: true }) }}
           onRapportSaved={applyRapportState}
         />
 

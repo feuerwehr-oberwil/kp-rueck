@@ -81,8 +81,6 @@ export interface FeldActionsProps {
   messageChips: string[]
   /** The station's material names for «Material nötig» (R13). */
   requestMaterials?: string[]
-  /** A Meldung or request was delivered — reload so «Angefordert» shows it. */
-  onSent?: () => void
   /** The Rapport form is on this page: on the Rapport step the footer holds this slot, and
    *  the form puts its own «Rapport abschliessen» into it (`FeldRapportForm` `submitSlot`) –
    *  one button, the form's submit with its checks. When absent the rapport step stays a
@@ -102,7 +100,6 @@ export function FeldActions({
   place,
   messageChips,
   requestMaterials = [],
-  onSent,
   rapportSubmitSlot,
 }: FeldActionsProps) {
   const t = useTranslations('feld.actions')
@@ -219,7 +216,6 @@ export function FeldActions({
       address,
       token => apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload),
       () => {
-        onSent?.()
         // The typed text survives a failure — the input is only cleared once the KP
         // has it. Retyping a Meldung in the rain is not an acceptable retry. A text
         // changed since the send is not at the KP yet: it stays.
@@ -260,7 +256,6 @@ export function FeldActions({
       address,
       token => apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload),
       () => {
-        onSent?.()
         // A request changed since the send is a new one: it stays open.
         place.update(now =>
           now.draft.askItem === askItem && now.draft.askQuantity === askQuantity && now.draft.askNote === askNote

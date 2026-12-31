@@ -121,3 +121,13 @@ it('brings a half-typed Meldung back after a reload', async () => {
   await user.click(await screen.findByText('Hauptstrasse 1'))
   expect(screen.getByPlaceholderText('Eigener Text …')).toHaveValue('Brauchen noch')
 })
+
+it('takes one Meldung at a time: Enter while one is out sends nothing', async () => {
+  const user = userEvent.setup()
+  api.feldSendMessage.mockReturnValue(new Promise(() => {}))
+  renderWithIntl(<FeldPage />)
+  await user.click(await screen.findByText('Hauptstrasse 1'))
+  await user.click(screen.getAllByRole('button', { name: /^Meldung/ })[0])
+  await user.type(screen.getByPlaceholderText('Eigener Text …'), 'Pumpe defekt{Enter} ganz{Enter}')
+  expect(api.feldSendMessage).toHaveBeenCalledTimes(1)
+})

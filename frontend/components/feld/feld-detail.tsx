@@ -49,7 +49,6 @@ export function FeldDetail({
   messageChips,
   driverMessageChips,
   requestMaterials,
-  onSent,
   onRapportSaved,
 }: {
   assignment: ApiFeldAssignment
@@ -59,8 +58,6 @@ export function FeldDetail({
   messageChips: string[]
   driverMessageChips: string[]
   requestMaterials: string[]
-  /** A Meldung or request was delivered (`FeldActions` `onSent`). */
-  onSent: () => void
   onRapportSaved: (rapport: ApiSchadenplatzRapport) => void
 }) {
   const t = useTranslations('feld')
@@ -221,8 +218,6 @@ export function FeldDetail({
             place={place}
             messageChips={assignment.source === 'driver' ? driverMessageChips : messageChips}
             requestMaterials={requestMaterials}
-            // A sent request shows up in «Angefordert» at once, not on the next poll.
-            onSent={onSent}
             // The journey's third step: the footer holds the form's own
             // «Rapport abschliessen» – only when that form is actually
             // mounted on this page.
