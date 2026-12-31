@@ -8166,6 +8166,10 @@ export interface components {
             function_type: string;
             /** Vehicle Id */
             vehicle_id?: string | null;
+            /** Replaces Personnel Id */
+            replaces_personnel_id?: string | null;
+            /** From Vehicle Id */
+            from_vehicle_id?: string | null;
         };
         /**
          * EventSpecialFunctionDelete

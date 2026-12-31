@@ -14,7 +14,8 @@ import { einsatzWhere, usePersonTileFacts } from "@/components/kanban/person-til
 import { toast } from "sonner"
 import { FormMessage, fieldMessageProps, focusFirstBlockingField, formMessageId } from "@/components/ui/form-message"
 import { apiClient, type ApiEventSpecialFunctionResponse } from "@/lib/api-client"
-import { ApiError } from "@/lib/api/types"
+import { ApiError, isRefused } from "@/lib/api/types"
+import { refusalReason } from "@/lib/assignment-refusal"
 import { type Person, type Operation, useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { usePersonMatcher } from "@/lib/hooks/use-person-matcher"
@@ -258,55 +259,17 @@ export function DriverAssignmentDialog({
     await doAssignDriver(person)
   }
 
-  const doAssignDriver = async (person: Person) => {
+  /** One request for the whole change, so a refusal leaves both vehicles with their drivers. */
+  const doAssignDriver = async (person: Person, fromVehicleId?: string) => {
     setIsAssigning(true)
-    const previousDriverId = localDriverId
-    const previousDriverName = localDriverName
     try {
-      // If there's a current driver, unassign them first
-      if (previousDriverId) {
-        await apiClient.unassignSpecialFunction(eventId, {
-          personnel_id: previousDriverId,
-          function_type: 'driver',
-          vehicle_id: vehicleId,
-        })
-      }
-
-      // Assign the new driver. If this fails, the old driver is ALREADY gone
-      // server-side — compensate instead of leaving the UI claiming the old
-      // driver while the vehicle is actually driverless.
-      try {
-        await apiClient.assignSpecialFunction(eventId, {
-          personnel_id: person.id,
-          function_type: 'driver',
-          vehicle_id: vehicleId,
-        })
-      } catch (error) {
-        console.error('Failed to assign driver:', error)
-        if (previousDriverId) {
-          try {
-            await apiClient.assignSpecialFunction(eventId, {
-              personnel_id: previousDriverId,
-              function_type: 'driver',
-              vehicle_id: vehicleId,
-            })
-            toast.error(t('assignErrorTitle'), {
-              description: t('previousDriverKept', { driver: previousDriverName ?? '', vehicle: vehicleName }),
-            })
-          } catch {
-            // Compensation failed too — show the real state.
-            setLocalDriverId(null)
-            setLocalDriverName(null)
-            onDriverAssigned()
-            toast.error(t('assignErrorTitle'), {
-              description: t('noDriverNow', { vehicle: vehicleName }),
-            })
-          }
-        } else {
-          toast.error(t('assignErrorTitle'))
-        }
-        return
-      }
+      await apiClient.assignSpecialFunction(eventId, {
+        personnel_id: person.id,
+        function_type: 'driver',
+        vehicle_id: vehicleId,
+        ...(localDriverId && { replaces_personnel_id: localDriverId }),
+        ...(fromVehicleId && { from_vehicle_id: fromVehicleId }),
+      })
 
       // Update local state
       setLocalDriverId(person.id)
@@ -317,10 +280,14 @@ export function DriverAssignmentDialog({
       onDriverAssigned()
       onOpenChange(false)
     } catch (error) {
-      // Unassigning the old driver failed — nothing changed server-side.
       console.error('Failed to assign driver:', error)
+      // Read the drivers again: another desk was faster, or only the answer got lost.
+      onDriverAssigned()
+      const kept = isRefused(error) && !ApiError.isConflictError(error) && localDriverName
       toast.error(t('assignErrorTitle'), {
-        description: previousDriverName ? t('previousDriverKept', { driver: previousDriverName, vehicle: vehicleName }) : undefined,
+        description:
+          refusalReason(error) ??
+          (kept ? t('previousDriverKept', { driver: localDriverName, vehicle: vehicleName }) : undefined),
       })
     } finally {
       setIsAssigning(false)
@@ -412,21 +379,7 @@ export function DriverAssignmentDialog({
     if (!person || !fromVehicleId) return
 
     setReassignDialog(prev => ({ ...prev, open: false }))
-    setIsAssigning(true)
-    try {
-      // Take the person off the other vehicle first, then assign here.
-      await apiClient.unassignSpecialFunction(eventId, {
-        personnel_id: person.id,
-        function_type: 'driver',
-        vehicle_id: fromVehicleId,
-      })
-      await doAssignDriver(person)
-    } catch (error) {
-      console.error('Failed to reassign driver:', error)
-      toast.error(t('assignErrorTitle'))
-    } finally {
-      setIsAssigning(false)
-    }
+    await doAssignDriver(person, fromVehicleId)
   }
 
   const handleRemoveDriver = async () => {

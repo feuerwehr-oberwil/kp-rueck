@@ -14,6 +14,7 @@ import type { GroupAssignment, IncidentGroup } from "@/lib/types/groups"
 import { isValidUUID, randomId } from "@/lib/utils/validation"
 import { apiGroupAssignmentToAssignment, apiIncidentGroupToGroup } from "./mapping"
 import type { BoardMutationContext } from "./board-context"
+import { putBack } from "./resource-actions"
 import type { CreateGroupInput, GroupActions, StopRestoreResult, UpdateGroupInput, VehicleStopAddResult } from "./types"
 
 export function createGroupActions(board: BoardMutationContext): GroupActions {
@@ -39,6 +40,12 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
   // before another write landed would drop that write (a route assign still on its way).
   const patchGroup = (id: string, fields: Partial<IncidentGroup>) =>
     setGroups((gs) => gs.map((g) => (g.id === id ? { ...g, ...fields } : g)))
+  /** The route with these stops, its total moved by as many as came or went. */
+  const withStops = (g: IncidentGroup, stopIds: string[]): IncidentGroup => ({
+    ...g,
+    stopIds,
+    progress: { ...g.progress, total: Math.max(0, g.progress.total + stopIds.length - g.stopIds.length) },
+  })
   const stopsOf = (g: IncidentGroup) => ({ stopIds: g.stopIds, progress: g.progress })
   // A whole-list rollback only onto the Ereignis it was taken from: after a switch the list on
   // screen is another Ereignis's routes.
@@ -148,7 +155,7 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
         return true
       } catch (error) {
         console.error("Failed to delete Auftrag:", error)
-        if (stillOnEvent()) setGroups(snapshot)
+        if (stillOnEvent()) setGroups((gs) => putBack(gs, snapshot, (g) => g.id === id))
         toast.error(translateOutsideReact("notifications.groups.deleteFailed"))
         return false
       }
@@ -173,7 +180,17 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
         return true
       } catch (error) {
         console.error("Failed to reorder Aufträge:", error)
-        if (stillOnEvent()) setGroups(snapshot)
+        // Only the order goes back, and only if no newer one was dragged meanwhile.
+        if (stillOnEvent()) {
+          setGroups((gs) => {
+            const isStillThisOrder = orderedIds.every((gid, index) => gs.find((g) => g.id === gid)?.position === index)
+            if (!isStillThisOrder) return gs
+            const before = new Map(snapshot.map((g, index) => [g.id, { index, position: g.position }]))
+            return gs
+              .map((g) => ({ ...g, position: before.get(g.id)?.position ?? g.position }))
+              .sort((a, b) => (before.get(a.id)?.index ?? gs.length) - (before.get(b.id)?.index ?? gs.length))
+          })
+        }
         toast.error(translateOutsideReact("notifications.groups.reorderFailed"))
         return false
       }
@@ -244,7 +261,7 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
         patchGroup(groupId, stopsOf(apiIncidentGroupToGroup(await apiClient.addStopsToGroup(groupId, incidentIds, guard))))
         return "added"
       } catch (error) {
-        patchGroup(groupId, stopsOf(previous))
+        setGroups((gs) => gs.map((g) => (g.id === groupId ? withStops(g, g.stopIds.filter((id) => !appended.includes(id))) : g)))
         // 409: the Einsatz or the vehicle's Auftrag changed; 404: the Auftrag is gone.
         if (guarded && error instanceof ApiError && (error.status === 409 || error.status === 404)) {
           reloadWhenSettled()
@@ -271,7 +288,9 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
         return true
       } catch (error) {
         console.error("Failed to remove stop:", error)
-        patchGroup(groupId, stopsOf(previous))
+        setGroups((gs) =>
+          gs.map((g) => (g.id === groupId ? withStops(g, putBack(g.stopIds, previous.stopIds, (id) => id === incidentId)) : g)),
+        )
         toast.error(translateOutsideReact("notifications.groups.removeStopFailed"))
         return false
       }

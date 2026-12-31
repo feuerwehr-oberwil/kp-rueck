@@ -1548,7 +1548,6 @@
     "driver": {
       "assignErrorTitle": "Fahrer zuweisen fehlgeschlagen",
       "previousDriverKept": "{driver} bleibt Fahrer von {vehicle}.",
-      "noDriverNow": "{vehicle} hat aktuell keinen Fahrer.",
       "removeError": "Fahrer entfernen fehlgeschlagen",
       "title": "Fahrer für {vehicle}",
       "currentDriver": "Aktueller Fahrer: {driver}",
@@ -3769,7 +3768,6 @@
       "reopenKeptElsewhere": "{count, plural, one {{names} ist anderswo zugewiesen – nicht zurückgeholt.} other {{names} sind anderswo zugewiesen – nicht zurückgeholt.}}",
       "reopenKeptToAuftrag": "Zum Auftrag",
       "reopenKeptToEinsatz": "Zum Einsatz",
-      "assignFailedFollowupTitle": "Nicht zugewiesen",
       "driverNotCheckedTitle": "Fahrer von {vehicle} nicht geprüft",
       "driverNotCheckedDescription": "Die Fahrerliste kam nicht an – Fahrer jetzt wählen.",
       "driverNotCheckedAction": "Fahrer prüfen",

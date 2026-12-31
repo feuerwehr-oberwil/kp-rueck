@@ -120,8 +120,8 @@ export function createResourceActions(board: BoardMutationContext) {
               op.id === operationId
                 ? {
                     ...op,
-                    crew: putBack(op.crew, operation.crew, personnelId),
-                    checkedOutCrew: operation.checkedOutCrew && putBack(op.checkedOutCrew ?? [], operation.checkedOutCrew, personnelId),
+                    crew: putBack(op.crew, operation.crew, (m) => m.personnelId === personnelId),
+                    checkedOutCrew: operation.checkedOutCrew && putBack(op.checkedOutCrew ?? [], operation.checkedOutCrew, (m) => m.personnelId === personnelId),
                   }
                 : op
             )
@@ -226,7 +226,15 @@ export function createResourceActions(board: BoardMutationContext) {
           console.error("Failed to unassign material:", err)
           toast.error(translateOutsideReact('notifications.operations.removeFailedTitle'), { description: translateOutsideReact('notifications.operations.removeMaterialFailedDescription') })
           setOperations((ops) =>
-            ops.map((op) => (op.id === operationId ? operation : op))
+            ops.map((op) =>
+              op.id === operationId
+                ? {
+                    ...op,
+                    materials: putBack(op.materials, operation.materials, (id) => id === materialId),
+                    materialAssignments: new Map(op.materialAssignments).set(materialId, assignmentId),
+                  }
+                : op
+            )
           )
           if (materialShouldRevert && material && materialStatusSnapshot) {
             setMaterials((mats) =>
@@ -333,13 +341,13 @@ export function createResourceActions(board: BoardMutationContext) {
         setOperations((ops) =>
           ops.map((op) => (op.id === operationId ? { ...op, crew: op.crew.filter((m) => m.personnelId !== personId) } : op))
         )
+        // Not «available»: a double booking was refused, and the person is still at the other
+        // Einsatz. The reload settles what two refusals at once would leave wrong – nothing
+        // changed on the server, so no update brings it.
         setPersonnel((people) =>
-          people.map((p) => (p.id === personId ? { ...p, status: "available" } : p))
+          people.map((p) => (p.id === personId ? { ...p, status: person.status } : p))
         )
-        // The chip already snapped back — say why, or the operator assumes it stuck.
-        toast.error(translateOutsideReact('notifications.operations.assignFailedFollowupTitle'), {
-          description: translateOutsideReact('notifications.operations.assignFailedDescription', { name: personName }),
-        })
+        reloadWhenSettled()
         return false
       } finally {
         releaseAssignmentCooldown()
@@ -523,9 +531,11 @@ export function createResourceActions(board: BoardMutationContext) {
         setOperations((ops) =>
           ops.map((op) => (op.id === operationId ? { ...op, materials: op.materials.filter(id => id !== materialId) } : op))
         )
+        // As for a person: a refused double booking leaves it at the other Einsatz.
         setMaterials((mats) =>
-          mats.map((m) => (m.id === materialId ? { ...m, status: "available" } : m))
+          mats.map((m) => (m.id === materialId ? { ...m, status: material.status } : m))
         )
+        reloadWhenSettled()
         return false
       } finally {
         releaseAssignmentCooldown()
@@ -714,7 +724,11 @@ export function createResourceActions(board: BoardMutationContext) {
           console.error("Failed to unassign vehicle:", err)
           toast.error(translateOutsideReact('notifications.operations.removeFailedTitle'), { description: translateOutsideReact('notifications.operations.removeVehicleFailedDescription') })
           setOperations((ops) =>
-            ops.map((op) => (op.id === operationId ? operation : op))
+            ops.map((op) =>
+              op.id === operationId
+                ? { ...op, vehicles: putBack(op.vehicles, operation.vehicles, (v) => v.vehicleId === vehicleId) }
+                : op
+            )
           )
           return false
         })
@@ -1061,10 +1075,10 @@ export function createResourceActions(board: BoardMutationContext) {
   }
 }
 
-/** `now` with this person's row from `before` back at its old place – unless it is there already. */
-function putBack<T extends { personnelId: string }>(now: readonly T[], before: readonly T[], personnelId: string): T[] {
-  const index = before.findIndex((m) => m.personnelId === personnelId)
-  if (index < 0 || now.some((m) => m.personnelId === personnelId)) return [...now]
+/** `now` with the one row from `before` that `isIt` names back at its old place – unless it is there already. */
+export function putBack<T>(now: readonly T[], before: readonly T[], isIt: (row: T) => boolean): T[] {
+  const index = before.findIndex(isIt)
+  if (index < 0 || now.some(isIt)) return [...now]
   const at = Math.min(index, now.length)
   return [...now.slice(0, at), before[index], ...now.slice(at)]
 }

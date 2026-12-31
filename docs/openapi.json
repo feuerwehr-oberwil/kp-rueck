@@ -33424,6 +33424,30 @@
               }
             ],
             "title": "Vehicle Id"
+          },
+          "replaces_personnel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Personnel Id"
+          },
+          "from_vehicle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Vehicle Id"
           }
         },
         "type": "object",
