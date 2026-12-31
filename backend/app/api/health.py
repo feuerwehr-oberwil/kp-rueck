@@ -26,6 +26,7 @@ from ..environment import blocked_domains, deployment_role, deployment_role_labe
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import DiveraEmergency, Event, Incident
 from ..services.photo_storage import photo_storage
+from ..services.traccar_poller import traccar_poller
 from ..utils.answers import refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..websocket_manager import ws_manager
@@ -118,6 +119,8 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
         - status: "healthy" if database is reachable
         - commit: the commit this build came from, 'dev' when unknown (`Settings.commit`)
         - disk: advisory free-space report (never affects the status code)
+        - vehicles_with_tracker: vehicles that find their GPS tracker by name, null when not known
+          (never affects the status code)
 
     Raises:
         503: If database is unreachable
@@ -125,7 +128,12 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
         # Test database connection
         await db.execute(text("SELECT 1"))
-        return {"status": "healthy", "commit": settings.commit, "disk": _disk_status()}
+        return {
+            "status": "healthy",
+            "commit": settings.commit,
+            "disk": _disk_status(),
+            "vehicles_with_tracker": traccar_poller.vehicles_with_tracker(),
+        }
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

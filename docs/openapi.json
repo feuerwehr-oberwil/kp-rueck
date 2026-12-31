@@ -12,7 +12,7 @@
           "health"
         ],
         "summary": "Health Check",
-        "description": "Simple health check endpoint for load balancers and external uptime monitoring.\n\nReturns:\n    - status: \"healthy\" if database is reachable\n    - commit: the commit this build came from, 'dev' when unknown (`Settings.commit`)\n    - disk: advisory free-space report (never affects the status code)\n\nRaises:\n    503: If database is unreachable",
+        "description": "Simple health check endpoint for load balancers and external uptime monitoring.\n\nReturns:\n    - status: \"healthy\" if database is reachable\n    - commit: the commit this build came from, 'dev' when unknown (`Settings.commit`)\n    - disk: advisory free-space report (never affects the status code)\n    - vehicles_with_tracker: vehicles that find their GPS tracker by name, null when not known\n      (never affects the status code)\n\nRaises:\n    503: If database is unreachable",
         "operationId": "health_check_health_get",
         "responses": {
           "200": {
@@ -36731,13 +36731,25 @@
               }
             ],
             "title": "Disk"
+          },
+          "vehicles_with_tracker": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicles With Tracker"
           }
         },
         "type": "object",
         "required": [
           "status",
           "commit",
-          "disk"
+          "disk",
+          "vehicles_with_tracker"
         ],
         "title": "HealthResponse",
         "description": "`GET /health`, for load balancers and uptime monitors."
