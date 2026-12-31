@@ -45,6 +45,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import {
   ALARM_INBOX_TRIGGER_ATTR,
   takeAlarmInboxReturnFocus,
@@ -198,7 +199,7 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
     }
   }, [])
 
-  const waiting = !pool.loaded && (pool.loading || !pool.failed)
+  const waiting = !pool.loaded && !pool.failed
   // The phone's sheet is as tall as its list and the bulk action under it; the desktop panel
   // fills its band anyway.
   const held = useHeldHeight<HTMLDivElement>('kp-alarm-inbox-height', waiting)
@@ -289,12 +290,7 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
   let body: ReactNode
   if (!pool.loaded && !waiting) {
     body = (
-      <EmptyState
-        compact
-        title={t('loadFailedTitle')}
-        description={t('loadFailedDescription')}
-        action={{ label: t('reload'), onClick: () => void reloadAlarmPool() }}
-      />
+      <RetryNotice title={t('loadFailedTitle')} onRetry={reloadAlarmPool} />
     )
   } else if (waiting) {
     body = (

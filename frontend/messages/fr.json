@@ -163,6 +163,7 @@
       "loadingBoard": "Chargement des interventions …"
     },
     "loading": "Chargement …",
+    "retry": "Réessayer",
     "loadFailedRetrying": "Échec du chargement – nouvel essai en cours.",
     "loadingWhat": {
       "settings": "Chargement des paramètres …",
@@ -523,8 +524,7 @@
       "attachDialogDescription": "{count, plural, one {# urgence sera attribuée} other {# urgences seront attribuées}} à l’événement choisi.",
       "selectEventPlaceholder": "Choisir un événement …",
       "eventsLoading": "Chargement des événements …",
-      "eventsLoadFailed": "Événements non chargés.",
-      "eventsReload": "Recharger",
+      "eventsLoadFailed": "Événements non chargés",
       "eventLabel": "Événement",
       "noAttachableEvents": "{training, select, true {Aucun exercice ouvert – les alarmes d’exercice ne vont qu’à des exercices.} other {Aucun événement ouvert – en ouvrir un d’abord.}}",
       "eventTraining": "{name} (exercice)",
@@ -560,9 +560,7 @@
       "nothingNew": "Aucune nouvelle alarme.",
       "emptyTitle": "Pas encore d’alarme",
       "emptyDescription": "Une alarme du système d’alarme apparaît ici dès qu’elle arrive.",
-      "loadFailedTitle": "Alarmes non chargées",
-      "loadFailedDescription": "Le serveur n’a pas répondu ou a signalé une erreur.",
-      "reload": "Recharger"
+      "loadFailedTitle": "Alarmes non chargées"
     },
     "alarmSettings": {
       "cardTitle": "Alarmement",
@@ -888,8 +886,7 @@
       "confirmAnyway": "Archiver quand même",
       "changedSinceCheck": "Modifié depuis la vérification – merci de vérifier à nouveau.",
       "checking": "Vérification des interventions ouvertes, des retraits et des présences …",
-      "checkFailed": "Impossible de charger la liste des points ouverts",
-      "retryCheck": "Recharger",
+      "checkFailed": "Liste des points ouverts non chargée",
       "confirmUnchecked": "Archiver sans vérification",
       "cancel": "Annuler",
       "confirm": "Archiver"
@@ -928,8 +925,7 @@
     "restliste": {
       "missingRapport": "{count} sinistres sur {total} sans rapport",
       "stateDraft": "Brouillon",
-      "loadFailed": "Impossible de charger la liste des points ouverts",
-      "retry": "Recharger",
+      "loadFailed": "Liste des points ouverts non chargée",
       "materialOnSite": "{count, plural, one {# pièce de matériel encore sur place} other {# pièces de matériel encore sur place}}",
       "untracked": "non saisi",
       "openPickups": "{count, plural, one {# groupe attend d’être récupéré} other {# groupes attendent d’être récupérés}}",
@@ -1076,7 +1072,7 @@
       "message": "Annonce",
       "messageTitle": "Annonce au PC",
       "messagePlaceholder": "Texte libre …",
-      "failed": "Envoi impossible – le texte est conservé. Vérifie la liaison.",
+      "failed": "Le texte est conservé.",
       "sending": "Envoi de « {label} » …",
       "sent": "« {label} » est arrivée au PC.",
       "failedTitle": "« {label} » n’a pas été transmise",
@@ -1162,8 +1158,7 @@
       "saveFailed": "Échec de l’enregistrement",
       "messagesTitle": "Annonces du terrain",
       "messagesEmpty": "Aucune annonce pour l’instant.",
-      "messagesLoadFailed": "Les annonces n’ont pas pu être chargées.",
-      "messagesRetry": "Réessayer",
+      "messagesLoadFailed": "Annonces non chargées",
       "toField": "à l’effectif, {name}, {time}",
       "send": "Envoyer à l’effectif",
       "sendPlaceholder": "Message à l’effectif …",
@@ -1263,8 +1258,7 @@
       "submitError": "Le rapport n’a pas pu être clôturé. Réessaie.",
       "unsentChanges": "Modifications pas encore transmises",
       "sendChanges": "Envoyer les modifications",
-      "loadError": "Le rapport n’a pas pu être chargé.",
-      "loadRetry": "Réessayer",
+      "loadError": "Rapport non chargé",
       "personnel": {
         "empty": "Personne n’est encore saisi.",
         "searchPlaceholder": "Rechercher une personne …",
@@ -1321,7 +1315,6 @@
       "offlineTitle": "Pas de connexion avec le PC",
       "offlineBody": "Le code n'a pas été vérifié – il est probablement correct.",
       "offlineHint": "Fais quelques pas à l'air libre et réessaie.",
-      "retry": "Réessayer",
       "training": "Exercice"
     },
     "source": {
@@ -1332,7 +1325,7 @@
       "magazinReason": "Du matériel d'ici n'est pas encore rentré",
       "rekoAction": "Saisir la reco",
       "rekoOpening": "Ouverture du formulaire de reco …",
-      "rekoOpenFailed": "Le formulaire de reco n’a pas pu être ouvert.",
+      "rekoOpenFailed": "Formulaire de reco non ouvert",
       "rekoClosed": "Engagé sans reco – plus d'annonce nécessaire"
     },
     "access": {
@@ -1482,8 +1475,7 @@
       "updateFailed": "La demande n’a pas pu être enregistrée.",
       "detailTitle": "Demandes du terrain",
       "detailEmpty": "Aucune demande.",
-      "loadFailed": "Les demandes n’ont pas pu être chargées.",
-      "retry": "Réessayer",
+      "loadFailed": "Demandes non chargées",
       "sidebarTitle": "Du terrain – ouvert",
       "sidebarHint": "Reste ici jusqu’à ce que ce soit réglé. Fermer une annonce ne règle rien.",
       "more": "+{count} autres",
@@ -1551,11 +1543,10 @@
     },
     "assignReko": {
       "title": "Attribuer la reconnaissance",
-      "loadError": "Échec du chargement des personnes de reconnaissance",
+      "loadError": "Personnes de reconnaissance non chargées",
       "assignErrorTitle": "Échec de l’attribution",
       "assignErrorDescription": "La personne n’est pas attribuée – la reconnaissance reste inchangée.",
       "loading": "Chargement …",
-      "retry": "Réessayer",
       "emptyTitle": "Aucune personne de reconnaissance disponible",
       "emptyHint": "Ou : clic droit sur une personne dans la barre latérale → « Reconnaissance ».",
       "markExisting": "Marquer une personne comme reconnaissance",
@@ -1609,8 +1600,7 @@
       "noAvailablePersons": "Aucune personne disponible",
       "allAssignedHint": "Toutes les personnes sont déjà attribuées comme conducteur ou ne sont pas présentes",
       "loading": "Chargement des conducteurs …",
-      "loadFailed": "Impossible de charger les conducteurs.",
-      "retry": "Réessayer",
+      "loadFailed": "Conducteurs non chargés",
       "conflictTitle": "{name} est déjà engagé",
       "conflictDescription": "<strong>{name}</strong> est actuellement {count, plural, one {attribuée à l’intervention « {location} »} other {attribuée à # interventions}}. Comme conducteur, la personne ne peut pas être attribuée à une intervention en même temps.",
       "conflictConfirm": "Libérer de l’intervention et attribuer",
@@ -1693,8 +1683,7 @@
       "completeIncident": "Clôturer l’intervention",
       "completeFailed": "Non clôturée – ouvrir l’intervention sur le tableau et la clôturer là",
       "notOnBoard": "Intervention introuvable – l’ouvrir sur le tableau",
-      "loadFailed": "Échec du chargement – réessayer",
-      "retryLoad": "Recharger"
+      "loadFailed": "Échec du chargement"
     },
     "quickAdd": {
       "networkErrorTitle": "Erreur de réseau",
@@ -1892,7 +1881,7 @@
     "participants": {
       "title": "Ont participé jusqu’ici",
       "loading": "Chargement …",
-      "retry": "Réessayer",
+      "loadFailed": "Non chargé",
       "empty": "Rien n’a encore été attribué à cette intervention.",
       "deletedResource": "Ressource supprimée",
       "stints": "{count}× attribué",
@@ -2144,7 +2133,6 @@
       "noMaterialYet": "Aucun matériel enregistré",
       "createMaterialInSettings": "Créer dans les réglages",
       "checkInQrFailed": "Code QR d’arrivée non chargé",
-      "checkInQrRetry": "Recharger",
       "scanCheckInQr": "Scanner le code QR d’arrivée",
       "boardPrintSent": "Travail d’impression du tableau envoyé",
       "materialReturned": "Matériel rendu",
@@ -2238,9 +2226,7 @@
       "finishWithout": "Terminer sans rapport",
       "finishWaits": "Le rapport est transmis avec la réponse à « Intervention pertinente ? » – « Terminer la reconnaissance » n’est possible qu’ensuite.",
       "draftStays": "« Terminer sans rapport » laisse ce qui a été saisi comme brouillon.",
-      "loadError": "Le rapport de reconnaissance n’a pas pu être chargé.",
-      "loadErrorTitle": "Rapport de reconnaissance non chargé",
-      "retry": "Réessayer"
+      "loadErrorTitle": "Rapport de reconnaissance non chargé"
     },
     "driverPrompt": {
       "driverlessTitle": "{vehicle} sans conducteur ?",
@@ -2368,8 +2354,7 @@
       "noVehicleKeyword": "sans véhicule"
     },
     "timeline": {
-      "loadFailed": "La chronologie n’a pas pu être chargée.",
-      "retry": "Réessayer",
+      "loadFailed": "Chronologie non chargée",
       "title": "Chronologie",
       "subtitle": "Changements de statut, attributions et annonces",
       "empty": "Aucune entrée pour l’instant.",
@@ -2782,9 +2767,8 @@
       "regeneratedNote": "L'ancien lien n'est plus valable.",
       "regenerateFailed": "Lien non recréé",
       "regenerateHalf": "Nouveau lien non créé",
-      "regenerateHalfNote": "L’ancien lien n’est plus valable. Appuie sur « Recharger » dans la ligne pour obtenir le nouveau.",
-      "notLoaded": "Lien non chargé",
-      "reload": "Recharger"
+      "regenerateHalfNote": "L’ancien lien n’est plus valable. Appuie sur « Réessayer » dans la ligne pour obtenir le nouveau.",
+      "notLoaded": "Lien non chargé"
     },
     "completion": {
       "title": "Clore l'intervention ?",
@@ -2818,7 +2802,7 @@
     "fieldSave": {
       "saving": "Synchronisation …",
       "savedAt": "Synchronisé – {time}",
-      "failed": "Non synchronisé.",
+      "failed": "Non synchronisé",
       "failedBody": "{reason} – le texte reste ici.",
       "reason": {
         "network": "Pas de liaison avec le serveur",
@@ -2898,6 +2882,7 @@
       "searchScope": "Recherche dans le nom et le lieu."
     },
     "kpFront": {
+      "previewNotLoaded": "Aperçu non chargé",
       "action": "Transmettre à KP Front",
       "title": "Transmettre à KP Front ?",
       "description": "KP Front en crée une intervention. L’intervention reste ici sur le tableau.",
@@ -2924,7 +2909,6 @@
       "alreadyThere": "Envoyé, non confirmé : KP Front avait déjà cette intervention – d’un envoi précédent ou comme alarme – et garde cette version. Comparer l’adresse et le message par radio.",
       "alreadySent": "Cette intervention a déjà été envoyée à KP Front à {time} – cette version n’a pas été envoyée. Comparer l’adresse et le message par radio.",
       "alreadySentUntimed": "Cette intervention a déjà été envoyée à KP Front – cette version n’a pas été envoyée. Comparer l’adresse et le message par radio.",
-      "reloadList": "Recharger",
       "chip": "à KP Front {time}",
       "chipChanged": "à KP Front {time} · modifié depuis",
       "chipChangedTitle": "Modifié depuis le dernier envoi. Communiquer les modifications par radio.",
@@ -3301,7 +3285,6 @@
       "setAt": "posée à <mono>{time}</mono>",
       "empty": "Aucune fermeture posée pour l’instant.",
       "loadFailed": "Fermetures non chargées – elles manquent sur la carte",
-      "retry": "Recharger",
       "addRow": "Ajouter une fermeture",
       "addHint": "Clic sur la carte",
       "placeHint": "Cliquer l’endroit sur la carte",
@@ -4037,7 +4020,6 @@
       "save": "Enregistrer",
       "create": "Créer",
       "update": "Actualiser",
-      "retry": "Réessayer",
       "reset": "Réinitialiser",
       "name": "Nom",
       "status": "Statut",
@@ -4270,7 +4252,7 @@
         "showRow": "Afficher l’étape « {title} »",
         "notePlaceholder": "Pour qui · combien d’exemplaires",
         "summary": "{count, plural, one {# étape} other {# étapes}} dans la liste",
-        "loadFailed": "Les réglages de la liste n’ont pas pu être chargés",
+        "loadFailed": "Réglages de la liste non chargés",
         "saveFailed": "La modification n’a pas pu être enregistrée"
       },
       "auftragTemplates": {
@@ -4302,7 +4284,7 @@
         "delete": "Supprimer le modèle",
         "deleteTitle": "Supprimer le modèle ?",
         "deleteDescription": "« {name} » sera retiré des réglages. Les missions déjà créées à partir de ce modèle restent dans leurs événements.",
-        "loadFailed": "Impossible de charger les missions standard",
+        "loadFailed": "Missions standard non chargées",
         "saveFailed": "Impossible d'enregistrer la modification",
         "deleteFailed": "Impossible de supprimer le modèle"
       },
@@ -5302,7 +5284,7 @@
       "resources": "Ressources"
     },
     "loading": "Chargement du journal …",
-    "loadFailed": "Le journal n'a pas pu être chargé",
+    "loadFailed": "Journal non chargé",
     "retry": "Réessayer",
     "emptyTitle": "Aucune entrée pour l'instant",
     "emptyEditor": "Les changements de statut, attributions et messages apparaissent ici d'eux-mêmes. Ce qui n'appartient à aucune intervention se saisit ci-dessous.",

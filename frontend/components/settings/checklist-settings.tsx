@@ -14,10 +14,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { LoadingStatus } from '@/components/ui/shell-loader';
+import { RetryNotice } from '@/components/ui/retry-notice';
 import { SettingCard, SettingRow } from '@/components/settings/setting-row';
 import { SettingSaveLine, useSettingSaver } from '@/components/settings/station-settings-form';
 import { apiClient } from '@/lib/api-client';
@@ -32,7 +32,6 @@ import { cn } from '@/lib/utils';
 
 export function ChecklistSettings({ readOnly = false }: { readOnly?: boolean }) {
   const t = useTranslations('settings.page.checklist');
-  const tSettings = useTranslations('settings.common');
   const tLoading = useTranslations('common.loadingWhat');
   const tasks = listChecklistTasks();
 
@@ -44,8 +43,7 @@ export function ChecklistSettings({ readOnly = false }: { readOnly?: boolean }) 
   const [lastNoteTaskId, setLastNoteTaskId] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    setStatus('loading');
-    apiClient
+    return apiClient
       .getAllSettings()
       .then((settings) => {
         setHidden(parseHiddenTasks(settings));
@@ -54,7 +52,7 @@ export function ChecklistSettings({ readOnly = false }: { readOnly?: boolean }) 
       })
       .catch(() => setStatus('failed'));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => void load(), [load]);
 
   const toggleTask = async (id: string, show: boolean) => {
     const next = new Set(hidden);
@@ -85,7 +83,7 @@ export function ChecklistSettings({ readOnly = false }: { readOnly?: boolean }) 
   if (status === 'failed') {
     return (
       <Card className="p-5">
-        <EmptyState title={t('loadFailed')} action={{ label: tSettings('retry'), onClick: load }} />
+        <RetryNotice title={t('loadFailed')} onRetry={load} />
       </Card>
     );
   }

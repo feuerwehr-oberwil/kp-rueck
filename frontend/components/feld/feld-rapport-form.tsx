@@ -51,7 +51,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useTranslations } from 'next-intl'
-import { AlertTriangle, Check, Copy, Phone, RefreshCw, Send, UserRound, X } from 'lucide-react'
+import { AlertTriangle, Check, Copy, Phone, Send, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -92,6 +92,7 @@ import {
 } from '@/lib/rapport-draft'
 import { RAPPORT_DRAFT_KEY, RAPPORT_LEFT_OUT_KEY } from '@/lib/draft-keys'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
+import { RetryNotice } from '@/components/ui/retry-notice'
 
 /**
  * The only thing that differs between the two mounts.
@@ -385,8 +386,6 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   // Words from this device that somebody else's version kept out of the form (`mergeDraft`).
   const [leftOut, setLeftOut] = useState<string[]>([])
   const load = async () => {
-    setIsLoading(true)
-    setLoadError(false)
     try {
       while (saveOnItsWay.has(incidentId)) await saveOnItsWay.get(incidentId)
       const data = await transport.load()
@@ -403,6 +402,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
         clearLocalStorage()
         merged = { form: toFormData(data), usedLocal: false, leftOut: [] }
       }
+      setLoadError(false)
       setRapport(data)
       setFormData(merged.form)
       const allLeftOut = [...new Set([...readJson(leftOutKey(incidentId), isStringArray, []), ...merged.leftOut])]
@@ -430,7 +430,11 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
 
   // The transport identity changes on every render of the parent; the
   // incident is what actually decides which rapport this is.
-  const loadForIncident = useEffectEvent(() => void load())
+  const loadForIncident = useEffectEvent(() => {
+    setIsLoading(true)
+    setLoadError(false)
+    void load()
+  })
   useEffect(() => {
     cancelledRef.current = false
     loadForIncident()
@@ -680,13 +684,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   // error here really does mean the request did not come back.
   if (loadError || !rapport) {
     return (
-      <div className="space-y-2">
-        <p className="text-sm text-destructive">{t('loadError')}</p>
-        <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
-          <RefreshCw className="size-3.5" />
-          {t('loadRetry')}
-        </Button>
-      </div>
+      <RetryNotice title={t('loadError')} onRetry={load} />
     )
   }
 

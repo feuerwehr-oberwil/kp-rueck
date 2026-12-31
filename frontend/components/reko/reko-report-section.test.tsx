@@ -120,7 +120,7 @@ describe('the Reko tab on the board: one live report, always editable', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Ja' }))
 
-    expect(await screen.findByText('Nicht synchronisiert.')).toBeInTheDocument()
+    expect(await screen.findByText('Nicht synchronisiert')).toBeInTheDocument()
     expect(createRekoReportAsEditor).toHaveBeenCalledTimes(1)
     await user.click(screen.getByRole('button', { name: 'Erneut synchronisieren' }))
     await waitFor(() => expect(createRekoReportAsEditor).toHaveBeenCalledTimes(2))

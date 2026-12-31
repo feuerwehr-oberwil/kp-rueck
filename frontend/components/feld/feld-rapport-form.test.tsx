@@ -85,19 +85,19 @@ describe('an absent rapport (§18.16)', () => {
 
     expect(await screen.findByPlaceholderText('Lage, Tätigkeit, Material')).toBeInTheDocument()
     expect(screen.queryByText('Noch kein Rapport')).not.toBeInTheDocument()
-    expect(screen.queryByText('Rapport konnte nicht geladen werden.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Rapport nicht geladen')).not.toBeInTheDocument()
   })
 
   it('opens as an empty form when localStorage holds a draft of an older shape', async () => {
     // The form has already lost a Schadensart, a vehicle count, five owner
     // inputs and the two Tätigkeit times. A draft from any of those versions
-    // must not read as "Rapport konnte nicht geladen werden".
+    // must not read as "Rapport nicht geladen".
     storage.set('feld-rapport-inc-1', JSON.stringify({ data: { schadensart: 'wasser' }, timestamp: null }))
     const load = vi.fn().mockResolvedValue(rapport())
     renderWithIntl(<FeldRapportForm incidentId="inc-1" transport={{ load, save: vi.fn() }} />)
 
     expect(await screen.findByPlaceholderText('Lage, Tätigkeit, Material')).toBeInTheDocument()
-    expect(screen.queryByText('Rapport konnte nicht geladen werden.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Rapport nicht geladen')).not.toBeInTheDocument()
   })
 
   it('keeps an error with a retry when the load genuinely fails — on BOTH mounts', async () => {
@@ -105,7 +105,7 @@ describe('an absent rapport (§18.16)', () => {
     const load = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(rapport())
     renderWithIntl(<FeldRapportForm incidentId="inc-1" transport={{ load, save: vi.fn() }} />)
 
-    expect(await screen.findByText('Rapport konnte nicht geladen werden.')).toBeInTheDocument()
+    expect(await screen.findByText('Rapport nicht geladen')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
 
     expect(await screen.findByPlaceholderText('Lage, Tätigkeit, Material')).toBeInTheDocument()
@@ -463,7 +463,7 @@ describe('the last words of a rapport', () => {
     const save = vi.fn<Save>().mockResolvedValue(rapport())
     const transport = { load: vi.fn().mockRejectedValue(new Error('offline')), save }
     const { unmount } = renderWithIntl(<FeldRapportForm incidentId="inc-1" transport={transport} />)
-    await vi.waitFor(() => expect(screen.getByText('Rapport konnte nicht geladen werden.')).toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.getByText('Rapport nicht geladen')).toBeInTheDocument())
 
     await act(() => vi.advanceTimersByTimeAsync(31000))
     unmount()

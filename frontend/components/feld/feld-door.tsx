@@ -25,9 +25,9 @@ import {
   type ApiFeldContextResponse,
   type ApiFeldUnlockResponse,
 } from '@/lib/api-client'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ShellLoader } from '@/components/ui/shell-loader'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import { FieldAccessEnded } from '@/components/lazy-surfaces'
 import { LinkInvalidCard } from '@/components/link-page/link-page'
 import { clearCookie, readCookie, writeCookie } from '@/lib/cookie'
@@ -499,28 +499,18 @@ function FeldCodeScreen({
           </div>
         )}
 
-        {/* Offline: nothing was checked, so nothing is known about the code. */}
+        {/* Offline: nothing was checked, so nothing is known about the code. The digits are kept
+            and probably right, so the retry is one tap, not retyping. It is the only submit button:
+            the last digit submits by itself. */}
         {codeError?.kind === 'offline' && (
-          <div className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground">
-            <p className="font-medium">{t('code.offlineTitle')}</p>
-            <p className="mt-0.5">{t('code.offlineBody')}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{t('code.offlineHint')}</p>
-          </div>
-        )}
-
-        {/* No standing submit button: the last digit submits by itself, so
-            the happy path never shows a control that could look dead. The one
-            deliberate tap left is the offline retry — the digits are kept and
-            probably right, so retrying must not mean retyping. */}
-        {codeError?.kind === 'offline' && (
-          <Button
-            size="lg"
-            className="mt-6 w-full"
+          <RetryNotice
+            tone="warning"
+            className="mt-3"
+            title={t('code.offlineTitle')}
+            detail={<><p className="text-sm">{t('code.offlineBody')}</p><p className="mt-1">{t('code.offlineHint')}</p></>}
             disabled={!sendable(codeInput) || unlocking}
-            onClick={submitCode}
-          >
-            {t('code.retry')}
-          </Button>
+            onRetry={submitCode}
+          />
         )}
       </div>
     </div>

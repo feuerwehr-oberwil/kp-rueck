@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEffectEvent } from '@/lib/hooks/use-effect-event';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -65,26 +65,32 @@ export function useAuditLog({
   const [auditActionFilter, setAuditActionFilter] = useState<string>('all');
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
 
-  // Fetch audit logs
+  /** Only the newest load counts: a late answer for the filter before says nothing here. */
+  const newestLoad = useRef(0);
   const fetchAuditLogs = async () => {
+    const load = ++newestLoad.current;
     setAuditLoading(true);
-    setAuditError(null);
     try {
       const params: { limit: number; resource_type?: string; action_type?: string } = { limit: AUDIT_LOG_LIMIT };
       if (auditResourceFilter !== 'all') params.resource_type = auditResourceFilter;
       if (auditActionFilter !== 'all') params.action_type = auditActionFilter;
       const data = await apiClient.getAuditLogs(params);
+      if (load !== newestLoad.current) return;
       setAuditEntries(data);
+      setAuditError(null);
     } catch (err) {
       console.error('Failed to fetch audit logs:', err);
-      setAuditError(err instanceof Error ? err.message : t('common.loadError'));
+      if (load === newestLoad.current) setAuditError(err instanceof Error ? err.message : t('common.loadError'));
     } finally {
-      setAuditLoading(false);
+      if (load === newestLoad.current) setAuditLoading(false);
     }
   };
 
   // Fetch audit logs when on audit section, and again when a filter changes.
-  const fetchNow = useEffectEvent(() => void fetchAuditLogs());
+  const fetchNow = useEffectEvent(() => {
+    setAuditError(null);
+    void fetchAuditLogs();
+  });
   useEffect(() => {
     if (activeSection === 'audit' && isAdmin) {
       fetchNow();

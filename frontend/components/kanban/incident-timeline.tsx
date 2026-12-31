@@ -34,13 +34,14 @@ import { isIncidentStatus } from "@/lib/types/incidents"
 import { cn } from "@/lib/utils"
 import { LoadingStatus, ShellLoader } from "@/components/ui/shell-loader"
 import { Button } from "@/components/ui/button"
+import { RetryNotice } from "@/components/ui/retry-notice"
 import { JournalText } from "@/components/journal/journal-text"
 
 export interface IncidentTimelineProps {
   events: ApiIncidentTimelineEvent[] | null
   isLoading: boolean
   failed: boolean
-  onRetry: () => void
+  onRetry: () => unknown
   /** «Trennen» on a merge that still stands (R2) — absent for a viewer. Never rejects: a
    *  refused split says so itself (`undoMerge`). */
   onUnmerge?: (mergedIncidentId: string) => Promise<void>
@@ -67,12 +68,7 @@ export function IncidentTimeline({ events, isLoading, failed, onRetry, onUnmerge
       )}
 
       {!isLoading && failed && (
-        <div className="py-1 text-xs text-destructive">
-          {t('timeline.loadFailed')}{' '}
-          <button type="button" onClick={onRetry} className="underline">
-            {t('timeline.retry')}
-          </button>
-        </div>
+        <RetryNotice title={t('timeline.loadFailed')} onRetry={onRetry} />
       )}
 
       {!isLoading && !failed && events && events.length === 0 && (

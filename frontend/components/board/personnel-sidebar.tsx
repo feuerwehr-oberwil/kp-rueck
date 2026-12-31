@@ -22,6 +22,7 @@ import { ShortcutTooltip } from "@/components/ui/shortcut-tooltip"
 import { ScrollEndFade } from "@/components/ui/scroll-end-fade"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { SearchInput } from "@/components/ui/search-input"
+import { RetryNotice } from "@/components/ui/retry-notice"
 import { DraggablePerson } from "@/components/kanban/draggable-person"
 import { DiveraIncomingBlock } from "@/components/kanban/divera-incoming-block"
 import { AttendanceButton } from "@/components/kanban/attendance-button"
@@ -251,11 +252,7 @@ export function PersonnelSidebar({
                   </div>
                 </div>
               ) : retryCheckInUrl ? (
-                <SidebarEmpty
-                  message={tDash('checkInQrFailed')}
-                  action={tDash('checkInQrRetry')}
-                  onAction={() => void retryCheckInUrl()}
-                />
+                <RetryNotice title={tDash('checkInQrFailed')} onRetry={retryCheckInUrl} />
               ) : null}
             </div>
           ) : shown.length === 0 ? (

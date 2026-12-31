@@ -940,7 +940,7 @@ describe('/feld opens a Reko auftrag straight into the form', () => {
     renderWithIntl(<FeldPage />)
 
     await user.click(await screen.findByText('Hauptstrasse 1'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Reko-Formular konnte nicht geöffnet werden.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Reko-Formular nicht geöffnet')
     expect(routerPush).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))

@@ -572,7 +572,7 @@ export function IncidentDetailModal({
                     events={timeline.events}
                     isLoading={timeline.isLoading}
                     failed={timeline.failed}
-                    onRetry={timeline.reload}
+                    onRetry={timeline.retry}
                     // The wall reads, it does not dispatch — no send box here.
                     canEdit={false}
                   />
@@ -671,7 +671,7 @@ function IncidentHistory({ incidentId, timeline }: { incidentId: string; timelin
         events={timeline.events}
         isLoading={timeline.isLoading}
         failed={timeline.failed}
-        onRetry={timeline.reload}
+        onRetry={timeline.retry}
       />
       <IncidentParticipants incidentId={incidentId} />
     </div>

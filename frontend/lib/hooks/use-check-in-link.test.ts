@@ -26,7 +26,14 @@ describe('useCheckInLink', () => {
     await waitFor(() => expect(result.current.retry).toBeDefined())
     expect(result.current.url).toBeNull()
 
-    await act(async () => result.current.retry?.())
+    // The offer stays while the next try is out: its button is what shows that it runs.
+    let answer = (_: { link: string }) => {}
+    generateCheckInLink.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+    act(() => void result.current.retry?.())
+    await waitFor(() => expect(generateCheckInLink).toHaveBeenCalledTimes(2))
+    expect(result.current.retry).toBeDefined()
+
+    await act(async () => answer({ link: '/check-in/a' }))
     await waitFor(() => expect(result.current).toEqual({ url: expect.stringContaining('/check-in/a'), retry: undefined }))
   })
 

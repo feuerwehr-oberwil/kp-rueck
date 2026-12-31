@@ -54,6 +54,7 @@
       "loadingBoard": "Einsätze werden geladen …"
     },
     "loading": "Wird geladen …",
+    "retry": "Erneut versuchen",
     "loadFailedRetrying": "Laden fehlgeschlagen – wird erneut versucht.",
     "loadingWhat": {
       "settings": "Einstellungen werden geladen …",
@@ -403,7 +404,7 @@
     "participants": {
       "title": "Bisher im Einsatz",
       "loading": "Wird geladen …",
-      "retry": "Erneut versuchen",
+      "loadFailed": "Nicht geladen",
       "empty": "Diesem Einsatz war noch nichts zugewiesen.",
       "deletedResource": "Gelöschte Ressource",
       "stints": "{count}× zugewiesen",
@@ -655,7 +656,6 @@
       "noMaterialYet": "Noch kein Material erfasst",
       "createMaterialInSettings": "In den Einstellungen anlegen",
       "checkInQrFailed": "Check-in-QR-Code nicht geladen",
-      "checkInQrRetry": "Erneut laden",
       "scanCheckInQr": "Check-in-QR-Code scannen",
       "boardPrintSent": "Board-Druckauftrag gesendet",
       "materialReturned": "Material zurückgegeben",
@@ -749,9 +749,7 @@
       "finishWithout": "Ohne Bericht abschliessen",
       "finishWaits": "Übermittelt wird mit der Antwort auf «Einsatz relevant?» – erst dann geht «Reko abschliessen».",
       "draftStays": "«Ohne Bericht abschliessen» lässt das Erfasste als Entwurf.",
-      "loadError": "Der Reko-Bericht konnte nicht geladen werden.",
-      "loadErrorTitle": "Reko-Bericht nicht geladen",
-      "retry": "Erneut versuchen"
+      "loadErrorTitle": "Reko-Bericht nicht geladen"
     },
     "driverPrompt": {
       "driverlessTitle": "{vehicle} ohne Fahrer?",
@@ -879,8 +877,7 @@
       "noVehicleKeyword": "ohne fahrzeug"
     },
     "timeline": {
-      "loadFailed": "Chronik konnte nicht geladen werden.",
-      "retry": "Erneut versuchen",
+      "loadFailed": "Chronik nicht geladen",
       "title": "Chronik",
       "subtitle": "Statusänderungen, Zuweisungen und Meldungen",
       "empty": "Noch keine Einträge.",
@@ -1293,9 +1290,8 @@
       "regeneratedNote": "Der bisherige Link gilt nicht mehr.",
       "regenerateFailed": "Link nicht neu erzeugt",
       "regenerateHalf": "Neuer Link nicht erzeugt",
-      "regenerateHalfNote": "Der bisherige Link gilt nicht mehr. In der Zeile «Erneut laden» drücken, dann steht der neue bereit.",
-      "notLoaded": "Link nicht geladen",
-      "reload": "Erneut laden"
+      "regenerateHalfNote": "Der bisherige Link gilt nicht mehr. In der Zeile «Erneut versuchen» drücken, dann steht der neue bereit.",
+      "notLoaded": "Link nicht geladen"
     },
     "completion": {
       "title": "Einsatz abschliessen?",
@@ -1329,7 +1325,7 @@
     "fieldSave": {
       "saving": "Wird synchronisiert …",
       "savedAt": "Synchronisiert – {time}",
-      "failed": "Nicht synchronisiert.",
+      "failed": "Nicht synchronisiert",
       "failedBody": "{reason} – der Text bleibt hier stehen.",
       "reason": {
         "network": "Keine Verbindung zum Server",
@@ -1409,6 +1405,7 @@
       "searchScope": "Gesucht wird in Name und Ort."
     },
     "kpFront": {
+      "previewNotLoaded": "Vorschau nicht geladen",
       "action": "An KP Front übergeben",
       "title": "An KP Front übergeben?",
       "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",
@@ -1435,7 +1432,6 @@
       "alreadyThere": "Gesendet, nicht bestätigt: KP Front hatte diesen Einsatz schon – von einem früheren Senden oder als Alarm – und behält jene Fassung. Adresse und Meldung per Funk abgleichen.",
       "alreadySent": "Dieser Einsatz ging schon um {time} an KP Front – diese Fassung ging nicht mit. Adresse und Meldung per Funk abgleichen.",
       "alreadySentUntimed": "Dieser Einsatz ging schon an KP Front – diese Fassung ging nicht mit. Adresse und Meldung per Funk abgleichen.",
-      "reloadList": "Nochmals laden",
       "chip": "an KP Front {time}",
       "chipChanged": "an KP Front {time} · seither geändert",
       "chipChangedTitle": "Seit dem letzten Senden geändert. Änderungen per Funk abgleichen.",
@@ -1503,11 +1499,10 @@
     },
     "assignReko": {
       "title": "Reko zuweisen",
-      "loadError": "Reko-Personen konnten nicht geladen werden",
+      "loadError": "Reko-Personen nicht geladen",
       "assignErrorTitle": "Zuweisen fehlgeschlagen",
       "assignErrorDescription": "Die Person ist nicht zugewiesen – die Reko bleibt, wie sie war.",
       "loading": "Wird geladen …",
-      "retry": "Erneut versuchen",
       "emptyTitle": "Keine Reko-Personen verfügbar",
       "emptyHint": "Oder: Rechtsklick auf eine Person in der Seitenleiste → «Reko».",
       "markExisting": "Person als Reko markieren",
@@ -1561,8 +1556,7 @@
       "noAvailablePersons": "Keine verfügbaren Personen",
       "allAssignedHint": "Alle Personen sind bereits als Fahrer zugewiesen oder nicht anwesend",
       "loading": "Fahrer werden geladen …",
-      "loadFailed": "Die Fahrer konnten nicht geladen werden.",
-      "retry": "Erneut versuchen",
+      "loadFailed": "Fahrer nicht geladen",
       "conflictTitle": "{name} ist schon gebunden",
       "conflictDescription": "<strong>{name}</strong> ist aktuell {count, plural, one {dem Einsatz «{location}» zugewiesen} other {# Einsätzen zugewiesen}}. Als Fahrer kann die Person nicht gleichzeitig einem Einsatz zugewiesen sein.",
       "conflictConfirm": "Vom Einsatz freigeben & zuweisen",
@@ -1645,8 +1639,7 @@
       "completeIncident": "Einsatz abschliessen",
       "completeFailed": "Nicht abgeschlossen – den Einsatz auf dem Board öffnen und dort abschliessen",
       "notOnBoard": "Einsatz nicht gefunden – im Board öffnen",
-      "loadFailed": "Laden fehlgeschlagen – erneut versuchen",
-      "retryLoad": "Erneut laden"
+      "loadFailed": "Laden fehlgeschlagen"
     },
     "quickAdd": {
       "networkErrorTitle": "Netzwerkfehler",
@@ -2026,7 +2019,6 @@
       "setAt": "gesetzt <mono>{time}</mono>",
       "empty": "Noch keine Sperrung gesetzt.",
       "loadFailed": "Sperrungen nicht geladen – auf der Karte fehlen sie",
-      "retry": "Erneut laden",
       "addRow": "Sperrung hinzufügen",
       "addHint": "Klick auf die Karte",
       "placeHint": "Ort auf der Karte anklicken",
@@ -2055,7 +2047,6 @@
       "save": "Speichern",
       "create": "Erstellen",
       "update": "Aktualisieren",
-      "retry": "Erneut versuchen",
       "reset": "Zurücksetzen",
       "name": "Name",
       "status": "Status",
@@ -2288,7 +2279,7 @@
         "showRow": "Schritt «{title}» anzeigen",
         "notePlaceholder": "Für wen · wie viele Ausdrucke",
         "summary": "{count, plural, one {# Schritt} other {# Schritte}} in der Checkliste",
-        "loadFailed": "Checklisten-Einstellungen konnten nicht geladen werden",
+        "loadFailed": "Checklisten-Einstellungen nicht geladen",
         "saveFailed": "Änderung konnte nicht gespeichert werden"
       },
       "auftragTemplates": {
@@ -2320,7 +2311,7 @@
         "delete": "Vorlage löschen",
         "deleteTitle": "Vorlage löschen?",
         "deleteDescription": "«{name}» wird aus den Einstellungen entfernt. Aufträge, die daraus schon entstanden sind, bleiben in ihren Ereignissen stehen.",
-        "loadFailed": "Standard-Aufträge konnten nicht geladen werden",
+        "loadFailed": "Standard-Aufträge nicht geladen",
         "saveFailed": "Änderung konnte nicht gespeichert werden",
         "deleteFailed": "Vorlage konnte nicht gelöscht werden"
       },
@@ -3137,8 +3128,7 @@
       "confirmAnyway": "Trotzdem archivieren",
       "changedSinceCheck": "Seit der Prüfung geändert – bitte erneut prüfen.",
       "checking": "Offene Einsätze, Abholungen und Anwesenheit werden geprüft …",
-      "checkFailed": "Restliste konnte nicht geladen werden",
-      "retryCheck": "Erneut laden",
+      "checkFailed": "Restliste nicht geladen",
       "confirmUnchecked": "Ohne Restlistenprüfung archivieren",
       "cancel": "Abbrechen",
       "confirm": "Archivieren"
@@ -3177,8 +3167,7 @@
     "restliste": {
       "missingRapport": "{count} von {total} Schadenplätzen ohne Rapport",
       "stateDraft": "Entwurf",
-      "loadFailed": "Restliste konnte nicht geladen werden",
-      "retry": "Erneut laden",
+      "loadFailed": "Restliste nicht geladen",
       "materialOnSite": "{count, plural, one {# Gerät noch vor Ort} other {# Geräte noch vor Ort}}",
       "untracked": "nicht erfasst",
       "openPickups": "{count, plural, one {# Trupp wartet auf Abholung} other {# Trupps warten auf Abholung}}",
@@ -3596,8 +3585,7 @@
       "attachDialogDescription": "{count, plural, one {# Notfall wird} other {# Notfälle werden}} dem gewählten Ereignis zugewiesen.",
       "selectEventPlaceholder": "Ereignis wählen …",
       "eventsLoading": "Ereignisse werden geladen …",
-      "eventsLoadFailed": "Ereignisse nicht geladen.",
-      "eventsReload": "Erneut laden",
+      "eventsLoadFailed": "Ereignisse nicht geladen",
       "eventLabel": "Ereignis",
       "noAttachableEvents": "{training, select, true {Keine offene Übung – Übungs-Alarme gehen nur an Übungen.} other {Kein offenes Ereignis – zuerst eines eröffnen.}}",
       "eventTraining": "{name} (Übung)",
@@ -3633,9 +3621,7 @@
       "nothingNew": "Keine neuen Alarme.",
       "emptyTitle": "Noch keine Alarme",
       "emptyDescription": "Ein Alarm aus der Alarmierung erscheint hier, sobald er eingeht.",
-      "loadFailedTitle": "Alarme nicht geladen",
-      "loadFailedDescription": "Der Server hat nicht geantwortet oder einen Fehler gemeldet.",
-      "reload": "Erneut laden"
+      "loadFailedTitle": "Alarme nicht geladen"
     },
     "alarmSettings": {
       "cardTitle": "Ausalarmierung",
@@ -4810,7 +4796,7 @@
       "message": "Meldung",
       "messageTitle": "Meldung an den KP",
       "messagePlaceholder": "Eigener Text …",
-      "failed": "Konnte nicht gesendet werden – der Text bleibt erhalten. Verbindung prüfen.",
+      "failed": "Der Text bleibt erhalten.",
       "sending": "«{label}» wird gesendet …",
       "sent": "«{label}» ist beim KP angekommen.",
       "failedTitle": "«{label}» wurde nicht übermittelt",
@@ -4896,8 +4882,7 @@
       "saveFailed": "Speichern fehlgeschlagen",
       "messagesTitle": "Meldungen vom Feld",
       "messagesEmpty": "Noch keine Meldungen.",
-      "messagesLoadFailed": "Meldungen konnten nicht geladen werden.",
-      "messagesRetry": "Erneut versuchen",
+      "messagesLoadFailed": "Meldungen nicht geladen",
       "toField": "an den Trupp, {name}, {time}",
       "send": "An Trupp senden",
       "sendPlaceholder": "Meldung an den Trupp …",
@@ -4997,8 +4982,7 @@
       "submitError": "Rapport konnte nicht abgeschlossen werden. Erneut versuchen.",
       "unsentChanges": "Änderungen noch nicht übermittelt",
       "sendChanges": "Änderungen senden",
-      "loadError": "Rapport konnte nicht geladen werden.",
-      "loadRetry": "Erneut versuchen",
+      "loadError": "Rapport nicht geladen",
       "personnel": {
         "empty": "Noch niemand erfasst.",
         "searchPlaceholder": "Person suchen …",
@@ -5055,7 +5039,6 @@
       "offlineTitle": "Keine Verbindung zum KP",
       "offlineBody": "Der Code wurde nicht geprüft – er ist wahrscheinlich richtig.",
       "offlineHint": "Ein paar Schritte ins Freie, dann erneut versuchen.",
-      "retry": "Erneut versuchen",
       "training": "Übung"
     },
     "source": {
@@ -5066,7 +5049,7 @@
       "magazinReason": "Material von hier ist noch nicht zurück",
       "rekoAction": "Reko erfassen",
       "rekoOpening": "Reko-Formular wird geöffnet …",
-      "rekoOpenFailed": "Reko-Formular konnte nicht geöffnet werden.",
+      "rekoOpenFailed": "Reko-Formular nicht geöffnet",
       "rekoClosed": "Ohne Reko disponiert – keine Meldung mehr nötig"
     },
     "access": {
@@ -5216,8 +5199,7 @@
       "updateFailed": "Die Anforderung konnte nicht gespeichert werden.",
       "detailTitle": "Anforderungen vom Feld",
       "detailEmpty": "Keine Anforderungen.",
-      "loadFailed": "Anforderungen konnten nicht geladen werden.",
-      "retry": "Erneut versuchen",
+      "loadFailed": "Anforderungen nicht geladen",
       "sidebarTitle": "Vom Feld – offen",
       "sidebarHint": "Bleibt hier, bis es erledigt ist. Schliessen einer Meldung erledigt nichts.",
       "more": "+{count} weitere",
@@ -5302,7 +5284,7 @@
       "resources": "Ressourcen"
     },
     "loading": "Verlauf wird geladen …",
-    "loadFailed": "Verlauf konnte nicht geladen werden",
+    "loadFailed": "Verlauf nicht geladen",
     "retry": "Erneut versuchen",
     "emptyTitle": "Noch keine Einträge",
     "emptyEditor": "Statuswechsel, Zuweisungen und Meldungen erscheinen hier von selbst. Was zu keinem Einsatz gehört, unten eintragen.",

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter } from '@/components/ui/responsive-dialog'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import { SyncStatusLine } from '@/components/kanban/field-save-status'
 import { RekoReportForm, EMPTY_REKO_FORM, hasRekoContent, type RekoFormData } from '@/components/reko/reko-report-form'
 import { useRekoAutosave } from '@/components/reko/use-reko-autosave'
@@ -68,7 +69,7 @@ export function RekoReportGateDialog({
   }, [])
   const autosave = useRekoAutosave({ incidentId, userId, onAdopt: adoptForm })
   const resumeAutosave = autosave.resume
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed' | 'retrying'>('loading')
   /** «Reko abschliessen» was pressed: the move waits for the saves to settle. */
   const [finishing, setFinishing] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -158,13 +159,8 @@ export function RekoReportGateDialog({
       <div className="flex min-h-40 items-center justify-center">
         <LoadingStatus size="surface" className="text-sm">{tLoading('loading')}</LoadingStatus>
       </div>
-    ) : phase === 'failed' ? (
-      <div className="flex flex-col items-center gap-3 py-8 text-sm">
-        <p className="text-muted-foreground">{t('loadError')}</p>
-        <Button variant="outline" size="sm" onClick={() => { setPhase('loading'); setAttempt((n) => n + 1) }}>
-          {t('retry')}
-        </Button>
-      </div>
+    ) : phase !== 'ready' ? (
+      <RetryNotice title={t('loadErrorTitle')} busy={phase === 'retrying'} onRetry={() => { setPhase('retrying'); setAttempt((n) => n + 1) }} />
     ) : (
       <PhotoViewerProvider incidentLabel={location} fallback={viewerPhotos}>
         <RekoReportForm

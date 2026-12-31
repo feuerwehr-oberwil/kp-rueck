@@ -5,10 +5,10 @@ import { useTranslations } from "next-intl"
 import { Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/empty-state"
 import { FormMessage, fieldMessageProps, formMessageId } from "@/components/ui/form-message"
 import { Input } from "@/components/ui/input"
 import { LoadingStatus, ShellLoader } from "@/components/ui/shell-loader"
+import { RetryNotice } from "@/components/ui/retry-notice"
 import type { ApiClosure } from "@/lib/api/types"
 import { formatTime } from "@/lib/format-time"
 import { undoToast } from "@/lib/toast-undo"
@@ -55,7 +55,7 @@ export function ClosuresPanel({
   closures: readonly ApiClosure[]
   /** Without an answer the panel says so: «Noch keine Sperrung» would call a closed road open. */
   status: "loading" | "failed" | "loaded"
-  onReload: () => void
+  onReload: () => unknown
   selectedId: string | null
   onSelect: (closureId: string) => void
   draft: ClosureDraft
@@ -111,7 +111,7 @@ export function ClosuresPanel({
 
       <div className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1">
         {status === "loading" && <LoadingStatus className="mb-2 text-sm">{tCommon("loading")}</LoadingStatus>}
-        {status === "failed" && <EmptyState compact title={t("loadFailed")} action={{ label: t("retry"), onClick: onReload }} />}
+        {status === "failed" && <RetryNotice title={t("loadFailed")} onRetry={onReload} />}
         {status === "loaded" && closures.length === 0 && <p className="mb-2 text-sm text-muted-foreground">{t("empty")}</p>}
         <ol>
           {closures.map((closure) => {

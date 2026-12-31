@@ -150,10 +150,10 @@ describe('LinksQrSheet – «Link neu erzeugen»', () => {
 
     // The opening failed in the row's own words; a failed click is answered once.
     expect(toast.error).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('Link nicht geladen', { description: '503' }))
 
-    await user.click(await screen.findByRole('button', { name: 'Erneut laden' }))
+    await user.click(await screen.findByRole('button', { name: 'Erneut versuchen' }))
     await waitFor(() => expect(rowLinks()[1]).toContain('/feld?token=feld-1'))
     expect(screen.queryByText('Link nicht geladen')).not.toBeInTheDocument()
   })

@@ -2,14 +2,13 @@
 
 import { useTranslations } from 'next-intl'
 
-import { Button } from '@/components/ui/button'
 import { LoadingStatus } from '@/components/ui/shell-loader'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import type { UnsentReport } from '@/lib/hooks/use-feld-places'
 
 /**
  * A report the crew left behind before the KP had it: under its row of the /feld list, or with
- * its `address` for a Schadenplatz that left the list. Same look as the row's «Formular liess
- * sich nicht öffnen». An archived Ereignis takes no report, so there is no retry for it.
+ * its `address` for a Schadenplatz that left the list. An archived Ereignis takes no report, so there is no retry for it.
  */
 export function FeldUnsentLine({ report, address }: { report: UnsentReport; address?: string }) {
   const t = useTranslations('feld.actions')
@@ -23,18 +22,18 @@ export function FeldUnsentLine({ report, address }: { report: UnsentReport; addr
     )
   }
   return (
-    <div role="alert" className="mt-1 flex items-center justify-between gap-3 rounded-lg bg-destructive/5 px-3 py-2 text-sm text-destructive">
-      <span className="min-w-0">
-        {address && <span className="block font-medium">{address}</span>}
-        <span className="line-clamp-3 break-words">
-          {delivery.archived ? tPickup('archived') : t('failedTitle', { label: delivery.label })}
-        </span>
-      </span>
-      {!delivery.archived && (
-        <Button size="sm" variant="outline" className="shrink-0" onClick={report.retry}>
-          {t('retry')}
-        </Button>
-      )}
-    </div>
+    <RetryNotice
+      className="mt-1"
+      title={
+        <>
+          {address && <span className="block">{address}</span>}
+          <span className="line-clamp-3 font-normal">
+            {delivery.archived ? tPickup('archived') : t('failedTitle', { label: delivery.label })}
+          </span>
+        </>
+      }
+      label={t('retry')}
+      onRetry={delivery.archived ? undefined : report.retry}
+    />
   )
 }

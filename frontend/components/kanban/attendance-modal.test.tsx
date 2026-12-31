@@ -283,7 +283,7 @@ describe('AttendanceModal', () => {
   it('says that the list did not load, not that nobody is here, and loads it again', async () => {
     getEventCheckInList.mockRejectedValueOnce(new Error('502')).mockResolvedValue({ personnel: [absent], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
     renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Erneut laden' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }))
     expect(await screen.findByRole('button', { name: /Frey Marc/ })).toBeInTheDocument()
     expect(screen.queryByText('Nicht geladen')).not.toBeInTheDocument()
   })
@@ -293,7 +293,7 @@ describe('AttendanceModal', () => {
     const view = renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
     await screen.findByRole('button', { name: /Frey Marc/ })
     view.rerender(<AttendanceModal open onOpenChange={() => {}} eventId="ev-2" eventName="Unwetter 09.08." />)
-    expect(await screen.findByRole('button', { name: 'Erneut laden' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Frey Marc/ })).not.toBeInTheDocument()
   })
 

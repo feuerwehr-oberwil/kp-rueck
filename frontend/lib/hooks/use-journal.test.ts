@@ -66,7 +66,7 @@ describe("useJournal", () => {
     expect(result.current.entries.map((e) => e.id)).toEqual(["b1"])
 
     // …and B's cursor was not moved to A's 900
-    act(() => result.current.reload())
+    await act(() => result.current.reload())
     await waitFor(() => expect(api.getJournal).toHaveBeenLastCalledWith("B", 5))
   })
 

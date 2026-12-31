@@ -51,6 +51,7 @@ import { useIntlLocale } from '@/lib/date-locale';
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader';
 import { fieldMessageProps, focusFirstBlockingField, useRequiredField } from '@/components/ui/form-message';
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog';
+import { RetryNotice } from '@/components/ui/retry-notice';
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning';
 
 /** The three roles in the order the select offers them, with the label key each uses. */
@@ -147,10 +148,10 @@ export function UserSettings() {
 
   const fetchUsers = async () => {
     setLoading(true);
-    setError(null);
     try {
       const data = await apiClient.getUsers();
       setUsers(data);
+      setError(null);
     } catch (err) {
       console.error('Failed to fetch users:', err);
       setError(err instanceof Error ? err.message : t('common.loadError'));
@@ -321,7 +322,7 @@ export function UserSettings() {
     });
   };
 
-  if (loading) {
+  if (loading && !error) {
     return (
       <SettingCard>
         <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('users')}</LoadingStatus>
@@ -332,8 +333,7 @@ export function UserSettings() {
   if (error) {
     return (
       <SettingCard>
-        <p className="text-destructive">{error}</p>
-        <Button onClick={() => void fetchUsers()} className="mt-4">{t('common.retry')}</Button>
+        <RetryNotice title={error} onRetry={fetchUsers} />
       </SettingCard>
     );
   }

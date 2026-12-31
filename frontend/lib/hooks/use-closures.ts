@@ -7,6 +7,7 @@ import type { ApiClosure } from "@/lib/api/types"
 import { queryKeys } from "@/lib/query/keys"
 import { usePollOptions } from "@/lib/query/poll"
 import { useReader } from "@/lib/query/reader"
+import { failedRead } from "@/lib/query/failed-read"
 
 const NO_CLOSURES: ApiClosure[] = []
 
@@ -56,7 +57,7 @@ export function useClosures(eventId: string | null | undefined) {
   return {
     closures: query.data ?? NO_CLOSURES,
     /** Whether the list is an answer: an empty one says «none» only when it is «loaded». */
-    status: query.data ? "loaded" as const : query.isError && !query.isFetching ? "failed" as const : "loading" as const,
+    status: query.data ? "loaded" as const : failedRead(query) ? "failed" as const : "loading" as const,
     create,
     rename,
     remove,

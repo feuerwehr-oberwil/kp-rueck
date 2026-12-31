@@ -106,9 +106,9 @@ describe("FieldSaveStatus", () => {
     const field = screen.getByLabelText("Meldung")
     expect(field).toHaveValue("Keller, Pumpe läuft")
     expect(field).toHaveAttribute("aria-invalid", "true")
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Nicht synchronisiert. Keine Verbindung zum Server – der Text bleibt hier stehen.",
-    )
+    const box = screen.getByRole("alert")
+    expect(box).toHaveTextContent("Nicht synchronisiert")
+    expect(box).toHaveTextContent("Keine Verbindung zum Server – der Text bleibt hier stehen.")
     expect(screen.queryByText(/Synchronisiert –/)).toBeNull()
 
     fireEvent.click(screen.getByRole("button", { name: "Erneut synchronisieren" }))

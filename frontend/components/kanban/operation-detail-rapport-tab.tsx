@@ -1,7 +1,7 @@
 "use client"
 
 import { FieldMessageThread, FieldReportsRow } from "@/components/kanban/field-reports-row"
-import { FieldRequestList } from "@/components/kanban/field-requests"
+import { FieldRequestList } from "@/components/kanban/field-request-list"
 import { SchadenplatzRapportSection } from "@/components/kanban/schadenplatz-rapport-section"
 import { type Operation } from "@/lib/contexts/operations-context"
 import { type IncidentTimelineState } from "@/lib/hooks/use-incident-timeline"

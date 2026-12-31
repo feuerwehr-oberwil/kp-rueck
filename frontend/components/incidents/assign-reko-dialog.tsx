@@ -1,7 +1,7 @@
 "use client"
 
 import { EmptyState, SearchEmptyState } from "@/components/ui/empty-state"
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { PickerDialog } from "@/components/ui/picker-dialog"
 import { SearchInput } from "@/components/ui/search-input"
 import { Button } from "@/components/ui/button"
@@ -24,6 +24,7 @@ import { formatDistance } from "@/lib/utils/route-geo"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 import { ShellLoader, LoadingStatus } from "@/components/ui/shell-loader"
+import { RetryNotice } from "@/components/ui/retry-notice"
 
 /** «Keine Person gewählt.» – said above the list of a Reko picker whose main answer has
  *  nothing to take. */
@@ -250,25 +251,30 @@ export function AssignRekoDialog({
     return lessOpenWork || closer ? first.personnel_id : null
   }, [personnel, currentlyAssignedId])
 
+  /** Only the newest load counts: a late answer for the Einsatz before says nothing here. */
+  const newestLoad = useRef(0)
   const loadAvailablePersonnel = useCallback(async () => {
+    const load = ++newestLoad.current
     setLoading(true)
-    setError(null)
     try {
       const response = await apiClient.getAvailableRekoPersonnel(incidentId)
+      if (load !== newestLoad.current) return
+      setError(null)
       setPersonnel(response.personnel)
       setCurrentlyAssignedId(response.currently_assigned_id)
       setChosenId(response.currently_assigned_id)
     } catch (err) {
       console.error('Failed to load Reko personnel:', err)
-      setError(t('loadError'))
+      if (load === newestLoad.current) setError(t('loadError'))
     } finally {
-      setLoading(false)
+      if (load === newestLoad.current) setLoading(false)
     }
   }, [incidentId, t])
 
   // Load available Reko personnel when dialog opens
   useEffect(() => {
     if (open) {
+      setError(null)
       void loadAvailablePersonnel()
       setMarkMode(false)
       setPickMessage(null)
@@ -489,17 +495,12 @@ export function AssignRekoDialog({
     >
       {markMode ? (
         mark.list
-      ) : loading ? (
+      ) : loading && !error ? (
         <div className="flex h-full min-h-40 items-center justify-center">
           <LoadingStatus size="surface" className="text-sm">{t('loading')}</LoadingStatus>
         </div>
       ) : error ? (
-        <div className="flex flex-col items-center justify-center py-10">
-          <p className="text-destructive">{error}</p>
-          <Button variant="outline" onClick={() => void loadAvailablePersonnel()} className="mt-4">
-            {t('retry')}
-          </Button>
-        </div>
+        <RetryNotice title={error} onRetry={loadAvailablePersonnel} />
       ) : gate ? (
         rekoHits.length === 0 && mark.tiles.length === 0 ? (
           gateQuery ? (

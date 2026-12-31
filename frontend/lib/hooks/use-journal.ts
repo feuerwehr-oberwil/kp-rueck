@@ -28,7 +28,7 @@ export interface JournalState {
   /** first load still running */
   isLoading: boolean
   failed: boolean
-  reload: () => void
+  reload: () => Promise<void>
   /** Merge a row the server just confirmed (the answer to our own POST). A row of another
    *  Ereignis – the drawer switched while the POST ran – is dropped. */
   accept: (entry: ApiJournalEntry) => void
@@ -55,7 +55,7 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
   // Ereignis bumps it; an answer that comes back for an older generation is dropped —
   // otherwise a slow page of Ereignis A lands in B's log and moves B's cursor.
   const generation = useRef(0)
-  const inflight = useRef<number | null>(null)
+  const inflight = useRef<{ gen: number; read: Promise<void> } | null>(null)
   const loadedFor = useRef<number | null>(null)
   // The Ereignis on show now: a POST's answer is read against it, not against its own render.
   const shown = useRef(eventId)
@@ -72,10 +72,7 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
     loadedFor.current = null
   }, [eventId])
 
-  const fetchNew = useCallback(async () => {
-    const gen = generation.current
-    if (!eventId || inflight.current === gen) return
-    inflight.current = gen
+  const read = useCallback(async (eventId: string, gen: number) => {
     const first = loadedFor.current !== gen
     if (first) setIsLoading(true)
     try {
@@ -90,13 +87,21 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
       console.error("Failed to load journal:", error)
       setFailed(true)
     } finally {
-      if (inflight.current === gen) inflight.current = null
+      if (inflight.current?.gen === gen) inflight.current = null
       if (first && gen === generation.current) {
         setIsLoading(false)
         setReadFor(eventId)
       }
     }
-  }, [eventId])
+  }, [])
+
+  /** One read per Ereignis at a time: whoever asks during it waits for that one. */
+  const fetchNew = useCallback(async () => {
+    const gen = generation.current
+    if (!eventId) return
+    if (inflight.current?.gen !== gen) inflight.current = { gen, read: read(eventId, gen) }
+    await inflight.current.read
+  }, [eventId, read])
 
   useEffect(() => {
     if (!open || !eventId) return
@@ -121,5 +126,5 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
   }, [])
 
   const firstRead = open && !!eventId && readFor !== eventId
-  return { entries, isLoading: isLoading || firstRead, failed, reload: () => void fetchNew(), accept }
+  return { entries, isLoading: isLoading || firstRead, failed, reload: fetchNew, accept }
 }

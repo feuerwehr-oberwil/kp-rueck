@@ -533,7 +533,7 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     vi.mocked(apiClient.getEventRestliste).mockResolvedValue(older as typeof EMPTY_RESTLISTE)
     const { dialog } = await openDialog('Archivieren')
 
-    await within(dialog).findByText('Restliste konnte nicht geladen werden')
+    await within(dialog).findByText('Restliste nicht geladen')
   })
 
   // Sol review round 2: an older backend without `revision` does not recheck at the archive.
@@ -541,7 +541,7 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     vi.mocked(apiClient.getEventRestliste).mockResolvedValue({ ...EMPTY_RESTLISTE, revision: '' })
     const { dialog } = await openDialog('Archivieren')
 
-    await within(dialog).findByText('Restliste konnte nicht geladen werden')
+    await within(dialog).findByText('Restliste nicht geladen')
   })
 
   it('sagt, wenn die Prüfung fehlschlägt, und archiviert dann nur ausdrücklich ohne sie', async () => {
@@ -549,11 +549,24 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     archiveEvent.mockReturnValue(pending())
     const { user, dialog } = await openDialog('Archivieren')
 
-    await within(dialog).findByText('Restliste konnte nicht geladen werden')
-    expect(within(dialog).getByRole('button', { name: 'Erneut laden' })).toBeInTheDocument()
+    await within(dialog).findByText('Restliste nicht geladen')
+    expect(within(dialog).getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Ohne Restlistenprüfung archivieren' }))
 
     // Attendance unknown: the checkbox (on by default) is the answer.
     expect(archiveEvent).toHaveBeenCalledWith('evt-active', { checkoutAttendees: true })
+  })
+
+  it('keeps the failure on screen during the next check, and archives nothing until it answers', async () => {
+    vi.mocked(apiClient.getEventRestliste).mockRejectedValue(new Error('offline'))
+    const { user, dialog } = await openDialog('Archivieren')
+    const retry = await within(dialog).findByRole('button', { name: 'Erneut versuchen' })
+    vi.mocked(apiClient.getEventRestliste).mockReturnValue(new Promise(() => {}))
+    await user.click(retry)
+
+    expect(retry).toHaveAttribute('aria-busy', 'true')
+    expect(within(dialog).getByText('Restliste nicht geladen')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Ohne Restlistenprüfung archivieren' }))
+    expect(archiveEvent).not.toHaveBeenCalled()
   })
 })

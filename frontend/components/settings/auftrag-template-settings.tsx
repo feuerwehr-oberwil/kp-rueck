@@ -36,7 +36,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { RemovableChip } from '@/components/ui/removable-chip';
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog';
-import { EmptyState } from '@/components/ui/empty-state';
 import { FormMessage, formMessageId, useRequiredField } from '@/components/ui/form-message';
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader';
 import { SettingCard } from '@/components/settings/setting-row';
@@ -58,6 +57,7 @@ import {
 } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { Reveal } from '@/components/ui/reveal';
+import { RetryNotice } from '@/components/ui/retry-notice';
 import { AUFTRAG_SWATCHES, darkenForWhiteText } from '@/lib/map-colors';
 
 /** One selectable vehicle or material, flattened for the picker. */
@@ -85,7 +85,6 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
   const [savedAt, setSavedAt] = useState<Record<string, Date>>({});
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
-  const tSettings = useTranslations('settings.common');
   const tForm = useTranslations('common.formMessage');
   const tLoading = useTranslations('common.loadingWhat');
   const newNameField = useRequiredField('auftrag-template-new-name', newName, tForm('nameRequired'));
@@ -94,8 +93,7 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
   const containerRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
-    setStatus('loading');
-    Promise.all([
+    return Promise.all([
       apiClient.getAuftragTemplates(),
       apiClient.getVehicles(),
       apiClient.getAllMaterials(),
@@ -118,7 +116,7 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
       })
       .catch(() => setStatus('failed'));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => void load(), [load]);
 
   const optionsByKey = useMemo(() => {
     const map = new Map<string, ResourceOption>();
@@ -223,7 +221,7 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
   if (status === 'failed') {
     return (
       <Card className="p-5">
-        <EmptyState title={t('loadFailed')} action={{ label: tSettings('retry'), onClick: load }} />
+        <RetryNotice title={t('loadFailed')} onRetry={load} />
       </Card>
     );
   }

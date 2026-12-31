@@ -58,6 +58,7 @@ function TodoRow({ todo, now, readOnly }: { todo: Todo; now: number; readOnly: b
   const tMessages = useTranslations('notifications.messages')
   const tArrival = useTranslations('incidents.gpsArrival')
   const tRelease = useTranslations('incidents.gpsRelease')
+  const tApp = useTranslations('common')
   const { isEditor } = useAuth()
   const notifications = useOptionalNotifications()
   const { promote, setDismissed } = usePlanned()
@@ -164,7 +165,7 @@ function TodoRow({ todo, now, readOnly }: { todo: Todo; now: number; readOnly: b
       const complete =
         readiness === 'failed'
           ? {
-              label: tRelease('retryLoad'),
+              label: tApp('retry'),
               act: async () => {
                 await retryCompletionBoard()
                 return false

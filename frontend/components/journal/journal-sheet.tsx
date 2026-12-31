@@ -78,6 +78,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { RetryNotice } from "@/components/ui/retry-notice"
 
 const INPUT_ID = "journal-input"
 
@@ -328,12 +329,12 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
       )}
 
       <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2" data-testid="journal-list">
-        {firstRead ? (
+        {firstRead && !failed ? (
           <div className="flex justify-center py-8">
             <LoadingStatus size="surface">{t("loading")}</LoadingStatus>
           </div>
         ) : failed && entries.length === 0 ? (
-          <EmptyState compact title={t("loadFailed")} action={{ label: t("retry"), onClick: reload }} />
+          <RetryNotice title={t("loadFailed")} onRetry={reload} />
         ) : timeline && now !== null ? (
           <JournalTimeline
             entries={entries}
@@ -371,7 +372,7 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
                       : undefined
                   }
                   onRestore={isEditor && refreshBoard && incidentId && recoverable.has(line.entry.id) && !labels.has(incidentId)
-                    ? async () => { if (await restoreDeletedIncident(incidentId, refreshBoard)) reload() }
+                    ? async () => { if (await restoreDeletedIncident(incidentId, refreshBoard)) await reload() }
                     : undefined}
                   onCorrect={isEditor && line.entry.kind === "manual" && !line.entry.resolves_id ? () => setCorrecting(line) : undefined}
                   now={now}

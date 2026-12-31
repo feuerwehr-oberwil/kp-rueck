@@ -14,12 +14,19 @@ import { AttachAlarmsDialog } from './attach-alarms-dialog'
 const alarms = [{ id: 'a-1', is_training: false }, { id: 'a-2', is_training: false }] as ApiDiveraEmergency[]
 
 it('says that the Ereignisse did not load, and loads them on the button', async () => {
-  getEvents.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ events: [] })
+  let answer = (_: { events: [] }) => {}
+  getEvents
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
   const user = userEvent.setup()
   renderWithIntl(<AttachAlarmsDialog alarms={alarms} onClose={vi.fn()} onAttached={vi.fn()} />)
   expect(screen.getByRole('status')).toHaveTextContent('Ereignisse werden geladen')
-  expect(await screen.findByRole('alert')).toHaveTextContent('Ereignisse nicht geladen.')
-  await user.click(screen.getByRole('button', { name: 'Erneut laden' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ereignisse nicht geladen')
+  const retry = screen.getByRole('button', { name: 'Erneut versuchen' })
+  await user.click(retry)
+  expect(retry).toHaveAttribute('aria-busy', 'true')
+  expect(screen.getByRole('alert')).toContainElement(retry)
+  answer({ events: [] })
   expect(await screen.findByText(/Kein offenes Ereignis/)).toBeInTheDocument()
 })
 
@@ -30,6 +37,6 @@ it('asks again on the next opening, and says when that failed', async () => {
   expect(await screen.findByText(/Kein offenes Ereignis/)).toBeInTheDocument()
   view.rerender(dialog(false))
   view.rerender(dialog(true))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Ereignisse nicht geladen.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ereignisse nicht geladen')
   expect(screen.queryByText(/Kein offenes Ereignis/)).toBeNull()
 })

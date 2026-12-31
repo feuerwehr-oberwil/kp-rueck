@@ -7,6 +7,7 @@ import { Check, Forward } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FormMessage } from "@/components/ui/form-message"
+import { RetryNotice } from "@/components/ui/retry-notice"
 import { CardPopoverContent } from "@/components/kanban/card-flag-popover"
 import { useFieldSave } from "@/components/kanban/field-save-status"
 import { apiClient } from "@/lib/api-client"
@@ -16,6 +17,7 @@ import { formatTime } from "@/lib/format-time"
 import { queryKeys } from "@/lib/query/keys"
 import { useReader } from "@/lib/query/reader"
 import { cn } from "@/lib/utils"
+import { failedRead } from "@/lib/query/failed-read"
 
 /** The chip while KP Front may not have this version: what it says, and on hover what to do. */
 const AMBER = {
@@ -175,13 +177,8 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium">{t("radioTitle")}</p>
-      {preview.isError && !preview.isFetching ? (
-        <FormMessage>
-          {preview.error.message}{" "}
-          <button type="button" className="font-medium underline underline-offset-2" onClick={() => void preview.refetch()}>
-            {t("reloadList")}
-          </button>
-        </FormMessage>
+      {failedRead(preview) ? (
+        <RetryNotice title={t("previewNotLoaded")} detail={preview.error?.message} onRetry={() => preview.refetch()} />
       ) : (
         <dl
           aria-busy={!shown}

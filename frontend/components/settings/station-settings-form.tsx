@@ -103,11 +103,11 @@ export function useStationSettings({
 
   const reload = async () => {
     setLoading(true);
-    setError(null);
     try {
       const data = await apiClient.getAllSettings();
       setSettings(data);
       setServerSettings(data);
+      setError(null);
     } catch (err) {
       console.error('Failed to fetch settings:', err);
       setError(err instanceof Error ? err.message : t('common.loadError'));

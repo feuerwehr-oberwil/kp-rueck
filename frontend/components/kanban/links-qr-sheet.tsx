@@ -95,6 +95,7 @@ function LinksQrSheetOfEvent({
 }: LinksQrSheetProps) {
   const t = useTranslations("kanban.links")
   const tCommon = useTranslations("kanban.common")
+  const tApp = useTranslations("common")
   const tAttendance = useTranslations("kanban.attendance")
   const [urls, setUrls] = useState<Partial<Record<LinkKey, string>>>({})
   const [copied, setCopied] = useState<LinkKey | null>(null)
@@ -192,7 +193,7 @@ function LinksQrSheetOfEvent({
     }
   }, [open, eventId])
 
-  /** «Erneut laden» in a row whose link did not come. A failure leaves the row as it is; the
+  /** «Erneut versuchen» in a row whose link did not come. A failure leaves the row as it is; the
    *  toast is the answer to the click. */
   const reload = async (key: LinkKey) => {
     if (!eventId) return
@@ -321,7 +322,7 @@ function LinksQrSheetOfEvent({
             disabled={reloading !== null}
           >
             <RefreshCw className="size-3.5" />
-            {t("reload")}
+            {tApp("retry")}
           </Button>
         ) : (
           <div className="ml-auto flex shrink-0 items-center gap-1.5 max-md:basis-full max-md:justify-end">

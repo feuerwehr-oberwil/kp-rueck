@@ -22,6 +22,7 @@ import { usePersonMatcher } from "@/lib/hooks/use-person-matcher"
 import { getIncidentRefLabel } from "@/lib/incident-types"
 import { useTranslations } from "next-intl"
 import { ShellLoader } from "@/components/ui/shell-loader"
+import { RetryNotice } from "@/components/ui/retry-notice"
 
 interface DriverAssignmentDialogProps {
   open: boolean
@@ -37,7 +38,7 @@ interface DriverAssignmentDialogProps {
   /** The driver data (`specialFunctions`, the current driver) is not there yet: the picker
    *  waits, or says the load failed and offers `retry`. Omitted = loaded. Without it a
    *  quick «Übernehmen» would assign a second driver next to one it does not know of. */
-  driversPending?: { status: "loading" } | { status: "failed"; retry: () => void }
+  driversPending?: { status: "loading" } | { status: "failed"; busy?: boolean; retry: () => void }
   onDriverAssigned: () => void
   /** The change failed: read the drivers again. Another desk was faster, or only the answer got lost. */
   onAssignFailed: () => void
@@ -522,11 +523,7 @@ export function DriverAssignmentDialog({
               {t('loading')}
             </div>
           ) : (
-            <EmptyState
-              compact
-              title={t('loadFailed')}
-              action={{ label: t('retry'), onClick: driversPending.retry }}
-            />
+            <RetryNotice title={t('loadFailed')} busy={driversPending.busy} onRetry={driversPending.retry} />
           )
         ) : (
         <>

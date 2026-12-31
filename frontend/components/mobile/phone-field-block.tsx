@@ -7,6 +7,7 @@ import { CheckCircle2, ChevronDown, FileText } from "lucide-react"
 import { DetailGroupHeading } from "@/components/kanban/detail-field"
 import { useFieldThread } from "@/components/kanban/field-reports-row"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { RetryNotice } from "@/components/ui/retry-notice"
 import type { DetailTarget } from "@/lib/detail-target"
 import type { Operation } from "@/lib/contexts/operations-context"
 import type { IncidentTimelineState } from "@/lib/hooks/use-incident-timeline"
@@ -96,12 +97,7 @@ export function PhoneFieldBlock({
         )}
       </Collapsible>
       {timeline.failed && (
-        <p className="mt-1 text-xs text-destructive">
-          {tThread("messagesLoadFailed")}{" "}
-          <button type="button" onClick={timeline.reload} className="relative hit-area underline">
-            {tThread("messagesRetry")}
-          </button>
-        </p>
+        <RetryNotice className="mt-1" title={tThread("messagesLoadFailed")} onRetry={timeline.reload} />
       )}
     </div>
   )

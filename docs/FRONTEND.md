@@ -422,6 +422,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   Title + one line + at most one action, no big icons. The repeated board columns keep their
   single grey sentence. **A title takes no period** – an `EmptyState` title, a toast's first
   line, any `*Title` key. The line under it is a sentence and takes a period.
+- **A failed load, save or send is one box** (`components/ui/retry-notice.tsx`): what did not work, in
+  a few words («Fahrer nicht geladen»), and its retry inside the box, never beside or under it. The word is
+  «Erneut versuchen»; a send says «Erneut senden», a kept draft «Erneut synchronisieren». A whole
+  page that failed keeps its one message and one button in the middle; a toast carries its own action.
 - **Photos open in the app, never in a tab** (owner pick 23.11.2026): an incident surface (board
   detail, phone sheet, `/display` modal) is wrapped in `PhotoViewerProvider`
   (`components/photos/photo-viewer.tsx`). A part that shows thumbnails registers them

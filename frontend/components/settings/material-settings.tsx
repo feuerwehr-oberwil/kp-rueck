@@ -441,7 +441,7 @@ export function MaterialSettings({ demoMode = false }: { demoMode?: boolean }) {
 
           <ArchiveToggle inventory={inventory} />
 
-          {!inventory.loaded ? <InventoryLoading failed={inventory.failed} onRetry={() => void inventory.reload()} /> : (
+          {!inventory.loaded ? <InventoryLoading failed={inventory.failed} onRetry={() => inventory.reload()} /> : (
           <Table>
             <TableHeader>
               <TableRow>

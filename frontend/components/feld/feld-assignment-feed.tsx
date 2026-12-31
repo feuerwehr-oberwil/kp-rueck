@@ -9,10 +9,10 @@ import { FeldDanachList } from '@/components/feld/feld-danach-list'
 import { LeaderLine } from '@/components/feld/feld-leader-line'
 import { FeldUnsentLine } from '@/components/feld/feld-unsent'
 import { RapportStateChip } from '@/components/feld/feld-rapport-state-chip'
-import { Button } from '@/components/ui/button'
 import { IncidentNumber } from '@/components/ui/incident-number'
 import { PriorityGlyph } from '@/components/ui/priority-glyph'
 import { LoadingStatus } from '@/components/ui/shell-loader'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import type { ApiFeldAssignment, ApiFeldPlanned } from '@/lib/api-client'
 import {
   assignmentRapportApplies,
@@ -346,12 +346,7 @@ export function FeldAssignmentFeed({
           )}
           </div>
           {rekoOpening?.incidentId === assignment.incident_id && rekoOpening.failed && (
-            <div role="alert" className="mt-1 flex items-center justify-between gap-3 rounded-lg bg-destructive/5 px-3 py-2 text-sm text-destructive">
-              <span className="min-w-0">{t('source.rekoOpenFailed')}</span>
-              <Button size="sm" variant="outline" className="shrink-0" onClick={() => onOpen(assignment)}>
-                {t('sync.retry')}
-              </Button>
-            </div>
+            <RetryNotice className="mt-1" title={t('source.rekoOpenFailed')} onRetry={() => onOpen(assignment)} />
           )}
           {unsentReport && <FeldUnsentLine report={unsentReport} />}
           </div>

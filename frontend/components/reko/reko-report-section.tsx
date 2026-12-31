@@ -45,8 +45,8 @@ import { cn } from '@/lib/utils'
 import { wsClient } from '@/lib/websocket-client'
 import { usePolling } from '@/lib/hooks/use-polling'
 import { getIntlLocale } from '@/lib/date-locale'
-import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingStatus } from '@/components/ui/shell-loader'
+import { RetryNotice } from '@/components/ui/retry-notice'
 
 interface RekoReportSectionProps {
   incidentId: string
@@ -198,11 +198,7 @@ export default function RekoReportSection({
     return (
       <div ref={loadedRootRef}>
         {dataSlot && <div className="mb-2">{dataSlot}</div>}
-        <EmptyState
-          compact
-          title={tGate('loadErrorTitle')}
-          action={{ label: tGate('retry'), onClick: () => { setFailed(false); void loadReport() } }}
-        />
+        <RetryNotice title={tGate('loadErrorTitle')} onRetry={loadReport} />
       </div>
     )
   }
