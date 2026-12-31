@@ -9,6 +9,7 @@ import { type Operation, type Material } from "@/lib/contexts/operations-context
 import { DraggableOperation } from "./draggable-operation"
 import { type CardViewSettings } from "@/lib/card-view"
 import type { OperationDetailSection, OperationDetailTab } from "@/lib/hooks/use-operation-detail-shortcuts"
+import { useMinuteTick } from "@/components/ui/incident-time"
 import { COLUMN_HEADER_CLASS, STATUS_ACCENT, isOverdue, type BoardColumn } from "@/lib/kanban-utils"
 import { getIncidentLocationLabel } from "@/lib/incident-types"
 import { cn } from "@/lib/utils"
@@ -325,6 +326,7 @@ export const DroppableColumn = memo(function DroppableColumn({
   // `isOverdue` and not the bare age: finished work (`complete`, `returning`)
   // has no overdue state, so the folded ABGESCHLOSSEN column stops flying a red
   // dot for incidents that were dealt with two hours ago.
+  useMinuteTick()
   const overdueOps = isCollapsed ? operations.filter(isOverdue) : []
   const overdueTitle = overdueOps.length > 0
     ? t('column.overdueTitle', {
