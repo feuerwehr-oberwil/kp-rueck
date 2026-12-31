@@ -15,7 +15,7 @@
  * `useBoardDialogActions` and `useBoardCommandHandlers` (palette + keys).
  */
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useDeferredValue, useEffect, useCallback, useMemo } from "react"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
@@ -385,9 +385,12 @@ export default function FireStationDashboard() {
   // horizontal scrollbar: the board grew by the bar's 10px under every open
   // sheet and left a bare strip at the bottom-right (owner, 10.10.2026).
 
-  // Use shared resource filtering hook — sidebar search takes priority, top search also filters
-  const effectivePersonnelQuery = personnelSearchQuery || searchQuery
-  const effectiveMaterialQuery = materialSearchQuery || searchQuery
+  // A sidebar's own search takes priority over the board search, which also filters its list.
+  // The filters read the deferred texts: a letter shows in its field at once, and the lists
+  // follow in a render that the next letter may interrupt.
+  const query = useDeferredValue(searchQuery)
+  const effectivePersonnelQuery = useDeferredValue(personnelSearchQuery) || query
+  const effectiveMaterialQuery = useDeferredValue(materialSearchQuery) || query
   // `filtered*` are what the searches leave; each sidebar's «Filter & Sortierung» narrows
   // that further and counts what it draws, so «0 von 17 sichtbar» never disagrees with it.
   const { filteredPersonnel, filteredMaterials } = useResourceFiltering(
@@ -411,8 +414,8 @@ export default function FireStationDashboard() {
   const routeIndex = useMemo(() => routeSearchIndex(groups, getGroupResources), [groups, getGroupResources])
 
   const filteredOperations = useMemo(
-    () => filterIncidents(operations, searchQuery, materials, routeIndex),
-    [operations, searchQuery, materials, routeIndex],
+    () => filterIncidents(operations, query, materials, routeIndex),
+    [operations, query, materials, routeIndex],
   )
 
   const showAllCards = useCallback(() => {
@@ -426,7 +429,7 @@ export default function FireStationDashboard() {
     [filteredOperations, abschnitt.filter],
   )
   const searchColumns = useSearchColumns({
-    searchQuery,
+    searchQuery: query,
     hits: boardOperations,
     isFolded: collapsedColumns.isCollapsed,
     scroller: boardScroller,
@@ -764,7 +767,7 @@ export default function FireStationDashboard() {
                       onSort={isEditor ? handleColumnSort : undefined}
                       isCollapsed={searchColumns.isCollapsed(column.id)}
                       onToggleCollapsed={searchColumns.heldOpen(column.id) ? undefined : collapsedColumns.toggle}
-                      searchActive={searchQuery.trim() !== "" || abschnitt.filter !== null}
+                      searchActive={query.trim() !== "" || abschnitt.filter !== null}
                       trainingEmptyHint={column.id === "incoming" && !!selectedEvent?.training_flag && operations.length === 0}
                     />
                   )
