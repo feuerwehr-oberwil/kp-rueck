@@ -337,7 +337,7 @@ export function MobileIncidentListView({
           // Why it is empty, and the one way out (#3): the search found
           // nothing → «Suche leeren»; the status chip hides what it found →
           // «Alle zeigen»; there is nothing at all → one quiet line.
-          query.trim() && !operations.some((op) => matchesSearch(op, query)) ? (
+          query.trim() && searchHits.length === 0 ? (
             <EmptyState
               title={tEmpty('noHitsFor', { query: query.trim() })}
               description={t('searchScope')}
