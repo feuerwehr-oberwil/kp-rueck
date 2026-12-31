@@ -44,7 +44,7 @@ vi.mock('@/lib/hooks/use-scroll-block-into-view', () => ({
 }))
 
 import { MobileIncidentDetailSheet } from '@/components/mobile/mobile-incident-detail-sheet'
-import { REKO_TARGET } from '@/lib/detail-target'
+import { FELD_TARGET, REKO_TARGET } from '@/lib/detail-target'
 import { makeOperation } from '@/test-utils/operation-fixtures'
 
 const OPERATION = makeOperation({
@@ -126,6 +126,27 @@ describe('the phone Einsatz sheet scrolls to a Reko-Bericht only once THAT one i
 
     rerender(sheetFor('incident-b'))
     expect(sheet.scrolls.at(-1)?.ready).toBe(false)
+  })
+})
+
+describe('the phone Einsatz sheet scrolls to the «Feld» block', () => {
+  it('only once it is drawn: a Rapport\'s notification can come before the board knows of the Rapport', () => {
+    const target = { ...FELD_TARGET }
+    const sheetFor = (filed: boolean) => (
+      <MobileIncidentDetailSheet
+        operation={{ ...OPERATION, hasSchadenplatzRapport: filed }}
+        open
+        onOpenChange={vi.fn()}
+        target={target}
+        materials={[] as Material[]}
+        formatLocation={(a) => a}
+      />
+    )
+    const { rerender } = renderWithIntl(sheetFor(false))
+    expect(sheet.scrolls.at(-1)?.ready).toBe(false)
+    rerender(sheetFor(true))
+    expect(screen.getByText('Rapport abgeschlossen')).toBeInTheDocument()
+    expect(sheet.scrolls.at(-1)?.ready).toBe(true)
   })
 })
 

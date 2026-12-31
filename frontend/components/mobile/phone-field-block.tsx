@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type Ref } from "react"
 import { useTranslations } from "next-intl"
 import { CheckCircle2, ChevronDown, FileText } from "lucide-react"
 
@@ -22,10 +22,13 @@ import { cn } from "@/lib/utils"
  * the Feld tab that opened the sheet; each new one unfolds the block.
  */
 export function PhoneFieldBlock({
+  ref,
   operation,
   timeline,
   openFor,
 }: {
+  /** The block's root, once it is there to scroll to. */
+  ref?: Ref<HTMLDivElement>
   operation: Operation
   timeline: IncidentTimelineState
   openFor: DetailTarget | null
@@ -60,7 +63,7 @@ export function PhoneFieldBlock({
   )
 
   return (
-    <div>
+    <div ref={ref}>
       <DetailGroupHeading icon={<FileText className="h-3.5 w-3.5 shrink-0" />}>{tTabs("rapport")}</DetailGroupHeading>
       <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-border bg-card">
         {said.length === 0 ? (

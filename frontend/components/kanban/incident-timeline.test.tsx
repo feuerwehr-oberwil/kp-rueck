@@ -26,14 +26,19 @@ const move = (overrides: Partial<ApiIncidentTimelineEvent>): ApiIncidentTimeline
   ...overrides,
 })
 
-function renderTimeline(events: ApiIncidentTimelineEvent[]) {
+function renderTimeline(events: ApiIncidentTimelineEvent[], failed = false) {
   render(
     <NextIntlClientProvider locale="de" messages={de}>
-      <IncidentTimeline events={events} isLoading={false} failed={false} onRetry={() => {}} />
+      <IncidentTimeline events={events} isLoading={false} failed={failed} onRetry={() => {}} />
     </NextIntlClientProvider>,
   )
   return screen.getAllByRole("listitem")
 }
+
+it("keeps the rows it has when a refresh failed, and says so", () => {
+  expect(renderTimeline([move({})], true)).toHaveLength(1)
+  expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument()
+})
 
 describe("IncidentTimeline – a stale move", () => {
   it("reads from what the operator's board showed, says who, and marks where the card really stood", () => {

@@ -12,7 +12,7 @@
  * scrolled to the matching block (`target`, `phoneSheetBlock` in lib/detail-target.ts).
  */
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { useIncidentTimeline } from "@/lib/hooks/use-incident-timeline"
 import { useScrollBlockIntoView } from "@/lib/hooks/use-scroll-block-into-view"
 import { vehicleLabel } from "@/lib/vehicle-label"
@@ -231,7 +231,9 @@ export function MobileIncidentDetailSheet({
   const bodyRef = useRef<HTMLDivElement>(null)
   const rekoRef = useRef<HTMLDivElement>(null)
   const resourcesRef = useRef<HTMLDivElement>(null)
-  const fieldRef = useRef<HTMLDivElement>(null)
+  // State, not a ref: the block can come later than the pointer to it, with the Rapport's flag.
+  const [fieldBlock, setFieldBlock] = useState<HTMLDivElement | null>(null)
+  const fieldRef = useMemo(() => ({ current: fieldBlock }), [fieldBlock])
   // WHICH incident's Bericht is drawn: the sheet can switch incidents while it stays open, and the
   // first one's «loaded» must not let the scroll land on the next one's loading line.
   const [rekoReportLoadedFor, setRekoReportLoadedFor] = useState<string | null>(null)
@@ -248,7 +250,10 @@ export function MobileIncidentDetailSheet({
   // to scroll to, or is that block, so the scroll waits for this answer too – not for an older one.
   const timeline = useIncidentTimeline(operation?.id ?? null, open)
   const blockReady =
-    !!operation && !timeline.isFetching && (block !== "reko" || !operation.hasCompletedReko || rekoReportLoadedFor === operation.id)
+    !!operation &&
+    !timeline.isFetching &&
+    (block !== "field" || fieldBlock !== null) &&
+    (block !== "reko" || !operation.hasCompletedReko || rekoReportLoadedFor === operation.id)
   useScrollBlockIntoView(
     bodyRef,
     block === "reko" ? rekoRef : block === "resources" ? resourcesRef : block === "field" ? fieldRef : null,
@@ -369,15 +374,14 @@ export function MobileIncidentDetailSheet({
             </div>
           )}
 
-          {/* `empty:hidden`: no block, no gap. Keyed: another incident starts folded again. */}
-          <div ref={fieldRef} className="empty:hidden">
-            <PhoneFieldBlock
-              key={operation.id}
-              operation={operation}
-              timeline={timeline}
-              openFor={block === "field" && target ? target : null}
-            />
-          </div>
+          {/* Keyed: another incident starts folded again. */}
+          <PhoneFieldBlock
+            key={operation.id}
+            ref={setFieldBlock}
+            operation={operation}
+            timeline={timeline}
+            openFor={block === "field" && target ? target : null}
+          />
 
           {/* Danger warnings from Reko */}
           {operation.rekoSummary?.hasDangers && operation.rekoSummary.dangerTypes.length > 0 && (
