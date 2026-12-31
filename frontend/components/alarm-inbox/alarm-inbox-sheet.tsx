@@ -32,6 +32,7 @@ import { SearchInput } from '@/components/ui/search-input'
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { ResizeGrip } from '@/components/ui/resize-grip'
+import { useHistoryLevel } from '@/lib/hooks/use-history-level'
 import { useHeldHeight } from '@/lib/hooks/use-held-height'
 import { useResizableWidth } from '@/lib/hooks/use-resizable-width'
 import { isRecord, readJson, writeJson } from '@/lib/utils/safe-storage'
@@ -109,6 +110,8 @@ export function AlarmInboxSheet() {
   const open = useAlarmInboxOpen()
   const { user, isViewer } = useAuth()
   const isMobile = useIsMobile()
+  // The phone's Back closes it, like the sheet «Meldungen» it opens from.
+  useHistoryLevel(open && isMobile && !!user && !isViewer, closeAlarmInbox)
   const band = usePanelBand(open && !isMobile)
   const tPanels = useTranslations('panels')
   // Desktop: dragged by its left edge, remembered on this device. 500 = the 31.25rem it had;

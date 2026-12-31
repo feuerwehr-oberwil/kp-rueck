@@ -37,7 +37,7 @@ function topLevel(): string | null {
 
 /**
  * One level of a page in the browser history: /alarm's «Stimmt das so?» over its form, a /feld
- * Schadenplatz over the list, the phone's Einsatz and its bottom bar's sheets over the page. While `open`, the level stands on one
+ * Schadenplatz over the list, the phone’s Einsatz and its sheets over the page. While `open`, the level stands on one
  * history entry of its own, so the native back – iOS's edge swipe, Android's back gesture, the
  * browser's ‹ – steps down to the page under it and calls `onBack`, instead of leaving the page.
  * Same idea as KP Front's `lib/historyTrail.ts`, for one level.

@@ -53,6 +53,19 @@ test.describe('Back on the phone', () => {
     });
   }
 
+  // One sheet hands over to the next: the entry goes with it, and no dead press stays.
+  test('closes the Alarmeingang opened from Meldungen', async ({ authenticatedPage: page }) => {
+    await setupBoard(page, 'Zurueck Eingang', { count: 0 });
+    await nav(page).getByRole('button', { name: /^Meldungen/ }).click();
+    await page.getByRole('dialog', { name: 'Meldungen' }).getByRole('button', { name: /Alarmeingang/ }).click();
+    await expect(page.getByTestId('alarm-inbox')).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.goBack();
+    await expect(page.getByTestId('alarm-inbox')).toHaveCount(0);
+    await expect(page).toHaveURL('/');
+    await expect.poll(() => page.evaluate(() => (window.history.state as { kpLevel?: string }).kpLevel)).toBeUndefined();
+  });
+
   test('an Einsatz opened by a link closes for good', async ({ authenticatedPage: page }) => {
     const { incidents } = await setupBoard(page, 'Zurueck Link', { count: 1, layout: 'mobile' });
     await page.goto(`/?highlight=${incidents[0].id}&detail=1`);
