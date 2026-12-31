@@ -22,6 +22,7 @@ import { Check, CarTaxiFront, ClipboardList, Eye, MessageSquare, Package, Rotate
 import { Button } from '@/components/ui/button'
 import { DetailGroupHeading } from '@/components/kanban/detail-field'
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import { apiClient, type ApiFieldRequest, type ApiFieldRequestKind } from '@/lib/api-client'
 import type { Operation } from '@/lib/contexts/operations-context'
 import { assignTargetFor, fieldRequestLabel, fieldRequestStatusLabel, isOpenRequest } from '@/lib/field-requests'
@@ -326,12 +327,7 @@ export function FieldRequestList({
         <LoadingStatus className="text-xs">{tCommon('loading')}</LoadingStatus>
       )}
       {failed && (
-        <p className="text-xs text-destructive">
-          {t('loadFailed')}{' '}
-          <button type="button" onClick={() => void load()} className="underline">
-            {t('retry')}
-          </button>
-        </p>
+        <RetryNotice title={t('loadFailed')} onRetry={load} />
       )}
       {rows !== null && list.length === 0 && (
         <p className="text-xs italic text-muted-foreground">{t('detailEmpty')}</p>

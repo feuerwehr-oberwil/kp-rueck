@@ -51,7 +51,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useTranslations } from 'next-intl'
-import { AlertTriangle, Check, Copy, Phone, RefreshCw, Send, UserRound, X } from 'lucide-react'
+import { AlertTriangle, Check, Copy, Phone, Send, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -92,6 +92,7 @@ import {
 } from '@/lib/rapport-draft'
 import { RAPPORT_DRAFT_KEY, RAPPORT_LEFT_OUT_KEY } from '@/lib/draft-keys'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
+import { RetryNotice } from '@/components/ui/retry-notice'
 
 /**
  * The only thing that differs between the two mounts.
@@ -680,13 +681,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   // error here really does mean the request did not come back.
   if (loadError || !rapport) {
     return (
-      <div className="space-y-2">
-        <p className="text-sm text-destructive">{t('loadError')}</p>
-        <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
-          <RefreshCw className="size-3.5" />
-          {t('loadRetry')}
-        </Button>
-      </div>
+      <RetryNotice title={t('loadError')} onRetry={load} />
     )
   }
 

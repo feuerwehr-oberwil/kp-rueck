@@ -30,6 +30,7 @@ import { formatClockTime } from "@/lib/incident-time"
 import { LeaderBadge } from "@/components/kanban/leader-badge"
 import { cn } from "@/lib/utils"
 import { LoadingStatus } from "@/components/ui/shell-loader"
+import { RetryNotice } from "@/components/ui/retry-notice"
 
 const RESOURCE_ICON = { personnel: User, vehicle: Truck, material: Package } as const
 
@@ -58,7 +59,7 @@ export function IncidentParticipants({
   })
   const participants = query.data ?? null
   const loading = query.isFetching && !participants
-  const failed = query.isError && !query.isFetching
+  const failed = query.isError
 
   // No card and no hairline under the heading («Nur Abstand») — the heading
   // names the block, whitespace does the separating, same as the timeline
@@ -79,9 +80,7 @@ export function IncidentParticipants({
           )}
 
           {failed && (
-            <button type="button" onClick={() => void query.refetch()} className="py-2 text-xs text-muted-foreground underline">
-              {t("retry")}
-            </button>
+            <RetryNotice title={t("loadFailed")} onRetry={() => query.refetch()} />
           )}
 
           {!loading && !failed && participants?.length === 0 && (

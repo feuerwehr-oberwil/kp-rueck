@@ -36,14 +36,12 @@ import { useIntlLocale } from '@/lib/date-locale'
 import {
   CarTaxiFront,
   Check,
-  AlertCircle,
   Flag,
   MapPin,
   MessageSquare,
   Minus,
   Package,
   Plus,
-  RefreshCw,
   Send,
   Users,
 } from 'lucide-react'
@@ -59,6 +57,7 @@ import { formatPickupSince, formatPickupWaiting } from '@/lib/pickup'
 import { rapportApplies } from '@/lib/rapport-visibility'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { FormMessage, formMessageId, useRequiredField } from '@/components/ui/form-message'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import { LinkPageFooter } from '@/components/link-page/link-page-footer'
 
 /** A panel that opens from the fixed footer lands far from the thumb: bring it into view.
@@ -360,15 +359,7 @@ export function FeldActions({
     <p ref={focusOnMount} tabIndex={-1} className="font-medium outline-none">
       {confirming === 'arrived' ? t('confirmArrivedQuestion') : t('confirmCompleteQuestion')}
     </p>
-  ) : reportFailed ? (
-    <p className="flex items-start gap-1.5 text-destructive">
-      <AlertCircle className="mt-0.5 size-4 shrink-0" />
-      <span className="min-w-0 break-words">
-        {t('failedTitle', { label: delivery.label })}
-        <span className="block text-xs opacity-90">{t('failed')}</span>
-      </span>
-    </p>
-  ) : statusReport && delivery.status === 'pending' ? (
+  ) : reportFailed ? null : statusReport && delivery.status === 'pending' ? (
     <p className="flex items-center gap-1.5 text-muted-foreground">
       <ShellLoader className="size-4 shrink-0" />
       <span className="min-w-0 truncate">{t('sending', { label: delivery.label })}</span>
@@ -415,10 +406,12 @@ export function FeldActions({
       </Button>
     </div>
   ) : reportFailed ? (
-    <Button size="lg" variant="outline" className="h-12 w-full" onClick={() => place.retry()}>
-      <RefreshCw className="size-4" />
-      {t('retry')}
-    </Button>
+    <RetryNotice
+      title={t('failedTitle', { label: delivery.label })}
+      detail={t('failed')}
+      label={t('retry')}
+      onRetry={() => place.retry()}
+    />
   ) : current?.key === 'rapport' ? (
     /* The one step whose form lives on this page: the form's own «Rapport abschliessen»
        lands here (owner pick, sign-off #387 – one button, not a «Rapport erfassen» that
@@ -594,26 +587,12 @@ export function FeldActions({
         )}
 
         {!receiptInFooter && delivery.status === 'failed' && (
-          <div className="space-y-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            <p className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span className="min-w-0 break-words">
-                {pickupRefused ? tPickup('archivedTitle') : t('failedTitle', { label: delivery.label })}
-                <span className="block text-xs opacity-90">{pickupRefused ? tPickup('archived') : t('failed')}</span>
-              </span>
-            </p>
-            {!pickupRefused && (
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full"
-                onClick={() => place.retry()}
-              >
-                <RefreshCw className="size-4" />
-                {t('retry')}
-              </Button>
-            )}
-          </div>
+          <RetryNotice
+            title={pickupRefused ? tPickup('archivedTitle') : t('failedTitle', { label: delivery.label })}
+            detail={pickupRefused ? tPickup('archived') : t('failed')}
+            label={t('retry')}
+            onRetry={pickupRefused ? undefined : () => place.retry()}
+          />
         )}
       </div>
 

@@ -70,7 +70,7 @@ describe('PhoneFieldBlock', () => {
 
   it.each([null, []])('says that the messages did not load, instead of nothing (held: %j)', async (events) => {
     const { reload } = block({}, { events, failed: true })
-    expect(screen.getByText(/Meldungen konnten nicht geladen werden/)).toBeInTheDocument()
+    expect(screen.getByText(/Meldungen nicht geladen/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(reload).toHaveBeenCalledOnce()
   })

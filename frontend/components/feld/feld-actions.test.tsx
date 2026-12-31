@@ -286,7 +286,7 @@ describe('the Abholung follow-up (decision 24)', () => {
 
     await confirmComplete(user)
 
-    await waitFor(() => expect(screen.getByText(/nicht gesendet werden/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/wurde nicht übermittelt/)).toBeInTheDocument())
     expect(screen.queryByText('Kommt ihr selbst zurück?')).not.toBeInTheDocument()
 
     // …and asks once «Erneut senden» got it through (Sol review: the retry used to skip it).

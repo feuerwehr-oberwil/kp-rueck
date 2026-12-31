@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TableCell, TableHead } from '@/components/ui/table';
-import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus } from '@/components/ui/shell-loader';
+import { RetryNotice } from '@/components/ui/retry-notice';
 import { shortDate } from '@/lib/board-sidebar';
 import {
   rowState,
@@ -68,10 +68,10 @@ export function SortableHead<C extends string>({
 
 /** Where a table will stand, until its rows are in: drawn empty, its columns would take the
  *  widths of their heads and then move under the pointer for the rows. */
-export function InventoryLoading({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+export function InventoryLoading({ failed, onRetry }: { failed: boolean; onRetry: () => unknown }) {
   const t = useTranslations('common');
   const tSettings = useTranslations('settings.common');
-  if (failed) return <EmptyState title={tSettings('loadError')} action={{ label: tSettings('retry'), onClick: onRetry }} />;
+  if (failed) return <RetryNotice title={tSettings('loadError')} onRetry={onRetry} />;
   return <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{t('loading')}</LoadingStatus>;
 }
 

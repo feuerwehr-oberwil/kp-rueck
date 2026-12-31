@@ -14,7 +14,7 @@ it('offers no switch until the station’s lists are loaded', async () => {
   getAllSettings.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({})
   const user = userEvent.setup()
   renderWithIntl(<ChecklistSettings />)
-  expect(await screen.findByText('Checklisten-Einstellungen konnten nicht geladen werden')).toBeInTheDocument()
+  expect(await screen.findByText('Checklisten-Einstellungen nicht geladen')).toBeInTheDocument()
   expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
   expect((await screen.findAllByRole('switch')).length).toBeGreaterThan(0)

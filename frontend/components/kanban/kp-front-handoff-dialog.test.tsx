@@ -169,11 +169,11 @@ describe('KpFrontHandoffDialog', () => {
 
     api.getKpFrontPreview.mockRejectedValue(new ApiError('Netzwerkfehler', 503))
     await userEvent.click(sendButton())
-    expect(await screen.findByRole('button', { name: 'Nochmals laden' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
 
     api.getKpFrontPreview.mockResolvedValue(preview('Rauch aus dem Dachstock', 'fp-3'))
-    await userEvent.click(screen.getByRole('button', { name: 'Nochmals laden' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     await waitFor(() => expect(sendButton()).toBeEnabled())
   })
 
@@ -243,7 +243,7 @@ describe('KpFrontHandoffDialog', () => {
 
     api.getKpFrontPreview.mockRejectedValue(new ApiError('Netzwerkfehler', 503))
     await userEvent.click(screen.getByRole('button', { name: 'öffnen' }))
-    expect(await screen.findByRole('button', { name: 'Nochmals laden' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
   })
 

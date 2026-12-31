@@ -183,6 +183,10 @@ will keep holding.
 
 ### Changed
 
+- **A failed load or send is one box with its button in it.** Reko report, Rapport, Chronik, messages, Appell,
+  settings and the field page said what failed in one place and offered the retry in another, as «Erneut laden»,
+  «Nochmals laden» or an underlined word. Now it is one short message with «Erneut versuchen» or «Erneut senden»
+  inside. No migration.
 - **The search keeps up with typing.** With many Einsätze on the board each letter shows at once, and the cards
   follow; on the phone's list too. No migration.
 - **A change on another desk loads less.** An open board used to load everything again after each change; now it

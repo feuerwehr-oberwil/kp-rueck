@@ -28,7 +28,7 @@ export interface JournalState {
   /** first load still running */
   isLoading: boolean
   failed: boolean
-  reload: () => void
+  reload: () => Promise<void>
   /** Merge a row the server just confirmed (the answer to our own POST). A row of another
    *  Ereignis – the drawer switched while the POST ran – is dropped. */
   accept: (entry: ApiJournalEntry) => void
@@ -121,5 +121,5 @@ export function useJournal(eventId: string | null, open: boolean): JournalState 
   }, [])
 
   const firstRead = open && !!eventId && readFor !== eventId
-  return { entries, isLoading: isLoading || firstRead, failed, reload: () => void fetchNew(), accept }
+  return { entries, isLoading: isLoading || firstRead, failed, reload: fetchNew, accept }
 }

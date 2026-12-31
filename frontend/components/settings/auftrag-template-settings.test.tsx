@@ -58,7 +58,7 @@ describe("AuftragTemplateSettings", () => {
     getAuftragTemplates.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([template()]);
     const user = userEvent.setup();
     renderWithIntl(<AuftragTemplateSettings />);
-    expect(await screen.findByText("Standard-Aufträge konnten nicht geladen werden")).toBeInTheDocument();
+    expect(await screen.findByText("Standard-Aufträge nicht geladen")).toBeInTheDocument();
     expect(screen.queryByText(/Noch keine/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
     expect(await screen.findByText("Sturmholz")).toBeInTheDocument();

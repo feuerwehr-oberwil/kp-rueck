@@ -24,6 +24,7 @@ import { formatDistance } from "@/lib/utils/route-geo"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 import { ShellLoader, LoadingStatus } from "@/components/ui/shell-loader"
+import { RetryNotice } from "@/components/ui/retry-notice"
 
 /** «Keine Person gewählt.» – said above the list of a Reko picker whose main answer has
  *  nothing to take. */
@@ -494,12 +495,7 @@ export function AssignRekoDialog({
           <LoadingStatus size="surface" className="text-sm">{t('loading')}</LoadingStatus>
         </div>
       ) : error ? (
-        <div className="flex flex-col items-center justify-center py-10">
-          <p className="text-destructive">{error}</p>
-          <Button variant="outline" onClick={() => void loadAvailablePersonnel()} className="mt-4">
-            {t('retry')}
-          </Button>
-        </div>
+        <RetryNotice title={error} onRetry={loadAvailablePersonnel} />
       ) : gate ? (
         rekoHits.length === 0 && mark.tiles.length === 0 ? (
           gateQuery ? (

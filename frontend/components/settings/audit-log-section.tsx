@@ -10,6 +10,7 @@ import { SearchInput } from '@/components/ui/search-input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader';
+import { RetryNotice } from '@/components/ui/retry-notice';
 import { SettingCard } from '@/components/settings/setting-row';
 import { AUDIT_ACTION_TYPES, AUDIT_RESOURCE_TYPES, auditUser, useAuditWords, type AuditLog } from '@/components/settings/use-audit-log';
 import type { useEvent } from '@/lib/contexts/event-context';
@@ -171,10 +172,7 @@ export function AuditLogSection({
       {auditLoading ? (
         <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('auditLog')}</LoadingStatus>
       ) : auditError ? (
-        <>
-          <p className="text-destructive">{auditError}</p>
-          <Button onClick={() => void fetchAuditLogs()} className="mt-4">{t('common.retry')}</Button>
-        </>
+        <RetryNotice title={auditError} onRetry={() => fetchAuditLogs()} />
       ) : filteredAuditEntries.length === 0 && auditSearchQuery.trim() ? (
         <SearchEmptyState query={auditSearchQuery} onClear={() => setAuditSearchQuery('')} />
       ) : filteredAuditEntries.length === 0 ? (

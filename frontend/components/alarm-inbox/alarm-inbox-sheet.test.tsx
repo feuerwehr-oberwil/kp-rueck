@@ -231,7 +231,7 @@ describe('AlarmInboxSheet', () => {
     expect(pool.attached).toEqual([])
   })
 
-  it('a first load that fails says so and offers «Erneut laden»', async () => {
+  it('a first load that fails says so and offers «Erneut versuchen»', async () => {
     pool.fail = true
     const user = userEvent.setup()
     renderInbox()
@@ -239,7 +239,7 @@ describe('AlarmInboxSheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Alarmeingang' })
     expect(await within(sheet).findByText('Alarme nicht geladen')).toBeInTheDocument()
     pool.fail = false
-    await user.click(within(sheet).getByRole('button', { name: 'Erneut laden' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Erneut versuchen' }))
     expect(await within(sheet).findByRole('region', { name: 'Neu · 2' })).toBeInTheDocument()
   })
 

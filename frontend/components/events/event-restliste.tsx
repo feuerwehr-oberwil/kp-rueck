@@ -85,6 +85,7 @@ export function restlisteRef(
 
 export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false, canEdit = true }: EventRestlisteProps) {
   const t = useTranslations('events.restliste')
+  const tApp = useTranslations('common')
   const tPrint = useTranslations('print.toasts')
   const trackPrint = usePrintJobToast()
 
@@ -143,7 +144,7 @@ export function EventRestliste({ eventId, onOpenIncident, printerEnabled = false
           <div className="absolute inset-0 flex items-center justify-between gap-2 px-3 text-xs text-muted-foreground">
             <span role="status">{t('loadFailed')}</span>
             <Button variant="ghost" size="xs" className={LINE_HEIGHT} disabled={restliste.isFetching} onClick={() => void restliste.refetch()}>
-              {t('retry')}
+              {tApp('retry')}
             </Button>
           </div>
         )}

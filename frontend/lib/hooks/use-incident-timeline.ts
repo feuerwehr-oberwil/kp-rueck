@@ -13,8 +13,9 @@ export interface IncidentTimelineState {
   isLoading: boolean
   /** A read is out, the first one or a refresh. */
   isFetching: boolean
+  /** The last read failed; stays so while the next one is out, if there are held events. */
   failed: boolean
-  reload: () => void
+  reload: () => Promise<unknown>
 }
 
 /**
@@ -45,7 +46,7 @@ export function useIncidentTimeline(incidentId: string | null, enabled: boolean)
     events,
     isLoading: query.isFetching && !events,
     isFetching: query.isFetching,
-    failed: query.isError && !query.isFetching,
-    reload: () => void query.refetch(),
+    failed: query.isError,
+    reload: () => query.refetch(),
   }
 }

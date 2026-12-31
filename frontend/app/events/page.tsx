@@ -51,6 +51,7 @@ import { useBootGate } from '@/lib/boot-cover'
 import { localDay } from '@/lib/local-day'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import { slugifyEventName } from '@/components/print/event-export'
 import { OPEN_JOURNAL_PARAM, OPEN_RAPPORTE_PARAM } from '@/components/board/use-board-sheets'
 
@@ -905,20 +906,14 @@ export default function EventsPage() {
           )}
           {archiveCheckState === 'failed' && (
             <>
-              <div className="flex items-baseline gap-2.5 rounded-lg border bg-muted/40 p-3 text-sm">
-                <span className="size-2 shrink-0 self-center rounded-full bg-warning" aria-hidden />
-                <span className="min-w-0 flex-1 font-semibold">{t('archiveDialog.checkFailed')}</span>
-                <button
-                  type="button"
-                  className="whitespace-nowrap text-xs underline underline-offset-2 hover:text-foreground/80"
-                  onClick={() => {
-                    setArchiveCheck({ state: 'loading' })
-                    setArchiveCheckAttempt((attempt) => attempt + 1)
-                  }}
-                >
-                  {t('archiveDialog.retryCheck')}
-                </button>
-              </div>
+              <RetryNotice
+                tone="warning"
+                title={t('archiveDialog.checkFailed')}
+                onRetry={() => {
+                  setArchiveCheck({ state: 'loading' })
+                  setArchiveCheckAttempt((attempt) => attempt + 1)
+                }}
+              />
               {archiveCheckoutTick}
             </>
           )}

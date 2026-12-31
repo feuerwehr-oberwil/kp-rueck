@@ -67,8 +67,8 @@ describe('EventRestliste – the room of the open points', () => {
 
     getEventRestliste.mockRejectedValueOnce(new Error('500'))
     show()
-    expect(await screen.findByRole('status')).toHaveTextContent('Restliste konnte nicht geladen werden')
-    await userEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Restliste nicht geladen')
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     await screen.findByText('1 Gerät noch vor Ort')
   })
 

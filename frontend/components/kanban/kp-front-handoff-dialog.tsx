@@ -9,6 +9,7 @@ import { apiClient } from '@/lib/api-client'
 import type { ApiKpFrontHandoffResponse, ApiKpFrontPreview } from '@/lib/api/types'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { FormMessage } from '@/components/ui/form-message'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import { useFieldSave } from '@/components/kanban/field-save-status'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useOperations, type Operation } from '@/lib/contexts/operations-context'
@@ -221,13 +222,8 @@ export function KpFrontHandoffDialog({
       <FormMessage tone="advice">{blockedBy}</FormMessage>
       {notSetUp && <FormMessage tone="advice">{t('notSetUp')}</FormMessage>}
       <FormMessage>{error}</FormMessage>
-      {preview.isError && !preview.isFetching && (
-        <FormMessage>
-          {preview.error.message}{' '}
-          <button type="button" className="font-medium underline underline-offset-2" onClick={() => void preview.refetch()}>
-            {t('reloadList')}
-          </button>
-        </FormMessage>
+      {preview.isError && (
+        <RetryNotice title={preview.error.message} onRetry={() => preview.refetch()} />
       )}
     </ConfirmDialog>
   )

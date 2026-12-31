@@ -7,6 +7,7 @@ import { Check, Forward } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FormMessage } from "@/components/ui/form-message"
+import { RetryNotice } from "@/components/ui/retry-notice"
 import { CardPopoverContent } from "@/components/kanban/card-flag-popover"
 import { useFieldSave } from "@/components/kanban/field-save-status"
 import { apiClient } from "@/lib/api-client"
@@ -175,13 +176,8 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium">{t("radioTitle")}</p>
-      {preview.isError && !preview.isFetching ? (
-        <FormMessage>
-          {preview.error.message}{" "}
-          <button type="button" className="font-medium underline underline-offset-2" onClick={() => void preview.refetch()}>
-            {t("reloadList")}
-          </button>
-        </FormMessage>
+      {preview.isError ? (
+        <RetryNotice title={preview.error.message} onRetry={() => preview.refetch()} />
       ) : (
         <dl
           aria-busy={!shown}

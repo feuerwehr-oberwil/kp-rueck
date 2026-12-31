@@ -23,11 +23,12 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
-import { AlertCircle, Check, Copy, RefreshCw } from "lucide-react"
+import { AlertCircle, Check, Copy } from "lucide-react"
 import { ShellLoader } from "@/components/ui/shell-loader"
 
 import { Button } from "@/components/ui/button"
 import { UnsavedChangesDialog } from "@/components/ui/unsaved-changes-dialog"
+import { RetryNotice } from "@/components/ui/retry-notice"
 import {
   getFieldSave,
   resolveFieldConflict,
@@ -248,32 +249,29 @@ export function FieldSaveStatus({
 
   // failed
   return (
-    <div className={cn("space-y-2", className)}>
-      <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
-        <AlertCircle className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-        <span>
-          <span className="font-semibold">{t("failed")}</span>{" "}
-          {t("failedBody", { reason: t(`reason.${entry.reason ?? "unknown"}`) })}
-        </span>
-      </p>
-      {view.changedOnServer && (
-        <p className="text-xs text-muted-foreground">
-          {view.serverValue.trim()
-            ? t("serverNow", { text: view.serverValue })
-            : t("serverNowEmpty")}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="xs" onClick={() => view.draft !== null && onRetry(view.draft)}>
-          <RefreshCw className="size-3.5" aria-hidden="true" />
-          {t("retry")}
-        </Button>
-        <Button type="button" variant="secondary" size="xs" onClick={() => void copy()}>
-          {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
-          {copied ? t("copied") : t("copy")}
-        </Button>
-      </div>
-    </div>
+    <RetryNotice
+      className={className}
+      title={t("failed")}
+      detail={
+        <>
+          <p>{t("failedBody", { reason: t(`reason.${entry.reason ?? "unknown"}`) })}</p>
+          {view.changedOnServer && (
+            <p className="mt-1 text-muted-foreground">
+              {view.serverValue.trim()
+                ? t("serverNow", { text: view.serverValue })
+                : t("serverNowEmpty")}
+            </p>
+          )}
+        </>
+      }
+      label={t("retry")}
+      onRetry={() => view.draft !== null && onRetry(view.draft)}
+    >
+      <Button type="button" variant="ghost" size="sm" onClick={() => void copy()}>
+        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        {copied ? t("copied") : t("copy")}
+      </Button>
+    </RetryNotice>
   )
 }
 
@@ -326,21 +324,13 @@ export function SyncStatusLine({ state, onRetry, className }: {
   }
   if (state.status === "failed") {
     return (
-      <div className={cn("flex flex-wrap items-center gap-2", className)}>
-        <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
-          <AlertCircle className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            <span className="font-semibold">{t("failed")}</span>{" "}
-            {t("failedBody", { reason: t(`reason.${state.reason}`) })}
-          </span>
-        </p>
-        {onRetry && (
-          <Button type="button" variant="outline" size="xs" onClick={onRetry}>
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            {t("retry")}
-          </Button>
-        )}
-      </div>
+      <RetryNotice
+        className={className}
+        title={t("failed")}
+        detail={t("failedBody", { reason: t(`reason.${state.reason}`) })}
+        label={t("retry")}
+        onRetry={onRetry}
+      />
     )
   }
   return null

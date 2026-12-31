@@ -118,6 +118,7 @@ import { ConnectionNotice } from '@/components/connection-notice';
 import { BrandingSettings } from '@/components/settings/branding-settings';
 import { useIsMobile } from '@/components/ui/use-mobile';
 import { LoadingStatus } from '@/components/ui/shell-loader';
+import { RetryNotice } from '@/components/ui/retry-notice';
 import { searchSettings } from '@/lib/settings-search';
 
 /**
@@ -517,10 +518,7 @@ export default function SettingsPage() {
               {loading ? (
                 <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('settings')}</LoadingStatus>
               ) : error ? (
-                <div className="pt-3">
-                  <p className="text-destructive">{error}</p>
-                  <Button onClick={() => void stationSettings.reload()} className="mt-4">{t('common.retry')}</Button>
-                </div>
+                <RetryNotice className="mt-3" title={error} onRetry={() => stationSettings.reload()} />
               ) : (
                 <DemoLock active={demoMode}>
                   {GENERAL_GROUPS.map((group) => (

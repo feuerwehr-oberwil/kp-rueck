@@ -56,7 +56,7 @@ describe("ClosuresPanel", () => {
     rerender({ status: "failed" })
     expect(screen.getByText(/Sperrungen nicht geladen/)).toBeInTheDocument()
     expect(screen.queryByText(/Noch keine Sperrung/)).toBeNull()
-    await userEvent.click(screen.getByRole("button", { name: "Erneut laden" }))
+    await userEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }))
     expect(onReload).toHaveBeenCalledTimes(1)
 
     rerender({ status: "loaded" })

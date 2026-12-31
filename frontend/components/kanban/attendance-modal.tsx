@@ -47,7 +47,7 @@ import { PersonName } from "@/components/person-name"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { CheckCircle2, Circle, LogIn, LogOut, RefreshCw, Trash2 } from 'lucide-react'
+import { CheckCircle2, Circle, LogIn, LogOut, Trash2 } from 'lucide-react'
 import { SURFACE_ICONS } from '@/components/ui/surface-icons'
 import { apiClient, type ApiCheckInResponse, type ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
@@ -55,7 +55,6 @@ import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter, Respons
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { LoadingStatus } from '@/components/ui/shell-loader'
 import { Button } from '@/components/ui/button'
-import { ResourcesNotLoaded } from '@/components/board-load-error'
 import { SearchInput } from '@/components/ui/search-input'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CheckOutAssignedDialog } from '@/components/attendance/check-out-assigned-dialog'
@@ -64,6 +63,7 @@ import { QuickAddPersonnel } from '@/components/quick-add-personnel'
 import { DiveraIncomingBlock } from '@/components/kanban/divera-incoming-block'
 import { PlannedTimeClock, PlannedTimePicker, type PlanKind } from '@/components/attendance/planned-time'
 import { useMinuteTick } from '@/components/ui/incident-time'
+import { RetryNotice } from '@/components/ui/retry-notice'
 import { wsClient } from '@/lib/websocket-client'
 import { useOperations } from '@/lib/contexts/operations-context'
 import { useHeldHeight } from '@/lib/hooks/use-held-height'
@@ -204,7 +204,6 @@ function AttendanceOfEvent({
   const t = useTranslations('kanban.attendance')
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
-  const tLoadError = useTranslations('common.boardLoadError')
   const isMobile = useIsMobile()
   const [people, setPeople] = useState<ApiPersonnelListItem[]>([])
   const [search, setSearch] = useState('')
@@ -427,13 +426,7 @@ function AttendanceOfEvent({
           <LoadingStatus className="text-sm">{t('loading')}</LoadingStatus>
         </div>
       ) : notLoaded ? (
-        <div className="flex flex-col items-center">
-          <ResourcesNotLoaded label={tDash('notLoaded')} />
-          <Button variant="outline" onClick={() => { setIsLoading(true); void load() }}>
-            <RefreshCw aria-hidden="true" />
-            {tLoadError('retry')}
-          </Button>
-        </div>
+        <RetryNotice title={tDash('notLoaded')} onRetry={() => { setIsLoading(true); void load() }} />
       ) : visible.length === 0 && search.trim() ? (
         <SearchEmptyState query={search} onClear={() => setSearch('')} />
       ) : visible.length === 0 ? (

@@ -55,6 +55,7 @@ import { usePersonnel } from '@/lib/contexts/personnel-context'
 import { applyTimeEdit, toTimeInput } from '@/lib/field-time'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 import { FormMessage, formMessageId, useRequiredField } from '@/components/ui/form-message'
+import { RetryNotice } from '@/components/ui/retry-notice'
 
 const sendId = createSendId('kp-message')
 
@@ -483,7 +484,7 @@ export function FieldMessageThread({
   events: ApiIncidentTimelineEvent[] | null
   isLoading: boolean
   failed: boolean
-  onRetry: () => void
+  onRetry: () => unknown
   /** False for viewers — the send box's POST would 403, so it is not offered. */
   canEdit?: boolean
 }) {
@@ -556,12 +557,7 @@ export function FieldMessageThread({
           )}
 
           {failed && (
-            <p className="text-xs text-destructive">
-              {t('messagesLoadFailed')}{' '}
-              <button type="button" onClick={onRetry} className="underline">
-                {t('messagesRetry')}
-              </button>
-            </p>
+            <RetryNotice title={t('messagesLoadFailed')} onRetry={onRetry} />
           )}
 
           {!isLoading && !failed && entries.length === 0 && (

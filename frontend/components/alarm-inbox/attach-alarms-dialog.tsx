@@ -30,6 +30,7 @@ import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter } from '@/components/ui/responsive-dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { RetryNotice } from '@/components/ui/retry-notice'
 
 interface AttachAlarmsDialogProps {
   alarms: readonly ApiDiveraEmergency[] | null
@@ -207,16 +208,7 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
       {eventsStatus === 'loading' ? (
         <LoadingStatus className="mt-2 text-sm">{t('eventsLoading')}</LoadingStatus>
       ) : eventsStatus === 'failed' ? (
-        <p role="alert" className="mt-2 flex items-center gap-3 text-sm text-destructive">
-          {t('eventsLoadFailed')}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setAttempt((n) => n + 1)}
-          >
-            {t('eventsReload')}
-          </Button>
-        </p>
+        <RetryNotice className="mt-2" title={t('eventsLoadFailed')} onRetry={() => setAttempt((n) => n + 1)} />
       ) : noEvents ? (
         <p className="mt-2 text-sm text-muted-foreground">
           {t('noAttachableEvents', { training: String(hasTrainingSelection) })}
