@@ -2,7 +2,8 @@
 
 /**
  * Protected route wrapper
- * Redirects to login if user is not authenticated
+ * Redirects to login if user is not authenticated; the login then opens the page they wanted
+ * (`lib/login-return.ts`), unless they signed out themselves
  *
  * **This redirect is the role gate for the whole interactive app** (`lib/role-home.ts`). A
  * `viewer` on a phone may open the phone shell – the board, the Lagekarte, «Alle Ereignisse»
@@ -38,12 +39,13 @@ import { BootScreen } from '@/components/boot-screen';
 import { SERVER_RETRY_MS, ServerUnreachable } from '@/components/server-unreachable';
 import { useBootGate, useLaunchCoverUp } from '@/lib/boot-cover';
 import { usePolling } from '@/lib/hooks/use-polling';
+import { currentPath, loginHref } from '@/lib/login-return';
 import { homeFor, mayOpen } from '@/lib/role-home';
 import { isMobileViewport, useIsMobile } from '@/components/ui/use-mobile';
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const t = useTranslations('login.protectedRoute');
-  const { user, loading, sessionUnknown, recheckSession } = useAuth();
+  const { user, loading, sessionUnknown, signedOut, recheckSession } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   // Render: may this user see this page? The redirect below asks the viewport itself –
@@ -64,7 +66,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
         setCheckingBackend(false);
 
         if (isHealthy) {
-          router.push('/login');
+          router.push(signedOut ? '/login' : loginHref(currentPath()));
         }
       });
     } else if (!loading && user && user.role !== 'pending') {
@@ -73,7 +75,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       if (!mayOpen(user.role, pathname, phone)) router.replace(homeFor(user.role, phone));
     }
     // `isMobile`: a phone turned past `md` (or a window widened) is asked again
-  }, [user, loading, sessionUnknown, router, pathname, isMobile]);
+  }, [user, loading, sessionUnknown, signedOut, router, pathname, isMobile]);
 
   const unreachable = !loading && !checkingBackend && !user && (sessionUnknown || !backendAvailable);
   const retry = useCallback(async () => {
@@ -81,8 +83,8 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     if (found === undefined) return;
     setBackendAvailable(true);
     // After `sessionUnknown` the effect above goes to the login form.
-    if (found === null && !sessionUnknown) router.push('/login');
-  }, [recheckSession, sessionUnknown, router]);
+    if (found === null && !sessionUnknown) router.push(signedOut ? '/login' : loginHref(currentPath()));
+  }, [recheckSession, sessionUnknown, signedOut, router]);
   usePolling(retry, { intervalMs: SERVER_RETRY_MS, enabled: unreachable, immediate: false, pauseWhenHidden: false });
 
   // The launch cover (components/boot-cover.tsx) waits for the session before anything else:

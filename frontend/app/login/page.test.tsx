@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/render-with-intl";
 import userEvent from "@testing-library/user-event";
@@ -13,7 +13,11 @@ const mockGetEvent = vi.fn();
 const mockGetSetupStatus = vi.fn();
 const mockGetDemoStatus = vi.fn();
 const mockGetMicrosoftAuthConfig = vi.fn();
-const mockSession = { sessionUnknown: false, recheckSession: vi.fn() };
+const mockSession: { sessionUnknown: boolean; recheckSession: () => void; user?: { role: string } } = {
+  sessionUnknown: false,
+  recheckSession: vi.fn(),
+};
+const mockStartMicrosoftLogin = vi.fn();
 
 // Stable like the real Next router — the setup-status effect depends on it.
 const mockRouter = { push: mockPush, replace: mockReplace };
@@ -35,6 +39,7 @@ vi.mock("@/lib/contexts/event-context", () => ({
 
 vi.mock("@/lib/auth-client", () => ({
   getMicrosoftAuthConfig: (...args: unknown[]) => mockGetMicrosoftAuthConfig(...args),
+  startMicrosoftLogin: () => mockStartMicrosoftLogin(),
 }));
 
 vi.mock("@/lib/api-client", () => ({
@@ -47,6 +52,7 @@ vi.mock("@/lib/api-client", () => ({
 }));
 
 import { ApiError } from "@/lib/api/types/common";
+import { takeLoginReturn } from "@/lib/login-return";
 import LoginPage from "./page";
 
 const SANDBOX_EVENT_ID = "11111111-2222-3333-4444-555555555555";
@@ -249,6 +255,56 @@ describe("LoginPage – beide Anmeldewege", () => {
     expect(
       screen.queryByRole("button", { name: /Mit Microsoft anmelden/i }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("LoginPage with a page to return to", () => {
+  beforeEach(() => {
+    mockGetDemoStatus.mockResolvedValue({ demo: false, next_reset: null, seconds_until_reset: 0, reset_interval_hours: 0 });
+    mockGetMicrosoftAuthConfig.mockResolvedValue({ client_id: "c", tenant_id: "t", redirect_uri: "https://kp.example.li/auth/callback" });
+  });
+  afterEach(() => {
+    delete mockSession.user;
+    window.history.replaceState(null, "", "/");
+    sessionStorage.clear();
+  });
+  const open = (wanted: string) => {
+    window.history.replaceState(null, "", `/login?return_to=${encodeURIComponent(wanted)}`);
+    renderWithIntl(<LoginPage />);
+  };
+  const signIn = async () => {
+    mockLogin.mockResolvedValue({ role: "editor" });
+    // The form is inert until the options are in.
+    await screen.findByRole("button", { name: /Mit Microsoft anmelden/i });
+    await userEvent.type(screen.getByLabelText(/Benutzername/i), "someone");
+    await userEvent.type(screen.getByLabelText(/Passwort/i), "secret");
+    await userEvent.click(screen.getByRole("button", { name: /^Anmelden$/i }));
+  };
+
+  it("opens it after the password", async () => {
+    open("/?highlight=abc&detail=1");
+    await signIn();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/?highlight=abc&detail=1"));
+  });
+
+  it("opens the board instead of another site", async () => {
+    open("//example.com/board");
+    await signIn();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/"));
+  });
+
+  it("opens it when there is a session already", async () => {
+    mockSession.user = { role: "editor" };
+    open("/map?highlight=abc");
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledExactlyOnceWith("/map?highlight=abc"));
+  });
+
+  it("keeps it for the way back from Microsoft", async () => {
+    // Never leaves: the test stays on this page.
+    mockStartMicrosoftLogin.mockResolvedValue("#microsoft");
+    open("/settings?section=users");
+    await userEvent.click(await screen.findByRole("button", { name: /Mit Microsoft anmelden/i }));
+    await waitFor(() => expect(takeLoginReturn()).toBe("/settings?section=users"));
   });
 });
 

@@ -9,6 +9,7 @@ const auth = vi.hoisted(() => ({
   user: null as { role: string; display_name?: string } | null,
   loading: false,
   sessionUnknown: true,
+  signedOut: false,
   recheckSession: vi.fn(),
   logout: vi.fn(),
 }))
@@ -51,6 +52,29 @@ describe('ProtectedRoute without an answer from the server', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(router.push).toHaveBeenCalledExactlyOnceWith('/login')
+  })
+})
+
+describe('ProtectedRoute without a session', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    Object.assign(auth, { user: null, sessionUnknown: false, signedOut: false })
+    checkBackendHealth.mockResolvedValue(true)
+    window.history.replaceState(null, '', '/settings?section=users')
+  })
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('tells the login which page was wanted', async () => {
+    page()
+    await vi.waitFor(() =>
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/login?return_to=%2Fsettings%3Fsection%3Dusers'),
+    )
+  })
+
+  it('forgets the page after «Abmelden»', async () => {
+    auth.signedOut = true
+    page()
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalledExactlyOnceWith('/login'))
   })
 })
 

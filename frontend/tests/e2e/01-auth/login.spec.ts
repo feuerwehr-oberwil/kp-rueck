@@ -45,6 +45,13 @@ test.describe('Authentication', () => {
     await expect(page).not.toHaveURL(/\/login/);
   });
 
+  test('opens the page they came for after the login', { tag: '@smoke' }, async ({ page, loginPage }) => {
+    await page.goto('/settings?section=general');
+    await expect(page).toHaveURL(/\/login\?return_to=/);
+    await loginPage.login(USERNAME, PASSWORD);
+    await expect(page).toHaveURL(/\/settings\?section=general$/);
+  });
+
   test('should show error for invalid credentials', async ({ loginPage }) => {
     await loginPage.goto();
 

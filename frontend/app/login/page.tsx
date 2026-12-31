@@ -37,7 +37,7 @@ import { useLastKnown } from '@/lib/hooks/use-last-known';
 import { usePolling } from '@/lib/hooks/use-polling';
 import { useSpentSearchParam } from '@/lib/hooks/use-spent-search-param';
 import { isRecord } from '@/lib/utils/safe-storage';
-import { homeFor } from '@/lib/role-home';
+import { keepLoginReturn, landingAfterLogin, wantedPage } from '@/lib/login-return';
 import { isMobileViewport } from '@/components/ui/use-mobile';
 
 /** The ways in this device was last offered: they decide the height of the card. */
@@ -102,7 +102,7 @@ export default function LoginPage() {
     // nobody asked to leave.
     if (!user) return;
     launchCover.arm(window.location.pathname);
-    router.replace(homeFor(user.role, isMobileViewport()));
+    router.replace(landingAfterLogin(user.role, isMobileViewport(), wantedPage()));
   }, [authLoading, sessionUnknown, user, router]);
   usePolling(recheckSession, { intervalMs: SERVER_RETRY_MS, enabled: sessionUnknown, immediate: false, pauseWhenHidden: false });
 
@@ -147,8 +147,8 @@ export default function LoginPage() {
       const loggedInUser = await login(username, password);
       // Signed in: what follows is a launch — the snail covers until the workspace is usable.
       launchCover.arm(window.location.pathname);
-      // A viewer gets the phone shell on a phone, the wall board anywhere else (lib/role-home.ts)
-      router.push(homeFor(loggedInUser.role, isMobileViewport()));
+      // The page they came for, else the role's home (lib/login-return.ts)
+      router.push(landingAfterLogin(loggedInUser.role, isMobileViewport(), wantedPage()));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('loginFailed'));
     } finally {
@@ -183,7 +183,7 @@ export default function LoginPage() {
 
       // Only now: the cover waits for the workspace the app moves on to.
       launchCover.arm(window.location.pathname);
-      router.push(homeFor(role, isMobileViewport()));
+      router.push(landingAfterLogin(role, isMobileViewport(), wantedPage()));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('demoLoginFailed'));
     } finally {
@@ -195,7 +195,9 @@ export default function LoginPage() {
     if (!msConfig) return;
     setPending('microsoft');
     try {
-      window.location.href = await startMicrosoftLogin();
+      const authorize = await startMicrosoftLogin();
+      keepLoginReturn(wantedPage());
+      window.location.href = authorize;
     } catch (err) {
       setError(err instanceof Error ? err.message : t('loginFailed'));
       setPending(null);

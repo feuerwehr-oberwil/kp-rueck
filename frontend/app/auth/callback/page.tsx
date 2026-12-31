@@ -22,7 +22,7 @@ import { BootScreen } from '@/components/boot-screen';
 import { handOverSnailClock } from '@/lib/snail-clock';
 import { useBootGate, useLaunchCoverUp } from '@/lib/boot-cover';
 import { AlertTriangle } from 'lucide-react';
-import { homeFor } from '@/lib/role-home';
+import { landingAfterLogin, loginHref, takeLoginReturn } from '@/lib/login-return';
 import { isMobileViewport } from '@/components/ui/use-mobile';
 
 export default function MicrosoftCallbackPage() {
@@ -30,10 +30,14 @@ export default function MicrosoftCallbackPage() {
   const searchParams = useSearchParams();
   const hasRun = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [backToLogin, setBackToLogin] = useState('/login');
 
   useEffect(() => {
     if (hasRun.current) return;
     hasRun.current = true;
+    // A second try after an error still opens the page they came for.
+    const wanted = takeLoginReturn();
+    setBackToLogin(loginHref(wanted));
 
     const code = searchParams.get('code');
     const state = searchParams.get('state');
@@ -62,7 +66,7 @@ export default function MicrosoftCallbackPage() {
         // The app's own start screen takes over in the next document; it continues this
         // snail instead of driving it in a second time (lib/snail-clock.ts).
         handOverSnailClock();
-        window.location.href = homeFor(user.role, isMobileViewport());
+        window.location.href = landingAfterLogin(user.role, isMobileViewport(), wanted);
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : t('microsoftLoginFailed'));
@@ -76,7 +80,7 @@ export default function MicrosoftCallbackPage() {
   // On a launch the cover already shows exactly this; it lifts only for the error below.
   useBootGate('callback', !!error, t('processing'));
   const coverUp = useLaunchCoverUp();
-  if (!error) return coverUp ? null : <BootScreen phase={t('processing')} restartHref="/login" />;
+  if (!error) return coverUp ? null : <BootScreen phase={t('processing')} restartHref={backToLogin} />;
 
   return (
     <div className="flex min-h-svh items-center justify-center bg-background p-4">
@@ -90,7 +94,7 @@ export default function MicrosoftCallbackPage() {
             <div className="mb-1 text-base font-semibold text-foreground">{t('loginFailed')}</div>
             <p className="mb-6 text-sm text-muted-foreground">{error}</p>
             <Button asChild variant="outline" className="w-full">
-              <a href="/login">{t('backToLogin')}</a>
+              <a href={backToLogin}>{t('backToLogin')}</a>
             </Button>
           </div>
         </Card>
