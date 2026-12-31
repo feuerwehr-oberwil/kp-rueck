@@ -387,8 +387,10 @@ export default function FireStationDashboard() {
 
   // A sidebar's own search takes priority over the board search, which also filters its list.
   // The filters read the deferred texts: a letter shows in its field at once, and the lists
-  // follow in a render that the next letter may interrupt.
-  const query = useDeferredValue(searchQuery)
+  // follow in a render that the next letter may interrupt. An emptied board search counts at
+  // once: `showAllCards` clears it right before a jump to a card it hid.
+  const deferredQuery = useDeferredValue(searchQuery)
+  const query = searchQuery && deferredQuery
   const effectivePersonnelQuery = useDeferredValue(personnelSearchQuery) || query
   const effectiveMaterialQuery = useDeferredValue(materialSearchQuery) || query
   // `filtered*` are what the searches leave; each sidebar's «Filter & Sortierung» narrows
