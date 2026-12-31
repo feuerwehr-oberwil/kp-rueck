@@ -15,7 +15,7 @@
  *
  * Controlled: the nav says which one is open (`open`), the sheet closing says `null`. Opening the
  * Appell from «Links & QR» replaces that sheet (two layers for one job is one too many), and so
- * does «Dienstzeiten» from Personal.
+ * do «Appell» and «Dienstzeiten» from Personal.
  */
 
 import { useCallback, useRef } from 'react'
@@ -118,6 +118,7 @@ export function PhoneQuickSheets({ open, onOpenChange, onPersonnelCloseFocus }: 
         personnel={personnel}
         operations={operations}
         places={personPlaces}
+        onOpenAttendance={isEditor && selectedEvent ? () => onOpenChange('attendance') : undefined}
         onOpenCrewDuty={() => onOpenChange('crew')}
         onOpenIncident={(id) => {
           close()

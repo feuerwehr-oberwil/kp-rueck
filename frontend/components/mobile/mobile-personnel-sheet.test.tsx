@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { ComponentProps } from 'react'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
@@ -81,6 +82,21 @@ describe('MobilePersonnelSheet', () => {
     await userEvent.click(screen.getByRole('button', { name: /Bendik-Dimitrijević Alexandra/ }))
     expect(onOpenIncident).toHaveBeenCalledWith('i1')
     expect(screen.queryByRole('button', { name: /Berger Maja/ })).toBeNull()
+  })
+
+  // An empty roster is filled in the Appell, so its button is there without anybody; Dienstzeiten is not.
+  it('offers the Appell only where the caller passes it, also with nobody on the list', async () => {
+    const onOpenAttendance = vi.fn()
+    const sheet = (props: Partial<ComponentProps<typeof MobilePersonnelSheet>>) => (
+      <MobilePersonnelSheet open onOpenChange={() => {}} operations={[]} personnel={[]} onOpenCrewDuty={() => {}} {...props} />
+    )
+    const { rerender } = renderWithIntl(sheet({}))
+    expect(screen.queryByRole('button', { name: 'Appell öffnen' })).toBeNull()
+
+    rerender(sheet({ onOpenAttendance }))
+    await userEvent.click(screen.getByRole('button', { name: 'Appell öffnen' }))
+    expect(onOpenAttendance).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Dienstzeiten')).toBeNull()
   })
 
   // `t(`state.${status}`)` is a dynamic key: neither tsc nor the literal-key check follows it.

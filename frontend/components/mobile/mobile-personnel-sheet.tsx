@@ -13,6 +13,7 @@ import { cn, formatLocationForDisplay, getGlobalHomeCity } from "@/lib/utils"
 import { getIncidentTypeLabel } from "@/lib/incident-types"
 import type { PersonPlaces } from "@/lib/person-places"
 import { personMatchesQuery, personResourceState, RESOURCE_STATE_DOT_CLASSES } from "@/lib/resource-status"
+import { AttendanceButton } from "@/components/kanban/attendance-button"
 import { CrewDutyButton } from "@/components/kanban/crew-duty-sheet"
 
 interface MobilePersonnelSheetProps {
@@ -22,6 +23,8 @@ interface MobilePersonnelSheetProps {
   operations: Operation[]
   /** Where each person is bound now (`usePersonPlaces`): the search finds «12» or «Sturmholz». */
   places?: ReadonlyMap<string, PersonPlaces>
+  /** Opens the Appell (replaces this sheet). Not passed for a viewer, who may not check in. */
+  onOpenAttendance?: () => void
   /** Opens the Dienstzeiten overview (replaces this sheet). */
   onOpenCrewDuty?: () => void
   /** Opens an Einsatz: a person on exactly one open Einsatz is a row that goes there. */
@@ -42,6 +45,7 @@ export function MobilePersonnelSheet({
   personnel,
   operations,
   places,
+  onOpenAttendance,
   onOpenCrewDuty,
   onOpenIncident,
   onCloseAutoFocus,
@@ -102,9 +106,13 @@ export function MobilePersonnelSheet({
             <SheetDescription>
               {t("availableCount", { available: availableCount, total: personnel.length })}
             </SheetDescription>
-            {onOpenCrewDuty && personnel.length > 0 && (
-              <CrewDutyButton onClick={onOpenCrewDuty} className="-my-2 min-h-11 px-2 text-sm" />
-            )}
+            {/* The Appell stays with an empty roster: it is where the roster is filled. */}
+            <div className="-my-2 -mr-2 flex shrink-0 items-center">
+              {onOpenAttendance && <AttendanceButton onClick={onOpenAttendance} className="min-h-11 px-2 text-sm" />}
+              {onOpenCrewDuty && personnel.length > 0 && (
+                <CrewDutyButton onClick={onOpenCrewDuty} className="min-h-11 px-2 text-sm" />
+              )}
+            </div>
           </div>
         </SheetHeader>
 

@@ -4,7 +4,7 @@ Digitaler Ersatz für die Magnettafel im Kommandoposten. Einsätze, Personal und
 
 ## Die fünf wichtigsten Aufgaben
 
-Board, Zuweisen und Status bearbeitest du am Computer oder Tablet. Auf dem Handy erfasst du neue Einsätze, siehst die Lage und druckst.
+Board, Zuweisen und Status bearbeitest du am Computer oder Tablet. Auf dem Handy erfasst du neue Einsätze, siehst die Lage und druckst. Ein offener Einsatz zeigt dort unter der Meldung den Block «Feld»: den Stand des Rapports und, aufgeklappt, was der Trupp gemeldet hat – zum Lesen.
 
 ### Einsatz erfassen
 1. «Neuer Einsatz» klicken oder `N` drücken.
@@ -506,7 +506,8 @@ die um 02:00 keine App öffnet – dann diktiert der Trupp über Funk, und der K
 das einzige Eingabegerät, das das System noch hat.
 
 **Appell (Anwesenheit).** Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** →
-«Appell öffnen» (auch über die Ereignis-Checkliste erreichbar).
+«Appell öffnen». Auch am Fuss der Personen-Leiste, über die Ereignis-Checkliste und auf
+dem Handy oben im Sheet «Personal».
 
 - Eine Zeile pro Person, alphabetisch und **stabil** – die Reihenfolge bleibt, auch
   wenn du den Status änderst. Jeder Klick auf die Zeile schaltet weiter:

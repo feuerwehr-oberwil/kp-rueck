@@ -1521,6 +1521,7 @@
       "loading": "Chargement …",
       "loadError": "# Erreur\n\nLe contenu de l’aide n’a pas pu être chargé.",
       "searchPlaceholder": "Chercher dans l’aide …",
+      "chapterCount": "{count, plural, one {# chapitre} other {# chapitres}}",
       "clipLink": "Vidéo (en allemand) : {title} · {length}"
     }
   },
@@ -1718,6 +1719,9 @@
       "openDetail": "Afficher les détails : {incident}"
     },
     "mobileDetail": {
+      "rapportDraft": "Rapport : brouillon",
+      "rapportNone": "Pas de rapport",
+      "fieldMessages": "{count, plural, one {# message} other {# messages}}",
       "rekoBadge": "Reco",
       "dangers": "Dangers",
       "personnelCount": "{count, plural, one {# personne} other {# personnes}}",

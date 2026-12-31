@@ -10,6 +10,10 @@ import type { Material } from '@/lib/contexts/operations-context'
  */
 
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
+vi.mock('@/lib/contexts/personnel-context', () => ({ usePersonnel: () => ({ personnel: [] }) }))
+vi.mock('@/lib/hooks/use-incident-timeline', () => ({
+  useIncidentTimeline: () => ({ events: [], isLoading: false, failed: false, reload: vi.fn() }),
+}))
 vi.mock('@/lib/hooks/use-vehicle-drivers', () => ({ useVehicleDrivers: () => new Map() }))
 // One Auftrag at most; empty unless a test sets it. What it owns rides on the card.
 const route = vi.hoisted(() => ({ groups: [] as { id: string; name: string; color: string | null }[] }))

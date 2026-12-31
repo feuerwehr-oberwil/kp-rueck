@@ -30,6 +30,10 @@ will keep holding.
 
 ### Added
 
+- **Three things the phone did not show.** An open Einsatz has a block «Feld» under the Meldung: the state of the
+  Rapport and, unfolded, what the crew reported, read-only. The help has its search and a folded «Inhalt» with the
+  chapters. «Appell» stands beside «Dienstzeiten» in the sheet «Personal», for those who may check people in.
+  No migration.
 - **An alarm that brings only an address gets its pin.** FireHub never sends coordinates, other senders sometimes
   leave them out. KP Rück now looks up the address and sets the pin a moment after the card is on the board – only
   when the address names exactly one place in the station's own town. The alarm never waits for it, and a point

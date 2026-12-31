@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useRef, useState } from "react"
+import { useIncidentTimeline } from "@/lib/hooks/use-incident-timeline"
 import { useScrollBlockIntoView } from "@/lib/hooks/use-scroll-block-into-view"
 import { vehicleLabel } from "@/lib/vehicle-label"
 import { phoneSheetBlock, type DetailTarget } from "@/lib/detail-target"
@@ -41,6 +42,7 @@ import { DriverStayGlyph } from "@/components/ui/driver-stay-glyph"
 import { LeaderBadge } from "@/components/kanban/leader-badge"
 import { DetailGroupHeading } from "@/components/kanban/detail-field"
 import { AmWartenChip } from "@/components/mobile/am-warten-chip"
+import { PhoneFieldBlock } from "@/components/mobile/phone-field-block"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
 import { ScrollEndFade } from "@/components/ui/scroll-end-fade"
@@ -229,6 +231,7 @@ export function MobileIncidentDetailSheet({
   const bodyRef = useRef<HTMLDivElement>(null)
   const rekoRef = useRef<HTMLDivElement>(null)
   const resourcesRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLDivElement>(null)
   // WHICH incident's Bericht is drawn: the sheet can switch incidents while it stays open, and the
   // first one's «loaded» must not let the scroll land on the next one's loading line.
   const [rekoReportLoadedFor, setRekoReportLoadedFor] = useState<string | null>(null)
@@ -241,11 +244,14 @@ export function MobileIncidentDetailSheet({
     [operationId],
   )
   const block = open ? phoneSheetBlock(target) : null
+  // The field's messages: read while the sheet is open. The Feld block can appear above the block
+  // to scroll to, so the scroll waits for this answer too.
+  const timeline = useIncidentTimeline(operation?.id ?? null, open)
   const blockReady =
-    !!operation && (block !== "reko" || !operation.hasCompletedReko || rekoReportLoadedFor === operation.id)
+    !!operation && !timeline.isLoading && (block !== "reko" || !operation.hasCompletedReko || rekoReportLoadedFor === operation.id)
   useScrollBlockIntoView(
     bodyRef,
-    block === "reko" ? rekoRef : block === "resources" ? resourcesRef : null,
+    block === "reko" ? rekoRef : block === "resources" ? resourcesRef : block === "field" ? fieldRef : null,
     target,
     { offset: 16, ready: blockReady },
   )
@@ -362,6 +368,16 @@ export function MobileIncidentDetailSheet({
               <p className="text-sm text-foreground whitespace-pre-wrap break-words">{notes}</p>
             </div>
           )}
+
+          {/* `empty:hidden`: no block, no gap. Keyed: another incident starts folded again. */}
+          <div ref={fieldRef} className="empty:hidden">
+            <PhoneFieldBlock
+              key={operation.id}
+              operation={operation}
+              timeline={timeline}
+              defaultOpen={block === "field"}
+            />
+          </div>
 
           {/* Danger warnings from Reko */}
           {operation.rekoSummary?.hasDangers && operation.rekoSummary.dangerTypes.length > 0 && (

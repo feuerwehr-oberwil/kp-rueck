@@ -65,17 +65,17 @@ export function detailTargetForJournalEntry(entry: Pick<ApiJournalEntry, "kind" 
 }
 
 /** A block of the phone Einsatz sheet (`MobileIncidentDetailSheet`) a target can land on. */
-export type PhoneSheetBlock = "reko" | "resources"
+export type PhoneSheetBlock = "reko" | "resources" | "field"
 
 /**
  * Where the phone sheet scrolls for a target. The sheet is one read-only scroll without tabs:
  * Reko → the Reko block (Reko person, «vor Ort seit», the Bericht), a resources target → the
- * resource lists. `null` = the sheet's top (Übersicht, Chronik, and Feld, which the phone sheet
- * does not show).
+ * resource lists, Feld → the Feld block. `null` = the sheet's top (Übersicht, Chronik).
  */
 export function phoneSheetBlock(target: DetailTarget | undefined | null): PhoneSheetBlock | null {
   if (!target) return null
   if (target.tab === "reko") return "reko"
+  if (target.tab === "rapport") return "field"
   if (target.section === "resources") return "resources"
   return null
 }

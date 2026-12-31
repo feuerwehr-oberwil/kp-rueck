@@ -53,13 +53,13 @@ describe("phoneSheetBlock – the phone sheet scrolls to the block a target name
   it("lands Reko on the Reko-Bericht and a resources target on the resource lists", () => {
     expect(phoneSheetBlock(REKO_TARGET)).toBe("reko")
     expect(phoneSheetBlock(RESOURCES_TARGET)).toBe("resources")
+    expect(phoneSheetBlock(FELD_TARGET)).toBe("field")
     expect(phoneSheetBlock({ tab: "reko", section: "newReport" })).toBe("reko")
   })
 
   it("stays at the top for Übersicht, Chronik, Feld and no target", () => {
     expect(phoneSheetBlock(OVERVIEW_TARGET)).toBeNull()
     expect(phoneSheetBlock(HISTORY_TARGET)).toBeNull()
-    expect(phoneSheetBlock(FELD_TARGET)).toBeNull()
     expect(phoneSheetBlock(undefined)).toBeNull()
   })
 })
