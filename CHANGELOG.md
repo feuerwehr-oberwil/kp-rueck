@@ -179,6 +179,8 @@ will keep holding.
 
 ### Changed
 
+- **The search keeps up with typing.** With many Einsätze on the board each letter shows at once, and the cards
+  follow; on the phone's list too. No migration.
 - **A first Microsoft login sees nothing until an administrator allows it.** The account shows one page that
   says so; an administrator gives it a role under Einstellungen › Benutzer. Accounts that exist keep their role,
   and `SSO_EDITOR_ALLOWLIST` still makes its people editors at once. One migration.
