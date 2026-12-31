@@ -9,6 +9,25 @@ const LEVEL_KEY = 'kpLevel'
 /** The levels on screen now – an entry with a level id not in here is left over from a reload. */
 const live = new Set<string>()
 let lastId = 0
+/** The walk back over a closed level's entry: `history.back()` answers later, with a popstate. */
+let walk: Promise<void> = Promise.resolve()
+function walkBack() {
+  walk = new Promise((resolve) => window.addEventListener('popstate', () => resolve(), { once: true }))
+  window.history.back()
+}
+
+/**
+ * Go on to another page from something that closes with the same tap: `go` runs once the closed
+ * level's entry is walked back. A navigation started before that would be the one undone.
+ *
+ *   onClose()
+ *   afterLevelClosed(() => router.push('/map'))
+ */
+export function afterLevelClosed(go: () => void): void {
+  // A tick for the close to render; its clean-up starts the walk.
+  setTimeout(() => void walk.then(go), 0)
+}
+
 function topLevel(): string | null {
   const state: unknown = window.history.state
   if (typeof state !== 'object' || state === null || !(LEVEL_KEY in state)) return null
@@ -18,7 +37,7 @@ function topLevel(): string | null {
 
 /**
  * One level of a page in the browser history: /alarm's «Stimmt das so?» over its form, a /feld
- * Schadenplatz over the list (phone sweep 24.11.2026). While `open`, the level stands on one
+ * Schadenplatz over the list, the phone's Einsatz and its bottom bar's sheets over the page. While `open`, the level stands on one
  * history entry of its own, so the native back – iOS's edge swipe, Android's back gesture, the
  * browser's ‹ – steps down to the page under it and calls `onBack`, instead of leaving the page.
  * Same idea as KP Front's `lib/historyTrail.ts`, for one level.
@@ -90,7 +109,7 @@ export function useHistoryLevel(open: boolean, onBack: () => void): () => void {
       queueMicrotask(() => {
         if (level.current.leaving !== own) return
         level.current.leaving = null
-        if (topLevel() === own) window.history.back()
+        if (topLevel() === own) walkBack()
       })
     }
   }, [open])
@@ -100,7 +119,7 @@ export function useHistoryLevel(open: boolean, onBack: () => void): () => void {
     // pushed, or has something standing on it, is left alone: never off the page.
     if (level.current.at !== null && topLevel() === level.current.at) {
       level.current.at = null
-      window.history.back()
+      walkBack()
     }
     onBack()
   }

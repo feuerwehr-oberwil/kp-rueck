@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { useNotifications } from "@/lib/contexts/notification-context"
 import { useCrossWindowSync } from "@/lib/hooks/use-cross-window-sync"
@@ -56,7 +56,6 @@ export function useBoardSelection({ layout, expandColumn, revealCard }: UseBoard
   const { registerNavigateHandler, closeSidebar: closeNotificationSidebar } = useNotifications()
   const { sidePanelMode, setSidePanelMode, showLeftSidebar, showRightSidebar } = layout
   const searchParams = useSearchParams()
-  const router = useRouter()
   const highlightParam = searchParams.get("highlight")
   const openDetailParam = searchParams.get("detail") === "1"
   // Which detail tab the deep link meant («Angekommen» clicked away from the
@@ -337,9 +336,11 @@ export function useBoardSelection({ layout, expandColumn, revealCard }: UseBoard
       scrollToCard(highlightParam)
       if (openDetailParam) openIncidentDetail(highlightParam, tabParam, sectionParam)
       // Clear the URL param to prevent re-scroll on refresh
-      router.replace('/', { scroll: false })
+      // The browser's own call: at once, before the phone's Einsatz puts its history entry on top
+      // (`useHistoryLevel`) – Back would come to the link again, and open it again.
+      window.history.replaceState(null, '', '/')
     }
-  }, [highlightParam, openDetailParam, tabParam, sectionParam, scrollToCard, openIncidentDetail, router])
+  }, [highlightParam, openDetailParam, tabParam, sectionParam, scrollToCard, openIncidentDetail])
 
   // The highlight timer is cleaned up by its own scrollToCard effect; nothing else to do here.
   useEffect(() => {

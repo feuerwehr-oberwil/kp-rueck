@@ -21,6 +21,7 @@ import type { Operation } from '@/lib/contexts/operations-context'
  *    symmetry with the board.
  */
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/lib/api-client', () => ({ apiClient: {} }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/lib/contexts/operations-context', async (importOriginal) => ({

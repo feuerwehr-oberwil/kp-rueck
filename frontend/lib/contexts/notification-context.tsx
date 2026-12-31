@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { afterLevelClosed } from '@/lib/hooks/use-history-level'
 import type { Notification, NotificationSettings } from '@/lib/types/notification'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/types/notification'
 import type { OperationDetailSection, OperationDetailTab } from '@/lib/hooks/use-operation-detail-shortcuts'
@@ -267,7 +268,8 @@ export function NotificationProvider({
     }
     // Not on the board (map, settings, …): the incident lives there, so go
     // there — the board already understands highlight + detail + tab from the URL.
-    router.push(boardDetailHref(incidentId, tab ? { tab, section } : undefined))
+    // From a phone sheet that closes with this tap: its history entry goes first.
+    afterLevelClosed(() => router.push(boardDetailHref(incidentId, tab ? { tab, section } : undefined)))
   }, [router])
 
   // State, not a ref like the navigate handler above: the notification card has

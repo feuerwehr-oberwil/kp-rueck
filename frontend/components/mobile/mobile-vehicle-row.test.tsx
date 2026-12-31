@@ -26,6 +26,7 @@ import type { Operation } from '@/lib/contexts/operations-context'
  * in `memo` with a comparator that forgets `zuFuss` or a vehicle's `driverStay`.
  */
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/lib/api-client', () => ({ apiClient: {} }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/lib/contexts/operations-context', async (importOriginal) => ({

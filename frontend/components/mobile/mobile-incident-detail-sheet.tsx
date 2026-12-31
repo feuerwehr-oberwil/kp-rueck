@@ -16,7 +16,7 @@ import { useCallback, useRef, useState } from "react"
 import { useScrollBlockIntoView } from "@/lib/hooks/use-scroll-block-into-view"
 import { vehicleLabel } from "@/lib/vehicle-label"
 import { phoneSheetBlock, type DetailTarget } from "@/lib/detail-target"
-import Link from "next/link"
+import { LevelLink } from "@/components/ui/level-link"
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Badge } from "@/components/ui/badge"
 import { formatDurationHours } from "@/lib/duration"
@@ -56,6 +56,7 @@ import { getIncidentRefParts } from "@/lib/incident-types"
 import { PersonName } from "@/components/person-name"
 import { ResourceSourceBlock } from "@/components/kanban/route-resource-sections"
 import { useGroups } from "@/lib/contexts/groups-context"
+import { useHistoryLevel } from "@/lib/hooks/use-history-level"
 import { cn } from "@/lib/utils"
 
 /** One resource of a phone section – the incident's own or its Auftrag's, in one shape. */
@@ -210,6 +211,8 @@ export function MobileIncidentDetailSheet({
   formatLocation,
   onShowOnMap,
 }: MobileIncidentDetailSheetProps) {
+  // One history entry: the phone's back gesture closes the Einsatz and stays on the page under it.
+  useHistoryLevel(open && operation !== null, () => onOpenChange(false))
   const t = useTranslations('incidents')
   const tColumns = useTranslations('kanban.columns')
   // The resource chips reuse the board's own labels (Funkrufname, Zu Fuss …)
@@ -497,12 +500,12 @@ export function MobileIncidentDetailSheet({
               {t('mobileDetail.showOnMap')}
             </Button>
           ) : (
-            <Link href={`/map?highlight=${operation.id}`} onClick={() => onOpenChange(false)}>
+            <LevelLink href={`/map?highlight=${operation.id}`} onLeave={() => onOpenChange(false)}>
               <Button variant="outline" size="lg" className="w-full gap-2">
                 <MapIcon className="h-4 w-4" />
                 {t('mobileDetail.showOnMap')}
               </Button>
-            </Link>
+            </LevelLink>
           )}
         </SheetFooter>
       </SheetContent>

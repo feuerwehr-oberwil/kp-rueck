@@ -105,7 +105,7 @@ Cette page de documentation.
 
 **Réel vs exercice :** un événement peut être marqué « exercice ». Le badge « Exercice » apparaît ; interventions, annonces et rapports de l’exercice restent dans l’exercice – seules les positions simulées des véhicules valent partout (voir Mode exercice). Les interventions réelles arrivent par la réception des alarmes (Divera, FireHub, webhook, formulaire d’annonce) ou sont saisies à la main.
 
-**Export d’audit :** Réglages → Import/export → choisir un événement → export Excel. Contient toutes les interventions, les attributions (historique compris), les changements de statut et les rapports de reconnaissance. Pour la facturation et le débriefing. Le journal d’audit est conservé en entier. Il n’est nettoyé que si la personne qui gère le serveur a fixé une durée de conservation (`AUDIT_RETENTION_DAYS`).
+**Export d’audit :** menu utilisateur → « Export » → **Export d’audit (XLSX)**, pour l’événement choisi. Contient toutes les interventions, les attributions (historique compris), les changements de statut et les rapports de reconnaissance. Pour la facturation et le débriefing. Le journal d’audit est conservé en entier. Il n’est nettoyé que si la personne qui gère le serveur a fixé une durée de conservation (`AUDIT_RETENTION_DAYS`).
 
 **Impression et export :** barre du bas → « Imprimer » ou touche `D` ouvre **un seul** panneau à trois colonnes – tout ce qui part sur papier ou dans un fichier au même endroit :
 - **Impression thermique** – instantané du tableau sur l’[imprimante thermique](#imprimante-thermique)
@@ -154,12 +154,12 @@ Dans les vues d’affichage, chaque section peut être repliée – colonnes du 
 Toutes les vues d’affichage se synchronisent avec la fenêtre de l’éditeur : lorsqu’une intervention est sélectionnée sur l’écran principal, la carte d’affichage saute au marqueur correspondant et le tableau d’affichage met la carte en évidence – et inversement.
 
 ### Style de carte
-Sous Réglages → Style de carte, on peut passer d’un style à l’autre : OpenStreetMap (standard), topographique (Esri), Voyager/clair (CARTO) et sombre (CARTO).
+Sous Réglages → Général, ligne « Style de carte », on peut passer d’un style à l’autre : OpenStreetMap (standard), topographique (Esri), Voyager/clair (CARTO) et sombre (CARTO).
 
 ### Cartes hors ligne
 La carte va normalement chercher ses tuiles sur Internet. Si la connexion tombe, elle reste vide – précisément dans la situation où l’on en a besoin. C’est à cela que sert le serveur de tuiles fourni.
 
-Sous **Réglages → Mode de carte**, trois réglages sont possibles :
+Sous **Réglages → Général**, ligne « Mode de carte », trois réglages sont possibles :
 
 - **Auto** (par défaut) : d’abord en ligne, bascule automatiquement hors ligne en cas d’erreur.
 - **En ligne** : toujours depuis Internet.
@@ -346,7 +346,7 @@ les Alarmes entrantes et peut y être rattachée à la main.
 - **Ouvrir :** le symbole de boîte de réception en haut, à côté de la cloche. Le chiffre qu’il
   porte compte les **nouvelles** alarmes des dernières 24 heures. Un deuxième clic dessus,
   `Échap` ou ✕ les referme. Aussi dans le menu utilisateur sous « Administration » et, sur le
-  téléphone, sous « Plus » ; les anciens liens vers `/divera-pool` arrivent sur le tableau avec
+  téléphone, sous « Annonces » ; les anciens liens vers `/divera-pool` arrivent sur le tableau avec
   les Alarmes entrantes ouvertes.
 - **À côté du tableau, pas devant :** sur l’ordinateur, le panneau se tient à droite entre la
   barre du haut et celle du bas, sans assombrir le tableau – on continue de travailler, et une

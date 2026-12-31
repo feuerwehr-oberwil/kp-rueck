@@ -21,6 +21,7 @@ import { apiClient, NetworkError, type ApiEventSpecialFunctionResponse, type Api
 import { isIncidentStatus } from "@/lib/types/incidents"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
+import { afterLevelClosed } from "@/lib/hooks/use-history-level"
 import { cn, formatLocationForDisplay, getGlobalHomeCity } from "@/lib/utils"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { RESOURCE_STATE_BADGE_CLASSES } from "@/lib/resource-status"
@@ -400,8 +401,9 @@ export function VehicleStatusSheet({ open, onOpenChange, eventId, canEdit = fals
     // Einsatz» says. Desk: side panel or modal; phone: its Einsatz sheet. An Einsatz opens on its
     // Ressourcen, where the vehicle is listed. An Auftrag's stop opens at its top: the route holds
     // the vehicle, so the stop's own vehicle list can be empty (Sol review I).
-    router.push(boardDetailHref(target.incidentId, target.kind === "einsatz" ? RESOURCES_TARGET : OVERVIEW_TARGET))
+    const href = boardDetailHref(target.incidentId, target.kind === "einsatz" ? RESOURCES_TARGET : OVERVIEW_TARGET)
     onOpenChange(false)
+    afterLevelClosed(() => router.push(href))
   }
 
   const handleManualRefresh = () => {
