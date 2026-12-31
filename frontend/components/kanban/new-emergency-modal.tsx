@@ -101,7 +101,7 @@ import { ShellLoader } from "@/components/ui/shell-loader"
 import { useIsMac } from "@/lib/hooks/use-is-mac"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { isPriority, type Priority } from "@/lib/priority"
-import { isRecord } from "@/lib/utils/safe-storage"
+import { keepTabDraft, readTabDraft } from "@/lib/utils/tab-draft"
 
 /** LocationInput's own input id — the field a blocked submit focuses. */
 const LOCATION_FIELD_ID = "location_address"
@@ -183,30 +183,15 @@ function hasTyped(form: Draft) {
 }
 
 function keepDraft(key: string, form: FormData) {
-  try {
-    const draft = JSON.stringify(pickDraft(form))
-    if (draft === JSON.stringify(pickDraft(emptyForm()))) sessionStorage.removeItem(key)
-    else sessionStorage.setItem(key, draft)
-  } catch {
-    // storage full or blocked: the open dialog still holds the form
-  }
-}
-
-/** What is stored under `key`, parsed; null when nothing or unreadable. */
-function parseDraft(key: string): unknown {
-  try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null")
-    return stored
-  } catch {
-    return null
-  }
+  const draft = JSON.stringify(pickDraft(form))
+  keepTabDraft(key, draft === JSON.stringify(pickDraft(emptyForm())) ? null : draft)
 }
 
 /** The kept draft under `key`, or null (none, or unreadable). A missing field, or a
  *  choice of the wrong shape, is the blank form's; a text of the wrong shape drops it all. */
 function readDraft(key: string): Draft | null {
-  const stored = parseDraft(key)
-  if (!isRecord(stored)) return null
+  const stored = readTabDraft(key)
+  if (!stored) return null
   const draft = pickDraft(emptyForm())
   for (const key of ["location", "notes", "contact", "contactPhone"] as const) {
     const text = stored[key] ?? draft[key]

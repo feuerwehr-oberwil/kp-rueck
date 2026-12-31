@@ -22,15 +22,18 @@ vi.mock('@/components/location/location-input', () => ({
     address,
     onAddressChange,
     onCoordinatesChange,
+    onTyping,
   }: {
     address: string | null
     onAddressChange: (v: string) => void
     onCoordinatesChange: (lat: number | null, lng: number | null) => void
+    onTyping?: (text: string) => void
   }) => (
     <div>
       <input id="location_address" aria-label="Ort" value={address ?? ''} onChange={e => onAddressChange(e.target.value)} />
       <button type="button" onClick={() => onCoordinatesChange(47.51666, 7.56234)}>Pin setzen</button>
       <button type="button" onClick={() => onCoordinatesChange(null, null)}>Pin löschen</button>
+      <button type="button" onClick={() => onTyping?.('Haupts')}>Halb getippt</button>
     </div>
   ),
 }))
@@ -84,6 +87,7 @@ function controlTab() {
 
 describe('AlarmPage', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     vi.clearAllMocks()
     getIntakeContext.mockResolvedValue({ event: { id: 'e-1', name: 'Sturm Oberwil', training_flag: false } })
     createIntakeAlarm.mockResolvedValue({ id: 'inc-1', receipt_token: 'receipt-token' })
@@ -107,6 +111,27 @@ describe('AlarmPage', () => {
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(await screen.findByRole('heading', { name: 'Link ungültig oder abgelaufen' })).toBeInTheDocument()
     expect(screen.getByText('Beim KP einen neuen Link verlangen.')).toBeInTheDocument()
+  })
+
+  it('brings a half-typed alarm back after a reload, and an empty form once it was sent', async () => {
+    const user = userEvent.setup()
+    const first = renderWithIntl(<AlarmPage />)
+    await user.type(await screen.findByLabelText(/Meldung/), 'Keller voll')
+    await user.type(screen.getByLabelText('Telefonnummer'), '061 401 00 00')
+    await user.click(screen.getByRole('button', { name: 'Halb getippt' }))
+    first.unmount()
+
+    const second = renderWithIntl(<AlarmPage />)
+    expect(await screen.findByLabelText(/Meldung/)).toHaveValue('Keller voll')
+    expect(screen.getByLabelText('Telefonnummer')).toHaveValue('061 401 00 00')
+    expect(screen.getByLabelText('Ort')).toHaveValue('Haupts')
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    await user.click(screen.getByRole('button', { name: 'Alarm absenden' }))
+    await screen.findByRole('button', { name: 'Weiteren Alarm erfassen' })
+    second.unmount()
+
+    renderWithIntl(<AlarmPage />)
+    expect(await screen.findByLabelText(/Meldung/)).toHaveValue('')
   })
 
   it('sends nothing until the review step has been read', async () => {

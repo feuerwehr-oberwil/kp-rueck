@@ -7,6 +7,7 @@ import { CarTaxiFront, ChevronRight, FileText, MessageSquare, Navigation, Waypoi
 import { FeldBriefingLine } from '@/components/feld/feld-briefing'
 import { FeldDanachList } from '@/components/feld/feld-danach-list'
 import { LeaderLine } from '@/components/feld/feld-leader-line'
+import { FeldUnsentLine } from '@/components/feld/feld-unsent'
 import { RapportStateChip } from '@/components/feld/feld-rapport-state-chip'
 import { Button } from '@/components/ui/button'
 import { IncidentNumber } from '@/components/ui/incident-number'
@@ -21,6 +22,7 @@ import {
   owesRapport,
   rekoWindowClosed,
 } from '@/lib/feld-assignment'
+import type { UnsentReport } from '@/lib/hooks/use-feld-places'
 import { auftragColor } from '@/lib/kanban-utils'
 import { navigationUrl } from '@/lib/navigation'
 import { formatLocationForDisplay, getGlobalHomeCity } from '@/lib/utils'
@@ -88,19 +90,22 @@ function SourceReason({ assignment }: { assignment: ApiFeldAssignment }) {
  * The /feld list's rows, in feed order: «Danach» and «Früher» where the live rows end, an
  * Auftrag's heading over its stops, and per row the address, why it is here, the EL, the
  * briefing line and its chips. The page passes the sorted feed (`feedBucket`) and opens a row
- * through `onOpen`; `rekoOpening` is the Reko row whose form link is being minted.
+ * through `onOpen`; `rekoOpening` is the Reko row whose form link is being minted,
+ * `unsent` the reports a row says are out or failed.
  */
 export function FeldAssignmentFeed({
   feed,
   planned,
   selfId,
   rekoOpening,
+  unsent,
   onOpen,
 }: {
   feed: readonly ApiFeldAssignment[]
   planned: readonly ApiFeldPlanned[]
   selfId: string | undefined
   rekoOpening: { incidentId: string; failed: boolean } | null
+  unsent: readonly UnsentReport[]
   onOpen: (assignment: ApiFeldAssignment) => void
 }) {
   const t = useTranslations('feld')
@@ -185,6 +190,7 @@ export function FeldAssignmentFeed({
         const stopColor = assignment.group_id ? auftragColor(assignment.group_id, assignment.group_color) : undefined
         const kpMessages = assignment.kp_messages ?? []
         const lastKpMessage = kpMessages.length > 0 ? kpMessages[kpMessages.length - 1] : null
+        const unsentReport = unsent.find(report => report.incidentId === assignment.incident_id)
         return (
           <div key={`group-${assignment.incident_id}`}>
           {startsPast && <FeldDanachList planned={planned} />}
@@ -347,6 +353,7 @@ export function FeldAssignmentFeed({
               </Button>
             </div>
           )}
+          {unsentReport && <FeldUnsentLine report={unsentReport} />}
           </div>
         )
       })}

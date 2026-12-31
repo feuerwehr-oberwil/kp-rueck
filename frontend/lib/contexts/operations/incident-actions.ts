@@ -375,7 +375,27 @@ export function createIncidentActions(board: BoardMutationContext) {
               ),
             })
           } else if (!failureShownAtField()) {
-            toast.error(translateOutsideReact('notifications.operations.updateFailedTitle'), { description: translateOutsideReact('notifications.operations.updateFailedDescription') })
+            const title = translateOutsideReact('notifications.operations.updateFailedTitle')
+            const toastId = toast.error(title, {
+              description: translateOutsideReact('notifications.operations.updateFailedDescription'),
+            })
+            // An address, a pin, a priority: the card must not keep a value nobody else has. Only
+            // a text is kept, with its own retry in the field. The reload waits behind the card's
+            // other writes, as for a conflict.
+            const cardShowsRefusedValue = !Object.keys(batchedUpdates).every(isSavedTextField)
+            if (cardShowsRefusedValue && scopeAtEdit === getFieldSaveScope()) {
+              void patchQueueRef.current.run(operationId, async () => {
+                const reset = await refreshOperations()
+                toast.error(title, {
+                  id: toastId,
+                  description: translateOutsideReact(
+                    reset
+                      ? 'notifications.operations.statusNotChangedDescription'
+                      : 'notifications.operations.updateFailedStaleDescription',
+                  ),
+                })
+              })
+            }
           }
           return null
         } finally {

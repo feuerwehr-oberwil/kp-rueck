@@ -40,10 +40,12 @@ import { FeldMaterialSection } from '@/components/feld/feld-material-section'
 import { useFeldMelden } from '@/components/feld/feld-melden'
 import { FeldPersonPicker } from '@/components/feld/feld-person-picker'
 import { FeldReportsList } from '@/components/feld/feld-reports-list'
+import { FeldUnsentLine } from '@/components/feld/feld-unsent'
 import { Button } from '@/components/ui/button'
 import { topLoading } from '@/components/ui/top-loading-bar'
 import { useBootGate } from '@/lib/boot-cover'
 import { clearCookie, readCookie, writeCookie } from '@/lib/cookie'
+import { useFeldPlaces } from '@/lib/hooks/use-feld-places'
 import { useIntlLocale } from '@/lib/date-locale'
 import { withReturnTo } from '@/lib/own-path'
 import { formatTime } from '@/lib/format-time'
@@ -445,14 +447,23 @@ function FeldSurface() {
     writeCookie(INCIDENT_COOKIE, assignment.incident_id, FELD_COOKIE_SCOPE)
   }, [token, selectedPerson, linkToken, router])
 
+  /** The reports, open panels and typed texts of this person's Schadenplätze. Page-level, so a
+   *  report that fails after the crew went back to the list is said there. */
+  const { at: placeAt, leave: leavePlace, unsent } = useFeldPlaces({
+    personnelId: selectedPerson?.personnel_id,
+    token,
+    onReported: applyFieldReport,
+  })
+
   /** Leaving via «Zurück» is the crew saying they are done with this one, so it
    *  is also what forgets it — otherwise the back button would be undone by the
    *  next reload. */
   const leaveAssignment = useCallback(() => {
+    if (selectedIncidentId) leavePlace(selectedIncidentId)
     setViewMode('assignments')
     setSelectedIncidentId(null)
     clearCookie(INCIDENT_COOKIE, FELD_COOKIE_SCOPE)
-  }, [])
+  }, [selectedIncidentId, leavePlace])
 
   // (The person is no longer restored from the picker: since plan 26 a returning
   // device holds a *bound* token and the mount effect above uses it directly, so
@@ -662,12 +673,12 @@ function FeldSurface() {
           assignment={selectedAssignment}
           personnelId={selectedPerson?.personnel_id}
           token={token}
+          place={placeAt(selectedAssignment.incident_id)}
           messageChips={messageChips}
           driverMessageChips={driverMessageChips}
           requestMaterials={requestMaterials}
           // A sent request shows up in «Angefordert» at once, not on the next poll.
           onSent={() => { if (selectedPerson) void loadAssignments(selectedPerson.personnel_id, { silent: true }) }}
-          onReported={applyFieldReport}
           onRapportSaved={applyRapportState}
         />
 
@@ -697,6 +708,14 @@ function FeldSurface() {
         {!checkedIn && !ended && !(syncFailed && !syncedAt) && (
           <FeldCheckIn checkIn={checkIn} planFrom={planFrom} planUntil={planUntil} />
         )}
+
+        {/* The KP took the Schadenplatz off this person's list while a report was out: no row to
+            say it under. */}
+        {unsent
+          .filter(report => !feed.some(row => row.incident_id === report.incidentId))
+          .map(report => (
+            <FeldUnsentLine key={report.incidentId} report={report} address={report.address} />
+          ))}
 
         {/* The Magazin's inventory, when the Materialwart has nothing else on:
             then it IS their page, and it opens the screen. Somebody who is also
@@ -730,6 +749,7 @@ function FeldSurface() {
             planned={planned}
             selfId={selectedPerson?.personnel_id}
             rekoOpening={rekoOpening}
+            unsent={unsent}
             onOpen={assignment => void openAssignment(assignment)}
           />
         )}

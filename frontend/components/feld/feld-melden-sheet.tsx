@@ -61,6 +61,11 @@ import { asIncidentType, INCIDENT_TYPES } from '@/lib/types/incidents'
 import { getIncidentTypeLabel } from '@/lib/incident-types'
 import type { IncidentPriority, IncidentType } from '@/lib/types/incidents'
 import { CONTACT_PHONE_MAX, sanitizePhoneInput } from '@/lib/utils'
+import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
+import { useTabDraft } from '@/lib/hooks/use-tab-draft'
+import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
+import { decodeJwtPayload } from '@/lib/jwt-payload'
+import { addressAsTyped, draftNumber, draftText, readTabDraft } from '@/lib/utils/tab-draft'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { DuplicateHint } from '@/components/duplicates/duplicate-hint'
 import { useDuplicateCandidates } from '@/lib/hooks/use-duplicate-candidates'
@@ -153,24 +158,30 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
   const t = useTranslations('feld.melden')
   const tPriority = useTranslations('incidents.priority')
   const tDuplicates = useTranslations('duplicates')
+  // A new Meldung is kept for this tab, per Ereignis and person: a phone that drops the tab, or
+  // the switch between list and detail, brings it back. A correction is not: it asks on closing.
+  const draftKey = editing ? null : `feld-melden-draft:${String(decodeJwtPayload(token)?.event_id)}:${personnelId}`
+  const [kept] = useState(() => (draftKey ? readTabDraft(draftKey) : null))
   // Prefilled from the Meldung in edit mode. The page keys this component by
   // incident id, so opening a different one remounts rather than carrying the
   // last one's text across.
-  const [type, setType] = useState<IncidentType>(asIncidentType(editing?.type))
-  const [title, setTitle] = useState(editing?.title ?? '')
-  const [priority, setPriority] = useState<IncidentPriority>(asPriority(editing?.priority))
-  const [address, setAddress] = useState<string | null>(editing?.location_address ?? null)
-  const [lat, setLat] = useState<number | null>(editing?.location_lat ? Number(editing.location_lat) : null)
-  const [lng, setLng] = useState<number | null>(editing?.location_lng ? Number(editing.location_lng) : null)
-  const [description, setDescription] = useState(editing?.description ?? '')
+  const [type, setType] = useState<IncidentType>(asIncidentType(editing?.type ?? draftText(kept?.type)))
+  const [title, setTitle] = useState(editing?.title ?? draftText(kept?.title))
+  const [priority, setPriority] = useState<IncidentPriority>(asPriority(editing?.priority ?? draftText(kept?.priority)))
+  const [address, setAddress] = useState<string | null>(editing?.location_address ?? (draftText(kept?.address) || null))
+  /** The address as it stands in the field while somebody types, before it is taken. */
+  const [typedAddress, setTypedAddress] = useState<string | null>(null)
+  const [lat, setLat] = useState<number | null>(editing?.location_lat ? Number(editing.location_lat) : draftNumber(kept?.lat))
+  const [lng, setLng] = useState<number | null>(editing?.location_lng ? Number(editing.location_lng) : draftNumber(kept?.lng))
+  const [description, setDescription] = useState(editing?.description ?? draftText(kept?.description))
   /** «Weitere Hinweise» — the board's Notizen, separate from the Meldung it is
    *  notes about. Offered to a crew as well as the phone desk: somebody
    *  standing in front of the thing often has the caretaker's number in their
    *  hand, and the alternative was radioing it in. */
-  const [notes, setNotes] = useState(editing?.internal_notes ?? '')
-  const [takeOver, setTakeOver] = useState(false)
-  const [contact, setContact] = useState(editing?.contact ?? '')
-  const [contactPhone, setContactPhone] = useState(editing?.contact_phone ?? '')
+  const [notes, setNotes] = useState(editing?.internal_notes ?? draftText(kept?.notes))
+  const [takeOver, setTakeOver] = useState(kept?.takeOver === true)
+  const [contact, setContact] = useState(editing?.contact ?? draftText(kept?.contact))
+  const [contactPhone, setContactPhone] = useState(editing?.contact_phone ?? draftText(kept?.contactPhone))
   const [locating, setLocating] = useState(false)
   const [sending, setSending] = useState(false)
   /** Which half of the sheet is on screen. `review` is never reachable with an
@@ -181,6 +192,24 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
    *  fields. Not before — a red field before anybody typed is a complaint about nothing. */
   const [tried, setTried] = useState(false)
 
+  const where = addressAsTyped({ address, lat, lng }, typedAddress)
+  const fields = { type, title, priority, ...where, description, notes, takeOver, contact, contactPhone }
+  const nothingTyped =
+    where.lat === null && [where.address ?? '', title, description, notes, contact, contactPhone].every(text => !text.trim())
+  useTabDraft(draftKey, fields, nothingTyped)
+
+  const [opened] = useState(JSON.stringify(fields))
+  const closeToForm = () => {
+    setStep('form')
+    onOpenChange(false)
+  }
+  /** A correction is not kept: a swipe on one with changes asks first. */
+  const guard = useUnsavedChangesWarning({
+    isDirty: editing !== null && JSON.stringify(fields) !== opened,
+    isOpen: open,
+    onClose: closeToForm,
+  })
+
   // The phone desk never gets the switch either: they are sitting at a phone,
   // not standing in front of the thing.
   const offerTakeOver = canTakeOver && !isPhoneDesk
@@ -190,6 +219,7 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
     setTitle('')
     setPriority(DEFAULT_PRIORITY)
     setAddress(null)
+    setTypedAddress(null)
     setLat(null)
     setLng(null)
     setDescription('')
@@ -206,9 +236,10 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
    *  lose it — but coming back to a review screen for a Meldung they were in the
    *  middle of writing reads as "this was already sent". */
   const handleOpenChange = (next: boolean) => {
-    if (!next) setStep('form')
-    onOpenChange(next)
+    if (next) onOpenChange(true)
+    else guard.requestClose()
   }
+  const discardQuestion = <UnsavedChangesDialog {...guard.dialogProps} />
 
   /** What the review step lists, in the order the form asked for it. Rows with
    *  nothing in them are dropped rather than shown empty: a dash next to
@@ -446,6 +477,7 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
             {t('review.back')}
           </Button>
         </SheetFooter>
+        {discardQuestion}
       </FooterSheet>
     )
   }
@@ -497,7 +529,11 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
           address={address}
           latitude={lat}
           longitude={lng}
-          onAddressChange={setAddress}
+          onAddressChange={next => {
+            setTypedAddress(null)
+            setAddress(next)
+          }}
+          onTyping={setTypedAddress}
           onCoordinatesChange={(nextLat, nextLng) => {
             setLat(nextLat)
             setLng(nextLng)
@@ -718,6 +754,7 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
           <ChevronRight className="size-4" />
         </Button>
       </SheetFooter>
+      {discardQuestion}
     </FooterSheet>
   )
 }

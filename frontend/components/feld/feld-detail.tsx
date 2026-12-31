@@ -16,7 +16,6 @@ import { PriorityGlyph } from '@/components/ui/priority-glyph'
 import {
   apiClient,
   type ApiFeldAssignment,
-  type ApiFieldReportState,
   type ApiSchadenplatzRapport,
 } from '@/lib/api-client'
 import {
@@ -26,6 +25,7 @@ import {
   keepHouseNumber,
 } from '@/lib/feld-assignment'
 import { formatTime } from '@/lib/format-time'
+import type { FeldPlace } from '@/lib/hooks/use-feld-places'
 import { getIncidentTypeLabel } from '@/lib/incident-types'
 import { navigationUrl } from '@/lib/navigation'
 import { formatLocationForDisplay, getGlobalHomeCity } from '@/lib/utils'
@@ -39,28 +39,28 @@ function leaderInCrew(assignment: ApiFeldAssignment): boolean {
  * One Schadenplatz on /feld, under the page's identity bar: the place line, the header card
  * (address, Einsatzart, EL, the crew's times, the briefing), the field actions, «Meldungen vom
  * KP» and the Rapport. `token` and `personnelId` are the door; without both the sections that
- * write stay off. The page folds what the sections report back into its list.
+ * write stay off. `place` is what is under way here (`useFeldPlaces`). The page folds what the sections report back into its list.
  */
 export function FeldDetail({
   assignment,
   personnelId,
   token,
+  place,
   messageChips,
   driverMessageChips,
   requestMaterials,
   onSent,
-  onReported,
   onRapportSaved,
 }: {
   assignment: ApiFeldAssignment
   personnelId: string | undefined
   token: string | null
+  place: FeldPlace
   messageChips: string[]
   driverMessageChips: string[]
   requestMaterials: string[]
   /** A Meldung or request was delivered (`FeldActions` `onSent`). */
   onSent: () => void
-  onReported: (state: ApiFieldReportState) => void
   onRapportSaved: (rapport: ApiSchadenplatzRapport) => void
 }) {
   const t = useTranslations('feld')
@@ -218,12 +218,11 @@ export function FeldDetail({
           <FeldActions
             assignment={assignment}
             personnelId={personnelId}
-            token={token}
+            place={place}
             messageChips={assignment.source === 'driver' ? driverMessageChips : messageChips}
             requestMaterials={requestMaterials}
             // A sent request shows up in «Angefordert» at once, not on the next poll.
             onSent={onSent}
-            onReported={onReported}
             // The journey's third step: the footer holds the form's own
             // «Rapport abschliessen» – only when that form is actually
             // mounted on this page.

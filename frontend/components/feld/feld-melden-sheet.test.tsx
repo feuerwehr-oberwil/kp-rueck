@@ -41,10 +41,62 @@ function render(props: { isPhoneDesk?: boolean; canTakeOver?: boolean } = {}) {
   return { onReported }
 }
 
+/** The Meldung a correction starts from. */
+const CORRECTION = {
+  incident_id: 'inc-3',
+  title: 'Hauptstrasse 12',
+  type: 'oelwehr',
+  priority: 'medium',
+  description: 'Ölspur',
+  internal_notes: null,
+  location_address: 'Hauptstrasse 12',
+  location_display: 'Hauptstrasse 12',
+  location_lat: null,
+  location_lng: null,
+  contact: null,
+  contact_phone: null,
+  status: 'incoming',
+  created_at: '2026-08-17T19:14:00Z',
+  editable: true,
+  vehicles: [],
+  merged_into_id: null,
+  merged_into_label: null,
+}
+
 describe('FeldMeldenSheet', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     vi.clearAllMocks()
     createFeldIncident.mockResolvedValue({ incident_id: 'inc-9', takeover: 'none' })
+  })
+
+  it('brings a Meldung back after the sheet was taken down, and an empty form once it was sent', async () => {
+    const user = userEvent.setup()
+    const sheet = <FeldMeldenSheet open onOpenChange={vi.fn()} personnelId="p-1" token="tok" onReported={vi.fn()} />
+    const first = renderWithIntl(sheet)
+    await user.type(screen.getByLabelText('Ort'), 'Baumgasse 7')
+    await user.type(screen.getByLabelText('Weitere Hinweise'), 'Schlüssel beim Abwart')
+    first.unmount()
+
+    const second = renderWithIntl(sheet)
+    expect(screen.getByLabelText('Ort')).toHaveValue('Baumgasse 7')
+    expect(screen.getByLabelText('Weitere Hinweise')).toHaveValue('Schlüssel beim Abwart')
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    await user.click(screen.getByRole('button', { name: 'Meldung absetzen' }))
+    await waitFor(() => expect(createFeldIncident).toHaveBeenCalledOnce())
+    second.unmount()
+
+    renderWithIntl(sheet)
+    expect(screen.getByLabelText('Ort')).toHaveValue('')
+  })
+
+  it('shows the next person on this phone nothing of the last one\'s Meldung', async () => {
+    const user = userEvent.setup()
+    const first = renderWithIntl(<FeldMeldenSheet open onOpenChange={vi.fn()} personnelId="p-1" token="tok" onReported={vi.fn()} />)
+    await user.type(screen.getByLabelText('Ort'), 'Baumgasse 7')
+    first.unmount()
+    renderWithIntl(<FeldMeldenSheet open onOpenChange={vi.fn()} personnelId="p-2" token="tok" onReported={vi.fn()} />)
+    expect(screen.getByLabelText('Ort')).toHaveValue('')
   })
 
   it('sends nothing until the review step has been read', async () => {
@@ -177,27 +229,7 @@ describe('FeldMeldenSheet', () => {
   it('corrects a Meldung it was handed, prefilled and without the takeover switch', async () => {
     const user = userEvent.setup()
     const onReported = vi.fn()
-    const report = {
-      incident_id: 'inc-3',
-      title: 'Hauptstrasse 12',
-      type: 'oelwehr',
-      priority: 'medium',
-      description: 'Ölspur',
-      internal_notes: null,
-      location_address: 'Hauptstrasse 12',
-      location_display: 'Hauptstrasse 12',
-      location_lat: null,
-      location_lng: null,
-      contact: null,
-      contact_phone: null,
-      status: 'incoming',
-      created_at: '2026-08-17T19:14:00Z',
-      editable: true,
-      vehicles: [],
-      merged_into_id: null,
-      merged_into_label: null,
-    }
-    updateFeldReport.mockResolvedValue({ ...report, location_address: 'Hauptstrasse 21' })
+    updateFeldReport.mockResolvedValue({ ...CORRECTION, location_address: 'Hauptstrasse 21' })
 
     renderWithIntl(
       <FeldMeldenSheet
@@ -205,7 +237,7 @@ describe('FeldMeldenSheet', () => {
         onOpenChange={vi.fn()}
         personnelId="p-1"
         token="tok"
-        editing={report}
+        editing={CORRECTION}
         onReported={onReported}
       />,
     )
@@ -227,21 +259,27 @@ describe('FeldMeldenSheet', () => {
     expect(onReported).toHaveBeenCalledOnce()
   })
 
+  it('asks before a swipe throws a changed correction away; an unchanged one just closes', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    renderWithIntl(
+      <FeldMeldenSheet open onOpenChange={onOpenChange} personnelId="p-1" token="tok" editing={CORRECTION} onReported={vi.fn()} />,
+    )
+    await user.type(screen.getByLabelText('Ort'), 'a')
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: 'Verwerfen' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it('says «too late, use the radio» when the KP took the Meldung over meanwhile (409 / feld_report_taken_over)', async () => {
     const user = userEvent.setup()
-    const report = {
-      incident_id: 'inc-3', title: 'Hauptstrasse 12', type: 'oelwehr', priority: 'medium',
-      description: 'Ölspur', internal_notes: null, location_address: 'Hauptstrasse 12',
-      location_display: 'Hauptstrasse 12', location_lat: null, location_lng: null, contact: null,
-      contact_phone: null, status: 'incoming', created_at: '2026-08-17T19:14:00Z', editable: true, vehicles: [],
-      merged_into_id: null, merged_into_label: null,
-    }
     // The message is whatever the client localized it to — the sheet must not depend on it.
     updateFeldReport.mockRejectedValue(
       new ApiError('Le PC a déjà repris cette annonce.', 409, true, 'feld_report_taken_over'),
     )
     renderWithIntl(
-      <FeldMeldenSheet open onOpenChange={vi.fn()} personnelId="p-1" token="tok" editing={report} onReported={vi.fn()} />,
+      <FeldMeldenSheet open onOpenChange={vi.fn()} personnelId="p-1" token="tok" editing={CORRECTION} onReported={vi.fn()} />,
     )
 
     await user.click(screen.getByRole('button', { name: 'Weiter' }))

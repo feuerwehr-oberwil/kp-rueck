@@ -705,6 +705,8 @@ export default function MapPage() {
               ) : closureModeActive ? (
                 <ClosuresPanel
                   closures={closureList.closures}
+                  status={closureList.status}
+                  onReload={() => void closureList.reload()}
                   selectedId={selectedClosureId}
                   onSelect={selectClosure}
                   draft={closureDraft}

@@ -53,5 +53,13 @@ export function useClosures(eventId: string | null | undefined) {
     [refresh],
   )
 
-  return { closures: query.data ?? NO_CLOSURES, create, rename, remove }
+  return {
+    closures: query.data ?? NO_CLOSURES,
+    /** Whether the list is an answer: an empty one says «none» only when it is «loaded». */
+    status: query.data ? "loaded" as const : query.isError && !query.isFetching ? "failed" as const : "loading" as const,
+    create,
+    rename,
+    remove,
+    reload: refresh,
+  }
 }

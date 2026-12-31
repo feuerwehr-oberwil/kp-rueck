@@ -364,6 +364,8 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
     text is flushed on `pagehide` and does not ask.
   - Drafts are scoped to user + Ereignis. A user switch drops them, and a queued write of the
     previous user is not sent – nor a queued text across a sign-out and back in.
+  - A form that is not a field of a card (`/alarm`, `/feld`, «Neuer Einsatz») keeps what is typed for
+    this tab with `lib/utils/tab-draft.ts`, one key per person and Ereignis (`/alarm`: per link).
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's
     `IncidentTextField`.
 - **Connection notice** (`components/connection-notice.tsx`): it stands IN the page head, never as a

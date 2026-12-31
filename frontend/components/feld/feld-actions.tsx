@@ -29,8 +29,9 @@
  */
 
 import { formatTime } from '@/lib/format-time'
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
+import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useIntlLocale } from '@/lib/date-locale'
 import {
   CarTaxiFront,
@@ -49,11 +50,11 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { apiClient, type ApiFeldAssignment, type ApiFieldReportState, type ApiFieldRequestCreate } from '@/lib/api-client'
-import { ApiError } from '@/lib/api/types/common'
+import { apiClient, type ApiFeldAssignment, type ApiFieldRequestCreate } from '@/lib/api-client'
 import { fieldRequestLabel, fieldSideState } from '@/lib/field-requests'
 import { randomUuid } from '@/lib/utils/validation'
-import { deliveryReducer, IDLE, isBusy, type FeldActionKind } from '@/lib/feld-delivery'
+import { isBusy } from '@/lib/feld-delivery'
+import type { FeldPanel, FeldPlace } from '@/lib/hooks/use-feld-places'
 import { formatPickupSince, formatPickupWaiting } from '@/lib/pickup'
 import { rapportApplies } from '@/lib/rapport-visibility'
 import { ShellLoader } from '@/components/ui/shell-loader'
@@ -68,48 +69,20 @@ const focusOnMount = (el: HTMLElement | null) => el?.focus()
 // still carries the eye there and Tab goes on into the panel, not past it to the footer.
 const focusInPlace = (el: HTMLElement | null) => el?.focus({ preventScroll: true })
 
-/**
- * Which follow-up panel is open. Exactly one at a time, so the phone never
- * shows two questions competing for the same thumb.
- *
- * `pickup-followup` is the one that opens by itself, right after *beendet*.
- */
-export type FeldPanel =
-  | 'none'
-  | 'confirm-arrived'
-  | 'confirm-complete'
-  | 'pickup-followup'
-  | 'pickup'
-  | 'message'
-  | 'request-material'
-  | 'request-personnel'
-
 /** How long a green "übermittelt" line stays before the panel goes quiet again. */
 const CONFIRMATION_MS = 6000
-
-/**
- * Annotated because ``run`` closes over itself to build the retry — without an
- * explicit type TypeScript cannot infer a self-referencing initializer.
- */
-type RunFn = (
-  which: FeldActionKind,
-  label: string,
-  action: () => Promise<ApiFieldReportState | void>,
-  /** Runs once the KP has it – after the first send or after «Erneut senden» alike. */
-  onDelivered?: () => void,
-) => Promise<void>
 
 export interface FeldActionsProps {
   assignment: ApiFeldAssignment
   personnelId: string
-  token: string
+  /** This Schadenplatz's reports, open panel and typed text, held by the page
+   *  (`useFeldPlaces`): they outlive this view. */
+  place: FeldPlace
   messageChips: string[]
   /** The station's material names for «Material nötig» (R13). */
   requestMaterials?: string[]
   /** A Meldung or request was delivered — reload so «Angefordert» shows it. */
   onSent?: () => void
-  /** Report the new server state up so the list row re-renders. */
-  onReported: (state: ApiFieldReportState) => void
   /** The Rapport form is on this page: on the Rapport step the footer holds this slot, and
    *  the form puts its own «Rapport abschliessen» into it (`FeldRapportForm` `submitSlot`) –
    *  one button, the form's submit with its checks. When absent the rapport step stays a
@@ -126,11 +99,10 @@ function toDate(value: string | null): Date | null {
 export function FeldActions({
   assignment,
   personnelId,
-  token,
+  place,
   messageChips,
   requestMaterials = [],
   onSent,
-  onReported,
   rapportSubmitSlot,
 }: FeldActionsProps) {
   const t = useTranslations('feld.actions')
@@ -138,27 +110,15 @@ export function FeldActions({
   const tAsk = useTranslations('feld.ask')
   const tRequest = useTranslations('feld.requests')
   const intlLocale = useIntlLocale()
-  const [panel, setPanel] = useState<FeldPanel>('none')
-  const [note, setNote] = useState(assignment.pickup_note ?? '')
-  const [message, setMessage] = useState('')
-  // The structured request being filled in (R13): what, how many, a note.
-  const [askItem, setAskItem] = useState('')
-  const [askQuantity, setAskQuantity] = useState(1)
-  const [askNote, setAskNote] = useState('')
-  // What the fields hold now, for a retry: its closure is from the render of the first tap.
-  const draftRef = useRef({ note, message, ask: '' })
-  draftRef.current = { note, message, ask: JSON.stringify([askItem, askQuantity, askNote]) }
+  const { delivery, panel, setPanel, setDraft } = place
+  const { message, askItem, askQuantity, askNote } = place.draft
+  const note = place.draft.note ?? assignment.pickup_note ?? ''
+  /** What the list calls this place if it has left the list by the time a report fails. */
+  const address = assignment.location_display ?? assignment.location_address ?? assignment.incident_title
   // A send with nothing to send says so under the field (INT-07), never a silently greyed
   // button. A material request needs a material OR a note; a Verstärkung can go bare.
   const messageField = useRequiredField('feld-message', message, t('messageRequired'))
   const askItemField = useRequiredField('feld-ask-item', askItem.trim() || askNote.trim(), tAsk('materialRequired'))
-  // One state machine for all four reports: pending → sent | failed. A tap that
-  // silently does nothing is the thing being fixed here, so every path ends in
-  // a visible answer.
-  const [delivery, dispatch] = useReducer(deliveryReducer, IDLE)
-  // What "Erneut senden" repeats. Held in a ref rather than in state: it is a
-  // closure over the request, not something the render reads.
-  const retryRef = useRef<(() => void) | null>(null)
   // Set by «Abbrechen» in the footer's question: the step button that comes back takes the focus.
   const returnFocusRef = useRef(false)
   const takeReturnedFocus = (el: HTMLButtonElement | null) => {
@@ -166,7 +126,6 @@ export function FeldActions({
     returnFocusRef.current = false
     el.focus()
   }
-  const attemptRef = useRef(0)
 
   const busy = delivery.status === 'pending'
 
@@ -189,46 +148,27 @@ export function FeldActions({
   // The confirmation is a receipt, not a permanent banner — but it has to stay
   // long enough to be read by somebody holding a hose. A failure never expires:
   // it is the one state the crew must act on.
+  const clearReceipt = useEffectEvent(place.clearReceipt)
   useEffect(() => {
     if (delivery.status !== 'sent') return
-    const timer = setTimeout(() => dispatch({ type: 'clear' }), CONFIRMATION_MS)
+    const timer = setTimeout(() => clearReceipt(), CONFIRMATION_MS)
     return () => clearTimeout(timer)
   }, [delivery])
 
-  const run = useCallback<RunFn>(
-    async (which, label, action, onDelivered) => {
-      const attempt = attemptRef.current + 1
-      attemptRef.current = attempt
-      retryRef.current = () => {
-        void run(which, label, action, onDelivered)
-      }
-      dispatch({ type: 'send', action: which, label, attempt })
-      try {
-        const state = await action()
-        if (state) onReported(state)
-        dispatch({ type: 'settled', ok: true, attempt })
-        onDelivered?.()
-      } catch (err) {
-        console.error('Field action failed:', err)
-        dispatch({ type: 'settled', ok: false, attempt, archived: ApiError.archivedReason(err) !== undefined })
-      }
-    },
-    [onReported],
-  )
-
   const handleArrived = () => {
     setPanel('none')
-    return run('arrived', t('arrived'), () =>
+    return place.send('arrived', t('arrived'), address, token =>
       apiClient.feldReportArrived(assignment.incident_id, personnelId, token),
     )
   }
 
   const handleComplete = () => {
     setPanel('none')
-    return run(
+    return place.send(
       'complete',
       t('complete'),
-      () => apiClient.feldReportComplete(assignment.incident_id, personnelId, token),
+      address,
+      token => apiClient.feldReportComplete(assignment.incident_id, personnelId, token),
       // The question is asked only once the report has actually landed — an
       // "Abholung nötig" attached to a beendet-Meldung that never arrived would
       // be a crew waiting for a car nobody was told to send.
@@ -238,14 +178,30 @@ export function FeldActions({
 
   const handlePickup = async (needed: boolean) => {
     const label = needed ? tPickup('needPickup') : tPickup('selfReturn')
-    // The note is read at call time on purpose: a retry after a failed send must
-    // carry whatever is in the field now, not a stale copy.
-    await run(
+    let sentNote: string | null = null
+    await place.send(
       'pickup',
       label,
+      address,
+      token => {
+        // Read at call time on purpose: a retry after a failed send must carry whatever is in
+        // the field now, not a stale copy.
+        sentNote = place.now().draft.note
+        return apiClient.feldReportPickup(
+          assignment.incident_id,
+          personnelId,
+          token,
+          needed,
+          needed ? (sentNote ?? assignment.pickup_note ?? '') : null,
+        )
+      },
       () =>
-        apiClient.feldReportPickup(assignment.incident_id, personnelId, token, needed, needed ? draftRef.current.note : null),
-      () => setPanel(open => (open === 'pickup' || open === 'pickup-followup' ? 'none' : open)),
+        place.update(now => ({
+          ...now,
+          // The KP has it: from here the field shows the KP's note, unless it was changed since.
+          draft: now.draft.note === sentNote ? { ...now.draft, note: null } : now.draft,
+          panel: now.panel === 'pickup' || now.panel === 'pickup-followup' ? 'none' : now.panel,
+        })),
     )
   }
 
@@ -257,18 +213,21 @@ export function FeldActions({
     // so the server recognises the repeat instead of opening a second request.
     const payload: ApiFieldRequestCreate = { message: trimmed, client_request_id: randomUuid() }
     const sentWith = message
-    await run(
+    await place.send(
       'message',
       trimmed,
-      () => apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload),
+      address,
+      token => apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload),
       () => {
         onSent?.()
         // The typed text survives a failure — the input is only cleared once the KP
         // has it. Retyping a Meldung in the rain is not an acceptable retry. A text
         // changed since the send is not at the KP yet: it stays.
-        if (draftRef.current.message !== sentWith) return
-        setMessage('')
-        setPanel(open => (open === 'message' ? 'none' : open))
+        place.update(now =>
+          now.draft.message === sentWith
+            ? { ...now, draft: { ...now.draft, message: '' }, panel: now.panel === 'message' ? 'none' : now.panel }
+            : now,
+        )
       },
     )
   }
@@ -276,9 +235,7 @@ export function FeldActions({
   /** Open the «what, how many» picker — with a sensible count for each kind. */
   const openAsk = (kind: 'material' | 'personnel') => {
     askItemField.reset()
-    setAskItem('')
-    setAskNote('')
-    setAskQuantity(kind === 'personnel' ? 2 : 1)
+    setDraft({ askKind: kind, askItem: '', askNote: '', askQuantity: kind === 'personnel' ? 2 : 1 })
     setPanel(kind === 'material' ? 'request-material' : 'request-personnel')
   }
 
@@ -296,16 +253,24 @@ export function FeldActions({
       { kind, text: payload.message || null, item: payload.item ?? null, quantity: askQuantity, label: '' },
       tRequest,
     )
-    const sentWith = draftRef.current.ask
     // Built once per tap; «Erneut senden» repeats exactly this request.
-    await run(
+    await place.send(
       'message',
       label,
-      () => apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload),
+      address,
+      token => apiClient.feldSendMessage(assignment.incident_id, personnelId, token, payload),
       () => {
         onSent?.()
         // A request changed since the send is a new one: it stays open.
-        if (draftRef.current.ask === sentWith) setPanel(open => (open === `request-${kind}` ? 'none' : open))
+        place.update(now =>
+          now.draft.askItem === askItem && now.draft.askQuantity === askQuantity && now.draft.askNote === askNote
+            ? {
+                ...now,
+                draft: { ...now.draft, askItem: '', askNote: '', askQuantity: 1 },
+                panel: now.panel === `request-${kind}` ? 'none' : now.panel,
+              }
+            : now,
+        )
       },
     )
   }
@@ -455,7 +420,7 @@ export function FeldActions({
       </Button>
     </div>
   ) : reportFailed ? (
-    <Button size="lg" variant="outline" className="h-12 w-full" onClick={() => retryRef.current?.()}>
+    <Button size="lg" variant="outline" className="h-12 w-full" onClick={() => place.retry()}>
       <RefreshCw className="size-4" />
       {t('retry')}
     </Button>
@@ -507,7 +472,7 @@ export function FeldActions({
       <Input
         placeholder={tPickup('notePlaceholder')}
         value={note}
-        onChange={e => setNote(e.target.value)}
+        onChange={e => setDraft({ note: e.target.value })}
         className="text-sm"
       />
       <div className="grid grid-cols-1 gap-2">
@@ -647,7 +612,7 @@ export function FeldActions({
                 size="lg"
                 variant="outline"
                 className="w-full"
-                onClick={() => retryRef.current?.()}
+                onClick={() => place.retry()}
               >
                 <RefreshCw className="size-4" />
                 {t('retry')}
@@ -744,7 +709,7 @@ export function FeldActions({
           <Input
             placeholder={tPickup('notePlaceholder')}
             value={note}
-            onChange={e => setNote(e.target.value)}
+            onChange={e => setDraft({ note: e.target.value })}
             className="text-sm"
           />
           <Button size="lg" className="w-full" disabled={busy} onClick={() => void handlePickup(true)}>
@@ -809,7 +774,7 @@ export function FeldActions({
               placeholder={t('messagePlaceholder')}
               value={message}
               maxLength={500}
-              onChange={e => setMessage(e.target.value)}
+              onChange={e => setDraft({ message: e.target.value })}
               onKeyDown={e => {
                 if (e.key === 'Enter' && messageField.check()) void handleMessage(message)
               }}
@@ -841,7 +806,7 @@ export function FeldActions({
                 value={askItem}
                 maxLength={120}
                 autoComplete="off"
-                onChange={e => setAskItem(e.target.value)}
+                onChange={e => setDraft({ askItem: e.target.value })}
                 className="h-11 text-sm"
               />
               <FormMessage id={formMessageId('feld-ask-item')}>{askItemField.error}</FormMessage>
@@ -852,7 +817,7 @@ export function FeldActions({
                       key={name}
                       variant={askItem.trim() === name ? 'selected' : 'secondary'}
                       size="sm"
-                      onClick={() => setAskItem(name)}
+                      onClick={() => setDraft({ askItem: name })}
                     >
                       {name}
                     </Button>
@@ -870,7 +835,7 @@ export function FeldActions({
               size="icon"
               aria-label={tAsk('decrease')}
               disabled={askQuantity <= 1}
-              onClick={() => setAskQuantity(q => Math.max(1, q - 1))}
+              onClick={() => setDraft({ askQuantity: Math.max(1, askQuantity - 1) })}
             >
               <Minus className="size-4" />
             </Button>
@@ -882,7 +847,7 @@ export function FeldActions({
               size="icon"
               aria-label={tAsk('increase')}
               disabled={askQuantity >= 99}
-              onClick={() => setAskQuantity(q => Math.min(99, q + 1))}
+              onClick={() => setDraft({ askQuantity: Math.min(99, askQuantity + 1) })}
             >
               <Plus className="size-4" />
             </Button>
@@ -893,7 +858,7 @@ export function FeldActions({
               value={askItem}
               maxLength={120}
               autoComplete="off"
-              onChange={e => setAskItem(e.target.value)}
+              onChange={e => setDraft({ askItem: e.target.value })}
               className="h-11 text-sm"
             />
           )}
@@ -902,11 +867,14 @@ export function FeldActions({
             value={askNote}
             maxLength={500}
             autoComplete="off"
-            onChange={e => setAskNote(e.target.value)}
+            onChange={e => setDraft({ askNote: e.target.value })}
             className="h-11 text-sm"
           />
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setPanel('message')}>
+            <Button variant="outline" disabled={busy} onClick={() => {
+              setDraft({ askItem: '', askNote: '' })
+              setPanel('message')
+            }}>
               {t('cancel')}
             </Button>
             <Button
