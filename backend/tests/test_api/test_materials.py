@@ -506,6 +506,19 @@ async def test_a_modul_rename_tells_connected_boards(editor_client: AsyncClient,
 
 @pytest.mark.asyncio
 @pytest.mark.api
+async def test_a_new_order_of_the_depot_tells_connected_boards(editor_client: AsyncClient, monkeypatch):
+    """A connected board reads the depot again on a material event only."""
+    from unittest.mock import AsyncMock
+
+    broadcast = AsyncMock()
+    monkeypatch.setattr("app.api.materials.broadcast_material_update", broadcast)
+    body = {"categories": [{"category": "Depot", "sort_order": 1}]}
+    assert (await editor_client.post("/api/materials/categories/sort-order", json=body)).status_code == 200
+    broadcast.assert_awaited_once_with({"categories": ["Depot"]}, "update")
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_the_module_list_brings_each_moduls_materials(editor_client: AsyncClient):
     """Every board load reads this list: in order, each Modul with its own materials."""
 

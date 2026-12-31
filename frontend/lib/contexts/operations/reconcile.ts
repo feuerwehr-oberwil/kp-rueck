@@ -1,8 +1,9 @@
 /**
- * One board load, reconciled: the fetched incidents, roster, depot, fleet,
+ * A load of the cards, reconciled: the fetched incidents, roster, fleet,
  * special functions, assignments, Reko summaries and Aufträge of ONE Ereignis
- * turned into the cards, the event-scoped roster, the material deployment and
- * the routes the board draws. `reconcileEvent` is the part a share-link display
+ * turned into the cards, the event-scoped roster and the routes the board
+ * draws. `withDeployment` and `withRekoSummaries` lay the depot and the Reko
+ * over cards that are there already. `reconcileEvent` is the part a share-link display
  * runs too (lib/viewer-data), so the wall and the board read alike.
  * `deriveAuftragState` then reads what the routes mean for the rest of the
  * board – on every state change, not only per load, because the Auftrag
@@ -31,7 +32,6 @@ import { apiIncidentGroupToGroup, apiIncidentToOperation, rekoDangerTypes } from
 export interface EventSnapshot {
   apiIncidents: ApiIncident[]
   personnelList: Person[]
-  materialsList: Material[]
   vehiclesList: ApiVehicle[]
   specialFunctions: ApiEventSpecialFunctionResponse[]
   assignmentsByIncident: Record<string, ApiAssignment[]>
@@ -42,7 +42,6 @@ export interface EventSnapshot {
 export interface EventState {
   ops: Operation[]
   eventScopedPersonnel: Person[]
-  eventScopedMaterials: Material[]
   /** The Aufträge, in `position` order. */
   groups: IncidentGroup[]
 }
@@ -50,7 +49,6 @@ export interface EventState {
 /** The rows `reconcileEvent` reads: the board's own and the share payload's narrower ones fit. */
 export interface EventRows {
   personnelList: Person[]
-  materialsList: Material[]
   vehiclesList: ReadonlyArray<Pick<ApiVehicle, "id" | "name" | "radio_call_sign" | "display_order">>
   specialFunctions: ReadonlyArray<
     Pick<ApiEventSpecialFunctionResponse, "personnel_id" | "function_type" | "vehicle_id" | "vehicle_name">
@@ -70,14 +68,20 @@ export interface EventRows {
 
 export function buildEventState({ apiIncidents, rekoSummaries, apiGroups, ...rows }: EventSnapshot): EventState {
   const ops = apiIncidents.map(apiIncidentToOperation)
-  const { eventScopedPersonnel, eventScopedMaterials } = reconcileEvent(ops, rows)
+  const eventScopedPersonnel = reconcileEvent(ops, rows)
+  return { ops: withRekoSummaries(ops, rekoSummaries), eventScopedPersonnel, groups: apiGroups.map(apiIncidentGroupToGroup) }
+}
 
-  ops.forEach(op => {
-    const summary = rekoSummaries.summaries[op.id]
-    if (summary?.has_completed_reko) {
-      const dangerTypes = rekoDangerTypes(summary.dangers_json)
-      op.hasCompletedReko = true
-      op.rekoSummary = {
+/** The cards with their filed Reko on them, as the summaries of the Ereignis say it. */
+export function withRekoSummaries(ops: readonly Operation[], { summaries }: ApiEventRekoSummariesResponse): Operation[] {
+  return ops.map((op) => {
+    const summary = summaries[op.id]
+    if (!summary?.has_completed_reko) return op.rekoSummary ? { ...op, rekoSummary: null } : op
+    const dangerTypes = rekoDangerTypes(summary.dangers_json)
+    return {
+      ...op,
+      hasCompletedReko: true,
+      rekoSummary: {
         isRelevant: summary.is_relevant ?? null,
         hasDangers: dangerTypes.length > 0,
         dangerTypes,
@@ -86,29 +90,36 @@ export function buildEventState({ apiIncidents, rekoSummaries, apiGroups, ...row
         estimatedDuration: summary.effort_json?.estimated_duration_hours ?? null,
         summaryText: summary.summary_text ?? null,
         photos: summary.photos_json ?? [],
-      }
+      },
     }
   })
+}
 
-  return { ops, eventScopedPersonnel, eventScopedMaterials, groups: apiGroups.map(apiIncidentGroupToGroup) }
+/**
+ * The depot with its deployment: what stands on one of these cards is «assigned». Only the
+ * deployment – a unit's readiness (`outOfService`) passes through and beats this field wherever
+ * the state is read (see `materialResourceState`).
+ */
+export function withDeployment(materials: readonly Material[], ops: readonly Operation[]): Material[] {
+  const deployed = new Set(ops.flatMap((op) => op.materials))
+  return materials.map((material) => ({ ...material, status: deployed.has(material.id) ? "assigned" : "available" }))
 }
 
 /**
  * Fills `ops` (in place) with their crew, Reko, leader, material and vehicles from the
- * assignments, in the fleet's display order, and returns the roster and the depot scoped to
- * this Ereignis: who is assigned, who holds which special function, what is deployed.
+ * assignments, in the fleet's display order, and returns the roster scoped to this Ereignis:
+ * who is assigned and who holds which special function.
  */
 export function reconcileEvent(
   ops: Operation[],
-  { personnelList, materialsList, vehiclesList, specialFunctions, assignmentsByIncident }: EventRows,
-): Pick<EventState, "eventScopedPersonnel" | "eventScopedMaterials"> {
+  { personnelList, vehiclesList, specialFunctions, assignmentsByIncident }: EventRows,
+): Person[] {
   const rekoPersonnelIds = new Set<string>()
   const driverPersonnelIds = new Map<string, { vehicleId: string; vehicleName: string }>()
   const magazinPersonnelIds = new Set<string>()
   const telefondienstPersonnelIds = new Set<string>()
   const kommandopostenPersonnelIds = new Set<string>()
   const assignedPersonIds = new Set<string>()
-  const assignedMaterialIds = new Set<string>()
 
   // Process special functions (single fetch, used for both reko filtering and availability)
   for (const func of specialFunctions) {
@@ -176,7 +187,6 @@ export function reconcileEvent(
       } else if (assignment.resource_type === "material") {
         operation.materials.push(assignment.resource_id)
         operation.materialAssignments.set(assignment.resource_id, assignment.id)
-        assignedMaterialIds.add(assignment.resource_id)
       } else if (assignment.resource_type === "vehicle") {
         const vehicle = vehicleById.get(assignment.resource_id)
         if (vehicle) {
@@ -200,7 +210,7 @@ export function reconcileEvent(
     ops.forEach(op => op.vehicles.sort((a, b) => (vehicleOrder.get(a.vehicleId) ?? 0) - (vehicleOrder.get(b.vehicleId) ?? 0)))
   }
 
-  const eventScopedPersonnel = personnelList.map((person): Person => ({
+  return personnelList.map((person): Person => ({
     ...person,
     status: assignedPersonIds.has(person.id) ? "assigned" : "available",
     isReko: rekoPersonnelIds.has(person.id),
@@ -211,21 +221,6 @@ export function reconcileEvent(
     isTelefondienst: telefondienstPersonnelIds.has(person.id),
     isKommandoposten: kommandopostenPersonnelIds.has(person.id),
   }))
-
-  // Update material DEPLOYMENT based on the assignments of this Ereignis.
-  //
-  // Only deployment. This used to be the whole state — a plain ternary over
-  // the assignments — which silently overwrote the readiness a station had
-  // recorded: a Tauchpumpe entered as defective came back green and
-  // draggable on the next load. `outOfService` is carried through untouched
-  // by the spread and beats this field wherever the state is read (see
-  // `materialResourceState`).
-  const eventScopedMaterials = materialsList.map((material): Material => ({
-    ...material,
-    status: assignedMaterialIds.has(material.id) ? "assigned" : "available"
-  }))
-
-  return { eventScopedPersonnel, eventScopedMaterials }
 }
 
 /** What names a route's resources: the fleet, the depot and everybody who could be on a route. */

@@ -65,7 +65,10 @@ reset + poll + socket refetch) over when you touch its file; `kp/no-effect-read`
   `isError` is «the last try failed».
 - **Tests**: `renderWithIntl` brings a fresh cache; a bare `renderHook` takes
   `{ wrapper: queryWrapper() }` (`test-utils/query-wrapper.tsx`).
-- The board snapshot (`lib/contexts/operations/`) keeps its own sync; it is not a query.
+- The board snapshot (`lib/contexts/operations/`) keeps its own sync; it is not a query. A push
+  reloads the parts it touches (`lib/board-parts.ts`), and lists that must agree are one part. A
+  write that changes a list of the board without a push shows on another desk only after a full
+  load: broadcast it.
 - **UI Components**: shadcn/ui components in `components/ui/`
 
 ## First paint

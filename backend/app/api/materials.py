@@ -253,6 +253,7 @@ async def delete_material(
 @router.post("/categories/sort-order", status_code=status.HTTP_200_OK, response_model=schemas.CategorySortOrderResult)
 async def update_location_sort_orders(
     sort_update: schemas.BulkCategorySortOrderUpdate,
+    background_tasks: BackgroundTasks,
     current_user: CurrentEditor,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.CategorySortOrderResult:
@@ -270,6 +271,9 @@ async def update_location_sort_orders(
             .values(location_sort_order=category_update.sort_order)
         )
 
+    background_tasks.add_task(
+        broadcast_material_update, {"categories": [entry.category for entry in sort_update.categories]}, "update"
+    )
     return schemas.CategorySortOrderResult(updated_categories=len(sort_update.categories))
 
 

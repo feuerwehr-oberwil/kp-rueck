@@ -28,6 +28,7 @@ WsEvent = Literal[
     "personnel_update",
     "vehicle_update",
     "material_update",
+    "settings_update",
     "assignment_update",
     "planned_assignment_update",
     "closure_update",
@@ -453,6 +454,12 @@ async def broadcast_material_update(material_data: dict[str, Any], action: str =
     await ws_manager.broadcast_update(
         "material_update", {"action": action, "data": _shared_resource(material_data)}, room="operations"
     )
+
+
+async def broadcast_settings_update(key: str) -> None:
+    """A station setting was written: the open boards read the settings again. The key only –
+    a value may not be for every reader."""
+    await ws_manager.broadcast_update("settings_update", {"action": "update", "data": {"key": key}}, room="operations")
 
 
 async def broadcast_assignment_update(assignment_data: dict[str, Any], action: str = "update") -> None:

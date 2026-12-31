@@ -239,6 +239,7 @@ async def test_import_execute_replace_mode(admin_client: AsyncClient):
             new_callable=AsyncMock,
             return_value={"personnel": 5, "vehicles": 3, "materials": 10},
         ),
+        patch("app.api.admin.broadcast_material_update", new_callable=AsyncMock) as broadcast,
     ):
         files = {
             "file": ("test.xlsx", b"fake content", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -249,6 +250,8 @@ async def test_import_execute_replace_mode(admin_client: AsyncClient):
         assert data["success"] is True
         assert data["mode"] == "replace"
         assert data["counts"]["personnel"] == 5
+        # Open boards read everything again: the push names no row.
+        broadcast.assert_awaited_once_with({}, "refresh")
 
 
 @pytest.mark.asyncio

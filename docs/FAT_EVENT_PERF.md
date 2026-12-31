@@ -9,7 +9,7 @@ per-card, per-device and per-reload cost adds up. `just fat-perf` measures that 
 backend and a throttled browser, with a workload built from what real users actually did.
 
 Ported from KP Front's `just fat-perf` (its `docs/testing/fat-incident.md`), adapted to how
-this app syncs: every open board reloads the whole board on every push.
+this app syncs: every open board reloads what a push touched (`frontend/lib/board-parts.ts`).
 
 ## Calibrated against real user actions
 
@@ -58,7 +58,7 @@ Then `frontend/tests/perf/fat-event.perf.ts` runs three phases:
 
 - **Build-up.** The desks play the action log as fast as they can. Every simulated device
   has the board open the way the real one does: a socket on the `operations` room, the app's
-  own `ReloadScheduler` (200 ms debounce, single-flight), the full board load on every push,
+  own `ReloadScheduler` (200 ms debounce, single-flight), the load of what each push touched,
   the 5 s polling fallback while the socket is down, and the Aufträge and notification side
   polls. A heartbeat asks `/health` every 20 ms, so an event-loop stall shows up.
 - **Steady window.** 60 s at the record's write peak × scale (`FAT_STEADY`) against the

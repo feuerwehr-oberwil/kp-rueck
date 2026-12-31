@@ -83,11 +83,11 @@ describe("ReloadScheduler", () => {
   it("collapses a burst of debounced requests into one load", async () => {
     const l = controllableLoad()
     const s = new ReloadScheduler({ load: l.load, debounceMs: 200 })
-    s.requestDebounced()
+    s.requestDebounced("all")
     vi.advanceTimersByTime(100)
-    s.requestDebounced()
+    s.requestDebounced("all")
     vi.advanceTimersByTime(100)
-    s.requestDebounced()
+    s.requestDebounced("all")
     expect(l.load).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(200)
@@ -98,7 +98,7 @@ describe("ReloadScheduler", () => {
     const l = controllableLoad()
     const s = new ReloadScheduler({ load: l.load, debounceMs: 200, maxWaitMs: 1000 })
     for (let t = 0; t < 1000; t += 150) {
-      s.requestDebounced()
+      s.requestDebounced("all")
       vi.advanceTimersByTime(150)
     }
     expect(l.load).toHaveBeenCalledTimes(1)
@@ -107,7 +107,7 @@ describe("ReloadScheduler", () => {
   it("an explicit request answers a pending debounced one", async () => {
     const l = controllableLoad()
     const s = new ReloadScheduler({ load: l.load })
-    s.requestDebounced()
+    s.requestDebounced("all")
     void s.request()
     await l.finish()
     vi.advanceTimersByTime(1000)
@@ -143,6 +143,37 @@ describe("ReloadScheduler", () => {
     expect(l.load).toHaveBeenCalledTimes(2)
   })
 
+  it("hands one load everything asked for since the last one started", async () => {
+    const l = controllableLoad()
+    const s = new ReloadScheduler({ load: l.load })
+    void s.request()
+    expect(l.load).toHaveBeenLastCalledWith("all")
+
+    s.requestDebounced(new Set(["cards"]))
+    s.requestDebounced(new Set(["reko"]))
+    vi.advanceTimersByTime(1000)
+    await l.finish()
+    expect(l.load).toHaveBeenLastCalledWith(new Set(["cards", "reko"]))
+  })
+
+  it("a load the gate held back keeps what it was for, and the replay reads it", async () => {
+    const l = controllableLoad()
+    let open = false
+    const s = new ReloadScheduler({ load: l.load, mayAutoLoad: () => open })
+    s.requestDebounced(new Set(["material"]))
+    vi.advanceTimersByTime(1000)
+    expect(l.load).not.toHaveBeenCalled()
+
+    open = true
+    void s.replay()
+    expect(l.load).toHaveBeenLastCalledWith(new Set(["material"]))
+    await l.finish()
+
+    // Nothing asked for since: the replay cannot know what is old, so it reads everything.
+    void s.replay()
+    expect(l.load).toHaveBeenLastCalledWith("all")
+  })
+
   it("keeps going after a load rejects", async () => {
     const load = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue(undefined)
     const s = new ReloadScheduler({ load })
@@ -154,7 +185,7 @@ describe("ReloadScheduler", () => {
   it("starts nothing after dispose", async () => {
     const l = controllableLoad()
     const s = new ReloadScheduler({ load: l.load })
-    s.requestDebounced()
+    s.requestDebounced("all")
     s.dispose()
     vi.advanceTimersByTime(1000)
     await s.request()

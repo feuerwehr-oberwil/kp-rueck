@@ -151,6 +151,7 @@ async def delete_personnel(
 @router.post("/categories/sort-order", response_model=schemas.CategorySortOrderResult, status_code=status.HTTP_200_OK)
 async def update_role_sort_orders(
     sort_update: schemas.BulkCategorySortOrderUpdate,
+    background_tasks: BackgroundTasks,
     current_user: CurrentEditor,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.CategorySortOrderResult:
@@ -168,4 +169,7 @@ async def update_role_sort_orders(
             .values(role_sort_order=category_update.sort_order)
         )
 
+    background_tasks.add_task(
+        broadcast_personnel_update, {"categories": [entry.category for entry in sort_update.categories]}, "update"
+    )
     return schemas.CategorySortOrderResult(updated_categories=len(sort_update.categories))
