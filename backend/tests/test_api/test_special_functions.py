@@ -334,6 +334,92 @@ async def test_a_second_driver_on_a_vehicle_is_refused_with_its_code(
     assert response.json() == {"detail": "Dieses Fahrzeug hat bereits einen Fahrer.", "code": "vehicle_has_driver"}
 
 
+@pytest_asyncio.fixture
+async def two_drivers(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_event: Event,
+    test_personnel: Personnel,
+    test_vehicle: Vehicle,
+) -> dict[str, str]:
+    """The first person drives the first vehicle, the second person the second one. Ids by name."""
+    second = Personnel(id=uuid4(), name="Zweiter Fahrer", role="atemschutz", status="available")
+    other = Vehicle(
+        id=uuid4(), name="Zweites Fahrzeug", type="MTW", display_order=99, status="available", radio_call_sign="Omega 9"
+    )
+    db_session.add_all([second, other])
+    await db_session.commit()
+    ids = {
+        "first": str(test_personnel.id),
+        "second": str(second.id),
+        "vehicle": str(test_vehicle.id),
+        "other_vehicle": str(other.id),
+    }
+    for person, vehicle in (("first", "vehicle"), ("second", "other_vehicle")):
+        created = await editor_client.post(
+            f"/api/events/{test_event.id}/special-functions/",
+            json={"personnel_id": ids[person], "function_type": "driver", "vehicle_id": ids[vehicle]},
+        )
+        assert created.status_code == 201, created.text
+    return ids
+
+
+async def _drivers(client: AsyncClient, event: Event) -> dict[str, str]:
+    """Who drives which vehicle: vehicle id → person id."""
+    rows = (await client.get(f"/api/events/{event.id}/special-functions/")).json()
+    return {row["vehicle_id"]: row["personnel_id"] for row in rows}
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_driver_change_moves_the_person_in_one_request(
+    editor_client: AsyncClient, test_event: Event, two_drivers: dict[str, str]
+):
+    ids = two_drivers
+    change = {
+        "personnel_id": ids["second"],
+        "function_type": "driver",
+        "vehicle_id": ids["vehicle"],
+        "replaces_personnel_id": ids["first"],
+        "from_vehicle_id": ids["other_vehicle"],
+    }
+    url = f"/api/events/{test_event.id}/special-functions/"
+    first = await editor_client.post(url, json=change)
+    assert first.status_code == 201, first.text
+    assert await _drivers(editor_client, test_event) == {ids["vehicle"]: ids["second"]}
+
+    # Sent again, because the first answer got lost: the same row.
+    again = await editor_client.post(url, json=change)
+    assert (again.status_code, again.json()["id"]) == (201, first.json()["id"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+@pytest.mark.parametrize(
+    ("stale", "code"), [("replaces_personnel_id", "vehicle_has_driver"), ("from_vehicle_id", "driver_moved")]
+)
+async def test_a_refused_driver_change_leaves_both_vehicles_as_they_were(
+    editor_client: AsyncClient, test_event: Event, two_drivers: dict[str, str], stale: str, code: str
+):
+    """The board shows a driver, or a vehicle the person drives, that is not true any more: the
+    change is refused, and everybody still drives what they drove."""
+    ids = two_drivers
+    before = await _drivers(editor_client, test_event)
+    response = await editor_client.post(
+        f"/api/events/{test_event.id}/special-functions/",
+        json={
+            "personnel_id": ids["second"],
+            "function_type": "driver",
+            "vehicle_id": ids["vehicle"],
+            "replaces_personnel_id": ids["first"],
+            "from_vehicle_id": ids["other_vehicle"],
+            stale: str(uuid4()),
+        },
+    )
+    assert (response.status_code, response.json()["code"]) == (409, code)
+    assert await _drivers(editor_client, test_event) == before
+
+
 @pytest.mark.asyncio
 @pytest.mark.api
 async def test_assign_special_function_duplicate(

@@ -137,12 +137,13 @@ class ErrorCode(StrEnum):
     # An Einsatz of another Ereignis as a stop or a transfer target (409).
     INCIDENT_OTHER_EVENT = "incident_other_event"
     # Sonderfunktionen: a driver needs a vehicle and no other function takes one, a key the
-    # station does not have (422); a vehicle has one driver (409; params: function for the
-    # unknown key).
+    # station does not have (422); a vehicle has one driver, and a driver change names the
+    # vehicle the person leaves (409; params: function for the unknown key).
     DRIVER_NEEDS_VEHICLE = "driver_needs_vehicle"
     VEHICLE_ONLY_FOR_DRIVER = "vehicle_only_for_driver"
     FUNCTION_UNKNOWN = "function_unknown"
     VEHICLE_HAS_DRIVER = "vehicle_has_driver"
+    DRIVER_MOVED = "driver_moved"
     # Check-in, check-out and the attendance plan (409).
     PERSON_UNAVAILABLE = "person_unavailable"
     PERSON_STILL_ASSIGNED = "person_still_assigned"

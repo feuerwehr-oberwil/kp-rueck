@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
+import { ApiError, NetworkError } from "@/lib/api/types"
+import type { ApiEventSpecialFunctionResponse } from "@/lib/api-client"
 import type { Person } from "@/lib/contexts/personnel-context"
 
 const createPersonnel = vi.hoisted(() => vi.fn())
@@ -19,7 +21,8 @@ vi.mock("@/lib/contexts/operations-context", () => ({
 }))
 vi.mock("@/lib/contexts/groups-context", () => ({ useGroups: () => ({ groups: [] }) }))
 
-vi.mock("@/lib/api-client", () => ({
+vi.mock("@/lib/api-client", async () => ({
+  ApiError: (await import("@/lib/api/types")).ApiError,
   apiClient: {
     createPersonnel,
     checkInPersonnelForEvent,
@@ -43,7 +46,14 @@ const person = (id: string, name: string): Person => ({
   tags: ["F"],
 })
 
-const renderDialog = (personnel: Person[] = [], current: Person | null = null) =>
+const renderDialog = (
+  personnel: Person[] = [],
+  current: Person | null = null,
+  { specialFunctions = [], onAssignFailed = vi.fn() }: {
+    specialFunctions?: ApiEventSpecialFunctionResponse[]
+    onAssignFailed?: () => void
+  } = {},
+) =>
   renderWithIntl(
     <DriverAssignmentDialog
       open
@@ -55,8 +65,9 @@ const renderDialog = (personnel: Person[] = [], current: Person | null = null) =
       currentDriverName={current?.name ?? null}
       personnel={personnel}
       operations={[]}
-      specialFunctions={[]}
+      specialFunctions={specialFunctions}
       onDriverAssigned={vi.fn()}
+      onAssignFailed={onAssignFailed}
       removeCrew={vi.fn()}
     />,
   )
@@ -167,6 +178,51 @@ describe("DriverAssignmentDialog choice", () => {
   })
 })
 
+describe("DriverAssignmentDialog change of driver", () => {
+  const [meier, brunner] = [person("p2", "Meier Alex"), person("p1", "Brunner Sara")]
+  const pickBrunner = async () => {
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("radio", { name: /Brunner Sara/ }))
+    await user.click(screen.getByRole("button", { name: "Übernehmen" }))
+    return user
+  }
+
+  // Two requests left the vehicle without a driver when the second one failed.
+  it("replaces the current driver and leaves the other vehicle in one request", async () => {
+    const drivesMtw: ApiEventSpecialFunctionResponse = {
+      id: "f1", event_id: "event-1", personnel_id: "p1", personnel_name: "Brunner Sara",
+      function_type: "driver", vehicle_id: "vehicle-2", vehicle_name: "MTW", assigned_at: "2026-01-01T00:00:00Z", assigned_by: null,
+    }
+    renderDialog([meier, brunner], meier, { specialFunctions: [drivesMtw] })
+    const user = await pickBrunner()
+    const confirm = await screen.findByRole("alertdialog", { name: "Fahrer wechseln" })
+    await user.click(within(confirm).getByRole("button", { name: "Übernehmen" }))
+
+    await waitFor(() => expect(assignSpecialFunction).toHaveBeenCalledWith("event-1", {
+      personnel_id: "p1",
+      function_type: "driver",
+      vehicle_id: "vehicle-1",
+      replaces_personnel_id: "p2",
+      from_vehicle_id: "vehicle-2",
+    }))
+    expect(assignSpecialFunction).toHaveBeenCalledTimes(1)
+    expect(unassignSpecialFunction).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["another desk was faster: its reason", new ApiError("Dieses Fahrzeug hat bereits einen Fahrer.", 409, true, "vehicle_has_driver"), "Dieses Fahrzeug hat bereits einen Fahrer."],
+    ["no answer: no claim who drives", new NetworkError("offline"), undefined],
+  ])("%s, and the drivers are read again", async (_name, error, description) => {
+    assignSpecialFunction.mockRejectedValueOnce(error)
+    const onAssignFailed = vi.fn()
+    renderDialog([meier, brunner], meier, { onAssignFailed })
+    await pickBrunner()
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Fahrer zuweisen fehlgeschlagen", { description }))
+    expect(onAssignFailed).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe("DriverAssignmentDialog while the driver data loads", () => {
   const dialog = (props: { currentDriver?: Person | null; driversPending?: { status: "loading" } | { status: "failed"; retry: () => void } }) => (
     <DriverAssignmentDialog
@@ -182,6 +238,7 @@ describe("DriverAssignmentDialog while the driver data loads", () => {
       specialFunctions={[]}
       driversPending={props.driversPending}
       onDriverAssigned={vi.fn()}
+      onAssignFailed={vi.fn()}
       removeCrew={vi.fn()}
     />
   )

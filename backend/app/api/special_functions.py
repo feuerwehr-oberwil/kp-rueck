@@ -91,7 +91,7 @@ async def list_personnel_special_functions(
     responses=refusals(
         {
             404: "The Ereignis, the person or the vehicle does not exist.",
-            409: "The vehicle has a driver.",
+            409: "The vehicle has a driver, or the person no longer drives the vehicle they should leave.",
             422: "The function is unknown, a driver has no vehicle, or another function has one.",
         }
     ),

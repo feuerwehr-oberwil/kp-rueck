@@ -89,6 +89,10 @@ class EventSpecialFunctionCreate(BaseModel):
     # `str`, not the enum: the lookup table is the authority (decision 5).
     function_type: str
     vehicle_id: UUID | None = None  # Required for driver assignments
+    # A driver change is one request, so a refusal leaves both vehicles as they were. Read for a
+    # driver only.
+    replaces_personnel_id: UUID | None = None  # The driver of `vehicle_id` whom this person replaces
+    from_vehicle_id: UUID | None = None  # The vehicle this person stops driving
 
 
 class EventSpecialFunctionDelete(BaseModel):

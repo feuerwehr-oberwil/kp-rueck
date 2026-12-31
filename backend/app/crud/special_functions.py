@@ -7,11 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
-from ..models import Event, EventSpecialFunction, SpecialFunctionType, User, Vehicle
+from ..models import Event, EventSpecialFunction, Personnel, SpecialFunctionType, User, Vehicle
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
-from .locking import lock_resource
+from .locking import lock_resources
 
 
 async def get_event_special_functions(db: AsyncSession, event_id: uuid.UUID) -> list[EventSpecialFunction]:
@@ -73,15 +73,24 @@ async def create_special_function(
     send the assign twice – and the unique constraint lets NULL ``vehicle_id`` rows repeat.
     The person's row lock (``crud/locking.py`` step 3) serialises two such assigns.
 
+    A driver change (``replaces_personnel_id``, ``from_vehicle_id``) removes the old rows in
+    the same transaction. It names what the board showed: a vehicle that somebody else drives
+    by now refuses, and so does a person who no longer drives the vehicle they should leave.
+
     Raises:
         PersonnelNotInEventError: unknown person, or a guest of another Ereignis
             (``Personnel.in_scope``) – nobody this Ereignis lists.
         DomainError: unknown function (422), a driver without a vehicle or a vehicle for
-            another function (422), a vehicle that has a driver (409), an Ereignis or a
+            another function (422), a vehicle that has a driver or a person who drives another
+            vehicle by now (409), an Ereignis or a
             vehicle that is gone (404).
     """
-    person = await lock_resource(db, "personnel", assignment.personnel_id)
-    if person is None or person.guest_event_id not in (None, event_id):
+    replaced_id = assignment.replaces_personnel_id if assignment.function_type == "driver" else None
+    people = await lock_resources(
+        db, [("personnel", person_id) for person_id in (assignment.personnel_id, replaced_id) if person_id]
+    )
+    person = people.get(("personnel", assignment.personnel_id))
+    if not isinstance(person, Personnel) or person.guest_event_id not in (None, event_id):
         raise PersonnelNotInEventError(assignment.personnel_id)
     # The lookup table is the authority since plan 26 (decision 5) — a role the
     # station added is as valid as one that shipped. The FK would refuse an
@@ -104,6 +113,17 @@ async def create_special_function(
     if assignment.function_type != "driver" and assignment.vehicle_id:
         raise DomainError(ErrorCode.VEHICLE_ONLY_FOR_DRIVER, "Nur ein Fahrer hat ein Fahrzeug.", status_code=422)
 
+    left_vehicle = True
+    if assignment.function_type == "driver":
+        if replaced_id and replaced_id != assignment.personnel_id:
+            await delete_special_function(
+                db, event_id, replaced_id, "driver", assignment.vehicle_id, current_user, request
+            )
+        if assignment.from_vehicle_id and assignment.from_vehicle_id != assignment.vehicle_id:
+            left_vehicle = await delete_special_function(
+                db, event_id, assignment.personnel_id, "driver", assignment.from_vehicle_id, current_user, request
+            )
+
     held = await db.scalar(
         select(EventSpecialFunction)
         .where(
@@ -119,6 +139,8 @@ async def create_special_function(
     )
     if held is not None:
         return held
+    if not left_vehicle:
+        raise DomainError(ErrorCode.DRIVER_MOVED, "Die Person fährt das andere Fahrzeug nicht mehr. Bitte neu wählen.")
 
     # Check if vehicle already has a driver (for driver assignments)
     if assignment.function_type == "driver" and assignment.vehicle_id:
