@@ -1075,11 +1075,16 @@ export function createResourceActions(board: BoardMutationContext) {
   }
 }
 
-/** `now` with the row `id` from `before` back behind the rows that stood before it – unless it is there already. */
+/**
+ * `now` with the row `id` from `before` back at its place – unless it is there already. The place
+ * is before the next row that is still there: of several rows removed at once, each `before` has
+ * lost the ones removed first, so what stood in front of a row is not always known.
+ */
 export function putBack<T>(now: readonly T[], before: readonly T[], id: string, idOf: (row: T) => string): T[] {
   const index = before.findIndex((row) => idOf(row) === id)
   if (index < 0 || now.some((row) => idOf(row) === id)) return [...now]
-  const earlier = new Set(before.slice(0, index).map(idOf))
-  const at = now.findLastIndex((row) => earlier.has(idOf(row))) + 1
+  const later = new Set(before.slice(index + 1).map(idOf))
+  const next = now.findIndex((row) => later.has(idOf(row)))
+  const at = next < 0 ? now.length : next
   return [...now.slice(0, at), before[index], ...now.slice(at)]
 }

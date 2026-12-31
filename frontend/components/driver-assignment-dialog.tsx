@@ -398,6 +398,7 @@ export function DriverAssignmentDialog({
       onOpenChange(false)
     } catch (error) {
       console.error('Failed to remove driver:', error)
+      onAssignFailed()
       toast.error(t('removeError'))
     } finally {
       setIsAssigning(false)

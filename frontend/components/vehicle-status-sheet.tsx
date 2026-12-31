@@ -342,6 +342,8 @@ export function VehicleStatusSheet({ open, onOpenChange, eventId, canEdit = fals
   }
 
   const displayedVehicles = vehicles
+  // The row as it is now: after a refused change the dialog must show who really drives.
+  const driverDialogVehicle = vehicles.find((v) => v.id === selectedVehicleForDriver?.id) ?? selectedVehicleForDriver
   const targetsOf = (vehicle: ApiVehicleStatus) => deploymentTargets(
     vehicle,
     (name) => t('vehicleStatus.auftragLabel', { name }),
@@ -698,15 +700,15 @@ export function VehicleStatusSheet({ open, onOpenChange, eventId, canEdit = fals
 
     {/* Driver Assignment Dialog – outside the sheet's tree (closing issues), but on a desk it
         opens INSIDE the sheet as a step: the sheet is the open surface (surface-step.tsx). */}
-    {selectedVehicleForDriver && eventId && (
+    {driverDialogVehicle && eventId && (
       <DriverAssignmentDialog
         open={driverDialogOpen}
         onOpenChange={setDriverDialogOpen}
-        vehicleId={selectedVehicleForDriver.id}
-        vehicleName={selectedVehicleForDriver.name}
+        vehicleId={driverDialogVehicle.id}
+        vehicleName={driverDialogVehicle.name}
         eventId={eventId}
-        currentDriverId={selectedVehicleForDriver.driver_id}
-        currentDriverName={selectedVehicleForDriver.driver_name}
+        currentDriverId={driverDialogVehicle.driver_id}
+        currentDriverName={driverDialogVehicle.driver_name}
         personnel={personnel}
         operations={operations}
         specialFunctions={specialFunctions}
