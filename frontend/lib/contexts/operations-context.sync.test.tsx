@@ -1052,3 +1052,98 @@ describe("OperationsProvider — Reko summaries", () => {
     expect(result.current.operations[0].rekoSummary?.summaryText).toBe("Keller 40 cm")
   })
 })
+
+describe("OperationsProvider — a push reloads only what it touched", () => {
+  const CREW = { "1": [{ id: "a-1", resource_type: "personnel", resource_id: "p-1", is_leader: false, driver_stay: false }] }
+  const PUMP = { "1": [{ id: "a-2", resource_type: "material", resource_id: "m-1", is_leader: false, driver_stay: false }] }
+  const pump = (name: string) => ({ id: "m-1", name, status: "available" })
+  const update = (event: string, data: object, action = "update") => act(() => ws.emit(event, { action, data }))
+
+  /** A loaded board whose first load is off the books. */
+  async function renderQuiet() {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    refreshPersonnel.mockResolvedValue([{ id: "p-1", name: "Anna" }])
+    const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    await waitFor(() => expect(result.current.ops.operations).toHaveLength(1))
+    for (const read of [...Object.values(api), refreshPersonnel, refreshMaterials, loadMaterialGroups, eventState.rereadSelectedEvent]) read.mockClear()
+    return result
+  }
+
+  it("a changed Einsatz: the cards with everything that must agree with them, nothing else", async () => {
+    api.getEventRekoSummaries.mockResolvedValue(filedReko("Keller 10 cm"))
+    refreshMaterials.mockResolvedValue([pump("Pumpe")])
+    const result = await renderQuiet()
+
+    api.getAssignmentsByEvent.mockResolvedValue({ "1": [...CREW["1"], ...PUMP["1"]] })
+    update("incident_update", { id: "1" })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1", { status: "active" })])
+
+    const agree = [refreshPersonnel, api.getVehicles, api.getAssignmentsByEvent, api.getEventSpecialFunctions, api.getIncidentGroups, api.getEventRestliste]
+    agree.forEach((read) => expect(read).toHaveBeenCalledTimes(1))
+    const others = [api.getSyncVersion, api.getAllSettings, api.getEventRekoSummaries, refreshMaterials, loadMaterialGroups, eventState.rereadSelectedEvent]
+    others.forEach((read) => expect(read).not.toHaveBeenCalled())
+
+    const [card] = result.current.ops.operations
+    expect(card.status).toBe("active")
+    expect(card.crew.map((member) => member.name)).toEqual(["Anna"])
+    expect(card.rekoSummary?.summaryText).toBe("Keller 10 cm")
+    expect(result.current.ops.personnel[0].status).toBe("assigned")
+    expect(result.current.ops.materials[0].status).toBe("assigned")
+  })
+
+  it("a Reko and a unit of material: the cards keep their crew, the depot its deployment", async () => {
+    api.getAssignmentsByEvent.mockResolvedValue({ "1": [...CREW["1"], ...PUMP["1"]] })
+    refreshMaterials.mockResolvedValue([pump("Pumpe")])
+    const result = await renderQuiet()
+
+    api.getEventRekoSummaries.mockResolvedValue(filedReko("Keller 40 cm"))
+    refreshMaterials.mockResolvedValue([pump("Tauchpumpe")])
+    update("reko_update", { incident_id: "1" })
+    update("material_update", { id: "m-1" })
+    await waitFor(() => expect(result.current.ops.materials[0].name).toBe("Tauchpumpe"))
+
+    expect(result.current.ops.materials[0].status).toBe("assigned")
+    expect(result.current.ops.operations[0].rekoSummary?.summaryText).toBe("Keller 40 cm")
+    expect(result.current.ops.operations[0].crew).toHaveLength(1)
+    expect(api.getBoardIncidents).not.toHaveBeenCalled()
+  })
+
+  it("after a load that failed, the next push reads the whole board", async () => {
+    await renderQuiet()
+    api.getAssignmentsByEvent.mockRejectedValueOnce(new Error("500"))
+    update("incident_update", { id: "1" })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+    expect(api.getAllSettings).not.toHaveBeenCalled()
+
+    update("reko_update", { incident_id: "1" })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    expect(api.getAllSettings).toHaveBeenCalledTimes(1)
+    await answer([incident("1")])
+  })
+
+  it("after the socket was away, the next push reads the whole board", async () => {
+    await renderQuiet()
+    act(() => ws.setStatus("disconnected"))
+    act(() => ws.setStatus("connected"))
+    update("reko_update", { incident_id: "1" })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    expect(api.getAllSettings).toHaveBeenCalledTimes(1)
+    await answer([incident("1")])
+  })
+
+  it("the version check after a load of some parts loads in full: they stand for no version", async () => {
+    const result = await renderQuiet()
+    update("reko_update", { incident_id: "1" })
+    await waitFor(() => expect(api.getEventRekoSummaries).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(result.current.sync.lastSyncAt).not.toBeNull())
+
+    act(() => ws.setStatus("disconnected"))
+    await pass(6_500)
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1")])
+  })
+})

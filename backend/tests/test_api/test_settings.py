@@ -1,5 +1,7 @@
 """Tests for settings API endpoints."""
 
+from unittest.mock import AsyncMock
+
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
@@ -104,6 +106,14 @@ class TestUpdateSetting:
         assert setting.value == "true"
 
     @pytest.mark.asyncio
+    async def test_a_written_setting_tells_connected_boards(self, editor_client: AsyncClient, monkeypatch):
+        """A connected board reads the settings again on this event only – named by key, without the value."""
+        broadcast = AsyncMock()
+        monkeypatch.setattr("app.api.settings.broadcast_settings_update", broadcast)
+        response = await editor_client.patch("/api/settings/home_city", json={"value": "Therwil"})
+        assert response.status_code == 200
+        broadcast.assert_awaited_once_with("home_city")
+
     async def test_update_setting_creates_audit_log(
         self,
         editor_client: AsyncClient,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildEventState, withAuftragResources, type EventSnapshot } from "./reconcile"
+import { buildEventState, withAuftragResources, withDeployment, withRekoSummaries, type EventSnapshot } from "./reconcile"
 import type { GroupResources, IncidentGroup } from "@/lib/types/groups"
 import type { Operation } from "@/lib/contexts/operations-context"
 import { makeOperation } from "@/test-utils/operation-fixtures"
@@ -30,7 +30,6 @@ function snapshot(overrides: Partial<EventSnapshot> = {}): EventSnapshot {
   return {
     apiIncidents: [incident("i-1"), incident("i-2")],
     personnelList: [person("p-1", "Anna"), person("p-2", "Beat"), person("p-reko", "Reko"), person("p-3", "Frei")],
-    materialsList: [material("m-1"), material("m-2", { outOfService: true })],
     vehiclesList: [
       { id: "v-2", name: "MTW", display_order: 2, radio_call_sign: null },
       { id: "v-1", name: "TLF", display_order: 1, radio_call_sign: "Omega 1" },
@@ -51,6 +50,23 @@ function snapshot(overrides: Partial<EventSnapshot> = {}): EventSnapshot {
     ...overrides,
   }
 }
+
+describe("withRekoSummaries", () => {
+  const filed = { "i-1": { has_completed_reko: true, summary_text: "Keller 40 cm" } } as unknown as EventSnapshot["rekoSummaries"]["summaries"]
+
+  it("lays a filed Reko over cards that are there, and leaves the others as they are", () => {
+    const ops = [makeOperation({ id: "i-1" }), makeOperation({ id: "i-2" })]
+    const [first, second] = withRekoSummaries(ops, { summaries: filed, total: 1 })
+    expect(first.rekoSummary?.summaryText).toBe("Keller 40 cm")
+    expect(first.hasCompletedReko).toBe(true)
+    expect(second).toBe(ops[1])
+  })
+
+  it("takes a summary off again that the Ereignis no longer has", () => {
+    const withIt = withRekoSummaries([makeOperation({ id: "i-1" })], { summaries: filed, total: 1 })
+    expect(withRekoSummaries(withIt, { summaries: {}, total: 0 })[0].rekoSummary).toBeNull()
+  })
+})
 
 describe("buildEventState", () => {
   it("folds the assignments onto the cards: crew, leader, Reko, vehicles in display order, material", () => {
@@ -174,14 +190,15 @@ describe("buildEventState", () => {
   })
 
   it("scopes the roster and the depot to this Ereignis", () => {
-    const { eventScopedPersonnel, eventScopedMaterials } = buildEventState(snapshot())
+    const { ops, eventScopedPersonnel } = buildEventState(snapshot())
     expect(eventScopedPersonnel.map((p) => [p.id, p.status, p.isReko])).toEqual([
       ["p-1", "assigned", false],
       ["p-2", "assigned", false],
       ["p-reko", "available", true],
       ["p-3", "available", false],
     ])
-    expect(eventScopedMaterials.map((m) => [m.id, m.status, m.outOfService])).toEqual([
+    const depot = withDeployment([material("m-1"), material("m-2", { outOfService: true })], ops)
+    expect(depot.map((m) => [m.id, m.status, m.outOfService])).toEqual([
       ["m-1", "assigned", false],
       ["m-2", "available", true],
     ])

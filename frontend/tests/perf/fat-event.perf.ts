@@ -4,6 +4,7 @@ import { io, type Socket } from 'socket.io-client'
 import { FAT_PRESETS, actionMix, fatEvent, type FatAction, type FatEvent, type FatPreset, type FatResource } from '../../test-utils/fat-event'
 // the app's own reload scheduler: a simulated device reloads exactly as the board does
 import { ReloadScheduler } from '../../lib/reload-scheduler'
+import { partsOfPush, type BoardPart, type BoardPush, type BoardScope } from '../../lib/board-parts'
 import { DEV_ADMIN_PASSWORD, DEV_ADMIN_USERNAME } from '../constants'
 
 // How a LARGE or LONG Ereignis behaves end to end. This is a measurement, not a check. It plays
@@ -47,22 +48,23 @@ async function timed<T>(fn: () => Promise<T>): Promise<[T, number]> {
   return [v, performance.now() - t]
 }
 
-/** The board's load, request for request (`operations-context.tsx · loadData`). */
-function boardLoad(eventId: string) {
+/** The board's load, request for request (`operations/use-board-sync.ts · loadData`), for the
+ *  parts `scope` names. */
+function boardLoad(eventId: string, scope: BoardScope = 'all') {
+  const whole = scope === 'all'
+  const of = (part: BoardPart, ...urls: string[]) => (whole || scope.has(part) ? urls : [])
   return {
+    whole,
     version: `/api/incidents/sync-version?event_id=${eventId}`,
     wave1: [
-      `/api/incidents/board?event_id=${eventId}`,
-      '/api/personnel/',
-      '/api/materials/',
-      '/api/settings/',
-      '/api/vehicles/',
-      `/api/events/${eventId}/restliste`,
+      ...of('cards', `/api/incidents/board?event_id=${eventId}`, '/api/personnel/'),
+      ...of('material', '/api/materials/'),
+      ...(whole ? ['/api/settings/'] : []),
+      ...of('cards', '/api/vehicles/', `/api/events/${eventId}/restliste`),
     ],
     wave2: [
-      `/api/events/${eventId}/special-functions/`,
-      `/api/assignments/by-event/${eventId}`,
-      `/api/reko/event/${eventId}/summaries`,
+      ...of('cards', `/api/events/${eventId}/special-functions/`, `/api/assignments/by-event/${eventId}`),
+      ...of('reko', `/api/reko/event/${eventId}/summaries`),
     ],
   }
 }
@@ -74,23 +76,30 @@ let storageState: Awaited<ReturnType<APIRequestContext['storageState']>>
 
 /**
  * One open board on another device: a socket on the `operations` room, and on every push the
- * full board load, debounced and single-flight exactly as the board's ReloadScheduler does it.
+ * load of what it touched, debounced and single-flight exactly as the board's ReloadScheduler does it.
  * Plus the side polls every open board makes (Aufträge every 5 s, notifications every 10 s).
  */
 async function device(eventId: string, stats: DeviceStats) {
   const api = await pwRequest.newContext({ baseURL: API, storageState })
-  const load = boardLoad(eventId)
-  const reload = async () => {
+  let known: ReadonlySet<string> | null = null
+  const reload = async (scope: BoardScope) => {
+    const load = boardLoad(eventId, scope)
     const t = performance.now()
     try {
-      await api.get(load.version)
+      if (load.whole) await api.get(load.version)
       const r1 = await Promise.all(load.wave1.map((u) => api.get(u)))
       const r2 = await Promise.all(load.wave2.map((u) => api.get(u)))
       const bad = [...r1, ...r2].find((r) => !r.ok())
       if (bad) { stats.errors[bad.status()] = (stats.errors[bad.status()] ?? 0) + 1; return }
-      const incidents = await r1[0].text()
+      const bytes = (await Promise.all([...r1, ...r2].map((r) => r.body()))).reduce((a, b) => a + b.length, 0)
       stats.reloads.push(performance.now() - t)
-      stats.boardBytes = incidents.length + (await Promise.all([...r1.slice(1), ...r2].map((r) => r.body()))).reduce((a, b) => a + b.length, 0)
+      stats.requests += r1.length + r2.length + (load.whole ? 1 : 0)
+      stats.bytes += bytes
+      if (load.whole) stats.boardBytes = bytes
+      const board = r1.find((r) => r.url().includes('/api/incidents/board'))
+      if (!board) return
+      const incidents = await board.text()
+      known = new Set((JSON.parse(incidents) as { id: string }[]).map((incident) => incident.id))
       // which marked write this reload is the first to carry (the steady window's lag probe)
       for (const [token, sent] of stats.pending) if (incidents.includes(token)) { stats.lag.push(performance.now() - sent); stats.pending.delete(token) }
     } catch {
@@ -107,8 +116,9 @@ async function device(eventId: string, stats: DeviceStats) {
   socket.on('connect', () => socket.emit('join', { room: 'operations' }))
   socket.on('disconnect', () => { stats.disconnects++ })
   await new Promise<void>((resolve, reject) => { socket.once('connect', () => resolve()); socket.once('connect_error', reject) })
-  for (const ev of ['incident_update', 'personnel_update', 'vehicle_update', 'material_update', 'special_function_update', 'assignment_update', 'assignments_transferred']) {
-    socket.on(ev, () => { stats.pushes++; scheduler.requestDebounced() })
+  const pushes: BoardPush[] = ['incident_update', 'personnel_update', 'vehicle_update', 'material_update', 'special_function_update', 'assignment_update', 'assignments_transferred']
+  for (const ev of pushes) {
+    socket.on(ev, (payload) => { stats.pushes++; scheduler.requestDebounced(partsOfPush(ev, payload, known)) })
   }
   let stop = false
   // the polling fallback (operations-context.tsx): while the socket is down, ask for the sync
@@ -142,8 +152,8 @@ async function device(eventId: string, stats: DeviceStats) {
   await scheduler.request()
   return async () => { stop = true; scheduler.dispose(); socket.close(); await Promise.all([side, poll]).catch(() => {}); await api.dispose() }
 }
-interface DeviceStats { reloads: number[]; side: number[]; pushes: number; disconnects: number; polledReloads: number; boardBytes: number; errors: Record<string, number>; lag: number[]; pending: Map<string, number> }
-const deviceStats = (): DeviceStats => ({ reloads: [], side: [], pushes: 0, disconnects: 0, polledReloads: 0, boardBytes: 0, errors: {}, lag: [], pending: new Map() })
+interface DeviceStats { reloads: number[]; side: number[]; pushes: number; disconnects: number; polledReloads: number; requests: number; bytes: number; boardBytes: number; errors: Record<string, number>; lag: number[]; pending: Map<string, number> }
+const deviceStats = (): DeviceStats => ({ reloads: [], side: [], pushes: 0, disconnects: 0, polledReloads: 0, requests: 0, bytes: 0, boardBytes: 0, errors: {}, lag: [], pending: new Map() })
 
 /** Play one desk's actions in order; resolves logical indices to the ids the server handed out. */
 async function play(api: APIRequestContext, actions: FatAction[], ids: { incidents: string[]; roster: Record<FatResource, string[]> }, lat: Record<string, number[]>, statuses: Record<string, number>) {
@@ -248,7 +258,7 @@ test('server: build the Ereignis up, action by action, with every board open', a
     const q = Math.max(1, Math.floor(xs.length / 4))
     line(`  ${kind.padEnd(20)} p50/p95 ${p5095(xs).padEnd(15)} first quarter ${p5095(xs.slice(0, q)).padEnd(15)} last quarter ${p5095(xs.slice(-q))}`)
   }
-  line(`device reload p50/p95  ${p5095(buildReloads)}   (${buildReloads.length} full board loads by ${fat.devices} devices during the build-up)`)
+  line(`device reload p50/p95  ${p5095(buildReloads)}   (${buildReloads.length} board loads by ${fat.devices} devices during the build-up)`)
   line(`heartbeat p50/p99/max  ${ms(pct(heartbeat, 50))}/${ms(pct(heartbeat, 99))}/${ms(Math.max(...heartbeat))}   (cheapest request while all that runs: event-loop stalls)${netErrors.heartbeat ? ` · ${netErrors.heartbeat} failed` : ''}`)
 
   // The steady window: the record's write peak (113 writes in 10 min, × scale) against the
@@ -257,6 +267,7 @@ test('server: build the Ereignis up, action by action, with every board open', a
   const perSecond = (113 / 600) * fat.options.scale
   const steadyFrom = devices.map((d) => d.reloads.length)
   const sideFrom = devices.map((d) => d.side.length)
+  const trafficFrom = devices.map(({ requests, bytes }) => ({ requests, bytes }))
   heartbeat.length = 0
   stop = false
   const beat2 = (async () => { while (!stop) { const [, t] = await timed(() => api.get('/health').catch(() => { netErrors.heartbeat++ })); heartbeat.push(t); await sleep(20) } })()
@@ -282,6 +293,8 @@ test('server: build the Ereignis up, action by action, with every board open', a
   line(`write p50/p95          ${p5095(writeMs)}`)
   line(`write → other device   p50/p95/max ${ms(pct(lags, 50))}/${ms(pct(lags, 95))}/${ms(Math.max(...lags))}   (${lags.length} arrivals${missed ? `, ${missed} never arrived` : ''})`)
   line(`device reload p50/p95  ${p5095(steadyReloads)}   ·  ${(steadyReloads.length / fat.devices / (STEADY_SECONDS / 60)).toFixed(1)} reloads per device per minute`)
+  const per = (key: 'requests' | 'bytes') => devices.reduce((sum, d, k) => sum + d[key] - trafficFrom[k][key], 0) / steadyReloads.length
+  line(`per reload             ${per('requests').toFixed(1)} requests · ${kb(per('bytes'))}`)
   line(`side polls p50/p95     ${p5095(devices.flatMap((d, k) => d.side.slice(sideFrom[k])))}   (Aufträge)`)
   line(`heartbeat p50/p99/max  ${ms(pct(heartbeat, 50))}/${ms(pct(heartbeat, 99))}/${ms(Math.max(...heartbeat))}`)
   const errs = devices.reduce<Record<string, number>>((acc, d) => { for (const [k, v] of Object.entries(d.errors)) acc[k] = (acc[k] ?? 0) + v; return acc }, {})

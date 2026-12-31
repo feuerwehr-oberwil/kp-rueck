@@ -1,6 +1,6 @@
 """Settings API endpoints."""
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from ..services import settings as settings_service
 from ..services.audit import log_action
 from ..services.settings import DEFAULT_SETTINGS
 from ..utils.answers import refusals
+from ..websocket_manager import broadcast_settings_update
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -227,6 +228,7 @@ async def update_setting(
     update: schemas.SettingUpdate,
     current_user: CurrentEditor,  # Editor only
     request: Request,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ) -> Setting:
     """Update setting (editor only)."""
@@ -264,5 +266,6 @@ async def update_setting(
         changes={"key": key, "before": _audit_value(old_value), "after": _audit_value(update.value)},
         request=request,
     )
+    background_tasks.add_task(broadcast_settings_update, key)
 
     return setting

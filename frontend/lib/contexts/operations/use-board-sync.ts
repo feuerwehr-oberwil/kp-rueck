@@ -3,7 +3,7 @@
 import type { useEvent } from "../event-context"
 import type { useMaterialList, usePersonnelList } from "./use-resource-lists"
 import { useState, useEffect, useRef, useCallback, type Dispatch, type SetStateAction, type MutableRefObject } from "react"
-import { apiClient, type ApiAssignment, type ApiEventSpecialFunctionResponse, type ApiVehicle } from "@/lib/api-client"
+import { apiClient, type ApiAssignment, type ApiEventRekoSummariesResponse, type ApiEventSpecialFunctionResponse, type ApiVehicle } from "@/lib/api-client"
 import { setGlobalHomeCity } from "@/lib/utils"
 import { RANK_ABBREVIATIONS_KEY, setGlobalRankAbbreviations } from "@/lib/roster-order"
 import { rememberStationName } from "@/lib/station-name"
@@ -14,9 +14,10 @@ import { wsClient, type WebSocketStatus } from "@/lib/websocket-client"
 import { isTabReleased, reloadWhenSeen } from "@/lib/tab-release"
 import { topLoading } from "@/components/ui/top-loading-bar"
 import { decideCooldownClearAction, decidePollTickAction, decideRemoteUpdateAction, shouldStartPollingOnMount } from "@/lib/sync-cooldown"
+import { partsOfPush, type BoardPart, type BoardPush, type BoardScope } from "@/lib/board-parts"
 import { ReloadScheduler } from "@/lib/reload-scheduler"
 import { toMaterialOnSite } from "./mapping"
-import { buildEventState } from "./reconcile"
+import { buildEventState, withDeployment, withRekoSummaries } from "./reconcile"
 import type { IncidentGroup } from "@/lib/types/groups"
 import type { Operation, OperationsContextType } from "./types"
 
@@ -66,8 +67,8 @@ export interface BoardSyncInput {
 }
 
 /**
- * The board's ONE loader and its live wiring: the snapshot load behind a
- * single-flight scheduler, WebSocket subscriptions, the polling fallback and the
+ * The board's ONE loader and its live wiring: the load – the whole snapshot, or the
+ * parts a push touched (`lib/board-parts`) – behind a single-flight scheduler, WebSocket subscriptions, the polling fallback and the
  * sync freshness (`BoardSyncStatus`). Owns the station-wide state that only a
  * load writes (settings, home city, fleet, special functions, Restliste); the
  * cards, roster, depot and Aufträge it writes into the provider's state.
@@ -134,6 +135,8 @@ export function useBoardSync(input: BoardSyncInput) {
   // The incidents of the last list, for the sound of a new «Hoch». Null = no list of this
   // Ereignis yet: its first one is silent. An empty list is known – the next «Hoch» rings.
   const knownIncidentIdsRef = useRef<Set<string> | null>(null)
+  // The Reko summaries of the last load that read them, for one that reads only the cards.
+  const rekoSummariesRef = useRef<ApiEventRekoSummariesResponse>({ summaries: {}, total: 0 })
 
   // Sync version for lightweight polling optimization
   const lastSyncVersionRef = useRef<string | null>(null)
@@ -212,6 +215,7 @@ export function useBoardSync(input: BoardSyncInput) {
   // where an explicit refresh could read the board before another pending write commits.
   const reloadWhenSettled = useCallback(() => {
     pendingReplayRef.current = true
+    reloadSchedulerRef.current?.want("all")
     replayPendingUpdatesRef.current?.()
   }, [replayPendingUpdatesRef])
 
@@ -252,7 +256,7 @@ export function useBoardSync(input: BoardSyncInput) {
     const loadIds = loadIdRef
     const groupsReadIds = groupsReadIdRef
 
-    // The Module (material groups) beside every board load, never part of it (hunt follow-up
+    // The Module (material groups) beside every load of the depot, never part of it (hunt follow-up
     // 25.11.: a Modul renamed in Einstellungen moves the sync version, and the load it starts
     // must show the new name). Station-wide and only labels: a failed or slow read neither
     // holds up nor fails the board – the last good ones stay, and the poll reads them again
@@ -305,7 +309,11 @@ export function useBoardSync(input: BoardSyncInput) {
     boardEventIdRef.current = eventId
 
     // Only ever called through `reloadScheduler` (below) — one load at a time.
-    const loadData = async () => {
+    // A load of some parts trusts the rest of what is on screen: it needs a whole one before
+    // it, and none failed since.
+    const loadData = async (scope: BoardScope) => {
+      const whole = scope === "all" || isInitialLoadRef.current || lastLoadOutcomeRef.current === "failed"
+      const reads = (part: BoardPart) => whole || scope.has(part)
       // Monotonic across effect instances: a load still in flight when the
       // Ereignis changes (or the user signs out) must not paint the previous
       // Ereignis over the new one. The cleanup bumps the counter too.
@@ -327,15 +335,16 @@ export function useBoardSync(input: BoardSyncInput) {
         // version with data fetched after it can only err toward one extra
         // reload — the old trailing fetch could store a version NEWER than the
         // data it was paired with, blinding the polling fallback to a change.
-        const versionSnapshot = await apiClient.getSyncVersion(eventId).catch(() => null)
+        // A load of some parts stands for no version: null makes the next check load in full.
+        const versionSnapshot = whole ? await apiClient.getSyncVersion(eventId).catch(() => null) : null
         // Another Ereignis, or signed out, while the version was read: nothing more to read.
         if (!isCurrentLoad()) return
         // Released while the version was read (lib/tab-release.ts): the reads below would go
         // out after the tab let go.
         if (isTabReleased()) return
-        readMaterialGroups()
+        if (reads("material")) readMaterialGroups()
         // The Ereignis itself (archived or not) is part of the snapshot the version stands for.
-        const eventRead = rereadSelectedEvent()
+        const eventRead = whole ? rereadSelectedEvent() : true
 
         // Fetch all data in parallel. skipStateUpdate keeps the raw personnel/material
         // list off the UI — we write reconciled, event-scoped state below in one go,
@@ -353,76 +362,83 @@ export function useBoardSync(input: BoardSyncInput) {
         // that invites a double dispatch. A route's crew is held on its Auftrag alone. Any of
         // them failing fails the reload, and the board keeps its last good state. They depend
         // on nothing but the Ereignis, so they go out with the rest instead of a round trip later.
-        const [
-          apiIncidents,
-          personnelList,
-          materialsList,
-          settings,
-          vehiclesList,
-          restliste,
-          specialFunctions,
-          assignmentsByIncident,
-          rekoSummaries,
-          apiGroups,
-        ] = await Promise.all([
-          // Every Einsatz of the Ereignis in one answer – the board has no second page.
-          apiClient.getBoardIncidents(eventId),
-          refreshPersonnel({ skipStateUpdate: true }),
-          refreshMaterials({ skipStateUpdate: true }),
-          apiClient.getAllSettings().catch(() => undefined),
-          apiClient.getVehicles(),
-          // Never fatal: a board that cannot say which pump is still in a cellar is
-          // still a board.
-          apiClient.getEventRestliste(eventId).catch(() => undefined),
-          apiClient.getEventSpecialFunctions(eventId),
-          apiClient.getAssignmentsByEvent(eventId),
-          apiClient.getEventRekoSummaries(eventId),
-          apiClient.getIncidentGroups(eventId),
+        const readCards = async () => {
+          const [
+            apiIncidents,
+            personnelList,
+            vehiclesList,
+            restliste,
+            specialFunctions,
+            assignmentsByIncident,
+            apiGroups,
+          ] = await Promise.all([
+            // Every Einsatz of the Ereignis in one answer – the board has no second page.
+            apiClient.getBoardIncidents(eventId),
+            refreshPersonnel({ skipStateUpdate: true }),
+            apiClient.getVehicles(),
+            // Never fatal: a board that cannot say which pump is still in a cellar is
+            // still a board.
+            apiClient.getEventRestliste(eventId).catch(() => undefined),
+            apiClient.getEventSpecialFunctions(eventId),
+            apiClient.getAssignmentsByEvent(eventId),
+            apiClient.getIncidentGroups(eventId),
+          ])
+          return { apiIncidents, personnelList, vehiclesList, restliste, specialFunctions, assignmentsByIncident, apiGroups }
+        }
+        const [cards, materialsList, rekoSummaries, settings] = await Promise.all([
+          reads("cards") ? readCards() : null,
+          reads("material") ? refreshMaterials({ skipStateUpdate: true }) : null,
+          reads("reko") ? apiClient.getEventRekoSummaries(eventId) : null,
+          whole ? apiClient.getAllSettings().catch(() => undefined) : undefined,
         ])
         // Never rejects: false only when the read failed and should be tried again.
         const eventFresh = await eventRead
 
-        // Cards, roster and depot for THIS Ereignis — see ./operations/reconcile.
-        const { ops, eventScopedPersonnel, eventScopedMaterials, groups } = buildEventState({
-          apiIncidents,
-          personnelList,
-          materialsList,
-          vehiclesList,
-          specialFunctions,
-          assignmentsByIncident,
-          rekoSummaries,
-          apiGroups,
-        })
+        // Cards, roster and Aufträge for THIS Ereignis — see ./operations/reconcile.
+        const board = cards && buildEventState({ ...cards, rekoSummaries: rekoSummaries ?? rekoSummariesRef.current })
 
         // Fetched for an Ereignis that is no longer on screen: drop it whole —
         // no state, no alert sound, no known-incident bookkeeping.
         if (!isCurrentLoad()) return
 
         // Detect new high-priority incidents and play alert sound
-        const known = knownIncidentIdsRef.current
-        if (known && ops.some(op => op.priority === 'high' && !known.has(op.id))) ringAlert()
-        // Update known incident IDs
-        knownIncidentIdsRef.current = new Set(ops.map(op => op.id))
+        if (board) {
+          const known = knownIncidentIdsRef.current
+          if (known && board.ops.some(op => op.priority === 'high' && !known.has(op.id))) ringAlert()
+          // Update known incident IDs
+          knownIncidentIdsRef.current = new Set(board.ops.map(op => op.id))
+        }
 
         // A local mutation landed while this reload was fetching — its
         // optimistic state is newer than this snapshot. Discard the stale
         // result and replay once the mutation's cooldown clears.
         if (mutationEpochRef.current !== epochAtStart) {
           lastLoadOutcomeRef.current = "discarded"
+          reloadScheduler.want(whole ? "all" : scope)
           pendingReplayRef.current = true
           replayPendingUpdatesRef.current?.()
           return
         }
 
-        setOperations(ops)
-        operationsRef.current = ops
-        setGroups(groups)
-        setPersonnel(eventScopedPersonnel)
-        setMaterials(eventScopedMaterials)
-        if (restliste) setMaterialOnSite(toMaterialOnSite(restliste))
-        setOutOfServiceVehicleIds(new Set(vehiclesList.filter(v => v.out_of_service).map(v => v.id)))
-        setSpecialFunctions(specialFunctions)
-        setVehicles((prev) => keepIfSame(prev, vehiclesList))
+        if (rekoSummaries) rekoSummariesRef.current = rekoSummaries
+        if (cards && board) {
+          const { restliste, vehiclesList } = cards
+          setOperations(board.ops)
+          operationsRef.current = board.ops
+          setGroups(board.groups)
+          setPersonnel(board.eventScopedPersonnel)
+          if (restliste) setMaterialOnSite(toMaterialOnSite(restliste))
+          setOutOfServiceVehicleIds(new Set(vehiclesList.filter(v => v.out_of_service).map(v => v.id)))
+          setSpecialFunctions(cards.specialFunctions)
+          setVehicles((prev) => keepIfSame(prev, vehiclesList))
+        } else if (rekoSummaries) {
+          setOperations((prev) => withRekoSummaries(prev, rekoSummaries))
+        }
+        // The depot's deployment is read off the cards, so either side brings it up to date.
+        if (cards || materialsList) {
+          const shown = operationsRef.current
+          setMaterials((prev) => withDeployment(materialsList ?? prev, shown))
+        }
         if (settings) {
           setSettings((prev) => keepIfSame(prev, settings))
           // Sync the module-level mirror BEFORE the state batch renders: the
@@ -441,7 +457,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // the poll goes on even with the socket up, as a quiet Ereignis sends no event
         // to retry on. The version snapshot was taken before the data fetch (null forces
         // the next poll tick to reload – fails toward freshness).
-        const complete = settings !== undefined && restliste !== undefined && eventFresh
+        const complete = (!whole || settings !== undefined) && (!cards || cards.restliste !== undefined) && eventFresh
         setIsLoaded(true)
         setPaintedEventId(eventId)
         if (complete) setLastSyncAt(new Date())
@@ -511,7 +527,8 @@ export function useBoardSync(input: BoardSyncInput) {
     // A burst of events (a Reko submit is incident + assignment + personnel
     // within milliseconds) becomes one reload; the cooldown gate is checked
     // when the debounce fires, not when the first event arrived.
-    const handleRemoteUpdate = () => reloadScheduler.requestDebounced()
+    const reloadParts = (push: BoardPush, payload?: { action?: string; data?: unknown }) =>
+      reloadScheduler.requestDebounced(partsOfPush(push, payload, knownIncidentIdsRef.current))
 
     // Expose replay so cooldown-clear timers (defined outside this useEffect)
     // can trigger a coalesced reload when they fire.
@@ -522,7 +539,7 @@ export function useBoardSync(input: BoardSyncInput) {
       })
       if (action === "skip") return
       pendingReplayRef.current = false
-      void reloadScheduler.requestAuto()
+      void reloadScheduler.replay()
     }
 
     // Surgically apply a driver_stay ("bleibt vor Ort") toggle from another
@@ -543,31 +560,35 @@ export function useBoardSync(input: BoardSyncInput) {
       )
     }
 
-    const unsubscribeIncidentUpdate = wsClient.on('incident_update', handleRemoteUpdate)
-    const unsubscribePersonnelUpdate = wsClient.on('personnel_update', handleRemoteUpdate)
-    const unsubscribeVehicleUpdate = wsClient.on('vehicle_update', handleRemoteUpdate)
-    const unsubscribeMaterialUpdate = wsClient.on('material_update', handleRemoteUpdate)
-    // Drivers, Reko, Magazin: the sidebar flags and the Bereitschaft checklist
-    // both read them off this load, and nothing else would bring another
-    // client's change in.
-    const unsubscribeSpecialFunctionUpdate = wsClient.on('special_function_update', handleRemoteUpdate)
+    const unsubscribeReloads = (
+      [
+        'incident_update',
+        'personnel_update',
+        'vehicle_update',
+        'material_update',
+        // Drivers, Reko, Magazin: the sidebar flags and the Bereitschaft checklist
+        // both read them off this load, and nothing else would bring another
+        // client's change in.
+        'special_function_update',
+        // A filed or amended Reko: here and not on one page, so the Lagekarte and the
+        // signed-in display get it too. An auto-saving Reko form sends one per save, and the
+        // debounce turns a burst into one load.
+        'reko_update',
+        // An Auftrag changed (stops, route crew, name, Funkdurchsage).
+        'group_update',
+        'settings_update',
+      ] as const
+    ).map((push) => wsClient.on(push, (payload) => reloadParts(push, payload)))
     const unsubscribeAssignmentUpdate = wsClient.on('assignment_update', (update) => {
       if (update.action === 'driver_stay') {
         applyDriverStayUpdate(update.data)
         return
       }
-      handleRemoteUpdate()
+      reloadParts('assignment_update', update)
     })
     const unsubscribeAssignmentsTransferred = wsClient.on('assignments_transferred', () => {
-      handleRemoteUpdate()
+      reloadParts('assignments_transferred')
     })
-    // A filed or amended Reko: the summaries are part of the snapshot, so it is one more
-    // remote update – here and not on one page, so the Lagekarte and the signed-in display
-    // get it too. Through the scheduler like the rest: an auto-saving Reko form sends one
-    // per save, and the debounce turns a burst into one load.
-    const unsubscribeRekoUpdate = wsClient.on('reko_update', handleRemoteUpdate)
-    // An Auftrag changed (stops, route crew, name, Funkdurchsage): the routes are part of the snapshot.
-    const unsubscribeGroupUpdate = wsClient.on('group_update', handleRemoteUpdate)
     // The demo was wiped and seeded again (nightly, or «Demo zurücksetzen»): every id on screen,
     // the selected Ereignis's too, is gone. Only a fresh page picks the new ones up – where
     // somebody sees it: a hidden tab lets go and loads it when it is in front.
@@ -599,6 +620,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // Queue a replay rather than skipping silently — the cooldown clear
         // will pick this up. We still keep the polling cadence going.
         pendingReplayRef.current = true
+        reloadScheduler.want("all")
         if (isPollingActive) schedulePoll()
         return
       }
@@ -691,7 +713,7 @@ export function useBoardSync(input: BoardSyncInput) {
     }
     const unsubscribeJoined = wsClient.on('joined', ({ room }) => {
       if (room !== 'operations') return
-      if (!firstJoinPending) return handleRemoteUpdate()
+      if (!firstJoinPending) return reloadScheduler.requestDebounced("all")
       firstJoinPending = false
       void resyncFirstJoin()
     })
@@ -719,6 +741,8 @@ export function useBoardSync(input: BoardSyncInput) {
       if (status === 'disconnected' || status === 'error') {
         firstJoinPending = false
         connectionsLost++
+        // Pushes are missed from here on: whatever asks next reads the whole board.
+        reloadScheduler.want("all")
         startPolling()
       } else if (status === 'connected') {
         stopPolling()
@@ -735,15 +759,9 @@ export function useBoardSync(input: BoardSyncInput) {
     return () => {
       document.removeEventListener('visibilitychange', handleWake)
       unsubscribeJoined()
-      unsubscribeIncidentUpdate()
-      unsubscribePersonnelUpdate()
-      unsubscribeVehicleUpdate()
-      unsubscribeMaterialUpdate()
-      unsubscribeSpecialFunctionUpdate()
+      unsubscribeReloads.forEach((unsubscribe) => unsubscribe())
       unsubscribeAssignmentUpdate()
       unsubscribeAssignmentsTransferred()
-      unsubscribeRekoUpdate()
-      unsubscribeGroupUpdate()
       unsubscribeDemoReset()
       statusUnsubscribe()
       stopPolling()

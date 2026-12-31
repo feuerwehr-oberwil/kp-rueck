@@ -11,7 +11,7 @@ import type { VehicleDriver } from "@/lib/hooks/use-vehicle-drivers"
 import { type ApiViewerData, type ApiViewerGroup, type ApiViewerIncident, type ApiViewerRekoSummary } from "@/lib/api-client"
 import { personResourceState } from "@/lib/resource-status"
 import { rekoDangerTypes, type Operation, type RekoSummary } from "@/lib/contexts/operations-context"
-import { auftragOccupancy, reconcileEvent, withAuftragCrew, withAuftragResources } from "@/lib/contexts/operations/reconcile"
+import { auftragOccupancy, reconcileEvent, withAuftragCrew, withAuftragResources, withDeployment } from "@/lib/contexts/operations/reconcile"
 import { type Person } from "@/lib/contexts/personnel-context"
 import { type Material, withAuftragDeployment } from "@/lib/contexts/materials-context"
 import { type GroupResources, type IncidentGroup } from "@/lib/types/groups"
@@ -232,9 +232,8 @@ export function buildSituationData(payload: ApiViewerData): SituationData {
     groupId: m.group_id,
   }))
 
-  const { eventScopedPersonnel, eventScopedMaterials } = reconcileEvent(operations, {
+  const eventScopedPersonnel = reconcileEvent(operations, {
     personnelList: roster,
-    materialsList: depot,
     vehiclesList: payload.vehicles,
     specialFunctions: payload.special_functions ?? [],
     assignmentsByIncident: payload.assignments ?? {},
@@ -253,7 +252,7 @@ export function buildSituationData(payload: ApiViewerData): SituationData {
   const cards = withAuftragResources(operations, groups, viewerGroupResources(payload))
   const onAuftrag = auftragOccupancy(groups)
   const personnel = withAuftragCrew(eventScopedPersonnel, onAuftrag.personnel)
-  const materials = withAuftragDeployment(eventScopedMaterials, onAuftrag.material)
+  const materials = withAuftragDeployment(withDeployment(depot, operations), onAuftrag.material)
 
   const driverByVehicleId = new Map<string, VehicleDriver>()
   for (const person of personnel) {

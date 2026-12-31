@@ -53,6 +53,8 @@ export interface WsEvents {
   personnel_update: WsUpdate<'create' | 'update' | 'delete' | 'refresh' | 'checkin' | 'sync'>
   vehicle_update: WsUpdate<'create' | 'update' | 'delete'>
   material_update: WsUpdate<'create' | 'update' | 'delete'>
+  /** A station setting was written; the key only, never its value. */
+  settings_update: WsUpdate<'update', { key: string }>
   /** `driver_stay` is a targeted toggle a board applies surgically (no full reload);
    *  `leader` (an Einsatzleiter change) and the rest reload. */
   assignment_update:

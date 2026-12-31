@@ -181,6 +181,9 @@ will keep holding.
 
 - **The search keeps up with typing.** With many Einsätze on the board each letter shows at once, and the cards
   follow; on the phone's list too. No migration.
+- **A change on another desk loads less.** An open board used to load everything again after each change; now it
+  loads the part that changed. Cards, crew, vehicles and Aufträge still come together, and a board that lost its
+  connection still loads everything. A changed station setting reaches the open boards at once. No migration.
 - **A first Microsoft login sees nothing until an administrator allows it.** The account shows one page that
   says so; an administrator gives it a role under Einstellungen › Benutzer. Accounts that exist keep their role,
   and `SSO_EDITOR_ALLOWLIST` still makes its people editors at once. One migration.

@@ -1,7 +1,9 @@
+import { mergeScopes, type BoardScope } from "./board-parts"
+
 /**
- * Single-flight, coalescing scheduler for the board's full reload.
+ * Single-flight, coalescing scheduler for the board's reload.
  *
- * One board reload is ~10 GETs. Until 2026-09-23 every WebSocket event started
+ * One whole board load is ~10 GETs. Until 2026-09-23 every WebSocket event started
  * its own, with nothing in flight counted anywhere: a Reko submit (incident +
  * assignment + personnel events within a few ms) fired three overlapping
  * reloads, the poll's «already loading?» check only knew about the FIRST load,
@@ -25,14 +27,18 @@
  *    refresh on purpose, often from inside their own cooldown to snap a failed
  *    write back.
  *
+ * Every request says what it needs read (`BoardScope`). The scheduler collects that until a
+ * load starts and hands it over in one: a held-back or queued request loses nothing. A replay
+ * with nothing collected reads the whole board.
+ *
  * Stale-result discard across instances (the selected Ereignis changes while a
  * load is in flight) is the caller's load id; `dispose()` only stops this
  * scheduler from starting anything new.
  */
 export interface ReloadSchedulerOptions {
-  /** The reload itself. Expected to handle its own errors; a rejection is
-   *  swallowed so one failed load can't wedge the queue. */
-  load: () => Promise<void>
+  /** The reload itself, of what was asked for since the last one started. Expected to handle
+   *  its own errors; a rejection is swallowed so one failed load can't wedge the queue. */
+  load: (scope: BoardScope) => Promise<void>
   /** Trailing debounce for `requestDebounced`. */
   debounceMs?: number
   /** Longest a debounced request may be pushed back by further calls. */
@@ -47,12 +53,14 @@ export const REMOTE_UPDATE_DEBOUNCE_MS = 200
 export const REMOTE_UPDATE_MAX_WAIT_MS = 1000
 
 export class ReloadScheduler {
-  private readonly load: () => Promise<void>
+  private readonly load: (scope: BoardScope) => Promise<void>
   private readonly debounceMs: number
   private readonly maxWaitMs: number
   private readonly mayAutoLoad: () => boolean
   private readonly onAutoLoadHeld: () => void
 
+  /** What the next load must read; null = nobody asked yet. */
+  private wanted: BoardScope | null = null
   private inFlight: Promise<void> | null = null
   private followUp: Promise<void> | null = null
   /** At least one EXPLICIT request is waiting on the follow-up load. */
@@ -85,19 +93,32 @@ export class ReloadScheduler {
     return pending ? pending.then(() => this.settled()) : Promise.resolve()
   }
 
-  /** Explicit reload: now, or right after the one in flight. Never gated. */
+  /** Have the next load read `scope` too, without asking for one now. */
+  want(scope: BoardScope): void {
+    this.wanted = this.wanted === null ? scope : mergeScopes(this.wanted, scope)
+  }
+
+  /** Explicit reload of the whole board: now, or right after the one in flight. Never gated. */
   request(): Promise<void> {
+    this.want("all")
     return this.enqueue(true)
   }
 
-  /** Automatic reload (poll tick, cooldown replay): gated by `mayAutoLoad`. */
+  /** Automatic reload of the whole board (poll tick): gated by `mayAutoLoad`. */
   requestAuto(): Promise<void> {
+    this.want("all")
     return this.enqueue(false)
   }
 
-  /** Automatic reload for WebSocket events: debounced, then gated. */
-  requestDebounced(): void {
+  /** The load that was held back, with what was asked for meanwhile: gated again. */
+  replay(): Promise<void> {
+    return this.enqueue(false)
+  }
+
+  /** Automatic reload of what a WebSocket event touched: debounced, then gated. */
+  requestDebounced(scope: BoardScope): void {
     if (this.disposed) return
+    this.want(scope)
     const now = Date.now()
     if (this.debounceStartedAt === null) this.debounceStartedAt = now
     if (this.debounceTimer) clearTimeout(this.debounceTimer)
@@ -157,7 +178,9 @@ export class ReloadScheduler {
   }
 
   private start(): Promise<void> {
-    const run: Promise<void> = this.load()
+    const scope = this.wanted ?? "all"
+    this.wanted = null
+    const run: Promise<void> = this.load(scope)
       .catch(() => {})
       .finally(() => {
         if (this.inFlight === run) this.inFlight = null
