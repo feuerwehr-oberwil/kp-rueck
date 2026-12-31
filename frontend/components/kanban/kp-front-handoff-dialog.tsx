@@ -19,6 +19,7 @@ import { useKpFrontHandoff } from '@/lib/hooks/use-integrations'
 import { incidentSubject } from '@/lib/incident-types'
 import { queryKeys } from '@/lib/query/keys'
 import { useReader } from '@/lib/query/reader'
+import { failedRead } from '@/lib/query/failed-read'
 
 /**
  * Whether the detail offers «An KP Front übergeben», and why it cannot send right now.
@@ -222,8 +223,8 @@ export function KpFrontHandoffDialog({
       <FormMessage tone="advice">{blockedBy}</FormMessage>
       {notSetUp && <FormMessage tone="advice">{t('notSetUp')}</FormMessage>}
       <FormMessage>{error}</FormMessage>
-      {preview.isError && (
-        <RetryNotice title={preview.error.message} onRetry={() => preview.refetch()} />
+      {failedRead(preview) && (
+        <RetryNotice title={t('previewNotLoaded')} detail={preview.error?.message} onRetry={() => preview.refetch()} />
       )}
     </ConfirmDialog>
   )

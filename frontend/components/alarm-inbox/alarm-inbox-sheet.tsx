@@ -199,7 +199,7 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
     }
   }, [])
 
-  const waiting = !pool.loaded && (pool.loading || !pool.failed)
+  const waiting = !pool.loaded && !pool.failed
   // The phone's sheet is as tall as its list and the bulk action under it; the desktop panel
   // fills its band anyway.
   const held = useHeldHeight<HTMLDivElement>('kp-alarm-inbox-height', waiting)

@@ -169,7 +169,7 @@ export function AuditLogSection({
 
       {/* Content */}
       <div className="mt-4">
-      {auditLoading ? (
+      {auditLoading && !auditError ? (
         <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('auditLog')}</LoadingStatus>
       ) : auditError ? (
         <RetryNotice title={auditError} onRetry={() => fetchAuditLogs()} />

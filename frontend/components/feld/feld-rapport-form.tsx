@@ -386,8 +386,6 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
   // Words from this device that somebody else's version kept out of the form (`mergeDraft`).
   const [leftOut, setLeftOut] = useState<string[]>([])
   const load = async () => {
-    setIsLoading(true)
-    setLoadError(false)
     try {
       while (saveOnItsWay.has(incidentId)) await saveOnItsWay.get(incidentId)
       const data = await transport.load()
@@ -404,6 +402,7 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
         clearLocalStorage()
         merged = { form: toFormData(data), usedLocal: false, leftOut: [] }
       }
+      setLoadError(false)
       setRapport(data)
       setFormData(merged.form)
       const allLeftOut = [...new Set([...readJson(leftOutKey(incidentId), isStringArray, []), ...merged.leftOut])]
@@ -431,7 +430,11 @@ export function FeldRapportForm({ incidentId, transport, mount = 'feld', disable
 
   // The transport identity changes on every render of the parent; the
   // incident is what actually decides which rapport this is.
-  const loadForIncident = useEffectEvent(() => void load())
+  const loadForIncident = useEffectEvent(() => {
+    setIsLoading(true)
+    setLoadError(false)
+    void load()
+  })
   useEffect(() => {
     cancelledRef.current = false
     loadForIncident()

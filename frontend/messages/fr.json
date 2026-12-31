@@ -2882,6 +2882,7 @@
       "searchScope": "Recherche dans le nom et le lieu."
     },
     "kpFront": {
+      "previewNotLoaded": "Aperçu non chargé",
       "action": "Transmettre à KP Front",
       "title": "Transmettre à KP Front ?",
       "description": "KP Front en crée une intervention. L’intervention reste ici sur le tableau.",

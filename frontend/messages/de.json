@@ -1405,6 +1405,7 @@
       "searchScope": "Gesucht wird in Name und Ort."
     },
     "kpFront": {
+      "previewNotLoaded": "Vorschau nicht geladen",
       "action": "An KP Front übergeben",
       "title": "An KP Front übergeben?",
       "description": "KP Front legt daraus einen Einsatz an. Der Einsatz bleibt hier auf dem Board.",

@@ -253,9 +253,9 @@ export function AssignRekoDialog({
 
   const loadAvailablePersonnel = useCallback(async () => {
     setLoading(true)
-    setError(null)
     try {
       const response = await apiClient.getAvailableRekoPersonnel(incidentId)
+      setError(null)
       setPersonnel(response.personnel)
       setCurrentlyAssignedId(response.currently_assigned_id)
       setChosenId(response.currently_assigned_id)
@@ -270,6 +270,7 @@ export function AssignRekoDialog({
   // Load available Reko personnel when dialog opens
   useEffect(() => {
     if (open) {
+      setError(null)
       void loadAvailablePersonnel()
       setMarkMode(false)
       setPickMessage(null)
@@ -490,7 +491,7 @@ export function AssignRekoDialog({
     >
       {markMode ? (
         mark.list
-      ) : loading ? (
+      ) : loading && !error ? (
         <div className="flex h-full min-h-40 items-center justify-center">
           <LoadingStatus size="surface" className="text-sm">{t('loading')}</LoadingStatus>
         </div>

@@ -426,7 +426,7 @@ function AttendanceOfEvent({
           <LoadingStatus className="text-sm">{t('loading')}</LoadingStatus>
         </div>
       ) : notLoaded ? (
-        <RetryNotice title={tDash('notLoaded')} onRetry={() => { setIsLoading(true); void load() }} />
+        <RetryNotice title={tDash('notLoaded')} onRetry={load} />
       ) : visible.length === 0 && search.trim() ? (
         <SearchEmptyState query={search} onClear={() => setSearch('')} />
       ) : visible.length === 0 ? (

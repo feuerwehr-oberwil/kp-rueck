@@ -5,6 +5,7 @@ import { skipToken, useQuery } from "@tanstack/react-query"
 import { apiClient, type ApiIncidentTimelineEvent } from "@/lib/api-client"
 import { queryKeys } from "@/lib/query/keys"
 import { useReader } from "@/lib/query/reader"
+import { failedRead } from "@/lib/query/failed-read"
 
 export interface IncidentTimelineState {
   /** Newest first, as the API returns it. */
@@ -13,7 +14,7 @@ export interface IncidentTimelineState {
   isLoading: boolean
   /** A read is out, the first one or a refresh. */
   isFetching: boolean
-  /** The last read failed; stays so while the next one is out, if there are held events. */
+  /** The last read failed; stays so while the next one is out. */
   failed: boolean
   reload: () => Promise<unknown>
 }
@@ -42,11 +43,12 @@ export function useIncidentTimeline(incidentId: string | null, enabled: boolean)
     enabled,
   })
   const events = query.data ?? null
+  const failed = failedRead(query)
   return {
     events,
-    isLoading: query.isFetching && !events,
+    isLoading: query.isFetching && !events && !failed,
     isFetching: query.isFetching,
-    failed: query.isError,
+    failed,
     reload: () => query.refetch(),
   }
 }

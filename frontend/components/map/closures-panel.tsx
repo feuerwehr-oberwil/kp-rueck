@@ -55,7 +55,7 @@ export function ClosuresPanel({
   closures: readonly ApiClosure[]
   /** Without an answer the panel says so: «Noch keine Sperrung» would call a closed road open. */
   status: "loading" | "failed" | "loaded"
-  onReload: () => void
+  onReload: () => unknown
   selectedId: string | null
   onSelect: (closureId: string) => void
   draft: ClosureDraft

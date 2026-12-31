@@ -77,10 +77,10 @@ export function useInventoryList<T extends { id: string; archived_at?: string | 
   const [direction, setDirection] = useState<SortDirection>('asc');
 
   const reload = async (includeArchived = false) => {
-    setFailed(false);
     try {
       setRows(await list(includeArchived));
       setLoaded(true);
+      setFailed(false);
     } catch (error) {
       console.error(`Failed to load ${logLabel}:`, error);
       setFailed(true);

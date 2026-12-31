@@ -329,7 +329,7 @@ export function JournalSheet({ open, onOpenChange, eventId, operations, isEditor
       )}
 
       <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2" data-testid="journal-list">
-        {firstRead ? (
+        {firstRead && !failed ? (
           <div className="flex justify-center py-8">
             <LoadingStatus size="surface">{t("loading")}</LoadingStatus>
           </div>

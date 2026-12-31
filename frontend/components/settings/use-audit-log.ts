@@ -68,13 +68,13 @@ export function useAuditLog({
   // Fetch audit logs
   const fetchAuditLogs = async () => {
     setAuditLoading(true);
-    setAuditError(null);
     try {
       const params: { limit: number; resource_type?: string; action_type?: string } = { limit: AUDIT_LOG_LIMIT };
       if (auditResourceFilter !== 'all') params.resource_type = auditResourceFilter;
       if (auditActionFilter !== 'all') params.action_type = auditActionFilter;
       const data = await apiClient.getAuditLogs(params);
       setAuditEntries(data);
+      setAuditError(null);
     } catch (err) {
       console.error('Failed to fetch audit logs:', err);
       setAuditError(err instanceof Error ? err.message : t('common.loadError'));

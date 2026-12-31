@@ -43,8 +43,7 @@ export function ChecklistSettings({ readOnly = false }: { readOnly?: boolean }) 
   const [lastNoteTaskId, setLastNoteTaskId] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    setStatus('loading');
-    apiClient
+    return apiClient
       .getAllSettings()
       .then((settings) => {
         setHidden(parseHiddenTasks(settings));
@@ -53,7 +52,7 @@ export function ChecklistSettings({ readOnly = false }: { readOnly?: boolean }) 
       })
       .catch(() => setStatus('failed'));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => void load(), [load]);
 
   const toggleTask = async (id: string, show: boolean) => {
     const next = new Set(hidden);

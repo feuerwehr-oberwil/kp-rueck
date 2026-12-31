@@ -515,7 +515,7 @@ export default function SettingsPage() {
                 «Dieses Gerät» gezogen. Damit braucht keine Zeile dieser Karte mehr
                 eine Reichweiten-Marke – der Abschnitt IST die Reichweite. */}
             <SettingCard>
-              {loading ? (
+              {loading && !error ? (
                 <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('settings')}</LoadingStatus>
               ) : error ? (
                 <RetryNotice className="mt-3" title={error} onRetry={() => stationSettings.reload()} />

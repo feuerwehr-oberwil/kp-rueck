@@ -148,10 +148,10 @@ export function UserSettings() {
 
   const fetchUsers = async () => {
     setLoading(true);
-    setError(null);
     try {
       const data = await apiClient.getUsers();
       setUsers(data);
+      setError(null);
     } catch (err) {
       console.error('Failed to fetch users:', err);
       setError(err instanceof Error ? err.message : t('common.loadError'));
@@ -322,7 +322,7 @@ export function UserSettings() {
     });
   };
 
-  if (loading) {
+  if (loading && !error) {
     return (
       <SettingCard>
         <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('users')}</LoadingStatus>

@@ -17,6 +17,7 @@ import { formatTime } from "@/lib/format-time"
 import { queryKeys } from "@/lib/query/keys"
 import { useReader } from "@/lib/query/reader"
 import { cn } from "@/lib/utils"
+import { failedRead } from "@/lib/query/failed-read"
 
 /** The chip while KP Front may not have this version: what it says, and on hover what to do. */
 const AMBER = {
@@ -176,8 +177,8 @@ function RadioReadOut({ operation, onDone }: { operation: Operation; onDone: () 
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium">{t("radioTitle")}</p>
-      {preview.isError ? (
-        <RetryNotice title={preview.error.message} onRetry={() => preview.refetch()} />
+      {failedRead(preview) ? (
+        <RetryNotice title={t("previewNotLoaded")} detail={preview.error?.message} onRetry={() => preview.refetch()} />
       ) : (
         <dl
           aria-busy={!shown}

@@ -93,8 +93,7 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
   const containerRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
-    setStatus('loading');
-    Promise.all([
+    return Promise.all([
       apiClient.getAuftragTemplates(),
       apiClient.getVehicles(),
       apiClient.getAllMaterials(),
@@ -117,7 +116,7 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
       })
       .catch(() => setStatus('failed'));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => void load(), [load]);
 
   const optionsByKey = useMemo(() => {
     const map = new Map<string, ResourceOption>();

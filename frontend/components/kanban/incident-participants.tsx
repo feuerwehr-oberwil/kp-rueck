@@ -29,6 +29,7 @@ import { sortCrewByLeader } from "@/lib/crew-order"
 import { formatClockTime } from "@/lib/incident-time"
 import { LeaderBadge } from "@/components/kanban/leader-badge"
 import { cn } from "@/lib/utils"
+import { failedRead } from "@/lib/query/failed-read"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 import { RetryNotice } from "@/components/ui/retry-notice"
 
@@ -58,8 +59,8 @@ export function IncidentParticipants({
     select: (response) => response.participants,
   })
   const participants = query.data ?? null
-  const loading = query.isFetching && !participants
-  const failed = query.isError
+  const failed = failedRead(query)
+  const loading = query.isFetching && !participants && !failed
 
   // No card and no hairline under the heading («Nur Abstand») — the heading
   // names the block, whitespace does the separating, same as the timeline
