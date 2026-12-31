@@ -237,17 +237,16 @@ def _broadcast(db: AsyncSession, incident: Incident) -> None:
     **This payload is a NOTIFICATION, not the incident** — and it is the only
     producer of `incident_update` that is. Everywhere else (``api/intake.py``,
     ``api/reko.py``, ``api/divera.py``, the incident routes) sends a full
-    ``IncidentResponse.model_dump()``. Do not build anything on the three fields
-    below: the client's ``handleRemoteUpdate`` takes **no argument at all**
-    (``lib/contexts/operations-context.tsx`` → ``decideRemoteUpdateAction``), it
-    refetches the board, and the payload is discarded by every listener.
+    ``IncidentResponse.model_dump()``. Build nothing on the fields below but
+    ``id``: the board refetches without reading the payload, and the socket bridge
+    (``lib/query/socket-bridge.ts``) takes the ``id`` to re-read that Einsatz's timeline.
 
     It stays partial on purpose rather than being widened to match. A full
     ``IncidentResponse`` from here would mean assembling the incident's crew,
     vehicles, materials and Reko inside a CRUD module whose whole job is the
     field surface — a second, divergent serialisation of the board's central
     object, kept in step by nobody, for a payload that is thrown away on
-    arrival. If a listener ever *does* need to read this event's body, widen it
+    arrival. If a listener ever *does* need more of this event's body, widen it
     then, by reusing the incident serialiser rather than growing this dict.
     """
     after_commit(

@@ -16,7 +16,6 @@ import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "r
 import { useTranslations } from "next-intl"
 import { QRCodeSVG } from "qrcode.react"
 import { Check, ChevronLeft, Copy } from "lucide-react"
-import { SURFACE_ICONS } from "@/components/ui/surface-icons"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { ShortcutTooltip } from "@/components/ui/shortcut-tooltip"
@@ -25,6 +24,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { SearchInput } from "@/components/ui/search-input"
 import { DraggablePerson } from "@/components/kanban/draggable-person"
 import { DiveraIncomingBlock } from "@/components/kanban/divera-incoming-block"
+import { AttendanceButton } from "@/components/kanban/attendance-button"
 import { CrewDutyButton } from "@/components/kanban/crew-duty-sheet"
 import { ResourcesNotLoaded } from "@/components/board-load-error"
 import { SidebarCounter, SidebarEmpty, SidebarLoading } from "@/components/board/sidebar-parts"
@@ -85,25 +85,6 @@ export interface PersonnelSidebarProps {
   onOpenCrewDuty: () => void
   /** Opens the Appell (attendance-modal.tsx). */
   onOpenAttendance: () => void
-}
-
-/** «Appell» at the foot of the Personen-Leiste – the same small ghost button as
- *  `CrewDutyButton` beside it. Opens the existing Appell; who may check in there is
- *  the modal's business (`canCheckIn`). */
-function AttendanceButton({ onClick }: { onClick: () => void }) {
-  const t = useTranslations("kanban.attendance")
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={t("open")}
-      aria-label={t("open")}
-      className="relative hit-area inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <SURFACE_ICONS.appell className="size-3.5" />
-      {t("openButton")}
-    </button>
-  )
 }
 
 export function PersonnelSidebar({

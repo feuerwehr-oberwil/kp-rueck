@@ -147,6 +147,9 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   link (`/display?token=…`, no login) is a separate, token-scoped surface: on a phone it opens
   its board, not the four-mode picker. The page tabs sit in a bottom bar with their words, the
   Ereignis name keeps one line, and the search has a row of its own below `lg`.
+- **«Feld» in the phone Einsatz sheet** (`components/mobile/phone-field-block.tsx`): the Rapport's
+  state and the field's own words, read-only. It takes them from `useFieldThread`, the desk
+  thread's list. A pointer to the desk's Feld tab lands on it, unfolded (`phoneSheetBlock`).
 - **Phone geometry (one source)**: `--kb-inset`, `--vv-top`, `--vv-height`, `--nav-reserve`,
   `--sheet-top` and `html[data-kb]` are measured and published on `<html>` (contract + the iOS
   model in `lib/viewport-insets.ts`). Never hard-code the bottom nav or the keyboard:

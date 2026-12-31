@@ -4,7 +4,7 @@ Remplacement numérique du tableau magnétique du poste de commandement. Gère l
 
 ## Les cinq tâches principales
 
-Le tableau, les attributions et les statuts se gèrent sur l’ordinateur ou la tablette. Sur le téléphone, tu saisis de nouvelles interventions, tu consultes la situation et tu imprimes.
+Le tableau, les attributions et les statuts se gèrent sur l’ordinateur ou la tablette. Sur le téléphone, tu saisis de nouvelles interventions, tu consultes la situation et tu imprimes. Une intervention ouverte y montre, sous l’annonce, le bloc « Terrain » : l’état du rapport et, une fois déplié, ce que l’équipe a annoncé – en lecture seule.
 
 ### Saisir une intervention
 1. Cliquer sur « Nouvelle intervention » ou appuyer sur `N`.
@@ -504,7 +504,8 @@ n’ouvre aucune application – alors le groupe dicte par radio, et le PC est l
 appareil de saisie qu’il reste au système.
 
 **Appel (présence).** Barre du bas → *Liens & QR* → ligne **Présence** →
-« Ouvrir l’appel » (également accessible depuis la liste de contrôle de l’événement).
+« Ouvrir l’appel ». Aussi au bas de la barre du personnel, depuis la liste de contrôle de
+l’événement et, sur le téléphone, en haut de la feuille « Personnel ».
 
 - Une ligne par personne, par ordre alphabétique et **stable** – la liste ne se
   réordonne pas quand on coche. Un clic sur la ligne fait avancer :

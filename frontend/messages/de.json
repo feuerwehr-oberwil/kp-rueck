@@ -1671,6 +1671,9 @@
       "openDetail": "Details anzeigen: {incident}"
     },
     "mobileDetail": {
+      "rapportDraft": "Rapport: Entwurf",
+      "rapportNone": "Kein Rapport",
+      "fieldMessages": "{count, plural, one {# Meldung} other {# Meldungen}}",
       "rekoBadge": "Reko",
       "dangers": "Gefahren",
       "personnelCount": "{count, plural, one {# Person} other {# Personen}}",
@@ -4003,6 +4006,7 @@
       "loading": "Wird geladen …",
       "loadError": "# Fehler\n\nDer Hilfeinhalt konnte nicht geladen werden.",
       "searchPlaceholder": "Hilfe suchen …",
+      "chapterCount": "{count, plural, one {# Kapitel} other {# Kapitel}}",
       "clipLink": "Video: {title} · {length}"
     }
   },

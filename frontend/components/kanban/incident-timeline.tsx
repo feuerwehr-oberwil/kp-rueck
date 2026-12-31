@@ -79,7 +79,8 @@ export function IncidentTimeline({ events, isLoading, failed, onRetry, onUnmerge
         <p className="py-1 text-xs italic text-muted-foreground">{t('timeline.empty')}</p>
       )}
 
-      {!isLoading && !failed && events && events.length > 0 && (
+      {/* A refresh that failed keeps the rows it could not replace. */}
+      {events && events.length > 0 && (
         <ol>
           {events.map((event, idx) => (
             <TimelineRow key={idx} event={event} onUnmerge={onUnmerge} />

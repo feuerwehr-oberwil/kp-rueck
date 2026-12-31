@@ -379,77 +379,16 @@ function ReportTimeInput({
 }
 
 /**
- * "Meldungen vom Feld" — everything the crew told the KP about one
- * Schadenplatz, in one thread — and, since sweep 27 §P3.2, the KP's own
- * «Meldung an den Trupp» going the other way, sent from the box at the bottom.
- *
- * Four kinds of entry, chronological: **Angekommen**, **Einsatz beendet**, the
- * crew's Freitext-Meldungen, and the KP's messages to the squad. The first two
- * used to be toggles above (§18.19) — they are information, not a switch an
- * operator flips, because the status itself lives in the columns. Until this
- * thread existed a `field_message` became a notification and an audit-log entry
- * and appeared on the incident nowhere at all: the bell is dismissible, and
- * once dismissed the sentence was gone from every surface an operator looks at.
- *
- * The two reports are read straight off the incident rather than out of the
- * timeline feed: the board already carries `fieldArrivedAt` / `fieldArrivedBy`
- * and their beendet twins, and they are what the `/feld` action writes. One
- * fewer thing that can be missing because a feed request failed.
- *
- * Newest **last**, like every message thread anybody has ever read — the
- * Verlauf tab is the newest-first surface, and it carries the same entries
- * interleaved with status changes and assignments. Drawn as a chat: field left,
- * KP right, reports as a line in the middle (Feld-tab pick 1A + 2A, 24.11.2026).
- *
- * Mounted by the incident detail's Feld tab and, read-only, the wall's display modal.
+ * What was said about this Einsatz, oldest first: the messages both ways from its timeline and
+ * the reports «Angekommen» / «Einsatz beendet». Used by the thread below and, filtered to the
+ * field's own words, by the phone sheet's «Feld» block (`PhoneFieldBlock`).
  */
-export function FieldMessageThread({
-  operation,
-  events,
-  isLoading,
-  failed,
-  onRetry,
-  canEdit = true,
-}: {
-  operation: Operation
-  events: ApiIncidentTimelineEvent[] | null
-  isLoading: boolean
-  failed: boolean
-  onRetry: () => void
-  /** False for viewers — the send box's POST would 403, so it is not offered. */
-  canEdit?: boolean
-}) {
+export function useFieldThread(operation: Operation, events: ApiIncidentTimelineEvent[] | null): ThreadEntry[] {
   const t = useTranslations('feld.kp')
-  const tLoading = useTranslations('common')
   const { personnel } = usePersonnel()
   const nameById = useMemo(() => new Map(personnel.map(p => [p.id, p.name])), [personnel])
-  const [draft, setDraft] = useState('')
-  const [sending, setSending] = useState(false)
-  // An empty send says so under the field (INT-07) – the button is never greyed out silently.
-  const draftField = useRequiredField(`kp-field-message-${operation.id}`, draft, t('sendRequired'))
-  const checkDraft = draftField.check
 
-  /** Send one sentence to the squad — then reload the thread it lands in. */
-  const send = useCallback(async () => {
-    const text = draft.trim()
-    if (sending || !checkDraft()) return
-    setSending(true)
-    try {
-      const requestId = sendId.for({ to: operation.id, text })
-      await apiClient.sendKpFieldMessage(operation.id, text, requestId)
-      sendId.done(requestId)
-      // The typed text survives a failure — only a delivered message clears it.
-      setDraft('')
-      onRetry()
-    } catch (error) {
-      console.error('Failed to send KP message:', error)
-      toast.error(t(isUnanswered(error) ? 'sendUnanswered' : 'sendFailed'))
-    } finally {
-      setSending(false)
-    }
-  }, [draft, sending, checkDraft, operation.id, onRetry, t])
-
-  const entries = useMemo<ThreadEntry[]>(() => {
+  return useMemo<ThreadEntry[]>(() => {
     const rows: ThreadEntry[] = (events ?? [])
       .filter(
         event =>
@@ -505,6 +444,78 @@ export function FieldMessageThread({
     operation.fieldCompleteReportedBy,
     t,
   ])
+}
+
+/**
+ * "Meldungen vom Feld" — everything the crew told the KP about one
+ * Schadenplatz, in one thread — and, since sweep 27 §P3.2, the KP's own
+ * «Meldung an den Trupp» going the other way, sent from the box at the bottom.
+ *
+ * Four kinds of entry, chronological: **Angekommen**, **Einsatz beendet**, the
+ * crew's Freitext-Meldungen, and the KP's messages to the squad. The first two
+ * used to be toggles above (§18.19) — they are information, not a switch an
+ * operator flips, because the status itself lives in the columns. Until this
+ * thread existed a `field_message` became a notification and an audit-log entry
+ * and appeared on the incident nowhere at all: the bell is dismissible, and
+ * once dismissed the sentence was gone from every surface an operator looks at.
+ *
+ * The two reports are read straight off the incident rather than out of the
+ * timeline feed: the board already carries `fieldArrivedAt` / `fieldArrivedBy`
+ * and their beendet twins, and they are what the `/feld` action writes. One
+ * fewer thing that can be missing because a feed request failed.
+ *
+ * Newest **last**, like every message thread anybody has ever read — the
+ * Verlauf tab is the newest-first surface, and it carries the same entries
+ * interleaved with status changes and assignments. Drawn as a chat: field left,
+ * KP right, reports as a line in the middle (Feld-tab pick 1A + 2A, 24.11.2026).
+ *
+ * Mounted by the incident detail's Feld tab and, read-only, the wall's display modal.
+ */
+export function FieldMessageThread({
+  operation,
+  events,
+  isLoading,
+  failed,
+  onRetry,
+  canEdit = true,
+}: {
+  operation: Operation
+  events: ApiIncidentTimelineEvent[] | null
+  isLoading: boolean
+  failed: boolean
+  onRetry: () => void
+  /** False for viewers — the send box's POST would 403, so it is not offered. */
+  canEdit?: boolean
+}) {
+  const t = useTranslations('feld.kp')
+  const tLoading = useTranslations('common')
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  // An empty send says so under the field (INT-07) – the button is never greyed out silently.
+  const draftField = useRequiredField(`kp-field-message-${operation.id}`, draft, t('sendRequired'))
+  const checkDraft = draftField.check
+
+  /** Send one sentence to the squad — then reload the thread it lands in. */
+  const send = useCallback(async () => {
+    const text = draft.trim()
+    if (sending || !checkDraft()) return
+    setSending(true)
+    try {
+      const requestId = sendId.for({ to: operation.id, text })
+      await apiClient.sendKpFieldMessage(operation.id, text, requestId)
+      sendId.done(requestId)
+      // The typed text survives a failure — only a delivered message clears it.
+      setDraft('')
+      onRetry()
+    } catch (error) {
+      console.error('Failed to send KP message:', error)
+      toast.error(t(isUnanswered(error) ? 'sendUnanswered' : 'sendFailed'))
+    } finally {
+      setSending(false)
+    }
+  }, [draft, sending, checkDraft, operation.id, onRetry, t])
+
+  const entries = useFieldThread(operation, events)
 
   // Provenance, the same rule for all kinds: a name for a crew report, "im KP
   // erfasst" for a dictated one, "automatisch (GPS)" for one the automation

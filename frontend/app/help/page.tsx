@@ -14,6 +14,8 @@ import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation"
 import { useEvent } from '@/lib/contexts/event-context';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { useIsMobile } from '@/components/ui/use-mobile';
+import { ChevronDown } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
 import { getActiveLocale, DEFAULT_LOCALE } from '@/lib/i18n-messages';
 import { helpHeadingId } from '@/lib/help-clips';
@@ -91,6 +93,45 @@ function rehypeHighlight(options: { query?: string }) {
   };
 }
 
+/** The chapters that match the search, one button each – the desktop's sidebar, and the phone's
+ *  folded «Inhalt», where a row is a finger high. */
+function ChapterList({
+  chapters,
+  active,
+  query,
+  onClearQuery,
+  onPick,
+}: {
+  chapters: TocItem[];
+  active: string;
+  query: string;
+  onClearQuery: () => void;
+  onPick: (id: string) => void;
+}) {
+  if (chapters.length === 0) {
+    return query.trim() ? <SearchEmptyState query={query} onClear={onClearQuery} /> : null;
+  }
+  return (
+    <ul className="md:space-y-1">
+      {chapters.map(({ id, text }) => (
+        <li key={id}>
+          <button
+            onClick={() => onPick(id)}
+            className={cn(
+              "text-left w-full text-sm py-1 px-2 rounded transition-colors hover:bg-muted max-md:min-h-11",
+              active === id
+                ? "text-foreground font-medium bg-foreground/[0.09]"
+                : "text-muted-foreground"
+            )}
+          >
+            {text.replace(/`/g, '')}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function HelpPage() {
   const t = useTranslations('help.page');
   const { selectedEvent } = useEvent();
@@ -100,6 +141,8 @@ export default function HelpPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [activeSection, setActiveSection] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
+  // The phone's folded chapter list.
+  const [tocOpen, setTocOpen] = useState(false);
 
   // Load markdown content. The help text is translated by FILE convention, not
   // through the message catalogue: `index.md` is German (the source), and a
@@ -191,7 +234,11 @@ export default function HelpPage() {
           }
         });
       },
-      { rootMargin: '-20% 0px -70% 0px' }
+      // The scrolling text, not the window: on a phone the open «Inhalt» pushes it down.
+      {
+        root: document.getElementById(tableOfContents[0].id)?.closest('[data-slot="scroll-area-viewport"]'),
+        rootMargin: '-20% 0px -70% 0px',
+      }
     );
 
     // Observe all headings
@@ -212,8 +259,9 @@ export default function HelpPage() {
     }
   };
 
-  // Markdown components configuration
-  const markdownComponents: Components = {
+  // One object for the page's life: a new one per render mounts every heading again, also the one
+  // a chapter is just scrolling to.
+  const markdownComponents = useMemo<Components>(() => ({
     // Code blocks (for kbd styling)
     code: ({ className, children, ...props }) => {
       // A fenced block without a language has no className either — it is told apart by
@@ -339,7 +387,7 @@ export default function HelpPage() {
         {children}
       </mark>
     ),
-  };
+  }), []);
 
   return (
     <div className="h-full flex flex-col">
@@ -355,6 +403,52 @@ export default function HelpPage() {
           )}
         </div>
       </header>
+
+      {/* The phone has no sidebar: the same search stays above the text, the chapters are folded
+          under it. A search opens them, because they are its result; picking one folds them. */}
+      {isMobile && (
+        <div className="shrink-0 border-b border-border/50 px-4 pt-2.5">
+          <SearchInput
+            value={searchQuery}
+            onValueChange={(query) => {
+              setSearchQuery(query);
+              setTocOpen(query.trim() !== '');
+            }}
+            placeholder={t('searchPlaceholder')}
+            aria-label={t('searchPlaceholder')}
+            className="h-11"
+          />
+          <Collapsible open={tocOpen} onOpenChange={setTocOpen}>
+            <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-1.5 text-sm font-semibold">
+              {t('toc')}{' '}
+              {!isLoading && (
+                <span className="font-normal text-muted-foreground">
+                  {t('chapterCount', { count: filteredToc.length })}
+                </span>
+              )}
+              <ChevronDown
+                aria-hidden
+                className={cn('ml-auto size-4 text-muted-foreground transition-transform', tocOpen && 'rotate-180')}
+              />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="-mx-2 max-h-[45dvh] overflow-y-auto overscroll-contain pb-2">
+              <ChapterList
+                chapters={filteredToc}
+                active={activeSection}
+                query={searchQuery}
+                onClearQuery={() => {
+                  setSearchQuery('');
+                  setTocOpen(false);
+                }}
+                onPick={(id) => {
+                  setTocOpen(false);
+                  scrollToSection(id);
+                }}
+              />
+            </CollapsibleContent>
+          </Collapsible>
+        </div>
+      )}
 
       {/* Main Content with Sidebar */}
       <div className="flex-1 flex overflow-hidden">
@@ -376,27 +470,13 @@ export default function HelpPage() {
                 <p className="text-xs font-semibold text-muted-foreground tracking-wider mb-3">
                   {t('toc')}
                 </p>
-                {filteredToc.length === 0 && searchQuery.trim() ? (
-                  <SearchEmptyState query={searchQuery} onClear={() => setSearchQuery('')} />
-                ) : filteredToc.length === 0 ? null : (
-                  <ul className="space-y-1">
-                    {filteredToc.map(({ id, text }) => (
-                      <li key={id}>
-                        <button
-                          onClick={() => scrollToSection(id)}
-                          className={cn(
-                            "text-left w-full text-sm py-1 px-2 rounded transition-colors hover:bg-muted",
-                            activeSection === id
-                              ? "text-foreground font-medium bg-foreground/[0.09]"
-                              : "text-muted-foreground"
-                          )}
-                        >
-                          {text.replace(/`/g, '')}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <ChapterList
+                  chapters={filteredToc}
+                  active={activeSection}
+                  query={searchQuery}
+                  onClearQuery={() => setSearchQuery('')}
+                  onPick={scrollToSection}
+                />
               </nav>
             </ScrollArea>
           </aside>
