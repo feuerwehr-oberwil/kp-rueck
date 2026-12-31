@@ -386,8 +386,8 @@ export function createIncidentActions(board: BoardMutationContext) {
             const cardShowsRefusedValue = !Object.keys(batchedUpdates).every(isSavedTextField)
             if (cardShowsRefusedValue && scopeAtEdit === getFieldSaveScope()) {
               void patchQueueRef.current.run(operationId, async () => {
-                // Another edit of this card is typed but not out yet: a load now would paint it over.
-                if (updateBatcherRef.current.getPending(operationId) !== undefined) return reloadWhenSettled()
+                // Another edit is typed but not out yet: a load now would paint it over.
+                if (updateBatcherRef.current.waiting) return reloadWhenSettled()
                 const reset = await refreshOperations()
                 toast.error(title, {
                   id: toastId,

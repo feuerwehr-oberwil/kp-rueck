@@ -65,7 +65,7 @@ import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
 import { useTabDraft } from '@/lib/hooks/use-tab-draft'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { decodeJwtPayload } from '@/lib/jwt-payload'
-import { addressAsTyped, draftNumber, draftText, readTabDraft } from '@/lib/utils/tab-draft'
+import { addressAsTyped, draftNumber, draftText, keepTabDraft, readTabDraft } from '@/lib/utils/tab-draft'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { DuplicateHint } from '@/components/duplicates/duplicate-hint'
 import { useDuplicateCandidates } from '@/lib/hooks/use-duplicate-candidates'
@@ -403,6 +403,9 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
       })
       toast.success(result.merged_into ? tDuplicates('feldMerged') : t(`confirm.${result.takeover}`))
       setDismissedDuplicateKey(null)
+      // `reset` empties the draft of an open sheet. One taken down while this was out left it
+      // behind; a text changed since then is a new Meldung and stays.
+      if (draftKey && JSON.stringify(readTabDraft(draftKey)) === JSON.stringify(fields)) keepTabDraft(draftKey, null)
       props.onReported(result)
       reset()
       onOpenChange(false)

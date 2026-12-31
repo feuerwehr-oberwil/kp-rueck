@@ -196,11 +196,13 @@ export default function RekoReportSection({
 
   if (!read) {
     return (
-      <EmptyState
-        compact
-        title={tGate('loadError')}
-        action={{ label: tGate('retry'), onClick: () => { setFailed(false); void loadReport() } }}
-      />
+      <div ref={loadedRootRef}>
+        <EmptyState
+          compact
+          title={tGate('loadError')}
+          action={{ label: tGate('retry'), onClick: () => { setFailed(false); void loadReport() } }}
+        />
+      </div>
     )
   }
 
