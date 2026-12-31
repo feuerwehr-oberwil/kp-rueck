@@ -35,6 +35,7 @@ from ..crud import incidents as crud
 from ..crud import kp_messages as kp_messages_crud
 from ..crud import reko as reko_crud
 from ..crud.locking import lock_incident, lock_incident_with_group, lock_pair
+from ..crud.repeats import already_sent
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..services import duplicates, incident_display, incident_history, kp_front_handoff
@@ -413,6 +414,11 @@ async def merge_new_report(
     because that row is what «Trennen» brings back. Audited on both rows and in
     the target's Verlauf.
     """
+    sent = await already_sent(db, models.Incident, payload.incident.client_request_id)
+    if sent is not None and sent.merged_into_id is not None:
+        merged_into = await db.get_one(models.Incident, sent.merged_into_id)
+        return schemas.MergeResponse(target=await board_response(db, merged_into), merged_incident_id=sent.id)
+
     target = await lock_incident(db, payload.target_id)
     if target is None or target.deleted_at is not None or target.event_id != payload.incident.event_id:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
@@ -464,6 +470,10 @@ async def create_incident(
     Verifies that the event exists before creating the incident.
     Triggers immediate sync (event-based) after creation.
     """
+    sent = await already_sent(db, models.Incident, incident.client_request_id)
+    if sent is not None:
+        return await incident_display.incident_with_display(db, sent)
+
     # Verify event exists
     event = await events_crud.get_event_by_id(db, incident.event_id)
     if not event:
@@ -798,8 +808,17 @@ async def send_field_message(
     if not incident or incident.deleted_at is not None:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
 
+    sent = await already_sent(db, models.IncidentFieldMessage, payload.client_request_id)
+    if sent is not None:
+        return sent
+
     row = await kp_messages_crud.create_kp_message(
-        db, incident, user=current_user, message=payload.message, request=request
+        db,
+        incident,
+        user=current_user,
+        message=payload.message,
+        client_request_id=payload.client_request_id,
+        request=request,
     )
     background_tasks.add_task(
         broadcast_kp_message_update,

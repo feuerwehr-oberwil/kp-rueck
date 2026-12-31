@@ -22,7 +22,7 @@ import type {
   SendDiveraAlarmOptions,
   SendDiveraMessageOptions,
 } from '../types'
-import { ApiError, isRefusedStatus } from '../types'
+import { ApiError, isUnanswered } from '../types'
 
 /**
  * How long the board waits for one alarm. The server looks and tries for at most 57.5 s
@@ -33,8 +33,7 @@ export const ALARM_TIMEOUT_MS = 75_000
 
 /** True unless it is known that no alarm went out: refused by the server (429: too many), or by the provider. */
 export function isAlarmUnanswered(error: unknown): boolean {
-  if (!(error instanceof ApiError)) return true
-  return !(isRefusedStatus(error.status) || error.status === 429 || error.code === 'alerting_send_failed')
+  return isUnanswered(error) && !(error instanceof ApiError && error.code === 'alerting_send_failed')
 }
 
 export class DiveraApi {
@@ -165,12 +164,15 @@ export class DiveraApi {
   /**
    * Post an informational Divera Mitteilung (not an alarm) – the checklist's
    * standby message. Recipients are explicit: named groups, or a deliberate
-   * `target: 'all'`.
+   * `target: 'all'`. No answer is no «not sent», as for the alarm: `isAlarmUnanswered`.
    */
   async sendDiveraMessage(options: SendDiveraMessageOptions): Promise<ApiDiveraMessageResult> {
     return httpRequest<ApiDiveraMessageResult>('/api/divera/message', {
       method: 'POST',
       body: JSON.stringify(options),
+      signal: AbortSignal.timeout(ALARM_TIMEOUT_MS),
+      skipToast: true,
+      reportsOutage: false,
     })
   }
 

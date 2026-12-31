@@ -45,6 +45,8 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { DETAIL_CONTROL_INDENT, DetailGroupHeading } from '@/components/kanban/detail-field'
 import { apiClient, type ApiIncidentTimelineEvent } from '@/lib/api-client'
+import { isUnanswered } from '@/lib/api/types/common'
+import { createSendId } from '@/lib/send-id'
 import type { ApiFieldReportUpdate } from '@/lib/api/types'
 import type { Operation } from '@/lib/contexts/operations-context'
 import { useFieldReportWrites } from '@/lib/hooks/use-field-report-writes'
@@ -53,6 +55,8 @@ import { usePersonnel } from '@/lib/contexts/personnel-context'
 import { applyTimeEdit, toTimeInput } from '@/lib/field-time'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 import { FormMessage, formMessageId, useRequiredField } from '@/components/ui/form-message'
+
+const sendId = createSendId()
 
 interface FieldReportsRowProps {
   operation: Operation
@@ -431,13 +435,14 @@ export function FieldMessageThread({
     if (sending || !checkDraft()) return
     setSending(true)
     try {
-      await apiClient.sendKpFieldMessage(operation.id, text)
+      await apiClient.sendKpFieldMessage(operation.id, text, sendId.for({ to: operation.id, text }))
+      sendId.done()
       // The typed text survives a failure — only a delivered message clears it.
       setDraft('')
       onRetry()
     } catch (error) {
       console.error('Failed to send KP message:', error)
-      toast.error(t('sendFailed'))
+      toast.error(t(isUnanswered(error) ? 'sendUnanswered' : 'sendFailed'))
     } finally {
       setSending(false)
     }

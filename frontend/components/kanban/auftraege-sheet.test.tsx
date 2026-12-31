@@ -214,6 +214,23 @@ describe("AuftraegeSheet — create", () => {
   })
 })
 
+describe("AuftraegeSheet — a new Auftrag the server did not take", () => {
+  it("keeps the form and the typed name", async () => {
+    let answer: (created: null) => void = () => {}
+    createGroup.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const user = userEvent.setup()
+    renderSheet()
+    await user.click(screen.getByRole("button", { name: /Neuer Auftrag/ }))
+    const nameInput = await screen.findByPlaceholderText("Auftragsname")
+    await user.clear(nameInput)
+    await user.type(nameInput, "Sturm-Route West{Enter}")
+    expect(screen.getByRole("button", { name: "Erstellen" })).toBeDisabled()
+    answer(null)
+    await waitFor(() => expect(screen.getByRole("button", { name: "Erstellen" })).toBeEnabled())
+    expect(nameInput).toHaveValue("Sturm-Route West")
+  })
+})
+
 describe("AuftraegeSheet — archived Ereignis", () => {
   it("offers no new Auftrag, from scratch or from a Vorlage (the server would refuse it)", async () => {
     state.archivedAt = new Date("2026-12-13T03:12:00Z")

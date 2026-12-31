@@ -6,6 +6,8 @@ import { Clock } from 'lucide-react'
 
 import { PlannedTimePicker } from '@/components/attendance/planned-time'
 import { Button } from '@/components/ui/button'
+import { FormMessage } from '@/components/ui/form-message'
+import { ShellLoader } from '@/components/ui/shell-loader'
 import { toast } from 'sonner'
 import { apiClient } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types/common'
@@ -31,12 +33,14 @@ export function useFeldCheckIn({
   onPlannedFrom: (iso: string | null) => void
 }) {
   const [attendanceBusy, setAttendanceBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   /** Say you are here. Only ever true: checking out from a phone in a vehicle would edit the
    *  roll call the KP is keeping. */
   const toggleAttendance = useCallback(async () => {
     if (!token || !personnelId || attendanceBusy) return
     setAttendanceBusy(true)
+    setFailed(false)
     const next = true
     try {
       await apiClient.setFeldAttendance(personnelId, token, next)
@@ -44,7 +48,10 @@ export function useFeldCheckIn({
     } catch (err) {
       // A refusal («als nicht verfügbar gemeldet») is a 409, which skips the transport's toast.
       if (ApiError.isConflictError(err)) toast.error(err.message)
-      else console.error('Attendance toggle failed:', err)
+      else {
+        console.error('Attendance toggle failed:', err)
+        setFailed(true)
+      }
     } finally {
       setAttendanceBusy(false)
     }
@@ -57,7 +64,7 @@ export function useFeldCheckIn({
     onPlannedFrom(iso)
   }, [token, personnelId, onPlannedFrom])
 
-  return { busy: attendanceBusy, checkIn: toggleAttendance, saveFrom }
+  return { busy: attendanceBusy, failed, checkIn: toggleAttendance, saveFrom }
 }
 
 /**
@@ -103,8 +110,10 @@ export function FeldCheckIn({
     <section className="rounded-xl bg-secondary/60 p-4">
       <p className="mb-3 text-base font-semibold">{t('attendance.notHereTitle')}</p>
       <Button size="lg" className="w-full" onClick={() => void checkIn.checkIn()} disabled={checkIn.busy}>
+        {checkIn.busy && <ShellLoader className="size-4" />}
         {t('attendance.checkIn')}
       </Button>
+      <FormMessage className="mt-2">{checkIn.failed ? t('attendance.checkInFailed') : null}</FormMessage>
       <div className="mt-2">{fromButton}</div>
     </section>
   )

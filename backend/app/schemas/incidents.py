@@ -219,6 +219,8 @@ class IncidentCreate(IncidentBase):
     # "Telefonisch gemeldet" on the new-emergency modal. Off by default, because
     # typing a card on the board IS the operator case.
     source: EditorIncidentSource = "operator"
+    # The client's own id for this report. A repeat with the same id answers with the first result.
+    client_request_id: UUID | None = None
 
     _whole_location = model_validator(mode="after")(both_coordinates_or_none)
 

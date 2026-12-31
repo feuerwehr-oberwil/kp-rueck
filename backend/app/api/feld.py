@@ -63,6 +63,7 @@ from ..crud import personnel_checkin as personnel_checkin_crud
 from ..crud import planned_assignments as planned_crud
 from ..crud.feld.melden import never_left_the_window
 from ..crud.locking import lock_incident
+from ..crud.repeats import already_sent
 from ..database import after_commit, get_db
 from ..demo_activity import visitor_seen
 from ..demo_scope import release_scope
@@ -1082,6 +1083,12 @@ async def report_new_incident(
     # holds a role and is assigned to nothing at all — refusing them here would
     # refuse the one person whose entire job this is.
     person = await require_feld_person(db, claims, personnel_id, require_access=False)
+    sent = await already_sent(db, Incident, payload.client_request_id)
+    if sent is not None and sent.reported_by_personnel_id == person.id and sent.event_id == claims.event_id:
+        return schemas.FeldIncidentCreated(
+            incident_id=sent.id, takeover=await crud.takeover_of(db, sent), merged_into=sent.merged_into_id
+        )
+
     event = await _load_event(db, claims.event_id)
 
     # «Zusammenführen»: only into an OPEN card of this Ereignis — the same set

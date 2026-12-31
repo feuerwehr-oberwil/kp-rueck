@@ -68,6 +68,7 @@ from .melden import (
     own_reports,
     report_is_editable,
     report_summary,
+    takeover_of,
     update_field_report,
 )
 from .rapport import (
@@ -254,6 +255,7 @@ __all__ = [
     "revoke_claim",
     "save_rapport",
     "set_request_status",
+    "takeover_of",
     "unlock_is_live",
     "update_field_report",
     "vehicle_on_site",

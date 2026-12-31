@@ -5,6 +5,8 @@ import { apiClient } from "@/lib/api-client"
 import type { Material, Operation, OperationStatus } from "@/lib/contexts/operations-context"
 import type { IncidentGroup } from "@/lib/types/groups"
 import { findAuftragForStop } from "@/lib/kanban-utils"
+import { translateOutsideReact } from "@/lib/i18n-messages"
+import { toast } from "sonner"
 
 interface UseCompletionMaterialOptions {
   /** The completion gate's card (`gate.operationId`), and the card itself once the store has it. */
@@ -181,15 +183,25 @@ export function useCompletionMaterial({
     // clears a crew's earlier tick. Fire-and-forget on purpose — an incident
     // that never had a rapport has nothing to record (the server answers
     // `applied: false`), and the board release below is independent of it.
+    // A failed write names the units: without it the Restliste misses one left on site.
     // Consumables are excluded the same way the dialog excludes them: a used
     // consumable is gone and can never be "vor Ort".
     const rapportDecisions = answered
       .filter(({ item, choice }) => !item.consumable && choice !== null)
       .map(({ item, choice }) => ({ material_id: item.id, left_on_site: choice === "vorort" }))
     if (rapportDecisions.length > 0) {
-      void apiClient
-        .applyRapportMaterialDecisions(operationId, rapportDecisions)
-        .catch((error) => console.error("Failed to write material decisions back to the rapport:", error))
+      const units = rapportDecisions.map(({ material_id }) => materials.find((m) => m.id === material_id)?.name ?? material_id)
+      const writeBack = () => {
+        void apiClient.applyRapportMaterialDecisions(operationId, rapportDecisions).catch((error) => {
+          console.error("Failed to write material decisions back to the rapport:", error)
+          toast.error(translateOutsideReact("kanban.materialDecision.notRecorded"), {
+            description: units.join(", "),
+            duration: Infinity,
+            action: { label: translateOutsideReact("kanban.materialDecision.recordAgain"), onClick: writeBack },
+          })
+        })
+      }
+      writeBack()
     }
 
     // «Magazin» releases every row the answer covers: the route's – from the route
@@ -201,7 +213,7 @@ export function useCompletionMaterial({
     }
     const kept = answered.filter(({ choice }) => choice === "vorort").map(({ item }) => item.id)
     return { returned: returnedItems.map((item) => item.id), kept }
-  }, [changeStatusToTop, groups, held, materialChoice, materialDecisionItems, materialDecisionOperation, onResolved, removeMaterial, unassignGroupResource])
+  }, [changeStatusToTop, groups, held, materialChoice, materialDecisionItems, materialDecisionOperation, materials, onResolved, removeMaterial, unassignGroupResource])
 
   return {
     /** Units nobody answered yet, and whether the rapport read is still out: both make

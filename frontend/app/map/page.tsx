@@ -355,6 +355,7 @@ export default function MapPage() {
   const handleCreatePlanningGroup = async (name: string, color: string) => {
     const created = await createGroup({ name, color })
     if (created) changeEditor({ type: 'pickGroup', groupId: created.id })
+    return created !== null
   }
 
   // Empty-map click while "Stop hinzufügen" is active → append a geocoded stop.

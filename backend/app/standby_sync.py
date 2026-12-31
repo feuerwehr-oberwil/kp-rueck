@@ -92,6 +92,8 @@ SAME_THING = frozenset(
         "uq_assignments_active_resource",
         "uq_group_assignments_active_resource",
         "field_requests_client_request_id_key",
+        "incidents_client_request_id_key",
+        "incident_field_messages_client_request_id_key",
         "uq_field_requests_open_pickup",
         "uq_journal_event_client_id",
         "journal_entries_resolves_id_key",  # a Pendenz ticked off on both sides

@@ -58,7 +58,8 @@ interface RoutenplanungPanelProps {
   groupId: string | null
   onGroupIdChange: (id: string) => void
   /** Create a new Auftrag and select it (page wraps useGroups().createGroup). */
-  onCreateGroup: (name: string, color: string) => Promise<void>
+  /** False when the server did not take it: the form then keeps the name. */
+  onCreateGroup: (name: string, color: string) => Promise<boolean>
   /** Map click-to-add toggle — page reads this to wire the map onClick. */
   addMode: boolean
   onAddModeChange: (v: boolean) => void
@@ -98,6 +99,7 @@ export function RoutenplanungPanel({
   const release = useReleaseUndo()
 
   const [creating, setCreating] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [newName, setNewName] = useState("")
   const tForm = useTranslations("common.formMessage")
   const newNameField = useRequiredField("planning-new-name", newName, tForm("nameRequired"))
@@ -116,10 +118,11 @@ export function RoutenplanungPanel({
   }
 
   const confirmCreate = async () => {
-    if (!newNameField.check()) return
-    const name = newName.trim()
-    setCreating(false)
-    await onCreateGroup(name, newColor)
+    if (saving || !newNameField.check()) return
+    setSaving(true)
+    const created = await onCreateGroup(newName.trim(), newColor)
+    setSaving(false)
+    if (created) setCreating(false)
   }
 
   return (
@@ -193,8 +196,9 @@ export function RoutenplanungPanel({
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void confirmCreate()
-                if (e.key === "Escape") setCreating(false)
+                if (e.key === "Escape" && !saving) setCreating(false)
               }}
+              readOnly={saving}
               className="h-8 min-w-[8rem] flex-1"
               placeholder={t("namePlaceholder")}
             />
@@ -218,10 +222,11 @@ export function RoutenplanungPanel({
               ))}
             </div>
             <div className="ml-auto flex gap-2">
-              <Button size="sm" className="h-8" onClick={() => void confirmCreate()}>
+              <Button size="sm" className="h-8" disabled={saving} onClick={() => void confirmCreate()}>
+                {saving && <ShellLoader className="size-4" />}
                 {t("create")}
               </Button>
-              <Button size="sm" variant="ghost" className="h-8" onClick={() => setCreating(false)}>
+              <Button size="sm" variant="ghost" className="h-8" disabled={saving} onClick={() => setCreating(false)}>
                 {t("cancel")}
               </Button>
             </div>

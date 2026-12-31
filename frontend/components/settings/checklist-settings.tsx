@@ -11,15 +11,15 @@
  * because that number is a property of the Magazin, not of the software.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { LoadingStatus } from '@/components/ui/shell-loader';
 import { SettingCard, SettingRow } from '@/components/settings/setting-row';
 import { SettingSaveLine, useSettingSaver } from '@/components/settings/station-settings-form';
-import { toast } from 'sonner';
 import { apiClient } from '@/lib/api-client';
 import {
   CHECKLIST_HIDDEN_TASKS_KEY,
@@ -32,26 +32,29 @@ import { cn } from '@/lib/utils';
 
 export function ChecklistSettings({ readOnly = false }: { readOnly?: boolean }) {
   const t = useTranslations('settings.page.checklist');
+  const tSettings = useTranslations('settings.common');
   const tLoading = useTranslations('common.loadingWhat');
   const tasks = listChecklistTasks();
 
-  const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState<Record<string, string>>({});
   const { isSaving, savedAt, save } = useSettingSaver(t('saveFailed'));
   // All notes share one setting; the save line goes under the note that was written.
   const [lastNoteTaskId, setLastNoteTaskId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setStatus('loading');
     apiClient
       .getAllSettings()
       .then((settings) => {
         setHidden(parseHiddenTasks(settings));
         setNotes(parseTaskNotes(settings));
+        setStatus('loaded');
       })
-      .catch(() => toast.error(t('loadFailed')))
-      .finally(() => setLoaded(true));
-  }, [t]);
+      .catch(() => setStatus('failed'));
+  }, []);
+  useEffect(load, [load]);
 
   const toggleTask = async (id: string, show: boolean) => {
     const next = new Set(hidden);
@@ -77,7 +80,16 @@ export function ChecklistSettings({ readOnly = false }: { readOnly?: boolean }) 
     if (!(await save(CHECKLIST_NOTES_KEY, JSON.stringify(next)))) setNotes(notes);
   };
 
-  if (!loaded) {
+  // No rows before the station's lists are here: a switch saves the whole list, so one made
+  // from an empty default would overwrite the station's.
+  if (status === 'failed') {
+    return (
+      <Card className="p-5">
+        <EmptyState title={t('loadFailed')} action={{ label: tSettings('retry'), onClick: load }} />
+      </Card>
+    );
+  }
+  if (status === 'loading') {
     return (
       <Card className="p-5">
         <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('checklist')}</LoadingStatus>

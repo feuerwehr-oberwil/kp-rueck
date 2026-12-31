@@ -379,6 +379,8 @@ describe('AlarmPage', () => {
     ))
     const putCall = fetchMock.mock.calls.find(call => call[1]?.method === 'PUT')
     expect(putCall?.[0]).toContain('receipt=receipt-token')
+    // A connection that hangs ends in the failure text, not in «wird gesendet» for good.
+    expect(putCall?.[1]?.signal).toBeInstanceOf(AbortSignal)
     const body = JSON.parse(putCall?.[1]?.body as string) as Record<string, unknown>
     expect(body.description).toBe('Wasser im Keller')
     // `''`, never `null`: the server reads `null` as «unverändert», so a Melder

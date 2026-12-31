@@ -157,6 +157,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   const {
     rows: personnel,
     loaded: rosterLoaded,
+    failed: rosterFailed,
     setRows: setPersonnel,
     sorted: sortedPersonnel,
     sort,
@@ -448,7 +449,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
   // table – squeezed into 393px. Instead the search over the whole width and a plain list,
   // name on line 1, Grad · tags · «nicht verfügbar» on line 2. No tabs, no actions: the
   // roster is edited on the desk. The page draws the read-only line above it.
-  if (isPhone && !rosterLoaded) return <InventoryLoading />;
+  if (isPhone && !rosterLoaded) return <InventoryLoading failed={rosterFailed} onRetry={() => void loadPersonnel()} />;
   if (isPhone) {
     return (
       <div className="space-y-3">
@@ -530,7 +531,7 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
           {!demoMode && (syncUnavailable || expectsSyncNote) && (
             <SettingUnavailableNote className={syncUnavailable ? undefined : 'invisible'}>{t('personnel.syncUnavailable')}</SettingUnavailableNote>
           )}
-          {!rosterLoaded ? <InventoryLoading /> : (
+          {!rosterLoaded ? <InventoryLoading failed={rosterFailed} onRetry={() => void loadPersonnel()} /> : (
           <>
 
           {/* Filter bar: search, one Rolle chip, and the honest count. */}

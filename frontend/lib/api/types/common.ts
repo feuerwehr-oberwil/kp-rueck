@@ -56,6 +56,13 @@ export const isRefusedStatus = (status: number): boolean =>
   status >= 400 && status < 500 && status !== 408 && status !== 429
 
 /**
+ * The write can have arrived all the same: no answer, or a fault behind one. A form then says
+ * «keine Antwort», never «nicht gesendet».
+ */
+export const isUnanswered = (error: unknown): boolean =>
+  !(error instanceof ApiError && (isRefusedStatus(error.status) || error.status === 429))
+
+/**
  * Did the server refuse a share link or code (expired, revoked, wrong)? Only then may a page say
  * «Link ungültig»: a fault or a lost connection is not cured by a new link.
  */

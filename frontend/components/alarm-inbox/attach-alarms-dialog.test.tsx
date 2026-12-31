@@ -1,0 +1,24 @@
+import { expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+import type { ApiDiveraEmergency } from '@/lib/api-client'
+import { renderWithIntl } from '@/test-utils/render-with-intl'
+
+const getEvents = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/api-client', () => ({ apiClient: { getEvents }, ApiError: class extends Error {} }))
+vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
+
+import { AttachAlarmsDialog } from './attach-alarms-dialog'
+
+const alarms = [{ id: 'a-1', is_training: false }, { id: 'a-2', is_training: false }] as ApiDiveraEmergency[]
+
+it('says that the Ereignisse did not load, and loads them on the button', async () => {
+  getEvents.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ events: [] })
+  const user = userEvent.setup()
+  renderWithIntl(<AttachAlarmsDialog alarms={alarms} onClose={vi.fn()} onAttached={vi.fn()} />)
+  expect(screen.getByRole('status')).toHaveTextContent('Ereignisse werden geladen')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ereignisse nicht geladen.')
+  await user.click(screen.getByRole('button', { name: 'Erneut laden' }))
+  expect(await screen.findByText(/Kein offenes Ereignis/)).toBeInTheDocument()
+})
