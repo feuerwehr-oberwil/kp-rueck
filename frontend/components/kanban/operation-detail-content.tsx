@@ -626,7 +626,7 @@ export function OperationDetailContent({
               onUnmerge={
                 canEdit
                   ? async (mergedId) => {
-                      if (await undoMerge(mergedId)) await timeline.reload()
+                      if (await undoMerge(mergedId)) void timeline.reload()
                     }
                   : undefined
               }

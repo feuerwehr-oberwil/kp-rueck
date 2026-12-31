@@ -84,7 +84,10 @@ export function useAuditLog({
   };
 
   // Fetch audit logs when on audit section, and again when a filter changes.
-  const fetchNow = useEffectEvent(() => void fetchAuditLogs());
+  const fetchNow = useEffectEvent(() => {
+    setAuditError(null);
+    void fetchAuditLogs();
+  });
   useEffect(() => {
     if (activeSection === 'audit' && isAdmin) {
       fetchNow();
