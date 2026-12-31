@@ -94,7 +94,6 @@ async function device(eventId: string, stats: DeviceStats) {
       stats.reloads.push(performance.now() - t)
       stats.requests += r1.length + r2.length + (load.whole ? 1 : 0)
       stats.bytes += bytes
-      if (load.whole) stats.boardBytes = bytes
       const board = r1.find((r) => r.url().includes('/api/incidents/board'))
       if (!board) return
       const incidents = await board.text()
@@ -150,8 +149,8 @@ async function device(eventId: string, stats: DeviceStats) {
   await scheduler.request()
   return async () => { stop = true; scheduler.dispose(); socket.close(); await Promise.all([side, poll]).catch(() => {}); await api.dispose() }
 }
-interface DeviceStats { reloads: number[]; side: number[]; pushes: number; disconnects: number; polledReloads: number; requests: number; bytes: number; boardBytes: number; errors: Record<string, number>; lag: number[]; pending: Map<string, number> }
-const deviceStats = (): DeviceStats => ({ reloads: [], side: [], pushes: 0, disconnects: 0, polledReloads: 0, requests: 0, bytes: 0, boardBytes: 0, errors: {}, lag: [], pending: new Map() })
+interface DeviceStats { reloads: number[]; side: number[]; pushes: number; disconnects: number; polledReloads: number; requests: number; bytes: number; errors: Record<string, number>; lag: number[]; pending: Map<string, number> }
+const deviceStats = (): DeviceStats => ({ reloads: [], side: [], pushes: 0, disconnects: 0, polledReloads: 0, requests: 0, bytes: 0, errors: {}, lag: [], pending: new Map() })
 
 /** Play one desk's actions in order; resolves logical indices to the ids the server handed out. */
 async function play(api: APIRequestContext, actions: FatAction[], ids: { incidents: string[]; roster: Record<FatResource, string[]> }, lat: Record<string, number[]>, statuses: Record<string, number>) {
@@ -305,7 +304,9 @@ test('server: build the Ereignis up, action by action, with every board open', a
 
   // What a device joining late pays: the board load, one request at a time, on a quiet server.
   const load = boardLoad(eventId)
-  line(`\nboard load, cold (p50 of 5, quiet server)  ·  ${kb(devices[0].boardBytes)} per full load`)
+  line(`\nboard load, cold (p50 of 5, quiet server)`)
+  const board = new Set([...load.wave1, ...load.wave2])
+  let boardBytes = 0
   for (const url of [load.version, ...load.wave1, ...load.wave2, `/api/incident-groups/?event_id=${eventId}`, `/api/notifications/?event_id=${eventId}`]) {
     const t: number[] = []
     let bytes = 0
@@ -314,8 +315,10 @@ test('server: build the Ereignis up, action by action, with every board open', a
       bytes = (await res.body()).length
       t.push(d)
     }
+    if (board.has(url)) boardBytes += bytes
     line(`  ${url.replace(eventId, ':id').replace(/\?event_id=.*/, '').padEnd(42)} ${ms(pct(t, 50)).padStart(7)}   ${kb(bytes)}`)
   }
+  line(`  per full load ${kb(boardBytes)}`)
   await Promise.all(desks.map((d) => d.dispose()))
   await api.dispose()
 })
