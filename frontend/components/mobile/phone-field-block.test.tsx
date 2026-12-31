@@ -19,7 +19,7 @@ function block(operation: Partial<Operation>, timeline: { events?: ApiIncidentTi
   const ui = (openFor: DetailTarget | null) => (
     <PhoneFieldBlock
       operation={makeOperation(operation)}
-      timeline={{ events: [], isLoading: false, isFetching: false, failed: false, reload, ...timeline }}
+      timeline={{ events: [], isLoading: false, isFetching: false, failed: false, reload, retry: reload, ...timeline }}
       openFor={openFor}
     />
   )

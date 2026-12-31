@@ -12,7 +12,8 @@ vi.mock('@/lib/hooks/use-field-requests', () => ({
 }))
 
 import { apiClient } from '@/lib/api-client'
-import { FieldRequestCardRows, FieldRequestItem, FieldRequestList } from './field-requests'
+import { FieldRequestList } from './field-request-list'
+import { FieldRequestCardRows, FieldRequestItem } from './field-requests'
 
 function request(overrides: Partial<ApiFieldRequest> = {}): ApiFieldRequest {
   return {

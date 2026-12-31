@@ -16,7 +16,10 @@ export interface IncidentTimelineState {
   isFetching: boolean
   /** The last read failed; stays so while the next one is out. */
   failed: boolean
+  /** Reads again now, for what this device just changed: a read already out is dropped. */
   reload: () => Promise<unknown>
+  /** For a retry button. Joins a read already out, so two boxes on one screen send one. */
+  retry: () => Promise<unknown>
 }
 
 /**
@@ -50,5 +53,6 @@ export function useIncidentTimeline(incidentId: string | null, enabled: boolean)
     isFetching: query.isFetching,
     failed,
     reload: () => query.refetch(),
+    retry: () => query.refetch({ cancelRefetch: false }),
   }
 }
