@@ -82,7 +82,7 @@ from app.services.training_steps import (
     start_incident_drives,
 )
 from app.services.vehicle_facts import assignments_with_fact, latest_breakdown_at
-from app.websocket_manager import broadcast_incident_update, broadcast_message
+from app.websocket_manager import broadcast_incident_update, broadcast_message, broadcast_reko_update
 
 logger = logging.getLogger(__name__)
 
@@ -552,6 +552,9 @@ async def _step_and_record(
     if key not in _DRIVE_STEPS:
         refreshed = await incident_display.incident_with_display(db, incident)
         after_commit(db, broadcast_incident_update, refreshed.model_dump(mode="json"), "update")
+    if key == "reko_report":
+        # A board reads the findings and photos on this event only.
+        after_commit(db, broadcast_reko_update, {"incident_id": str(incident.id)}, "submit")
 
 
 async def step_now(

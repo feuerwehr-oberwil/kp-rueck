@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -115,6 +116,20 @@ async def test_held_and_mitspieler_incidents_are_not_scheduled(
     assert _incident(state, held)["steps"][0]["due_at"] is None
     assert _incident(state, played)["mitspieler"] is True
     assert _incident(state, played)["steps"][0]["due_at"] is None
+
+
+async def test_a_reko_filed_by_the_regie_tells_connected_boards(
+    editor_client: AsyncClient, db_session: AsyncSession, training_event: Event, monkeypatch
+):
+    """A board reads the findings and photos on `reko_update` only."""
+    broadcast = AsyncMock()
+    monkeypatch.setattr("app.services.training_regie.broadcast_reko_update", broadcast)
+    reko = await _reko_incident(db_session, training_event, "Rebgasse")
+    url = f"/api/training/events/{training_event.id}/regie/step/{reko.id}"
+
+    for key in ("reko_arrived", "reko_report"):
+        assert (await editor_client.post(url, json={"key": key})).status_code == 200
+    broadcast.assert_awaited_once_with({"incident_id": str(reko.id)}, "submit")
 
 
 async def test_a_step_runs_now_and_a_stale_one_is_409(

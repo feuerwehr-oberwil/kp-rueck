@@ -3,7 +3,7 @@
  * the whole snapshot.
  *
  * A part is a group of lists that must agree on screen. «cards» is one group on purpose:
- * Einsätze, assignments, roster, fleet, special functions, Aufträge and the Restliste come from
+ * Einsätze, assignments, roster, fleet, special functions and Aufträge come from
  * one load, because a card without its crew – or a person who reads as free while a card holds
  * them – invites a double dispatch.
  */

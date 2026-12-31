@@ -1125,6 +1125,27 @@ describe("OperationsProvider — a push reloads only what it touched", () => {
     await answer([incident("1")])
   })
 
+  it("one more or one less Einsatz reads the Ereignis again: it carries the count", async () => {
+    await renderQuiet()
+    update("incident_update", { id: "2" }, "create")
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1"), incident("2")])
+    expect(eventState.rereadSelectedEvent).toHaveBeenCalledTimes(1)
+    expect(api.getAllSettings).not.toHaveBeenCalled()
+  })
+
+  it("a load of some parts that outlives a drop of the socket confirms nothing", async () => {
+    const result = await renderQuiet()
+    update("incident_update", { id: "1" })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    act(() => ws.setStatus("disconnected"))
+    await pass(10)
+    act(() => ws.setStatus("connected"))
+    await answer([incident("1")])
+    const { lastSyncAt, liveSince } = result.current.sync
+    expect(lastSyncAt!.getTime()).toBeLessThan(liveSince!.getTime())
+  })
+
   it("after the socket was away, the next push reads the whole board", async () => {
     await renderQuiet()
     act(() => ws.setStatus("disconnected"))

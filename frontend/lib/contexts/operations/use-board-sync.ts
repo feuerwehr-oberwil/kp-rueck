@@ -265,6 +265,8 @@ export function useBoardSync(input: BoardSyncInput) {
     // (`active`): a load or poll that resumes after an Ereignis switch must not supersede the
     // new board's read, nor restart this effect's polling.
     let active = true
+    // Drops of the socket so far: what a load or a version read began before one confirms nothing after it.
+    let connectionsLost = 0
     let materialGroupsStale = false
     let materialGroupsReading = false
     const readMaterialGroups = () => {
@@ -330,6 +332,7 @@ export function useBoardSync(input: BoardSyncInput) {
         }
 
         const epochAtStart = mutationEpochRef.current
+        const connectionAtStart = connectionsLost
 
         // Snapshot the sync version BEFORE fetching data. Pairing the stored
         // version with data fetched after it can only err toward one extra
@@ -344,7 +347,7 @@ export function useBoardSync(input: BoardSyncInput) {
         if (isTabReleased()) return
         if (reads("material")) readMaterialGroups()
         // The Ereignis itself (archived or not) is part of the snapshot the version stands for.
-        const eventRead = whole ? rereadSelectedEvent() : true
+        const eventRead = whole ? rereadSelectedEvent() : false
 
         // Fetch all data in parallel. skipStateUpdate keeps the raw personnel/material
         // list off the UI — we write reconciled, event-scoped state below in one go,
@@ -367,7 +370,6 @@ export function useBoardSync(input: BoardSyncInput) {
             apiIncidents,
             personnelList,
             vehiclesList,
-            restliste,
             specialFunctions,
             assignmentsByIncident,
             apiGroups,
@@ -376,18 +378,18 @@ export function useBoardSync(input: BoardSyncInput) {
             apiClient.getBoardIncidents(eventId),
             refreshPersonnel({ skipStateUpdate: true }),
             apiClient.getVehicles(),
-            // Never fatal: a board that cannot say which pump is still in a cellar is
-            // still a board.
-            apiClient.getEventRestliste(eventId).catch(() => undefined),
             apiClient.getEventSpecialFunctions(eventId),
             apiClient.getAssignmentsByEvent(eventId),
             apiClient.getIncidentGroups(eventId),
           ])
-          return { apiIncidents, personnelList, vehiclesList, restliste, specialFunctions, assignmentsByIncident, apiGroups }
+          return { apiIncidents, personnelList, vehiclesList, specialFunctions, assignmentsByIncident, apiGroups }
         }
-        const [cards, materialsList, rekoSummaries, settings] = await Promise.all([
+        const [cards, materialsList, restliste, rekoSummaries, settings] = await Promise.all([
           reads("cards") ? readCards() : null,
           reads("material") ? refreshMaterials({ skipStateUpdate: true }) : null,
+          // Never fatal: a board that cannot say which pump is still in a cellar is still a
+          // board. With either part: a unit that became Verbrauchsmaterial leaves the list.
+          reads("cards") || reads("material") ? apiClient.getEventRestliste(eventId).catch(() => undefined) : null,
           reads("reko") ? apiClient.getEventRekoSummaries(eventId) : null,
           whole ? apiClient.getAllSettings().catch(() => undefined) : undefined,
         ])
@@ -405,6 +407,8 @@ export function useBoardSync(input: BoardSyncInput) {
         if (board) {
           const known = knownIncidentIdsRef.current
           if (known && board.ops.some(op => op.priority === 'high' && !known.has(op.id))) ringAlert()
+          // The Ereignis carries the number of its Einsätze (the phone's Ereignis pill).
+          if (!whole && known && known.size !== board.ops.length) void rereadSelectedEvent()
           // Update known incident IDs
           knownIncidentIdsRef.current = new Set(board.ops.map(op => op.id))
         }
@@ -422,18 +426,18 @@ export function useBoardSync(input: BoardSyncInput) {
 
         if (rekoSummaries) rekoSummariesRef.current = rekoSummaries
         if (cards && board) {
-          const { restliste, vehiclesList } = cards
+          const { vehiclesList } = cards
           setOperations(board.ops)
           operationsRef.current = board.ops
           setGroups(board.groups)
           setPersonnel(board.eventScopedPersonnel)
-          if (restliste) setMaterialOnSite(toMaterialOnSite(restliste))
           setOutOfServiceVehicleIds(new Set(vehiclesList.filter(v => v.out_of_service).map(v => v.id)))
           setSpecialFunctions(cards.specialFunctions)
           setVehicles((prev) => keepIfSame(prev, vehiclesList))
         } else if (rekoSummaries) {
           setOperations((prev) => withRekoSummaries(prev, rekoSummaries))
         }
+        if (restliste) setMaterialOnSite(toMaterialOnSite(restliste))
         // The depot's deployment is read off the cards, so either side brings it up to date.
         if (cards || materialsList) {
           const shown = operationsRef.current
@@ -457,7 +461,10 @@ export function useBoardSync(input: BoardSyncInput) {
         // the poll goes on even with the socket up, as a quiet Ereignis sends no event
         // to retry on. The version snapshot was taken before the data fetch (null forces
         // the next poll tick to reload – fails toward freshness).
-        const complete = (!whole || settings !== undefined) && (!cards || cards.restliste !== undefined) && eventFresh
+        // A load of some parts that a drop of the socket overtook missed pushes for the others.
+        const complete = whole
+          ? settings !== undefined && restliste !== undefined && eventFresh
+          : restliste !== undefined && connectionsLost === connectionAtStart
         setIsLoaded(true)
         setPaintedEventId(eventId)
         if (complete) setLastSyncAt(new Date())
@@ -701,7 +708,6 @@ export function useBoardSync(input: BoardSyncInput) {
     // after an outage. `connectionsLost` ties a version read to the connection it was made on –
     // an answer that lands after the drop confirms nothing for the next one.
     let firstJoinPending = wsClient.getStatus() !== 'connected'
-    let connectionsLost = 0
     const resyncFirstJoin = async () => {
       const atJoin = connectionsLost
       const stillCurrent = () => connectionsLost === atJoin

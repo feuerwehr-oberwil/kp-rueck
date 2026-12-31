@@ -8,6 +8,7 @@ Tests cover:
 """
 
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -315,8 +316,10 @@ async def test_update_role_sort_order_requires_auth(client: AsyncClient):
 
 @pytest.mark.asyncio
 @pytest.mark.api
-async def test_update_role_sort_order_success(editor_client: AsyncClient, test_personnel: Personnel):
-    """Test updating role sort order."""
+async def test_update_role_sort_order_success(editor_client: AsyncClient, test_personnel: Personnel, monkeypatch):
+    """The new order is saved, and connected boards hear of it."""
+    broadcast = AsyncMock()
+    monkeypatch.setattr("app.api.personnel.broadcast_personnel_update", broadcast)
     sort_data = {
         "categories": [
             {"category": "Zugführer", "sort_order": 1},
@@ -328,6 +331,7 @@ async def test_update_role_sort_order_success(editor_client: AsyncClient, test_p
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "success"
+    broadcast.assert_awaited_once_with({"categories": ["Zugführer", "Gruppenführer", "Truppführer"]}, "update")
 
 
 @pytest.mark.asyncio
