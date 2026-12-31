@@ -425,7 +425,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // result and replay once the mutation's cooldown clears.
         if (mutationEpochRef.current !== epochAtStart) {
           lastLoadOutcomeRef.current = "discarded"
-          reloadScheduler.want(whole ? "all" : scope)
+          reloadScheduler.want(whole || !eventFresh ? "all" : scope)
           // A new card counts as known from here on, so its Reko must be asked for by name.
           if (rekoSummaries) reloadScheduler.want(new Set(["reko"]))
           pendingReplayRef.current = true

@@ -5,7 +5,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +29,7 @@ from ..services.excel_import_export import (
 from ..services.rapport_rows import LOCAL_TZ
 from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
+from ..websocket_manager import broadcast_material_update
 
 logger = logging.getLogger(__name__)
 
@@ -358,6 +359,7 @@ async def preview_excel_import(
 async def execute_excel_import(
     current_user: CurrentEditor,
     request: Request,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     # `Form(...)`, not a bare default: the client sends `mode` in the multipart body next to
     # the file. Without it FastAPI binds from the QUERY STRING, nothing ever supplies it there,
@@ -453,6 +455,9 @@ async def execute_excel_import(
         },
         request=request,
     )
+
+    # No row named: roster, fleet and depot may all differ, so the boards read everything.
+    background_tasks.add_task(broadcast_material_update, {}, "refresh")
 
     return {
         "success": True,

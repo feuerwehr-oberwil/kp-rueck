@@ -1151,6 +1151,19 @@ describe("OperationsProvider — a push reloads only what it touched", () => {
     await waitFor(() => expect(result.current.ops.operations[1]?.rekoSummary?.summaryText).toBe("Keller 40 cm"))
   })
 
+  it("a dropped load whose read of the Ereignis failed asks for it again", async () => {
+    await renderQuiet()
+    eventState.rereadSelectedEvent.mockResolvedValueOnce(false)
+    update("incident_update", { id: "2" })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    update("assignment_update", { id: "a-9", incident_id: "1", driver_stay: true }, "driver_stay")
+    await answer([incident("1"), incident("2")])
+
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1"), incident("2")])
+    await waitFor(() => expect(eventState.rereadSelectedEvent).toHaveBeenCalledTimes(2))
+  })
+
   it("a load of some parts that outlives a drop of the socket confirms nothing", async () => {
     const result = await renderQuiet()
     update("incident_update", { id: "1" })

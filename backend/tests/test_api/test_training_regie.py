@@ -127,8 +127,9 @@ async def test_a_reko_filed_by_the_regie_tells_connected_boards(
     reko = await _reko_incident(db_session, training_event, "Rebgasse")
     url = f"/api/training/events/{training_event.id}/regie/step/{reko.id}"
 
-    for key in ("reko_arrived", "reko_report"):
-        assert (await editor_client.post(url, json={"key": key})).status_code == 200
+    assert (await editor_client.post(url, json={"key": "reko_arrived"})).status_code == 200
+    broadcast.assert_not_awaited()
+    assert (await editor_client.post(url, json={"key": "reko_report"})).status_code == 200
     broadcast.assert_awaited_once_with({"incident_id": str(reko.id)}, "submit")
 
 

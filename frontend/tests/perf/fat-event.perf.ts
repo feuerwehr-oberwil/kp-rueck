@@ -60,7 +60,8 @@ function boardLoad(eventId: string, scope: BoardScope = 'all') {
       ...of('cards', `/api/incidents/board?event_id=${eventId}`, '/api/personnel/'),
       ...of('material', '/api/materials/'),
       ...(whole ? ['/api/settings/'] : []),
-      ...of('cards', '/api/vehicles/', `/api/events/${eventId}/restliste`),
+      ...of('cards', '/api/vehicles/'),
+      ...(whole || scope.has('cards') || scope.has('material') ? [`/api/events/${eventId}/restliste`] : []),
     ],
     wave2: [
       ...of('cards', `/api/events/${eventId}/special-functions/`, `/api/assignments/by-event/${eventId}`),
