@@ -186,7 +186,7 @@ docker compose ps        # the raw version: every service should be Up, backend 
 curl http://localhost:8080/health
 # with a domain (Caddy answers only for that hostname, so localhost would 404):
 curl https://kp.example.ch/health
-# → {"status":"healthy","disk":{…}}
+# → {"status":"healthy","commit":"…","disk":{…},"vehicles_with_tracker":…}
 ```
 
 `curl` is the honest test, because it takes your browser's cache and cookies out of the picture.

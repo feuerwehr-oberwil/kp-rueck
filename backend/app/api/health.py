@@ -24,8 +24,9 @@ from ..demo_activity import away_since, session_end, visitor_here
 from ..demo_scope import refuse_past_login_cap, unscoped
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
-from ..models import DiveraEmergency, Event, Incident
+from ..models import DiveraEmergency, Event, Incident, Vehicle
 from ..services.photo_storage import photo_storage
+from ..services.traccar_poller import traccar_poller
 from ..utils.answers import refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..websocket_manager import ws_manager
@@ -96,6 +97,26 @@ def _disk_status() -> dict[str, Any]:
     }
 
 
+async def _vehicles_with_tracker(db: AsyncSession) -> int | None:
+    """How many vehicles of the board find their GPS tracker by name; None without a recent answer
+    from Traccar.
+
+    The two are joined by name alone (services/gps_automation.py), so a rename on either side, or a
+    tracker never shared with this app's Traccar user, takes a vehicle off the map without an error.
+    A monitor compares the number with what the station expects. Public, so a bare number, and
+    advisory like the disk report. Reads the poller's last answer, never Traccar itself.
+    """
+    trackers = {p.device_name.lower() for p in traccar_poller.cached_positions()}
+    if not trackers:
+        return None
+    try:
+        names = (await db.execute(select(Vehicle.name).where(Vehicle.archived_at.is_(None)))).scalars()
+        return sum(name.lower() in trackers for name in names)
+    except Exception:
+        logger.warning("health: vehicles not read", exc_info=True)
+        return None
+
+
 def _component_error(component: str, exc: Exception) -> str:
     """What /health/detailed says about a failed component: the exception's CLASS, not its text.
 
@@ -118,6 +139,8 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
         - status: "healthy" if database is reachable
         - commit: the commit this build came from, 'dev' when unknown (`Settings.commit`)
         - disk: advisory free-space report (never affects the status code)
+        - vehicles_with_tracker: vehicles that find their GPS tracker by name, null when not known
+          (never affects the status code)
 
     Raises:
         503: If database is unreachable
@@ -125,7 +148,12 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
         # Test database connection
         await db.execute(text("SELECT 1"))
-        return {"status": "healthy", "commit": settings.commit, "disk": _disk_status()}
+        return {
+            "status": "healthy",
+            "commit": settings.commit,
+            "disk": _disk_status(),
+            "vehicles_with_tracker": await _vehicles_with_tracker(db),
+        }
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

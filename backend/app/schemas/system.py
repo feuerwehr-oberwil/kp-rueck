@@ -36,6 +36,8 @@ class HealthResponse(BaseModel):
     #: compares it with the expected deployment commit.
     commit: str
     disk: DiskReport | DiskUnknown
+    #: Vehicles of the board that find their GPS tracker by name. None: not known.
+    vehicles_with_tracker: int | None
 
 
 class PoolStats(BaseModel):

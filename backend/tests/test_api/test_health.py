@@ -8,6 +8,8 @@ Tests cover:
 - Sync scheduler status
 """
 
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -16,6 +18,8 @@ from httpx import ASGITransport, AsyncClient
 from app.config import settings
 from app.database import get_db
 from app.main import app
+from app.models import Vehicle
+from app.services.traccar_poller import traccar_poller
 
 # ============================================
 # Simple Health Check Tests
@@ -39,6 +43,33 @@ async def test_health_check_names_the_running_commit(client: AsyncClient, monkey
     monkeypatch.setattr(settings, "git_sha", "4a5fa49")
     response = await client.get("/health")
     assert response.json()["commit"] == "4a5fa49"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_health_check_counts_the_vehicles_that_find_their_tracker(client: AsyncClient, db_session, monkeypatch):
+    """A renamed tracker lowers the number; no recent answer from Traccar is «not known», not zero."""
+    now = datetime.now(UTC)
+    db_session.add_all(
+        [
+            Vehicle(name="WAGEN1", type="TLF", status="available"),
+            Vehicle(name="Wagen2", type="TLF", status="available"),
+            Vehicle(name="ALT", type="TLF", status="available", archived_at=now),
+        ]
+    )
+    await db_session.commit()
+
+    async def answer(*trackers: str) -> int | None:
+        positions = [SimpleNamespace(device_name=name) for name in trackers]
+        monkeypatch.setattr(traccar_poller, "_last_positions", positions)
+        monkeypatch.setattr(traccar_poller, "_last_positions_at", now if trackers else None)
+        response = await client.get("/health")
+        assert response.status_code == 200
+        return response.json()["vehicles_with_tracker"]
+
+    assert await answer("wagen1", "WAGEN2", "ALT", "Privat") == 2
+    assert await answer("wagen1", "Wagen zwei") == 1
+    assert await answer() is None
 
 
 @pytest.mark.asyncio

@@ -19,6 +19,8 @@ export interface paths {
          *         - status: "healthy" if database is reachable
          *         - commit: the commit this build came from, 'dev' when unknown (`Settings.commit`)
          *         - disk: advisory free-space report (never affects the status code)
+         *         - vehicles_with_tracker: vehicles that find their GPS tracker by name, null when not known
+         *           (never affects the status code)
          *
          *     Raises:
          *         503: If database is unreachable
@@ -9628,6 +9630,8 @@ export interface components {
             commit: string;
             /** Disk */
             disk: components["schemas"]["DiskReport"] | components["schemas"]["DiskUnknown"];
+            /** Vehicles With Tracker */
+            vehicles_with_tracker: number | null;
         };
         /**
          * IncidentCreate
