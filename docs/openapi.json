@@ -24261,7 +24261,7 @@
             }
           },
           "409": {
-            "description": "The vehicle has a driver.",
+            "description": "The vehicle has a driver, or the person no longer drives the vehicle they should leave.",
             "content": {
               "application/json": {
                 "schema": {
@@ -33080,6 +33080,7 @@
           "vehicle_only_for_driver",
           "function_unknown",
           "vehicle_has_driver",
+          "driver_moved",
           "person_unavailable",
           "person_still_assigned",
           "incident_not_on_board",

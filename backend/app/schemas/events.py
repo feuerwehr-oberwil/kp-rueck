@@ -90,7 +90,7 @@ class EventSpecialFunctionCreate(BaseModel):
     function_type: str
     vehicle_id: UUID | None = None  # Required for driver assignments
     # A driver change is one request, so a refusal leaves both vehicles as they were. Read for a
-    # driver only; a row that is already gone is fine.
+    # driver only.
     replaces_personnel_id: UUID | None = None  # The driver of `vehicle_id` whom this person replaces
     from_vehicle_id: UUID | None = None  # The vehicle this person stops driving
 

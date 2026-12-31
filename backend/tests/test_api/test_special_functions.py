@@ -395,11 +395,14 @@ async def test_a_driver_change_moves_the_person_in_one_request(
 
 @pytest.mark.asyncio
 @pytest.mark.api
+@pytest.mark.parametrize(
+    ("stale", "code"), [("replaces_personnel_id", "vehicle_has_driver"), ("from_vehicle_id", "driver_moved")]
+)
 async def test_a_refused_driver_change_leaves_both_vehicles_as_they_were(
-    editor_client: AsyncClient, test_event: Event, two_drivers: dict[str, str]
+    editor_client: AsyncClient, test_event: Event, two_drivers: dict[str, str], stale: str, code: str
 ):
-    """The board shows a driver who is not the vehicle's any more: the change is refused, and
-    the person still drives the vehicle they came from."""
+    """The board shows a driver, or a vehicle the person drives, that is not true any more: the
+    change is refused, and everybody still drives what they drove."""
     ids = two_drivers
     before = await _drivers(editor_client, test_event)
     response = await editor_client.post(
@@ -408,11 +411,12 @@ async def test_a_refused_driver_change_leaves_both_vehicles_as_they_were(
             "personnel_id": ids["second"],
             "function_type": "driver",
             "vehicle_id": ids["vehicle"],
-            "replaces_personnel_id": str(uuid4()),
+            "replaces_personnel_id": ids["first"],
             "from_vehicle_id": ids["other_vehicle"],
+            stale: str(uuid4()),
         },
     )
-    assert (response.status_code, response.json()["code"]) == (409, "vehicle_has_driver")
+    assert (response.status_code, response.json()["code"]) == (409, code)
     assert await _drivers(editor_client, test_event) == before
 
 

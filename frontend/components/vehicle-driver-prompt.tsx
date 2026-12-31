@@ -69,7 +69,7 @@ export function VehicleDriverPrompt() {
     | { request: VehicleNeedingDriver; attempt: number; failed: true }
     | null
   >(null)
-  // «Erneut versuchen» bumps it, which runs the load again.
+  // «Erneut versuchen» and a failed assignment bump it, which runs the load again.
   const [attempt, setAttempt] = useState(0)
   const current = loaded && loaded.request === vehicleNeedingDriver && loaded.attempt === attempt ? loaded : null
   const specialFunctions = current && "rows" in current ? current.rows : []
@@ -206,6 +206,10 @@ export function VehicleDriverPrompt() {
         // The board's drivers (every «Fahrer» on this tab) come with its snapshot.
         void refreshOperations()
         assignedRef.current = true
+      }}
+      onAssignFailed={() => {
+        void refreshOperations()
+        setAttempt((n) => n + 1)
       }}
       removeCrew={removeCrew}
     />

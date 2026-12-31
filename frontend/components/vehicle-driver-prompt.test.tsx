@@ -15,6 +15,7 @@ const ops = vi.hoisted(() => ({
   operations: [],
   removeCrew: vi.fn(),
   removeVehicle: vi.fn(),
+  refreshOperations: vi.fn(async () => {}),
   formatLocation: (s: string) => s,
 }))
 const routes = vi.hoisted(() => ({
@@ -27,14 +28,16 @@ vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => ({ selectedEven
 const api = vi.hoisted(() => ({ getEventSpecialFunctions: vi.fn(async (): Promise<unknown[]> => []) }))
 vi.mock("@/lib/api-client", () => ({ apiClient: api }))
 vi.mock("./driver-assignment-dialog", () => ({
-  DriverAssignmentDialog: ({ onOpenChange, vehicleName, currentDriverName, driversPending }: {
+  DriverAssignmentDialog: ({ onOpenChange, vehicleName, currentDriverName, driversPending, onAssignFailed }: {
     onOpenChange: (o: boolean) => void
     vehicleName: string
     currentDriverName: string | null
     driversPending?: { status: "loading" } | { status: "failed"; retry: () => void }
+    onAssignFailed: () => void
   }) => (
     <>
       <button onClick={() => onOpenChange(false)}>close picker for {vehicleName}</button>
+      <button onClick={onAssignFailed}>assignment fails</button>
       <span>current driver: {currentDriverName ?? "none"}</span>
       <span>drivers: {driversPending?.status ?? "loaded"}</span>
       {driversPending?.status === "failed" && <button onClick={driversPending.retry}>retry</button>}
@@ -72,6 +75,16 @@ describe("VehicleDriverPrompt on an Auftrag", () => {
     expect(await screen.findByText(/ist dem Auftrag «Route West» zugewiesen, aber niemand fährt/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Fahrzeug freigeben" }))
     expect(routes.unassignResource).toHaveBeenCalledWith("g1", "ga1")
+  })
+
+  it("a failed assignment reads the drivers again, and closing still asks", async () => {
+    ops.vehicleNeedingDriver = { vehicleId: "v1", vehicleName: "TLF", groupId: "g1" }
+    renderPrompt()
+    await screen.findByText("drivers: loaded")
+    await userEvent.click(screen.getByText("assignment fails"))
+    await waitFor(() => expect(api.getEventSpecialFunctions).toHaveBeenCalledTimes(2))
+    await userEvent.click(screen.getByText("close picker for TLF"))
+    expect(await screen.findByText(/aber niemand fährt/)).toBeInTheDocument()
   })
 
   it("opened from «Fahrer wählen» (no target), closing asks nothing back", async () => {

@@ -120,8 +120,8 @@ export function createResourceActions(board: BoardMutationContext) {
               op.id === operationId
                 ? {
                     ...op,
-                    crew: putBack(op.crew, operation.crew, (m) => m.personnelId === personnelId),
-                    checkedOutCrew: operation.checkedOutCrew && putBack(op.checkedOutCrew ?? [], operation.checkedOutCrew, (m) => m.personnelId === personnelId),
+                    crew: putBack(op.crew, operation.crew, personnelId, (m) => m.personnelId),
+                    checkedOutCrew: operation.checkedOutCrew && putBack(op.checkedOutCrew ?? [], operation.checkedOutCrew, personnelId, (m) => m.personnelId),
                   }
                 : op
             )
@@ -230,7 +230,7 @@ export function createResourceActions(board: BoardMutationContext) {
               op.id === operationId
                 ? {
                     ...op,
-                    materials: putBack(op.materials, operation.materials, (id) => id === materialId),
+                    materials: putBack(op.materials, operation.materials, materialId, (id) => id),
                     materialAssignments: new Map(op.materialAssignments).set(materialId, assignmentId),
                   }
                 : op
@@ -726,7 +726,7 @@ export function createResourceActions(board: BoardMutationContext) {
           setOperations((ops) =>
             ops.map((op) =>
               op.id === operationId
-                ? { ...op, vehicles: putBack(op.vehicles, operation.vehicles, (v) => v.vehicleId === vehicleId) }
+                ? { ...op, vehicles: putBack(op.vehicles, operation.vehicles, vehicleId, (v) => v.vehicleId) }
                 : op
             )
           )
@@ -1075,10 +1075,11 @@ export function createResourceActions(board: BoardMutationContext) {
   }
 }
 
-/** `now` with the one row from `before` that `isIt` names back at its old place – unless it is there already. */
-export function putBack<T>(now: readonly T[], before: readonly T[], isIt: (row: T) => boolean): T[] {
-  const index = before.findIndex(isIt)
-  if (index < 0 || now.some(isIt)) return [...now]
-  const at = Math.min(index, now.length)
+/** `now` with the row `id` from `before` back behind the rows that stood before it – unless it is there already. */
+export function putBack<T>(now: readonly T[], before: readonly T[], id: string, idOf: (row: T) => string): T[] {
+  const index = before.findIndex((row) => idOf(row) === id)
+  if (index < 0 || now.some((row) => idOf(row) === id)) return [...now]
+  const earlier = new Set(before.slice(0, index).map(idOf))
+  const at = now.findLastIndex((row) => earlier.has(idOf(row))) + 1
   return [...now.slice(0, at), before[index], ...now.slice(at)]
 }

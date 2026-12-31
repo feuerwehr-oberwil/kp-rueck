@@ -14,7 +14,7 @@ import { einsatzWhere, usePersonTileFacts } from "@/components/kanban/person-til
 import { toast } from "sonner"
 import { FormMessage, fieldMessageProps, focusFirstBlockingField, formMessageId } from "@/components/ui/form-message"
 import { apiClient, type ApiEventSpecialFunctionResponse } from "@/lib/api-client"
-import { ApiError, isRefused } from "@/lib/api/types"
+import { ApiError } from "@/lib/api/types"
 import { refusalReason } from "@/lib/assignment-refusal"
 import { type Person, type Operation, useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
@@ -39,6 +39,8 @@ interface DriverAssignmentDialogProps {
    *  quick «Übernehmen» would assign a second driver next to one it does not know of. */
   driversPending?: { status: "loading" } | { status: "failed"; retry: () => void }
   onDriverAssigned: () => void
+  /** The change failed: read the drivers again. Another desk was faster, or only the answer got lost. */
+  onAssignFailed: () => void
   /** Resolves false when the removal failed (already rolled back + toasted). */
   removeCrew: (operationId: string, personnelId: string) => Promise<boolean>
 }
@@ -68,6 +70,7 @@ export function DriverAssignmentDialog({
   specialFunctions,
   driversPending,
   onDriverAssigned,
+  onAssignFailed,
   removeCrew,
 }: DriverAssignmentDialogProps) {
   const t = useTranslations('incidents.driver')
@@ -281,14 +284,8 @@ export function DriverAssignmentDialog({
       onOpenChange(false)
     } catch (error) {
       console.error('Failed to assign driver:', error)
-      // Read the drivers again: another desk was faster, or only the answer got lost.
-      onDriverAssigned()
-      const kept = isRefused(error) && !ApiError.isConflictError(error) && localDriverName
-      toast.error(t('assignErrorTitle'), {
-        description:
-          refusalReason(error) ??
-          (kept ? t('previousDriverKept', { driver: localDriverName, vehicle: vehicleName }) : undefined),
-      })
+      onAssignFailed()
+      toast.error(t('assignErrorTitle'), { description: refusalReason(error) ?? undefined })
     } finally {
       setIsAssigning(false)
     }

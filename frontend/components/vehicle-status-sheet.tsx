@@ -335,7 +335,7 @@ export function VehicleStatusSheet({ open, onOpenChange, eventId, canEdit = fals
   }
 
   const handleDriverAssigned = () => {
-    // Reload vehicle statuses after driver assignment
+    // Reload vehicle statuses after a driver change, also after one that failed
     void loadVehicleStatuses(true)
     // The board's drivers (every «Fahrer» on this tab) come with its snapshot.
     void refreshOperations()
@@ -711,6 +711,7 @@ export function VehicleStatusSheet({ open, onOpenChange, eventId, canEdit = fals
         operations={operations}
         specialFunctions={specialFunctions}
         onDriverAssigned={handleDriverAssigned}
+        onAssignFailed={handleDriverAssigned}
         removeCrew={removeCrew}
       />
     )}

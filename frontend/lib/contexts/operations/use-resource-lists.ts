@@ -227,7 +227,8 @@ export function useMaterialList(eventId: string | null) {
         if (previous) {
           setMaterials((list) =>
             list.map((m) =>
-              m.id === materialId
+              // A newer change of the same row stays.
+              m.id === materialId && m.outOfService === outOfService
                 ? { ...m, outOfService: previous.outOfService, outOfServiceSince: previous.outOfServiceSince }
                 : m,
             ),

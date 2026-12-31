@@ -74,14 +74,15 @@ async def create_special_function(
     The person's row lock (``crud/locking.py`` step 3) serialises two such assigns.
 
     A driver change (``replaces_personnel_id``, ``from_vehicle_id``) removes the old rows in
-    the same transaction. It names the driver the board showed: a vehicle that somebody else
-    drives by now still refuses.
+    the same transaction. It names what the board showed: a vehicle that somebody else drives
+    by now refuses, and so does a person who no longer drives the vehicle they should leave.
 
     Raises:
         PersonnelNotInEventError: unknown person, or a guest of another Ereignis
             (``Personnel.in_scope``) – nobody this Ereignis lists.
         DomainError: unknown function (422), a driver without a vehicle or a vehicle for
-            another function (422), a vehicle that has a driver (409), an Ereignis or a
+            another function (422), a vehicle that has a driver or a person who drives another
+            vehicle by now (409), an Ereignis or a
             vehicle that is gone (404).
     """
     replaced_id = assignment.replaces_personnel_id if assignment.function_type == "driver" else None
@@ -112,13 +113,14 @@ async def create_special_function(
     if assignment.function_type != "driver" and assignment.vehicle_id:
         raise DomainError(ErrorCode.VEHICLE_ONLY_FOR_DRIVER, "Nur ein Fahrer hat ein Fahrzeug.", status_code=422)
 
+    left_vehicle = True
     if assignment.function_type == "driver":
         if replaced_id and replaced_id != assignment.personnel_id:
             await delete_special_function(
                 db, event_id, replaced_id, "driver", assignment.vehicle_id, current_user, request
             )
         if assignment.from_vehicle_id and assignment.from_vehicle_id != assignment.vehicle_id:
-            await delete_special_function(
+            left_vehicle = await delete_special_function(
                 db, event_id, assignment.personnel_id, "driver", assignment.from_vehicle_id, current_user, request
             )
 
@@ -137,6 +139,8 @@ async def create_special_function(
     )
     if held is not None:
         return held
+    if not left_vehicle:
+        raise DomainError(ErrorCode.DRIVER_MOVED, "Die Person fährt das andere Fahrzeug nicht mehr. Bitte neu wählen.")
 
     # Check if vehicle already has a driver (for driver assignments)
     if assignment.function_type == "driver" and assignment.vehicle_id:

@@ -184,4 +184,18 @@ describe('a refused Auftrag write undoes only itself', () => {
     expect(state.groups[0].stopIds).toEqual(['s1', 's2'])
     expect(state.groups[0].progress.total).toBe(2)
   })
+
+  it('stops: two removals at once, one refused – only that stop comes back, at its place', async () => {
+    const refused = refusable()
+    api.removeStopFromGroup.mockResolvedValueOnce({}).mockReturnValueOnce(refused.promise)
+    const { state, fresh } = board({ groups: [group('g1', ['s1', 's2', 's3'])] })
+
+    const { removeStop } = fresh()
+    const both = Promise.all([removeStop('g1', 's1'), removeStop('g1', 's2')])
+    expect(state.groups[0].stopIds).toEqual(['s3'])
+    refused.refuse()
+
+    expect(await both).toEqual([true, false])
+    expect(state.groups[0].stopIds).toEqual(['s2', 's3'])
+  })
 })

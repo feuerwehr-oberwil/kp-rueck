@@ -155,7 +155,7 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
         return true
       } catch (error) {
         console.error("Failed to delete Auftrag:", error)
-        if (stillOnEvent()) setGroups((gs) => putBack(gs, snapshot, (g) => g.id === id))
+        if (stillOnEvent()) setGroups((gs) => putBack(gs, snapshot, id, (g) => g.id))
         toast.error(translateOutsideReact("notifications.groups.deleteFailed"))
         return false
       }
@@ -183,7 +183,7 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
         // Only the order goes back, and only if no newer one was dragged meanwhile.
         if (stillOnEvent()) {
           setGroups((gs) => {
-            const isStillThisOrder = orderedIds.every((gid, index) => gs.find((g) => g.id === gid)?.position === index)
+            const isStillThisOrder = gs.every((g) => !orderedIds.includes(g.id) || g.position === orderedIds.indexOf(g.id))
             if (!isStillThisOrder) return gs
             const before = new Map(snapshot.map((g, index) => [g.id, { index, position: g.position }]))
             return gs
@@ -277,19 +277,16 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
   const removeStop = (groupId: string, incidentId: string): Promise<boolean> => {
     const previous = groupById(groupId)
     if (!previous) return Promise.resolve(false)
-    const wasMember = previous.stopIds.includes(incidentId)
     return held(async () => {
-      patchGroup(groupId, {
-        stopIds: previous.stopIds.filter((id) => id !== incidentId),
-        progress: { ...previous.progress, total: wasMember ? Math.max(0, previous.progress.total - 1) : previous.progress.total },
-      })
+      // On the route as it is now: the stop picker takes several stops off at once.
+      setGroups((gs) => gs.map((g) => (g.id === groupId ? withStops(g, g.stopIds.filter((id) => id !== incidentId)) : g)))
       try {
         await apiClient.removeStopFromGroup(groupId, incidentId)
         return true
       } catch (error) {
         console.error("Failed to remove stop:", error)
         setGroups((gs) =>
-          gs.map((g) => (g.id === groupId ? withStops(g, putBack(g.stopIds, previous.stopIds, (id) => id === incidentId)) : g)),
+          gs.map((g) => (g.id === groupId ? withStops(g, putBack(g.stopIds, previous.stopIds, incidentId, (id) => id)) : g)),
         )
         toast.error(translateOutsideReact("notifications.groups.removeStopFailed"))
         return false

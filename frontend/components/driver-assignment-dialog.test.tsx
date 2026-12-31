@@ -49,9 +49,9 @@ const person = (id: string, name: string): Person => ({
 const renderDialog = (
   personnel: Person[] = [],
   current: Person | null = null,
-  { specialFunctions = [], onDriverAssigned = vi.fn() }: {
+  { specialFunctions = [], onAssignFailed = vi.fn() }: {
     specialFunctions?: ApiEventSpecialFunctionResponse[]
-    onDriverAssigned?: () => void
+    onAssignFailed?: () => void
   } = {},
 ) =>
   renderWithIntl(
@@ -66,7 +66,8 @@ const renderDialog = (
       personnel={personnel}
       operations={[]}
       specialFunctions={specialFunctions}
-      onDriverAssigned={onDriverAssigned}
+      onDriverAssigned={vi.fn()}
+      onAssignFailed={onAssignFailed}
       removeCrew={vi.fn()}
     />,
   )
@@ -209,17 +210,16 @@ describe("DriverAssignmentDialog change of driver", () => {
   })
 
   it.each([
-    ["a refusal: the old driver stays", new ApiError("Unbekannt", 404), "Meier Alex bleibt Fahrer von TLF."],
     ["another desk was faster: its reason", new ApiError("Dieses Fahrzeug hat bereits einen Fahrer.", 409, true, "vehicle_has_driver"), "Dieses Fahrzeug hat bereits einen Fahrer."],
     ["no answer: no claim who drives", new NetworkError("offline"), undefined],
   ])("%s, and the drivers are read again", async (_name, error, description) => {
     assignSpecialFunction.mockRejectedValueOnce(error)
-    const onDriverAssigned = vi.fn()
-    renderDialog([meier, brunner], meier, { onDriverAssigned })
+    const onAssignFailed = vi.fn()
+    renderDialog([meier, brunner], meier, { onAssignFailed })
     await pickBrunner()
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Fahrer zuweisen fehlgeschlagen", { description }))
-    expect(onDriverAssigned).toHaveBeenCalledTimes(1)
+    expect(onAssignFailed).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -238,6 +238,7 @@ describe("DriverAssignmentDialog while the driver data loads", () => {
       specialFunctions={[]}
       driversPending={props.driversPending}
       onDriverAssigned={vi.fn()}
+      onAssignFailed={vi.fn()}
       removeCrew={vi.fn()}
     />
   )

@@ -758,6 +758,7 @@
       "vehicle_only_for_driver": "Seul un conducteur a un véhicule.",
       "function_unknown": "Fonction inconnue : {function}",
       "vehicle_has_driver": "Ce véhicule a déjà un conducteur.",
+      "driver_moved": "La personne ne conduit plus l’autre véhicule. Choisis à nouveau.",
       "person_unavailable": "Cette personne est annoncée non disponible.",
       "person_still_assigned": "La personne est encore attribuée.",
       "incident_not_on_board": "Cette intervention n’est plus sur le tableau (supprimée ou fusionnée).",
@@ -1589,7 +1590,6 @@
     },
     "driver": {
       "assignErrorTitle": "Échec de l’attribution du conducteur",
-      "previousDriverKept": "{driver} reste conducteur de {vehicle}.",
       "removeError": "Échec du retrait du conducteur",
       "title": "Conducteur de {vehicle}",
       "currentDriver": "Conducteur actuel : {driver}",
