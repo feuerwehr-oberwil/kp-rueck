@@ -1137,6 +1137,20 @@ describe("OperationsProvider — a push reloads only what it touched", () => {
     expect(api.getAllSettings).not.toHaveBeenCalled()
   })
 
+  it("a restored card keeps its Reko when a «bleibt vor Ort» drops the load that brought it", async () => {
+    const result = await renderQuiet()
+    const filed = filedReko("Keller 40 cm").summaries["1"]
+    api.getEventRekoSummaries.mockResolvedValue({ summaries: { "2": { ...filed, incident_id: "2" } } })
+    update("incident_update", { id: "2" })
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    update("assignment_update", { id: "a-9", incident_id: "1", driver_stay: true }, "driver_stay")
+    await answer([incident("1"), incident("2")])
+
+    await waitFor(() => expect(incidentCalls).toHaveLength(1))
+    await answer([incident("1"), incident("2")])
+    await waitFor(() => expect(result.current.ops.operations[1]?.rekoSummary?.summaryText).toBe("Keller 40 cm"))
+  })
+
   it("a load of some parts that outlives a drop of the socket confirms nothing", async () => {
     const result = await renderQuiet()
     update("incident_update", { id: "1" })

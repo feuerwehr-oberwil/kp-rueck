@@ -426,6 +426,8 @@ export function useBoardSync(input: BoardSyncInput) {
         if (mutationEpochRef.current !== epochAtStart) {
           lastLoadOutcomeRef.current = "discarded"
           reloadScheduler.want(whole ? "all" : scope)
+          // A new card counts as known from here on, so its Reko must be asked for by name.
+          if (rekoSummaries) reloadScheduler.want(new Set(["reko"]))
           pendingReplayRef.current = true
           replayPendingUpdatesRef.current?.()
           return
