@@ -47,6 +47,22 @@ function rapportAnswers(data: ApiMaterialReturnResponse): Answers {
   return answers
 }
 
+type RapportDecision = { material_id: string; left_on_site: boolean }
+
+/** «Erneut senden», perhaps much later: an answer somebody gave since (`seen` is what the gate
+ *  showed) stays. Resolves with the decisions left out for that. */
+async function recordAgain(operationId: string, decisions: RapportDecision[], seen: Answers): Promise<RapportDecision[]> {
+  const now = rapportAnswers(await apiClient.getRapportMaterialReturn(operationId, { includeDraft: true }))
+  const changed = decisions.filter(({ material_id, left_on_site }) => {
+    const answer = now[material_id]
+    // No answer: the completion released the unit, or nobody was asked. Nothing to protect.
+    return answer !== undefined && answer !== seen[material_id] && answer !== (left_on_site ? "vorort" : "magazin")
+  })
+  const open = decisions.filter((decision) => !changed.includes(decision))
+  if (open.length > 0) await apiClient.applyRapportMaterialDecisions(operationId, open)
+  return changed
+}
+
 /**
  * The completion gate's material question: «Vor Ort oder ins Magazin?» per unit, prefilled from
  * the Schadenplatz-Rapport. Used by `useIncidentStatusWorkflow`, which spreads the result into
@@ -199,32 +215,24 @@ export function useCompletionMaterial({
       .filter(({ item, choice }) => !item.consumable && choice !== null)
       .map(({ item, choice }) => ({ material_id: item.id, left_on_site: choice === "vorort" }))
     if (rapportDecisions.length > 0) {
-      type Decisions = typeof rapportDecisions
-      const names = (decisions: Decisions) =>
+      const names = (decisions: RapportDecision[]) =>
         decisions.map(({ material_id }) => materials.find((m) => m.id === material_id)?.name ?? material_id).join(", ")
-      const notRecorded = (decisions: Decisions) => (error: unknown) => {
+      const notRecorded = (decisions: RapportDecision[]) => (error: unknown) => {
         console.error("Failed to write material decisions back to the rapport:", error)
         toast.error(translateOutsideReact("kanban.materialDecision.notRecorded"), {
           description: names(decisions),
           duration: Infinity,
           action: {
             label: translateOutsideReact("kanban.materialDecision.recordAgain"),
-            onClick: () => void again(decisions).catch(notRecorded(decisions)),
+            onClick: () =>
+              void recordAgain(operationId, decisions, materialAnswers)
+                .then((changed) => {
+                  if (changed.length === 0) return
+                  toast.warning(translateOutsideReact("kanban.materialDecision.changedSince"), { description: names(changed) })
+                })
+                .catch(notRecorded(decisions)),
           },
         })
-      }
-      // The button can be pressed much later: an answer somebody gave in the meantime stays.
-      const again = async (decisions: Decisions) => {
-        const now = rapportAnswers(await apiClient.getRapportMaterialReturn(operationId, { includeDraft: true }))
-        const changed = decisions.filter(
-          ({ material_id, left_on_site }) =>
-            now[material_id] !== materialAnswers[material_id] && now[material_id] !== (left_on_site ? "vorort" : "magazin"),
-        )
-        const open = decisions.filter((decision) => !changed.includes(decision))
-        if (open.length > 0) await apiClient.applyRapportMaterialDecisions(operationId, open)
-        if (changed.length > 0) {
-          toast.warning(translateOutsideReact("kanban.materialDecision.changedSince"), { description: names(changed) })
-        }
       }
       void apiClient.applyRapportMaterialDecisions(operationId, rapportDecisions).catch(notRecorded(rapportDecisions))
     }

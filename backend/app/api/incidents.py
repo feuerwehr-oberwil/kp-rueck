@@ -476,8 +476,13 @@ async def create_incident(
     Verifies that the event exists before creating the incident.
     Triggers immediate sync (event-based) after creation.
     """
+    # A first try deleted meanwhile is no answer: whoever sends it again wants the card.
     sent = await already_sent(
-        db, models.Incident, incident.client_request_id, models.Incident.event_id == incident.event_id
+        db,
+        models.Incident,
+        incident.client_request_id,
+        models.Incident.event_id == incident.event_id,
+        models.Incident.deleted_at.is_(None),
     )
     if sent is not None:
         return await incident_display.incident_with_display(db, sent)

@@ -36,6 +36,17 @@ async def test_a_new_einsatz_sent_twice_is_one_card(
     assert await _count(db_session, "Bachweg 4") == 1
 
 
+async def test_a_card_deleted_before_the_repeat_is_written_anew(
+    editor_client: AsyncClient, test_event: Event
+) -> None:
+    body = _report(test_event, str(uuid.uuid4()))
+    first = (await editor_client.post("/api/incidents/", json=body)).json()["id"]
+    assert (await editor_client.delete(f"/api/incidents/{first}")).status_code in (200, 204)
+    again = await editor_client.post("/api/incidents/", json=body)
+    assert again.status_code == 201, again.text
+    assert again.json()["id"] != first
+
+
 async def test_a_client_without_ids_still_writes_each_time(
     editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
 ) -> None:
