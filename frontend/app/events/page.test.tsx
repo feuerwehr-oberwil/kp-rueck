@@ -556,4 +556,17 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     // Attendance unknown: the checkbox (on by default) is the answer.
     expect(archiveEvent).toHaveBeenCalledWith('evt-active', { checkoutAttendees: true })
   })
+
+  it('keeps the failure on screen during the next check, and archives nothing until it answers', async () => {
+    vi.mocked(apiClient.getEventRestliste).mockRejectedValue(new Error('offline'))
+    const { user, dialog } = await openDialog('Archivieren')
+    const retry = await within(dialog).findByRole('button', { name: 'Erneut versuchen' })
+    vi.mocked(apiClient.getEventRestliste).mockReturnValue(new Promise(() => {}))
+    await user.click(retry)
+
+    expect(retry).toHaveAttribute('aria-busy', 'true')
+    expect(within(dialog).getByText('Restliste nicht geladen')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Ohne Restlistenprüfung archivieren' }))
+    expect(archiveEvent).not.toHaveBeenCalled()
+  })
 })

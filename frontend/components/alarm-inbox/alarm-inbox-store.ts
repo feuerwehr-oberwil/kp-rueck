@@ -148,8 +148,8 @@ export function reloadAlarmPool(): Promise<void> {
     } finally {
       inflight = null
       setPool({ loading: false })
-      // A failure left the loop with a reload still asked for: run it now, not never.
-      if (again) void reloadAlarmPool()
+      // A failure left the loop with a reload still asked for: run it now, and the caller waits for it.
+      if (again) await reloadAlarmPool()
     }
   })()
   return inflight

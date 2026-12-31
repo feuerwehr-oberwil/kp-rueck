@@ -24,6 +24,7 @@ export function RetryNotice({
   onRetry,
   label,
   disabled = false,
+  busy = false,
   tone = 'error',
   className,
   children,
@@ -35,6 +36,8 @@ export function RetryNotice({
   /** The act, where it is not a load: «Erneut senden». Default «Erneut versuchen». */
   label?: string
   disabled?: boolean
+  /** The retry runs in the host (an effect reads again): the button works until it is false. */
+  busy?: boolean
   /** `warning` = not a fault, but look. */
   tone?: 'error' | 'warning'
   className?: string
@@ -42,16 +45,17 @@ export function RetryNotice({
   children?: React.ReactNode
 }) {
   const t = useTranslations('common')
-  const [running, setRunning] = React.useState(false)
+  const [settling, setSettling] = React.useState(false)
+  const running = busy || settling
 
   const retry = async () => {
-    setRunning(true)
+    setSettling(true)
     try {
       await onRetry?.()
     } catch {
       // The caller keeps the failure on screen: this box.
     } finally {
-      setRunning(false)
+      setSettling(false)
     }
   }
 
@@ -75,10 +79,9 @@ export function RetryNotice({
       {(onRetry || children) && (
         <div className="flex flex-wrap gap-2">
           {onRetry && (
-            <Button type="button" variant="outline" size="sm" className="relative" disabled={disabled || running} aria-busy={running} onClick={() => void retry()}>
-              {/* The loader lies over the words, so the button keeps its width. */}
-              <span className={cn(running && 'opacity-0')}>{label ?? t('retry')}</span>
-              {running && <ShellLoader className="absolute size-4" />}
+            <Button type="button" variant="outline" size="sm" disabled={disabled || running} aria-busy={running} onClick={() => void retry()}>
+              {running && <ShellLoader className="size-4" />}
+              {label ?? t('retry')}
             </Button>
           )}
           {children}

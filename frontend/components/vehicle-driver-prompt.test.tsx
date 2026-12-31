@@ -32,14 +32,14 @@ vi.mock("./driver-assignment-dialog", () => ({
     onOpenChange: (o: boolean) => void
     vehicleName: string
     currentDriverName: string | null
-    driversPending?: { status: "loading" } | { status: "failed"; retry: () => void }
+    driversPending?: { status: "loading" } | { status: "failed"; busy?: boolean; retry: () => void }
     onAssignFailed: () => void
   }) => (
     <>
       <button onClick={() => onOpenChange(false)}>close picker for {vehicleName}</button>
       <button onClick={onAssignFailed}>assignment fails</button>
       <span>current driver: {currentDriverName ?? "none"}</span>
-      <span>drivers: {driversPending?.status ?? "loaded"}</span>
+      <span>drivers: {driversPending?.status ?? "loaded"}{driversPending?.status === "failed" && driversPending.busy && ", again"}</span>
       {driversPending?.status === "failed" && <button onClick={driversPending.retry}>retry</button>}
     </>
   ),
@@ -165,10 +165,15 @@ describe("VehicleDriverPrompt waits for the driver data", () => {
   })
 
   it("a failed load offers a retry that loads again", async () => {
-    api.getEventSpecialFunctions.mockRejectedValueOnce(new Error("offline"))
+    let answer: (rows: unknown[]) => void = () => {}
+    api.getEventSpecialFunctions
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
     ops.vehicleNeedingDriver = { vehicleId: "v1", vehicleName: "TLF" }
     renderPrompt()
     await userEvent.click(await screen.findByRole("button", { name: "retry" }))
+    expect(screen.getByText("drivers: failed, again")).toBeInTheDocument()
+    answer([])
     expect(await screen.findByText("drivers: loaded")).toBeInTheDocument()
     expect(api.getEventSpecialFunctions).toHaveBeenCalledTimes(2)
   })

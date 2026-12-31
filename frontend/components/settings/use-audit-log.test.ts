@@ -1,9 +1,10 @@
 import { createElement, type ReactNode } from 'react'
-import { renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { AUDIT_ACTION_TYPES, AUDIT_RESOURCE_TYPES, auditUser, useAuditWords } from './use-audit-log'
+import { AUDIT_ACTION_TYPES, AUDIT_RESOURCE_TYPES, auditUser, useAuditLog, useAuditWords } from './use-audit-log'
+import { apiClient, type ApiAuditLog } from '@/lib/api-client'
 import de from '@/messages/de.json'
 import fr from '@/messages/fr.json'
 
@@ -23,4 +24,21 @@ describe('the words of the audit log', () => {
     expect(auditUser({ user_id, user_name: null })).toBe('12345678…')
     expect(auditUser({ user_id: null, user_name: null })).toBeNull()
   })
+})
+
+it('a late answer for the filter before leaves the failure of the one on show', async () => {
+  let late = (_: ApiAuditLog[]) => {}
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(apiClient, 'getAuditLogs')
+    .mockImplementationOnce(() => new Promise((resolve) => { late = resolve }))
+    .mockRejectedValueOnce(new Error('502'))
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(NextIntlClientProvider, { locale: 'de', messages: de, timeZone: 'Europe/Zurich', children })
+  const { result } = renderHook(() => useAuditLog({ activeSection: 'audit', isAdmin: true, events: [] }), { wrapper })
+  act(() => result.current.setAuditActionFilter('delete'))
+  await waitFor(() => expect(result.current.auditError).toBe('502'))
+
+  await act(async () => late([{ id: 'old' } as unknown as ApiAuditLog]))
+  expect(result.current.auditError).toBe('502')
+  expect(result.current.auditEntries).toEqual([])
 })

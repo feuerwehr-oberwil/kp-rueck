@@ -1,7 +1,7 @@
 "use client"
 
 import { EmptyState, SearchEmptyState } from "@/components/ui/empty-state"
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { PickerDialog } from "@/components/ui/picker-dialog"
 import { SearchInput } from "@/components/ui/search-input"
 import { Button } from "@/components/ui/button"
@@ -251,19 +251,23 @@ export function AssignRekoDialog({
     return lessOpenWork || closer ? first.personnel_id : null
   }, [personnel, currentlyAssignedId])
 
+  /** Only the newest load counts: a late answer for the Einsatz before says nothing here. */
+  const newestLoad = useRef(0)
   const loadAvailablePersonnel = useCallback(async () => {
+    const load = ++newestLoad.current
     setLoading(true)
     try {
       const response = await apiClient.getAvailableRekoPersonnel(incidentId)
+      if (load !== newestLoad.current) return
       setError(null)
       setPersonnel(response.personnel)
       setCurrentlyAssignedId(response.currently_assigned_id)
       setChosenId(response.currently_assigned_id)
     } catch (err) {
       console.error('Failed to load Reko personnel:', err)
-      setError(t('loadError'))
+      if (load === newestLoad.current) setError(t('loadError'))
     } finally {
-      setLoading(false)
+      if (load === newestLoad.current) setLoading(false)
     }
   }, [incidentId, t])
 

@@ -71,13 +71,16 @@ export function VehicleDriverPrompt() {
   >(null)
   // «Erneut versuchen» and a failed assignment bump it, which runs the load again.
   const [attempt, setAttempt] = useState(0)
-  const current = loaded && loaded.request === vehicleNeedingDriver && loaded.attempt === attempt ? loaded : null
+  const held = loaded && loaded.request === vehicleNeedingDriver ? loaded : null
+  const current = held?.attempt === attempt ? held : null
   const specialFunctions = current && "rows" in current ? current.rows : []
-  const driversPending: ComponentProps<typeof DriverAssignmentDialog>["driversPending"] = !current
-    ? { status: "loading" }
-    : "failed" in current
-      ? { status: "failed", retry: () => setAttempt((n) => n + 1) }
-      : undefined
+  const driversPending: ComponentProps<typeof DriverAssignmentDialog>["driversPending"] =
+    // A failed load stays on screen while the next one runs.
+    held && "failed" in held
+      ? { status: "failed", busy: !current, retry: () => setAttempt((n) => n + 1) }
+      : current
+        ? undefined
+        : { status: "loading" }
   const currentDriver = vehicleNeedingDriver
     ? driversFromSpecialFunctions(specialFunctions).get(vehicleNeedingDriver.vehicleId) ?? null
     : null

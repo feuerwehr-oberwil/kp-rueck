@@ -48,7 +48,7 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
   const triggerId = useId()
   const valueId = useId()
   const [activeEvents, setActiveEvents] = useState<ApiEvent[]>([])
-  const [eventsStatus, setEventsStatus] = useState<'loading' | 'loaded' | 'failed'>('loading')
+  const [eventsStatus, setEventsStatus] = useState<'loading' | 'loaded' | 'failed' | 'retrying'>('loading')
   /** «Erneut laden» asks for the Ereignisse once more. */
   const [attempt, setAttempt] = useState(0)
   // null = the default below; set once the operator picks one
@@ -61,11 +61,15 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
   const selected = alarms ?? []
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      // Closed during a retry: the next opening starts with its own loading line.
+      setEventsStatus((status) => (status === 'retrying' ? 'loading' : status))
+      return
+    }
     let live = true
     // Each opening asks again: an Ereignis may have started or ended since the last one.
     setActiveEvents([])
-    setEventsStatus('loading')
+    setEventsStatus((status) => (status === 'retrying' ? status : 'loading'))
     apiClient
       .getEvents(false)
       .then((data) => {
@@ -207,8 +211,16 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
       </Select>
       {eventsStatus === 'loading' ? (
         <LoadingStatus className="mt-2 text-sm">{t('eventsLoading')}</LoadingStatus>
-      ) : eventsStatus === 'failed' ? (
-        <RetryNotice className="mt-2" title={t('eventsLoadFailed')} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : eventsStatus === 'failed' || eventsStatus === 'retrying' ? (
+        <RetryNotice
+          className="mt-2"
+          title={t('eventsLoadFailed')}
+          busy={eventsStatus === 'retrying'}
+          onRetry={() => {
+            setEventsStatus('retrying')
+            setAttempt((n) => n + 1)
+          }}
+        />
       ) : noEvents ? (
         <p className="mt-2 text-sm text-muted-foreground">
           {t('noAttachableEvents', { training: String(hasTrainingSelection) })}

@@ -192,6 +192,21 @@ describe("Reko gate – into «Reko abgeschlossen» without a report", () => {
     expect(changeStatusToTop).not.toHaveBeenCalled()
   })
 
+  it("a report that did not load keeps its box while it is read again, then opens the form", async () => {
+    let answer: (reports: unknown[]) => void = () => {}
+    getIncidentRekoReports
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+    const { ref } = renderBoard(operation({ status: "reko" }))
+    act(() => ref.controller!.requestStatusChange("incident-1", "reko_done"))
+    const retry = await screen.findByRole("button", { name: "Erneut versuchen" })
+    await userEvent.click(retry)
+    expect(retry).toHaveAttribute("aria-busy", "true")
+
+    await act(async () => answer([]))
+    expect(await screen.findByRole("textbox", { name: "Zusammenfassung" })).toBeInTheDocument()
+  })
+
   it("waits for «Einsatz relevant?»: «Ohne Bericht abschliessen» moves without filing, the draft stays", async () => {
     const user = userEvent.setup()
     const { ref, changeStatusToTop } = renderBoard(operation({ status: "reko" }))

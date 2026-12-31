@@ -69,7 +69,7 @@ export function RekoReportGateDialog({
   }, [])
   const autosave = useRekoAutosave({ incidentId, userId, onAdopt: adoptForm })
   const resumeAutosave = autosave.resume
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed' | 'retrying'>('loading')
   /** «Reko abschliessen» was pressed: the move waits for the saves to settle. */
   const [finishing, setFinishing] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -159,8 +159,8 @@ export function RekoReportGateDialog({
       <div className="flex min-h-40 items-center justify-center">
         <LoadingStatus size="surface" className="text-sm">{tLoading('loading')}</LoadingStatus>
       </div>
-    ) : phase === 'failed' ? (
-      <RetryNotice title={t('loadErrorTitle')} onRetry={() => { setPhase('loading'); setAttempt((n) => n + 1) }} />
+    ) : phase !== 'ready' ? (
+      <RetryNotice title={t('loadErrorTitle')} busy={phase === 'retrying'} onRetry={() => { setPhase('retrying'); setAttempt((n) => n + 1) }} />
     ) : (
       <PhotoViewerProvider incidentLabel={location} fallback={viewerPhotos}>
         <RekoReportForm
