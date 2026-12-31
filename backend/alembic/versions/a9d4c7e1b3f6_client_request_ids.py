@@ -25,14 +25,14 @@ TABLES = ("incidents", "incident_field_messages")
 
 
 def upgrade() -> None:
-    """Add the nullable, unique column to both tables."""
+    """Add the nullable, indexed column to both tables."""
     for table in TABLES:
         op.add_column(table, sa.Column("client_request_id", postgresql.UUID(as_uuid=True), nullable=True))
-        op.create_unique_constraint(f"{table}_client_request_id_key", table, ["client_request_id"])
+        op.create_index(f"ix_{table}_client_request_id", table, ["client_request_id"])
 
 
 def downgrade() -> None:
     """Drop it from both."""
     for table in TABLES:
-        op.drop_constraint(f"{table}_client_request_id_key", table, type_="unique")
+        op.drop_index(f"ix_{table}_client_request_id", table_name=table)
         op.drop_column(table, "client_request_id")

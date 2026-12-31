@@ -1083,8 +1083,14 @@ async def report_new_incident(
     # holds a role and is assigned to nothing at all — refusing them here would
     # refuse the one person whose entire job this is.
     person = await require_feld_person(db, claims, personnel_id, require_access=False)
-    sent = await already_sent(db, Incident, payload.client_request_id)
-    if sent is not None and sent.reported_by_personnel_id == person.id and sent.event_id == claims.event_id:
+    sent = await already_sent(
+        db,
+        Incident,
+        payload.client_request_id,
+        Incident.reported_by_personnel_id == person.id,
+        Incident.event_id == claims.event_id,
+    )
+    if sent is not None:
         return schemas.FeldIncidentCreated(
             incident_id=sent.id, takeover=await crud.takeover_of(db, sent), merged_into=sent.merged_into_id
         )

@@ -56,6 +56,30 @@ async def test_a_nachtrag_sent_twice_is_one_nachtrag(
     assert await _count(db_session, "Bachweg 4") == 1
 
 
+async def test_a_nachtrag_separated_before_the_repeat_stays_one_report(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_incident: Incident
+) -> None:
+    body = {"target_id": str(test_incident.id), "incident": _report(test_event, str(uuid.uuid4()))}
+    report_id = (await editor_client.post("/api/incidents/merge-report", json=body)).json()["merged_incident_id"]
+    assert (await editor_client.post(f"/api/incidents/{report_id}/unmerge")).status_code == 200
+    again = await editor_client.post("/api/incidents/merge-report", json=body)
+    assert again.status_code == 200, again.text
+    assert again.json()["merged_incident_id"] == report_id
+    assert await _count(db_session, "Bachweg 4") == 1
+
+
+async def test_an_id_used_again_for_another_squad_reaches_that_squad(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_incident: Incident
+) -> None:
+    other = (await editor_client.post("/api/incidents/", json=_report(test_event, None))).json()["id"]
+    body = {"message": "Rückzug", "client_request_id": str(uuid.uuid4())}
+    for incident_id in (test_incident.id, other):
+        sent = await editor_client.post(f"/api/incidents/{incident_id}/field-messages", json=body)
+        assert sent.status_code == 201, sent.text
+    rows = list(await db_session.scalars(select(IncidentFieldMessage)))
+    assert {str(row.incident_id) for row in rows} == {str(test_incident.id), other}
+
+
 async def test_a_message_to_the_squad_sent_twice_is_read_once(
     editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident
 ) -> None:

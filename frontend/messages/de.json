@@ -780,7 +780,8 @@
       "unknownHint": "Unbekannt – nachfragen",
       "rapportLoading": "Rapport wird geladen …",
       "notRecorded": "«Vor Ort» / «Magazin» nicht im Rapport gespeichert",
-      "recordAgain": "Erneut senden"
+      "recordAgain": "Erneut senden",
+      "changedSince": "Im Rapport steht inzwischen eine andere Antwort – sie bleibt"
     },
     "disponiert": {
       "title": "Einsatz disponiert – Funkdurchsage",
@@ -928,7 +929,7 @@
       "create": "Einsatz erstellen",
       "createAndNext": "Erstellen und nächsten erfassen",
       "moreActions": "Weitere Aktionen",
-      "createFailed": "Nicht erstellt – deine Eingaben sind noch hier. Prüfe die Verbindung und versuche es nochmals."
+      "createFailed": "Erstellen nicht bestätigt – deine Eingaben sind noch hier. Prüfe die Verbindung und versuche es nochmals."
     },
     "detail": {
       "rekoAuftrag": "Reko",
@@ -3767,7 +3768,7 @@
       "reorderFailedDescription": "Die Ansicht wurde auf den letzten Stand zurückgesetzt.",
       "createFailedTitle": "Einsatz konnte nicht erstellt werden",
       "createFailedDescription": "Prüfe die Verbindung – auf dem Board ist nichts dazugekommen.",
-      "createUnansweredDescription": "Keine Antwort vom Server. Nochmals erstellen: Es entsteht kein zweiter Einsatz.",
+      "createUnansweredDescription": "Keine Antwort vom Server. Gleich nochmals erstellen, ohne etwas zu ändern: Es entsteht kein zweiter Einsatz.",
       "recentRemovalWarningTitle": "{name} war {ago} noch auf «{incident}»",
       "recentRemovalWarningDescription": "Doppelbelegung – bitte prüfen.",
       "assignFailedTitle": "Nicht zugewiesen",

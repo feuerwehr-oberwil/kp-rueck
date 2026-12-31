@@ -62,6 +62,9 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
   useEffect(() => {
     if (!open) return
     let live = true
+    // Each opening asks again: an Ereignis may have started or ended since the last one.
+    setActiveEvents([])
+    setEventsStatus('loading')
     apiClient
       .getEvents(false)
       .then((data) => {
@@ -71,7 +74,7 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
       })
       .catch((error) => {
         console.error('Failed to load events for the attach dialog:', error)
-        if (live) setEventsStatus((before) => (before === 'loaded' ? before : 'failed'))
+        if (live) setEventsStatus('failed')
       })
     return () => {
       live = false
@@ -209,10 +212,7 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              setEventsStatus('loading')
-              setAttempt((n) => n + 1)
-            }}
+            onClick={() => setAttempt((n) => n + 1)}
           >
             {t('eventsReload')}
           </Button>

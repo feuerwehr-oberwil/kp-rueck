@@ -142,7 +142,7 @@ interface FeldMeldenEditProps extends FeldMeldenSheetBase {
  *  what became of the Meldung, a correction hands back the corrected row. */
 export type FeldMeldenSheetProps = FeldMeldenCreateProps | FeldMeldenEditProps
 
-const sendId = createSendId()
+const sendId = createSendId('feld-melden')
 
 /** Low, in every form that creates an incident. Most Meldungen are ordinary —
  *  a board where every new card claims «Mittel» has nothing left to say "this
@@ -409,11 +409,9 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
         contact_phone: contactPhone.trim() || null,
         merge_into_incident_id: mergeIntoIncidentId ?? null,
       }
-      const result = await apiClient.createFeldIncident(personnelId, token, {
-        ...report,
-        client_request_id: sendId.for({ personnelId, report }),
-      })
-      sendId.done()
+      const requestId = sendId.for({ eventId: decodeJwtPayload(token)?.event_id, personnelId, report })
+      const result = await apiClient.createFeldIncident(personnelId, token, { ...report, client_request_id: requestId })
+      sendId.done(requestId)
       toast.success(result.merged_into ? tDuplicates('feldMerged') : t(`confirm.${result.takeover}`))
       setDismissedDuplicateKey(null)
       props.onReported(result)

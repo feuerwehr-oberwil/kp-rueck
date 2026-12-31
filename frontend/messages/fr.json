@@ -2265,7 +2265,8 @@
       "unknownHint": "Inconnu – à demander",
       "rapportLoading": "Chargement du rapport …",
       "notRecorded": "« Sur place » / « Magasin » non enregistré dans le rapport",
-      "recordAgain": "Renvoyer"
+      "recordAgain": "Renvoyer",
+      "changedSince": "Le rapport contient entre-temps une autre réponse – elle reste"
     },
     "disponiert": {
       "title": "Intervention engagée – message radio",
@@ -2413,7 +2414,7 @@
       "create": "Créer l’intervention",
       "createAndNext": "Créer et saisir la suivante",
       "moreActions": "Autres actions",
-      "createFailed": "Pas créée – tes saisies sont toujours là. Vérifie la connexion et réessaie."
+      "createFailed": "Création non confirmée – tes saisies sont toujours là. Vérifie la connexion et réessaie."
     },
     "detail": {
       "rekoAuftrag": "Reconnaissance",
@@ -3467,7 +3468,7 @@
       "reorderFailedDescription": "La vue a été ramenée à son dernier état.",
       "createFailedTitle": "L’intervention n’a pas pu être créée",
       "createFailedDescription": "Vérifie la liaison – rien n’a été ajouté au tableau.",
-      "createUnansweredDescription": "Pas de réponse du serveur. Crée-la encore une fois : il n’y aura pas de deuxième intervention.",
+      "createUnansweredDescription": "Pas de réponse du serveur. Crée-la tout de suite encore une fois sans rien changer : il n’y aura pas de deuxième intervention.",
       "recentRemovalWarningTitle": "{name} était encore sur « {incident} » {ago}",
       "recentRemovalWarningDescription": "Double attribution – à vérifier.",
       "assignFailedTitle": "Non attribué",

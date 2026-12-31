@@ -56,7 +56,7 @@ import { applyTimeEdit, toTimeInput } from '@/lib/field-time'
 import { ShellLoader, LoadingStatus } from '@/components/ui/shell-loader'
 import { FormMessage, formMessageId, useRequiredField } from '@/components/ui/form-message'
 
-const sendId = createSendId()
+const sendId = createSendId('kp-message')
 
 interface FieldReportsRowProps {
   operation: Operation
@@ -435,8 +435,9 @@ export function FieldMessageThread({
     if (sending || !checkDraft()) return
     setSending(true)
     try {
-      await apiClient.sendKpFieldMessage(operation.id, text, sendId.for({ to: operation.id, text }))
-      sendId.done()
+      const requestId = sendId.for({ to: operation.id, text })
+      await apiClient.sendKpFieldMessage(operation.id, text, requestId)
+      sendId.done(requestId)
       // The typed text survives a failure — only a delivered message clears it.
       setDraft('')
       onRetry()

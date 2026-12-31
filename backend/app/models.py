@@ -765,7 +765,7 @@ class Incident(Base):
     source: Mapped[str] = mapped_column(String(20), nullable=False, default="operator", server_default="operator")
     source_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The client's own id for this report: a repeat after a lost answer finds it (`crud/repeats.py`).
-    client_request_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True, unique=True)
+    client_request_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True, index=True)
     # Who reported it from `/feld` — the firefighter who stood in front of it, or
     # the Telefondienst who took the call. NULL for everything the KP created.
     #
@@ -1717,7 +1717,7 @@ class IncidentFieldMessage(Base):
     message: Mapped[str] = mapped_column(Text, nullable=False)
     author_name: Mapped[str] = mapped_column(String(100), nullable=False)
     # The client's own id for this message: a repeat after a lost answer finds it (`crud/repeats.py`).
-    client_request_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True, unique=True)
+    client_request_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True, index=True)
     created_by: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

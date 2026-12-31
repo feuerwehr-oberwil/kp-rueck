@@ -28,7 +28,7 @@ import type { BoardMutationContext } from "./board-context"
 const AM_WARTEN_CLEARING_STATUSES: OperationStatus[] = ["enroute", "active", "returning", "complete"]
 
 /** One board per tab, so one sender for its new reports; the payload names the Ereignis. */
-const reportSendId = createSendId()
+const reportSendId = createSendId('incident')
 
 /** How long `updateOperation` gathers edits of one incident before it sends them: a
  *  move or status change goes out almost at once, typed text after a pause. */
@@ -528,8 +528,9 @@ export function createIncidentActions(board: BoardMutationContext) {
     try {
       const eventId = selectedEvent.id
       const report = operationToIncidentCreate(operation, eventId)
-      const apiIncident = await apiClient.createIncident({ ...report, client_request_id: reportSendId.for(report) })
-      reportSendId.done()
+      const requestId = reportSendId.for(report)
+      const apiIncident = await apiClient.createIncident({ ...report, client_request_id: requestId })
+      reportSendId.done(requestId)
       // The board switched Ereignis while the POST was out: the incident exists in
       // the old one, so it must not land in this list, nor bump the epoch and
       // throw away the new Ereignis's first load.
@@ -623,11 +624,9 @@ export function createIncidentActions(board: BoardMutationContext) {
     if (!selectedEvent || !isValidUUID(selectedEvent.id)) return false
     try {
       const report = operationToIncidentCreate(operation, selectedEvent.id)
-      const result = await apiClient.mergeReport(targetId, {
-        ...report,
-        client_request_id: reportSendId.for({ targetId, report }),
-      })
-      reportSendId.done()
+      const requestId = reportSendId.for({ targetId, report })
+      const result = await apiClient.mergeReport(targetId, { ...report, client_request_id: requestId })
+      reportSendId.done(requestId)
       mutationEpochRef.current++
       await refreshOperations()
       announceMerge(targetLabelFor(targetId, result.target), result.merged_incident_id)

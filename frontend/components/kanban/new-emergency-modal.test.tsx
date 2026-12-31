@@ -245,7 +245,7 @@ describe('NewEmergencyModal — Erstellen schlägt fehl', () => {
     expect(screen.getByLabelText('Ort')).toHaveValue('Hauptstrasse 12')
     expect(screen.getByLabelText('Meldung')).toHaveValue('Wasser im Keller')
     expect(screen.getByLabelText('Telefonnummer')).toHaveValue('079 123 45 67')
-    expect(screen.getByRole('alert')).toHaveTextContent('Nicht erstellt – deine Eingaben sind noch hier.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Erstellen nicht bestätigt – deine Eingaben sind noch hier.')
     expect(screen.getByRole('button', { name: 'Einsatz erstellen' })).toBeEnabled()
   })
 })

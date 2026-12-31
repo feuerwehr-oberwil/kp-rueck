@@ -22,3 +22,14 @@ it('says that the Ereignisse did not load, and loads them on the button', async 
   await user.click(screen.getByRole('button', { name: 'Erneut laden' }))
   expect(await screen.findByText(/Kein offenes Ereignis/)).toBeInTheDocument()
 })
+
+it('asks again on the next opening, and says when that failed', async () => {
+  getEvents.mockResolvedValueOnce({ events: [] }).mockRejectedValueOnce(new Error('offline'))
+  const dialog = (open: boolean) => <AttachAlarmsDialog alarms={open ? alarms : null} onClose={vi.fn()} onAttached={vi.fn()} />
+  const view = renderWithIntl(dialog(true))
+  expect(await screen.findByText(/Kein offenes Ereignis/)).toBeInTheDocument()
+  view.rerender(dialog(false))
+  view.rerender(dialog(true))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ereignisse nicht geladen.')
+  expect(screen.queryByText(/Kein offenes Ereignis/)).toBeNull()
+})

@@ -414,9 +414,15 @@ async def merge_new_report(
     because that row is what «Trennen» brings back. Audited on both rows and in
     the target's Verlauf.
     """
-    sent = await already_sent(db, models.Incident, payload.incident.client_request_id)
-    if sent is not None and sent.merged_into_id is not None:
-        merged_into = await db.get_one(models.Incident, sent.merged_into_id)
+    sent = await already_sent(
+        db,
+        models.Incident,
+        payload.incident.client_request_id,
+        models.Incident.event_id == payload.incident.event_id,
+    )
+    if sent is not None:
+        # «Trennen» may have come in between: the report is a card of its own then.
+        merged_into = await db.get_one(models.Incident, sent.merged_into_id or payload.target_id)
         return schemas.MergeResponse(target=await board_response(db, merged_into), merged_incident_id=sent.id)
 
     target = await lock_incident(db, payload.target_id)
@@ -470,7 +476,9 @@ async def create_incident(
     Verifies that the event exists before creating the incident.
     Triggers immediate sync (event-based) after creation.
     """
-    sent = await already_sent(db, models.Incident, incident.client_request_id)
+    sent = await already_sent(
+        db, models.Incident, incident.client_request_id, models.Incident.event_id == incident.event_id
+    )
     if sent is not None:
         return await incident_display.incident_with_display(db, sent)
 
@@ -808,7 +816,13 @@ async def send_field_message(
     if not incident or incident.deleted_at is not None:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
 
-    sent = await already_sent(db, models.IncidentFieldMessage, payload.client_request_id)
+    sent = await already_sent(
+        db,
+        models.IncidentFieldMessage,
+        payload.client_request_id,
+        models.IncidentFieldMessage.incident_id == incident.id,
+        models.IncidentFieldMessage.message == payload.message.strip(),
+    )
     if sent is not None:
         return sent
 

@@ -20,20 +20,18 @@ import { withAuftragResources } from "@/lib/contexts/operations/reconcile"
 
 // The crew's rapport sent the stop's own pump back to the Magazin: the gate needs no click.
 const applyRapportMaterialDecisions = vi.hoisted(() => vi.fn(async () => ({ applied: true })))
+const pumpe = { assignment_id: "a-pumpe", material_id: "pumpe", name: "Pumpe", location: null, used: true, answered: true }
+const rapport = { returned: [pumpe], left_on_site: [] as object[], rapport_by: "Muster Hans", rapport_submitted_at: null, rapport_is_draft: false }
+const getRapportMaterialReturn = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/api-client", () => ({
   apiClient: {
-    getRapportMaterialReturn: async () => ({
-      returned: [{ assignment_id: "a-pumpe", material_id: "pumpe", name: "Pumpe", location: null, used: true, answered: true }],
-      left_on_site: [],
-      rapport_by: "Muster Hans",
-      rapport_submitted_at: null,
-      rapport_is_draft: false,
-    }),
+    getRapportMaterialReturn,
     applyRapportMaterialDecisions,
   },
 }))
 const toastError = vi.hoisted(() => vi.fn())
-vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: toastError }) }))
+const toastWarning = vi.hoisted(() => vi.fn())
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: toastError, warning: toastWarning }) }))
 // The gate's neighbours need the board's contexts; this file is about the completion gate.
 vi.mock("@/components/kanban/disponiert-transition-dialog", () => ({ DisponierTransitionDialog: () => null }))
 vi.mock("@/components/incidents/assign-reko-dialog", () => ({ AssignRekoDialog: () => null }))
@@ -120,6 +118,7 @@ async function pressCompleteAndNext({ changeStatusToTop, removeMaterial }: Retur
 
 beforeEach(() => {
   applyRapportMaterialDecisions.mockClear()
+  getRapportMaterialReturn.mockReset().mockResolvedValue(rapport)
 })
 
 describe("«Abschliessen & nächsten Stopp»", () => {
@@ -143,8 +142,23 @@ describe("«Abschliessen & nächsten Stopp»", () => {
     const [, options] = toastError.mock.calls[0] as [string, { description: string; action: { onClick: () => void } }]
     expect(options.description).toMatch(/pumpe/i)
     options.action.onClick()
-    expect(applyRapportMaterialDecisions).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(applyRapportMaterialDecisions).toHaveBeenCalledTimes(2))
     expect(applyRapportMaterialDecisions).toHaveBeenLastCalledWith("stop-1", [{ material_id: "pumpe", left_on_site: false }])
+  })
+
+  it("leaves an answer somebody gave before the second try", async () => {
+    applyRapportMaterialDecisions.mockRejectedValueOnce(new Error("offline"))
+    toastError.mockClear()
+    const gate = renderRoute()
+    await pressCompleteAndNext(gate)
+    await act(async () => gate.settle(true))
+    await waitFor(() => expect(toastError).toHaveBeenCalledOnce())
+
+    getRapportMaterialReturn.mockResolvedValue({ ...rapport, returned: [], left_on_site: [pumpe] })
+    const [, options] = toastError.mock.calls[0] as [string, { action: { onClick: () => void } }]
+    options.action.onClick()
+    await waitFor(() => expect(toastWarning).toHaveBeenCalledOnce())
+    expect(applyRapportMaterialDecisions).toHaveBeenCalledOnce()
   })
 
   it("books nothing and starts nothing when the completion was refused", async () => {
