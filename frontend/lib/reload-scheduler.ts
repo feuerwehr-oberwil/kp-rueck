@@ -3,13 +3,9 @@ import { mergeScopes, type BoardScope } from "./board-parts"
 /**
  * Single-flight, coalescing scheduler for the board's reload.
  *
- * One whole board load is ~10 GETs. Until 2026-09-23 every WebSocket event started
- * its own, with nothing in flight counted anywhere: a Reko submit (incident +
- * assignment + personnel events within a few ms) fired three overlapping
- * reloads, the poll's «already loading?» check only knew about the FIRST load,
- * and a second, sequential copy of the loader (`refreshOperations`) raced all
- * of them. Whichever response arrived LAST won, not whichever was fetched last,
- * so an older snapshot could land on top of a newer one.
+ * One whole board load is ~10 GETs, and a Reko submit alone sends three events within a few
+ * ms. Overlapping loads would also race: the response that arrives last would win, not the one
+ * fetched last.
  *
  * The rules, in one place:
  *  - at most ONE load in flight;

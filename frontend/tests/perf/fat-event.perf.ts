@@ -81,7 +81,6 @@ let storageState: Awaited<ReturnType<APIRequestContext['storageState']>>
  */
 async function device(eventId: string, stats: DeviceStats) {
   const api = await pwRequest.newContext({ baseURL: API, storageState })
-  let known: ReadonlySet<string> | null = null
   const reload = async (scope: BoardScope) => {
     const load = boardLoad(eventId, scope)
     const t = performance.now()
@@ -99,7 +98,6 @@ async function device(eventId: string, stats: DeviceStats) {
       const board = r1.find((r) => r.url().includes('/api/incidents/board'))
       if (!board) return
       const incidents = await board.text()
-      known = new Set((JSON.parse(incidents) as { id: string }[]).map((incident) => incident.id))
       // which marked write this reload is the first to carry (the steady window's lag probe)
       for (const [token, sent] of stats.pending) if (incidents.includes(token)) { stats.lag.push(performance.now() - sent); stats.pending.delete(token) }
     } catch {
@@ -118,7 +116,7 @@ async function device(eventId: string, stats: DeviceStats) {
   await new Promise<void>((resolve, reject) => { socket.once('connect', () => resolve()); socket.once('connect_error', reject) })
   const pushes: BoardPush[] = ['incident_update', 'personnel_update', 'vehicle_update', 'material_update', 'special_function_update', 'assignment_update', 'assignments_transferred']
   for (const ev of pushes) {
-    socket.on(ev, (payload) => { stats.pushes++; scheduler.requestDebounced(partsOfPush(ev, payload, known)) })
+    socket.on(ev, (payload) => { stats.pushes++; scheduler.requestDebounced(partsOfPush(ev, payload)) })
   }
   let stop = false
   // the polling fallback (operations-context.tsx): while the socket is down, ask for the sync

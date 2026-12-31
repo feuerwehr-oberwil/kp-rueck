@@ -347,7 +347,7 @@ export function useBoardSync(input: BoardSyncInput) {
         if (isTabReleased()) return
         if (reads("material")) readMaterialGroups()
         // The Ereignis itself (archived or not) is part of the snapshot the version stands for.
-        const eventRead = whole ? rereadSelectedEvent() : false
+        const eventRead = whole ? rereadSelectedEvent() : true
 
         // Fetch all data in parallel. skipStateUpdate keeps the raw personnel/material
         // list off the UI — we write reconciled, event-scoped state below in one go,
@@ -384,7 +384,7 @@ export function useBoardSync(input: BoardSyncInput) {
           ])
           return { apiIncidents, personnelList, vehiclesList, specialFunctions, assignmentsByIncident, apiGroups }
         }
-        const [cards, materialsList, restliste, rekoSummaries, settings] = await Promise.all([
+        const [cards, materialsList, restliste, readSummaries, settings] = await Promise.all([
           reads("cards") ? readCards() : null,
           reads("material") ? refreshMaterials({ skipStateUpdate: true }) : null,
           // Never fatal: a board that cannot say which pump is still in a cellar is still a
@@ -394,7 +394,17 @@ export function useBoardSync(input: BoardSyncInput) {
           whole ? apiClient.getAllSettings().catch(() => undefined) : undefined,
         ])
         // Never rejects: false only when the read failed and should be tried again.
-        const eventFresh = await eventRead
+        const known = knownIncidentIdsRef.current
+        let eventFresh = await eventRead
+        let rekoSummaries = readSummaries
+        if (!whole && cards) {
+          // A card new to the board (created, restored, unmerged) may bring a filed Reko along.
+          if (!rekoSummaries && cards.apiIncidents.some((incident) => !known?.has(incident.id))) {
+            rekoSummaries = await apiClient.getEventRekoSummaries(eventId)
+          }
+          // The Ereignis carries the number of its Einsätze (the phone's Ereignis pill).
+          eventFresh = known?.size === cards.apiIncidents.length || (await rereadSelectedEvent())
+        }
 
         // Cards, roster and Aufträge for THIS Ereignis — see ./operations/reconcile.
         const board = cards && buildEventState({ ...cards, rekoSummaries: rekoSummaries ?? rekoSummariesRef.current })
@@ -405,10 +415,7 @@ export function useBoardSync(input: BoardSyncInput) {
 
         // Detect new high-priority incidents and play alert sound
         if (board) {
-          const known = knownIncidentIdsRef.current
           if (known && board.ops.some(op => op.priority === 'high' && !known.has(op.id))) ringAlert()
-          // The Ereignis carries the number of its Einsätze (the phone's Ereignis pill).
-          if (!whole && known && known.size !== board.ops.length) void rereadSelectedEvent()
           // Update known incident IDs
           knownIncidentIdsRef.current = new Set(board.ops.map(op => op.id))
         }
@@ -464,7 +471,7 @@ export function useBoardSync(input: BoardSyncInput) {
         // A load of some parts that a drop of the socket overtook missed pushes for the others.
         const complete = whole
           ? settings !== undefined && restliste !== undefined && eventFresh
-          : restliste !== undefined && connectionsLost === connectionAtStart
+          : restliste !== undefined && eventFresh && connectionsLost === connectionAtStart
         setIsLoaded(true)
         setPaintedEventId(eventId)
         if (complete) setLastSyncAt(new Date())
@@ -535,7 +542,7 @@ export function useBoardSync(input: BoardSyncInput) {
     // within milliseconds) becomes one reload; the cooldown gate is checked
     // when the debounce fires, not when the first event arrived.
     const reloadParts = (push: BoardPush, payload?: { action?: string; data?: unknown }) =>
-      reloadScheduler.requestDebounced(partsOfPush(push, payload, knownIncidentIdsRef.current))
+      reloadScheduler.requestDebounced(partsOfPush(push, payload))
 
     // Expose replay so cooldown-clear timers (defined outside this useEffect)
     // can trigger a coalesced reload when they fire.

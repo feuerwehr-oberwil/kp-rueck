@@ -1125,11 +1125,14 @@ describe("OperationsProvider — a push reloads only what it touched", () => {
     await answer([incident("1")])
   })
 
-  it("one more or one less Einsatz reads the Ereignis again: it carries the count", async () => {
-    await renderQuiet()
-    update("incident_update", { id: "2" }, "create")
+  it("a card new to the board brings its Reko, and the Ereignis with the new count", async () => {
+    const result = await renderQuiet()
+    const filed = filedReko("Keller 40 cm").summaries["1"]
+    api.getEventRekoSummaries.mockResolvedValue({ summaries: { "2": { ...filed, incident_id: "2" } } })
+    update("incident_update", { id: "2" })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
     await answer([incident("1"), incident("2")])
+    await waitFor(() => expect(result.current.ops.operations[1]?.rekoSummary?.summaryText).toBe("Keller 40 cm"))
     expect(eventState.rereadSelectedEvent).toHaveBeenCalledTimes(1)
     expect(api.getAllSettings).not.toHaveBeenCalled()
   })

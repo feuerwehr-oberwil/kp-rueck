@@ -35,10 +35,9 @@ interface PushPayload {
 
 /**
  * The parts `push` touches. A push that names no row («refresh» of a standby box: its mirror
- * moved, and any list may differ) means everything. `knownIncidentIds` are the cards on the
- * board: an Einsatz that is not among them (new, restored, unmerged) may bring a Reko along.
+ * moved, and any list may differ) means everything.
  */
-export function partsOfPush(push: BoardPush, payload: PushPayload | undefined, knownIncidentIds: ReadonlySet<string> | null): BoardScope {
+export function partsOfPush(push: BoardPush, payload: PushPayload | undefined): BoardScope {
   if (push === "assignments_transferred") return CARDS
   const row = payload?.data
   // The home city is part of every address the server words, so a setting reads the cards too.
@@ -46,9 +45,6 @@ export function partsOfPush(push: BoardPush, payload: PushPayload | undefined, k
   if (push === "reko_update") return new Set(["reko"])
   // A deleted unit's assignments go with it.
   if (push === "material_update") return new Set(payload?.action === "delete" ? ["material", "cards"] : ["material"])
-  if (push === "incident_update" && "id" in row && typeof row.id === "string" && !knownIncidentIds?.has(row.id)) {
-    return new Set(["cards", "reko"])
-  }
   return CARDS
 }
 
