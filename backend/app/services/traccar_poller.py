@@ -17,6 +17,7 @@ from ..utils.failure_latch import FailureLatch
 logger = logging.getLogger(__name__)
 _positions_failures = FailureLatch(logger, "Traccar position poll")
 _automation_failures = FailureLatch(logger, "GPS automation run")
+_match_failures = FailureLatch(logger, "Count of the vehicles with a tracker")
 _trails_failures = FailureLatch(logger, "Traccar trails poll")
 #: One latch per Traccar device, dropped when its history reads again.
 _trail_device_failures: dict[int, FailureLatch] = {}
@@ -59,6 +60,7 @@ class TraccarPoller:
         self._should_poll = False
         self._last_positions: list[VehiclePosition] = []
         self._last_positions_at: datetime | None = None
+        self._matched: int | None = None
 
     @property
     def is_configured(self) -> bool:
@@ -104,6 +106,7 @@ class TraccarPoller:
         # be handed positions from before the gap.
         self._last_positions = []
         self._last_positions_at = None
+        self._matched = None
         if was_polling:
             logger.info("Stopped Traccar polling")
 
@@ -122,6 +125,41 @@ class TraccarPoller:
         if (datetime.now(UTC) - self._last_positions_at).total_seconds() > max_age_seconds:
             return []
         return self._last_positions
+
+    def vehicles_with_tracker(self) -> int | None:
+        """How many vehicles of the board find their GPS tracker by name, for `GET /health`; None
+        while that is not known (no recent answer from Traccar, or a simulated drive hides it).
+
+        Vehicle and tracker are joined by name (services/gps_automation.py), so a rename on either
+        side, or a tracker never shared with this app's Traccar user, ends the automation for that
+        vehicle without an error. A monitor compares the number with what the station expects.
+        """
+        at = self._last_positions_at
+        if at is None or (datetime.now(UTC) - at).total_seconds() > POSITION_CACHE_MAX_AGE_SECONDS:
+            return None
+        return self._matched
+
+    async def _count_matched(self, positions: list[VehiclePosition]) -> None:
+        """Count once per tick, so `GET /health` never waits for Traccar or for the vehicles table."""
+        from sqlalchemy import select
+
+        from ..database import async_session_maker
+        from ..models import Vehicle
+        from .gps_simulation import gps_simulation
+
+        if not self.is_configured or gps_simulation.any_active():
+            self._matched = None
+            return
+        trackers = {p.device_name.lower() for p in positions}
+        try:
+            async with async_session_maker() as db:
+                names = (await db.execute(select(Vehicle.name).where(Vehicle.archived_at.is_(None)))).scalars()
+                self._matched = sum(name.lower() in trackers for name in names)
+        except Exception as e:
+            self._matched = None
+            _match_failures.failed(e)
+        else:
+            _match_failures.ok()
 
     async def _poll_positions(self) -> None:
         """Poll vehicle positions and broadcast."""
@@ -146,6 +184,7 @@ class TraccarPoller:
                 # on the same positions we just fetched (no extra Traccar calls) and can
                 # never break the broadcast above (it swallows its own errors).
                 await self._run_automation(positions)
+                await self._count_matched(positions)
             except asyncio.CancelledError:
                 break
             except Exception as e:

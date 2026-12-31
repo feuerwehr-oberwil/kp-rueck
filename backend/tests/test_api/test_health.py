@@ -8,18 +8,21 @@ Tests cover:
 - Sync scheduler status
 """
 
-from datetime import UTC, datetime
+from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app import database
 from app.config import settings
 from app.database import get_db
 from app.main import app
 from app.models import Vehicle
-from app.services.traccar_poller import traccar_poller
+from app.services.gps_simulation import gps_simulation
+from app.services.traccar_poller import POSITION_CACHE_MAX_AGE_SECONDS, TraccarPoller, traccar_poller
 
 # ============================================
 # Simple Health Check Tests
@@ -49,6 +52,7 @@ async def test_health_check_names_the_running_commit(client: AsyncClient, monkey
 @pytest.mark.api
 async def test_health_check_counts_the_vehicles_that_find_their_tracker(client: AsyncClient, db_session, monkeypatch):
     """A renamed tracker lowers the number; no recent answer from Traccar is «not known», not zero."""
+    monkeypatch.setattr(traccar_poller, "_matched", None)
     now = datetime.now(UTC)
     db_session.add_all(
         [
@@ -59,17 +63,22 @@ async def test_health_check_counts_the_vehicles_that_find_their_tracker(client: 
     )
     await db_session.commit()
 
-    async def answer(*trackers: str) -> int | None:
-        positions = [SimpleNamespace(device_name=name) for name in trackers]
-        monkeypatch.setattr(traccar_poller, "_last_positions", positions)
-        monkeypatch.setattr(traccar_poller, "_last_positions_at", now if trackers else None)
+    monkeypatch.setattr(TraccarPoller, "is_configured", True)
+    monkeypatch.setattr(database, "async_session_maker", lambda: nullcontext(db_session))
+
+    async def answer(*trackers: str, seconds_ago: int = 0) -> int | None:
+        monkeypatch.setattr(traccar_poller, "_last_positions_at", now - timedelta(seconds=seconds_ago))
+        await traccar_poller._count_matched([SimpleNamespace(device_name=name) for name in trackers])
         response = await client.get("/health")
         assert response.status_code == 200
         return response.json()["vehicles_with_tracker"]
 
     assert await answer("wagen1", "WAGEN2", "ALT", "Privat") == 2
     assert await answer("wagen1", "Wagen zwei") == 1
-    assert await answer() is None
+    assert await answer() == 0, "Traccar answers, and shares no tracker"
+    assert await answer("wagen1", seconds_ago=POSITION_CACHE_MAX_AGE_SECONDS + 5) is None
+    monkeypatch.setattr(gps_simulation, "any_active", lambda: True)
+    assert await answer("wagen1") is None, "a simulated drive can hide a missing tracker"
 
 
 @pytest.mark.asyncio

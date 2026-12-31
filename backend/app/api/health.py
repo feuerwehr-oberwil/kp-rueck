@@ -24,7 +24,7 @@ from ..demo_activity import away_since, session_end, visitor_here
 from ..demo_scope import refuse_past_login_cap, unscoped
 from ..environment import blocked_domains, deployment_role, deployment_role_label
 from ..middleware.rate_limit import RateLimits, limiter
-from ..models import DiveraEmergency, Event, Incident, Vehicle
+from ..models import DiveraEmergency, Event, Incident
 from ..services.photo_storage import photo_storage
 from ..services.traccar_poller import traccar_poller
 from ..utils.answers import refusals
@@ -97,26 +97,6 @@ def _disk_status() -> dict[str, Any]:
     }
 
 
-async def _vehicles_with_tracker(db: AsyncSession) -> int | None:
-    """How many vehicles of the board find their GPS tracker by name; None without a recent answer
-    from Traccar.
-
-    The two are joined by name alone (services/gps_automation.py), so a rename on either side, or a
-    tracker never shared with this app's Traccar user, takes a vehicle off the map without an error.
-    A monitor compares the number with what the station expects. Public, so a bare number, and
-    advisory like the disk report. Reads the poller's last answer, never Traccar itself.
-    """
-    trackers = {p.device_name.lower() for p in traccar_poller.cached_positions()}
-    if not trackers:
-        return None
-    try:
-        names = (await db.execute(select(Vehicle.name).where(Vehicle.archived_at.is_(None)))).scalars()
-        return sum(name.lower() in trackers for name in names)
-    except Exception:
-        logger.warning("health: vehicles not read", exc_info=True)
-        return None
-
-
 def _component_error(component: str, exc: Exception) -> str:
     """What /health/detailed says about a failed component: the exception's CLASS, not its text.
 
@@ -152,7 +132,7 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
             "status": "healthy",
             "commit": settings.commit,
             "disk": _disk_status(),
-            "vehicles_with_tracker": await _vehicles_with_tracker(db),
+            "vehicles_with_tracker": traccar_poller.vehicles_with_tracker(),
         }
     except Exception:
         raise HTTPException(
