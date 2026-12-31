@@ -22,6 +22,8 @@ import { BootScreen } from '@/components/boot-screen';
 import { handOverSnailClock } from '@/lib/snail-clock';
 import { useBootGate, useLaunchCoverUp } from '@/lib/boot-cover';
 import { AlertTriangle } from 'lucide-react';
+import { rememberEvent } from '@/lib/contexts/event-context';
+import { eventOfLink } from '@/lib/linked-event';
 import { landingAfterLogin, loginHref, takeLoginReturn } from '@/lib/login-return';
 import { isMobileViewport } from '@/components/ui/use-mobile';
 
@@ -62,11 +64,14 @@ export default function MicrosoftCallbackPage() {
     // Remove credentials from the browser history before redeeming them.
     window.history.replaceState(null, '', window.location.pathname);
     microsoftLogin(code, state)
-      .then((user) => {
+      .then(async (user) => {
+        const path = landingAfterLogin(user.role, isMobileViewport(), wanted);
+        const linked = await eventOfLink(path);
+        if (linked) rememberEvent(linked.id);
         // The app's own start screen takes over in the next document; it continues this
         // snail instead of driving it in a second time (lib/snail-clock.ts).
         handOverSnailClock();
-        window.location.href = landingAfterLogin(user.role, isMobileViewport(), wanted);
+        window.location.href = path;
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : t('microsoftLoginFailed'));

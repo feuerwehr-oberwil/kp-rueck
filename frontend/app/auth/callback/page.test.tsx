@@ -7,6 +7,8 @@ const params = vi.hoisted(() => ({ current: new URLSearchParams() }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => params.current }))
 const microsoftLogin = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth-client', () => ({ microsoftLogin }))
+const eventOfLink = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/linked-event', () => ({ eventOfLink }))
 
 import { keepLoginReturn } from '@/lib/login-return'
 import MicrosoftCallbackPage from './page'
@@ -16,6 +18,7 @@ describe('MicrosoftCallbackPage', () => {
   const left = { href: '' }
   beforeEach(() => {
     vi.clearAllMocks()
+    eventOfLink.mockResolvedValue(null)
     left.href = ''
     params.current = new URLSearchParams('code=c&state=s')
     Object.defineProperty(window, 'location', {
@@ -37,6 +40,16 @@ describe('MicrosoftCallbackPage', () => {
     microsoftLogin.mockResolvedValue({ role: 'editor' })
     renderWithIntl(<MicrosoftCallbackPage />)
     await waitFor(() => expect(left.href).toBe(opened))
+  })
+
+  it('remembers the Ereignis of the linked Einsatz for the page it opens', async () => {
+    keepLoginReturn('/?highlight=a&detail=1')
+    eventOfLink.mockResolvedValue({ id: 'event-1' })
+    microsoftLogin.mockResolvedValue({ role: 'editor' })
+    renderWithIntl(<MicrosoftCallbackPage />)
+    await waitFor(() => expect(left.href).toBe('/?highlight=a&detail=1'))
+    expect(localStorage.getItem('kp-rueck-selected-event')).toBe('event-1')
+    localStorage.clear()
   })
 
   it('keeps the wanted page for a second try after an error', async () => {

@@ -11,6 +11,7 @@ const mockSetSelectedEvent = vi.fn();
 const mockCreateDemoSandbox = vi.fn();
 const mockGetEvent = vi.fn();
 const mockGetSetupStatus = vi.fn();
+const mockGetIncident = vi.fn();
 const mockGetDemoStatus = vi.fn();
 const mockGetMicrosoftAuthConfig = vi.fn();
 const mockSession: { sessionUnknown: boolean; recheckSession: () => void; user?: { role: string } } = {
@@ -48,6 +49,7 @@ vi.mock("@/lib/api-client", () => ({
     createDemoSandbox: (...args: unknown[]) => mockCreateDemoSandbox(...args),
     getEvent: (...args: unknown[]) => mockGetEvent(...args),
     getSetupStatus: (...args: unknown[]) => mockGetSetupStatus(...args),
+    getIncident: (...args: unknown[]) => mockGetIncident(...args),
   },
 }));
 
@@ -281,10 +283,22 @@ describe("LoginPage with a page to return to", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Anmelden$/i }));
   };
 
-  it("opens it after the password", async () => {
-    open("/?highlight=abc&detail=1");
+  it("opens it after the password, with the Ereignis of its Einsatz chosen", async () => {
+    mockGetIncident.mockResolvedValue({ event_id: SANDBOX_EVENT_ID });
+    const wanted = "/?highlight=99999999-2222-4333-8444-555555555555&detail=1";
+    open(wanted);
     await signIn();
-    await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/?highlight=abc&detail=1"));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(wanted));
+    expect(mockSetSelectedEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: SANDBOX_EVENT_ID }));
+  });
+
+  it("opens it although the Einsatz is gone", async () => {
+    mockGetIncident.mockRejectedValue(new ApiError("weg", 404));
+    const wanted = "/map?highlight=99999999-2222-4333-8444-555555555555";
+    open(wanted);
+    await signIn();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(wanted));
+    expect(mockSetSelectedEvent).not.toHaveBeenCalled();
   });
 
   it("opens the board instead of another site", async () => {

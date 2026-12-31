@@ -1,5 +1,6 @@
 import { test, expect } from '../../fixtures/auth.fixture';
 import { DEV_ADMIN_PASSWORD, DEV_ADMIN_USERNAME } from '../../constants';
+import { setupBoard } from '../../helpers/api.helper';
 
 /**
  * Authentication Tests
@@ -50,6 +51,21 @@ test.describe('Authentication', () => {
     await expect(page).toHaveURL(/\/login\?return_to=/);
     await loginPage.login(USERNAME, PASSWORD);
     await expect(page).toHaveURL(/\/settings\?section=general$/);
+  });
+
+  test('a link to an Einsatz opens it after the login', { tag: '@smoke' }, async ({ page, loginPage }) => {
+    // Made in a session of its own, so this browser is signed out and knows no Ereignis.
+    await loginPage.goto();
+    await loginPage.login(USERNAME, PASSWORD);
+    await loginPage.waitForLoginSuccess();
+    const { incidents, address } = await setupBoard(page, 'Login Link', { count: 1 });
+    await page.context().clearCookies();
+    await page.evaluate(() => localStorage.clear());
+
+    await page.goto(`/?highlight=${incidents[0].id}&detail=1`);
+    await expect(page).toHaveURL(/\/login\?return_to=/);
+    await loginPage.login(USERNAME, PASSWORD);
+    await expect(page.getByTestId('operation-detail-content').getByText(address).first()).toBeVisible({ timeout: 20_000 });
   });
 
   test('should show error for invalid credentials', async ({ loginPage }) => {

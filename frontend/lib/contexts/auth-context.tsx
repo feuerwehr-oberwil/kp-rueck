@@ -135,8 +135,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    await apiLogout();
+    // First: a request that finds the session gone meanwhile must not count as one that ended.
     setSignedOut(true);
+    await apiLogout();
     setUser(null);
   };
 

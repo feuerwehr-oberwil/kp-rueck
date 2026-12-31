@@ -71,6 +71,28 @@ describe('ProtectedRoute without a session', () => {
     )
   })
 
+  it('names the address the page was opened with, after the page has spent its parameters', async () => {
+    window.history.replaceState(null, '', '/?highlight=abc&detail=1')
+    auth.loading = true
+    const view = page()
+    window.history.replaceState(null, '', '/')
+    auth.loading = false
+    view.rerender(<ProtectedRoute>Board</ProtectedRoute>)
+    await vi.waitFor(() =>
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/login?return_to=%2F%3Fhighlight%3Dabc%26detail%3D1'),
+    )
+  })
+
+  it('forgets the page when «Abmelden» came while the server was asked', async () => {
+    let answer: (healthy: boolean) => void = () => {}
+    checkBackendHealth.mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    const view = page()
+    auth.signedOut = true
+    view.rerender(<ProtectedRoute>Board</ProtectedRoute>)
+    answer(true)
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalledExactlyOnceWith('/login'))
+  })
+
   it('forgets the page after «Abmelden»', async () => {
     auth.signedOut = true
     page()

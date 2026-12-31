@@ -8,13 +8,14 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
+import { useEffectEvent } from '@/lib/hooks/use-effect-event';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { useEvent, apiEventToEvent } from '@/lib/contexts/event-context';
 import { apiClient } from '@/lib/api-client';
 import { ApiError } from '@/lib/api/types/common';
-import { getMicrosoftAuthConfig, startMicrosoftLogin, MicrosoftAuthConfig } from '@/lib/auth-client';
+import { getMicrosoftAuthConfig, startMicrosoftLogin, type MicrosoftAuthConfig, type User } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -37,7 +38,9 @@ import { useLastKnown } from '@/lib/hooks/use-last-known';
 import { usePolling } from '@/lib/hooks/use-polling';
 import { useSpentSearchParam } from '@/lib/hooks/use-spent-search-param';
 import { isRecord } from '@/lib/utils/safe-storage';
+import { eventOfLink } from '@/lib/linked-event';
 import { keepLoginReturn, landingAfterLogin, wantedPage } from '@/lib/login-return';
+import { homeFor } from '@/lib/role-home';
 import { isMobileViewport } from '@/components/ui/use-mobile';
 
 /** The ways in this device was last offered: they decide the height of the card. */
@@ -82,6 +85,14 @@ export default function LoginPage() {
   const { setSelectedEvent } = useEvent();
   const router = useRouter();
 
+  /** Where a login goes: the page they came for (lib/login-return.ts), its Ereignis chosen. */
+  const landing = async (role: User['role']) => {
+    const path = landingAfterLogin(role, isMobileViewport(), wantedPage());
+    const linked = await eventOfLink(path);
+    if (linked) setSelectedEvent(apiEventToEvent(linked));
+    return path;
+  };
+
   useEffect(() => setMounted(true), []);
 
   // A link from the site names the language (`/login?lang=fr`, middleware.ts). It has done its
@@ -92,6 +103,7 @@ export default function LoginPage() {
   // Decided once, the first time the session probe settles – after that this page belongs to
   // whoever is typing in it.
   const sessionAnswered = useRef(false);
+  const openForSession = useEffectEvent(async (role: User['role']) => router.replace(await landing(role)));
   useEffect(() => {
     if (authLoading || sessionUnknown || sessionAnswered.current) return;
     sessionAnswered.current = true;
@@ -102,7 +114,7 @@ export default function LoginPage() {
     // nobody asked to leave.
     if (!user) return;
     launchCover.arm(window.location.pathname);
-    router.replace(landingAfterLogin(user.role, isMobileViewport(), wantedPage()));
+    void openForSession(user.role);
   }, [authLoading, sessionUnknown, user, router]);
   usePolling(recheckSession, { intervalMs: SERVER_RETRY_MS, enabled: sessionUnknown, immediate: false, pauseWhenHidden: false });
 
@@ -147,8 +159,7 @@ export default function LoginPage() {
       const loggedInUser = await login(username, password);
       // Signed in: what follows is a launch — the snail covers until the workspace is usable.
       launchCover.arm(window.location.pathname);
-      // The page they came for, else the role's home (lib/login-return.ts)
-      router.push(landingAfterLogin(loggedInUser.role, isMobileViewport(), wantedPage()));
+      router.push(await landing(loggedInUser.role));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('loginFailed'));
     } finally {
@@ -183,7 +194,8 @@ export default function LoginPage() {
 
       // Only now: the cover waits for the workspace the app moves on to.
       launchCover.arm(window.location.pathname);
-      router.push(landingAfterLogin(role, isMobileViewport(), wantedPage()));
+      // A demo visitor starts in the Lage just made for them, whatever link they came by.
+      router.push(homeFor(role, isMobileViewport()));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('demoLoginFailed'));
     } finally {

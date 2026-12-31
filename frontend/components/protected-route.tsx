@@ -33,7 +33,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { checkBackendHealth } from '@/lib/auth-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccountPending } from '@/components/lazy-surfaces';
 import { BootScreen } from '@/components/boot-screen';
 import { SERVER_RETRY_MS, ServerUnreachable } from '@/components/server-unreachable';
@@ -56,8 +56,18 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const [backendAvailable, setBackendAvailable] = useState(true);
   const [checkingBackend, setCheckingBackend] = useState(false);
   const coverUp = useLaunchCoverUp();
+  // The address this page was opened with. The page's own effects run before the session has
+  // answered and take spent parameters (`?highlight=`) off it.
+  const [openedAt] = useState(() => (typeof window === 'undefined' ? null : currentPath()));
+  const hadUser = useRef(false);
+  if (user) hadUser.current = true;
+  const toLogin = useCallback(() => {
+    if (signedOut) router.push('/login');
+    else router.push(loginHref(hadUser.current ? currentPath() : openedAt));
+  }, [router, signedOut, openedAt]);
 
   useEffect(() => {
+    let current = true;
     if (!loading && !user) {
       if (sessionUnknown) return; // no answer yet: the unreachable screen below asks again
       setCheckingBackend(true);
@@ -65,9 +75,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
         setBackendAvailable(isHealthy);
         setCheckingBackend(false);
 
-        if (isHealthy) {
-          router.push(signedOut ? '/login' : loginHref(currentPath()));
-        }
+        if (isHealthy && current) toLogin();
       });
     } else if (!loading && user && user.role !== 'pending') {
       const phone = isMobileViewport();
@@ -75,7 +83,10 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       if (!mayOpen(user.role, pathname, phone)) router.replace(homeFor(user.role, phone));
     }
     // `isMobile`: a phone turned past `md` (or a window widened) is asked again
-  }, [user, loading, sessionUnknown, signedOut, router, pathname, isMobile]);
+    return () => {
+      current = false; // signed out, or left, while the check ran
+    };
+  }, [user, loading, sessionUnknown, toLogin, router, pathname, isMobile]);
 
   const unreachable = !loading && !checkingBackend && !user && (sessionUnknown || !backendAvailable);
   const retry = useCallback(async () => {
@@ -83,8 +94,8 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     if (found === undefined) return;
     setBackendAvailable(true);
     // After `sessionUnknown` the effect above goes to the login form.
-    if (found === null && !sessionUnknown) router.push(signedOut ? '/login' : loginHref(currentPath()));
-  }, [recheckSession, sessionUnknown, signedOut, router]);
+    if (found === null && !sessionUnknown) toLogin();
+  }, [recheckSession, sessionUnknown, toLogin]);
   usePolling(retry, { intervalMs: SERVER_RETRY_MS, enabled: unreachable, immediate: false, pauseWhenHidden: false });
 
   // The launch cover (components/boot-cover.tsx) waits for the session before anything else:
