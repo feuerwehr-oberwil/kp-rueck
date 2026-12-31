@@ -11,7 +11,7 @@ import { FooterSheet } from "@/components/ui/footer-sheet"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import Link from "next/link"
+import { LevelLink } from "@/components/ui/level-link"
 import { ClipboardList, FileSpreadsheet, FileText, LifeBuoy, Printer, ReceiptText } from "lucide-react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
@@ -490,14 +490,14 @@ export function PrintHubSheet({
                     than a second copy of the control: one place owns the
                     interval, and a toggle shown in two places is a toggle that
                     disagrees with itself. */}
-                <Link
+                <LevelLink
                   href="/settings?section=fallback"
-                  onClick={() => onOpenChange(false)}
+                  onLeave={() => onOpenChange(false)}
                   className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
                 >
                   <LifeBuoy className="size-3.5 shrink-0" />
                   {t("hub.exportAutomatic")}
-                </Link>
+                </LevelLink>
               </OutputColumn>
             )}
           </div>

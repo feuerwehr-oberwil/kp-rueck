@@ -3,6 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { VehicleDrivers } from '@/lib/hooks/use-vehicle-drivers'
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 const api = vi.hoisted(() => ({
   getVehicles: vi.fn(),
   getEventSpecialFunctions: vi.fn(),

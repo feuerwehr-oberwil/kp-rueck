@@ -2,6 +2,9 @@
 
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { closeAlarmInbox } from '@/components/alarm-inbox/alarm-inbox-store'
+import { isMobileViewport } from '@/components/ui/use-mobile'
+import { afterLevelClosed } from '@/lib/hooks/use-history-level'
 import type { Notification, NotificationSettings } from '@/lib/types/notification'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/types/notification'
 import type { OperationDetailSection, OperationDetailTab } from '@/lib/hooks/use-operation-detail-shortcuts'
@@ -261,13 +264,16 @@ export function NotificationProvider({
 
   const router = useRouter()
   const navigateToIncident = useCallback<NavigateHandler>((incidentId, tab, section) => {
+    // On a phone the Alarmeingang covers the page, so a toast tapped over it closes it.
+    if (isMobileViewport()) closeAlarmInbox()
     if (navigateHandlerRef.current) {
       navigateHandlerRef.current(incidentId, tab, section)
       return
     }
     // Not on the board (map, settings, …): the incident lives there, so go
     // there — the board already understands highlight + detail + tab from the URL.
-    router.push(boardDetailHref(incidentId, tab ? { tab, section } : undefined))
+    // From a phone sheet that closes with this tap: its history entry goes first.
+    afterLevelClosed(() => router.push(boardDetailHref(incidentId, tab ? { tab, section } : undefined)))
   }, [router])
 
   // State, not a ref like the navigate handler above: the notification card has

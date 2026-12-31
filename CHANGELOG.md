@@ -348,6 +348,10 @@ will keep holding.
 - **A link opens after the login.** A link to an Einsatz, a place on the map or a settings page used to end on
   the board when the session had ended. The page behind the link opens now, with password and with Microsoft.
   No migration.
+- **Back on the phone closes what is open.** With an Einsatz or one of the sheets «Personal», «Meldungen» and
+  «Mehr» open, the back gesture left the board. It closes the Einsatz or the sheet now; the search and the place
+  in the list stay. The help names the right menus for the Alarmeingang on the phone, the audit export and the
+  two map settings. No migration.
 - **A very large board opens on a slow computer too.** With several hundred Einsätze it could stay on «Wird
   geladen …» for good. No migration.
 - **On `/feld`, a report that did not arrive is said on the list too.** A crew that sent «Einsatz beendet» or a

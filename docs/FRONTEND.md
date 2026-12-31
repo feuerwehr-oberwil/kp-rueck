@@ -195,7 +195,8 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
 - **A page level deeper (a step, a detail over a list) is one history entry**
   (`useHistoryLevel` in `lib/hooks/use-history-level.ts`), so the phone's back gesture steps up
   one level instead of leaving the page. Its in-page «Zurück» calls what the hook returns.
-  Today: /alarm's review step, the /feld Schadenplatz.
+  Today: /alarm's review step, the /feld Schadenplatz, the phone's Einsatz and the bottom bar's
+  sheets. A tap that closes a level AND goes to another page navigates in `afterLevelClosed`.
 
 ## Overflow
 - **Nothing overflows sideways – check with `pnpm overflow-scan`** (`frontend/scripts/overflow-scan.mjs`,

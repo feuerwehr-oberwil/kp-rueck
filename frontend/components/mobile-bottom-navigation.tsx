@@ -35,10 +35,12 @@ import { useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import { topLoading } from '@/components/ui/top-loading-bar'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { useHistoryLevel } from '@/lib/hooks/use-history-level'
 import { cn } from '@/lib/utils'
 import { prefetchOn } from '@/lib/lazy-surface'
 import { Sheet, SheetBody, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
+import { LevelLink } from '@/components/ui/level-link'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useNavReserve } from '@/components/viewport-insets'
@@ -111,6 +113,12 @@ export function MobileBottomNavigation({
   const pageTab: NavTab | null = pending?.from === currentPage ? pending.tab : TAB_OF_PAGE[currentPage]
   const litTab = quickSheet === 'personnel' ? 'personnel' : pageTab
   const isMobile = useIsMobile()
+  // An open sheet is one history entry: the phone's back gesture closes it and stays on the page.
+  useHistoryLevel(sheetOpen || meldungenOpen || quickSheet !== null, () => {
+    setSheetOpen(false)
+    setMeldungenOpen(false)
+    setQuickSheet(null)
+  })
   // Publishes this bar's measured height as `--nav-reserve` — the one number every phone list
   // pads its end by (`pb-nav-reserve`) and the toast lane clears.
   const navRef = useRef<HTMLElement>(null)
@@ -160,7 +168,7 @@ export function MobileBottomNavigation({
   /** A link out of «Mehr» (its `onNavigate`, so not a modified click into a new tab): the
    *  loading bar starts on the tap, not once the next page renders. It also supersedes a tab
    *  tapped a moment ago – back to the page it is on, that tab's tint and load are off. */
-  const leave = (href: string) => () => {
+  const leave = (href: string) => {
     setPending(null)
     if (href === window.location.pathname) topLoading.cancelRoute()
     else topLoading.startRoute()
@@ -301,10 +309,16 @@ export function MobileBottomNavigation({
                       variant="ghost"
                       className="w-full justify-start gap-3 touch-manipulation"
                     >
-                      <Link href="/training" onClick={() => setSheetOpen(false)} onNavigate={leave("/training")}>
+                      <LevelLink
+                        href="/training"
+                        onLeave={() => {
+                          setSheetOpen(false)
+                          leave("/training")
+                        }}
+                      >
                         <Sparkles className="size-4 text-muted-foreground" />
                         <span>{t('trainingControl')}</span>
-                      </Link>
+                      </LevelLink>
                     </Button>
                   )}
                 </div>

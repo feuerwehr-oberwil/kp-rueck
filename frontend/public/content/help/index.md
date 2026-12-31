@@ -105,7 +105,7 @@ Diese Dokumentationsseite.
 
 **Echt vs. Übung:** Ereignisse können als «Übung» markiert werden. Das Badge «Übung» erscheint; Einsätze, Meldungen und Rapporte der Übung bleiben in der Übung – nur simulierte Fahrzeugpositionen gelten überall (siehe Übungsmodus). Echte Einsätze kommen über den Alarmeingang (Divera, FireHub, Webhook, Meldeformular) oder werden von Hand erfasst.
 
-**Audit-Export:** Einstellungen → Import/Export → Ereignis auswählen → Excel-Export. Enthält alle Einsätze, Zuweisungen (inkl. Historie), Statusänderungen und Reko-Berichte. Für Abrechnung und Nachbesprechung. Das Audit-Protokoll bleibt vollständig erhalten. Aufgeräumt wird es nur, wenn die Person, die den Server betreut, eine Aufbewahrungsfrist gesetzt hat (`AUDIT_RETENTION_DAYS`).
+**Audit-Export:** Benutzermenü → «Export» → **Audit-Export (XLSX)**, für das gewählte Ereignis. Enthält alle Einsätze, Zuweisungen (inkl. Historie), Statusänderungen und Reko-Berichte. Für Abrechnung und Nachbesprechung. Das Audit-Protokoll bleibt vollständig erhalten. Aufgeräumt wird es nur, wenn die Person, die den Server betreut, eine Aufbewahrungsfrist gesetzt hat (`AUDIT_RETENTION_DAYS`).
 
 **Drucken & Export:** Footer → «Drucken» oder Taste `D` öffnet **ein** Slide-up mit drei Spalten – alles, was auf Papier oder in eine Datei geht, an einer Stelle:
 - **Thermodruck** – Board-Ausdruck auf den [Thermodrucker](#thermodrucker)
@@ -154,12 +154,12 @@ In den Anzeige-Ansichten lässt sich jeder Abschnitt zuklappen – Board-Spalten
 Alle Display-Ansichten synchronisieren sich mit dem Editor-Fenster: Wird auf dem Hauptbildschirm ein Einsatz ausgewählt, springt die Display-Karte zum entsprechenden Marker und das Display-Board hebt die Karte hervor – und umgekehrt.
 
 ### Kartenstil
-Unter Einstellungen → Kartenstil kann zwischen verschiedenen Kartenstilen gewechselt werden: OpenStreetMap (Standard), Topografisch (Esri), Voyager/Hell (CARTO) und Dunkel (CARTO).
+Unter Einstellungen → Allgemein, Zeile «Kartenstil», kann zwischen verschiedenen Kartenstilen gewechselt werden: OpenStreetMap (Standard), Topografisch (Esri), Voyager/Hell (CARTO) und Dunkel (CARTO).
 
 ### Offline-Maps
 Die Karte holt ihre Kacheln normalerweise aus dem Internet. Fällt die Verbindung aus, bleibt sie leer – ausgerechnet in der Lage, in der man sie braucht. Dagegen gibt es den mitgelieferten Kachel-Server.
 
-Unter **Einstellungen → Karten-Modus** stehen drei Einstellungen zur Wahl:
+Unter **Einstellungen → Allgemein**, Zeile «Karten-Modus», stehen drei Einstellungen zur Wahl:
 
 - **Auto** (Standard): zuerst online, bei einem Fehler automatisch offline.
 - **Online**: immer aus dem Internet.
@@ -349,7 +349,7 @@ lässt sich dort von Hand anhängen.
 
 - **Öffnen:** das Eingangs-Symbol oben neben der Glocke. Die Zahl darauf zählt die **neuen**
   Alarme der letzten 24 Stunden. Ein zweiter Klick darauf, `Esc` oder ✕ schliesst ihn. Auch im
-  Benutzermenü unter «Verwaltung» und auf dem Handy unter «Mehr»; alte Links auf `/divera-pool`
+  Benutzermenü unter «Verwaltung» und auf dem Handy unter «Meldungen»; alte Links auf `/divera-pool`
   landen auf dem Board mit offenem Alarmeingang.
 - **Neben dem Board, nicht davor:** Auf dem Desktop steht er rechts zwischen Kopf- und Fussleiste,
   ohne das Board abzudunkeln – man arbeitet weiter, und ein angehängter Alarm erscheint sofort in

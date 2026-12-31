@@ -9,6 +9,7 @@ import type { Material } from '@/lib/contexts/operations-context'
  * too.
  */
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
 vi.mock('@/lib/hooks/use-vehicle-drivers', () => ({ useVehicleDrivers: () => new Map() }))
 // One Auftrag at most; empty unless a test sets it. What it owns rides on the card.
