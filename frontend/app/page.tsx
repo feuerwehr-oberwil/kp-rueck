@@ -43,7 +43,6 @@ import { useResourceFiltering } from "@/lib/hooks/use-resource-filtering"
 import { useDoubleBookedPersons } from "@/lib/hooks/use-double-booked-persons"
 import { usePersonEngagements } from "@/lib/hooks/use-person-engagements"
 import { usePersonPlaces } from "@/lib/hooks/use-person-matcher"
-import { useCurrentTime } from "@/lib/hooks/use-current-time"
 import { useCommandPaletteHint } from "@/lib/hooks/use-is-mac"
 import { usePrintBoard } from "@/lib/hooks/use-print-board"
 import { useCollapsedSections } from "@/lib/hooks/use-collapsed-sections"
@@ -187,9 +186,11 @@ export default function FireStationDashboard() {
   const tSidePanel = useTranslations('kanban.sidePanel')
   const tPanels = useTranslations('panels')
 
-  // The header clock ticks inside <EventClock/> now; this is only the mount flag
-  // the rest of the board hangs SSR-sensitive rendering off.
-  const { isMounted } = useCurrentTime()
+  // The mount flag the board hangs SSR-sensitive rendering off. Not `useCurrentTime`: its tick
+  // redraws the page each second, and a board that takes longer than that to draw starts over
+  // on every tick and never appears.
+  const [isMounted, setIsMounted] = useState(false)
+  useEffect(() => setIsMounted(true), [])
   // A launch onto the board stays behind the snail (components/boot-cover.tsx) until the
   // board's first load is in — incidents, crew and material in one go — or there is no
   // Ereignis to load. No «Wird geladen …» and no top bar under it on a launch.
