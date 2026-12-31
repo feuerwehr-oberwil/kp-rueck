@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TableCell, TableHead } from '@/components/ui/table';
+import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus } from '@/components/ui/shell-loader';
 import { shortDate } from '@/lib/board-sidebar';
 import {
@@ -25,7 +26,8 @@ import {
  * - `SortableHead` – a clickable column head with its ▲/▼ (all three screens).
  * - `LifecycleHeads` + `LifecycleCells` – the «Nicht einsatzbereit», «Status»
  *   and «Aktionen» columns of a fleet/inventory row (Fahrzeuge, Material).
- * - `InventoryLoading` – what stands there before the rows (all three screens).
+ * - `InventoryLoading` – what stands there before the rows (all three screens): loading, or
+ *   that it did not load and a button to try again.
  * - `ArchiveToggle` – «Archivierte anzeigen» and the archived count.
  * - `ArchiveDialogs` – the archive and purge confirmations; the screen names
  *   its own copy.
@@ -66,8 +68,10 @@ export function SortableHead<C extends string>({
 
 /** Where a table will stand, until its rows are in: drawn empty, its columns would take the
  *  widths of their heads and then move under the pointer for the rows. */
-export function InventoryLoading() {
+export function InventoryLoading({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
   const t = useTranslations('common');
+  const tSettings = useTranslations('settings.common');
+  if (failed) return <EmptyState title={tSettings('loadError')} action={{ label: tSettings('retry'), onClick: onRetry }} />;
   return <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{t('loading')}</LoadingStatus>;
 }
 

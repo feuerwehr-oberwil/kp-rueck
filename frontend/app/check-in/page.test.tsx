@@ -203,4 +203,17 @@ describe('/check-in', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden.'))
     expect(screen.getByPlaceholderText('Personal suchen …')).toHaveValue('Meier Alex')
   })
+
+  it('shows on the tapped row that the check-in is on its way', async () => {
+    roster()
+    let answer: () => void = () => {}
+    api.checkInPersonnel.mockReturnValue(new Promise<void>(resolve => { answer = resolve }))
+    const user = userEvent.setup()
+    renderWithIntl(<CheckInPage />)
+    const row = await screen.findByRole('button', { name: /Acker Reto/ })
+    await user.click(row)
+    expect(row).toHaveAttribute('aria-busy', 'true')
+    answer()
+    await waitFor(() => expect(row).toHaveAttribute('aria-busy', 'false'))
+  })
 })

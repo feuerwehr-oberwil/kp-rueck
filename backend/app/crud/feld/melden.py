@@ -46,6 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ... import schemas
 from ...models import (
+    AuditLog,
     Event,
     EventSpecialFunction,
     Incident,
@@ -276,6 +277,7 @@ async def create_field_report(
         # is read back by. The audit row cannot serve that: it is a log, and a
         # correction has to find the incident, not the entry about it.
         reported_by_personnel_id=person.id,
+        client_request_id=payload.client_request_id,
     )
     db.add(incident)
     await db.flush()
@@ -302,7 +304,7 @@ async def create_field_report(
         resource_id=incident.id,
         user=None,
         changes={
-            "created": payload.model_dump(mode="json", exclude={"take_over"}),
+            "created": payload.model_dump(mode="json", exclude={"take_over", "client_request_id"}),
             "source": "intake" if took_a_call else "feld",
             "reported_by": person.name,
             "takeover": mode,
@@ -345,6 +347,15 @@ async def create_field_report(
         severity="info" if mode == "none" else "warning",
     )
     return incident, mode
+
+
+async def takeover_of(db: AsyncSession, incident: Incident) -> TakeoverMode:
+    """What became of «wir übernehmen» when this report was written: the answer a repeat gets again."""
+    changes = await db.scalar(
+        select(AuditLog.changes_json).where(AuditLog.resource_id == incident.id, AuditLog.action_type == "create")
+    )
+    mode: TakeoverMode = (changes or {}).get("takeover", "none")
+    return mode
 
 
 async def _take_over(

@@ -8715,6 +8715,8 @@ export interface components {
             contact_phone?: string | null;
             /** Merge Into Incident Id */
             merge_into_incident_id?: string | null;
+            /** Client Request Id */
+            client_request_id?: string | null;
         };
         /**
          * FeldIncidentCreated
@@ -9692,6 +9694,8 @@ export interface components {
              * @enum {string}
              */
             source?: "operator" | "intake" | "feld";
+            /** Client Request Id */
+            client_request_id?: string | null;
         };
         /**
          * IncidentGroupCreate
@@ -10697,6 +10701,8 @@ export interface components {
         KpFieldMessageCreate: {
             /** Message */
             message: string;
+            /** Client Request Id */
+            client_request_id?: string | null;
         };
         /**
          * KpFrontAlarm

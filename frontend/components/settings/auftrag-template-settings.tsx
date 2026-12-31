@@ -36,6 +36,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { RemovableChip } from '@/components/ui/removable-chip';
 import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog';
+import { EmptyState } from '@/components/ui/empty-state';
 import { FormMessage, formMessageId, useRequiredField } from '@/components/ui/form-message';
 import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader';
 import { SettingCard } from '@/components/settings/setting-row';
@@ -75,7 +76,7 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
 
   const [templates, setTemplates] = useState<ApiAuftragTemplate[]>([]);
   const [options, setOptions] = useState<ResourceOption[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   // The fields of the PATCH in flight, and when the server confirmed each `${id}.${field}`
@@ -84,6 +85,7 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
   const [savedAt, setSavedAt] = useState<Record<string, Date>>({});
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
+  const tSettings = useTranslations('settings.common');
   const tForm = useTranslations('common.formMessage');
   const tLoading = useTranslations('common.loadingWhat');
   const newNameField = useRequiredField('auftrag-template-new-name', newName, tForm('nameRequired'));
@@ -91,7 +93,8 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setStatus('loading');
     Promise.all([
       apiClient.getAuftragTemplates(),
       apiClient.getVehicles(),
@@ -111,10 +114,11 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
             name: material.name,
           })),
         ]);
+        setStatus('loaded');
       })
-      .catch(() => toast.error(t('loadFailed')))
-      .finally(() => setLoaded(true));
-  }, [t]);
+      .catch(() => setStatus('failed'));
+  }, []);
+  useEffect(load, [load]);
 
   const optionsByKey = useMemo(() => {
     const map = new Map<string, ResourceOption>();
@@ -216,7 +220,14 @@ export function AuftragTemplateSettings({ readOnly = false }: { readOnly?: boole
     });
   }, [readOnly, t]);
 
-  if (!loaded) {
+  if (status === 'failed') {
+    return (
+      <Card className="p-5">
+        <EmptyState title={t('loadFailed')} action={{ label: tSettings('retry'), onClick: load }} />
+      </Card>
+    );
+  }
+  if (status === 'loading') {
     return (
       <Card className="p-5">
         <LoadingStatus size="surface" className="flex w-full py-8 text-sm">{tLoading('templates')}</LoadingStatus>

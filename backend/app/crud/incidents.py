@@ -673,7 +673,10 @@ async def create_incident(
         resource_type="incident",
         resource_id=db_incident.id,
         user=current_user,
-        changes={"created": incident.model_dump(mode="json"), **(audit_extra or {})},
+        changes={
+            "created": incident.model_dump(mode="json", exclude={"client_request_id"}),
+            **(audit_extra or {}),
+        },
         request=request,
     )
 

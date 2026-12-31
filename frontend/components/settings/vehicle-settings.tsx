@@ -254,7 +254,7 @@ export function VehicleSettings() {
 
       <ArchiveToggle inventory={inventory} className="pb-3" />
 
-      {!inventory.loaded ? <InventoryLoading /> : (
+      {!inventory.loaded ? <InventoryLoading failed={inventory.failed} onRetry={() => void inventory.reload()} /> : (
       <Table>
         <TableHeader>
           <TableRow>

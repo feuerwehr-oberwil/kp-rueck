@@ -355,6 +355,17 @@ will keep holding.
   no other board, printout or crew had it.
 - **A Reko or a list of Sperrungen that did not load says so**, with a button to try again. The Reko showed
   «noch keiner» or an empty form that never saved, the Karte «Noch keine Sperrung».
+- **Sending again after a lost answer no longer makes two.** A new Einsatz on the board, «Neuer Schadenplatz»
+  on `/feld` and a message to a crew carry an id of their own, so the server knows the repeat. The message to
+  Divera says that it may have arrived. Migration: one new column on two tables.
+- **A second tap on the name on `/feld` no longer sends the phone back to the code.** The tapped row shows that
+  it works. So do «Einchecken» and the rows of the check-in.
+- **«Vor Ort» for a Gerät is not lost without a word** when an Einsatz is closed: a failed write names the Geräte
+  and sends them again.
+- **Settings that did not load say so, with a button.** Fahrzeuge, Material and Personal read «none configured»,
+  and one switch of the Checkliste could overwrite the station's list.
+- **A failed new Auftrag keeps its name; exports and a correction on `/alarm` end after a time limit.** The
+  window for attaching an alarm says when the Ereignisse did not load.
 - **An alarm with a wrong position still comes in.** Coordinates that are no WGS84 degrees (Swiss grid
   metres, for example) made KP Rück refuse the alarm, from Divera, FireHub and `POST /api/alarms`. It
   comes in now, and its card has no pin until somebody sets one. KP Front takes such an alarm too.

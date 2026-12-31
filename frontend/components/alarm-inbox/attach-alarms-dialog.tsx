@@ -26,7 +26,7 @@ import { useDuplicateCandidates } from '@/lib/hooks/use-duplicate-candidates'
 import { DuplicateHint } from '@/components/duplicates/duplicate-hint'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { ShellLoader } from '@/components/ui/shell-loader'
+import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter } from '@/components/ui/responsive-dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -47,7 +47,9 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
   const triggerId = useId()
   const valueId = useId()
   const [activeEvents, setActiveEvents] = useState<ApiEvent[]>([])
-  const [eventsLoaded, setEventsLoaded] = useState(false)
+  const [eventsStatus, setEventsStatus] = useState<'loading' | 'loaded' | 'failed'>('loading')
+  /** «Erneut laden» asks for the Ereignisse once more. */
+  const [attempt, setAttempt] = useState(0)
   // null = the default below; set once the operator picks one
   const [chosenEventId, setChosenEventId] = useState<string | null>(null)
   const [attaching, setAttaching] = useState(false)
@@ -60,18 +62,24 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
   useEffect(() => {
     if (!open) return
     let live = true
+    // Each opening asks again: an Ereignis may have started or ended since the last one.
+    setActiveEvents([])
+    setEventsStatus('loading')
     apiClient
       .getEvents(false)
       .then((data) => {
         if (!live) return
         setActiveEvents(data.events)
-        setEventsLoaded(true)
+        setEventsStatus('loaded')
       })
-      .catch((error) => console.error('Failed to load events for the attach dialog:', error))
+      .catch((error) => {
+        console.error('Failed to load events for the attach dialog:', error)
+        if (live) setEventsStatus('failed')
+      })
     return () => {
       live = false
     }
-  }, [open])
+  }, [open, attempt])
 
   const hasTrainingSelection = selected.some((e) => e.is_training)
   const attachableEvents = hasTrainingSelection ? activeEvents.filter((e) => e.training_flag) : activeEvents
@@ -171,7 +179,7 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
   }
 
   const eventLabel = (event: ApiEvent) => (event.training_flag ? t('eventTraining', { name: event.name }) : event.name)
-  const noEvents = eventsLoaded && attachableEvents.length === 0
+  const noEvents = eventsStatus === 'loaded' && attachableEvents.length === 0
 
   const fields = (
     <>
@@ -196,7 +204,20 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
           ))}
         </SelectContent>
       </Select>
-      {noEvents ? (
+      {eventsStatus === 'loading' ? (
+        <LoadingStatus className="mt-2 text-sm">{t('eventsLoading')}</LoadingStatus>
+      ) : eventsStatus === 'failed' ? (
+        <p role="alert" className="mt-2 flex items-center gap-3 text-sm text-destructive">
+          {t('eventsLoadFailed')}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            {t('eventsReload')}
+          </Button>
+        </p>
+      ) : noEvents ? (
         <p className="mt-2 text-sm text-muted-foreground">
           {t('noAttachableEvents', { training: String(hasTrainingSelection) })}
         </p>

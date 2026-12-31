@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { apiClient } from "@/lib/api-client"
 import type { Material, Operation, OperationStatus } from "@/lib/contexts/operations-context"
+import type { ApiMaterialReturnResponse } from "@/lib/api-client"
 import type { IncidentGroup } from "@/lib/types/groups"
 import { findAuftragForStop } from "@/lib/kanban-utils"
+import { translateOutsideReact } from "@/lib/i18n-messages"
+import { toast } from "sonner"
 
 interface UseCompletionMaterialOptions {
   /** The completion gate's card (`gate.operationId`), and the card itself once the store has it. */
@@ -24,6 +27,42 @@ interface UseCompletionMaterialOptions {
   onResolved: () => void
 }
 
+type Answers = Record<string, "magazin" | "vorort">
+
+/** What the Rapport says per material id. */
+function rapportAnswers(data: ApiMaterialReturnResponse): Answers {
+  const answers: Answers = {}
+  // `returned` also carries the units nobody answered — those are still
+  // open questions and must stay unmarked, or the gate would claim the
+  // crew said "Magazin" about a unit it never looked at.
+  for (const unit of data.returned) {
+    if (unit.answered && unit.material_id) answers[unit.material_id] = "magazin"
+  }
+  // `left_on_site` needs no `answered` check: saying where a unit stays
+  // IS the answer. `used: null` next to `left_on_site: true` is the crew
+  // answering one question and not the other, not an untouched row.
+  for (const unit of data.left_on_site) {
+    if (unit.material_id) answers[unit.material_id] = "vorort"
+  }
+  return answers
+}
+
+type RapportDecision = { material_id: string; left_on_site: boolean }
+
+/** «Erneut senden», perhaps much later: an answer somebody gave since (`seen` is what the gate
+ *  showed) stays. Resolves with the decisions left out for that. */
+async function recordAgain(operationId: string, decisions: RapportDecision[], seen: Answers): Promise<RapportDecision[]> {
+  const now = rapportAnswers(await apiClient.getRapportMaterialReturn(operationId, { includeDraft: true }))
+  const changed = decisions.filter(({ material_id, left_on_site }) => {
+    const answer = now[material_id]
+    // No answer: the completion released the unit, or nobody was asked. Nothing to protect.
+    return answer !== undefined && answer !== seen[material_id] && answer !== (left_on_site ? "vorort" : "magazin")
+  })
+  const open = decisions.filter((decision) => !changed.includes(decision))
+  if (open.length > 0) await apiClient.applyRapportMaterialDecisions(operationId, open)
+  return changed
+}
+
 /**
  * The completion gate's material question: «Vor Ort oder ins Magazin?» per unit, prefilled from
  * the Schadenplatz-Rapport. Used by `useIncidentStatusWorkflow`, which spreads the result into
@@ -41,12 +80,12 @@ export function useCompletionMaterial({
   unassignGroupResource,
   onResolved,
 }: UseCompletionMaterialOptions) {
-  const [materialDecisions, setMaterialDecisions] = useState<Record<string, "magazin" | "vorort">>({})
+  const [materialDecisions, setMaterialDecisions] = useState<Answers>({})
   // What the Schadenplatz-Rapport already answered, per material id, plus who
   // answered it. The crew ticked "vor Ort verblieben" unit by unit at the
   // scene; asking the same question again at completion is asking somebody who
   // was not there to overrule somebody who was.
-  const [materialAnswers, setMaterialAnswers] = useState<Record<string, "magazin" | "vorort">>({})
+  const [materialAnswers, setMaterialAnswers] = useState<Answers>({})
   const [materialRapportBy, setMaterialRapportBy] = useState<string | null>(null)
   // Was that rapport filed, or is it still a draft the crew never submitted?
   // The gate reads both (§18.23) and must say which it is reading.
@@ -78,19 +117,7 @@ export function useCompletionMaterial({
         // the incident detail does NOT pass it: its click releases assignments.
         const data = await apiClient.getRapportMaterialReturn(materialDecisionOperationId, { includeDraft: true })
         if (cancelled) return
-        const answers: Record<string, "magazin" | "vorort"> = {}
-        // `returned` also carries the units nobody answered — those are still
-        // open questions and must stay unmarked, or the gate would claim the
-        // crew said "Magazin" about a unit it never looked at.
-        for (const unit of data.returned) {
-          if (unit.answered && unit.material_id) answers[unit.material_id] = "magazin"
-        }
-        // `left_on_site` needs no `answered` check: saying where a unit stays
-        // IS the answer. `used: null` next to `left_on_site: true` is the crew
-        // answering one question and not the other, not an untouched row.
-        for (const unit of data.left_on_site) {
-          if (unit.material_id) answers[unit.material_id] = "vorort"
-        }
+        const answers = rapportAnswers(data)
         setMaterialAnswers(answers)
         const hasAnswers = Object.keys(answers).length > 0
         setMaterialRapportBy(hasAnswers ? data.rapport_by : null)
@@ -181,15 +208,33 @@ export function useCompletionMaterial({
     // clears a crew's earlier tick. Fire-and-forget on purpose — an incident
     // that never had a rapport has nothing to record (the server answers
     // `applied: false`), and the board release below is independent of it.
+    // A failed write names the units: without it the Restliste misses one left on site.
     // Consumables are excluded the same way the dialog excludes them: a used
     // consumable is gone and can never be "vor Ort".
     const rapportDecisions = answered
       .filter(({ item, choice }) => !item.consumable && choice !== null)
       .map(({ item, choice }) => ({ material_id: item.id, left_on_site: choice === "vorort" }))
     if (rapportDecisions.length > 0) {
-      void apiClient
-        .applyRapportMaterialDecisions(operationId, rapportDecisions)
-        .catch((error) => console.error("Failed to write material decisions back to the rapport:", error))
+      const names = (decisions: RapportDecision[]) =>
+        decisions.map(({ material_id }) => materials.find((m) => m.id === material_id)?.name ?? material_id).join(", ")
+      const notRecorded = (decisions: RapportDecision[]) => (error: unknown) => {
+        console.error("Failed to write material decisions back to the rapport:", error)
+        toast.error(translateOutsideReact("kanban.materialDecision.notRecorded"), {
+          description: names(decisions),
+          duration: Infinity,
+          action: {
+            label: translateOutsideReact("kanban.materialDecision.recordAgain"),
+            onClick: () =>
+              void recordAgain(operationId, decisions, materialAnswers)
+                .then((changed) => {
+                  if (changed.length === 0) return
+                  toast.warning(translateOutsideReact("kanban.materialDecision.changedSince"), { description: names(changed) })
+                })
+                .catch(notRecorded(decisions)),
+          },
+        })
+      }
+      void apiClient.applyRapportMaterialDecisions(operationId, rapportDecisions).catch(notRecorded(rapportDecisions))
     }
 
     // «Magazin» releases every row the answer covers: the route's – from the route
@@ -201,7 +246,7 @@ export function useCompletionMaterial({
     }
     const kept = answered.filter(({ choice }) => choice === "vorort").map(({ item }) => item.id)
     return { returned: returnedItems.map((item) => item.id), kept }
-  }, [changeStatusToTop, groups, held, materialChoice, materialDecisionItems, materialDecisionOperation, onResolved, removeMaterial, unassignGroupResource])
+  }, [changeStatusToTop, groups, held, materialAnswers, materialChoice, materialDecisionItems, materialDecisionOperation, materials, onResolved, removeMaterial, unassignGroupResource])
 
   return {
     /** Units nobody answered yet, and whether the rapport read is still out: both make

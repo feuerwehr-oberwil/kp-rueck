@@ -54,6 +54,16 @@ beforeEach(() => {
 });
 
 describe("AuftragTemplateSettings", () => {
+  it("says that the Vorlagen did not load, and loads them on the button", async () => {
+    getAuftragTemplates.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([template()]);
+    const user = userEvent.setup();
+    renderWithIntl(<AuftragTemplateSettings />);
+    expect(await screen.findByText("Standard-Aufträge konnten nicht geladen werden")).toBeInTheDocument();
+    expect(screen.queryByText(/Noch keine/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+    expect(await screen.findByText("Sturmholz")).toBeInTheDocument();
+  });
+
   it("flips a Vorlage between automatic and on-demand", async () => {
     getAuftragTemplates.mockResolvedValue([template()]);
     updateAuftragTemplate.mockResolvedValue(template({ auto_create: false }));

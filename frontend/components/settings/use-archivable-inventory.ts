@@ -41,8 +41,10 @@ export type InventoryCompare<T, C extends string> = (a: T, b: T, column: C) => n
 export interface InventoryList<T, C extends string> {
   /** As loaded, in server order – for derived pick lists and counts. */
   rows: T[];
-  /** The first load has answered (or failed): an empty `rows` before that is no «none yet». */
+  /** A load has answered: an empty `rows` before that is no «none yet». */
   loaded: boolean;
+  /** The last load failed. Before any has answered, the screen offers `reload` instead of rows. */
+  failed: boolean;
   setRows: Dispatch<SetStateAction<T[]>>;
   /** `rows` in the table's order. Archived rows always sink to the bottom. */
   sorted: T[];
@@ -70,16 +72,18 @@ export function useInventoryList<T extends { id: string; archived_at?: string | 
 }): InventoryList<T, C> {
   const [rows, setRows] = useState<T[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [column, setColumn] = useState<C>(initialSort);
   const [direction, setDirection] = useState<SortDirection>('asc');
 
   const reload = async (includeArchived = false) => {
+    setFailed(false);
     try {
       setRows(await list(includeArchived));
+      setLoaded(true);
     } catch (error) {
       console.error(`Failed to load ${logLabel}:`, error);
-    } finally {
-      setLoaded(true);
+      setFailed(true);
     }
   };
 
@@ -109,7 +113,7 @@ export function useInventoryList<T extends { id: string; archived_at?: string | 
     }
   };
 
-  return { rows, loaded, setRows, sorted, sort: { column, direction, toggle }, reload };
+  return { rows, loaded, failed, setRows, sorted, sort: { column, direction, toggle }, reload };
 }
 
 /** What a vehicle or a material row shares: readiness and lifecycle. */

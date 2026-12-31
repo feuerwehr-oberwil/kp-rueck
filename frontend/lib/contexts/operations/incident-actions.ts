@@ -14,6 +14,8 @@ import { translateOutsideReact } from "@/lib/i18n-messages"
 import { restoreDeletedIncident } from "@/lib/restore-incident"
 import { carriesNewestText, classifySaveFailure, fieldSaveUser, getFieldSaveScope, isFieldSaveWatched, isFieldTicketOfThisSession, isSavedTextField, noteFieldEdit, noteFieldQueued, noteFieldSend, noteFieldSettled, textConflictOf, type FieldSaveTicket } from "@/lib/field-save"
 import { coordinatesToApiFields } from "@/lib/coordinate-parser"
+import { isUnanswered } from "@/lib/api/types/common"
+import { createSendId } from "@/lib/send-id"
 import { reportStatusConflict } from "@/lib/status-conflict"
 import type { NewOperation, Operation, OperationStatus, StatusWriteGuard } from "./types"
 import { apiIncidentToOperation } from "./mapping"
@@ -24,6 +26,9 @@ import type { BoardMutationContext } from "./board-context"
  *  `incoming` / `reko` / `reko_done`: an incident can legitimately sit parked in
  *  those while it waits for capacity or for the Reko to report back. */
 const AM_WARTEN_CLEARING_STATUSES: OperationStatus[] = ["enroute", "active", "returning", "complete"]
+
+/** One board per tab, so one sender for its new reports; the payload names the Ereignis. */
+const reportSendId = createSendId('incident')
 
 /** How long `updateOperation` gathers edits of one incident before it sends them: a
  *  move or status change goes out almost at once, typed text after a pause. */
@@ -522,7 +527,10 @@ export function createIncidentActions(board: BoardMutationContext) {
     // already have emptied the report on the strength of it.
     try {
       const eventId = selectedEvent.id
-      const apiIncident = await apiClient.createIncident(operationToIncidentCreate(operation, eventId))
+      const report = operationToIncidentCreate(operation, eventId)
+      const requestId = reportSendId.for(report)
+      const apiIncident = await apiClient.createIncident({ ...report, client_request_id: requestId })
+      reportSendId.done(requestId)
       // The board switched Ereignis while the POST was out: the incident exists in
       // the old one, so it must not land in this list, nor bump the epoch and
       // throw away the new Ereignis's first load.
@@ -542,7 +550,12 @@ export function createIncidentActions(board: BoardMutationContext) {
       console.error("Failed to create operation:", error)
       toast.error(translateOutsideReact('notifications.operations.createFailedTitle'), {
         description:
-          ApiError.archivedReason(error) ?? translateOutsideReact('notifications.operations.createFailedDescription'),
+          ApiError.archivedReason(error) ??
+          translateOutsideReact(
+            isUnanswered(error)
+              ? 'notifications.operations.createUnansweredDescription'
+              : 'notifications.operations.createFailedDescription',
+          ),
       })
       return false
     }
@@ -610,7 +623,10 @@ export function createIncidentActions(board: BoardMutationContext) {
   ): Promise<boolean> => {
     if (!selectedEvent || !isValidUUID(selectedEvent.id)) return false
     try {
-      const result = await apiClient.mergeReport(targetId, operationToIncidentCreate(operation, selectedEvent.id))
+      const report = operationToIncidentCreate(operation, selectedEvent.id)
+      const requestId = reportSendId.for({ targetId, report })
+      const result = await apiClient.mergeReport(targetId, { ...report, client_request_id: requestId })
+      reportSendId.done(requestId)
       mutationEpochRef.current++
       await refreshOperations()
       announceMerge(targetLabelFor(targetId, result.target), result.merged_incident_id)

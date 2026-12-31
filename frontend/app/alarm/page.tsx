@@ -691,6 +691,7 @@ function AlarmForm({ token, eventName, trainingFlag, initial, editing, onCancel,
         await intakeReceiptRequest(receiptPath(token, editing.incidentId, editing.receiptToken), {
           method: 'PUT',
           body: JSON.stringify(correction),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         })
         onSuccess({ rows: reviewRows, draft, incidentId: editing.incidentId, receiptToken: editing.receiptToken })
         return

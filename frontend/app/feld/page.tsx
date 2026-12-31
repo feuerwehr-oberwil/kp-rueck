@@ -154,6 +154,8 @@ function FeldSurface() {
   const eventStartedAt = feld?.event_started_at ?? null
   const intlLocale = useIntlLocale()
   const [searchTerm, setSearchTerm] = useState('')
+  const claimingRef = useRef(false)
+  const [claimingId, setClaimingId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   // A launch onto /feld stays behind the snail until the door has decided (code screen,
   // picker or the list) and the crew's Aufträge are in — then the page appears complete.
@@ -368,7 +370,10 @@ function FeldSurface() {
    * convenience on top of one.
    */
   const handleSelectPerson = useCallback(async (person: ApiFeldPersonnel) => {
-    if (!token) return
+    // The unlock is single use: a second claim would be refused and forget the device.
+    if (!token || claimingRef.current) return
+    claimingRef.current = true
+    setClaimingId(person.personnel_id)
     try {
       const claim = await apiClient.claimFeldPerson(token, person.personnel_id)
       admit(claim.token, { remember: true })
@@ -396,6 +401,9 @@ function FeldSurface() {
       if (endedReason) setError(<FieldAccessEnded reason={endedReason} />)
       else setError(isRefused(err) ? <LinkInvalidCard /> : <LinkUnreachableCard description={t('claim.offline')} />)
       setErrorRecoverable(true)
+    } finally {
+      claimingRef.current = false
+      setClaimingId(null)
     }
   }, [token, admit, setFeld, loadAssignments, forgetDevice, t])
 
@@ -636,6 +644,7 @@ function FeldSurface() {
         searchTerm={searchTerm}
         onSearchTermChange={setSearchTerm}
         onSelect={person => void handleSelectPerson(person)}
+        claimingId={claimingId}
       />
     )
   }

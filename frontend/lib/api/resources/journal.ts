@@ -56,10 +56,10 @@ export class JournalApi {
   }
 
   /** «Meldung an den Trupp» — the KP's half of the field message loop (§P3.2). */
-  async sendKpFieldMessage(incidentId: string, message: string): Promise<ApiKpFieldMessage> {
+  async sendKpFieldMessage(incidentId: string, message: string, clientRequestId: string): Promise<ApiKpFieldMessage> {
     return httpRequest<ApiKpFieldMessage>(`/api/incidents/${incidentId}/field-messages`, {
       method: 'POST',
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, client_request_id: clientRequestId }),
     })
   }
 

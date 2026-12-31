@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { DetailField } from "@/components/kanban/detail-field"
 import { Checkbox } from "@/components/ui/checkbox"
-import { apiClient } from "@/lib/api-client"
+import { apiClient, ApiError } from "@/lib/api-client"
+import { isAlarmUnanswered } from "@/lib/api/resources/divera"
 import type { ApiDiveraGroup } from "@/lib/api/types"
 import { useDeploymentBlock } from "@/lib/hooks/use-deployment"
 import { cn } from "@/lib/utils"
@@ -66,6 +67,7 @@ export function DiveraMessageDialog({
   const [title, setTitle] = useState("")
   const [text, setText] = useState("")
   const [isSending, setIsSending] = useState(false)
+  const [unanswered, setUnanswered] = useState(false)
   // Set by a send that found something missing: from then on the missing field says so.
   const [tried, setTried] = useState(false)
   // What the open prefilled – an edit beyond it is worth a question before it is thrown away.
@@ -93,6 +95,7 @@ export function DiveraMessageDialog({
     setTarget("groups")
     setSelectedGroups(new Set())
     setTried(false)
+    setUnanswered(false)
 
     let cancelled = false
     setIsLoadingGroups(true)
@@ -135,6 +138,7 @@ export function DiveraMessageDialog({
       return
     }
     setIsSending(true)
+    setUnanswered(false)
     try {
       const result = await apiClient.sendDiveraMessage({
         text,
@@ -151,8 +155,10 @@ export function DiveraMessageDialog({
         toast.success(t("sentToGroups", { groups: result.group_names.join(", ") }))
       }
       onOpenChange(false)
-    } catch {
-      // request() already surfaces a toast for gating/network errors.
+    } catch (error) {
+      if (isAlarmUnanswered(error)) setUnanswered(true)
+      // 401: the session's own notice says it.
+      else if (error instanceof ApiError && error.status !== 401) toast.error(t("sendError"), { description: error.message })
     } finally {
       setIsSending(false)
     }
@@ -271,6 +277,8 @@ export function DiveraMessageDialog({
                 onChange={(e) => setText(e.target.value)}
               />
             </DetailField>
+
+            <FormMessage tone="advice">{unanswered ? t("noAnswer") : null}</FormMessage>
 
             <DialogFooter className="pt-3">
               <Button variant="outline" onClick={guard.requestClose} disabled={isSending}>

@@ -63,6 +63,7 @@ import {
 } from "@/components/ui/context-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog"
+import { ShellLoader } from "@/components/ui/shell-loader"
 import { FormMessage, formMessageId, useRequiredField } from "@/components/ui/form-message"
 import { cn } from "@/lib/utils"
 import { auftragTakesAssignments, takesAssignments } from "@/lib/assignable"
@@ -179,6 +180,8 @@ export function AuftraegeSheet({
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [creating, setCreating] = useState(false)
+  /** The new Auftrag is out: the form stays until the server took it, so a failure keeps the name. */
+  const [saving, setSaving] = useState(false)
   const [newName, setNewName] = useState("")
   const tForm = useTranslations("common.formMessage")
   const newNameField = useRequiredField("auftraege-new-name", newName, tForm("nameRequired"))
@@ -300,13 +303,15 @@ export function AuftraegeSheet({
 
   // An archive that arrives while the form is open: the draft stays, nothing is sent.
   const confirmCreate = async () => {
-    if (archived || !newNameField.check()) return
-    const name = newName.trim()
+    if (archived || saving || !newNameField.check()) return
+    setSaving(true)
+    const created = await createGroup({ name: newName.trim(), color: newColor })
+    setSaving(false)
+    if (!created) return
     setCreating(false)
-    const created = await createGroup({ name, color: newColor })
     // Collapse every existing Auftrag and expand only the new one, so the
     // operator focuses on the route they just created.
-    if (created) setExpanded(new Set([created.id]))
+    setExpanded(new Set([created.id]))
   }
 
   return (
@@ -400,8 +405,9 @@ export function AuftraegeSheet({
                     onChange={(e) => setNewName(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void confirmCreate()
-                      if (e.key === "Escape") setCreating(false)
+                      if (e.key === "Escape" && !saving) setCreating(false)
                     }}
+                    readOnly={saving}
                     className="h-8 flex-1"
                     placeholder={t("namePlaceholder")}
                   />
@@ -420,10 +426,11 @@ export function AuftraegeSheet({
                       />
                     ))}
                   </div>
-                  <Button size="sm" className="h-8" disabled={archived} onClick={() => void confirmCreate()}>
+                  <Button size="sm" className="h-8" disabled={archived || saving} onClick={() => void confirmCreate()}>
+                    {saving && <ShellLoader className="size-4" />}
                     {t("create")}
                   </Button>
-                  <Button size="sm" variant="ghost" className="h-8" onClick={() => setCreating(false)}>
+                  <Button size="sm" variant="ghost" className="h-8" disabled={saving} onClick={() => setCreating(false)}>
                     {t("cancel")}
                   </Button>
                 </div>

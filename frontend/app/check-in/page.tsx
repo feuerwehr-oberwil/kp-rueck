@@ -9,7 +9,7 @@ import { useTranslations } from 'next-intl'
 import { apiClient, type ApiPersonnelListItem } from '@/lib/api-client'
 import { SearchInput } from '@/components/ui/search-input'
 import { FormMessage, fieldMessageProps, formMessageId } from '@/components/ui/form-message'
-import { LoadingStatus } from '@/components/ui/shell-loader'
+import { LoadingStatus, ShellLoader } from '@/components/ui/shell-loader'
 import { Check, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
@@ -51,6 +51,8 @@ function CheckInKiosk({ token }: { token: string | null }) {
   // toggle is in flight (plus a short cooldown), further taps are ignored so a
   // fast double-press can't check in and immediately check out again.
   const togglingRef = useRef<Set<string>>(new Set())
+  // The rows whose write is out, for the loader in place of their glyph.
+  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set())
   // The guest row's own double-tap guard: state for the disabled look, a ref for the
   // second tap that lands before React re-renders.
   const [addingGuest, setAddingGuest] = useState(false)
@@ -105,6 +107,7 @@ function CheckInKiosk({ token }: { token: string | null }) {
     }
 
     togglingRef.current.add(person.id)
+    setSavingIds(prev => new Set(prev).add(person.id))
     try {
       const checkingOut = person.checked_in
       if (!(await setCheckedIn(person, !checkingOut))) return
@@ -120,6 +123,7 @@ function CheckInKiosk({ token }: { token: string | null }) {
         setSearchTerm('')
       }
     } finally {
+      setSavingIds(prev => new Set([...prev].filter(id => id !== person.id)))
       // Small cooldown so a rapid second tap doesn't immediately re-toggle
       setTimeout(() => togglingRef.current.delete(person.id), 500)
     }
@@ -347,11 +351,14 @@ function CheckInKiosk({ token }: { token: string | null }) {
                       : 'border-border bg-card',
                 )}
               >
-                <StateGlyph present={person.checked_in} locked={isDisabled} />
+                {savingIds.has(person.id)
+                  ? <ShellLoader className="size-[26px]" />
+                  : <StateGlyph present={person.checked_in} locked={isDisabled} />}
                 <button
                   type="button"
                   onClick={() => void toggleCheckIn(person)}
                   disabled={isDisabled || retrying}
+                  aria-busy={savingIds.has(person.id)}
                   aria-describedby={stateId}
                   className="min-w-0 flex-1 break-words text-left font-semibold leading-tight after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring disabled:cursor-not-allowed"
                 >

@@ -778,7 +778,10 @@
       "answeredHint": "Laut Rapport",
       "consumableHint": "Verbrauchsmaterial – kommt nicht zurück",
       "unknownHint": "Unbekannt – nachfragen",
-      "rapportLoading": "Rapport wird geladen …"
+      "rapportLoading": "Rapport wird geladen …",
+      "notRecorded": "«Vor Ort» / «Magazin» nicht im Rapport gespeichert",
+      "recordAgain": "Erneut senden",
+      "changedSince": "Im Rapport steht inzwischen eine andere Antwort – sie bleibt"
     },
     "disponiert": {
       "title": "Einsatz disponiert – Funkdurchsage",
@@ -926,7 +929,7 @@
       "create": "Einsatz erstellen",
       "createAndNext": "Erstellen und nächsten erfassen",
       "moreActions": "Weitere Aktionen",
-      "createFailed": "Nicht erstellt – deine Eingaben sind noch hier. Prüfe die Verbindung und versuche es nochmals."
+      "createFailed": "Erstellen nicht bestätigt – deine Eingaben sind noch hier. Prüfe die Verbindung und versuche es nochmals."
     },
     "detail": {
       "rekoAuftrag": "Reko",
@@ -3589,6 +3592,9 @@
       "attachDialogTitle": "An Ereignis anhängen",
       "attachDialogDescription": "{count, plural, one {# Notfall wird} other {# Notfälle werden}} dem gewählten Ereignis zugewiesen.",
       "selectEventPlaceholder": "Ereignis wählen …",
+      "eventsLoading": "Ereignisse werden geladen …",
+      "eventsLoadFailed": "Ereignisse nicht geladen.",
+      "eventsReload": "Erneut laden",
       "eventLabel": "Ereignis",
       "noAttachableEvents": "{training, select, true {Keine offene Übung – Übungs-Alarme gehen nur an Übungen.} other {Kein offenes Ereignis – zuerst eines eröffnen.}}",
       "eventTraining": "{name} (Übung)",
@@ -3687,6 +3693,8 @@
       "allWarning": "Geht an die ganze Feuerwehr – auch an alle, die nicht im Einsatz sind.",
       "loadingGroups": "Gruppen werden geladen …",
       "groupsError": "Gruppen konnten nicht geladen werden.",
+      "sendError": "Mitteilung nicht gesendet",
+      "noAnswer": "Keine Antwort auf die Mitteilung. Sie ist vielleicht trotzdem angekommen: zuerst in Divera nachsehen. Nochmals senden kann sie ein zweites Mal schicken.",
       "noGroups": "In Divera sind keine Gruppen angelegt.",
       "titleLabel": "Titel",
       "textLabel": "Text",
@@ -3760,6 +3768,7 @@
       "reorderFailedDescription": "Die Ansicht wurde auf den letzten Stand zurückgesetzt.",
       "createFailedTitle": "Einsatz konnte nicht erstellt werden",
       "createFailedDescription": "Prüfe die Verbindung – auf dem Board ist nichts dazugekommen.",
+      "createUnansweredDescription": "Keine Antwort vom Server. Gleich nochmals erstellen, ohne etwas zu ändern: Es entsteht kein zweiter Einsatz.",
       "recentRemovalWarningTitle": "{name} war {ago} noch auf «{incident}»",
       "recentRemovalWarningDescription": "Doppelbelegung – bitte prüfen.",
       "assignFailedTitle": "Nicht zugewiesen",
@@ -4889,6 +4898,7 @@
       "send": "An Trupp senden",
       "sendPlaceholder": "Meldung an den Trupp …",
       "sendFailed": "Meldung konnte nicht gesendet werden",
+      "sendUnanswered": "Keine Antwort. Nochmals senden – der Trupp erhält die Meldung nur einmal.",
       "sendRequired": "Meldung fehlt."
     },
     "rapport": {
@@ -5082,6 +5092,7 @@
       "takeOver": "Wir übernehmen das gleich",
       "submit": "Meldung absetzen",
       "failed": "Meldung konnte nicht abgesetzt werden.",
+      "unanswered": "Keine Antwort. Nochmals senden – es entsteht keine zweite Meldung.",
       "confirm": {
         "none": "Meldung ist beim KP",
         "stop": "Als weiterer Stopp in eurem Auftrag",
@@ -5124,6 +5135,7 @@
     "attendance": {
       "notHereTitle": "Du bist nicht anwesend",
       "checkIn": "Einchecken",
+      "checkInFailed": "Nicht gespeichert. Bitte nochmals tippen.",
       "checkOut": "Ich rücke ab",
       "here": "Anwesend",
       "hereNoJob": "Noch kein Einsatz"

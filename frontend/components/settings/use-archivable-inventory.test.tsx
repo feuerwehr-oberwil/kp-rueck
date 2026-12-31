@@ -27,6 +27,18 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('useInventoryList', () => {
+  it('is not loaded after a failed load, and is after the next one', async () => {
+    const list = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(rows)
+    const { result } = renderHook(
+      () => useInventoryList<Row, 'name'>({ list, compare: byName, initialSort: 'name', logLabel: 'rows' }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    expect(result.current.loaded).toBe(false)
+    await act(() => result.current.reload())
+    expect(result.current).toMatchObject({ loaded: true, failed: false })
+  })
+
   it('keeps archived rows at the bottom in either direction', async () => {
     const { result } = renderHook(
       () =>

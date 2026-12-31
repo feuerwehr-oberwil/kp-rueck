@@ -7,6 +7,7 @@ import { User } from 'lucide-react'
 import { BELOW_LINK_PAGE_HEADER_CLASS, LinkPageHeader } from '@/components/link-page/link-page'
 import { PersonName, PersonNamingProvider } from '@/components/person-name'
 import { SearchEmptyState } from '@/components/ui/empty-state'
+import { ShellLoader } from '@/components/ui/shell-loader'
 import { SearchInput } from '@/components/ui/search-input'
 import type { ApiFeldPersonnel } from '@/lib/api-client'
 import { sortByName } from '@/lib/roster-order'
@@ -23,12 +24,15 @@ export function FeldPersonPicker({
   searchTerm,
   onSearchTermChange,
   onSelect,
+  claimingId,
 }: {
   eventName: string
   personnel: ApiFeldPersonnel[]
   searchTerm: string
   onSearchTermChange: (term: string) => void
   onSelect: (person: ApiFeldPersonnel) => void
+  /** The tapped person while the claim is out: a loader on that row, no other tap. */
+  claimingId: string | null
 }) {
   const t = useTranslations('feld')
   const tKanbanCommon = useTranslations('kanban.common')
@@ -82,10 +86,14 @@ export function FeldPersonPicker({
               <button
                 key={person.personnel_id}
                 onClick={() => onSelect(person)}
-                className="w-full cursor-pointer flex items-center gap-4 p-4 rounded-xl bg-secondary/50 hover:bg-secondary transition-colors text-left"
+                disabled={claimingId !== null}
+                aria-busy={claimingId === person.personnel_id}
+                className="w-full disabled:cursor-default cursor-pointer flex items-center gap-4 p-4 rounded-xl bg-secondary/50 hover:bg-secondary transition-colors text-left"
               >
                 <div className="flex-shrink-0 h-10 w-10 rounded-full flex items-center justify-center bg-muted">
-                  <User className="h-5 w-5 text-muted-foreground" />
+                  {claimingId === person.personnel_id
+                    ? <ShellLoader />
+                    : <User className="h-5 w-5 text-muted-foreground" />}
                 </div>
                 <div className="flex-1 min-w-0">
                   {/* Wrapped, never cut: this is where a person finds their own name. */}

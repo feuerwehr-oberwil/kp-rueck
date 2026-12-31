@@ -31,6 +31,7 @@ async def create_kp_message(
     *,
     user: User,
     message: str,
+    client_request_id: uuid.UUID | None = None,
     request: Request | None = None,
 ) -> IncidentFieldMessage:
     """Send one message to the squad at this Schadenplatz. Caller broadcasts."""
@@ -39,6 +40,7 @@ async def create_kp_message(
         message=message.strip(),
         author_name=_author_display(user)[:100],
         created_by=user.id,
+        client_request_id=client_request_id,
     )
     db.add(row)
 

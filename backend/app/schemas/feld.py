@@ -230,6 +230,8 @@ class KpFieldMessageCreate(BaseModel):
     """The KP's payload: one sentence, same length cap as the field's own."""
 
     message: str = Field(min_length=1, max_length=500)
+    # The client's own id for this message. A repeat with the same id answers with the first result.
+    client_request_id: UUID | None = None
 
 
 class FeldAssignment(BaseModel):
@@ -1115,6 +1117,8 @@ class FeldIncidentCreate(IncidentFields):
     # the Meldung becomes a Nachtrag on that open card instead of a new one, and
     # `take_over` is ignored (services/duplicates.py; the KP can «Trennen»).
     merge_into_incident_id: UUID | None = None
+    # The client's own id for this report. A repeat with the same id answers with the first result.
+    client_request_id: UUID | None = None
 
     _whole_location = model_validator(mode="after")(both_coordinates_or_none)
 

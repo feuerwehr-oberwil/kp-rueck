@@ -123,6 +123,28 @@ describe('FeldMeldenSheet', () => {
     expect(screen.getByLabelText('Weitere Hinweise')).toHaveValue('noch ein Keller')
   })
 
+  it('sends the same Meldung again under the same id after a lost answer, a changed one under a new id', async () => {
+    const user = userEvent.setup()
+    createFeldIncident.mockRejectedValueOnce(new Error('timeout')).mockRejectedValueOnce(new Error('timeout'))
+    render()
+    const idOf = (call: number) => (createFeldIncident.mock.calls[call][2] as { client_request_id: string }).client_request_id
+    await user.type(screen.getByLabelText('Ort'), 'Lindenweg 3')
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    await user.click(screen.getByRole('button', { name: 'Meldung absetzen' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Keine Antwort. Nochmals senden – es entsteht keine zweite Meldung.'))
+    await user.click(screen.getByRole('button', { name: 'Meldung absetzen' }))
+    await waitFor(() => expect(createFeldIncident).toHaveBeenCalledTimes(2))
+    expect(idOf(0)).toMatch(/^[0-9a-f-]{36}$/)
+    expect(idOf(1)).toBe(idOf(0))
+
+    await user.keyboard('{Escape}')
+    await user.type(screen.getByLabelText('Weitere Hinweise'), 'Keller')
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    await user.click(screen.getByRole('button', { name: 'Meldung absetzen' }))
+    await waitFor(() => expect(createFeldIncident).toHaveBeenCalledTimes(3))
+    expect(idOf(2)).not.toBe(idOf(0))
+  })
+
   it('shows the next person on this phone nothing of the last one\'s Meldung', async () => {
     const user = userEvent.setup()
     const first = renderWithIntl(<FeldMeldenSheet open onOpenChange={vi.fn()} personnelId="p-1" token="tok" onReported={vi.fn()} />)

@@ -52,7 +52,7 @@ import { FooterSheet } from '@/components/ui/footer-sheet'
 import { SheetBody, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { FormMessage, focusFirstBlockingField, formMessageId } from '@/components/ui/form-message'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { apiClient, type ApiFeldIncidentCreated, type ApiFeldOwnReport } from '@/lib/api-client'
+import { apiClient, type ApiFeldIncidentCreate, type ApiFeldIncidentCreated, type ApiFeldOwnReport } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
 import { reverseGeocode } from '@/lib/geocoding'
 import { getDevicePosition } from '@/lib/device-position'
@@ -66,6 +66,8 @@ import { useTabDraft } from '@/lib/hooks/use-tab-draft'
 import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warning'
 import { decodeJwtPayload } from '@/lib/jwt-payload'
 import { addressAsTyped, draftNumber, draftText, keepTabDraft, readTabDraft } from '@/lib/utils/tab-draft'
+import { isUnanswered } from '@/lib/api/types/common'
+import { createSendId } from '@/lib/send-id'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { DuplicateHint } from '@/components/duplicates/duplicate-hint'
 import { useDuplicateCandidates } from '@/lib/hooks/use-duplicate-candidates'
@@ -139,6 +141,8 @@ interface FeldMeldenEditProps extends FeldMeldenSheetBase {
 /** Two modes, one form. The union keeps `onReported` honest: a create hands back
  *  what became of the Meldung, a correction hands back the corrected row. */
 export type FeldMeldenSheetProps = FeldMeldenCreateProps | FeldMeldenEditProps
+
+const sendId = createSendId('feld-melden')
 
 /** Low, in every form that creates an incident. Most Meldungen are ordinary —
  *  a board where every new card claims «Mittel» has nothing left to say "this
@@ -380,7 +384,7 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
         onOpenChange(false)
         return
       }
-      const result = await apiClient.createFeldIncident(personnelId, token, {
+      const report: ApiFeldIncidentCreate = {
         // The card's heading is the ADDRESS — the same choice the board's own
         // «Neuer Einsatz» makes (`title: operation.location`), falling back to
         // what was reported when there is no street.
@@ -404,7 +408,10 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
         contact: contact.trim() || null,
         contact_phone: contactPhone.trim() || null,
         merge_into_incident_id: mergeIntoIncidentId ?? null,
-      })
+      }
+      const requestId = sendId.for({ eventId: decodeJwtPayload(token)?.event_id, personnelId, report })
+      const result = await apiClient.createFeldIncident(personnelId, token, { ...report, client_request_id: requestId })
+      sendId.done(requestId)
       toast.success(result.merged_into ? tDuplicates('feldMerged') : t(`confirm.${result.takeover}`))
       setDismissedDuplicateKey(null)
       props.onReported(result)
@@ -424,7 +431,7 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
       const tooLate =
         error instanceof ApiError && (error.code === 'feld_report_taken_over' || error.isConflict)
       // An archived Ereignis takes nothing new: a retry fails the same way, so say why.
-      toast.error(ApiError.archivedReason(error) ?? (props.editing && tooLate ? t('editTooLate') : t('failed')))
+      toast.error(ApiError.archivedReason(error) ?? (props.editing ? t(tooLate ? 'editTooLate' : 'failed') : t(isUnanswered(error) ? 'unanswered' : 'failed')))
     } finally {
       setSending(false)
     }

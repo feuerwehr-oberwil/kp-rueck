@@ -6,7 +6,11 @@
  */
 
 import { getApiUrl } from '../../env'
+import { PROXY_TIMEOUT_MS } from '../../proxy-body'
 import type { ApiExcelImportPreview, ApiExcelImportResult, ExcelImportMode } from '../types'
+
+/** Above the proxy's own limit, so its answer is the one that is read. */
+export const EXPORT_TIMEOUT_MS = PROXY_TIMEOUT_MS + 10_000
 
 export class ExportsApi {
   // Excel Import/Export
@@ -14,6 +18,7 @@ export class ExportsApi {
     const url = `${getApiUrl()}/api/admin/import/template`
     const response = await fetch(url, {
       credentials: 'include',
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
     })
 
     if (!response.ok) {
@@ -35,6 +40,7 @@ export class ExportsApi {
     const response = await fetch(url, {
       method: 'POST',
       credentials: 'include',
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
       body: formData,
     })
 
@@ -59,6 +65,7 @@ export class ExportsApi {
     const response = await fetch(url, {
       method: 'POST',
       credentials: 'include',
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
       body: formData,
     })
 
@@ -75,6 +82,7 @@ export class ExportsApi {
     const url = `${getApiUrl()}/api/admin/export/data`
     const response = await fetch(url, {
       credentials: 'include',
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
     })
 
     if (!response.ok) {
@@ -90,6 +98,7 @@ export class ExportsApi {
     const response = await fetch(url, {
       method: 'POST',
       credentials: 'include',
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
     })
 
     if (!response.ok) {
@@ -105,6 +114,7 @@ export class ExportsApi {
     const response = await fetch(url, {
       method: 'GET',
       credentials: 'include',
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
     })
 
     if (!response.ok) {
@@ -122,6 +132,7 @@ export class ExportsApi {
     const response = await fetch(url, {
       method: 'GET',
       credentials: 'include',
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
     })
 
     if (!response.ok) {
@@ -137,6 +148,7 @@ export class ExportsApi {
     const response = await fetch(url, {
       method: 'GET',
       credentials: 'include',
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
     })
 
     if (!response.ok) {

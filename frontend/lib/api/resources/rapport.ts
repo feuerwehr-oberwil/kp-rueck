@@ -135,6 +135,7 @@ export class RapportApi {
    * "Weiteres Material" entry, addressed by `name`), «Magazin» clears it — so
    * the Restliste reflects the confirmed decision, not only the crew's tick.
    * `applied` is false when the incident has no rapport row to write to.
+   * The caller says a failure itself, with the units it is about.
    */
   async applyRapportMaterialDecisions(
     incidentId: string,
@@ -143,6 +144,7 @@ export class RapportApi {
     return httpRequest<{ applied: boolean }>(`/api/incidents/${incidentId}/rapport/material-return`, {
       method: 'PATCH',
       body: JSON.stringify({ decisions }),
+      skipToast: true,
     })
   }
 }

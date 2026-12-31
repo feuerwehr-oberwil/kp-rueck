@@ -261,6 +261,22 @@ describe('/feld handing the phone to someone else', () => {
     expect(claimFeldPerson).not.toHaveBeenCalled()
   })
 
+  it('claims once when the name is tapped twice, and shows which row is working', async () => {
+    document.cookie = 'feld-device-token=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/feld'
+    document.cookie = 'feld-selected-person=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/feld'
+    unlockFeld.mockResolvedValue({ token: 'picker-token', personnel: [PERSON], event_name: 'Sturm' })
+    claimFeldPerson.mockReturnValue(new Promise(() => {}))
+    const user = userEvent.setup()
+    renderWithIntl(<FeldPage />)
+    await user.type(await screen.findByRole('textbox'), '123456')
+    const row = await screen.findByRole('button', { name: new RegExp(PERSON.name) })
+    await user.click(row)
+    await user.click(row)
+    expect(claimFeldPerson).toHaveBeenCalledOnce()
+    expect(row).toBeDisabled()
+    expect(row).toHaveAttribute('aria-busy', 'true')
+  })
+
   it('requires a new code exchange when the server refuses a consumed picker', async () => {
     document.cookie = 'feld-device-token=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/feld'
     document.cookie = 'feld-selected-person=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/feld'
