@@ -3,6 +3,7 @@
 import { useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { Binoculars, MonitorCog, Phone, Truck, Warehouse } from "lucide-react"
+import { useMinuteTick } from "@/components/ui/incident-time"
 import type { PersonWhere, TileRole } from "@/components/kanban/assignment-list-section"
 import type { Operation } from "@/lib/contexts/operations-context"
 import type { Person } from "@/lib/contexts/personnel-context"
@@ -49,6 +50,8 @@ export function usePersonTileFacts(): (person: Person, options: FactsOptions) =>
   const t = useTranslations("kanban")
   const tDriver = useTranslations("incidents.driver")
   const tPick = useTranslations("common.personPick")
+  // «geht in 20'» counts down while the picker is open.
+  useMinuteTick()
   return useCallback((person, { elsewhere, isReko, omitReko, driverFor }) => {
     const held: (TileRole & { place: boolean })[] = []
     if (!omitReko && (person.isReko || isReko)) held.push({ label: t("common.reko"), Icon: Binoculars, place: true })

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useRef, useEffect, useCallback } from "react"
+import { useState, useDeferredValue, useMemo, useRef, useEffect, useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { SearchInput } from "@/components/ui/search-input"
 import { Button } from "@/components/ui/button"
@@ -110,6 +110,8 @@ export function MobileIncidentListView({
     [materials, routeIndex],
   )
   const [searchQuery, setSearchQuery] = useState("")
+  // What the list filters by: the letters show in the field at once, the cards follow.
+  const query = useDeferredValue(searchQuery)
   // The id, not the object: the sheet used to hold a snapshot taken at tap
   // time, so anything that changed underneath it while it was open (a status
   // moved on the board, a pickup the KP cleared) stayed on screen until it was
@@ -153,18 +155,18 @@ export function MobileIncidentListView({
     }
 
     // Apply search filter
-    if (searchQuery.trim()) {
-      filtered = filtered.filter((op) => matchesSearch(op, searchQuery))
+    if (query.trim()) {
+      filtered = filtered.filter((op) => matchesSearch(op, query))
     }
 
     return sortMobileIncidents(filtered, sort)
-  }, [operations, searchQuery, ticked, matchesSearch, sort])
+  }, [operations, query, ticked, matchesSearch, sort])
 
   // The menu's counts: over what the list would show WITHOUT the ticks (the search applies), so
   // a row's number is what ticking it adds — KP Front's Verlauf filter does the same.
   const searchHits = useMemo(
-    () => operations.filter(op => matchesSearch(op, searchQuery)),
-    [operations, searchQuery, matchesSearch],
+    () => operations.filter(op => matchesSearch(op, query)),
+    [operations, query, matchesSearch],
   )
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -335,9 +337,9 @@ export function MobileIncidentListView({
           // Why it is empty, and the one way out (#3): the search found
           // nothing → «Suche leeren»; the status chip hides what it found →
           // «Alle zeigen»; there is nothing at all → one quiet line.
-          searchQuery.trim() && !operations.some((op) => matchesSearch(op, searchQuery)) ? (
+          query.trim() && searchHits.length === 0 ? (
             <EmptyState
-              title={tEmpty('noHitsFor', { query: searchQuery.trim() })}
+              title={tEmpty('noHitsFor', { query: query.trim() })}
               description={t('searchScope')}
               action={{
                 label: tEmpty('clearSearch'),

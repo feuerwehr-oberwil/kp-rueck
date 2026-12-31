@@ -139,6 +139,16 @@ describe('folding a board column', () => {
     expect(screen.getByLabelText(/1 überfällig: Hauptstrasse a/)).toBeInTheDocument()
   })
 
+  it('flags an incident that becomes overdue while the board is quiet', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    localStorage.setItem(BOARD_COLUMN_COLLAPSE_KEY, JSON.stringify([INCOMING.id]))
+    renderWithIntl(<Board operations={[op('1', { dispatchTime: new Date(Date.now() - 59 * 60_000 - 30_000) })]} />)
+    expect(document.querySelector('.bg-destructive')).toBeNull()
+    act(() => { vi.advanceTimersByTime(61_000) })
+    expect(document.querySelector('.bg-destructive')).not.toBeNull()
+    vi.useRealTimers()
+  })
+
   it('remembers the fold across a reload, and unfolds again from the strip', async () => {
     const user = userEvent.setup()
     const first = renderWithIntl(<Board operations={[op('a')]} />)

@@ -179,6 +179,8 @@ will keep holding.
 
 ### Changed
 
+- **The search keeps up with typing.** With many Einsätze on the board each letter shows at once, and the cards
+  follow; on the phone's list too. No migration.
 - **A first Microsoft login sees nothing until an administrator allows it.** The account shows one page that
   says so; an administrator gives it a role under Einstellungen › Benutzer. Accounts that exist keep their role,
   and `SSO_EDITOR_ALLOWLIST` still makes its people editors at once. One migration.
@@ -340,6 +342,8 @@ will keep holding.
 
 ### Fixed
 
+- **A very large board opens on a slow computer too.** With several hundred Einsätze it could stay on «Wird
+  geladen …» for good. No migration.
 - **An alarm with a wrong position still comes in.** Coordinates that are no WGS84 degrees (Swiss grid
   metres, for example) made KP Rück refuse the alarm, from Divera, FireHub and `POST /api/alarms`. It
   comes in now, and its card has no pin until somebody sets one. KP Front takes such an alarm too.

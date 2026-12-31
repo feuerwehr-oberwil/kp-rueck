@@ -15,7 +15,7 @@
  * `useBoardDialogActions` and `useBoardCommandHandlers` (palette + keys).
  */
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useDeferredValue, useEffect, useCallback, useMemo } from "react"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
@@ -43,7 +43,7 @@ import { useResourceFiltering } from "@/lib/hooks/use-resource-filtering"
 import { useDoubleBookedPersons } from "@/lib/hooks/use-double-booked-persons"
 import { usePersonEngagements } from "@/lib/hooks/use-person-engagements"
 import { usePersonPlaces } from "@/lib/hooks/use-person-matcher"
-import { useCurrentTime } from "@/lib/hooks/use-current-time"
+import { useMounted } from "@/lib/hooks/use-mounted"
 import { useCommandPaletteHint } from "@/lib/hooks/use-is-mac"
 import { usePrintBoard } from "@/lib/hooks/use-print-board"
 import { useCollapsedSections } from "@/lib/hooks/use-collapsed-sections"
@@ -187,9 +187,8 @@ export default function FireStationDashboard() {
   const tSidePanel = useTranslations('kanban.sidePanel')
   const tPanels = useTranslations('panels')
 
-  // The header clock ticks inside <EventClock/> now; this is only the mount flag
-  // the rest of the board hangs SSR-sensitive rendering off.
-  const { isMounted } = useCurrentTime()
+  // What the board hangs SSR-sensitive rendering off.
+  const isMounted = useMounted()
   // A launch onto the board stays behind the snail (components/boot-cover.tsx) until the
   // board's first load is in — incidents, crew and material in one go — or there is no
   // Ereignis to load. No «Wird geladen …» and no top bar under it on a launch.
@@ -385,9 +384,14 @@ export default function FireStationDashboard() {
   // horizontal scrollbar: the board grew by the bar's 10px under every open
   // sheet and left a bare strip at the bottom-right (owner, 10.10.2026).
 
-  // Use shared resource filtering hook — sidebar search takes priority, top search also filters
-  const effectivePersonnelQuery = personnelSearchQuery || searchQuery
-  const effectiveMaterialQuery = materialSearchQuery || searchQuery
+  // A sidebar's own search takes priority over the board search, which also filters its list.
+  // The filters read the deferred texts: a letter shows in its field at once, and the lists
+  // follow in a render that the next letter may interrupt. An emptied board search counts at
+  // once: `showAllCards` clears it right before a jump to a card it hid.
+  const deferredQuery = useDeferredValue(searchQuery)
+  const query = searchQuery && deferredQuery
+  const effectivePersonnelQuery = useDeferredValue(personnelSearchQuery) || query
+  const effectiveMaterialQuery = useDeferredValue(materialSearchQuery) || query
   // `filtered*` are what the searches leave; each sidebar's «Filter & Sortierung» narrows
   // that further and counts what it draws, so «0 von 17 sichtbar» never disagrees with it.
   const { filteredPersonnel, filteredMaterials } = useResourceFiltering(
@@ -411,8 +415,8 @@ export default function FireStationDashboard() {
   const routeIndex = useMemo(() => routeSearchIndex(groups, getGroupResources), [groups, getGroupResources])
 
   const filteredOperations = useMemo(
-    () => filterIncidents(operations, searchQuery, materials, routeIndex),
-    [operations, searchQuery, materials, routeIndex],
+    () => filterIncidents(operations, query, materials, routeIndex),
+    [operations, query, materials, routeIndex],
   )
 
   const showAllCards = useCallback(() => {
@@ -426,7 +430,7 @@ export default function FireStationDashboard() {
     [filteredOperations, abschnitt.filter],
   )
   const searchColumns = useSearchColumns({
-    searchQuery,
+    searchQuery: query,
     hits: boardOperations,
     isFolded: collapsedColumns.isCollapsed,
     scroller: boardScroller,
@@ -764,7 +768,7 @@ export default function FireStationDashboard() {
                       onSort={isEditor ? handleColumnSort : undefined}
                       isCollapsed={searchColumns.isCollapsed(column.id)}
                       onToggleCollapsed={searchColumns.heldOpen(column.id) ? undefined : collapsedColumns.toggle}
-                      searchActive={searchQuery.trim() !== "" || abschnitt.filter !== null}
+                      searchActive={query.trim() !== "" || abschnitt.filter !== null}
                       trainingEmptyHint={column.id === "incoming" && !!selectedEvent?.training_flag && operations.length === 0}
                     />
                   )
