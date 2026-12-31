@@ -82,9 +82,10 @@ describe('the Reko tab on the board: one live report, always editable', () => {
   it('shows no form and no «noch keiner» after a failed first read, and the form once one answers', async () => {
     const user = userEvent.setup()
     getIncidentRekoReports.mockRejectedValueOnce(new Error('500'))
-    renderWithIntl(<RekoReportSection incidentId="i-1" canEdit dense />)
+    renderWithIntl(<RekoReportSection incidentId="i-1" canEdit dense dataSlot={<p>Reko vor Ort</p>} />)
 
-    expect(await screen.findByText('Der Reko-Bericht konnte nicht geladen werden.')).toBeInTheDocument()
+    expect(await screen.findByText('Reko-Bericht nicht geladen')).toBeInTheDocument()
+    expect(screen.getByText('Reko vor Ort')).toBeInTheDocument()
     expect(screen.queryByText('Einsatz relevant?')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))

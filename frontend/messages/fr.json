@@ -2227,6 +2227,7 @@
       "finishWaits": "Le rapport est transmis avec la réponse à « Intervention pertinente ? » – « Terminer la reconnaissance » n’est possible qu’ensuite.",
       "draftStays": "« Terminer sans rapport » laisse ce qui a été saisi comme brouillon.",
       "loadError": "Le rapport de reconnaissance n’a pas pu être chargé.",
+      "loadErrorTitle": "Rapport de reconnaissance non chargé",
       "retry": "Réessayer"
     },
     "driverPrompt": {
@@ -3284,7 +3285,7 @@
       "count": "{count, plural, one {# fermeture} other {# fermetures}}",
       "setAt": "posée à <mono>{time}</mono>",
       "empty": "Aucune fermeture posée pour l’instant.",
-      "loadFailed": "Fermetures non chargées – elles manquent sur la carte.",
+      "loadFailed": "Fermetures non chargées – elles manquent sur la carte",
       "retry": "Recharger",
       "addRow": "Ajouter une fermeture",
       "addHint": "Clic sur la carte",

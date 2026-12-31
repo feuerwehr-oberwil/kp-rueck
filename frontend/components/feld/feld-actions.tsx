@@ -258,7 +258,7 @@ export function FeldActions({
       () => {
         // A request changed since the send is a new one: it stays open.
         place.update(now =>
-          now.draft.askItem === askItem && now.draft.askQuantity === askQuantity && now.draft.askNote === askNote
+          now.draft.askKind === kind && now.draft.askItem === askItem && now.draft.askQuantity === askQuantity && now.draft.askNote === askNote
             ? {
                 ...now,
                 draft: { ...now.draft, askItem: '', askNote: '', askQuantity: 1 },

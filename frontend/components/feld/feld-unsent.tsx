@@ -18,7 +18,7 @@ export function FeldUnsentLine({ report, address }: { report: UnsentReport; addr
   if (delivery.status === 'pending') {
     return (
       <div className="mt-1 px-3 py-2">
-        <LoadingStatus className="min-w-0 text-sm [&>span]:truncate">{t('sending', { label: delivery.label })}</LoadingStatus>
+        <LoadingStatus className="min-w-0 text-sm [&>span]:min-w-0 [&>span]:break-words">{t('sending', { label: delivery.label })}</LoadingStatus>
       </div>
     )
   }

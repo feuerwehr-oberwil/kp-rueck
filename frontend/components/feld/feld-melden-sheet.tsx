@@ -305,6 +305,8 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
       toast.error(t('locateFailed'))
       return
     }
+    // The found place replaces what was typed and emptied before it.
+    setTypedAddress(null)
     setLat(fix.lat)
     setLng(fix.lon)
     // A coordinate is not an address: the KP dispatches against a street and

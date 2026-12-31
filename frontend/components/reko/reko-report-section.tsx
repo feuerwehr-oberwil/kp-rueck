@@ -197,9 +197,10 @@ export default function RekoReportSection({
   if (!read) {
     return (
       <div ref={loadedRootRef}>
+        {dataSlot && <div className="mb-2">{dataSlot}</div>}
         <EmptyState
           compact
-          title={tGate('loadError')}
+          title={tGate('loadErrorTitle')}
           action={{ label: tGate('retry'), onClick: () => { setFailed(false); void loadReport() } }}
         />
       </div>

@@ -750,6 +750,7 @@
       "finishWaits": "Übermittelt wird mit der Antwort auf «Einsatz relevant?» – erst dann geht «Reko abschliessen».",
       "draftStays": "«Ohne Bericht abschliessen» lässt das Erfasste als Entwurf.",
       "loadError": "Der Reko-Bericht konnte nicht geladen werden.",
+      "loadErrorTitle": "Reko-Bericht nicht geladen",
       "retry": "Erneut versuchen"
     },
     "driverPrompt": {
@@ -2018,7 +2019,7 @@
       "count": "{count, plural, one {# Sperrung} other {# Sperrungen}}",
       "setAt": "gesetzt <mono>{time}</mono>",
       "empty": "Noch keine Sperrung gesetzt.",
-      "loadFailed": "Sperrungen nicht geladen – auf der Karte fehlen sie.",
+      "loadFailed": "Sperrungen nicht geladen – auf der Karte fehlen sie",
       "retry": "Erneut laden",
       "addRow": "Sperrung hinzufügen",
       "addHint": "Klick auf die Karte",
