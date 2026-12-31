@@ -107,6 +107,22 @@ describe('FeldMeldenSheet', () => {
     expect(screen.getByLabelText('Ort')).toHaveValue('')
   })
 
+  it('keeps what was typed after the send when the answer of the first Meldung lands', async () => {
+    const user = userEvent.setup()
+    let answer: (created: object) => void = () => {}
+    createFeldIncident.mockReturnValue(new Promise(resolve => { answer = resolve }))
+    render()
+    await user.type(screen.getByLabelText('Ort'), 'Baumgasse 7')
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    await user.click(screen.getByRole('button', { name: 'Meldung absetzen' }))
+    // Swiped away and opened again: the sheet is back at the form.
+    await user.keyboard('{Escape}')
+    await user.type(screen.getByLabelText('Weitere Hinweise'), 'noch ein Keller')
+    answer({ incident_id: 'inc-9', takeover: 'none' })
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(screen.getByLabelText('Weitere Hinweise')).toHaveValue('noch ein Keller')
+  })
+
   it('shows the next person on this phone nothing of the last one\'s Meldung', async () => {
     const user = userEvent.setup()
     const first = renderWithIntl(<FeldMeldenSheet open onOpenChange={vi.fn()} personnelId="p-1" token="tok" onReported={vi.fn()} />)

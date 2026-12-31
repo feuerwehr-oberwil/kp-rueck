@@ -37,7 +37,7 @@
  * as a Nachtrag, no second card, no take-over — or send it «Trotzdem neu».
  */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { ChevronLeft, ChevronRight, LocateFixed } from 'lucide-react'
 import { toast } from 'sonner'
@@ -198,14 +198,16 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
     where.lat === null && [where.address ?? '', title, description, notes, contact, contactPhone].every(text => !text.trim())
   useTabDraft(draftKey, fields, nothingTyped)
 
-  const [opened] = useState(JSON.stringify(fields))
+  const latestFields = useRef('')
+  latestFields.current = JSON.stringify(fields)
+  const [opened] = useState(latestFields.current)
   const closeToForm = () => {
     setStep('form')
     onOpenChange(false)
   }
   /** A correction is not kept: a swipe on one with changes asks first. */
   const guard = useUnsavedChangesWarning({
-    isDirty: editing !== null && JSON.stringify(fields) !== opened,
+    isDirty: editing !== null && latestFields.current !== opened,
     isOpen: open,
     onClose: closeToForm,
   })
@@ -403,10 +405,12 @@ export function FeldMeldenSheet(props: FeldMeldenSheetProps) {
       })
       toast.success(result.merged_into ? tDuplicates('feldMerged') : t(`confirm.${result.takeover}`))
       setDismissedDuplicateKey(null)
-      // `reset` empties the draft of an open sheet. One taken down while this was out left it
-      // behind; a text changed since then is a new Meldung and stays.
-      if (draftKey && JSON.stringify(readTabDraft(draftKey)) === JSON.stringify(fields)) keepTabDraft(draftKey, null)
       props.onReported(result)
+      // The sheet can be closed, taken down or opened again while this was out. A text changed
+      // since then is a new Meldung and stays, in the form and in the draft.
+      const sent = JSON.stringify(fields)
+      if (draftKey && JSON.stringify(readTabDraft(draftKey)) === sent) keepTabDraft(draftKey, null)
+      if (latestFields.current !== sent) return
       reset()
       onOpenChange(false)
     } catch (error) {
