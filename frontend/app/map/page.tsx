@@ -99,7 +99,7 @@ export default function MapPage() {
   useBootGate('map', operationsLoaded && mapIdle, tBoot('loading'))
   // vehicle id → driver name, live — the rail's vehicle chips carry the same
   // «Name · Funkrufname (Fahrer)» line the board card shows.
-  const { isEditor } = useAuth()
+  const { isEditor, isAuthenticated } = useAuth()
   const {
     groups,
     createGroup,
@@ -501,12 +501,13 @@ export default function MapPage() {
     }
   }, [highlightParam])
 
-  // Redirect to events page if no event is selected (only after event is loaded from localStorage)
+  // Redirect to events page if no event is selected (only after event is loaded from localStorage).
+  // Not for an ended session: that one goes to the login, which comes back to this page.
   useEffect(() => {
-    if (isEventLoaded && !selectedEvent) {
+    if (isAuthenticated && isEventLoaded && !selectedEvent) {
       router.push('/events')
     }
-  }, [isEventLoaded, selectedEvent, router])
+  }, [isAuthenticated, isEventLoaded, selectedEvent, router])
 
   useMapShortcuts({
     selectedIncidentId,
