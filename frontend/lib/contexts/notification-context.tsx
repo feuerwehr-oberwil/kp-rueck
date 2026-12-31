@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { closeAlarmInbox } from '@/components/alarm-inbox/alarm-inbox-store'
+import { isMobileViewport } from '@/components/ui/use-mobile'
 import { afterLevelClosed } from '@/lib/hooks/use-history-level'
 import type { Notification, NotificationSettings } from '@/lib/types/notification'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/types/notification'
@@ -262,6 +264,8 @@ export function NotificationProvider({
 
   const router = useRouter()
   const navigateToIncident = useCallback<NavigateHandler>((incidentId, tab, section) => {
+    // On a phone the Alarmeingang covers the page, so a toast tapped over it closes it.
+    if (isMobileViewport()) closeAlarmInbox()
     if (navigateHandlerRef.current) {
       navigateHandlerRef.current(incidentId, tab, section)
       return
