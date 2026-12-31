@@ -30,6 +30,7 @@ TRAILS_HISTORY_MINUTES = 30
 #: every 10 s, so this is six missed rounds: long enough to ride out a blip, short enough that
 #: nothing decides anything on a position from a different phase of the incident.
 POSITION_CACHE_MAX_AGE_SECONDS = 60
+MATCH_TIMEOUT_SECONDS = 2
 
 
 def _positions_data(positions: list[VehiclePosition]) -> list[dict[str, object]]:
@@ -145,14 +146,15 @@ class TraccarPoller:
 
         from ..database import async_session_maker
         from ..models import Vehicle
-        from .gps_simulation import gps_simulation
 
-        if not self.is_configured or gps_simulation.any_active():
+        # a simulated drive stands in for the real tracker of its vehicle, missing or not
+        if not self.is_configured or any(p.unique_id.startswith("sim-") for p in positions):
             self._matched = None
             return
         trackers = {p.device_name.lower() for p in positions}
         try:
-            async with async_session_maker() as db:
+            # bounded: the next positions must not wait for a locked table
+            async with asyncio.timeout(MATCH_TIMEOUT_SECONDS), async_session_maker() as db:
                 names = (await db.execute(select(Vehicle.name).where(Vehicle.archived_at.is_(None)))).scalars()
                 self._matched = sum(name.lower() in trackers for name in names)
         except Exception as e:
