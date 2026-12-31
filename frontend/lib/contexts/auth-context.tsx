@@ -22,6 +22,8 @@ export interface AuthContextType {
   /** The server did not say who is signed in (a fault, no connection). Not «signed out»: the
    *  page asks again (`recheckSession`) instead of showing a login form. */
   sessionUnknown: boolean;
+  /** «Abmelden» was pressed here: the next login starts at its home, not on this page. */
+  signedOut: boolean;
   /** Ask again. The user, `null` for «nobody», `undefined` while there is still no answer. */
   recheckSession: () => Promise<User | null | undefined>;
   login: (username: string, password: string) => Promise<User>;
@@ -43,6 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionUnknown, setSessionUnknown] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const localAsked = useRef(false);
   // Mirror of `user` for the session-expired listener (registered once).
   const userRef = useRef<User | null>(null);
@@ -61,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         found = await localLogin();
       }
       setUser(found);
+      if (found) setSignedOut(false);
       setSessionUnknown(false);
       return found;
     } catch (error) {
@@ -121,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (username: string, password: string) => {
     const loggedInUser = await apiLogin(username, password);
     setUser(loggedInUser);
+    setSignedOut(false);
     return loggedInUser;
   };
 
@@ -130,6 +135,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    // First: a request that finds the session gone meanwhile must not count as one that ended.
+    setSignedOut(true);
     await apiLogout();
     setUser(null);
   };
@@ -139,6 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       loading,
       sessionUnknown,
+      signedOut,
       recheckSession,
       login,
       microsoftLogin,

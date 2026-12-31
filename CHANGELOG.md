@@ -345,6 +345,9 @@ will keep holding.
 
 ### Fixed
 
+- **A link opens after the login.** A link to an Einsatz, a place on the map or a settings page used to end on
+  the board when the session had ended. The page behind the link opens now, with password and with Microsoft.
+  No migration.
 - **A very large board opens on a slow computer too.** With several hundred Einsätze it could stay on «Wird
   geladen …» for good. No migration.
 - **On `/feld`, a report that did not arrive is said on the list too.** A crew that sent «Einsatz beendet» or a

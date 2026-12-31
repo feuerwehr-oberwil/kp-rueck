@@ -2,7 +2,7 @@ import type { User } from '@/lib/auth-client'
 
 /**
  * Where each role's app lives – read by `ProtectedRoute` (the role gate) and by the login's
- * landing (`app/login`, `app/auth/callback`).
+ * landing (`lib/login-return.ts`).
  *
  * Editors and admins: the whole app, starting on the board. A viewer (the read-only role):
  *

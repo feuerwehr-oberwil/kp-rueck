@@ -12,6 +12,7 @@ import { RegieStoerung } from "@/components/training/regie-stoerung"
 import { RegieSwitches } from "@/components/training/regie-switches"
 import { PausedNote, RegieRunStrip, RegieTimeline } from "@/components/training/regie-timeline"
 import { TrainingEventPicker } from "@/components/training/training-event-picker"
+import { useAuth } from "@/lib/contexts/auth-context"
 import { useEvent } from "@/lib/contexts/event-context"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
@@ -85,14 +86,15 @@ function RegieBody() {
 export default function TrainingPage() {
   const t = useTranslations("training")
   const { selectedEvent, isEventLoaded } = useEvent()
+  const { isAuthenticated } = useAuth()
   const router = useRouter()
 
-  // No Ereignis selected: pick one on /events first.
+  // No Ereignis selected: pick one on /events first. An ended session goes to the login instead.
   useEffect(() => {
-    if (isEventLoaded && !selectedEvent) {
+    if (isAuthenticated && isEventLoaded && !selectedEvent) {
       router.push('/events')
     }
-  }, [isEventLoaded, selectedEvent, router])
+  }, [isAuthenticated, isEventLoaded, selectedEvent, router])
 
   if (!selectedEvent) {
     return (

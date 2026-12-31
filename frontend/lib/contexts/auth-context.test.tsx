@@ -101,6 +101,11 @@ describe("passwordless local login on mount", () => {
 
     expect(result.current.user).toBeNull()
     expect(client.localLogin).toHaveBeenCalledTimes(1)
+    // The next login starts at its home; a login makes the next ended session an ended one again.
+    expect(result.current.signedOut).toBe(true)
+    client.login.mockResolvedValue(EDITOR)
+    await act(async () => void await result.current.login("someone", "secret"))
+    expect(result.current.signedOut).toBe(false)
   })
 })
 

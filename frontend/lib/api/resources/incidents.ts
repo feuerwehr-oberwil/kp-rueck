@@ -58,8 +58,8 @@ export class IncidentsApi {
     return httpRequest<ApiIncident[]>(`/api/incidents/board?event_id=${encodeURIComponent(eventId)}`)
   }
 
-  async getIncident(id: string): Promise<ApiIncident> {
-    return httpRequest<ApiIncident>(`/api/incidents/${id}`)
+  async getIncident(id: string, options?: { skipToast?: boolean }): Promise<ApiIncident> {
+    return httpRequest<ApiIncident>(`/api/incidents/${id}`, options)
   }
 
   async createIncident(data: ApiIncidentCreate): Promise<ApiIncident> {

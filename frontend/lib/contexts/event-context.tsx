@@ -44,6 +44,9 @@ interface EventContextType {
 const EventContext = createContext<EventContextType | undefined>(undefined)
 
 const SELECTED_EVENT_KEY = 'kp-rueck-selected-event'
+
+/** For the page load that follows: the Microsoft callback leaves its document (app/auth/callback). */
+export const rememberEvent = (eventId: string) => writeItem(SELECTED_EVENT_KEY, eventId)
 /** How long after a failed read of the list or the remembered Ereignis the next one goes out. */
 const REREAD_MS = 10_000
 /** The title of the selected Ereignis, remembered beside its id (`restoringEvent`). */
