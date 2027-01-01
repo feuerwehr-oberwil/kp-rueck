@@ -452,12 +452,49 @@ def _offer(
 NO_POINT = {"location_lat": None, "location_lng": None}
 
 
-@pytest.mark.parametrize("leader_takes", [True, False])
-def test_opposite_answers_to_a_new_address_are_one_conflict_with_the_point(leader_takes: bool):
-    base = _incident(**OLD_PLACE, **_offer(lat=47.52))
-    taken = _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
-    refused = _incident(**OLD_PLACE, **_offer("refused", lat=47.52))
-    lead, other = (taken, refused) if leader_takes else (refused, taken)
+def _at(place: dict, answer: str | None = None, address: str = "Teststrasse 82", **more):
+    return _incident(**place, **_offer(answer, address, **more))
+
+
+THIRD = {"address": "Teststrasse 90", "revision": 103}
+BARE = _incident(**OLD_PLACE, address_offer=None)
+OPEN = _at(OLD_PLACE, lat=47.52)
+TAKEN = _at(NEW_PLACE, "taken", lat=47.52)
+
+
+@pytest.mark.parametrize("swapped", [False, True])
+@pytest.mark.parametrize(
+    ("base", "one", "two"),
+    [
+        pytest.param(OPEN, TAKEN, _at(OLD_PLACE, "refused", lat=47.52), id="opposite answers"),
+        pytest.param(
+            BARE,
+            _at(OLD_PLACE, "refused", "Oberwil (BL), Teststrasse 82", revision=None),
+            TAKEN,
+            id="opposite answers, one without a version and in another spelling",
+        ),
+        pytest.param(OPEN, TAKEN, _at(OLD_PLACE, **THIRD), id="one took it, the other has a third address"),
+        pytest.param(OPEN, TAKEN, _at(OLD_PLACE, "withdrawn", revision=103), id="one took it, the alarm took it back"),
+        pytest.param(
+            OPEN,
+            _at(OLD_PLACE, "withdrawn", revision=103),
+            _at(NEW_PLACE, None, "Teststrasse 28", revision=103),
+            id="back to the first address: withdrawn here, offered there",
+        ),
+        pytest.param(BARE, _at(OLD_PLACE, revision=105), _at(OLD_PLACE, **THIRD), id="two open offers"),
+        pytest.param(
+            OPEN, _at({**OLD_PLACE, "location_address": "Teststrasse 30"}, lat=47.52), TAKEN, id="typed and taken"
+        ),
+        pytest.param(
+            BARE,
+            _incident(**{**OLD_PLACE, "location_address": "Teststrasse 30"}, address_offer=None),
+            _incident(**{**OLD_PLACE, "location_lat": 47.6, "location_lng": 7.6}, address_offer=None),
+            id="the address typed, the point moved",
+        ),
+    ],
+)
+def test_two_decisions_about_the_place_are_one_conflict(base, one, two, swapped):
+    lead, other = (two, one) if swapped else (one, two)
 
     plan = _merge([base], [lead], [other])
 
@@ -467,97 +504,23 @@ def test_opposite_answers_to_a_new_address_are_one_conflict_with_the_point(leade
     assert {**lead, **{col: value["lost"] for col, value in conflict["columns"].items()}} == other
 
 
-@pytest.mark.parametrize("leader_takes", [True, False])
-def test_an_address_taken_on_one_side_gets_the_point_the_other_side_found(leader_takes: bool):
-    base = _incident(**OLD_PLACE, **_offer())
-    taken = _incident(**{**NEW_PLACE, **NO_POINT}, **_offer("taken"))
-    found = _incident(**OLD_PLACE, **_offer(lat=47.52))
+@pytest.mark.parametrize("swapped", [False, True])
+@pytest.mark.parametrize(
+    ("base", "one", "two", "merged"),
+    [
+        pytest.param(BARE, BARE, OPEN, OPEN, id="only one side has the offer"),
+        pytest.param(OPEN, OPEN, TAKEN, TAKEN, id="only one side answered"),
+        pytest.param(OPEN, _at(OLD_PLACE, lat=47.52, revision=105), TAKEN, TAKEN, id="the same offer, confirmed"),
+        pytest.param(
+            _at(OLD_PLACE), _at({**NEW_PLACE, **NO_POINT}, "taken"), TAKEN, TAKEN, id="only the point is missing"
+        ),
+    ],
+)
+def test_one_decision_about_the_place_stands_whole(base, one, two, merged, swapped):
+    plan = _merge([base], *([two], [one]) if swapped else ([one], [two]))
 
-    plan = _merge([base], *([taken], [found]) if leader_takes else ([found], [taken]))
-
-    assert plan.merged[_key(base)] == _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
+    assert plan.merged[_key(base)] == merged
     assert plan.conflicts == 0
-
-
-def test_the_same_answer_on_both_sides_keeps_the_point_one_of_them_had():
-    base = _incident(**OLD_PLACE, **_offer())
-    without = _incident(**{**NEW_PLACE, **NO_POINT}, **_offer("taken"))
-    with_point = _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
-
-    plan = _merge([base], [without], [with_point])
-
-    assert plan.merged[_key(base)] == with_point
-    assert plan.conflicts == 0
-
-
-@pytest.mark.parametrize("answer", ["taken", "refused"])
-def test_a_third_address_still_asks_after_the_second_was_answered_on_the_other_side(answer: str):
-    base = _incident(**OLD_PLACE, **_offer(lat=47.52))
-    place = NEW_PLACE if answer == "taken" else OLD_PLACE
-    answered = _incident(**place, **_offer(answer, lat=47.52))
-    third = _offer(address="Teststrasse 90", revision=103)
-
-    plan = _merge([base], [answered], [_incident(**OLD_PLACE, **third)])
-
-    assert plan.merged[_key(base)] == _incident(**place, **third)
-    assert plan.conflicts == 0
-
-
-def test_an_offer_that_one_side_alone_has_is_taken_over():
-    base = _incident(**OLD_PLACE, address_offer=None)
-    offered = _incident(**OLD_PLACE, **_offer())
-
-    assert _merge([base], [base], [offered]).merged[_key(base)] == offered
-
-
-@pytest.mark.parametrize("leader_took", [True, False])
-@pytest.mark.parametrize("revision", [101, None])
-def test_opposite_answers_clash_without_a_shared_offer_and_in_two_spellings(leader_took: bool, revision: int | None):
-    base = _incident(**OLD_PLACE, address_offer=None)
-    refused = _incident(**OLD_PLACE, **_offer("refused", "Oberwil (BL), Teststrasse 82", revision=revision))
-    taken = _incident(**NEW_PLACE, **_offer("taken", revision=revision))
-    lead, other = (taken, refused) if leader_took else (refused, taken)
-
-    plan = _merge([base], [lead], [other])
-
-    assert plan.merged[_key(base)] == lead
-    assert plan.conflicts == 1
-
-
-@pytest.mark.parametrize("leader_has_it", [True, False])
-def test_an_offer_the_alarm_took_back_on_one_side_does_not_come_back(leader_has_it: bool):
-    base = _incident(**OLD_PLACE, **_offer())
-    withdrawn = _incident(**OLD_PLACE, **_offer("withdrawn", revision=103))
-    point_found = _incident(**OLD_PLACE, **_offer(lat=47.52))
-
-    plan = _merge([base], *([withdrawn], [point_found]) if leader_has_it else ([point_found], [withdrawn]))
-
-    assert plan.merged[_key(base)] == withdrawn
-    assert plan.conflicts == 0
-
-
-@pytest.mark.parametrize("leader_took", [True, False])
-def test_taking_an_address_the_alarm_took_back_is_a_conflict(leader_took: bool):
-    base = _incident(**OLD_PLACE, **_offer(lat=47.52))
-    withdrawn = _incident(**OLD_PLACE, **_offer("withdrawn", lat=47.52, revision=103))
-    taken = _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
-    lead, other = (taken, withdrawn) if leader_took else (withdrawn, taken)
-
-    plan = _merge([base], [lead], [other])
-
-    assert plan.merged[_key(base)] == lead
-    assert plan.conflicts == 1
-
-
-def test_an_address_typed_on_one_side_and_taken_on_the_other_is_one_conflict():
-    base = _incident(**OLD_PLACE, **_offer(lat=47.52))
-    typed = _incident(**{**OLD_PLACE, "location_address": "Teststrasse 30"}, **_offer(lat=47.52))
-    taken = _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
-
-    plan = _merge([base], [typed], [taken])
-
-    assert plan.merged[_key(base)] == typed  # not the typed address at the point of the other one
-    assert plan.conflicts == 1
 
 
 def test_the_newer_version_of_an_alarm_stands_with_its_own_place():

@@ -154,7 +154,7 @@ async def receive_divera_webhook(
     await check_webhook_secret(db, request, label="Divera webhook")
 
     try:
-        emergency = await store_or_take_repeat(db, payload)
+        emergency = await store_or_take_repeat(db, payload, poll_follows=divera_poller.is_polling)
         if emergency is None:
             logger.info("Repeated Divera webhook: ID %s", payload.id)
             return schemas.DiveraWebhookDuplicate(status="ok", message="Duplicate emergency ignored")

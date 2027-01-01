@@ -13,7 +13,7 @@ from app.database import AppSession
 from app.models import DiveraEmergency, Event, Incident, Setting, User
 from app.schemas import DiveraWebhookPayload
 from app.services.address_display import same_place
-from app.services.divera_poller import _take_polled_repeats
+from app.services.divera_poller import DiveraPoller, _take_polled_repeats
 
 SECRET = "test_secret"
 OLD, NEW, THIRD = (f"Oberwil (BL), Teststrasse {n}" for n in (28, 82, 90))
@@ -296,6 +296,32 @@ async def test_an_alarm_stored_before_the_column_knows_its_version_from_the_payl
     assert (await _alarm(db_session)).address == THIRD
 
 
+@pytest.mark.parametrize(("polls", "asks"), [(True, None), (False, NEW)])
+async def test_a_late_copy_without_its_version_waits_for_the_poll(
+    editor_client, db_session, board, monkeypatch, polls, asks
+):
+    """Without a poll nothing would bring the real state: then the copy counts, and the band asks."""
+    monkeypatch.setattr(DiveraPoller, "is_polling", polls)
+    for version, address in ((100, OLD), (101, NEW), (103, THIRD)):
+        await _deliver(editor_client, address, ts_update=version)
+    card = await _card(db_session)
+    assert await _answer(editor_client, card, THIRD, take=False) == 200
+    await _deliver(editor_client, NEW)
+    assert await _shown(editor_client, card) == asks
+    await _deliver(editor_client, THIRD, ts_update=103)
+    assert await _shown(editor_client, card) == (THIRD if asks else None)
+
+
+@pytest.mark.parametrize("via", ["webhook", "poll"])
+async def test_an_offer_takes_the_version_that_confirms_it_and_keeps_its_answer(editor_client, db_session, board, via):
+    await _deliver(editor_client, OLD, ts_update=100)
+    await _deliver(editor_client, NEW, ts_update=101)
+    assert await _answer(editor_client, await _card(db_session), NEW, take=False) == 200
+    await _deliver(editor_client, NEW, via, ts_update=105)
+    card = await _card(db_session)
+    assert (card.address_offer["revision"], card.address_offer["answer"]) == (105, "refused")
+
+
 async def test_an_offer_the_alarm_took_back_stays_on_the_card_as_withdrawn(editor_client, db_session, board):
     for version, address in enumerate((OLD, NEW, OLD), start=100):
         await _deliver(editor_client, address, ts_update=version)
@@ -346,6 +372,10 @@ async def test_a_repeat_without_an_address_changes_nothing(editor_client, db_ses
         ("12, Bahnhofstrasse, Pratteln", "Bahnhofstrasse 12, Pratteln", True),
         ("12a, Bahnhofstrasse, Pratteln", "Pratteln, Bahnhofstrasse 12 A", True),
         ("Teststrasse 1 1", "Teststrasse 11", False),
+        ("Oberwil, Teststrasse, 12", "Oberwil, Teststrasse, 14", False),
+        ("Oberwil, Teststrasse, 12", "Oberwil, Teststrasse", False),
+        ("12, 14, Teststrasse, Oberwil", "14, Teststrasse, Oberwil", False),
+        ("Region 1, Teststrasse, Oberwil", "Region 2, Teststrasse, Oberwil", False),
         ("Bahnhof, Rheinfelden, Schweiz", "Bahnhof, Rheinfelden, Deutschland", False),
         ("Bahnhof, Rheinfelden, Schweiz/Suisse/Svizzera/Svizra", "Bahnhof, Rheinfelden, Switzerland", True),
         ("Teststrasse 28", "Teststrasse 28, Oberwil, Schweiz", True),

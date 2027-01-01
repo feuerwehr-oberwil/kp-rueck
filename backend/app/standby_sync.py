@@ -67,10 +67,8 @@ LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
 # took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
 # archive time and the other side's name would name somebody who did not archive at that time.
 PAIRED = {"archived_by": "archived_at"}
-# «Neue Adresse»: the offer and its answer, the address and the map point are one decision
-# (`_merge_place`).
-OFFER = "address_offer"
-PLACE = ("location_address", "location_lat", "location_lng")
+# Where an Einsatz is, and what was answered to «Neue Adresse»: one value (`_merge_place`).
+PLACE = ("location_address", "location_lat", "location_lng", "address_offer")
 
 
 def merge_link_generations(a: int, b: int) -> int:
@@ -329,61 +327,43 @@ def _merge_row(base: Row, lead: Row, other: Row) -> tuple[Row, dict[str, dict[st
             # takes both.
             if owner in clashes:
                 clashes[col] = {"kept": lead.get(col), "lost": other.get(col)}
-    if all(row.get(OFFER, _MISSING) is not _MISSING for row in (lead, other)):
-        _merge_place(base, lead, other, merged, clashes)
+    _merge_place(base, lead, other, merged, clashes)
     _merge_alarm_version(lead, other, merged, clashes)
     return merged, clashes
 
 
 def _merge_place(base: Row, lead: Row, other: Row, merged: Row, clashes: dict[str, dict[str, Any]]) -> None:
-    """Address, map point and `address_offer` of an Einsatz are ONE decision when the offer differs.
-
-    The newer offer stands (`_outranks`), with the place of the side that moved the card. The leader's
-    place stands and the other one is ONE conflict when the two cannot both be right: two different
-    answers to one version, two different places, or a move against a newer answer. An open offer is
-    never lost in a conflict. Of one version or one place, a point only one side has is kept.
-    """
-    if lead[OFFER] == other[OFFER]:
-        return
-    was, ours, theirs = (tuple(row.get(col) for col in PLACE) for row in (base, lead, other))
-    winner, loser = (other, lead) if _outranks(other[OFFER], lead[OFFER]) else (lead, other)
-    offer, late = winner[OFFER], loser[OFFER] or {}
-    same_revision = offer["revision"] == late.get("revision")
-    same_version = same_revision and (offer["revision"] is not None or offer["address"] == late.get("address"))
-    moved = other if ours == was else lead
-    opposite = same_revision and offer["answer"] and late.get("answer") and offer["answer"] != late["answer"]
-    only_a_point = ours[0] == theirs[0] and None in (ours[1], theirs[1])
-    two_places = was not in (ours, theirs) and not only_a_point
-    against = offer["answer"] and moved is loser and not same_version
-
-    for col in (*PLACE, OFFER):
+    """`PLACE` merged as ONE value: a change only one side made is taken whole; where both changed it,
+    the leader's stands whole and the other one is ONE conflict – unless only a map point is missing."""
+    cols = [col for col in PLACE if col in lead and col in other]
+    base, lead, other = ({col: row.get(col) for col in cols} for row in (base, lead, other))
+    for col in cols:
         clashes.pop(col, None)
-    if ours != theirs and (opposite or two_places or against):
-        for col in (*PLACE, OFFER) if offer["answer"] else PLACE:
-            merged[col] = lead.get(col)
-            clashes[col] = {"kept": lead.get(col), "lost": other.get(col)}
-        if not offer["answer"]:
-            merged[OFFER] = offer
+    was, ours, theirs = _decided(base), _decided(lead), _decided(other)
+    if ours == theirs:
         return
-    if same_version and offer["lat"] is None:
-        offer = {**offer, "lat": late["lat"], "lng": late["lng"]}
-    address, *point = ours if moved is lead else theirs
-    if point[0] is None and was not in (ours, theirs):
-        point = list(theirs[1:])
-    if point[0] is None and offer["answer"] == "taken" and address == offer["address"]:
-        point = [offer["lat"], offer["lng"]]
-    merged.update(zip((*PLACE, OFFER), (address, *point, offer), strict=True))
+    if was in (ours, theirs):
+        merged.update(other if ours == was else lead)
+    elif _decided(filled := _with_points(lead, other)) == _decided(_with_points(other, lead)):
+        merged.update(filled)
+    else:
+        merged.update(lead)
+        clashes.update({col: {"kept": lead[col], "lost": other[col]} for col in cols})
 
 
-def _outranks(offer: Row | None, than: Row | None) -> bool:
-    """The higher version; of one version, the answered one. Two addresses without a version cannot
-    be put in order: the open one stands, so the band asks."""
-    if offer is None or than is None:
-        return offer is not None
-    if offer["revision"] != than["revision"]:
-        return (offer["revision"] or 0) > (than["revision"] or 0)
-    ordered = offer["revision"] is not None or offer["address"] == than["address"]
-    return bool(offer["answer"]) is ordered and bool(than["answer"]) is not ordered
+def _decided(place: Row) -> Row:
+    """`PLACE` without the version of its offer: nobody decides that one."""
+    return {**place, "address_offer": {**(place.get("address_offer") or {}), "revision": None}}
+
+
+def _with_points(place: Row, by: Row) -> Row:
+    """`place` with the map points it lacks, of the card and of its offer, from `by`."""
+    offer, late = place.get("address_offer"), by.get("address_offer")
+    if offer and late and offer["lat"] is None:
+        place = {**place, "address_offer": {**offer, "lat": late["lat"], "lng": late["lng"]}}
+    if "location_lat" in place and place["location_lat"] is None:
+        place = {**place, "location_lat": by["location_lat"], "location_lng": by["location_lng"]}
+    return place
 
 
 def _merge_alarm_version(lead: Row, other: Row, merged: Row, clashes: dict[str, dict[str, Any]]) -> None:

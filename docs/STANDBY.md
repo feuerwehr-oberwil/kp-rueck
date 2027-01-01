@@ -61,8 +61,9 @@ alarms keep writing to it. When the two meet again, per row and field:
   choice: this version, the other one, or for text **«Beide zusammen»**, both one below the
   other in a field that can be rewritten. Editors can read the details on either system and
   decide on the leading system. Viewers see the number of open conflicts;
-- «Neue Adresse» on an Einsatz: the newer version of the alarm stands, and address, map point and
-  answer stay together. «Ändern» on one system and × on the other is one conflict;
+- address, map point and «Neue Adresse» (the offered address and its answer) of an Einsatz are one
+  value: changed on one side only, it is taken whole; changed on both, the leader's stands whole and
+  the other side's is one conflict. Only a missing map point is filled in without one;
 - deleted on one side, changed on the other: the leader decides; the Einsatz stays when the
   leader changed it, and the deletion waits in the list («Löschen»), and vice versa
   («Wiederherstellen»);

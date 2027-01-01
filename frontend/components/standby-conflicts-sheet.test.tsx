@@ -123,7 +123,7 @@ describe('StandbyConflictsSheet', () => {
     expect(within(card).queryByRole('button', { name: 'Übernehmen' })).not.toBeInTheDocument()
   })
 
-  it('names address and map point of two different answers to «Neue Adresse», not the record behind them', async () => {
+  it('names address, map point and answer of two different answers to «Neue Adresse»', async () => {
     mocks.getStandbyConflicts.mockResolvedValue({
       decidable: true,
       conflicts: [
@@ -133,16 +133,21 @@ describe('StandbyConflictsSheet', () => {
             location_address: { kept: 'Teststrasse 28', lost: 'Teststrasse 82', text: true },
             location_lat: { kept: 47.51, lost: 47.52, text: false },
             location_lng: { kept: 7.55, lost: 7.56, text: false },
-            address_offer: { kept: { answer: 'refused' }, lost: { answer: 'taken' }, text: false },
+            address_offer: {
+              kept: { address: 'Teststrasse 82', answer: 'refused' },
+              lost: { address: 'Teststrasse 82', answer: 'taken' },
+              text: false,
+            },
           },
         },
       ],
     })
     renderSheet()
 
-    const other = await screen.findByRole('radio', { name: /Teststrasse 82/ })
+    const other = await screen.findByRole('radio', { name: /Einsatzort: Teststrasse 82/ })
     expect(other).toHaveTextContent('Einsatzort: Teststrasse 82')
     expect(other).toHaveTextContent('Breitengrad: 47.52')
-    expect(other).not.toHaveTextContent('answer')
+    expect(other).toHaveTextContent('Neue Adresse: Teststrasse 82 – übernommen')
+    expect(screen.getByRole('radio', { name: /Einsatzort: Teststrasse 28/ })).toHaveTextContent('Neue Adresse: Teststrasse 82 – abgelehnt')
   })
 })

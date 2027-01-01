@@ -234,8 +234,8 @@ def _place(address: str | None, home_city: str) -> tuple[set[str], tuple[set[str
         elif _is_country_part(component):
             countries.update(_COUNTRY_CODES[name.strip().lower()] for name in component.split("/") if name.strip())
         elif _HOUSE_NUMBER_RE.fullmatch(component):
-            number = f" {component.lower()}"  # «12, Bahnhofstrasse»: the number of the component after it
-        elif not _DISTRICT_RE.match(component):
+            number += f" {component.lower()}"  # «12, Bahnhofstrasse»: the number of the component after it
+        elif not _DISTRICT_RE.match(component) or re.search(r"\d", component):
             if postcode := _POSTCODE_PREFIX_RE.match(component):
                 postcodes.add(postcode.group().strip())
             name, canton = _parse_city_part(component)
@@ -245,7 +245,7 @@ def _place(address: str | None, home_city: str) -> tuple[set[str], tuple[set[str
             number = ""
     abroad = home_canton and (cantons - {home_canton} or countries - {"ch"})
     if any(name in home_names for name in names) and not abroad:
-        return {name for name in names if name not in home_names}, (postcodes, cantons, countries)
+        return {*names, number} - {"", *home_names}, (postcodes, cantons, countries)
     return {*names, number, *postcodes, *cantons, *countries} - {""}, (set(), set(), set())
 
 

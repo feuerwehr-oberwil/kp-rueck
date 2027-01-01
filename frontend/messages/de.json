@@ -5495,6 +5495,12 @@
       },
       "einsatz": "Einsatz {number}",
       "unknownSubject": "Ereignis",
+      "offer": {
+        "open": "offen",
+        "taken": "übernommen",
+        "refused": "abgelehnt",
+        "withdrawn": "von Divera zurückgenommen"
+      },
       "columns": {
         "description": "Meldung",
         "title": "Titel",
@@ -5502,6 +5508,7 @@
         "location_address": "Einsatzort",
         "location_lat": "Breitengrad",
         "location_lng": "Längengrad",
+        "address_offer": "Neue Adresse",
         "contact": "Kontakt / Melder",
         "contact_phone": "Telefonnummer",
         "internal_notes": "Notizen",

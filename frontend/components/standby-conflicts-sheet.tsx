@@ -23,9 +23,11 @@ import { cn } from '@/lib/utils'
 type Choice = 'kept' | 'other' | 'both'
 type Side = ApiStandbyConflict['kept_on']
 
-// Columns that follow whatever is chosen and are never shown: the sync's stamps, and the record
-// behind «Neue Adresse» (its address and map point are columns of their own).
-const BOOKKEEPING = new Set(['updated_at', 'last_activity_at', 'address_offer'])
+// Columns that follow whatever is chosen and are never shown: the sync's stamps.
+const BOOKKEEPING = new Set(['updated_at', 'last_activity_at'])
+
+/** The record behind «Neue Adresse», as the sync sends it (backend `models.AddressOffer`). */
+type AddressOffer = { address: string; answer: 'taken' | 'refused' | 'withdrawn' | null }
 
 function time(iso: string | null): string {
   return formatTime(iso)
@@ -137,6 +139,10 @@ function display(column: string, value: unknown, t: T): string {
   if (value === null || value === undefined || value === '') return t('empty')
   if (column === 'status' && typeof value === 'string') return getOperationStatusLabel(value)
   if (column === 'archived_at' && typeof value === 'string') return formatDateTime(value)
+  if (column === 'address_offer') {
+    const offer = value as AddressOffer
+    return `${offer.address} – ${t(`offer.${offer.answer ?? 'open'}`)}`
+  }
   if (typeof value === 'boolean') return t(value ? 'yes' : 'no')
   return typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value)
 }

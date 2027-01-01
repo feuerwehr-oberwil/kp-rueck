@@ -5495,6 +5495,12 @@
       },
       "einsatz": "Intervention {number}",
       "unknownSubject": "Événement",
+      "offer": {
+        "open": "sans réponse",
+        "taken": "reprise",
+        "refused": "refusée",
+        "withdrawn": "retirée par Divera"
+      },
       "columns": {
         "description": "Message",
         "title": "Titre",
@@ -5502,6 +5508,7 @@
         "location_address": "Lieu d’intervention",
         "location_lat": "Latitude",
         "location_lng": "Longitude",
+        "address_offer": "Nouvelle adresse",
         "contact": "Contact / annonceur",
         "contact_phone": "Numéro de téléphone",
         "internal_notes": "Notes",
