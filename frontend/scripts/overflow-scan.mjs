@@ -345,6 +345,7 @@ function visits(links) {
     { id: 'events', path: '/events' },
     { id: 'events-create', path: '/events?action=create' },
     { id: 'events-figures', path: '/events', act: async (p) => { await click(p, /^Aktionen$/); await click(p, /Kennzahlen|Übungsauswertung/, { role: 'menuitem', wait: 1500 }) } },
+    { id: 'events-rename', path: '/events', desktopOnly: true, act: async (p) => { await click(p, /^Aktionen$/); await click(p, /^Umbenennen$/, { role: 'menuitem' }) } },
     { id: 'help', path: '/help' },
     { id: 'resources', path: '/resources' },
     { id: 'training', path: '/training' },
