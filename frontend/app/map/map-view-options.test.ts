@@ -80,6 +80,14 @@ describe("useMapViewOptions", () => {
     expect(result.current[0].colorBy).toBe('vehicle')
   })
 
+  it("keeps a colouring the operator picked while the routes showed", () => {
+    const first = renderHook(() => useMapViewOptions())
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showGroupRoutes' }))
+    act(() => first.result.current[1]({ type: 'colorBy', colorBy: 'type' }))
+    first.unmount()
+    expect(renderHook(() => useMapViewOptions()).result.current[0]).toMatchObject({ showGroupRoutes: true, colorBy: 'type' })
+  })
+
   it("stores only the switch that changed, so another window's switches stay", () => {
     const { result } = renderHook(() => useMapViewOptions())
     // Another window switched the vehicles off after this one had read the store.

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { ChevronDown, List } from "lucide-react"
 import { PRIORITY_MARKER_COLORS, incidentPinRings, incidentPinSize } from "@/lib/map-colors"
@@ -122,6 +122,7 @@ export function MapLegend({
   onUnfold,
   floating = false,
   remember = false,
+  viewRestores = 0,
 }: {
   colorBy?: ColorByDimension
   colorGroups?: ColorGroup[]
@@ -148,6 +149,8 @@ export function MapLegend({
   floating?: boolean
   /** The operator's own open / close is remembered on this device (`/map`; not the wall screen). */
   remember?: boolean
+  /** Counts the page's restores of a remembered view (`useLegendOpen`). */
+  viewRestores?: number
 }) {
   const t = useTranslations('map')
   // For priority the markers use the built-in priority colours (static legend
@@ -163,21 +166,7 @@ export function MapLegend({
   const compact = useCompactMap()
   // `chooseOpen` is the operator's own press, and the one that is remembered: a legend a layer
   // opened (`setOpen`, below) is not their choice for the next visit.
-  const { open, setOpen, chooseOpen } = useLegendOpen(remember)
-
-  // A "Färben nach" dimension is unreadable without its key — arbitrary colours
-  // with nothing to map them back to. So selecting one always brings the legend
-  // back up, even if it was folded away or we're on mobile. It can still be
-  // closed again afterwards; this only overrides the *default*.
-  // Only on an actual CHANGE, not on mount: a persisted non-priority colouring
-  // would otherwise force the panel open on every page load, including on
-  // mobile where the documented default is closed.
-  const previousColorBy = useRef(colorBy)
-  useEffect(() => {
-    const changed = previousColorBy.current !== colorBy
-    previousColorBy.current = colorBy
-    if (changed && colorBy !== "priority") setOpen(true)
-  }, [colorBy, setOpen])
+  const { open, setOpen, chooseOpen } = useLegendOpen(remember, colorBy, viewRestores)
 
   // The same for the surface-water layer: its colours and its limits are only here.
   const surfaceWaterOn = surfaceWater !== null

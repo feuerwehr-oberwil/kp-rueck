@@ -34,10 +34,10 @@ describe("the map's remembered camera", () => {
 
 describe("the map's session", () => {
   it("keeps one per Ereignis", () => {
-    writeMapSession("sturm", { editor: { kind: "reko", personId: "p1" }, searchQuery: "Haupt" })
+    writeMapSession("sturm", { editor: "reko", searchQuery: "Haupt" })
     expect(readMapSession("uebung")).toBeNull()
     writeMapSession("uebung", { editor: null, searchQuery: "Bach" })
-    expect(readMapSession("sturm")).toEqual({ editor: { kind: "reko", personId: "p1" }, searchQuery: "Haupt" })
+    expect(readMapSession("sturm")).toEqual({ editor: "reko", searchQuery: "Haupt" })
     expect(readMapSession("uebung")).toEqual({ editor: null, searchQuery: "Bach" })
   })
 })

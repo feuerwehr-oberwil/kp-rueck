@@ -98,8 +98,9 @@ function selectedLabelBox(map: MlMap, lngLat: [number, number]) {
  * `quietId`: the Einsatz that came selected with the header link «Karte» or `G M`. It is selected
  * without a flight – the map keeps the view the operator left – until `trigger` asks for one.
  *
- * One flight per selection (and per `trigger`), started when the Einsatz is on the map: a link
- * can select it before the Einsätze have loaded. `onFlown` reports the end of that flight.
+ * `waitForTarget` (`/map`): a link can select the Einsatz before the Einsätze have loaded, so the
+ * flight waits until it is on the map, and then happens once per selection and `trigger`. Without
+ * it (the wall screen) a selection whose pin is not there leaves the camera where it is.
  */
 export function usePanToSelected(
   map: MlMap | null,
@@ -109,7 +110,7 @@ export function usePanToSelected(
   compact: boolean,
   padding: FitPadding,
   quietId: string | null = null,
-  onFlown?: (incidentId: string) => void,
+  waitForTarget = false,
 ) {
   // The incidents are read, not depended on: a poll tick must not re-fly the map.
   const incidentsRef = useRef(incidents)
@@ -130,12 +131,11 @@ export function usePanToSelected(
 
   // Read, not depended on: the page lets the quiet id go when the selection moves on, and that
   // alone must not fly the map.
-  const staysQuiet = useEffectEvent(() => selectedIncidentId === quietId && trigger === 0)
+  const staysQuiet = useEffectEvent(() => selectedIncidentId === quietId)
 
-  const reportFlown = useEffectEvent((incidentId: string) => onFlown?.(incidentId))
-  // Waited for, then not flown to again: the same Einsatz coming back under a status filter, or
-  // a map rebuilt after a graphics failure, keeps the view.
-  const targetOnMap = incidents.some((inc) => inc.id === selectedIncidentId && isLocatedIncident(inc))
+  // Waited for, then not flown to again: the same Einsatz coming back under a status filter
+  // keeps the view.
+  const targetOnMap = waitForTarget && incidents.some((inc) => inc.id === selectedIncidentId && isLocatedIncident(inc))
   const flownFor = useRef<string | null>(null)
 
   useEffect(() => {
@@ -144,7 +144,7 @@ export function usePanToSelected(
       return
     }
     const flight = `${selectedIncidentId}:${trigger}`
-    if (!map || flownFor.current === flight || staysQuiet()) return
+    if (!map || staysQuiet() || (waitForTarget && flownFor.current === flight)) return
     const incident = incidentsRef.current.find((inc) => inc.id === selectedIncidentId)
     if (!incident || !incident.location_lat || !incident.location_lng) return
     flownFor.current = flight
@@ -160,9 +160,8 @@ export function usePanToSelected(
     // and `Point.convert(undefined)` throws – the «Kartenfehler» on every desktop hop from a
     // selected card to the map (19.11.2026).
     const offset = focusOffsetFor(center)
-    map.once("moveend", () => reportFlown(selectedIncidentId))
     map.flyTo({ center, zoom: clamped, ...(offset ? { offset } : {}), duration: 800 })
-  }, [map, selectedIncidentId, trigger, targetOnMap])
+  }, [map, selectedIncidentId, trigger, targetOnMap, waitForTarget])
 }
 
 /** Zoom in on a specific vehicle by name (keyboard shortcuts 1-5). */

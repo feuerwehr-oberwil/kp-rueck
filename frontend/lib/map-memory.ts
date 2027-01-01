@@ -12,7 +12,8 @@ import { isRecord, readJson, writeJson } from "@/lib/utils/safe-storage"
 
 /**
  * The header link «Karte» and `G M`: the Einsatz stays selected and the map keeps its view. A plain
- * `/map?highlight=<id>` is «auf Karte» on one Einsatz and flies to it.
+ * `/map?highlight=<id>` is «auf Karte» on one Einsatz and flies to it. The page reads which of
+ * the two from the address of each navigation.
  */
 const KEEP_VIEW_PARAM = "view"
 const KEEP_VIEW_VALUE = "keep"
@@ -63,29 +64,19 @@ export function writeMapCamera(eventId: string, camera: MapCamera): void {
   writeJson(CAMERA_STORAGE_KEY, Object.fromEntries([...others.slice(-(CAMERA_EVENTS_KEPT - 1)), [eventId, camera]]))
 }
 
-/** The rail editor that is open – the desk's three modes that swap the Einsätze list. */
-export type MapRailEditor =
-  | { kind: "planning"; groupId: string | null }
-  | { kind: "reko"; personId: string | null }
-  | { kind: "closures" }
+/** The rail editor that is open – the desk's three modes that swap the Einsätze list. Only which
+ *  one: it comes back without its Auftrag or Reko person, which may be gone by then. */
+export type MapRailEditor = "planning" | "reko" | "closures"
 
 export interface MapSession {
   editor: MapRailEditor | null
   searchQuery: string
 }
 
-export const EMPTY_MAP_SESSION: MapSession = { editor: null, searchQuery: "" }
-
 const SESSION_STORAGE_KEY = "kp-map-session"
 
-const isNullableString = (value: unknown): value is string | null => value === null || typeof value === "string"
-
-function isRailEditor(value: unknown): value is MapRailEditor {
-  if (!isRecord(value)) return false
-  if (value.kind === "planning") return isNullableString(value.groupId)
-  if (value.kind === "reko") return isNullableString(value.personId)
-  return value.kind === "closures"
-}
+const isRailEditor = (value: unknown): value is MapRailEditor =>
+  value === "planning" || value === "reko" || value === "closures"
 
 const isMapSession = (value: unknown): value is MapSession =>
   isRecord(value) && typeof value.searchQuery === "string" && (value.editor === null || isRailEditor(value.editor))

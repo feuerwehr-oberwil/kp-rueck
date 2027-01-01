@@ -15,6 +15,10 @@ import { cookieHeaderFor, createEventWithIncident, dismissOverlays, selectEvent 
  * lib/map-memory.ts), but the map keeps the view the operator left: no fit, no flight.
  */
 
+/** The view this browser remembers for the Ereignis – written at the end of every map move. */
+const rememberedCamera = (page: Page, eventId: string) =>
+  page.evaluate((id) => JSON.parse(localStorage.getItem('kp-map-camera') ?? '{}')[id] ?? null, eventId);
+
 /** Where the Einsatz' pin stands on the screen – the live camera, read off the map. (Not its
  *  label: that one changes sides.) The fixture has one Einsatz, so one pin. */
 const pinSpot = async (page: Page) => {
@@ -60,20 +64,20 @@ test('«Auf Karte zeigen» flies to the Einsatz, the header link keeps the view'
 
   // The operator drags the map away from the Einsatz, and leaves for the board.
   const box = (await map.boundingBox())!;
+  // The flight (800 ms) has ended and stored its view, so the next stored view is the drag's.
+  await authenticatedPage.waitForTimeout(1_000);
   const flownTo = await pinSpot(authenticatedPage);
-  await authenticatedPage.mouse.move(box.x + box.width / 4, box.y + box.height / 4);
+  const flownCamera = await rememberedCamera(authenticatedPage, fixture.eventId);
+  expect(flownCamera, 'the flight was remembered').not.toBeNull();
+  // On open map, below the pin and its card: a mouse-up on the zoom buttons does not end the drag.
+  const from = { x: box.x + box.width / 2, y: box.y + box.height * 0.8 };
+  await authenticatedPage.mouse.move(from.x, from.y);
   await authenticatedPage.mouse.down();
-  await authenticatedPage.mouse.move(box.x + box.width / 4 - 200, box.y + box.height / 4 - 120, { steps: 8 });
+  await authenticatedPage.mouse.move(from.x - 200, from.y - 120, { steps: 8 });
   await authenticatedPage.mouse.up();
-  // The drag's glide has ended when the pin stands still.
-  let left = await pinSpot(authenticatedPage);
-  await expect
-    .poll(async () => {
-      const before = left;
-      left = await pinSpot(authenticatedPage);
-      return left.x === before.x && left.y === before.y;
-    })
-    .toBe(true);
+  // The drag (and its glide) has ended when the map has stored the new view.
+  await expect.poll(() => rememberedCamera(authenticatedPage, fixture.eventId)).not.toEqual(flownCamera);
+  const left = await pinSpot(authenticatedPage);
   expect(Math.hypot(left.x - flownTo.x, left.y - flownTo.y)).toBeGreaterThan(150);
   await toBoard();
 

@@ -21,6 +21,8 @@ export type AuftragsEditorChange =
   /** Opens on the last Auftrag, else on `firstGroupId`. */
   | { type: 'open'; firstGroupId: string | null }
   | { type: 'close' }
+  /** Another Ereignis: closed, and the last Auftrag (one of the Ereignis before) is forgotten. */
+  | { type: 'reset' }
   /** The panel's picker, or a new Auftrag – also while closed, when the create finishes late. */
   | { type: 'pickGroup'; groupId: string }
   | { type: 'addMode'; on: boolean }
@@ -38,6 +40,8 @@ export function changeAuftragsEditor(editor: AuftragsEditor, change: AuftragsEdi
       const groupId = editor.groupId ?? change.firstGroupId
       return groupId ? onRoute(groupId) : { kind: 'picking', groupId: null }
     }
+    case 'reset':
+      return AUFTRAGS_EDITOR_CLOSED
     case 'close':
       return editor.kind === 'off' ? editor : { kind: 'off', groupId: editor.groupId }
     case 'pickGroup':

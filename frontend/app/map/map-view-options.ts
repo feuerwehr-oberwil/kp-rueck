@@ -50,7 +50,7 @@ export type MapViewChange =
   | { type: 'rekoColors'; on: boolean }
   | { type: 'weather'; on: boolean }
   /** What this device remembered, read once after mount. */
-  | { type: 'restore'; colorBy: ColorByDimension | null; showWeather: boolean; switches: Partial<SavedSwitches> }
+  | { type: 'restore'; colorBy: ColorByDimension | null; showWeather: boolean; switches: StoredSwitches }
 
 /** The «Ansicht» switches this device remembers as one value, beside «Färben nach» and «Wetter»
  *  (their own keys). The surface-water layer is left out on purpose: it starts off on every load. */
@@ -65,15 +65,19 @@ const SAVED_TOGGLES = [
 ] as const satisfies readonly (keyof MapViewOptions)[]
 const STATUS_GROUPS = ['open', 'active', 'completed'] as const satisfies readonly StatusGroup[]
 type SavedSwitches = Pick<MapViewOptions, (typeof SAVED_TOGGLES)[number] | 'statusFilters'>
+/** What is stored: the switches, and whether «Färben nach» was picked while the routes showed –
+ *  that pick then stands over the routes' own colouring on the next visit, as it did on this one. */
+type StoredSwitches = Partial<SavedSwitches> & { colorPickedOverRoutes?: boolean }
 
 export const MAP_SWITCHES_STORAGE_KEY = 'kp-map-viewSwitches'
 
 /** The stored switches, each taken only when it is a boolean: a value from another build costs
  *  that one switch its memory, not the rest. */
-function readSavedSwitches(): Partial<SavedSwitches> {
+function readSavedSwitches(): StoredSwitches {
   const stored = readJson(MAP_SWITCHES_STORAGE_KEY, isRecord, null)
   if (!stored) return {}
-  const switches: Partial<SavedSwitches> = {}
+  const switches: StoredSwitches = {}
+  if (typeof stored.colorPickedOverRoutes === 'boolean') switches.colorPickedOverRoutes = stored.colorPickedOverRoutes
   for (const option of SAVED_TOGGLES) {
     const value = stored[option]
     if (typeof value === 'boolean') switches[option] = value
@@ -94,11 +98,14 @@ function readSavedSwitches(): Partial<SavedSwitches> {
  * Stores the switches a change moved, merged into what is stored: another window's switches that
  * this change did not touch stay as that window left them. Idempotent.
  */
-function rememberChangedSwitches(before: MapViewOptions, after: MapViewOptions) {
+function rememberChangedSwitches(before: MapViewOptions, after: MapViewOptions, change: MapViewChange) {
   const toggles = SAVED_TOGGLES.filter((option) => before[option] !== after[option])
   const groups = STATUS_GROUPS.filter((group) => before.statusFilters[group] !== after.statusFilters[group])
-  if (toggles.length === 0 && groups.length === 0) return
+  if (toggles.length === 0 && groups.length === 0 && change.type !== 'colorBy') return
   const stored = readSavedSwitches()
+  // A pick while the routes show stands over their colouring; switching the routes starts anew.
+  if (change.type === 'colorBy') stored.colorPickedOverRoutes = before.showGroupRoutes
+  else if (toggles.includes('showGroupRoutes')) stored.colorPickedOverRoutes = false
   for (const option of toggles) stored[option] = after[option]
   if (groups.length > 0) {
     const statusFilters = stored.statusFilters ?? { ...DEFAULT_MAP_VIEW_OPTIONS.statusFilters }
@@ -149,11 +156,13 @@ export function changeMapView(options: MapViewOptions, change: MapViewChange): M
     case 'weather':
       return { ...options, showWeather: change.on }
     case 'restore': {
+      const { colorPickedOverRoutes, ...switches } = change.switches
       // The operator's own pick: under the routes' colouring when a restore ran before this one.
-      const picked = change.colorBy ?? (options.showGroupRoutes ? options.colorByBefore.routes : options.colorBy)
-      const restored = { ...options, ...change.switches, colorBy: picked, showWeather: change.showWeather }
-      // Remembered routes come back as a switch-on shows them: coloured by Auftrag.
-      return restored.showGroupRoutes
+      const picked = change.colorBy ?? (options.colorBy === 'auftrag' && options.showGroupRoutes ? options.colorByBefore.routes : options.colorBy)
+      const restored = { ...options, ...switches, colorBy: picked, showWeather: change.showWeather }
+      // Remembered routes come back as a switch-on shows them, coloured by Auftrag – unless the
+      // operator picked a colouring while they showed.
+      return restored.showGroupRoutes && !colorPickedOverRoutes
         ? { ...restored, colorBy: 'auftrag', colorByBefore: { ...restored.colorByBefore, routes: picked } }
         : restored
     }
@@ -195,7 +204,7 @@ export function useMapViewOptions() {
       const next = changeMapView(current, change)
       // In the updater because only it knows the state the change met; safe there, as the write
       // is idempotent.
-      rememberChangedSwitches(current, next)
+      rememberChangedSwitches(current, next, change)
       return next
     })
     if (change.type === 'colorBy') localStorage.setItem(COLOR_BY_STORAGE_KEY, change.colorBy)

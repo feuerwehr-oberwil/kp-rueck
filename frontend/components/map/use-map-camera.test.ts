@@ -78,26 +78,22 @@ describe("the map's opening view", () => {
 })
 
 describe("usePanToSelected", () => {
-  const select = (quietId: string | null, shown = incidents) => {
+  const select = ({ quietId = null as string | null, shown = incidents, waitForTarget = true } = {}) => {
     const { map, spies } = fakeMap()
-    const onFlown = vi.fn()
     const hook = renderHook(
-      ({ selected, trigger, quiet, on }) => usePanToSelected(map, selected, on, trigger, false, pad, quiet, onFlown),
+      ({ selected, trigger, quiet, on }) => usePanToSelected(map, selected, on, trigger, false, pad, quiet, waitForTarget),
       { initialProps: { selected: "a", trigger: 0, quiet: quietId, on: shown } },
     )
-    return { spies, onFlown, ...hook }
+    return { spies, ...hook }
   }
 
-  it("flies to an Einsatz opened with «auf Karte», and says when it arrived", () => {
-    const { spies, onFlown } = select(null)
-    expect(spies.flyTo).toHaveBeenCalledTimes(1)
-    expect(onFlown).toHaveBeenCalledExactlyOnceWith("a")
+  it("flies to an Einsatz opened with «auf Karte»", () => {
+    expect(select().spies.flyTo).toHaveBeenCalledTimes(1)
   })
 
   it("waits for an Einsatz that is selected before the Einsätze have loaded, then flies once", () => {
-    const { spies, onFlown, rerender } = select(null, [])
+    const { spies, rerender } = select({ shown: [] })
     expect(spies.flyTo).not.toHaveBeenCalled()
-    expect(onFlown).not.toHaveBeenCalled()
     rerender({ selected: "a", trigger: 0, quiet: null, on: incidents })
     expect(spies.flyTo).toHaveBeenCalledTimes(1)
     // Hidden by a status filter and back: no second flight.
@@ -106,8 +102,17 @@ describe("usePanToSelected", () => {
     expect(spies.flyTo).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves the wall screen's camera alone when the selected pin appears later", () => {
+    const { spies, rerender } = select({ shown: [], waitForTarget: false })
+    rerender({ selected: "a", trigger: 0, quiet: null, on: incidents })
+    expect(spies.flyTo).not.toHaveBeenCalled()
+    // A new selection whose pin is there flies, as before.
+    rerender({ selected: "b", trigger: 0, quiet: null, on: incidents })
+    expect(spies.flyTo).toHaveBeenCalledTimes(1)
+  })
+
   it("keeps the view for the Einsatz the header link brought along, and flies on the next pick", () => {
-    const { spies, rerender } = select("a")
+    const { spies, rerender } = select({ quietId: "a" })
     expect(spies.flyTo).not.toHaveBeenCalled()
     // The page lets the quiet id go when the selection moves on.
     rerender({ selected: "b", trigger: 0, quiet: null, on: incidents })

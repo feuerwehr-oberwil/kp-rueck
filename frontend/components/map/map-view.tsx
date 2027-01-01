@@ -193,8 +193,9 @@ interface MapViewProps {
   cameraKey?: string
   /** The Einsatz that arrived selected with the header link «Karte» or `G M`: selected, no flight. */
   quietSelectionId?: string | null
-  /** The flight to the selected Einsatz has ended (the page then spends its «auf Karte» link). */
-  onSelectionFlown?: (incidentId: string) => void
+  /** Counts the times the page restored a remembered editor: the legend then goes back to the
+   *  operator's stored choice (`useLegendOpen`). */
+  viewRestores?: number
 }
 
 const NO_SETTINGS: Record<string, string> = {}
@@ -249,7 +250,7 @@ export default function MapView({
   viewerToken,
   cameraKey,
   quietSelectionId = null,
-  onSelectionFlown,
+  viewRestores = 0,
 }: MapViewProps) {
   const t = useTranslations('map')
   const tokenMode = incidentsOverride !== undefined
@@ -519,7 +520,7 @@ export default function MapView({
   const openingViewSettled = useRef(!!rememberedCamera)
   useRememberCamera(map, cameraKey, openingViewSettled)
   useFitBoundsOnce(map, mappableIncidents, fitPadding, openingViewSettled)
-  usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding, quietSelectionId, onSelectionFlown)
+  usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding, quietSelectionId, cameraKey !== undefined)
   usePanToVehicle(map, focusVehicleName, focusVehicleTrigger, mappedVehiclePositions)
   useResetZoom(map, resetZoomTrigger, mappableIncidents, fitPadding)
   // A Sperrung picked in the side list that lies off screen comes into view; one on screen stays put.
@@ -801,6 +802,7 @@ export default function MapView({
         onUnfold={() => setMissingOpen(false)}
         floating={!!floating}
         remember={!unattended}
+        viewRestores={viewRestores}
       />
 
       {/* Phone: the tapped same-address pin's list, docked along the map's foot – after the
