@@ -31,6 +31,8 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **An Einsatz opened by hand in KP Front arrives here by itself**, like an alarm. Switched on in KP Front. A new
+  address shows on the card as «Neue Adresse». If KP Front names the Divera alarm it belongs to, no second card appears.
 - **A real alarm opens its Ereignis.** With no running Ereignis an alarm creates one and stands on its board;
   an open Ereignis takes no new alarms after 24 quiet hours. An Ereignis that an alarm opened and nobody touched
   for 24 hours goes to the archive by itself. Additive migration, runs on boot.
