@@ -43,6 +43,10 @@ class Answers(BaseModel):
     keep_open: AwareDatetime | None = None
     #: «Eigenen Rapport schreiben», while KP Front was away.
     own_rapport: bool = False
+    #: The board was told that the own Rapport is offered, since KP Front was heard last.
+    told_long: bool = False
+    #: The state came while another Einsatz counted on the card: it is not on the card yet.
+    waiting: bool = False
     leader: SetLeader | None = None
 
 
@@ -124,36 +128,36 @@ def _view(
 ) -> KpFrontLinkView:
     state, answers = state_of(link), answers_of(link)
     if status == "released" or state is None:
-        return KpFrontLinkView(front_id=link.front_id, status=status, as_of=link.in_at)
+        return _named(link, status)
     report = state.report
     ended = state.closed_at is not None and complete
     # Closed in both with a complete Rapport: nothing more is to come, so nothing is missing.
     silent = not (ended and report and report.done) and live_link.silent(link.in_at, now, closed=ended)
     in_front = report is not None and not answers.own_rapport
-    return KpFrontLinkView(
-        front_id=link.front_id,
-        status=status,
-        as_of=link.in_at,
-        silent=silent,
-        leader_name=state.leader.name if state.leader else None,
-        on_site_since=state.on_site_since,
-        summary=(report.summary.strip() or None) if report else None,
-        rapport_in_front=in_front,
-        rapport_open=report.open if report else None,
-        rapport_done=bool(report and report.done),
-        offer_own_rapport=bool(
-            in_front
-            and report
-            and not report.done
-            and silent
-            and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
-        ),
-        closed_at=state.closed_at,
-        ask_end=state.closed_at is not None and not complete and answers.keep_open != state.closed_at,
+    return _named(link, status).model_copy(
+        update={
+            "silent": silent,
+            "leader_name": state.leader.name if state.leader else None,
+            "on_site_since": state.on_site_since,
+            "summary": (report.summary.strip() or None) if report else None,
+            "rapport_in_front": in_front,
+            "rapport_open": report.open if report else None,
+            "rapport_done": bool(report and report.done),
+            "offer_own_rapport": bool(
+                in_front
+                and report
+                and not report.done
+                and silent
+                and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
+            ),
+            "closed_at": state.closed_at,
+            "ask_end": state.closed_at is not None and not complete and answers.keep_open != state.closed_at,
+        }
     )
 
 
-def _question(link: KpFrontLink, status: Literal["same", "which"]) -> KpFrontLinkView:
+def _named(link: KpFrontLink, status: Literal["linked", "released", "same", "which"]) -> KpFrontLinkView:
+    """Which Einsatz of KP Front it is: every question names it so."""
     place = Place.model_validate(link.place) if link.place else None
     return KpFrontLinkView(
         front_id=link.front_id,
@@ -195,8 +199,8 @@ async def views(
         card_id = live.get(link.front_id)
         if card_id in by_id:
             on_card.setdefault(card_id, []).append(link)
-        elif card_id is None and link.candidate_id in by_id:
-            found.setdefault(link.candidate_id, CardLink()).question = _question(link, "same")
+        elif card_id is None and link.candidate_id in by_id and not link.released:
+            found.setdefault(link.candidate_id, CardLink()).question = _named(link, "same")
     for card_id, links in on_card.items():
         complete = by_id[card_id].status == "complete"
         connected = [link for link in links if not link.released]
@@ -207,7 +211,7 @@ async def views(
         counts, ask = active(card_id, connected)
         entry.link = _view(counts, status="linked", now=now, complete=complete)
         if ask is not None:
-            entry.question = _question(ask, "which")
+            entry.question = _named(ask, "which")
     return found
 
 

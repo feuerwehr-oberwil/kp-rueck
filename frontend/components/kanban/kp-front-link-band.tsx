@@ -3,6 +3,7 @@
 /** The live link to KP Front on the board's card itself. Apart from the block of the open card
  *  (`kp-front-link`), which the first screen does not need. */
 
+import type { MouseEventHandler } from 'react'
 import { useTranslations } from 'next-intl'
 
 import type { Operation } from '@/lib/contexts/operations-context'
@@ -10,8 +11,17 @@ import { useIntlLocale } from '@/lib/date-locale'
 import { formatTime } from '@/lib/format-time'
 import { cn } from '@/lib/utils'
 
-/** The one line on the board's card while the live link waits for an answer; the card opens on a tap. */
-export function KpFrontLinkBand({ operation, className }: { operation: Operation; className?: string }) {
+/** The one line on the board's card while the live link waits for an answer. A tap opens the card;
+ *  `onOpen` opens it where the answers are. */
+export function KpFrontLinkBand({
+  operation,
+  onOpen,
+  className,
+}: {
+  operation: Operation
+  onOpen?: MouseEventHandler
+  className?: string
+}) {
   const t = useTranslations('kanban.kpFrontLink')
   const locale = useIntlLocale()
   const { kpFrontLink: link, kpFrontQuestion: question } = operation
@@ -24,6 +34,7 @@ export function KpFrontLinkBand({ operation, className }: { operation: Operation
   return (
     <p
       data-testid="kp-front-link-band"
+      onClick={onOpen}
       className={cn(
         'rounded-md border border-warning/60 bg-warning/15 px-2.5 py-1.5 text-xs font-medium leading-snug text-warning',
         className,

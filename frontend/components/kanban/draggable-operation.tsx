@@ -644,7 +644,7 @@ function DraggableOperationBase({
             ) : (
               <NewAddressBand newAddress={operation.newAddress} />
             ))}
-          <KpFrontLinkBand operation={operation} />
+          <KpFrontLinkBand operation={operation} onOpen={openDetailFrom('overview')} />
 
           {/* Above «Am Warten» and everything else in this stack: "the thing at
               this address is real" outranks every other qualifier on the card. */}

@@ -226,6 +226,11 @@ export function KpFrontLinkBlock({
         </Question>
       )}
 
+      {busy && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t('saving')}
+        </p>
+      )}
       {canEdit && link?.status === 'released' && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {t('released')}

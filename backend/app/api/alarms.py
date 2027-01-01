@@ -36,6 +36,7 @@ from ..services.alarm_pin import look_up_after_commit
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
 from ..services.kp_front_link_view import enabled
 from ..services.new_address import take_version
+from ..storable_body import StorableRoute
 from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 from ..value_refusal import refusal_for
@@ -47,6 +48,8 @@ logger = logging.getLogger(__name__)
 KP_FRONT = "kp-front"
 
 router = APIRouter(prefix="/alarms", tags=["alarms"])
+#: The live link carries texts people wrote; `AlarmPayload` above cleans its own.
+link_router = APIRouter(route_class=StorableRoute)
 
 
 async def _check_webhook_secret(db: AsyncSession, request: Request) -> None:
@@ -172,7 +175,7 @@ async def receive_alarm(
         ) from None
 
 
-@router.post(
+@link_router.post(
     "/link",
     response_model=live_link.Answer,
     dependencies=[Security(webhook_header), Security(webhook_query)],
@@ -193,3 +196,6 @@ async def follow_kp_front(
     if envelope.sender != live_link.FRONT or not enabled():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nicht verbunden")
     return await kp_front_link.receive(db, envelope)
+
+
+router.include_router(link_router)

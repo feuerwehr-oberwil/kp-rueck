@@ -81,7 +81,7 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
     rapportApplies({
       hasBeenDispatched: operation.hasBeenDispatched,
       status: operation.status,
-      hasReport: operation.hasSchadenplatzRapport,
+      hasReport: operation.hasSchadenplatzRapportDraft,
       frontWrites: operation.kpFrontLink?.rapport_in_front,
     })
 
@@ -369,6 +369,7 @@ export const MobileIncidentCard = memo(MobileIncidentCardBase, (prevProps, nextP
     prev.rekoSummary?.hasDangers === next.rekoSummary?.hasDangers &&
     prev.rekoSummary?.summaryText === next.rekoSummary?.summaryText &&
     prev.hasSchadenplatzRapport === next.hasSchadenplatzRapport &&
+    prev.hasSchadenplatzRapportDraft === next.hasSchadenplatzRapportDraft &&
     prev.hasBeenDispatched === next.hasBeenDispatched &&
     // The pickup chip is rendered above, so it has to be compared here too —
     // a memo that ignores it leaves an amber chip on screen after the KP

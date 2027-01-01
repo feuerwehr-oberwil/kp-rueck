@@ -29,7 +29,7 @@ from typing import Any
 import httpx
 from fastapi import Request
 from pydantic import ValidationError
-from sqlalchemy import String, cast, func, or_, select, update
+from sqlalchemy import String, and_, cast, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .. import live_link
@@ -58,6 +58,7 @@ from .audit import log_action
 from .duplicates import DUPLICATE_RADIUS_M, addresses_match
 from .event_lead import system_leads
 from .kp_front_link_view import (
+    OWN_RAPPORT_AFTER,
     Answers,
     SetLeader,
     active,
@@ -179,9 +180,11 @@ async def receive(db: AsyncSession, envelope: Envelope, *, now: datetime | None 
     if envelope.exercise:
         if link is not None:
             await _forget(db, link)
-            await _tell(db, link)
+            card_id = await _card_of(db, link)
             await db.delete(link)
             await db.flush()
+            if card_id is not None:
+                await _tell_card(db, card_id)
         return Answer(status="exercise")
     if link is not None and live_link.newer_turn(envelope.turn, envelope.released, link.turn, link.released):
         await _turn(db, link, released=envelope.released, turn=envelope.turn)
@@ -224,7 +227,11 @@ async def _find(
         # One question per card: another Einsatz of KP Front waits for its answer.
         other = await db.scalar(
             select(KpFrontLink.front_id)
-            .where(KpFrontLink.candidate_id == candidate, KpFrontLink.front_id != envelope.incident)
+            .where(
+                KpFrontLink.candidate_id == candidate,
+                KpFrontLink.front_id != envelope.incident,
+                KpFrontLink.released.is_(False),
+            )
             .limit(1)
         )
         if other is not None:
@@ -262,6 +269,7 @@ async def _take(db: AsyncSession, link: KpFrontLink, envelope: Envelope, now: da
         if envelope.state is not None and live_link.news(envelope.version, link.in_version):
             link.in_state, link.in_version = envelope.state.model_dump(mode="json"), envelope.version
             link.in_at = now
+            _wait(link, True)
         return Answer(status="apart", incident=card.id, number=card.number, have=link.in_version, turn=link.turn)
 
     told = link.in_at, link.told_silent
@@ -272,13 +280,24 @@ async def _take(db: AsyncSession, link: KpFrontLink, envelope: Envelope, now: da
             link.in_state, link.in_version = envelope.state.model_dump(mode="json"), envelope.version
             await _apply(db, link, card, before, envelope.state)
             changed = True
+        elif answers_of(link).waiting and (kept := state_of(link)) is not None:
+            # Another Einsatz counted on this card until now: nothing of this one is on it yet.
+            await _apply(db, link, card, None, kept)
+            changed = True
         if envelope.version == link.in_version:
             link.in_at, link.told_silent = now, False
+            heard = answers_of(link)
+            if heard.told_long or heard.waiting:
+                keep_answers(link, heard.model_copy(update={"told_long": False, "waiting": False}))
     await db.flush()
     # A new minute of «Stand» is told too, or an unchanged card would seem to fall behind.
     if changed or told[1] or told[0] is None or _minute(told[0]) != _minute(link.in_at):
         await _tell_card(db, card.id)
     return Answer(status="linked", incident=card.id, number=card.number, have=link.in_version, turn=link.turn)
+
+
+def _wait(link: KpFrontLink, waiting: bool) -> None:
+    keep_answers(link, answers_of(link).model_copy(update={"waiting": waiting}))
 
 
 def _minute(at: datetime | None) -> datetime | None:
@@ -324,9 +343,10 @@ async def _set_leader(db: AsyncSession, link: KpFrontLink, card: Incident, leade
         await _undo_leader(db, link, card)
         return
     answers = answers_of(link)
-    before = answers.leader or SetLeader(
-        personnel_id=person.id, before=card.leader_personnel_id, before_manual=card.leader_manual
-    )
+    before = answers.leader
+    if before is None or before.personnel_id != card.leader_personnel_id:
+        # The first one from there, or somebody picked another one here since: that one comes back.
+        before = SetLeader(personnel_id=person.id, before=card.leader_personnel_id, before_manual=card.leader_manual)
     answers.leader = before.model_copy(update={"personnel_id": person.id})
     keep_answers(link, answers)
     await _write_leader(db, card, person.id)
@@ -455,7 +475,7 @@ async def _decide(
         raise _stale()
     if reply.action == "count":
         on_card = (await links_by_card(db)).get(card.id, [])
-        if link not in on_card:
+        if link not in on_card or any(other.chosen_card == card.id for other in on_card if other is not link):
             raise _stale()
         before, _ask = active(card.id, on_card)
         for other in on_card:
@@ -463,6 +483,8 @@ async def _decide(
         await db.flush()
         if before is not link:
             await _undo_leader(db, before, card)
+            _wait(before, True)
+            _wait(link, False)
             state = state_of(link)
             if state is not None:
                 await _apply(db, link, card, None, state)
@@ -490,8 +512,13 @@ async def _decide(
     card.updated_at = datetime.now(UTC)
 
 
+async def _card_of(db: AsyncSession, link: KpFrontLink) -> uuid.UUID | None:
+    """The card that shows this link, or its question."""
+    return link.candidate_id if link.incident_id is None else await live_incident_id(db, link.incident_id)
+
+
 async def _tell(db: AsyncSession, link: KpFrontLink) -> None:
-    card_id = link.candidate_id if link.incident_id is None else await live_incident_id(db, link.incident_id)
+    card_id = await _card_of(db, link)
     if card_id is not None:
         await _tell_card(db, card_id)
 
@@ -648,16 +675,27 @@ async def _settle(db: AsyncSession, sent: _Outgoing, result: Answer | httpx.HTTP
 
 
 async def _tell_silent(db: AsyncSession, now: datetime) -> None:
-    """KP Front went silent: the cards turn pale once, without waiting for anything else."""
+    """KP Front went silent: the cards turn pale once, and once more when the own Rapport is offered.
+
+    In a transaction of its own, in the lock order of `answer`, and without waiting for anything else."""
     links = (
         await db.scalars(
-            select(KpFrontLink).where(
+            select(KpFrontLink)
+            .where(
                 KpFrontLink.in_at.is_not(None),
                 KpFrontLink.in_at < now - live_link.SILENT_AFTER,
-                KpFrontLink.told_silent.is_(False),
+                or_(
+                    KpFrontLink.told_silent.is_(False),
+                    and_(
+                        KpFrontLink.in_at < now - OWN_RAPPORT_AFTER,
+                        KpFrontLink.answers["told_long"].as_boolean().is_not(True),
+                    ),
+                ),
                 KpFrontLink.released.is_(False),
                 KpFrontLink.incident_id.is_not(None),
             )
+            .order_by(KpFrontLink.front_id)
+            .with_for_update(skip_locked=True)
         )
     ).all()
     live = await live_cards(db, links)
@@ -667,6 +705,8 @@ async def _tell_silent(db: AsyncSession, now: datetime) -> None:
         closed = bool(state and state.closed_at and card and card.status == "complete")
         if live_link.silent(link.in_at, now, closed=closed):
             link.told_silent = True
+            if link.in_at is not None and now - link.in_at > OWN_RAPPORT_AFTER:
+                keep_answers(link, answers_of(link).model_copy(update={"told_long": True}))
             await _tell(db, link)
 
 
@@ -678,6 +718,8 @@ async def tick(factory: async_sessionmaker[AsyncSession] | None = None, *, now: 
     at = now or datetime.now(UTC)
     async with session() as db:
         due = await _due(db, at)
+        await db.commit()
+    async with session() as db:
         await _tell_silent(db, at)
         await db.commit()
     if not due:

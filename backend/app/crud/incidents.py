@@ -1089,6 +1089,7 @@ async def update_incident(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 
@@ -1229,6 +1230,7 @@ async def update_incident_status(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 
@@ -1490,6 +1492,7 @@ async def restore_incident(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 

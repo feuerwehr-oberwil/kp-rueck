@@ -1482,6 +1482,7 @@
       "doneRadio": "Übergeben um {time} und seither per Funk abgeglichen."
     },
     "kpFrontLink": {
+      "saving": "Wird gespeichert …",
       "title": "Aus KP Front",
       "asOf": "Stand {time}",
       "silent": "keine Verbindung · Stand {time}",

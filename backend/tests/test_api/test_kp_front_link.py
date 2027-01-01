@@ -381,3 +381,107 @@ async def test_no_second_rapport_is_owed_while_kp_front_writes_it(
     assert await missing() == [str(card.id)]
     await say(editor_client, envelope(state=state()))
     assert await missing() == []
+
+
+async def _people(db: AsyncSession, *names: str) -> list[Personnel]:
+    people = [Personnel(id=uuid4(), name=name, status="available") for name in names]
+    db.add_all(people)
+    await db.commit()
+    return people
+
+
+async def test_a_leader_picked_here_between_two_from_kp_front_comes_back(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    _anna, beat, _carla = await _people(db_session, "Muster Anna", "Beispiel Beat", "Probe Carla")
+    await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
+    card.leader_personnel_id, card.leader_manual = beat.id, True
+    await db_session.commit()
+    await say(editor_client, envelope(version=2, state=state(leader={"name": "Probe Carla"})))
+    assert (await shown(editor_client, card))["leader_name"] == "Probe Carla"
+    await tap(editor_client, card, "release")
+    assert (await shown(editor_client, card))["leader_name"] == "Beispiel Beat"
+
+
+async def test_the_einsatz_left_on_the_card_brings_its_leader_with_its_next_sign_of_life(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await _people(db_session, "Muster Anna", "Beispiel Beat")
+    other, alarms = uuid4(), [{"source": "kp-rueck", "id": str(card.id)}]
+    await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
+    second = envelope(other, version=1, alarms=alarms, state=state(leader={"name": "Beispiel Beat"}))
+    await say(editor_client, second)
+    question = await shown(editor_client, card)
+    assert question["kp_front_link"]["address"] == question["kp_front_question"]["address"] == "Hauptstrasse 123, Basel"
+    await tap(editor_client, card, "release")
+    await say(editor_client, second)
+    assert (await shown(editor_client, card))["leader_name"] == "Beispiel Beat"
+
+
+async def test_the_first_choice_between_two_einsaetze_counts(
+    editor_client: AsyncClient, card: Incident, front: StubFront
+):
+    other = uuid4()
+    await say(editor_client, envelope(state=state()))
+    await say(editor_client, envelope(other, alarms=[{"source": "kp-rueck", "id": str(card.id)}], state=state()))
+    assert (await tap(editor_client, card, "count")).status_code == 200
+    assert (await tap(editor_client, card, "count")).status_code == 200
+    assert (await tap(editor_client, card, "count", other)).status_code == 409
+
+
+async def test_a_question_goes_when_kp_front_releases_and_text_no_database_stores_is_cleaned(
+    editor_client: AsyncClient, test_incident: Incident, front: StubFront
+):
+    assert (await say(editor_client, envelope())).status == "waiting"
+    await say(editor_client, envelope(released=True, turn=1))
+    assert (await shown(editor_client, test_incident))["kp_front_question"] is None
+    other = uuid4()
+    assert (await say(editor_client, envelope(other))).status == "waiting"
+    await tap(editor_client, test_incident, "connect", other)
+    await say(editor_client, envelope(other, version=2, state=state(report={"summary": "Keller\x00 leer"})))
+    assert (await shown(editor_client, test_incident))["kp_front_link"]["summary"] == "Keller leer"
+
+
+async def test_the_boards_hear_of_each_step_of_the_link(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    card: Incident,
+    front: StubFront,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    told: list[Any] = []
+
+    async def board_response(db: AsyncSession, incident: Incident) -> Any:
+        from app.services.kp_front_link_view import views
+
+        told.append((await views(db, [incident])).get(incident.id))
+        return Answer(status="linked")  # anything that can be dumped
+
+    await say(editor_client, envelope(state=state()))
+    monkeypatch.setattr("app.services.board_cards.board_response", board_response)
+    link = (await db_session.scalars(select(KpFrontLink))).one()
+    link.in_at, link.sent_at = datetime.now(UTC) - timedelta(minutes=5), datetime.now(UTC)
+    await db_session.commit()
+    await tick(db_session)
+    await tick(db_session)
+    assert [(entry.link.silent, entry.link.offer_own_rapport) for entry in told] == [(True, False)]
+    link.in_at = datetime.now(UTC) - timedelta(minutes=20)
+    await db_session.commit()
+    await tick(db_session)
+    await tick(db_session)
+    assert [entry.link.offer_own_rapport for entry in told] == [False, True]
+    # An Übung after all: the last word to the boards is a card without a link.
+    await say(editor_client, envelope(exercise=True))
+    assert told[-1] is None
+
+
+async def test_closing_the_card_ends_the_question_in_the_same_answer(
+    editor_client: AsyncClient, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state(closed_at=NOW.isoformat())))
+    closed = await editor_client.post(
+        f"/api/incidents/{card.id}/status", json={"from_status": "active", "to_status": "complete"}
+    )
+    assert closed.status_code == 200, closed.text
+    assert not (closed.json().get("kp_front_link") or {}).get("ask_end")
+    assert not (await shown(editor_client, card))["kp_front_link"]["ask_end"]

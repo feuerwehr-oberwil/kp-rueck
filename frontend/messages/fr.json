@@ -3009,6 +3009,7 @@
       "doneRadio": "Transmis à {time} et comparé par radio depuis."
     },
     "kpFrontLink": {
+      "saving": "Enregistrement …",
       "title": "De KP Front",
       "asOf": "État {time}",
       "silent": "pas de connexion · état {time}",
