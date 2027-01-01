@@ -1,8 +1,8 @@
 import type { Person, PersonStatus } from "@/lib/contexts/personnel-context"
 
 /**
- * The people of an Ereignis who are not checked in, in the pickers (owner pick, storm
- * 01.01.2027): the operator knows somebody is there and picks them; the pick checks them in.
+ * The people of an Ereignis who are not checked in, in the pickers: the operator knows
+ * somebody is there and picks them, and the pick checks them in.
  * `useOperations().notCheckedIn` is the list, `Person.notCheckedIn` the mark on each of them.
  */
 
