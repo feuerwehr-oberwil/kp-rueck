@@ -138,8 +138,8 @@ class AlarmIn(AlarmPayload):
     # --- The upstream alarm of a hand-over ---------------------------------------------------
     # A hand-over from the other app (KP Rück's «An KP Front übergeben») names the alarm its
     # Einsatz came from, e.g. `divera` + the Divera alarm id. KP Front answers with the Einsatz
-    # that already holds that alarm instead of opening a second one; this intake accepts and
-    # ignores the pair. Both or neither; `upstream_source` has the slug shape of `source`, and a
+    # that already holds that alarm instead of opening a second one; this intake answers with the
+    # alarm when the pool has it, for KP Front only, and ignores the pair of any other sender. Both or neither; `upstream_source` has the slug shape of `source`, and a
     # reserved slug is allowed – it names where the alarm came from, not who sends it. Pinned in
     # docs/alarm-intake-conformance.json (owned by KP Front).
     upstream_source: str | None = Field(default=None, min_length=1, max_length=16, pattern=r"^[a-z0-9][a-z0-9_-]*$")

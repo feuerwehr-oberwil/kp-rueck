@@ -5,9 +5,10 @@ Some stations run both: **KP Front** at the incident (the tactical picture on a 
 put both on the same Docker host without them fighting each other.
 
 **The two systems are independent.** Separate databases, separate images, separate releases, no
-shared library, and either runs perfectly well without the other. One call between them exists, off
+shared library, and either runs perfectly well without the other. Two calls between them exist, each off
 until you set it: KP Rück can hand an Einsatz to KP Front
-([DEPLOYMENT.md](DEPLOYMENT.md#kp-front-hand-over)). This page is about the three places
+([DEPLOYMENT.md](DEPLOYMENT.md#kp-front-hand-over)), and KP Front sends an Einsatz opened there by hand
+to KP Rück ([ALARM-INTEGRATIONS.md](ALARM-INTEGRATIONS.md#aus-kp-front-von-hand-eröffnete-einsätze)). This page is about the three places
 where two otherwise-unrelated stacks collide on one machine: **host ports**, **environment
 variable names that mean different things**, and **alarm intake secrets**.
 
