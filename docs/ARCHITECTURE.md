@@ -544,6 +544,16 @@ field requests (`services/merge_work.py`, `services/merge_requests.py`). «Trenn
 (`POST /api/incidents/{id}/unmerge`) moves it back. Closed Einsätze are never merged, and
 Reaktionszeiten count the place from its first report – the merge is not a dispatch.
 
+### A Divera alarm that repeats with another address
+
+The pool alarm always holds the address Divera sent last (webhook and poller,
+`services/new_address.take_repeat`). Its card keeps its own address and carries the other one as an
+offer (`incidents.offered_address`, `offered_lat`, `offered_lng`), which the board shows as the band
+«Neue Adresse». `POST /api/incidents/{id}/new-address` answers it: «Ändern» moves the card and its
+map point, × drops the offer; both are Chronik entries. An answer to an address that a newer repeat
+has replaced gets 409. A refused address is not offered again, a third one is. An alarm in the pool
+without a card takes the new address at once.
+
 ---
 
 ## Authentication & Roles
