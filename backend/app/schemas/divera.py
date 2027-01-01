@@ -19,6 +19,9 @@ def alarm_version(ts_update: object) -> int | None:
 class DiveraWebhookPayload(AlarmPayload):
     """Divera 24/7 webhook payload structure (actual format from Divera PRO)."""
 
+    # The webhook names groups and vehicles, the poll's `GET /alarms` sends their ids as numbers.
+    model_config = ConfigDict(coerce_numbers_to_str=True)
+
     # The pool's column limits (`divera_id` INTEGER).
     id: int = Field(ge=0, le=2_147_483_647)
     # The pool's column limits (`DiveraEmergency`): longer used to reach the database and

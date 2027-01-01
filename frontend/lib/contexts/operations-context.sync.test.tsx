@@ -222,6 +222,14 @@ async function renderLoaded(initial: ApiIncident[] = [incident("1")]) {
 }
 
 describe("OperationsProvider — reload scheduling", () => {
+  it("keeps refreshOperations stable when a load hands out a fresh object of the same Ereignis", async () => {
+    const { result, rerender } = await renderLoaded()
+    const before = result.current.refreshOperations
+    eventState.selectedEvent = { id: EVENT_A }
+    rerender()
+    expect(result.current.refreshOperations).toBe(before)
+  })
+
   it("turns a burst of socket events into one reload", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await renderLoaded()

@@ -409,6 +409,12 @@ def test_a_polled_alarm_with_a_text_no_database_stores_is_kept():
     assert (alarm.title, alarm.text, alarm.vehicle) == ("Brand", "Rauch ", ["TLF"])
 
 
+def test_a_polled_alarm_with_numeric_group_ids_is_kept():
+    item = {"id": 77, "title": "Brand", "group": [173543, 173544], "vehicle": [5]}
+    [alarm] = divera_poller._parse_alarms_response({"success": True, "data": {"items": {"77": item}}})
+    assert (alarm.group, alarm.vehicle) == (["173543", "173544"], ["5"])
+
+
 def test_a_polled_alarm_with_a_position_that_is_not_wgs84_is_kept():
     item = {"id": 77, "title": "Brand", "address": "Bachweg 17", "lat": 1267000.0, "lng": 2608000.0}
     [alarm] = divera_poller._parse_alarms_response({"success": True, "data": {"items": {"77": item}}})

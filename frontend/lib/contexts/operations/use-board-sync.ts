@@ -176,6 +176,10 @@ export function useBoardSync(input: BoardSyncInput) {
   // Resolves true when the board on screen is now the server's, false when the load failed
   // (the banner then says since when it is old). R / F5 say «Aktualisiert» only on true. A
   // load dropped for a newer mutation is asked again – a few times, then it counts as failed.
+  // Everything here keys on the Ereignis ID, not the object: each whole load re-reads the
+  // Ereignis and hands out a fresh object. Keyed on that, the sync effect would drop and re-dial
+  // the socket, and an effect that runs `refreshOperations` would load the board without end.
+  const selectedEventId = selectedEvent && isValidUUID(selectedEvent.id) ? selectedEvent.id : null
   const refreshOperations = useCallback(async (): Promise<boolean> => {
     const scheduler = reloadSchedulerRef.current
     if (scheduler) {
@@ -188,13 +192,13 @@ export function useBoardSync(input: BoardSyncInput) {
       return false
     }
     // No sync effect running: signed out, or no Ereignis selected – nothing to be stale about.
-    if (!selectedEvent || !isValidUUID(selectedEvent.id)) {
+    if (!selectedEventId) {
       setOperations([])
       setGroups([])
       setIsLoading(false)
     }
     return true
-  }, [selectedEvent, setOperations, setGroups, setIsLoading])
+  }, [selectedEventId, setOperations, setGroups, setIsLoading])
 
   // The board page's open (Fable hunt 11.12.2026, kp-rueck-8): the page mounts while the
   // provider's own first load is out, and a refresh then queued a second full load right behind
@@ -218,11 +222,6 @@ export function useBoardSync(input: BoardSyncInput) {
     reloadSchedulerRef.current?.want("all")
     replayPendingUpdatesRef.current?.()
   }, [replayPendingUpdatesRef])
-
-  // The sync effect keys on the Ereignis ID, not the object: a re-read of the same Ereignis
-  // (archived from another desk, mock pick 14) hands out a fresh object, and re-running the
-  // effect for it would drop and re-dial the socket – whose reconnect reads the Ereignis again.
-  const selectedEventId = selectedEvent && isValidUUID(selectedEvent.id) ? selectedEvent.id : null
 
   // Load initial data and set up WebSocket/polling
   useEffect(() => {
