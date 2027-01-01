@@ -360,8 +360,9 @@ async def _take_in_polled_alarm(payload: schemas.DiveraWebhookPayload) -> bool:
                 emergency.divera_id,
                 emergency.title,
             )
-            # Divera lists an alarm for days: one that does not say when it went out may be an old one.
-            incident = await try_auto_attach(db, emergency) if alarm_sent_at(emergency) else None
+            # Divera lists an alarm for days: one that does not say when it went out may be an old
+            # one. It joins a running call, but opens none.
+            incident = await try_auto_attach(db, emergency, may_open=alarm_sent_at(emergency) is not None)
             look_up_after_commit(db, emergency)
             await db.commit()  # this loop owns the transaction; the boards refetch on the broadcasts
             await broadcast_emergency_received(

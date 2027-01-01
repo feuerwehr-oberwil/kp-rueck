@@ -189,6 +189,17 @@ async def test_a_polled_alarm_without_a_time_opens_nothing(db_session: AsyncSess
     assert await _events(db_session) == []
 
 
+async def test_a_polled_alarm_without_a_time_joins_a_running_call(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+):
+    event = _event()
+    db_session.add(event)
+    await db_session.commit()
+    alarm = await _poll(db_session, monkeypatch)
+    assert alarm.attached_to_event_id == event.id
+    assert alarm.created_incident_id is not None
+
+
 @pytest.mark.parametrize("sent_as", ["kprueck-7920dc15-1f39-45f0-924a-ac144dafa878", "kprueck-test-4711"])
 @pytest.mark.parametrize("via", ["poll", "webhook"])
 @pytest.mark.parametrize("running", [False, True])

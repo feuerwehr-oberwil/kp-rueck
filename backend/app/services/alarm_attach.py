@@ -185,8 +185,10 @@ async def relink(db: AsyncSession, emergency: models.DiveraEmergency, event_id: 
     return card
 
 
-async def try_auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> models.Incident | None:
-    """Attach a fresh emergency to the running Ereignis, or to one that it opens itself.
+async def try_auto_attach(
+    db: AsyncSession, emergency: models.DiveraEmergency, *, may_open: bool = True
+) -> models.Incident | None:
+    """Attach a fresh emergency to the running Ereignis, or (``may_open``) to one that it opens itself.
 
     Only real emergencies attach to real events: simulated training alarms are
     skipped entirely (trainees attach them by hand — that's the exercise), and
@@ -203,7 +205,7 @@ async def try_auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -
         # A savepoint: the caller's transaction holds the emergency itself, which a failed
         # attach must not take down with it.
         async with db.begin_nested():
-            return await _auto_attach(db, emergency)
+            return await _auto_attach(db, emergency, may_open=may_open)
     except Exception:
         logger.exception("Auto-attach failed for Divera emergency %s", provider_id)
         # Leave the session usable for the caller's response handling. The
@@ -222,7 +224,9 @@ def is_own_alarm(emergency: models.DiveraEmergency) -> bool:
     return any(isinstance(value, str) and value.startswith(OWN_PREFIX) for value in sent_as)
 
 
-async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> models.Incident | None:
+async def _auto_attach(
+    db: AsyncSession, emergency: models.DiveraEmergency, *, may_open: bool
+) -> models.Incident | None:
     # Row-locked like the manual attach (crud.divera.lock_divera_emergency): an operator who
     # pulls the fresh alarm onto a board in the same instant must not get a second card.
     # populate_existing refreshes `emergency` itself, so the check below sees the locked row.
@@ -236,7 +240,9 @@ async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> m
     if sent_at is not None and datetime.now(UTC) - sent_at > AUTO_ATTACH_MAX_AGE:
         return None
 
-    event_id = await alarm_event.running_event(db) or await alarm_event.open_event(db, emergency)
+    event_id = await alarm_event.running_event(db)
+    if event_id is None and may_open:
+        event_id = await alarm_event.open_event(db, emergency)
     if event_id is None:
         return None
     # The caller's commit stores card and link together – it is also what releases the row lock.

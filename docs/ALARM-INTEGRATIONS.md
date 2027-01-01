@@ -157,10 +157,11 @@ setzt den Pin – bei jedem Absender (Divera, FireHub, `POST /api/alarms`), auch
   darin getan hat, bleibt es offen, bis es jemand archiviert.
 - «Rückgängig» des einzigen Alarms archiviert das Ereignis, das er eröffnet hat, wenn sonst nichts
   darin ist und es noch so heisst.
-- Übungsalarme, archivierte und über 24 Stunden alte Alarme eröffnen nichts. Auch nicht: ein
-  Divera-Alarm aus der Abfrage ohne lesbare Alarmzeit, und was KP Rück selbst über Divera
-  verschickt hat (Ausalarmierung, Testalarm). Diese bleiben im Alarmeingang. Ein
-  Ausfall-Notebook und die öffentliche Demo auch nicht.
+- Übungsalarme, archivierte und über 24 Stunden alte Alarme eröffnen nichts und bleiben im
+  Alarmeingang. Ebenso, was KP Rück selbst über Divera verschickt hat (Ausalarmierung, Testalarm).
+- Ein Divera-Alarm aus der Abfrage ohne lesbare Alarmzeit kommt ins laufende Ereignis, eröffnet
+  aber keines: er kann alt sein.
+- Ein Ausfall-Notebook und die öffentliche Demo eröffnen keines.
 
 Wer trotzdem ein neues Ereignis erstellt, kann die frischen Alarme mitnehmen: Der Dialog bietet
 jeden Einsatz der letzten 24 Stunden an, an dem noch niemand gearbeitet hat. Die Karte zieht mit
