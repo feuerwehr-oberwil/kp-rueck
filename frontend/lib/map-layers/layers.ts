@@ -8,6 +8,26 @@ import type { ApiMapLayer } from '@/lib/api/types'
 /** Every source of these layers; `base-map.tsx` keeps them above the base map by it. */
 export const LAYER_SOURCE_PREFIX = 'kp-layer-'
 export const SURFACE_WATER_ID = 'surface-water'
+/** The empty layer above all of these; `base-map.tsx` puts the names of the base map right over it. */
+export const LAYER_ANCHOR_ID = `${LAYER_SOURCE_PREFIX}anchor`
+
+/** From this zoom single houses can be told apart, and there is room for a sign at every manhole. */
+export const STREET_ZOOM = 15.75
+/** Manholes and valves: so many that further out they hide the streets. Hydrants show at every zoom. */
+export const isStreetLevel = (layer: ApiMapLayer) => layer.kind === 'point' && layer.symbol !== 'SI Ueberflurhydrant'
+
+/**
+ * The colours of the official hazard maps (the federal model that the cantons draw after), with the
+ * legend's own words in `map.flood`. `hatched`: yellow and white stripes.
+ */
+export const FLOOD_CLASSES = [
+  { key: 'high', color: '#ff5d51', hatched: false },
+  { key: 'medium', color: '#558ed5', hatched: false },
+  { key: 'low', color: '#fff867', hatched: false },
+  { key: 'residual', color: '#fff867', hatched: true },
+] as const
+/** The Kanton's flood hazard map. Another picture layer of «Gefahren» has colours we do not know. */
+export const isFloodMap = (layer: ApiMapLayer) => layer.kind === 'raster' && /hochwasser|gefahrengebiet/i.test(`${layer.id} ${layer.label}`)
 
 /** The panel's headings, in order. A group KP Front adds later comes after them. */
 const GROUP_ORDER = ['Wasser', 'Abwasser', 'Gefahren', 'Gas']

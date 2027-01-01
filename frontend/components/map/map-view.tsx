@@ -29,7 +29,9 @@ import { GpsSimBanner } from "@/components/gps-sim-banner"
 import { colorAccent, type ColorByDimension, type ColorGroup } from "@/lib/kanban-utils"
 import { incidentPinSize } from "@/lib/map-colors"
 import { boxInside, chromeFitPadding, DEFAULT_CENTER_LATLNG, type LatLngPoint } from "@/lib/map-view"
-import { SURFACE_WATER_ID } from "@/lib/map-layers/layers"
+import { isFloodMap, STREET_ZOOM, SURFACE_WATER_ID } from "@/lib/map-layers/layers"
+import type { TilesState } from "@/lib/hooks/use-tiles-state"
+import { useZoomedIn } from "@/lib/hooks/use-zoomed-in"
 import { groupSpots, spotNumberText } from "@/lib/map-spots"
 import { Warehouse } from "lucide-react"
 import { usePathname } from "next/navigation"
@@ -66,7 +68,7 @@ import { VehicleSpotMarker } from "./vehicle-marker"
 import { LayerPanel, useDataDate, type SituationRow } from "./layer-panel"
 import { LayerAnchor, MapLayers } from "./map-layers"
 import { MeasureButton, MeasureLine } from "./map-measure"
-import { LayersFailedChip, OutsideChip } from "./map-notices"
+import { LayersFailedChip, LayersLoadingChip, OutsideChip } from "./map-notices"
 import { PlaceSearch, type MapPlace } from "./map-place"
 import { PlaceMark } from "./place-mark"
 import { SurfaceWaterLayer } from "./surface-water"
@@ -592,11 +594,11 @@ export default function MapView({
   const warnings = useMemo(() => (weatherAvailable ? activeWarnings(weather, now) : []), [weatherAvailable, weather, now])
 
   const [surfaceWaterFailed, setSurfaceWaterFailed] = useState(false)
-  const reportLayerFailed = layers?.reportFailed
-  const reportSurfaceWater = useCallback((failed: boolean) => {
-    setSurfaceWaterFailed(failed)
-    reportLayerFailed?.(SURFACE_WATER_ID, failed)
-  }, [reportLayerFailed])
+  const reportTiles = layers?.reportTiles
+  const reportSurfaceWater = useCallback((state: TilesState) => {
+    setSurfaceWaterFailed(state === "failed")
+    reportTiles?.(SURFACE_WATER_ID, state)
+  }, [reportTiles])
 
   const measuring = useMeasuring(map)
   const night = useNightTheme()
@@ -618,6 +620,20 @@ export default function MapView({
     }
   }
   const missingListOpen = missingOpen && incidentsWithoutLocation.length > 0
+
+  const zoomedIn = useZoomedIn(tools ? map : null, STREET_ZOOM)
+  const [layersOpen, setLayersOpen] = useState(false)
+  const layerPanel = tools && (
+    <LayerPanel
+      layers={tools.layers}
+      situation={tools.situation}
+      iconOnly={!!floating}
+      zoomedIn={zoomedIn}
+      open={layersOpen}
+      onOpenChange={setLayersOpen}
+    />
+  )
+  const flood = layers?.layers.find((layer) => isFloodMap(layer) && layers.on.has(layer.id))
 
   return (
     // `isolate`: the fit-all button (`z-map-control`), the hint chip and the legend are map chrome and
@@ -651,7 +667,7 @@ export default function MapView({
         <NavigationControl position={floating ? "top-right" : "top-left"} showCompass={false} />
 
         {/* Overlay layers, bottom to top — the mount order IS the draw order. */}
-        <SurfaceWaterLayer visible={showSurfaceWater} onFailedChange={reportSurfaceWater} />
+        <SurfaceWaterLayer visible={showSurfaceWater && (layers?.started ?? true)} onStateChange={reportSurfaceWater} />
         <LayerAnchor />
         {layers && <MapLayers layers={layers} dark={night || layers.photo} />}
         {/* Then the radar: weather lies under every line, route and marker. Always mounted (a
@@ -797,7 +813,7 @@ export default function MapView({
       {tools && <MeasureButton measuring={measuring} floating={!!floating} />}
       {tools && floating && (
         <div className="absolute top-[262px] right-2.5 z-map-control">
-          <LayerPanel layers={tools.layers} situation={tools.situation} iconOnly />
+          {layerPanel}
         </div>
       )}
 
@@ -821,6 +837,7 @@ export default function MapView({
         {tools && !floating && <PlaceSearch onPick={tools.onPlaceChange} />}
         {topRightControls}
         {tools && <OutsideChip map={map} incidents={mappableIncidents} padding={fitPadding} root={rootRef} covers={covers} />}
+        {layers && <LayersLoadingChip layers={layers} />}
         {layers && <LayersFailedChip layers={layers} />}
         {weather && <WeatherWarningChip weather={weather} warnings={warnings} now={now} />}
         <MissingLocationsWarning
@@ -830,7 +847,7 @@ export default function MapView({
           setIsExpanded={setMissingOpen}
           alignStart={!!floating}
         />
-        {tools && !floating && <LayerPanel layers={tools.layers} situation={tools.situation} iconOnly={false} />}
+        {!floating && layerPanel}
       </div>
 
       {/* Map Legend */}
@@ -844,10 +861,14 @@ export default function MapView({
         showClosures={closures.length > 0}
         surfaceWater={showSurfaceWater ? (surfaceWaterFailed ? "failed" : "on") : null}
         staleMinutes={staleMinutes}
-        // Both live on the map's right edge: while the «ohne Koordinaten» list is open the legend
-        // folds to its pill, and comes back as it was when the list closes. Its pill closes the list.
-        folded={missingListOpen}
-        onUnfold={() => setMissingOpen(false)}
+        flood={flood?.label ?? null}
+        // All three live on the map's right edge: while the «ohne Koordinaten» list or «Ebenen» is
+        // open the legend folds to its pill, and comes back as it was afterwards. Its pill closes them.
+        folded={missingListOpen || layersOpen}
+        onUnfold={() => {
+          setMissingOpen(false)
+          setLayersOpen(false)
+        }}
         floating={!!floating}
       />
 

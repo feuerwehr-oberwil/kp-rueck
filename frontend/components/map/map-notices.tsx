@@ -1,16 +1,17 @@
 "use client"
 
-/** What the Lagekarte says about itself, in its top-right row: Einsätze out of view, layers that did not load. */
+/** What the Lagekarte says about itself, in its top-right row: Einsätze out of view, layers that are not there (yet). */
 
 import { useMemo, type RefObject } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import { AlertTriangle, LocateFixed } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { LoadingStatus } from "@/components/ui/shell-loader"
 import type { MapLayers } from "@/lib/hooks/use-map-layers"
 import { useOutsideCount } from "@/lib/hooks/use-outside-count"
 import type { MapIncident } from "@/lib/map-incident"
 import { fitTo, type ClientBox } from "@/lib/map-view"
-import { useMissingLayers } from "./layer-panel"
+import { useLoadingLayers, useMissingLayers } from "./layer-panel"
 import { locatedPoints, type FitPadding } from "./use-map-camera"
 
 const CHIP =
@@ -50,6 +51,18 @@ export function OutsideChip({
       <LocateFixed className="size-3.5 shrink-0" aria-hidden />
       <span className="tabular-nums">{t("count", { count })}</span>
     </button>
+  )
+}
+
+/** Names what the map still waits for, so that nobody reads it as complete. */
+export function LayersLoadingChip({ layers }: { layers: MapLayers }) {
+  const t = useTranslations("map.layers")
+  const names = useLoadingLayers(layers)
+  if (names.length === 0) return null
+  return (
+    <p data-testid="layers-loading" className={`${CHIP} max-w-80 rounded-md`}>
+      <LoadingStatus className="text-foreground">{t("loading", { names: names.join(", ") })}</LoadingStatus>
+    </p>
   )
 }
 

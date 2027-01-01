@@ -3442,12 +3442,14 @@
       "status": {
         "loading": "chargement …",
         "empty": "aucune donnée",
-        "failed": "non chargé"
+        "failed": "non chargé",
+        "tooFar": "visible seulement en zoomant"
       },
       "failed": "Non chargé : {names}",
       "failedHazard": "Une carte vide ne veut pas dire «aucun danger».",
       "flood": "Crues",
-      "unavailable": "Non disponible : {names}"
+      "unavailable": "Non disponible : {names}",
+      "loading": "Chargement : {names}"
     },
     "measure": {
       "start": "Mesurer",
@@ -3466,6 +3468,12 @@
     "outside": {
       "count": "{count, plural, one {# intervention} other {# interventions}} hors de la vue",
       "show": "Montrer toutes les interventions"
+    },
+    "flood": {
+      "high": "danger élevé",
+      "medium": "danger moyen",
+      "low": "danger faible",
+      "residual": "danger résiduel"
     }
   },
   "nav": {
@@ -3983,7 +3991,8 @@
       "failed": "Non chargé : {names}.",
       "unavailable": "Non disponible : {names}.",
       "emptyMeansNothing": "Une carte vide ne veut pas dire «aucun danger».",
-      "listMissing": "Les couches de KP Front n'étaient pas encore là à l'impression."
+      "listMissing": "Les couches de KP Front n'étaient pas encore là à l'impression.",
+      "tooSmall": "Non dessiné à cette échelle : {names}"
     }
   },
   "reko": {

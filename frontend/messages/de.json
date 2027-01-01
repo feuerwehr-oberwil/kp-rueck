@@ -2128,12 +2128,14 @@
       "status": {
         "loading": "wird geladen …",
         "empty": "keine Daten",
-        "failed": "nicht geladen"
+        "failed": "nicht geladen",
+        "tooFar": "erst beim Hineinzoomen sichtbar"
       },
       "failed": "Nicht geladen: {names}",
       "failedHazard": "Eine leere Karte heisst nicht «keine Gefahr».",
       "flood": "Hochwasser",
-      "unavailable": "Nicht verfügbar: {names}"
+      "unavailable": "Nicht verfügbar: {names}",
+      "loading": "Wird geladen: {names}"
     },
     "measure": {
       "start": "Messen",
@@ -2152,6 +2154,12 @@
     "outside": {
       "count": "{count, plural, one {# Einsatz} other {# Einsätze}} ausserhalb",
       "show": "Alle Einsätze zeigen"
+    },
+    "flood": {
+      "high": "erhebliche Gefährdung",
+      "medium": "mittlere Gefährdung",
+      "low": "geringe Gefährdung",
+      "residual": "Restgefährdung"
     }
   },
   "settings": {
@@ -3756,7 +3764,8 @@
       "failed": "Nicht geladen: {names}.",
       "unavailable": "Nicht verfügbar: {names}.",
       "emptyMeansNothing": "Eine leere Karte heisst nicht «keine Gefahr».",
-      "listMissing": "Die Ebenen von KP Front waren beim Drucken noch nicht da."
+      "listMissing": "Die Ebenen von KP Front waren beim Drucken noch nicht da.",
+      "tooSmall": "In diesem Massstab nicht gezeichnet: {names}"
     }
   },
   "divera": {

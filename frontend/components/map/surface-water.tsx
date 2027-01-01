@@ -8,7 +8,7 @@
  */
 
 import { Layer, Source, useMap } from "react-map-gl/maplibre"
-import { useTilesFailed } from "@/lib/hooks/use-tiles-failed"
+import { useTilesState, type TilesState } from "@/lib/hooks/use-tiles-state"
 import { vis } from "@/lib/map-view"
 import { SURFACE_WATER_OPACITY, SURFACE_WATER_SOURCE_ID, SURFACE_WATER_TILES } from "@/lib/surface-water"
 
@@ -16,13 +16,13 @@ const PAINT = { "raster-opacity": SURFACE_WATER_OPACITY, "raster-fade-duration":
 
 interface SurfaceWaterLayerProps {
   visible: boolean
-  /** True while the federal service leaves a tile of the view out. Keep it stable (a state setter). */
-  onFailedChange: (failed: boolean) => void
+  /** Whether the federal service has given every tile of the view. Keep it stable (a state setter). */
+  onStateChange: (state: TilesState) => void
 }
 
-export function SurfaceWaterLayer({ visible, onFailedChange }: SurfaceWaterLayerProps) {
+export function SurfaceWaterLayer({ visible, onStateChange }: SurfaceWaterLayerProps) {
   const map = useMap().current?.getMap() ?? null
-  useTilesFailed(map, SURFACE_WATER_SOURCE_ID, visible, onFailedChange)
+  useTilesState(map, SURFACE_WATER_SOURCE_ID, visible, onStateChange)
   return (
     <Source id={SURFACE_WATER_SOURCE_ID} type="raster" {...SURFACE_WATER_TILES}>
       <Layer id="surface-water-layer" type="raster" layout={vis(visible)} paint={PAINT} />

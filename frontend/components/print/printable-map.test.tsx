@@ -7,21 +7,22 @@ vi.mock("@/components/map/base-map", () => ({
     fixture.onLoad = onLoad
     return null
   },
-  isGroundLoaded: () => fixture.groundLoaded,
 }))
+vi.mock("@/lib/map-layers/ground", () => ({ isGroundLoaded: () => fixture.groundLoaded }))
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key, useLocale: () => "de" }))
 vi.mock("@/lib/map-view", () => ({ fitTo: vi.fn() }))
 vi.mock("@/components/map/map-layers", () => ({ LayerAnchor: () => null, MapLayers: () => null }))
 vi.mock("@/components/map/surface-water", () => ({ SurfaceWaterLayer: () => null }))
 vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => ({ selectedEvent: null }) }))
 const layers = vi.hoisted(() => ({ status: new Map<string, string>(), pending: false, signs: [] as unknown[] }))
-const SEWER = { id: "sewer", label: "Schmutzwasser", kind: "line", updated_at: null }
+const SEWER = { id: "sewer", label: "Schmutzwasser", kind: "line", symbol: null, updated_at: null }
+const MANHOLES = { ...SEWER, id: "manholes", label: "Schächte", kind: "point" }
 vi.mock("@/lib/hooks/use-map-layers", () => ({
   useMapLayers: (_event: string | null, signs: unknown[]) => {
     layers.signs = signs
     return {
-      layers: [SEWER], on: new Set(layers.status.keys()), data: new Map(), status: layers.status, pending: layers.pending,
-      unavailable: [], photo: false, surfaceWater: false, reportFailed: () => {},
+      layers: [SEWER, MANHOLES], on: new Set(layers.status.keys()), data: new Map(), status: layers.status, pending: layers.pending,
+      unavailable: [], photo: false, surfaceWater: false, started: true, reportTiles: () => {},
     }
   },
 }))
@@ -90,6 +91,12 @@ describe("print map readiness", () => {
     view.idle()
     expect(view.onReady).toHaveBeenCalledOnce()
     expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed")
+  })
+
+  it("says that the sheet is too small for manholes instead of listing them", () => {
+    layers.status = new Map([["manholes", "ready"]])
+    mount()
+    expect(screen.getByTestId("print-map-layers")).toHaveTextContent(/^tooSmall$/)
   })
 
   it("waits for the list of layers, and takes the storm from the whole board", () => {

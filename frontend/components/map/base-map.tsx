@@ -25,19 +25,18 @@ import Map, {
 } from 'react-map-gl/maplibre'
 
 import { DARK_BASE_PAINT, DAY_BASE_PAINT, EMPTY_STYLE, MAPLIBRE_WORKER_URL, NIGHT_BASE_PAINT, NIGHT_PHOTO_PAINT, PHOTO_PAINT } from '@/lib/map-view'
-import { LAYER_SOURCE_PREFIX } from '@/lib/map-layers/layers'
+import { LAYER_ANCHOR_ID } from '@/lib/map-layers/layers'
 import { getApiUrl } from '@/lib/env'
-import { offlineGround, tileExtent } from '@/lib/map-layers/ground'
+import { isOverlaySource, offlineGround, tileExtent } from '@/lib/map-layers/ground'
 import { offlineBasemapFor, useMapMode, type RasterBasemap } from '@/lib/hooks/use-map-mode'
 import { useOwnMap } from '@/lib/hooks/use-own-map'
-import { useTilesFailed } from '@/lib/hooks/use-tiles-failed'
+import { useTilesState, type TilesState } from '@/lib/hooks/use-tiles-state'
 import { useViewBounds } from '@/lib/hooks/use-view-bounds'
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability'
 import { useEnlargedCanvas } from '@/lib/hooks/use-enlarged-canvas'
 import { useGlRecovery } from '@/lib/hooks/use-gl-recovery'
 import { useNightTheme } from '@/lib/hooks/use-night-theme'
 import { reportClientError } from '@/lib/report-error'
-import { SURFACE_WATER_SOURCE_ID } from '@/lib/surface-water'
 import { AERIAL_PHOTO, inSwitzerland, SWISSTOPO_ATTRIBUTION, swisstopoStyle, TILES_MAX_ZOOM } from '@/lib/swisstopo-style'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -289,23 +288,26 @@ export interface OrderedLayer {
   id: string
   /** The app's own raster basemap, or a layer the arriving style brought with it. */
   isBase: boolean
+  /** A base layer that writes: street and place names, house numbers. */
+  isName?: boolean
 }
 
-/** A `moveLayer(id, beforeId)` the guard wants performed. */
+/** A `moveLayer(id, beforeId)` the guard wants performed; without `beforeId` to the top. */
 export interface LayerMove {
   id: string
-  beforeId: string
+  beforeId: string | undefined
 }
 
 /**
- * Which basemap layers have drifted ABOVE the surface's overlays, and where they belong.
+ * Which basemap layers stand in the wrong place, and where they belong: the drawing under every
+ * overlay, the names over the map layers (pipes, flood areas) but under routes and lines. A surface
+ * without map layers has no `LAYER_ANCHOR_ID`; there the names stay with the drawing.
  *
  * The auto→offline fallback swaps `mapStyle`, and a style swap is exactly when react-map-gl
  * re-appends the children's sources and layers – KP Front's nastiest recorded bug: a basemap that
  * (re)loads after the overlays stacks on top and paints over them. On Rück that would bury the
  * assignment lines under the map on a station whose uplink just died, i.e. at the worst possible
- * moment. Everything from the first overlay onwards must be overlay; anything base that sits
- * behind it moves in front of that first overlay, keeping the base layers' own relative order.
+ * moment. The base layers keep their own relative order.
  *
  * Returning an empty list when nothing has drifted is not an optimisation but the loop guard: the
  * caller runs on `styledata`, and a `moveLayer` fires `styledata` again.
@@ -313,39 +315,36 @@ export interface LayerMove {
 export function baseLayerMoves(layers: OrderedLayer[]): LayerMove[] {
   const firstOverlay = layers.findIndex((layer) => !layer.isBase)
   if (firstOverlay < 0) return []
-  const beforeId = layers[firstOverlay].id
-  return layers
+  const anchor = layers.findIndex((layer) => layer.id === LAYER_ANCHOR_ID)
+  const isName = (layer: OrderedLayer) => anchor >= 0 && layer.isBase && layer.isName === true
+  const moves: LayerMove[] = layers
     .slice(firstOverlay + 1)
-    .filter((layer) => layer.isBase)
-    .map((layer) => ({ id: layer.id, beforeId }))
+    .filter((layer) => layer.isBase && !isName(layer))
+    .map((layer) => ({ id: layer.id, beforeId: layers[firstOverlay].id }))
+
+  const aboveNames = layers.findIndex((layer, index) => index > anchor && !layer.isBase)
+  const inPlace = (index: number) => index > anchor && (aboveNames < 0 || index < aboveNames)
+  if (layers.some((layer, index) => isName(layer) && !inPlace(index))) {
+    for (const layer of layers) if (isName(layer)) moves.push({ id: layer.id, beforeId: layers[aboveNames]?.id })
+  }
+  return moves
 }
 
 /**
- * The live layer order, classified.
- *
- * The surfaces draw their overlays from GeoJSON sources they hand in as children, and the rain
- * radar from an image source. The raster overlays (surface water, flood areas) are known by their
- * source id. Everything else in the style – our raster basemap, and the offline
- * vector style's own ~47 layers with their `background` and vector sources – is basemap. Classifying by source type rather than by layer id
- * keeps this true for overlays that do not exist yet, and needs no import of the overlay
- * components (which would be a cycle, and a list to keep in sync).
+ * The live layer order, classified by source (`isOverlaySource`): everything that no surface brought
+ * is basemap – our raster, swisstopo's layers, the offline vector style's own ~47.
  */
 function orderedLayers(map: MlMap): OrderedLayer[] {
   const style = map.getStyle()
   const sources = style.sources ?? {}
   return (style.layers ?? []).map((layer) => {
     const id = 'source' in layer && typeof layer.source === 'string' ? layer.source : null
-    return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || !isOverlaySource(id, id ? sources[id] : undefined) }
+    return {
+      id: layer.id,
+      isBase: layer.id === BASE_LAYER_ID || !isOverlaySource(id, id ? sources[id] : undefined),
+      isName: layer.type === 'symbol',
+    }
   })
-}
-
-const isOverlaySource = (id: string | null, source: { type: string } | undefined): boolean =>
-  source?.type === 'geojson' || source?.type === 'image' || id === SURFACE_WATER_SOURCE_ID || !!id?.startsWith(LAYER_SOURCE_PREFIX)
-
-/** Whether the base map of the view is there, whatever its overlays still wait for. */
-export function isGroundLoaded(map: MlMap): boolean {
-  const ground = Object.entries(map.getStyle()?.sources ?? {}).filter(([id, source]) => !isOverlaySource(id, source))
-  return ground.length > 0 && ground.every(([id]) => map.isSourceLoaded(id))
 }
 
 export function BaseMap({
@@ -447,9 +446,9 @@ export function BaseMap({
   const raster = photoRaster ?? (swissStyle ? null : tileserver?.kind === 'raster' ? tileserver.source : tileserver ? null : onlineRaster)
 
   // An empty ground can look like a quiet area: say that the map is missing there.
-  const [groundFailed, setGroundFailed] = useState(false)
-  useTilesFailed(liveMap, swissStyle ? SWISS_SOURCE_ID : BASE_SOURCE_ID, true, setGroundFailed)
-  const groundMissing = groundFailed || (!live && availability.status !== 'checking' && ground.from !== null && !ground.covered)
+  const [groundState, setGroundState] = useState<TilesState>('loading')
+  useTilesState(liveMap, swissStyle ? SWISS_SOURCE_ID : BASE_SOURCE_ID, true, setGroundState)
+  const groundMissing = groundState === 'failed' || (!live && availability.status !== 'checking' && ground.from !== null && !ground.covered)
 
   const fallbackScheduled = useRef(false)
   const fallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -489,13 +488,13 @@ export function BaseMap({
   // resets the canvas size, which clears the WebGL buffer: the map flickered for as long as the
   // Auftrags-Editor rail was dragged (owner, 09.11.2026).
 
-  // Keep the basemap under the overlays across a style swap – see `baseLayerMoves()`. Re-armed on
+  // Keep the basemap in its place across a style swap – see `baseLayerMoves()`. Re-armed on
   // every new map instance (a GL recovery builds one), because the listener sits on the instance.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready) return
 
-    const keepBaseBelowOverlays = () => {
+    const keepBaseInPlace = () => {
       try {
         // Not only once `isStyleLoaded()`: that also waits for tiles, and a rebuilt basemap (another
         // style, another `enlarged`) stayed on top of the lines until the next style change.
@@ -507,10 +506,10 @@ export function BaseMap({
       }
     }
 
-    map.on('styledata', keepBaseBelowOverlays)
-    keepBaseBelowOverlays()
+    map.on('styledata', keepBaseInPlace)
+    keepBaseInPlace()
     return () => {
-      map.off('styledata', keepBaseBelowOverlays)
+      map.off('styledata', keepBaseInPlace)
     }
   }, [ready, gl.generation])
 

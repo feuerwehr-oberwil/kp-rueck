@@ -15,6 +15,8 @@ import { PinCountBadge } from "@/components/map/pin-count-badge"
 import { VehiclePill } from "@/components/map/vehicle-marker"
 import { ClosureGlyph } from "@/components/map/closure-marker"
 import { DEFAULT_STALE_MINUTES } from "@/lib/map-vehicles"
+import { FloodSwatch } from "@/components/map/flood-swatch"
+import { FLOOD_CLASSES } from "@/lib/map-layers/layers"
 import { SURFACE_WATER_CLASSES, SURFACE_WATER_INFO_URL, SURFACE_WATER_OPACITY } from "@/lib/surface-water"
 
 // SVG marker for the legend – the map's IncidentPin at rest, same geometry and frame
@@ -116,6 +118,7 @@ export function MapLegend({
   showAssignments = true,
   showClosures = false,
   surfaceWater = null,
+  flood = null,
   staleMinutes = DEFAULT_STALE_MINUTES,
   folded = false,
   onUnfold,
@@ -134,6 +137,8 @@ export function MapLegend({
   showClosures?: boolean
   /** The federal surface-water layer: null = off, `failed` = its service does not answer. */
   surfaceWater?: "on" | "failed" | null
+  /** The Kanton's flood hazard map under its name in «Ebenen»: null = off. */
+  flood?: string | null
   /** The station's threshold from which a pill shows its last-report time (`gps.stale_after_minutes`). */
   staleMinutes?: number
   /** Shown as its «Legende» pill whatever its own state – while another panel on the map's right
@@ -230,6 +235,7 @@ export function MapLegend({
 
       {/* First, so that it is in view the moment the layer goes on. */}
       {surfaceWater && <SurfaceWaterLegend failed={surfaceWater === "failed"} />}
+      {flood && <FloodLegend name={flood} />}
 
       {/* Fill Legend — "Färben nach" groups when active, else priority */}
       <div className="space-y-2">
@@ -389,6 +395,24 @@ export function MapLegend({
 /** An open legend can be scrolled down when this section arrives at its top. */
 const scrollLegendToTop = (section: HTMLElement | null) => {
   if (section?.parentElement) section.parentElement.scrollTop = 0
+}
+
+/** The Kanton's flood hazard map: what its colours mean, in the official words. */
+function FloodLegend({ name }: { name: string }) {
+  const t = useTranslations("map.flood")
+  return (
+    <div ref={scrollLegendToTop} className="mb-3 space-y-2 border-b border-border pb-3">
+      <p className="text-xs font-semibold text-muted-foreground tracking-wide">{name}</p>
+      <div className="space-y-1.5">
+        {FLOOD_CLASSES.map(({ key, color, hatched }) => (
+          <div key={key} className="flex items-center gap-2">
+            <FloodSwatch color={color} hatched={hatched} className="h-3.5 w-8 border border-border" />
+            <span className="text-xs">{t(key)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /** The federal surface-water map: its depth classes, what it leaves out, and its source. */

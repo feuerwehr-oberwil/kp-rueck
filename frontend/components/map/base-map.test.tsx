@@ -9,12 +9,14 @@
 
 import { describe, expect, it, vi, beforeEach } from "vitest"
 
+import { LAYER_ANCHOR_ID } from "@/lib/map-layers/layers"
 import { baseLayerMoves, reportMapError, type OrderedLayer } from "./base-map"
 
 const reportClientError = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/report-error", () => ({ reportClientError }))
 
 const base = (id: string): OrderedLayer => ({ id, isBase: true })
+const name = (id: string): OrderedLayer => ({ id, isBase: true, isName: true })
 const overlay = (id: string): OrderedLayer => ({ id, isBase: false })
 
 describe("baseLayerMoves", () => {
@@ -59,6 +61,16 @@ describe("baseLayerMoves", () => {
     ])
 
     expect(moves).toEqual([{ id: "kp-basemap-tiles", beforeId: "assignment-lines-line" }])
+  })
+
+  it("puts the names over the map layers and under the lines, and then asks for nothing more", () => {
+    const sorted = [base("roads"), overlay("kp-layer-pipes"), overlay(LAYER_ANCHOR_ID), name("streets"), name("places"), overlay("lines")]
+    expect(baseLayerMoves(sorted)).toEqual([])
+    const fresh = [base("roads"), name("streets"), name("places"), ...sorted.filter((layer) => !layer.isBase)]
+    const swapped = [...sorted.filter((layer) => !layer.isBase), base("roads"), name("streets"), name("places")]
+    const names = [{ id: "streets", beforeId: "lines" }, { id: "places", beforeId: "lines" }]
+    expect(baseLayerMoves(fresh)).toEqual(names)
+    expect(baseLayerMoves(swapped)).toEqual([{ id: "roads", beforeId: "kp-layer-pipes" }, ...names])
   })
 
   it("asks for nothing when there is no overlay, and nothing when there is no basemap", () => {

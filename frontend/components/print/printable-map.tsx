@@ -4,13 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useTranslations } from "next-intl"
 import type { Map as MlMap } from "maplibre-gl"
 import { Marker } from "react-map-gl/maplibre"
-import { BaseMap, isGroundLoaded } from "@/components/map/base-map"
+import { FloodSwatch } from "@/components/map/flood-swatch"
+import { BaseMap } from "@/components/map/base-map"
 import { LayerAnchor, MapLayers } from "@/components/map/map-layers"
 import { SurfaceWaterLayer } from "@/components/map/surface-water"
 import { useDataDate, useMissingLayers } from "@/components/map/layer-panel"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useMapLayers } from "@/lib/hooks/use-map-layers"
-import { layerColor, LAYER_SOURCE_PREFIX, SURFACE_WATER_ID } from "@/lib/map-layers/layers"
+import { isGroundLoaded } from "@/lib/map-layers/ground"
+import type { TilesState } from "@/lib/hooks/use-tiles-state"
+import { FLOOD_CLASSES, isFloodMap, isStreetLevel, layerColor, LAYER_SOURCE_PREFIX, SURFACE_WATER_ID } from "@/lib/map-layers/layers"
 import { SURFACE_WATER_CLASSES, SURFACE_WATER_SOURCE_ID } from "@/lib/surface-water"
 import type { Operation } from "@/lib/contexts/operations-context"
 import { PRIORITY_MARKER_COLORS } from "@/lib/map-colors"
@@ -141,17 +144,20 @@ interface PrintableMapProps {
 export default function PrintableMap({ operations, board, numbering, onReady, onError, onLoading }: PrintableMapProps) {
   const t = useTranslations("print.map")
   const tWater = useTranslations("map.surfaceWater")
+  const tFlood = useTranslations("map.flood")
   // The layers that are on in this tab's Lagekarte print along, by its own rules (storm included).
   const { selectedEvent } = useEvent()
   const layers = useMapLayers(
     selectedEvent?.id ?? null,
     useMemo(() => board.map((one) => ({ type: one.incidentType, status: one.status })), [board]),
   )
-  const { reportFailed } = layers
-  const reportSurfaceWater = useCallback((failed: boolean) => reportFailed(SURFACE_WATER_ID, failed), [reportFailed])
+  const { reportTiles } = layers
+  const reportSurfaceWater = useCallback((state: TilesState) => reportTiles(SURFACE_WATER_ID, state), [reportTiles])
   const shownLayers = layers.layers.filter((layer) => layers.on.has(layer.id))
   const dataDate = useDataDate(shownLayers)
   const shownNames = [...shownLayers.map((layer) => layer.label), ...(layers.surfaceWater ? [tWater("layer")] : [])]
+  // FIT_MAX_ZOOM lies below STREET_ZOOM: the sheet never draws these, so it says so.
+  const tooSmall = shownLayers.filter(isStreetLevel)
   const missing = useMissingLayers(layers)
   const layersLoading = layers.pending || [...layers.status.values()].includes("loading")
   // What the sheet no longer waits for, by name; `list`: not even the list of layers was there.
@@ -341,7 +347,7 @@ export default function PrintableMap({ operations, board, numbering, onReady, on
           photo={layers.photo}
           onLoad={handleLoad}
         >
-          <SurfaceWaterLayer visible={layers.surfaceWater} onFailedChange={reportSurfaceWater} />
+          <SurfaceWaterLayer visible={layers.surfaceWater && layers.started} onStateChange={reportSurfaceWater} />
           <LayerAnchor />
           <MapLayers layers={layers} dark={layers.photo} />
           {mappableOperations.map((operation) => (
@@ -377,7 +383,7 @@ export default function PrintableMap({ operations, board, numbering, onReady, on
       {(shownNames.length > 0 || failedNames.length > 0 || missing.unavailable.length > 0 || late?.list) && (
         <div className="mt-1 text-[9px] leading-tight" style={{ width: MAP_WIDTH }} data-testid="print-map-layers">
           <div className="flex flex-wrap gap-x-3">
-            {shownLayers.map((layer) => (
+            {shownLayers.filter((layer) => !isStreetLevel(layer)).map((layer) => (
               <span key={layer.id} className="flex items-center gap-1">
                 {layer.kind !== "raster" && (
                   <span className={layer.kind === "line" ? "h-0.5 w-3" : "size-1.5 rounded-full"} style={{ backgroundColor: layerColor(layer, layers.photo) }} />
@@ -391,6 +397,14 @@ export default function PrintableMap({ operations, board, numbering, onReady, on
                 {tWater("layer")}
               </span>
             )}
+            {shownLayers.some(isFloodMap) &&
+              FLOOD_CLASSES.map(({ key, color, hatched }) => (
+                <span key={key} className="flex items-center gap-1">
+                  <FloodSwatch color={color} hatched={hatched} className="h-2 w-3" />
+                  {tFlood(key)}
+                </span>
+              ))}
+            {tooSmall.length > 0 && <span>{t("tooSmall", { names: tooSmall.map((layer) => layer.label).join(", ") })}</span>}
             {dataDate && <span>{t("dataDate", { date: dataDate })}</span>}
           </div>
           {(failedNames.length > 0 || missing.unavailable.length > 0 || late?.list) && (

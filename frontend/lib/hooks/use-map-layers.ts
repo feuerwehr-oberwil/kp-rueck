@@ -6,6 +6,7 @@ import { apiClient } from '@/lib/api-client'
 import type { ApiMapLayer, ApiMapLayerData } from '@/lib/api/types'
 import { allLayersOff, isLayerOn, pickLayer, pickPhoto, useLayerSelection } from '@/lib/map-layers/selection'
 import { SURFACE_WATER_ID, type LayerStatus } from '@/lib/map-layers/layers'
+import type { TilesState } from '@/lib/hooks/use-tiles-state'
 import { useHosted } from '@/lib/hooks/use-deployment'
 import { queryKeys } from '@/lib/query/keys'
 import { useReader } from '@/lib/query/reader'
@@ -40,6 +41,12 @@ export interface MapLayers {
   layers: ApiMapLayer[]
   /** The list is not there yet, so nobody knows what a storm would show. */
   pending: boolean
+  /** An open Elementarereignis whose layers show by themselves: nobody has chosen «Alle Ebenen aus». */
+  storm: boolean
+  /** The base map of the first view is there, or was waited for long enough: only then the layers
+   *  load and draw. Until `start`, a layer that is on counts as loading. */
+  started: boolean
+  start: () => void
   /** In a storm: the hazard maps that belong on the map and cannot be had. None after «Alle Ebenen aus». */
   unavailable: readonly MissingHazard[]
   /** KP Front did not answer: the layers are the last copy. */
@@ -55,8 +62,8 @@ export interface MapLayers {
   setPhoto: (photo: boolean) => void
   toggle: (id: string) => void
   allOff: () => void
-  /** A raster layer reports that a tile of the view is missing. */
-  reportFailed: (id: string, failed: boolean) => void
+  /** A raster layer reports how its tiles of the view stand. */
+  reportTiles: (id: string, state: TilesState) => void
 }
 
 /** What our backend offers of KP Front's layers (`configured: false` without KP Front). */
@@ -93,18 +100,17 @@ export function useMapLayers(eventId: string | null, incidents: readonly StormSi
   )
   const surfaceWater = hosted === true && selection.picked[SURFACE_WATER_ID] === true
 
-  const [failedTiles, setFailedTiles] = useState<ReadonlySet<string>>(new Set())
-  const reportFailed = useCallback((id: string, failed: boolean) => {
-    setFailedTiles((before) => {
-      if (before.has(id) === failed) return before
-      const next = new Set(before)
-      if (failed) next.add(id)
-      else next.delete(id)
-      return next
-    })
+  const [started, setStarted] = useState(false)
+  const start = useCallback(() => setStarted(true), [])
+  const [tiles, setTiles] = useState<ReadonlyMap<string, TilesState>>(new Map())
+  const reportTiles = useCallback((id: string, state: TilesState) => {
+    setTiles((before) => (before.get(id) === state ? before : new Map(before).set(id, state)))
   }, [])
 
-  const wanted = useMemo(() => listed.filter((layer) => layer.kind !== 'raster' && on.has(layer.id)), [listed, on])
+  const wanted = useMemo(
+    () => (started ? listed.filter((layer) => layer.kind !== 'raster' && on.has(layer.id)) : NO_LAYERS),
+    [started, listed, on],
+  )
   const { data, status } = useQueries({
     queries: wanted.map((layer) => ({
       queryKey: queryKeys.mapLayerData.of(reader, `${layer.id}@${layer.version}`),
@@ -131,11 +137,11 @@ export function useMapLayers(eventId: string | null, incidents: readonly StormSi
     ),
   })
   const allStatus = useMemo(() => {
-    const states = new Map(status)
-    for (const layer of listed) if (layer.kind === 'raster' && on.has(layer.id)) states.set(layer.id, failedTiles.has(layer.id) ? 'failed' : 'ready')
-    if (surfaceWater) states.set(SURFACE_WATER_ID, failedTiles.has(SURFACE_WATER_ID) ? 'failed' : 'ready')
+    const states = new Map<string, LayerStatus>()
+    for (const layer of listed) if (on.has(layer.id)) states.set(layer.id, (layer.kind === 'raster' ? tiles : status).get(layer.id) ?? 'loading')
+    if (surfaceWater) states.set(SURFACE_WATER_ID, tiles.get(SURFACE_WATER_ID) ?? 'loading')
     return states
-  }, [status, listed, on, surfaceWater, failedTiles])
+  }, [status, listed, on, surfaceWater, tiles])
   const layers = useMemo(
     () => listed.map((layer) => ({ ...layer, updated_at: data.get(layer.id)?.updated_at ?? layer.updated_at })),
     [listed, data],
@@ -154,6 +160,9 @@ export function useMapLayers(eventId: string | null, incidents: readonly StormSi
   return {
     layers,
     pending: isPending || hosted === undefined,
+    storm: stormShows,
+    started,
+    start,
     unavailable,
     fromCopy: answer?.configured === true && !answer.reachable,
     on,
@@ -165,6 +174,6 @@ export function useMapLayers(eventId: string | null, incidents: readonly StormSi
     setPhoto: (photo) => pickPhoto(eventId, photo),
     toggle: (id) => pickLayer(eventId, id, !(id === SURFACE_WATER_ID ? surfaceWater : on.has(id))),
     allOff: () => allLayersOff(eventId),
-    reportFailed,
+    reportTiles,
   }
 }

@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch"
 import type { ApiMapLayer } from "@/lib/api/types"
 import type { MapLayers } from "@/lib/hooks/use-map-layers"
 import { useNightTheme } from "@/lib/hooks/use-night-theme"
-import { dataDate, groupLayers, layerColor, SURFACE_WATER_ID, type LayerStatus } from "@/lib/map-layers/layers"
+import { dataDate, groupLayers, isStreetLevel, layerColor, SURFACE_WATER_ID, type LayerStatus } from "@/lib/map-layers/layers"
 import { SURFACE_WATER_CLASSES } from "@/lib/surface-water"
 import { useIntlLocale } from "@/lib/date-locale"
 import { cn } from "@/lib/utils"
@@ -36,16 +36,30 @@ export function useDataDate(layers: readonly ApiMapLayer[]): string | null {
   return date && new Date(date).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" })
 }
 
+function useLayerName(layers: readonly ApiMapLayer[]) {
+  const tWater = useTranslations("map.surfaceWater")
+  return (id: string) => (id === SURFACE_WATER_ID ? tWater("layer") : (layers.find((layer) => layer.id === id)?.label ?? id))
+}
+
+/** The names of the layers that are on and still on their way. In a storm also while the list of
+ *  layers is: then «Ebenen», for nobody knows yet which. */
+export function useLoadingLayers(layers: Pick<MapLayers, "layers" | "status" | "pending" | "storm">): string[] {
+  const t = useTranslations("map.layers")
+  const nameOf = useLayerName(layers.layers)
+  if (layers.pending && layers.storm) return [t("open")]
+  return [...layers.status].flatMap(([id, status]) => (status === "loading" ? [nameOf(id)] : []))
+}
+
 /** The names of what the map should show and does not: layers that are on and failed, and the
  *  hazard maps a storm cannot have. `hazard`: one of them is a hazard map. */
 export function useMissingLayers(layers: Pick<MapLayers, "layers" | "status" | "unavailable">): { failed: string[]; unavailable: string[]; hazard: boolean } {
   const t = useTranslations("map.layers")
-  const tWater = useTranslations("map.surfaceWater")
+  const nameOf = useLayerName(layers.layers)
   const failedIds = [...layers.status].flatMap(([id, status]) => (status === "failed" ? [id] : []))
   const layerOf = (id: string) => layers.layers.find((layer) => layer.id === id)
   return {
-    failed: failedIds.map((id) => (id === SURFACE_WATER_ID ? tWater("layer") : (layerOf(id)?.label ?? id))),
-    unavailable: layers.unavailable.map((one) => (one === "flood" ? t("flood") : tWater("layer"))),
+    failed: failedIds.map(nameOf),
+    unavailable: layers.unavailable.map((one) => (one === "flood" ? t("flood") : nameOf(SURFACE_WATER_ID))),
     hazard: layers.unavailable.length > 0 || failedIds.some((id) => id === SURFACE_WATER_ID || layerOf(id)?.kind === "raster"),
   }
 }
@@ -54,11 +68,18 @@ export function LayerPanel({
   layers,
   situation,
   iconOnly,
+  zoomedIn,
+  open,
+  onOpenChange,
 }: {
   layers: MapLayers
   situation: readonly SituationRow[]
   /** The phone Lagekarte: a 44px square in the column of the map's buttons. */
   iconOnly: boolean
+  /** The map stands close enough for manholes and valves (`STREET_ZOOM`). */
+  zoomedIn: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
   const t = useTranslations("map.layers")
   const tWater = useTranslations("map.surfaceWater")
@@ -72,7 +93,7 @@ export function LayerPanel({
   if (layers.surfaceWaterOffered && !groups.some(({ group }) => group === HAZARD_GROUP)) groups.push({ group: HAZARD_GROUP, layers: [] })
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -129,6 +150,7 @@ export function LayerPanel({
                 on={layers.on.has(layer.id)}
                 onToggle={() => layers.toggle(layer.id)}
                 status={layers.status.get(layer.id)}
+                tooFar={!zoomedIn && isStreetLevel(layer)}
                 swatch={layer.kind === "raster" ? null : <Swatch color={layerColor(layer, night)} dot={layer.kind === "point"} />}
               />
             ))}
@@ -187,12 +209,15 @@ function LayerRow({
   on,
   onToggle,
   status,
+  tooFar = false,
   swatch,
 }: {
   label: string
   on: boolean
   onToggle: () => void
   status?: LayerStatus
+  /** Loaded, and left out at this zoom. */
+  tooFar?: boolean
   swatch?: ReactNode
 }) {
   const t = useTranslations("map.layers")
@@ -207,6 +232,7 @@ function LayerRow({
             {t(`status.${status}`)}
           </span>
         )}
+        {on && status === "ready" && tooFar && <span className="block text-xs text-muted-foreground">{t("status.tooFar")}</span>}
       </label>
       {swatch}
     </div>

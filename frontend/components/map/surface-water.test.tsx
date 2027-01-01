@@ -9,11 +9,28 @@ import { SurfaceWaterLayer } from "./surface-water"
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, (event: object) => void>() }))
 vi.mock("react-map-gl/maplibre", () => {
   // A map that has not loaded yet: it has listeners, and never fires `load`.
-  const map = { on: (name: string, listener: (event: object) => void) => listeners.set(name, listener), off: () => {} }
+  const map = {
+    on: (name: string, listener: (event: object) => void) => listeners.set(name, listener), off: () => {},
+    getSource: () => undefined,
+  }
   return { Layer: () => null, Source: () => null, useMap: () => ({ current: { getMap: () => map } }) }
 })
 
 afterEach(() => vi.restoreAllMocks())
+
+describe("the flood areas", () => {
+  it("have their colour key in the legend, which folds while «Ebenen» is open", async () => {
+    const onUnfold = vi.fn()
+    const { rerender } = renderWithIntl(<MapLegend flood="Hochwasser" />)
+    for (const words of ["Hochwasser", "erhebliche Gefährdung", "mittlere Gefährdung", "geringe Gefährdung", "Restgefährdung"]) {
+      expect(screen.getByText(words)).toBeVisible()
+    }
+    rerender(<MapLegend flood="Hochwasser" folded onUnfold={onUnfold} />)
+    expect(screen.queryByText("Restgefährdung")).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Legende anzeigen" }))
+    expect(onUnfold).toHaveBeenCalledOnce()
+  })
+})
 
 describe("the surface-water layer", () => {
   it("opens the legend when it goes on: depth classes, what is missing, the source", async () => {
@@ -31,16 +48,16 @@ describe("the surface-water layer", () => {
   })
 
   it("says that a tile is missing for as long as it is in view, also before the map has loaded", () => {
-    const onFailedChange = vi.fn()
-    render(<SurfaceWaterLayer visible onFailedChange={onFailedChange} />)
+    const onStateChange = vi.fn()
+    render(<SurfaceWaterLayer visible onStateChange={onStateChange} />)
     act(() => listeners.get("error")?.({ sourceId: "kp-basemap" }))
-    expect(onFailedChange).not.toHaveBeenCalled()
+    expect(onStateChange.mock.calls).toEqual([["loading"]])
     const tile = { state: "errored", uses: 1 }
     act(() => listeners.get("error")?.({ sourceId: SURFACE_WATER_SOURCE_ID, tile }))
-    act(() => listeners.get("sourcedata")?.({ sourceId: SURFACE_WATER_SOURCE_ID, tile: { state: "loaded", uses: 1 } }))
-    expect(onFailedChange).toHaveBeenLastCalledWith(true)
+    act(() => listeners.get("render")?.({}))
+    expect(onStateChange).toHaveBeenLastCalledWith("failed")
     tile.uses = 0
-    act(() => listeners.get("idle")?.({}))
-    expect(onFailedChange).toHaveBeenLastCalledWith(false)
+    act(() => listeners.get("render")?.({}))
+    expect(onStateChange).toHaveBeenLastCalledWith("loading")
   })
 })

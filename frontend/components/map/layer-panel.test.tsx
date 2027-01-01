@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { useEffect, useState } from "react"
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { apiClient } from "@/lib/api-client"
@@ -6,7 +7,7 @@ import type { ApiMapLayer } from "@/lib/api/types"
 import { useMapLayers } from "@/lib/hooks/use-map-layers"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 import { LayerPanel } from "./layer-panel"
-import { LayersFailedChip } from "./map-notices"
+import { LayersFailedChip, LayersLoadingChip } from "./map-notices"
 
 const layer = (over: Partial<ApiMapLayer> & Pick<ApiMapLayer, "id" | "group" | "label">): ApiMapLayer => ({
   kind: "line", symbol: null, color: "#0f52b5", night_color: null, opacity: null, max_zoom: null,
@@ -18,13 +19,23 @@ const FLOOD = layer({ id: "flood", group: "Gefahren", label: "Hochwasser", kind:
 
 const line = { version: 1, updated_at: "2026-11-12T08:00:00Z", type: "FeatureCollection" as const, features: [{ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: [[7, 47], [7.1, 47]] } }] }
 
-function Harness({ eventId, storm = false }: { eventId: string; storm?: boolean }) {
+const MANHOLES = layer({ id: "manholes", group: "Abwasser", label: "Schächte", kind: "point", storm: true })
+
+/** `ground`: the base map is there, so the layers may start. */
+function Harness({ eventId, storm = false, ground = true }: { eventId: string; storm?: boolean; ground?: boolean }) {
   const layers = useMapLayers(eventId, storm ? [{ type: "elementarereignis", status: "incoming" }] : [])
+  const [panelOpen, setPanelOpen] = useState(false)
+  const { start } = layers
+  useEffect(() => {
+    if (ground) start()
+  }, [ground, start])
   return (
     <>
-      <LayerPanel layers={layers} situation={[]} iconOnly={false} />
+      <LayerPanel layers={layers} situation={[]} iconOnly={false} zoomedIn={false} open={panelOpen} onOpenChange={setPanelOpen} />
       <LayersFailedChip layers={layers} />
-      <button onClick={() => layers.reportFailed("flood", true)}>tile missing</button>
+      <LayersLoadingChip layers={layers} />
+      <button onClick={() => layers.reportTiles("flood", "ready")}>tiles there</button>
+      <button onClick={() => layers.reportTiles("flood", "failed")}>tile missing</button>
     </>
   )
 }
@@ -90,6 +101,28 @@ describe("«Ebenen»", () => {
     expect(await screen.findByText(/20\.12\.2026/)).toBeVisible()
     await userEvent.click(screen.getByRole("switch", { name: "Wasserleitungen" }))
     expect(await screen.findByText(/12\.11\.2026/)).toBeVisible()
+  })
+
+  it("loads nothing before the base map is there, and names what the map still waits for", async () => {
+    offer([SEWER, FLOOD])
+    const load = vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)
+    const view = renderWithIntl(<Harness eventId="ground" storm ground={false} />)
+    expect(screen.getByTestId("layers-loading")).toHaveTextContent("Wird geladen: Ebenen")
+    await waitFor(() => expect(screen.getByTestId("layers-loading")).toHaveTextContent("Wird geladen: Schmutzwasser, Hochwasser"))
+    expect(load).not.toHaveBeenCalled()
+    view.rerender(<Harness eventId="ground" storm />)
+    await waitFor(() => expect(screen.getByTestId("layers-loading")).toHaveTextContent(/^Wird geladen: Hochwasser$/))
+    await userEvent.click(screen.getByText("tiles there"))
+    expect(screen.queryByTestId("layers-loading")).toBeNull()
+  })
+
+  it("says in the panel that manholes show only closer in", async () => {
+    offer([SEWER, MANHOLES])
+    vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)
+    renderWithIntl(<Harness eventId="far" storm />)
+    await open()
+    expect(await screen.findByRole("switch", { name: /^Schächte ?erst beim Hineinzoomen sichtbar$/ })).toBeChecked()
+    expect(screen.getByRole("switch", { name: "Schmutzwasser" })).toBeChecked()
   })
 
   it("says it when a layer is missing, so that an empty map does not read as «no danger»", async () => {
