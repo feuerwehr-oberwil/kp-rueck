@@ -16,6 +16,7 @@ See docs/ALARM-INTEGRATIONS.md for the integration guide.
 """
 
 import logging
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Security, status
@@ -27,15 +28,21 @@ from ..auth.schemes import webhook_header, webhook_query
 from ..crud import divera as divera_crud
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
+from ..models import DiveraEmergency
 from ..schemas.alarms import RESERVED_ALARM_SOURCES
 from ..services.alarm_attach import try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
+from ..services.new_address import take_version
 from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 from ..value_refusal import refusal_for
 
 logger = logging.getLogger(__name__)
+
+#: KP Front's ``source`` for an Einsatz opened there by hand (its app/kp_rueck_send.py). Only its
+#: repeats can bring a new address; another sender's repeat changes nothing.
+KP_FRONT = "kp-front"
 
 router = APIRouter(prefix="/alarms", tags=["alarms"])
 
@@ -43,6 +50,12 @@ router = APIRouter(prefix="/alarms", tags=["alarms"])
 async def _check_webhook_secret(db: AsyncSession, request: Request) -> None:
     """Validate the shared webhook secret; fail closed when none is configured."""
     await check_webhook_secret(db, request, label="Generic alarm")
+
+
+def _known(emergency: DiveraEmergency) -> schemas.AlarmAck:
+    return schemas.AlarmAck(
+        created=False, emergency_id=emergency.id, auto_attached_incident_id=emergency.created_incident_id
+    )
 
 
 @router.post(
@@ -70,7 +83,9 @@ async def receive_alarm(
     Receive a provider-neutral alarm and store it in the intake pool.
 
     1. Validates the shared webhook secret (query param or X-Webhook-Secret header)
-    2. Deduplicates redeliveries by (source, source_id) when source_id is given
+    2. Deduplicates redeliveries by (source, source_id) when source_id is given, and answers with
+       the pool's alarm when the sender names it (upstream_source + upstream_id). A repeat from
+       KP Front with another address offers it on the card (``services/new_address.py``)
     3. Stores the alarm in the pool
     4. Auto-attaches it (as a new incident) to the newest active event that has
        auto-attach enabled — otherwise it stays in the pool for manual attachment
@@ -91,12 +106,20 @@ async def receive_alarm(
         if alarm.source_id is not None:
             existing = await divera_crud.get_emergency_by_source(db, alarm.source, alarm.source_id)
             if existing:
-                logger.info("Duplicate alarm ignored: %s:%s", alarm.source, alarm.source_id)
-                return schemas.AlarmAck(
-                    created=False,
-                    emergency_id=existing.id,
-                    auto_attached_incident_id=existing.created_incident_id,
-                )
+                logger.info("Known alarm delivered again: %s:%s", alarm.source, alarm.source_id)
+                ack = _known(existing)
+                if alarm.source == KP_FRONT:
+                    # One sender, one delivery at a time: the time of receipt puts them in order.
+                    await take_version(db, existing.id, alarm, int(time.time()))
+                return ack
+
+        # The sender says which alarm its Einsatz already holds: that one is in the pool.
+        if alarm.upstream_source is not None and alarm.upstream_id is not None:
+            upstream = await divera_crud.get_emergency_by_source(db, alarm.upstream_source, alarm.upstream_id)
+            # Hidden from the pool without a card, nobody would see it.
+            if upstream and not (upstream.is_archived and upstream.created_incident_id is None):
+                logger.info("Alarm %s:%s is a known one of %s", alarm.source, alarm.source_id, upstream.source)
+                return _known(upstream)
 
         emergency = await divera_crud.create_alarm_emergency(db, alarm)
 
@@ -132,11 +155,7 @@ async def receive_alarm(
             else None
         )
         if existing:
-            return schemas.AlarmAck(
-                created=False,
-                emergency_id=existing.id,
-                auto_attached_incident_id=existing.created_incident_id,
-            )
+            return _known(existing)
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ErrorMessages.ALARM_EXISTS) from None
     except HTTPException:
         raise

@@ -594,7 +594,7 @@
           "alarms"
         ],
         "summary": "Receive Alarm",
-        "description": "Receive a provider-neutral alarm and store it in the intake pool.\n\n1. Validates the shared webhook secret (query param or X-Webhook-Secret header)\n2. Deduplicates redeliveries by (source, source_id) when source_id is given\n3. Stores the alarm in the pool\n4. Auto-attaches it (as a new incident) to the newest active event that has\n   auto-attach enabled — otherwise it stays in the pool for manual attachment\n5. Broadcasts a WebSocket notification to all connected clients\n6. After the answer: an alarm with an address and no position gets its pin from the\n   address lookup (``services/alarm_pin.py``)",
+        "description": "Receive a provider-neutral alarm and store it in the intake pool.\n\n1. Validates the shared webhook secret (query param or X-Webhook-Secret header)\n2. Deduplicates redeliveries by (source, source_id) when source_id is given, and answers with\n   the pool's alarm when the sender names it (upstream_source + upstream_id). A repeat from\n   KP Front with another address offers it on the card (``services/new_address.py``)\n3. Stores the alarm in the pool\n4. Auto-attaches it (as a new incident) to the newest active event that has\n   auto-attach enabled — otherwise it stays in the pool for manual attachment\n5. Broadcasts a WebSocket notification to all connected clients\n6. After the answer: an alarm with an address and no position gets its pin from the\n   address lookup (``services/alarm_pin.py``)",
         "operationId": "receive_alarm_api_alarms_post",
         "requestBody": {
           "content": {

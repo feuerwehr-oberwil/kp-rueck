@@ -111,6 +111,10 @@ is logged and not retried: the demo then keeps the earlier data until the next r
   its number to the configured KP Front. The caller's name and phone number fields, the notes and
   the crew are not sent – but the Meldung goes as written, so a name or number typed into it goes
   with it (the confirm shows the full text and says so). KP Front keeps what it receives under its own retention.
+- **From KP Front:** when the station's KP Front is set up for it, each real Einsatz opened by hand there
+  arrives here as an alarm: title, Alarmmeldung, address, coordinates, type, priority, alarm time and
+  its id. KP Front sends no contact, phone number or notes, but the Alarmmeldung comes as written. It is
+  kept like any other alarm.
 - **Heartbeat ping (optional):** with `HEALTHCHECK_PING_URL` set, the backend sends a GET
   request to that address about once a minute, so that a monitor you chose can alert when
   the pings stop. The request has no body, and the app adds no station data to it: the

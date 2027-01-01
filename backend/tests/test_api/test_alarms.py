@@ -724,3 +724,75 @@ async def test_a_valid_alarm_reaches_the_board(
     row = await db_session.get(DiveraEmergency, UUID(response.json()["emergency_id"]))
     assert row is not None
     assert (row.title, row.text) == (payload["title"], payload["text"])
+
+
+# ============================================
+# An Einsatz opened by hand in KP Front
+# ============================================
+
+FRONT = {"source": "kp-front", "source_id": "4f1c0a52-0000-4000-8000-000000000001", "number": None}
+
+
+async def _deliver(client: AsyncClient, **overrides) -> dict:
+    with patch("app.api.alarms.broadcast_emergency_received", new_callable=AsyncMock):
+        response = await _post(client, alarm_payload(**FRONT | overrides))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+@pytest.mark.parametrize("source", ["kp-front", "leitstelle"])
+async def test_only_kp_fronts_repeat_offers_its_new_address(
+    client: AsyncClient, db_session: AsyncSession, webhook_secret: str, auto_attach_event: Event, source: str
+):
+    first = await _deliver(client, source=source)
+    again = await _deliver(client, source=source, address="Hauptstrasse 21, 4410 Liestal", lat=47.49, lng=7.74)
+    assert (first["created"], again["created"]) == (True, False)
+    card = (await db_session.scalars(select(Incident).execution_options(populate_existing=True))).one()
+    assert card.location_address == "Hauptstrasse 12, 4410 Liestal"
+    assert card.new_address == ("Hauptstrasse 21, 4410 Liestal" if source == "kp-front" else None)
+    # …and back: the offer is withdrawn
+    await _deliver(client, source=source)
+    await db_session.refresh(card)
+    assert card.new_address is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+@pytest.mark.parametrize("hidden", [False, True])
+async def test_the_alarm_it_names_gets_no_second_card(
+    client: AsyncClient, db_session: AsyncSession, webhook_secret: str, auto_attach_event: Event, hidden: bool
+):
+    alarm = DiveraEmergency(
+        divera_id=4711, source="divera", source_id="4711", title="Wasser", raw_payload_json={}, is_archived=hidden
+    )
+    db_session.add(alarm)
+    await db_session.commit()
+    ack = await _deliver(client, upstream_source="divera", upstream_id="4711")
+    # an alarm somebody hid from the pool would show the call to nobody
+    assert ack["created"] is hidden
+    assert (ack["emergency_id"] == str(alarm.id)) is not hidden
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+@pytest.mark.parametrize("front_first", [True, False])
+async def test_the_same_call_from_divera_is_flagged_in_both_orders(
+    client: AsyncClient, db_session: AsyncSession, webhook_secret: str, auto_attach_event: Event, front_first: bool
+):
+    async def divera() -> None:
+        body = {"id": 4711, "title": "Wasser im Keller", "address": "Hauptstr. 12, Liestal"}
+        with patch("app.api.divera.broadcast_emergency_received", new_callable=AsyncMock):
+            assert (await client.post(f"/api/divera/webhook?secret={SECRET}", json=body)).status_code == 200
+
+    if front_first:
+        await _deliver(client)
+        await divera()
+    else:
+        await divera()
+        await _deliver(client)
+    cards = {c.source: c for c in (await db_session.scalars(select(Incident))).all()}
+    first, second = (cards["kp-front"], cards["divera"]) if front_first else (cards["divera"], cards["kp-front"])
+    assert second.possible_duplicate_of_id == first.id
+    assert first.possible_duplicate_of_id is None

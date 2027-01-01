@@ -98,7 +98,7 @@ wollen.
 | `type`      | string (≤50)   | nein    | Einsatzart, einer der 13 Werte `brandbekaempfung`, `elementarereignis`, `strassenrettung`, `technische_hilfeleistung`, `oelwehr`, `chemiewehr`, `strahlenwehr`, `einsatz_bahnanlagen`, `bma_unechte_alarme`, `dienstleistungen`, `diverse_einsaetze`, `gerettete_menschen`, `gerettete_tiere`. **Schlägt die Stichwort-Erkennung**; ein unbekannter Wert fällt auf die Erkennung zurück, statt den Alarm abzulehnen. |
 | `priority`  | string (≤20)   | nein    | `low` / `medium` / `high` (Gross/Klein egal). Schlägt die Erkennung ebenso; unbekannt → Erkennung. |
 | `started_at`| ISO-8601-Zeit  | nein    | Wann der Alarm beim Sender losging. Wird mit der Nutzlast gespeichert. |
-| `upstream_source` + `upstream_id` | string (≤16, Slug) + string (≤128) | nein | Der Alarm, aus dem eine Übergabe stammt (z.B. `divera` + Divera-ID). **Beide oder keiner** – einer allein ergibt 422. KP Rück nimmt das Paar an und ignoriert es; KP Front antwortet damit mit dem Einsatz, der diesen Alarm schon hat. |
+| `upstream_source` + `upstream_id` | string (≤16, Slug) + string (≤128) | nein | Der Alarm, aus dem eine Übergabe stammt (z.B. `divera` + Divera-ID). **Beide oder keiner** – einer allein ergibt 422. Ist dieser Alarm schon im Pool, antwortet KP Rück mit ihm (`created: false`) und legt nichts an; einen ohne Karte ausgeblendeten Alarm zählt es nicht. KP Front antwortet mit dem Einsatz, der den Alarm schon hat. |
 
 `address` ist in der Webhook-API bewusst optional (ein Dispatchsystem liefert nicht immer eine);
 das In-App-Telefonformular unter `/alarm` verlangt dagegen vor dem Senden einen Einsatzort –
@@ -177,7 +177,7 @@ bricht):
 | `number` | ✅ angenommen | KP Rück zeigt ihn im Pool («E-123»); KP Front speichert ihn beim Einsatz und findet ihn in der Suche |
 | `type`, `priority` | ⚠️ nur `priority` `HIGH`/`LOW` | KP Rück nimmt beide seit 2026-08-11 und **lässt sie die Stichwort-Erkennung schlagen** (gross/klein egal). Unbekannte Werte fallen auf die Erkennung zurück, statt den Alarm abzulehnen – ein Tippfehler in einem optionalen Feld darf keinen Alarm kosten. Werte hier: `type` = die 13 Einsatzarten (siehe [Payload](#payload)), `priority` = `low`/`medium`/`high`. KP Front nimmt nur `HIGH`/`LOW` (`medium` ist dort eine 422) und speichert `type` wörtlich. **Ein Relais an beide** sendet `priority` als `HIGH` oder `LOW` und lässt `type` weg (oder übersetzt ihn je Ziel). Die Übergabe an KP Front macht aus «Niedrig» und «Mittel» «Normal» und sagt es in der Vorschau |
 | `started_at` | ✅ angenommen | Wann der Alarm beim Sender losging. KP Front setzt damit `started_at`, KP Rück legt ihn zur Nutzlast |
-| `upstream_source` + `upstream_id` | ✅ angenommen | Beide oder keiner (sonst 422 bei beiden); ein reservierter Slug ist hier erlaubt. KP Front sucht damit den Einsatz, der den Alarm schon hat; KP Rück ignoriert das Paar |
+| `upstream_source` + `upstream_id` | ✅ angenommen | Beide oder keiner (sonst 422 bei beiden); ein reservierter Slug ist hier erlaubt. KP Front sucht damit den Einsatz, der den Alarm schon hat, KP Rück den Alarm im Pool |
 
 Reservierte `source`-Slugs beider Seiten meiden: `divera`, `feld`, `intake`, `manual`,
 `migrated`, `operator`, `training` (KP Rück reserviert bewusst die Vereinigung beider Listen).
@@ -189,6 +189,22 @@ landet in einem Pool und wird vielleicht angehängt), KP Front mit
 `{"incident_id": …, "created": …}` (der Alarm *ist* der Einsatz). Nur `created` bedeutet auf
 beiden Seiten dasselbe. Auch die Statuscodes: KP Front antwortet 201 bei neu und 200 bei
 bekannt, KP Rück immer 200.
+
+## Aus KP Front: von Hand eröffnete Einsätze
+
+Einen Einsatz, den jemand in KP Front von Hand eröffnet, schickt KP Front von selbst an
+`POST /api/alarms` (`source` = `kp-front`, `source_id` = die ID des Einsatzes dort). Hier verhält er
+sich wie jeder Alarm: Alarmeingang, Auto-Anhängen. Eingeschaltet wird es in KP Front, mit der Adresse
+dieses Endpunkts und dem Alarm-Webhook-Secret von KP Rück (`KP_RUECK_ALARM_URL`, `KP_RUECK_ALARM_SECRET`).
+
+- **Nie gesendet:** eine Übung, ein Einsatz aus einem Alarm, ein von KP Rück übergebener Einsatz.
+- **Neue Adresse:** nur bei `kp-front` zählt die Adresse einer Wiederholung. Die Karte bietet sie als
+  «Neue Adresse» an; ein Alarm ohne Karte übernimmt sie. Die Wiederholung eines anderen Absenders
+  ändert nichts.
+- **Derselbe Anruf über DIVERA:** ist der DIVERA-Alarm in KP Front am Einsatz angehängt, nennt KP Front
+  ihn, und es entsteht keine zweite Karte, falls er hier schon im Pool ist. Sonst entstehen zwei
+  Karten, und die spätere trägt «mögliches Duplikat», wenn Adresse oder Ort passen.
+- **KP Rück nicht erreichbar:** KP Front versucht es bis zu 24 Stunden lang wieder.
 
 ## An KP Front übergeben
 

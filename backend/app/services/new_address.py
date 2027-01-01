@@ -1,4 +1,5 @@
-"""«Neue Adresse»: a known Divera alarm comes again and names another place.
+"""«Neue Adresse»: a known alarm comes again and names another place – from Divera, or an Einsatz
+opened by hand in KP Front (``api/alarms.py``).
 
 The alarm always holds the newest version its sender sent: a version older than that one
 (``ts_update``) changes nothing. The card never changes by itself. It carries ONE record,
@@ -15,8 +16,10 @@ answer (``answer``) and a correction by hand (``crud.incidents.update_incident``
 card's lock.
 """
 
+import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Protocol
 
 from fastapi import Request
 from sqlalchemy.exc import IntegrityError
@@ -39,6 +42,14 @@ from .settings import HOME_CITY, read
 
 TAKEN_ACTION = "new_address_taken"
 REFUSED_ACTION = "new_address_refused"
+
+
+class _Place(Protocol):
+    """What a repeat is read for."""
+
+    address: str | None
+    lat: float | None
+    lng: float | None
 
 
 async def store_or_take_repeat(
@@ -69,10 +80,16 @@ async def take_repeat(db: AsyncSession, payload: schemas.DiveraWebhookPayload) -
     already answered stays answered.
     """
     known = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id)
-    emergency = await divera_crud.lock_divera_emergency(db, known.id) if known else None
+    if known is not None:
+        await take_version(db, known.id, payload, payload.version)
+
+
+async def take_version(db: AsyncSession, emergency_id: uuid.UUID, payload: _Place, version: int | None) -> None:
+    """``take_repeat`` for any pool alarm. ``version`` puts its deliveries in order; None: unknown."""
+    emergency = await divera_crud.lock_divera_emergency(db, emergency_id)
     if emergency is None:
         return
-    version, newest = payload.version, divera_crud.newest_version(emergency.ts_update, emergency.raw_payload_json)
+    newest = divera_crud.newest_version(emergency.ts_update, emergency.raw_payload_json)
     if version is not None:
         if newest is not None and version < newest:
             return
