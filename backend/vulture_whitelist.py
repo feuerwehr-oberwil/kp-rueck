@@ -496,6 +496,9 @@ serverTime  # unused variable (app/traccar.py:48)
 fixTime  # unused variable (app/traccar.py:49)
 attributes  # unused variable (app/traccar.py:51)
 kp_front_question  # unused variable (app/models.py, app/schemas/incidents.py) – the live link's question on the card
+contact_from_front_at  # unused variable (app/schemas/kp_front_link.py): a field of the API answer
+contact_question  # unused variable (app/schemas/kp_front_link.py): a field of the API answer
+address_differs  # unused variable (app/schemas/kp_front_link.py): a field of the API answer
 as_of  # unused variable (app/schemas/kp_front_link.py)
 rapport_open  # unused variable (app/schemas/kp_front_link.py)
 rapport_done  # unused variable (app/schemas/kp_front_link.py)
