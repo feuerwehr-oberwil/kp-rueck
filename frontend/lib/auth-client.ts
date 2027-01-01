@@ -3,12 +3,13 @@
  * Handles login, logout, and user session management
  */
 
+import { emitAppEvent } from './app-events';
 import { getApiUrl } from './env';
 import type { ApiUser } from './api/types';
 import type { Out } from './api/wire';
 import { isRefusedStatus } from './api/types/common';
 import { detailOf } from './api/error-codes';
-import { isRecord } from './utils/safe-storage';
+import { isRecord, readJson, removeItem, writeJson } from './utils/safe-storage';
 import { translateOutsideReact } from './i18n-messages';
 
 /** The signed-in account, as every auth route answers it (backend `User`). */
@@ -34,6 +35,14 @@ async function refusalDetail(response: Response, fallback: string): Promise<stri
     return fallback;
   }
 }
+
+/**
+ * «Abmelden» on this device: the next Microsoft login asks which account. Without the question
+ * Microsoft signs the same account in again within a second. Stays until somebody signed in, so
+ * a reload or a cancelled choice asks again.
+ */
+const CHOOSE_ACCOUNT_KEY = 'kp-choose-account';
+const isTrue = (value: unknown): value is true => value === true;
 
 /**
  * Auth error types for better error handling
@@ -127,7 +136,9 @@ export async function login(username: string, password: string): Promise<User> {
       );
     }
 
-    return await readUser(response);
+    const user = await readUser(response);
+    removeItem(CHOOSE_ACCOUNT_KEY);
+    return user;
   } catch (error) {
     if (error instanceof AuthError) {
       throw error;
@@ -194,6 +205,7 @@ export async function getCurrentUser(): Promise<User | null> {
  * Logout and clear authentication cookies
  */
 export async function logout(): Promise<void> {
+  writeJson(CHOOSE_ACCOUNT_KEY, true);
   try {
     await fetchWithTimeout(`${getApiUrl()}/api/auth/logout`, {
       method: 'POST',
@@ -221,8 +233,14 @@ export async function fetchWsToken(): Promise<string | null> {
     let response = await fetchWithTimeout(`${getApiUrl()}/api/auth/ws-token`, {
       credentials: 'include',
     }, 5000);
-    // Upgrade a pre-family session once, without forcing an interactive login.
-    if (response.status === 409 && await refreshToken()) {
+    // Once, without an interactive login: 401 = the access token ended (a laptop that slept),
+    // 409 = a session from before the login families.
+    if (response.status === 401 || response.status === 409) {
+      if (!await refreshToken()) {
+        // The server closes the socket of a login that was ended: an open board says so at once.
+        emitAppEvent('kp:session-expired');
+        return null;
+      }
       response = await fetchWithTimeout(`${getApiUrl()}/api/auth/ws-token`, {
         credentials: 'include',
       }, 5000);
@@ -263,12 +281,16 @@ export async function getMicrosoftAuthConfig(): Promise<MicrosoftAuthConfig | nu
 }
 
 /**
- * Login with Microsoft authorization code
- * Exchanges the code with the backend, which handles token exchange with Microsoft
+ * Where to send the browser for a Microsoft login. `selectAccount`: Microsoft shows its list of
+ * accounts instead of taking the one it knows – by itself after «Abmelden».
  */
-export async function startMicrosoftLogin(): Promise<string> {
+export async function startMicrosoftLogin(
+  selectAccount = readJson(CHOOSE_ACCOUNT_KEY, isTrue, false),
+): Promise<string> {
   const response = await fetchWithTimeout(`${getApiUrl()}/api/auth/microsoft-start`, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ select_account: selectAccount }),
     credentials: 'include',
   });
   if (!response.ok) {
@@ -305,7 +327,9 @@ export async function microsoftLogin(code: string, state: string): Promise<User>
       );
     }
 
-    return await readUser(response);
+    const user = await readUser(response);
+    removeItem(CHOOSE_ACCOUNT_KEY);
+    return user;
   } catch (error) {
     if (error instanceof AuthError) throw error;
     throw new AuthError(
@@ -315,13 +339,23 @@ export async function microsoftLogin(code: string, state: string): Promise<User>
   }
 }
 
+let renewal: Promise<User | null> | null = null;
+
 /**
- * Renew the access token with the refresh token, before it expires.
+ * Renew the access token with the refresh token: before it ends, and when a start or a request
+ * finds it ended. One at a time: callers that ask together share the answer.
  *
  * `null` means the server refused it: the person must sign in again. No answer, a fault or a
  * body that is not an account throws, as in `getCurrentUser`: the login may still be good.
  */
-export async function refreshToken(): Promise<User | null> {
+export function refreshToken(): Promise<User | null> {
+  renewal ??= renew().finally(() => {
+    renewal = null;
+  });
+  return renewal;
+}
+
+async function renew(): Promise<User | null> {
   const response = await fetchWithTimeout(`${getApiUrl()}/api/auth/refresh`, {
     method: 'POST',
     credentials: 'include',

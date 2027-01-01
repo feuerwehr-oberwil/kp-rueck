@@ -88,7 +88,9 @@ class TokenBlocklist:
             expires_at: When the original token expires (for pruning)
         """
         async with self._factory()() as session:
-            await self._revoke(session, jti, expires_at)
+            # Opportunistic prune so the table can't grow unbounded between periodic sweeps.
+            await session.execute(delete(RevokedToken).where(RevokedToken.expires_at <= datetime.now(UTC)))
+            await self.revoke_in(session, jti, expires_at)
             await session.commit()
             logger.debug(f"Token revoked: {jti[:8]}... (expires: {expires_at})")
 
@@ -115,15 +117,10 @@ class TokenBlocklist:
                 logger.debug(f"Cleaned up {removed} expired token blocklist entries")
             return removed
 
-    # --- internals -----------------------------------------------------------------
-
-    async def _revoke(self, session: AsyncSession, jti: str, expires_at: datetime) -> None:
-        """Upsert one revocation. Uses an ON CONFLICT no-op on postgres; falls back to a
+    async def revoke_in(self, session: AsyncSession, jti: str, expires_at: datetime) -> None:
+        """`revoke` inside the caller's transaction: it counts once that commits. Uses an ON CONFLICT no-op on postgres; falls back to a
         select-then-insert elsewhere (e.g. SQLite in tests) so a double-logout is a no-op,
         never an IntegrityError on the auth hot path."""
-        # Opportunistic prune so the table can't grow unbounded between periodic sweeps.
-        await session.execute(delete(RevokedToken).where(RevokedToken.expires_at <= datetime.now(UTC)))
-
         dialect = session.bind.dialect.name if session.bind is not None else ""
         if dialect == "postgresql":
             stmt = (

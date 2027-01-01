@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
-from ..auth import local_autologin
+from ..auth import local_autologin, station_devices
 from ..auth.config import auth_settings
 from ..auth.dependencies import CurrentUser, SessionUser, get_session_user
 from ..auth.login_throttle import login_throttle
@@ -69,12 +69,12 @@ def _auth_cookie_kwargs() -> _CookieKwargs:
     return kwargs
 
 
-def _set_session_cookies(response: Response, access_token: str, refresh_token: str) -> None:
-    """Write the access + refresh cookie pair a signed-in session consists of.
+def _set_session_cookies(
+    response: Response, access_token: str, refresh_token: str | None = None, expires_at: datetime | None = None
+) -> None:
+    """Write the access cookie, and the refresh cookie when that one is new.
 
-    ONE implementation for every way in – password, Microsoft, and the loopback local login –
-    which is what makes "the local login issues exactly the same cookies as a normal login" a
-    fact rather than three copies that have to be kept in agreement.
+    `expires_at`: when the login ends (default: a full 7 days from now).
     """
     cookie_kwargs = _auth_cookie_kwargs()
 
@@ -84,13 +84,46 @@ def _set_session_cookies(response: Response, access_token: str, refresh_token: s
         max_age=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         **cookie_kwargs,
     )
-
+    if refresh_token is None:
+        return
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
-        max_age=auth_settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        max_age=int((expires_at - datetime.now(UTC)).total_seconds())
+        if expires_at
+        else auth_settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
         **cookie_kwargs,
     )
+
+
+def set_station_cookie(response: Response, secret: str) -> None:
+    """The mark of a «Stations-PC» (`auth/station_devices.py`), written as far ahead as browsers allow."""
+    response.set_cookie(
+        key=station_devices.COOKIE, value=secret, max_age=station_devices.COOKIE_MAX_AGE, **_auth_cookie_kwargs()
+    )
+
+
+async def _sign_in(request: Request, response: Response, db: AsyncSession, user: User) -> None:
+    """Issue the session of a person who proved who they are.
+
+    ONE implementation for every way in – password, Microsoft, and the loopback local login –
+    so each issues the same cookies, and a marked device gets its long login by any of them.
+    """
+    secret = request.cookies.get(station_devices.COOKIE)
+    station = await station_devices.begin_login(db, user, secret)
+    if station is not None and secret is not None:
+        _set_session_cookies(response, station.access_token, station.refresh_token, station.expires_at)
+        set_station_cookie(response, secret)
+        return
+    access_token, refresh_token = create_login_tokens(
+        data={
+            "sub": str(user.id),
+            "username": user.username,
+            "role": user.role,
+            "user_session_version": user.session_version,
+        }
+    )
+    _set_session_cookies(response, access_token, refresh_token)
 
 
 @router.post(
@@ -172,17 +205,7 @@ async def login(
     # few typos before a successful sign-in leave nothing behind.
     await login_throttle.record_success(client_ip, form_data.username)
 
-    # Create tokens
-    access_token, refresh_token = create_login_tokens(
-        data={
-            "sub": str(user.id),
-            "username": user.username,
-            "role": user.role,
-            "user_session_version": user.session_version,
-        }
-    )
-
-    _set_session_cookies(response, access_token, refresh_token)
+    await _sign_in(request, response, db, user)
 
     # Update last login
     user.last_login = datetime.now(UTC)
@@ -251,16 +274,7 @@ async def local_login(
         )
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Lokale Anmeldung ist nicht erlaubt")
 
-    access_token, refresh_token = create_login_tokens(
-        data={
-            "sub": str(user.id),
-            "username": user.username,
-            "role": user.role,
-            "user_session_version": user.session_version,
-        }
-    )
-
-    _set_session_cookies(response, access_token, refresh_token)
+    await _sign_in(request, response, db, user)
 
     user.last_login = datetime.now(UTC)
 
@@ -288,7 +302,8 @@ async def refresh_token(
     """
     Refresh access token using refresh token.
 
-    Frontend calls this when access token is about to expire (8 hours).
+    The frontend calls this before the access token ends (8 hours), and when a start or a request
+    finds it ended. The login itself keeps its end. A marked device gets a new refresh token too.
     """
     if not refresh_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh-Token fehlt")
@@ -322,6 +337,17 @@ async def refresh_token(
     if payload["user_session_version"] != user.session_version:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Anmeldung wurde widerrufen")
 
+    if station_devices.DEVICE_CLAIM in payload:
+        secret = request.cookies.get(station_devices.COOKIE)
+        try:
+            station = await station_devices.renew(db, user, payload, secret)
+        except station_devices.SessionEndedError:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Anmeldung wurde widerrufen") from None
+        _set_session_cookies(response, station.access_token, station.refresh_token, station.expires_at)
+        if secret is not None:
+            set_station_cookie(response, secret)
+        return user
+
     # Create new access token
     access_token = create_access_token(
         data={
@@ -334,14 +360,7 @@ async def refresh_token(
         }
     )
 
-    cookie_kwargs = _auth_cookie_kwargs()
-
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        **cookie_kwargs,
-    )
+    _set_session_cookies(response, access_token)
 
     return user
 
@@ -370,6 +389,9 @@ async def logout(
             # If token is invalid/expired, that's fine - just clear cookies
             pass
 
+    # The login each credential belongs to: both name the same one, either may be missing.
+    families: set[str] = set()
+
     # Revoke access token by adding JTI to blocklist
     if access_token:
         try:
@@ -386,6 +408,7 @@ async def logout(
                 await token_blocklist.revoke(jti, expires_at)
             family = session_family(payload)
             if family is not None:
+                families.add(family.jti)
                 await token_blocklist.revoke(family.jti, datetime.fromtimestamp(family.expires_at, tz=UTC))
         except (jwt.PyJWTError, ValueError, TypeError):
             # Token already invalid, no need to revoke
@@ -400,6 +423,7 @@ async def logout(
             jti = payload.get("jti")
             exp = payload.get("exp")
             if jti and exp:
+                families.add(jti)
                 expires_at = datetime.fromtimestamp(exp, tz=UTC)
                 await token_blocklist.revoke(jti, expires_at)
         except (jwt.PyJWTError, ValueError, TypeError):
@@ -409,7 +433,9 @@ async def logout(
     # Log logout event if we have a user
     if current_user:
         await log_logout(db=db, user=current_user, request=request)
-        await db.commit()
+    for family_jti in families:
+        await station_devices.forget_login(db, family_jti)
+    await db.commit()
 
     # Always clear cookies - must match attributes used when setting them
     cookie_kwargs = _auth_cookie_kwargs()
@@ -530,6 +556,7 @@ def _is_on_editor_allowlist(email: str) -> bool:
 async def microsoft_start(
     request: Request,
     response: Response,
+    body: schemas.MicrosoftLoginStartRequest | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.MicrosoftLoginStartResponse:
     """Start a browser-bound Microsoft login with state, PKCE and an OIDC nonce."""
@@ -537,7 +564,7 @@ async def microsoft_start(
         raise HTTPException(status_code=400, detail="Microsoft-Anmeldung ist nicht konfiguriert")
     from ..services.microsoft_auth import LOGIN_COOKIE, LOGIN_TRANSACTION_SECONDS, start_login
 
-    transaction = await start_login(db)
+    transaction = await start_login(db, select_account=body is not None and body.select_account)
     # Host-only and /: the frontend proxy and the direct /api route share this
     # browser proof. Lax permits Microsoft's top-level callback; LAN HTTP follows
     # the existing auth cookie TLS decision without requiring Web Crypto.
@@ -730,16 +757,7 @@ async def microsoft_login(
         user.display_name = identity.display_name
 
     # 5. Issue app JWT tokens
-    access_token, refresh_token = create_login_tokens(
-        data={
-            "sub": str(user.id),
-            "username": user.username,
-            "role": user.role,
-            "user_session_version": user.session_version,
-        }
-    )
-
-    _set_session_cookies(response, access_token, refresh_token)
+    await _sign_in(request, response, db, user)
 
     # Update last login
     user.last_login = datetime.now(UTC)

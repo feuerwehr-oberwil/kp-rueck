@@ -100,7 +100,7 @@ Gérer, changer, archiver et exporter les événements.
 **Qui voit encore un événement archivé.** Seulement les éditeurs et les admins. Les lecteurs voient les événements en cours. Les téléphones sur le terrain, le code terrain et les liens de reco se terminent 48 heures après l’archivage. Ce qui n’y est pas encore envoyé reste sur le téléphone. Si tu rouvres l’événement, ils sont de nouveau valables tant que leur propre délai court.
 
 ### Réglages (`G S`)
-Configuration du système : utilisateurs, imprimante, style de carte et plus encore. Les utilisateurs et le journal d’audit ne sont visibles que pour les admins. Qui se connecte avec Microsoft pour la première fois ne voit encore rien : un admin autorise le compte sous « Utilisateurs » en lui donnant un rôle. Les coordonnées de la caserne (Général) s’affichent et s’enregistrent avec 6 décimales (≈ 10 cm) ; au-delà, elles sont arrondies en quittant le champ.
+Configuration du système : utilisateurs, imprimante, style de carte et plus encore. Les utilisateurs et le journal d’audit ne sont visibles que pour les admins. Qui se connecte avec Microsoft pour la première fois ne voit encore rien : un admin autorise le compte sous « Utilisateurs » en lui donnant un rôle. Une connexion dure 7 jours. Un admin configure un PC de la caserne sous « Utilisateurs », dans la liste **PC de la caserne** : il reste connecté 90 jours avec un compte sans droit d’admin et peut y être déconnecté à tout moment. Les coordonnées de la caserne (Général) s’affichent et s’enregistrent avec 6 décimales (≈ 10 cm) ; au-delà, elles sont arrondies en quittant le champ.
 
 ### Aide (`G H`)
 Cette page de documentation.

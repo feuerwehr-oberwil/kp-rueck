@@ -354,7 +354,8 @@ export interface paths {
          * Refresh Token
          * @description Refresh access token using refresh token.
          *
-         *     Frontend calls this when access token is about to expire (8 hours).
+         *     The frontend calls this before the access token ends (8 hours), and when a start or a request
+         *     finds it ended. The login itself keeps its end. A marked device gets a new refresh token too.
          */
         post: operations["refresh_token_api_auth_refresh_post"];
         delete?: never;
@@ -508,6 +509,51 @@ export interface paths {
          */
         post: operations["microsoft_login_api_auth_microsoft_login_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/station-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Station Devices
+         * @description The marked devices, newest first.
+         */
+        get: operations["list_station_devices_api_auth_station_devices_get"];
+        put?: never;
+        /**
+         * Mark Station Device
+         * @description Mark the browser that sends this request for one account. The account signs in on it next.
+         */
+        post: operations["mark_station_device_api_auth_station_devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/station-devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Station Device
+         * @description Take the mark away. The device is signed out with the commit, before this answers; its open
+         *     board loses its socket right after, which sends it to the login.
+         */
+        delete: operations["end_station_device_api_auth_station_devices__device_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8013,7 +8059,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -11234,6 +11280,17 @@ export interface components {
             state: string;
         };
         /**
+         * MicrosoftLoginStartRequest
+         * @description How the Microsoft login starts.
+         */
+        MicrosoftLoginStartRequest: {
+            /**
+             * Select Account
+             * @default false
+             */
+            select_account?: boolean;
+        };
+        /**
          * MicrosoftLoginStartResponse
          * @description The server-generated authorization URL; browser proof stays in an HttpOnly cookie.
          */
@@ -13764,6 +13821,52 @@ export interface components {
             /** Leads */
             leads: components["schemas"]["StandbyLead"][];
         };
+        /**
+         * StationDeviceCreate
+         * @description Mark this browser as «Stations-PC» for one account (admin only).
+         */
+        StationDeviceCreate: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * StationDeviceResponse
+         * @description A marked device as the settings list it.
+         */
+        StationDeviceResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** User Name */
+            user_name: string;
+            /** Marked By */
+            marked_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Signed In Until */
+            signed_in_until: string | null;
+            /** Is This Device */
+            is_this_device: boolean;
+        };
         /** StationIndexFile */
         StationIndexFile: {
             /** Kind */
@@ -15782,7 +15885,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MicrosoftLoginStartRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -15793,13 +15900,31 @@ export interface operations {
                     "application/json": components["schemas"]["MicrosoftLoginStartResponse"];
                 };
             };
-            /** @description The Microsoft sign-in is not configured. */
+            /** @description The Microsoft sign-in is not configured. The body cannot be read. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
                 };
             };
             /** @description Too many requests from this address. */
@@ -15905,6 +16030,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    list_station_devices_api_auth_station_devices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationDeviceResponse"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    mark_station_device_api_auth_station_devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StationDeviceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationDeviceResponse"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The account is an administrator's, or it cannot sign in. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    end_station_device_api_auth_station_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The device is not marked. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
                 };
             };
         };

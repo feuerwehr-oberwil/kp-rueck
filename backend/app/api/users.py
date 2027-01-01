@@ -10,6 +10,7 @@ from sqlalchemy import exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..auth import station_devices
 from ..auth.dependencies import CurrentAdmin
 from ..auth.security import hash_password_async
 from ..config import settings
@@ -37,12 +38,12 @@ def _refuse_blank_username(username: str) -> None:
 
 async def _stands_in_history(db: AsyncSession, user_id: uuid.UUID) -> bool:
     """Whether any row of any table names this account. Read from the foreign keys, so a new
-    table counts without a change here."""
+    table counts without a change here. A row that goes with the account (CASCADE) is no history."""
     references = [
         column
         for table in Base.metadata.tables.values()
         for column in table.columns
-        if any(key.column is User.__table__.c.id for key in column.foreign_keys)
+        if any(key.column is User.__table__.c.id and key.ondelete != "CASCADE" for key in column.foreign_keys)
     ]
     return bool(await db.scalar(select(or_(*(exists().where(column == user_id) for column in references)))))
 
@@ -217,6 +218,9 @@ async def update_user(
         if old_value != value:
             changes[key] = {"old": old_value, "new": value}
             setattr(user, key, value)
+
+    if "role" in changes and user.role == "admin":
+        await station_devices.end_for_user(db, user.id)
 
     if changes:
         await log_action(

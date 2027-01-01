@@ -871,6 +871,7 @@ OTHER_MODULES = {
     "setup",
     "special_functions",
     "standby",
+    "station_devices",
     "training",
     "training_gps_sim",
     "training_regie",

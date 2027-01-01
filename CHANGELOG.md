@@ -31,9 +31,20 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **A PC at the station can stay signed in for 90 days.** An admin marks the device once under Einstellungen ›
+  Benutzer › «Stations-PCs», for one account without admin rights. The list shows every marked device, and
+  «Abmelden und entfernen» signs it out at once. Additive migration, runs on boot.
+- **A read-only account on a PC says so.** Instead of an empty wall, a page names the account and offers «Mit anderem
+  Konto anmelden», which opens Microsoft's list of accounts. A wall screen goes on to the wall view after 20 seconds,
+  and one that shows an Ereignis never gets the page. After «Abmelden» Microsoft asks for the account too.
 - **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
   «Ändern» takes it and moves the map point, × keeps the old one. The Chronik notes who answered. An alarm without
   a card takes the new address at once. Additive migration, runs on boot.
+
+### Fixed
+
+- **A login lasts its full 7 days.** After 8 hours with KP Rück closed, or with the laptop asleep, the login form came
+  although the login was still good.
 
 ## [0.10.0] – 2027-01-01
 

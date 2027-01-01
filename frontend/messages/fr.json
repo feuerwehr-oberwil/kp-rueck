@@ -173,7 +173,8 @@
       "users": "Chargement des utilisateurs …",
       "auditLog": "Chargement du journal …",
       "checklist": "Chargement de la check-list …",
-      "templates": "Chargement des modèles …"
+      "templates": "Chargement des modèles …",
+      "stationDevices": "Chargement des PC de la caserne …"
     },
     "emptyState": {
       "noHits": "Aucun résultat",
@@ -498,6 +499,15 @@
       "outEmpty": "Personne n’est sur le terrain.",
       "rekoBy": "Reconnaissance · {name}",
       "leader": "{name} (CI)"
+    },
+    "viewOnly": {
+      "title": "Ce compte peut seulement regarder",
+      "signedInAs": "Connecté en tant que <strong>{name}</strong>. Pour conduire, il faut un compte avec droit de modification.",
+      "switchAccount": "Se connecter avec un autre compte",
+      "justWatch": "Regarder seulement",
+      "goesOn": "Sans réponse, l’écran mural s’ouvre dans {seconds} s.",
+      "line": "Connecté en tant que {name} – ce compte peut seulement regarder.",
+      "switchFailed": "Connexion non démarrée. Réessaie."
     }
   },
   "divera": {
@@ -813,7 +823,9 @@
       "kp_front_changed": "L’intervention a été modifiée entre-temps – vérifier la nouvelle version, puis renvoyer",
       "kp_front_unreachable": "Pas de réponse de KP Front. Renvoyer – KP Front ne crée pas de deuxième intervention",
       "kp_front_refused": "KP Front refuse le secret. Rien n’a été transmis",
-      "kp_front_rejected": "KP Front n’a pas accepté l’intervention"
+      "kp_front_rejected": "KP Front n’a pas accepté l’intervention",
+      "station_device_admin": "Un compte admin ne reste pas connecté 90 jours : toute personne devant le PC pourrait modifier utilisateurs et réglages. Prends un compte de la caserne sans droit d’admin.",
+      "station_device_no_account": "Ce compte ne peut pas se connecter."
     }
   },
   "events": {
@@ -4960,6 +4972,37 @@
     "device": {
       "title": "Cet appareil",
       "subtitle": "Ne vaut que sur cet écran. Tout le reste des réglages vaut pour toute la caserne."
+    },
+    "stationDevices": {
+      "title": "PC de la caserne",
+      "description": "Un PC de la caserne reste connecté 90 jours, tout autre appareil 7 jours. Toute personne devant ce PC travaille avec les droits de ce compte.",
+      "markThis": "Configurer cet appareil",
+      "markDescription": "Vaut pour ce navigateur et un seul compte. Prends un compte de la caserne sans droit d’admin.",
+      "label": "Nom de l’appareil",
+      "labelPlaceholder": "PC centrale d’engagement",
+      "labelRequired": "Donne un nom à l’appareil",
+      "account": "Compte",
+      "accountPlaceholder": "Choisir un compte",
+      "accountRequired": "Choisis un compte",
+      "adminRefused": "Un compte admin ne reste pas connecté 90 jours : toute personne devant le PC pourrait modifier utilisateurs et réglages.",
+      "mark": "Configurer",
+      "markFailed": "Appareil non configuré",
+      "cancel": "Annuler",
+      "nextStep": "Configuré. Déconnecte-toi maintenant et connecte-toi avec « {name} » – les 90 jours commencent alors.",
+      "signOut": "Se déconnecter",
+      "device": "Appareil",
+      "signedInUntil": "Connecté jusqu’au",
+      "lastUsed": "Dernière utilisation",
+      "notSignedIn": "Pas connecté",
+      "thisDevice": "Cet appareil",
+      "markedBy": "Configuré par {name}, {date}",
+      "end": "Déconnecter et retirer",
+      "endAria": "Déconnecter et retirer {device}",
+      "endTitle": "Déconnecter et retirer {device} ?",
+      "endDescription": "L’appareil est déconnecté immédiatement. Ensuite, la connexion y dure de nouveau 7 jours.",
+      "endFailed": "Appareil non retiré",
+      "loadFailed": "PC de la caserne non chargés",
+      "empty": "Aucun PC de la caserne configuré."
     }
   },
   "setup": {
