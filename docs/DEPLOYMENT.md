@@ -692,8 +692,9 @@ monitor (healthchecks.io, or a «Push» monitor in Uptime Kuma), then `docker co
 - The same happens when the disk with the photos has less than 10 % free: one alert, and one when it
   is good again (12 % free). On a station box the database is on that disk too. Where it is not
   (Railway has one volume for each), watch the database's volume with the host's own alert.
-- While one of these two is open, the monitor is already «down», so it does not alert a second time
-  if the board then stops. Solve them soon.
+- The monitor knows one state only. Both reasons at once are one alert, with both in the text, and it is
+  good again when both are solved. Until then it is «down» and does not alert again, also not when the
+  board stops. Solve them soon.
   An Uptime Kuma push monitor does not know `/fail`: it alerts because the ping is missing, without
   the reason.
 - Give the check a period of 1 minute and a few minutes of grace.

@@ -163,7 +163,7 @@ async def test_an_invalid_file_changes_nothing(db_session, source):
 
 async def test_a_medical_key_writes_nothing_and_stores_nothing_medical(db_session, source):
     doc = copy.deepcopy(EXAMPLE_SNAPSHOT)
-    doc["people"][0]["tauglichkeit_bis"] = "2027-01-01"
+    doc["people"][0]["tauglichkeit_bis"] = "1999-12-31"
     _write(source, doc)
 
     status = await sync.run(db_session, trigger="manual")
@@ -180,7 +180,7 @@ async def test_a_medical_key_writes_nothing_and_stores_nothing_medical(db_sessio
 
     stored = await sync.read_status(db_session)
     assert [k for k in keys(stored) if medical_shaped(k)] == []
-    assert "2027-01-01" not in json.dumps(stored)
+    assert "1999-12-31" not in json.dumps(stored)
 
 
 async def test_the_cap_holds_until_an_admin_releases_it(db_session, admin_client, source):
