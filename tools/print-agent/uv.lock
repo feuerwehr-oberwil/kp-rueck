@@ -44,7 +44,7 @@ wheels = [
 
 [[package]]
 name = "kp-print-agent"
-version = "1.0.0"
+version = "0.10.0"
 source = { virtual = "." }
 
 [package.optional-dependencies]

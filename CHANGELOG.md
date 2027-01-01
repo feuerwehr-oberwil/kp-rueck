@@ -18,15 +18,18 @@ version – a station runs the set, not a mix. Prod and the demo deploy continuo
 so every published image has already been carrying live operations at Feuerwehr Oberwil before
 it was tagged.
 
-**Why 1.0.0, with one station in production?** Because of the table above: the update from 0.9.0 needs
-the operator, and that is a MAJOR number. It does not say that a second station has proven it –
-until one runs it in the field, KP Rück is proven at Oberwil only.
+**Why still 0.x?** Because exactly one fire station runs this in production, and a 1.0 claims
+more than that. It becomes **1.0 when a second station is running it in the field** – not when
+the feature list feels complete. Until then, read 0.x as *"not yet proven anywhere but
+Oberwil"*, **not** as *"we may break things without warning"*: the table above holds, with one
+exception. **Before 1.0, a MINOR can need operator action too;** its section then starts with
+«Upgrade notes» that say so.
 
 `0.1.0` is the initial published release; the running history before it is in the git log.
 
 ## [Unreleased]
 
-## [1.0.0] – 2027-01-01
+## [0.10.0] – 2027-01-01
 
 ### Upgrade notes
 
@@ -3920,8 +3923,8 @@ something another station can pin.
 
 _For the full running history before the first release, see the git log._
 
-[Unreleased]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.9.0...v1.0.0
+[Unreleased]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.6.0...v0.7.0

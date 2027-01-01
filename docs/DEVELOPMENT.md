@@ -111,7 +111,7 @@ to the runtime `API_URL`. The same reasoning applies to map tiles (`getTileBaseU
 **Releases are for other stations, not for us.** A `v*` tag exists so a self-hoster can pull a
 known set of images. The number answers *what does this update cost the operator*: PATCH =
 fixes, MINOR = features + automatic migrations, MAJOR = operator action required (table at the
-top of `CHANGELOG.md`). To cut one:
+top of `CHANGELOG.md`; before 1.0, a MINOR can need operator action too). To cut one:
 
 1. `just changelog` (git-cliff draft).
 2. Curate the draft into `[Unreleased]`.

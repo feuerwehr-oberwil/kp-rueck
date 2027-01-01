@@ -121,7 +121,8 @@ git push --follow-tags    # → CI gate → four GHCR images → GitHub Release
 
 Pick the number by **what the update costs the operator**, not by how much code moved:
 PATCH = fixes only, MINOR = features with automatic migrations, MAJOR = operator action
-required. The table at the top of [`CHANGELOG.md`](CHANGELOG.md) is the contract.
+required. Before 1.0 (a second station in the field), such an update is a MINOR whose section starts
+with «Upgrade notes». The table at the top of [`CHANGELOG.md`](CHANGELOG.md) is the contract.
 
 Write the notes for a station commander deciding whether to update tonight – not for the
 person who wrote the diff.

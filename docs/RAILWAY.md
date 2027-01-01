@@ -424,7 +424,7 @@ Railway redeploys on push to your default branch. Because `start.sh` runs
 the compose path.
 
 Read [`CHANGELOG.md`](../CHANGELOG.md) before updating: MAJOR means operator action is
-required, MINOR means new features and automatic migrations, PATCH means fixes.
+required, MINOR means new features and automatic migrations, PATCH means fixes. Before 1.0, a MINOR can need operator action too: then its «Upgrade notes» say so.
 
 To roll back, redeploy an earlier deployment from the Railway dashboard. **A database dump from
 a newer version will not restore into an older one** – migrations only run forwards.

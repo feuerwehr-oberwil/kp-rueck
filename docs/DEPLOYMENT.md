@@ -275,7 +275,7 @@ docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Label "org.opencontainers.i
 
 **What the version number tells you** (full table at the top of [`../CHANGELOG.md`](../CHANGELOG.md)):
 a **PATCH** bump contains fixes; a **MINOR** bump adds features and migrates automatically;
-a **MAJOR** bump requires operator action. Read the release notes and take a verified backup
+a **MAJOR** bump requires operator action. Before 1.0, a MINOR can need operator action too: then its «Upgrade notes» say so. Read the release notes and take a verified backup
 before any operational upgrade; version numbering is not a recovery guarantee.
 
 **One-time security reset:** when upgrading from a release without versioned credentials,
