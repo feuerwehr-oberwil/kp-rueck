@@ -11,6 +11,7 @@
 
 import { getApiUrl } from '../env'
 import { emitAppEvent } from '../app-events'
+import { refreshToken } from '../auth-client'
 import { toast } from 'sonner'
 import { translateOutsideReact } from '../i18n-messages'
 import { ApiError, isRefusedStatus, NetworkError } from './types'
@@ -196,6 +197,8 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
   // catch decides what the operator sees; a retry there is a deliberate act.
   const maxRetries = options?.maxRetries ?? (isGetRequest ? 3 : 0)
 
+  let renewed = false
+
   for (let retryCount = 0; ; retryCount++) {
     let response: Response
     try {
@@ -237,6 +240,24 @@ async function send<R>(endpoint: string, options: RequestOptions | undefined, re
       // reachability flag the page head's notice subscribes to.
       if (options?.reportsOutage !== false) markRestUnreachable(skipToast)
       throw new NetworkError()
+    }
+
+    // The access token ended while the login is still good (a laptop that slept): renew it and
+    // send the request again. A 401 was refused before it did anything, so a write may repeat too.
+    if (response.status === 401 && options?.auth !== 'link' && !renewed && typeof window !== 'undefined') {
+      renewed = true
+      let user
+      try {
+        user = await refreshToken()
+      } catch {
+        // No word on the login: an outage, not «signed out».
+        if (options?.reportsOutage !== false) markRestUnreachable(skipToast)
+        throw new NetworkError()
+      }
+      if (user) {
+        retryCount--
+        continue
+      }
     }
 
     let errorText = ''

@@ -34,7 +34,8 @@ Of the records below, the app deletes nothing by age unless the line says so.
   their reports, its Verlauf, its attendance and its guests go with it, including the Melder's
   contact and the owner block of a Rapport. Archiving alone deletes none of these, but it
   narrows who reads them: editors and admins at once, crew phones and Reko links until 48 hours
-  later. Viewer and check-in links keep their own 24 hours. An Einsatz
+  later. Viewer and check-in links keep their own 24 hours; the fixed check-in poster opens
+  nothing once no real Ereignis is open. An Einsatz
   deleted on the board is hidden and can be restored: it stays until its Ereignis is deleted.
   The audit trail is not part of the Ereignis. Its entries stay with the values they hold, the
   Melder's name of a new Einsatz among them, and the entry for the deletion names the Ereignis
@@ -64,6 +65,10 @@ Of the records below, the app deletes nothing by age unless the line says so.
   of the database (a few tables that describe the box itself are left out) and, when set up for
   it, of the photos. A photo it copied stays on the box after it is removed on the hosted board
   ([`docs/STANDBY.md`](docs/STANDBY.md)). Your hosting and proxy logs have their own retention.
+
+- **Stations-PCs.** For each marked device the database keeps the name an admin gave it, the
+  account, who marked it, and when it was marked and last used. Removing the mark deletes the
+  row; the audit log keeps that it was marked and removed.
 
 On the public demo a reset empties the database and the photos: at every start, and at midnight
 (Swiss time) while it is in use. Between two resets the demo keeps what visitors enter. A boot

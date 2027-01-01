@@ -85,6 +85,10 @@ class ErrorCode(StrEnum):
     # «‹Name› als Gast einchecken» at the door: a name the link cannot settle alone (several
     # people of that name, somebody marked unavailable, the Ereignis's guest limit) – 409.
     CHECKIN_GUEST_ASK_KP = "checkin_guest_ask_kp"
+    # The fixed check-in poster (`services/checkin_poster.py`) – 409 each
+    CHECKIN_POSTER_NONE_OPEN = "checkin_poster_none_open"
+    CHECKIN_POSTER_CHOOSE = "checkin_poster_choose"
+    CHECKIN_POSTER_ASK_KP = "checkin_poster_ask_kp"
     # The Reko form (`/reko`, opened from a board link or from /feld)
     REKO_LINK_INVALID = "reko_link_invalid"
     REKO_REPORT_NOT_FOUND = "reko_report_not_found"
@@ -111,6 +115,10 @@ class ErrorCode(StrEnum):
     EVENT_ARCHIVED_EDITORS_ONLY = "event_archived_editors_only"
     # A Microsoft login that no administrator allowed yet (403, `auth/dependencies.py`).
     ACCOUNT_PENDING = "account_pending"
+    # Marking a «Stations-PC» for an account that must not stay signed in (409,
+    # `auth/station_devices.py`).
+    STATION_DEVICE_ADMIN = "station_device_admin"
+    STATION_DEVICE_NO_ACCOUNT = "station_device_no_account"
     # New open work on an archived Ereignis (409; a desk that missed the archive): a card, a
     # reopen, restore or unmerge, a check-in, a Pendenz, an Abholung (`events.ensure_event_open`).
     EVENT_ARCHIVED_NO_NEW = "event_archived_no_new"

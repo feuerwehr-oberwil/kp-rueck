@@ -1,5 +1,7 @@
 """Token generation and validation for check-in forms and reko forms."""
 
+import hmac
+from base64 import b64decode, urlsafe_b64encode
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -57,6 +59,34 @@ def link_claims(token: str, kind: LinkKind) -> LinkClaims | None:
         return LinkClaims(event_id=UUID(payload["event_id"]), generation=generation)
     except (jwt.InvalidTokenError, KeyError, ValueError, TypeError, AttributeError):
         return None
+
+
+# ============================================
+# THE CHECK-IN POSTER
+# ============================================
+
+
+def _poster_signature(poster_id: UUID) -> bytes:
+    return hmac.digest(settings.secret_key.encode(), b"checkin_poster:" + poster_id.bytes, "sha256")[:16]
+
+
+def generate_poster_token(poster_id: UUID) -> str:
+    """The token in the fixed poster's QR: the id and its signature. Not a JWT, because a short
+    address makes a coarse code that a phone reads from a distance. It never expires: it is good
+    while `poster_id` is the current one (`services/checkin_poster.is_valid`)."""
+    return urlsafe_b64encode(poster_id.bytes + _poster_signature(poster_id)).decode().rstrip("=")
+
+
+def poster_id_of(token: str) -> UUID | None:
+    """The poster a token was made for; None when it is forged or of another kind."""
+    try:
+        raw = b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True)
+    except ValueError:
+        return None
+    if len(raw) != 32:
+        return None
+    poster_id = UUID(bytes=raw[:16])
+    return poster_id if hmac.compare_digest(raw[16:], _poster_signature(poster_id)) else None
 
 
 # ============================================

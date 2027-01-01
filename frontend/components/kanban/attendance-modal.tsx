@@ -40,6 +40,8 @@
  *   not inside it: Tab reaches both, a click on the clock never cycles the row, and the hover
  *   is the row's container, so row and clock light up as one. The record (the tick) and the
  *   plan stay separate facts.
+ * - **The pencil corrects the record** (`AttendanceTimesEditor`): when somebody came and went,
+ *   every stint. It stands before the clock on the row of anybody who came.
  */
 
 import { SearchEmptyState } from "@/components/ui/empty-state"
@@ -49,7 +51,7 @@ import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { CheckCircle2, Circle, LogIn, LogOut, Trash2 } from 'lucide-react'
 import { SURFACE_ICONS } from '@/components/ui/surface-icons'
-import { apiClient, type ApiCheckInResponse, type ApiPersonnelListItem } from '@/lib/api-client'
+import { apiClient, type ApiAttendanceTimes, type ApiCheckInResponse, type ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
 import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogFooter, ResponsiveDialogToolbar } from '@/components/ui/responsive-dialog'
 import { useIsMobile } from '@/components/ui/use-mobile'
@@ -62,6 +64,7 @@ import { useCheckOutUndo } from '@/components/attendance/use-check-out-undo'
 import { QuickAddPersonnel } from '@/components/quick-add-personnel'
 import { DiveraIncomingBlock } from '@/components/kanban/divera-incoming-block'
 import { PlannedTimeClock, PlannedTimePicker, type PlanKind } from '@/components/attendance/planned-time'
+import { AttendanceTimesEditor } from '@/components/attendance/attendance-times'
 import { useMinuteTick } from '@/components/ui/incident-time'
 import { RetryNotice } from '@/components/ui/retry-notice'
 import { wsClient } from '@/lib/websocket-client'
@@ -339,6 +342,23 @@ function AttendanceOfEvent({
     onAttendanceChange?.()
   }
 
+  /** The pencil. False keeps the editor open with what was typed; a 409 closes it, because what
+   *  it shows is not the record any more. */
+  const correctTimes = async (person: ApiPersonnelListItem, expected: ApiAttendanceTimes[], stints: ApiAttendanceTimes[]) => {
+    try {
+      applyAnswer(await apiClient.correctAttendanceTimes(person.id, eventId, { expected, stints }))
+      return true
+    } catch (error) {
+      if (ApiError.isConflictError(error)) {
+        toast.error(t('times.conflict'))
+        void load()
+        return true
+      }
+      writeFailed('Correcting times', error)
+      return false
+    }
+  }
+
   /** One write per person at a time; the row stays deaf 300 ms after it, so a double tap is one. */
   const oncePerPerson = async (person: ApiPersonnelListItem, write: () => Promise<void>) => {
     if (busyRef.current.has(person.id)) return
@@ -446,6 +466,7 @@ function AttendanceOfEvent({
               twoLines={isMobile}
               onClick={() => void cycle(person)}
               onPlan={canCheckIn ? (kind, iso) => setPlan(person, kind, iso) : undefined}
+              onTimes={canCheckIn ? (expected, stints) => correctTimes(person, expected, stints) : undefined}
               onRemove={canCheckIn ? () => void remove(person) : undefined}
             />
           ))}
@@ -557,6 +578,7 @@ function AttendanceRow({
   twoLines,
   onClick,
   onPlan,
+  onTimes,
   onRemove,
 }: {
   person: ApiPersonnelListItem
@@ -565,6 +587,8 @@ function AttendanceRow({
   onClick: () => void
   /** Editors: the clock button writes the plan through this. Without it there is no clock. */
   onPlan?: (kind: PlanKind, iso: string | null) => Promise<void>
+  /** Editors: the pencil on the row of somebody who came. Without it there is no pencil. */
+  onTimes?: (expected: ApiAttendanceTimes[], stints: ApiAttendanceTimes[]) => Promise<boolean>
   /** Editors: the bin on a «gegangen» row. Without it there is no bin. */
   onRemove?: () => void
 }) {
@@ -752,6 +776,9 @@ function AttendanceRow({
           </>
         )}
       </button>
+      {onTimes && person.checked_in_at && (
+        <AttendanceTimesEditor person={person} name={name} onSave={onTimes} />
+      )}
       {planCell}
     </div>
   )

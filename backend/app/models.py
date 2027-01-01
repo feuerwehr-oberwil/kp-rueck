@@ -172,6 +172,30 @@ class RevokedToken(Base):
     revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class StationDevice(Base):
+    """A browser marked as «Stations-PC» for one account, and the one login it holds.
+
+    The rules are in app/auth/station_devices.py. No column opens anything: the login's id is
+    worth nothing without the signed token, and the secret is kept as SHA-256.
+    """
+
+    __tablename__ = "station_devices"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    label: Mapped[str] = mapped_column(String(60), nullable=False)
+    secret_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    # The administrator's name at that moment, not a key: the list only says it.
+    marked_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The login: its family id (the blocklist's key), its fixed end, and the account's
+    # `session_version` it was made with. All NULL while nobody is signed in on the device.
+    session_jti: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    session_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    session_user_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 # ============================================
 # MASTER LISTS
 # ============================================

@@ -29,6 +29,7 @@ from .api.assignments import router as assignments_router
 from .api.audit import router as audit_router
 from .api.auftrag_templates import router as auftrag_templates_router
 from .api.auth import router as auth_router
+from .api.checkin_poster import router as checkin_poster_router
 from .api.closures import router as closures_router
 from .api.diag import router as diag_router
 from .api.divera import router as divera_router
@@ -57,6 +58,7 @@ from .api.setup import announce_setup_token_if_unclaimed
 from .api.setup import router as setup_router
 from .api.special_functions import router as special_functions_router
 from .api.standby import router as standby_router
+from .api.station_devices import router as station_devices_router
 from .api.stats import router as stats_router
 from .api.traccar import router as traccar_router
 from .api.training import router as training_router
@@ -312,6 +314,7 @@ app.include_router(health_router)  # No prefix - available at /health
 app.include_router(admin_router, prefix=settings.api_v1_prefix)
 app.include_router(alarms_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
+app.include_router(station_devices_router, prefix=settings.api_v1_prefix)
 app.include_router(audit_router, prefix=settings.api_v1_prefix)
 app.include_router(auftrag_templates_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(diag_router, prefix=settings.api_v1_prefix)
@@ -330,6 +333,7 @@ app.include_router(planned_assignments_router, prefix=settings.api_v1_prefix)
 app.include_router(closures_router, prefix=settings.api_v1_prefix)
 app.include_router(personnel_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(personnel_checkin_router, prefix=settings.api_v1_prefix)
+app.include_router(checkin_poster_router, prefix=settings.api_v1_prefix)
 app.include_router(print_router, prefix=settings.api_v1_prefix)
 app.include_router(vehicles_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(materials_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)

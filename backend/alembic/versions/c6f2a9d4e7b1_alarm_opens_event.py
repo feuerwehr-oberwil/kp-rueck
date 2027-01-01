@@ -4,7 +4,7 @@
 start, so their panel is closed.
 
 Revision ID: c6f2a9d4e7b1
-Revises: b5e1f8a3c6d2
+Revises: c4d8e2f6a1b7
 
 """
 
@@ -16,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "c6f2a9d4e7b1"
-down_revision: str | Sequence[str] | None = "b5e1f8a3c6d2"
+down_revision: str | Sequence[str] | None = "c4d8e2f6a1b7"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

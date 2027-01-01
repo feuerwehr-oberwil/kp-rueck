@@ -47,8 +47,12 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-async def start_login(db: AsyncSession) -> MicrosoftLoginStart:
-    """Create a short-lived, browser-bound PKCE transaction; prune abandoned attempts."""
+async def start_login(db: AsyncSession, *, select_account: bool = False) -> MicrosoftLoginStart:
+    """Create a short-lived, browser-bound PKCE transaction; prune abandoned attempts.
+
+    `select_account`: Microsoft asks which account. Without it a browser with one Microsoft
+    session goes straight through with that one.
+    """
     now = datetime.now(UTC)
     state = secrets.token_urlsafe(32)
     browser_secret = secrets.token_urlsafe(32)
@@ -77,6 +81,7 @@ async def start_login(db: AsyncSession) -> MicrosoftLoginStart:
             "nonce": nonce,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
+            **({"prompt": "select_account"} if select_account else {}),
         }
     )
     return MicrosoftLoginStart(

@@ -10,6 +10,7 @@ from pydantic import (
     BaseModel,
     BeforeValidator,
     ConfigDict,
+    Field,
     StringConstraints,
     field_validator,
     model_validator,
@@ -160,6 +161,21 @@ class AttendancePlanUpdate(BaseModel):
         return self
 
 
+class AttendanceTimes(BaseModel):
+    """One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here."""
+
+    checked_in_at: AwareDatetime
+    checked_out_at: AwareDatetime | None = None
+
+
+class AttendanceTimesUpdate(BaseModel):
+    """Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,
+    oldest first. `expected` is what the editor showed, so a stale one writes nothing."""
+
+    expected: list[AttendanceTimes] = Field(min_length=1)
+    stints: list[AttendanceTimes] = Field(min_length=1)
+
+
 # ZWNJ and ZWJ are format characters too, but some scripts need them inside a name.
 _JOINERS = frozenset({"\u200c", "\u200d"})
 
@@ -243,3 +259,39 @@ class CheckInStats(BaseModel):
     checked_out: int
     #: Came and went. «Gegangen» is a statement, not an absence.
     left: int
+
+
+class CheckInPoster(BaseModel):
+    """The fixed check-in poster as Einstellungen show it. ``link`` is relative, as in `ShareLinkResponse`."""
+
+    link: str
+    created_at: datetime
+
+
+class CheckInPosterChoice(BaseModel):
+    """One of several open Ereignisse the person at the poster chooses from."""
+
+    id: UUID
+    name: str
+
+
+class CheckInPosterState(BaseModel):
+    """What a phone at the poster sees before anybody typed a name."""
+
+    open: bool
+    #: Only when more than one real Ereignis is open.
+    choices: list[CheckInPosterChoice]
+
+
+class CheckInPosterName(BaseModel):
+    """The name somebody typed at the poster, and their choice where several Ereignisse are open."""
+
+    name: PersonName
+    event_id: UUID | None = None
+
+
+class CheckInPosterDone(BaseModel):
+    """Who is checked in, and where."""
+
+    name: str
+    event_name: str

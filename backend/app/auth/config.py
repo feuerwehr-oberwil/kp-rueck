@@ -82,6 +82,7 @@ class AuthSettings(BaseSettings):
     ALGORITHM: str = "HS256"  # Use RS256 for distributed systems
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480  # 8 hours for emergency operations (availability > security)
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7  # Longer-lived refresh token
+    STATION_TOKEN_EXPIRE_DAYS: int = 90  # A login on a marked device (auth/station_devices.py)
 
     # Password Policy
     MIN_PASSWORD_LENGTH: int = 12  # Increased from 8 for better security

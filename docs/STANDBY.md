@@ -280,6 +280,7 @@ Then whoever carries on takes the lead – keep working on the box, or press **�
 versions again once it leads nothing.
 
 `python -m app.standby --reset` (after `just backup`) starts the box over from the hosted data.
+It also clears the «Stations-PC» marks made on the box: sign in there again, and mark the PC again.
 It is the last resort – after the box was lost for days, say – and discards what the box had
 not sent yet. An Ereignis the hosted board still says the box leads is taken up again once the
 copy is complete, so work on it carries on from the hosted version.

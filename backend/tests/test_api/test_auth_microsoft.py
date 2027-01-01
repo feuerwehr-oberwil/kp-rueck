@@ -119,6 +119,11 @@ class TestMicrosoftLoginTransaction:
         assert response.status_code == 401
         exchange.assert_not_awaited()
 
+    @pytest.mark.parametrize(("body", "prompt"), [(None, None), ({"select_account": True}, ["select_account"])])
+    async def test_asks_for_the_account_only_when_told(self, client, microsoft_auth_configured, body, prompt):
+        start = await client.post("/api/auth/microsoft-start", json=body)
+        assert parse_qs(urlparse(start.json()["authorization_url"]).query).get("prompt") == prompt
+
     @pytest.mark.parametrize("secure", [False, True])
     async def test_start_sets_browser_cookie_and_pkce(self, client, microsoft_auth_configured, monkeypatch, secure):
         monkeypatch.setattr(auth_settings, "COOKIE_SECURE", secure)
