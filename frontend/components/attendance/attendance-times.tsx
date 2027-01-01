@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { PickerForm, PickerShell } from '@/components/attendance/planned-time'
 import type { ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
-import { attendanceTimes, fromLocalInput, timesProblem, toLocalInput } from '@/lib/attendance-times'
+import { alignMinutes, attendanceTimes, fromLocalInput, timesProblem, toLocalInput } from '@/lib/attendance-times'
 
 export function AttendanceTimesEditor({
   person,
@@ -82,11 +82,12 @@ function TimesForm({
   }
 
   const submit = async () => {
-    const found = timesProblem(draft, Date.now())
+    const stints = alignMinutes(draft)
+    const found = timesProblem(stints, Date.now())
     setProblem(found)
     if (found) return
     setBusy(true)
-    const saved = await onSave(shown, draft)
+    const saved = await onSave(shown, stints)
     setBusy(false)
     if (saved) onDone()
   }

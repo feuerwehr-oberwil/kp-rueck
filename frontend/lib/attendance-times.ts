@@ -29,6 +29,21 @@ export function fromLocalInput(value: string, original: string | null | undefine
   return Number.isNaN(at.getTime()) ? '' : at.toISOString()
 }
 
+/** A typed time has no seconds, so «18:42» can fall before a recorded 18:42:37 it follows. A time
+ *  in the same minute as the one before it is moved onto that one. */
+export function alignMinutes(stints: ApiAttendanceTimes[]): ApiAttendanceTimes[] {
+  let before: string | null = null
+  const align = (iso: string): string => {
+    const at = before && new Date(iso) < new Date(before) && toLocalInput(iso) === toLocalInput(before) ? before : iso
+    before = at
+    return at
+  }
+  return stints.map(({ checked_in_at, checked_out_at }) => ({
+    checked_in_at: align(checked_in_at),
+    checked_out_at: checked_out_at == null ? null : align(checked_out_at),
+  }))
+}
+
 /** What is wrong with the times (a key of `kanban.attendance.times`), or null. The server's rules. */
 export function timesProblem(stints: ApiAttendanceTimes[], now: number): 'missing' | 'order' | 'future' | null {
   const given = stints.flatMap(({ checked_in_at, checked_out_at }) =>
