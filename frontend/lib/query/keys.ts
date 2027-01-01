@@ -68,6 +68,8 @@ export const queryKeys = {
   gpsSimulations: privateKind("gps-simulations"),
   /** The Ereignisse not archived – the «Welche Übung?» picker's own read on /training. */
   openEvents: privateKind("open-events"),
+  /** The fresh alarms a new Ereignis may take along. */
+  takeableAlarms: privateKind("takeable-alarms"),
   /** Scoped to the viewer token (`/display?token=…`); a signed-in map has none. */
   weather: scoped("weather"),
   /** Scoped to the Einsatz a sent /alarm names; the receipt token rides in the request. */
@@ -80,6 +82,8 @@ export const queryKeys = {
   /** What «An KP Front übergeben» would send now (`kp-front-handoff-dialog.tsx`). */
   kpFrontPreview: scoped("kp-front-preview"),
   eventFigures: scoped("event-figures"),
+  /** The whole roster with who is here: the start panel's «Wer ist da?». */
+  eventRoster: scoped("event-roster"),
   /** The address behind the QR of an empty Personal sidebar (a POST that mints or returns it). */
   checkInLink: scoped("check-in-link"),
   checkInPoster: privateKind("check-in-poster"),

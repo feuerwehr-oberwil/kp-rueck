@@ -21,6 +21,7 @@ async function stubEventList(page: Page, events: Array<{ name: string; openedHou
       updated_at: ago(e.activeHoursAgo),
       archived_at: null,
       last_activity_at: ago(e.activeHoursAgo),
+      active_until: ago(e.activeHoursAgo - 24),
       incident_count: 4,
     })),
     total: events.length,

@@ -18,7 +18,9 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.environment import ROLE_STANDBY
 from app.models import AuditLog, DiveraEmergency, Event, Incident, Setting
+from app.services import alarm_event
 
 SECRET = "test_secret"
 
@@ -196,9 +198,10 @@ async def test_firehub_start_auto_attaches_to_active_event(
 @pytest.mark.asyncio
 @pytest.mark.api
 async def test_firehub_end_notes_unclaimed_alarm_without_moving_it(
-    client: AsyncClient, db_session: AsyncSession, webhook_secret: str
+    client: AsyncClient, db_session: AsyncSession, webhook_secret: str, monkeypatch: pytest.MonkeyPatch
 ):
     """End writes an audit note and leaves the pool alarm exactly where it is."""
+    monkeypatch.setattr(alarm_event, "deployment_role", lambda: ROLE_STANDBY)  # opens no Ereignis
     with patch("app.api.firehub.broadcast_emergency_received", new_callable=AsyncMock):
         start = await _post(client, firehub_payload())
     emergency_id = start.json()["emergency_id"]

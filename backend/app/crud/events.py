@@ -5,17 +5,62 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 
 from fastapi import Request
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import ColumnElement, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from ..database import after_commit
-from ..models import DiveraEmergency, Event, Incident, PrintJob, User
+from ..models import (
+    Closure,
+    DiveraEmergency,
+    Event,
+    EventAttendance,
+    EventSpecialFunction,
+    Incident,
+    IncidentGroup,
+    IncidentGroupAssignment,
+    JournalEntry,
+    PrintJob,
+    User,
+)
 from ..services.audit import log_action
 from ..services.photo_storage import photo_storage
 from ..utils.error_codes import DomainError, ErrorCode
 from . import auftrag_templates as auftrag_templates_crud
 from .locking import lock_incident_numbering
+
+
+def active_at() -> ColumnElement[datetime]:
+    """When an alarm came or a person last worked on the Ereignis, for a query on ``Event``.
+
+    Worked out on reading: a check-in or a Verlauf line does not write the Ereignis row, which is the
+    last lock of every writer (``crud/locking.py``). What the GPS automation does is not work.
+    """
+    from ..services.gps_automation import GPS_SYSTEM_USER_ID  # circular: it writes through crud
+
+    journal, crew = JournalEntry, IncidentGroupAssignment
+    lately = (
+        select(func.max(journal.occurred_at)).where(
+            journal.event_id == Event.id,
+            journal.occurred_at <= func.clock_timestamp(),  # `now()` is when this transaction began
+            journal.created_by.is_distinct_from(GPS_SYSTEM_USER_ID),
+        ),
+        select(func.max(func.greatest(EventAttendance.checked_in_at, EventAttendance.checked_out_at))).where(
+            EventAttendance.event_id == Event.id
+        ),
+        select(func.max(EventSpecialFunction.assigned_at)).where(EventSpecialFunction.event_id == Event.id),
+        select(func.max(func.greatest(crew.assigned_at, crew.unassigned_at)))
+        .join(IncidentGroup, IncidentGroup.id == crew.incident_group_id)
+        .where(IncidentGroup.event_id == Event.id),
+        select(func.max(Closure.created_at)).where(Closure.event_id == Event.id),
+    )
+    return func.greatest(Event.last_activity_at, *(query.correlate(Event).scalar_subquery() for query in lately))
+
+
+async def get_event_active_at_batch(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, datetime]:
+    """``active_at`` of these Ereignisse."""
+    rows = await db.execute(select(Event.id, active_at()).where(Event.id.in_(event_ids)))
+    return dict(rows.tuples().all())
 
 
 async def get_events(
@@ -34,14 +79,14 @@ async def get_events(
         limit: Max results
 
     Returns:
-        List of events ordered by last_activity_at descending
+        List of events ordered by their last activity (``active_at``), newest first
     """
     query = select(Event)
 
     if not include_archived:
         query = query.where(Event.archived_at.is_(None))
 
-    query = query.order_by(Event.last_activity_at.desc())
+    query = query.order_by(active_at().desc())
     query = query.offset(skip).limit(limit)
 
     result = await db.execute(query)
@@ -86,6 +131,8 @@ async def create_event(
     db: AsyncSession,
     event_data: schemas.EventCreate,
     created_by: uuid.UUID | None = None,
+    *,
+    opened_by_alarm: bool = False,
 ) -> Event:
     """
     Create a new event, opening the station's automatic Standard-Aufträge with it.
@@ -99,6 +146,7 @@ async def create_event(
         db: Database session
         event_data: Event creation data
         created_by: Who is opening the Lage — recorded on the auto-created Aufträge
+        opened_by_alarm: No person opened it (``services/alarm_event.py``)
 
     Returns:
         Created event
@@ -108,6 +156,7 @@ async def create_event(
         training_flag=event_data.training_flag,
         auto_attach_divera=event_data.auto_attach_divera if event_data.auto_attach_divera is not None else False,
         last_activity_at=datetime.now(UTC),
+        opened_by_alarm=opened_by_alarm,
     )
     db.add(event)
     await db.flush()
@@ -358,23 +407,6 @@ async def purge_events(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> No
     await db.execute(delete(Event).where(Event.id.in_(event_ids)))
 
 
-async def get_event_incident_count(db: AsyncSession, event_id: uuid.UUID) -> int:
-    """
-    Get count of incidents for an event – the board's Einsätze: deleted and merged ones
-    (soft-deleted) do not count.
-
-    Args:
-        db: Database session
-        event_id: Event ID
-
-    Returns:
-        Number of incidents in the event
-    """
-    query = select(func.count(Incident.id)).where(Incident.event_id == event_id, Incident.deleted_at.is_(None))
-    result = await db.execute(query)
-    return result.scalar() or 0
-
-
 async def get_event_incident_counts_batch(db: AsyncSession, event_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
     """
     Get incident counts for multiple events in a single query, without deleted and merged
@@ -403,6 +435,22 @@ async def get_event_incident_counts_batch(db: AsyncSession, event_ids: list[uuid
         counts_map[row.event_id] = row.incident_count
 
     return counts_map
+
+
+async def get_event_alarm_counts_batch(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Per Ereignis, its real alarms whose card stands on the board. An Ereignis without one is absent."""
+    rows = await db.execute(
+        select(DiveraEmergency.attached_to_event_id, func.count(DiveraEmergency.id))
+        .join(Incident, Incident.id == DiveraEmergency.created_incident_id)
+        .where(
+            DiveraEmergency.attached_to_event_id.in_(event_ids),
+            DiveraEmergency.is_training.is_(False),
+            # A card merged into another one is soft-deleted, its alarm is still on the board.
+            or_(Incident.deleted_at.is_(None), Incident.merged_into_id.is_not(None)),
+        )
+        .group_by(DiveraEmergency.attached_to_event_id)
+    )
+    return {event_id: count for event_id, count in rows if event_id is not None}
 
 
 async def update_event_activity(db: AsyncSession, event_id: uuid.UUID) -> None:

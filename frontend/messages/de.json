@@ -715,7 +715,10 @@
       "distributeConfirmDispatched": "«{incident}» ist bereits disponiert. Die Aufnahme in den Auftrag lässt sich nicht rückgängig machen.",
       "distributeConfirmAction": "In Auftrag aufnehmen",
       "journal": "Verlauf",
-      "journalOpenTitle": "Verlauf · {count, plural, one {# offene Pendenz} other {# offene Pendenzen}}"
+      "journalOpenTitle": "Verlauf · {count, plural, one {# offene Pendenz} other {# offene Pendenzen}}",
+      "readinessOpen": "{count} offen",
+      "start": "Start",
+      "startTitle": "Start: Anwesenheit, Fahrer, Aushänge"
     },
     "missingResources": {
       "title": "Ressourcen fehlen",
@@ -1488,6 +1491,46 @@
       "withIncoming": "{label} · +{count} ohne Abschnitt",
       "option": "{label}: {count, plural, one {# Einsatz} other {# Einsätze}}",
       "clear": "Alle Abschnitte zeigen"
+    },
+    "startPanel": {
+      "title": "Start",
+      "openedByAlarm": "Vom Alarm um {time} eröffnet",
+      "opened": "Eröffnet um {time}",
+      "later": "Später",
+      "name": "Name des Ereignisses",
+      "renameFailed": "Name nicht gespeichert",
+      "who": "1. Wer ist da?",
+      "present": "{count} anwesend",
+      "typeName": "Name tippen, Enter …",
+      "checkIn": "{name} einchecken",
+      "checkInFailed": "{name} nicht eingecheckt",
+      "rosterFailed": "Personal nicht geladen",
+      "nobodyFound": "Niemand gefunden",
+      "allHere": "Alle sind da",
+      "openAttendance": "Ganze Liste im Appell",
+      "drivers": "2. Wer fährt?",
+      "driven": "{count} von {total}",
+      "driverOf": "{vehicle}: {name} fährt – ändern",
+      "chooseDriver": "{vehicle}: Fahrer wählen",
+      "postersTitle": "3. Aushänge",
+      "printerReady": "Drucker bereit",
+      "printerOff": "Drucker aus",
+      "postersNote": "Check-in 1×, Alarm 1×, Feld {count}× (pro Fahrzeug).",
+      "boardWorks": "Das Board links ist bereits bedienbar.",
+      "posters": {
+        "printAll": "Alle QR drucken",
+        "sent": "{count} QR-Zettel gesendet",
+        "subject": "QR-Zettel",
+        "failed": "{sent} von {total} QR-Zetteln gesendet",
+        "againTitle": "Nochmals drucken?",
+        "againDescription": "Die Zettel wurden vor weniger als einer Minute gedruckt. Es kommen nochmals {count}.",
+        "againConfirm": "Nochmals drucken",
+        "offTitle": "Drucker aus – Codes am Bildschirm",
+        "offDescription": "Es wurde nichts gedruckt. Hier scannen, oder den Drucker einschalten und nochmals drucken.",
+        "failedTitle": "Drucken fehlgeschlagen – Codes am Bildschirm",
+        "failedDescription": "Es wurden nicht alle Zettel gedruckt. Hier scannen, oder nochmals drucken.",
+        "feldCode": "Feld-Code"
+      }
     }
   },
   "incidents": {
@@ -3191,7 +3234,13 @@
       "modeTraining": "Übung",
       "cancel": "Abbrechen",
       "creating": "Wird erstellt …",
-      "create": "Erstellen"
+      "create": "Erstellen",
+      "takeLabel": "Alarme",
+      "takeLoading": "Alarme werden geprüft …",
+      "takeFailed": "Die Alarme anderer Ereignisse sind nicht geladen",
+      "createWithout": "Ohne Alarme erstellen",
+      "takeAlarms": "{count, plural, one {# Einsatz} other {# Einsätze}} von «{name}» übernehmen",
+      "takeStayed": "{count, plural, one {# Einsatz} other {# Einsätze}} nicht übernommen – inzwischen bearbeitet oder verschoben"
     },
     "archiveDialog": {
       "title": "Ereignis archivieren?",
@@ -3314,6 +3363,11 @@
     "notLoaded": {
       "title": "Ereignisse nicht geladen",
       "body": "Der Server hat nicht geantwortet oder einen Fehler gemeldet. Es kann trotzdem ein Ereignis offen sein. Wird automatisch erneut versucht."
+    },
+    "callElsewhere": {
+      "title": "Ein echter Alarm läuft in «{name}»",
+      "count": "{count, plural, one {# Einsatz} other {# Einsätze}}",
+      "open": "Öffnen"
     }
   },
   "reko": {
@@ -5440,6 +5494,8 @@
       "unknown": "Unbekannt",
       "merge": "Meldung «{other}» zusammengeführt",
       "mergedInto": "Zusammengeführt in «{other}»",
+      "movedTo": "«{title}» ins Ereignis «{other}» verschoben",
+      "movedFrom": "Aus dem Ereignis «{other}» übernommen",
       "unmerge": "Zusammenführung mit «{other}» aufgehoben",
       "sourceKp": "im KP erfasst",
       "sourceGps": "GPS",
@@ -5666,7 +5722,8 @@
       "detail": "Breite des Einsatz-Details",
       "notifications": "Breite der Meldungen",
       "alarmInbox": "Breite des Alarmeingangs",
-      "mapRail": "Breite der Seitenleiste"
+      "mapRail": "Breite der Seitenleiste",
+      "start": "Breite des Startbereichs"
     }
   },
   "photoViewer": {

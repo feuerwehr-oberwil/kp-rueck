@@ -934,7 +934,8 @@ export interface paths {
          *     snapshot blindly»): it runs only while the alarm is still linked to the card that attach
          *     made, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with
          *     nothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.
-         *     The card is soft-deleted like any deleted card.
+         *     The card is soft-deleted like any deleted card. An Ereignis that this alarm opened, and that is
+         *     empty now, goes to the archive.
          *
          *     Editor role required.
          */
@@ -1228,8 +1229,32 @@ export interface paths {
          *     In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an
          *     address makes only so many per hour: every login is a new visitor, so the count per login
          *     alone would let one caller fill the demo.
+         *
+         *     `take_alarms` moves alarms here with their Einsatz. One that somebody has started on or moved
+         *     meanwhile stays where it is: `alarm_count` of the answer says how many came.
          */
         post: operations["create_event_api_events__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/takeable-alarms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Takeable Alarms
+         * @description The fresh alarms a new Ereignis may take along (`take_alarms` of the create), per Ereignis
+         *     they stand on. Only alarms whose Einsatz nobody has worked on.
+         */
+        get: operations["list_takeable_alarms_api_events_takeable_alarms_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7581,7 +7606,8 @@ export interface components {
          * DetachEmergencyRequest
          * @description «Rückgängig» of an attach: the card the attach made goes away again and the alarm
          *     is back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while
-         *     the alarm is still linked to it and nobody has worked on it.
+         *     the alarm is still linked to it and nobody has worked on it. ``event_id``: the Ereignis
+         *     it was attached to; refused when the card has moved to another one since.
          */
         DetachEmergencyRequest: {
             /**
@@ -7589,6 +7615,8 @@ export interface components {
              * Format: uuid
              */
             incident_id: string;
+            /** Event Id */
+            event_id?: string | null;
         };
         /**
          * DetailedHealthResponse
@@ -8096,6 +8124,8 @@ export interface components {
             id: number;
             /** Number */
             number?: string | null;
+            /** Foreign Id */
+            foreign_id?: string | null;
             /** Title */
             title: string;
             /** Text */
@@ -8244,6 +8274,8 @@ export interface components {
              * @default false
              */
             auto_attach_divera?: boolean;
+            /** Take Alarms */
+            take_alarms?: components["schemas"]["TakeAlarms"][];
         };
         /**
          * EventFigures
@@ -8332,6 +8364,27 @@ export interface components {
              * @default 0
              */
             incident_count?: number;
+            /**
+             * Alarm Count
+             * @default 0
+             */
+            alarm_count?: number;
+            /**
+             * Opened By Alarm
+             * @default false
+             */
+            opened_by_alarm?: boolean;
+            /**
+             * Start Panel Closed
+             * @default false
+             */
+            start_panel_closed?: boolean;
+            /**
+             * Active Until
+             * Format: date-time
+             * @description Until when it takes new alarms and the start screen offers it, without new activity.
+             */
+            readonly active_until: string;
         };
         /**
          * EventRestliste
@@ -8471,6 +8524,8 @@ export interface components {
             auto_attach_divera?: boolean;
             /** Archived At */
             archived_at?: string | null;
+            /** Start Panel Closed */
+            start_panel_closed?: boolean;
         };
         /**
          * ExcelImportDeletions
@@ -14088,6 +14143,49 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * TakeAlarms
+         * @description Alarms that a new Ereignis takes from one other Ereignis.
+         */
+        TakeAlarms: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Alarm Ids */
+            alarm_ids: string[];
+        };
+        /**
+         * TakeableAlarm
+         * @description A fresh alarm whose card nobody has worked on.
+         */
+        TakeableAlarm: {
+            /**
+             * Alarm Id
+             * Format: uuid
+             */
+            alarm_id: string;
+            /** Title */
+            title: string;
+            /** Address */
+            address?: string | null;
+        };
+        /**
+         * TakeableAlarms
+         * @description The alarms a new Ereignis may take from one other Ereignis, oldest first.
+         */
+        TakeableAlarms: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /** Alarms */
+            alarms: components["schemas"]["TakeableAlarm"][];
+        };
         /** TelemetryConsentResult */
         TelemetryConsentResult: {
             /**
@@ -18277,6 +18375,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RateLimited"];
+                };
+            };
+        };
+    };
+    list_takeable_alarms_api_events_takeable_alarms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeableAlarms"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };

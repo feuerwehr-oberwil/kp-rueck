@@ -1027,12 +1027,11 @@ async def test_webhook_with_half_a_coordinate_still_makes_a_card(
 async def test_webhook_no_auto_attach_without_flag(
     client: AsyncClient, db_session: AsyncSession, test_event: Event, webhook_secret: str
 ):
-    """Without any auto-attach event the emergency stays in the pool."""
+    """An Ereignis with auto-attach off never receives an alarm by itself."""
     payload = {"id": 555002, "title": "STURM Baum auf Strasse"}
     with patch("app.api.divera.broadcast_emergency_received", new_callable=AsyncMock):
         response = await client.post("/api/divera/webhook", json=payload, params={"secret": webhook_secret})
     assert response.status_code == 200
-    assert response.json()["auto_attached_incident_id"] is None
 
     from sqlalchemy import select
 
@@ -1040,6 +1039,7 @@ async def test_webhook_no_auto_attach_without_flag(
         await db_session.execute(select(DiveraEmergency).where(DiveraEmergency.divera_id == 555002))
     ).scalar_one()
     assert emergency.attached_to_event_id is None
+    assert response.json()["auto_attached_incident_id"] is None
 
 
 @pytest.mark.asyncio
@@ -1062,7 +1062,7 @@ async def test_webhook_never_auto_attaches_to_training_event(
     with patch("app.api.divera.broadcast_emergency_received", new_callable=AsyncMock):
         response = await client.post("/api/divera/webhook", json=payload, params={"secret": webhook_secret})
     assert response.status_code == 200
-    assert response.json()["auto_attached_incident_id"] is None
+    assert await db_session.scalar(select(Incident.id).where(Incident.event_id == event.id)) is None
 
 
 @pytest.mark.asyncio

@@ -32,19 +32,19 @@ test.describe('Viewer role — the Alarmeingang', () => {
     }
     const title = `Wasser im Keller ${stamp}`;
     const street = `Alarmweg ${stamp}`;
+    // Older than a day: a fresh one would join the running Ereignis or open its own.
     const posted = await page.request.post(`${API_BASE}/api/alarms?secret=${secret}`, {
-      data: { source: 'elz', source_id: `e2e-${stamp}`, title, address: `${street}, 4104 Oberwil` },
+      data: {
+        source: 'elz',
+        source_id: `e2e-${stamp}`,
+        title,
+        address: `${street}, 4104 Oberwil`,
+        started_at: new Date(Date.now() - 25 * 3_600_000).toISOString(),
+      },
     });
     expect(posted.ok(), await posted.text()).toBeTruthy();
-    // A live Ereignis with auto-attach on takes every fresh alarm, so this one would never be «neu».
     const ack = (await posted.json()) as { auto_attached_incident_id: string | null };
-    if (ack.auto_attached_incident_id) {
-      const all = (await (await page.request.get(`${API_BASE}/api/events/`, { headers })).json()) as {
-        events: { name: string; training_flag: boolean; auto_attach_divera: boolean; archived_at: string | null }[];
-      };
-      const takers = all.events.filter((e) => e.auto_attach_divera && !e.training_flag && !e.archived_at).map((e) => e.name);
-      expect(takers, 'a live Ereignis with Divera auto-attach takes the alarm').toEqual([]);
-    }
+    expect(ack.auto_attached_incident_id).toBeNull();
 
     // The row's button attaches directly only once the selected Ereignis is restored; before
     // that it opens the dialog. So wait for that load, not just for the page.

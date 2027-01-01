@@ -1000,6 +1000,15 @@ async def test_alarm_fields_are_mapped_from_both_divera_spellings():
     assert alarm.ts_create == 1700000000
 
 
+@pytest.mark.parametrize("foreign_id", [{"a": 1}, ["x"], True, 1.5, 10**60, "9" * 51], ids=str)
+async def test_an_odd_foreign_id_keeps_the_alarm_and_its_number(foreign_id: Any):
+    sent = {"id": 7, "foreign_id": foreign_id, "number": "E-7", "title": "Zimmerbrand"}
+    sink = _Sink()
+    await _poller_with(_json_handler(_alarm_payload(sent)))._fetch_and_process_alarms(sink)
+    assert [(alarm.id, alarm.number) for alarm in sink.received] == [(7, "E-7")]
+    assert schemas.DiveraWebhookPayload.model_validate(sent).number == "E-7"  # the webhook
+
+
 async def test_one_unparseable_alarm_does_not_drop_the_rest_of_the_batch(caplog):
     """Divera adding or breaking a field must cost one alarm, not the whole poll."""
     poller = _poller_with(

@@ -180,7 +180,6 @@ async def test_alarm_created_and_stored_with_provenance(
     data = response.json()
     assert data["status"] == "ok"
     assert data["created"] is True
-    assert data["auto_attached_incident_id"] is None  # no auto-attach event
 
     row = (
         await db_session.execute(select(DiveraEmergency).where(DiveraEmergency.id == data["emergency_id"]))
@@ -477,7 +476,7 @@ async def test_alarm_does_not_attach_to_training_event(
         response = await _post(client, alarm_payload())
 
     assert response.status_code == 200
-    assert response.json()["auto_attached_incident_id"] is None
+    assert await db_session.scalar(select(Incident.id).where(Incident.event_id == event.id)) is None
 
 
 @pytest.mark.asyncio

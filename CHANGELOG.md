@@ -31,6 +31,14 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **A real alarm opens its Ereignis.** With no running Ereignis an alarm creates one and stands on its board;
+  an open Ereignis takes no new alarms after 24 quiet hours. An Ereignis that an alarm opened and nobody touched
+  for 24 hours goes to the archive by itself. Additive migration, runs on boot.
+- **KP Rück starts on the board of the running call**, with a start panel at the right until «Später»: the name,
+  who is here, who drives, and «Alle QR drucken» (check-in and alarm once, Feld once per vehicle; the codes on
+  the screen when the printer is off). The checklist no longer opens by itself over a call.
+- **«Neues Ereignis» takes fresh alarms along** from another Ereignis, as long as nobody has worked on them. The card moves with
+  all that is on it and gets the next number there.
 - **A check-in poster that always hangs.** An admin makes it under Einstellungen › Personal, prints it on A4 and
   replaces it there. Its QR code opens the check-in of the real Ereignis that is open. A person types their own name,
   which the phone remembers; the page shows no list. With two open Ereignisse the person chooses, with none it says

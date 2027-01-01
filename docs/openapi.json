@@ -3097,7 +3097,7 @@
           "divera"
         ],
         "summary": "Detach Emergency From Event",
-        "description": "«Rückgängig» of an attach: the alarm goes back into the Alarmeingang.\n\nAn undo is a new write that must still be valid now (docs/FRONTEND.md «Undo never restores a\nsnapshot blindly»): it runs only while the alarm is still linked to the card that attach\nmade, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with\nnothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.\nThe card is soft-deleted like any deleted card.\n\nEditor role required.",
+        "description": "«Rückgängig» of an attach: the alarm goes back into the Alarmeingang.\n\nAn undo is a new write that must still be valid now (docs/FRONTEND.md «Undo never restores a\nsnapshot blindly»): it runs only while the alarm is still linked to the card that attach\nmade, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with\nnothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.\nThe card is soft-deleted like any deleted card. An Ereignis that this alarm opened, and that is\nempty now, goes to the archive.\n\nEditor role required.",
         "operationId": "detach_emergency_from_event_api_divera_emergencies__emergency_id__detach_post",
         "security": [
           {
@@ -4207,7 +4207,7 @@
           "events"
         ],
         "summary": "Create Event",
-        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an\naddress makes only so many per hour: every login is a new visitor, so the count per login\nalone would let one caller fill the demo.",
+        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an\naddress makes only so many per hour: every login is a new visitor, so the count per login\nalone would let one caller fill the demo.\n\n`take_alarms` moves alarms here with their Einsatz. One that somebody has started on or moved\nmeanwhile stays where it is: `alarm_count` of the answer says how many came.",
         "operationId": "create_event_api_events__post",
         "security": [
           {
@@ -4313,6 +4313,57 @@
             }
           }
         }
+      }
+    },
+    "/api/events/takeable-alarms": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List Takeable Alarms",
+        "description": "The fresh alarms a new Ereignis may take along (`take_alarms` of the create), per Ereignis\nthey stand on. Only alarms whose Einsatz nobody has worked on.",
+        "operationId": "list_takeable_alarms_api_events_takeable_alarms_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TakeableAlarms"
+                  },
+                  "type": "array",
+                  "title": "Response List Takeable Alarms Api Events Takeable Alarms Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
       }
     },
     "/api/events/{event_id}": {
@@ -32565,6 +32616,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Incident Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
           }
         },
         "type": "object",
@@ -32572,7 +32635,7 @@
           "incident_id"
         ],
         "title": "DetachEmergencyRequest",
-        "description": "«Rückgängig» of an attach: the card the attach made goes away again and the alarm\nis back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while\nthe alarm is still linked to it and nobody has worked on it."
+        "description": "«Rückgängig» of an attach: the card the attach made goes away again and the alarm\nis back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while\nthe alarm is still linked to it and nobody has worked on it. ``event_id``: the Ereignis\nit was attached to; refused when the card has moved to another one since."
       },
       "DetailedHealthResponse": {
         "properties": {
@@ -33642,6 +33705,17 @@
             ],
             "title": "Number"
           },
+          "foreign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foreign Id"
+          },
           "title": {
             "type": "string",
             "maxLength": 255,
@@ -34167,6 +34241,14 @@
             "type": "boolean",
             "title": "Auto Attach Divera",
             "default": false
+          },
+          "take_alarms": {
+            "items": {
+              "$ref": "#/components/schemas/TakeAlarms"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Take Alarms"
           }
         },
         "type": "object",
@@ -34334,6 +34416,28 @@
             "type": "integer",
             "title": "Incident Count",
             "default": 0
+          },
+          "alarm_count": {
+            "type": "integer",
+            "title": "Alarm Count",
+            "default": 0
+          },
+          "opened_by_alarm": {
+            "type": "boolean",
+            "title": "Opened By Alarm",
+            "default": false
+          },
+          "start_panel_closed": {
+            "type": "boolean",
+            "title": "Start Panel Closed",
+            "default": false
+          },
+          "active_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Active Until",
+            "description": "Until when it takes new alarms and the start screen offers it, without new activity.",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -34343,7 +34447,8 @@
           "id",
           "created_at",
           "updated_at",
-          "last_activity_at"
+          "last_activity_at",
+          "active_until"
         ],
         "title": "EventResponse",
         "description": "Schema for event responses."
@@ -34610,6 +34715,10 @@
               }
             ],
             "title": "Archived At"
+          },
+          "start_panel_closed": {
+            "type": "boolean",
+            "title": "Start Panel Closed"
           }
         },
         "type": "object",
@@ -47852,6 +47961,90 @@
         ],
         "title": "SyncVersion",
         "description": "`GET /api/incidents/sync-version`: a fingerprint of the board; a change means «reload»."
+      },
+      "TakeAlarms": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "alarm_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Alarm Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "alarm_ids"
+        ],
+        "title": "TakeAlarms",
+        "description": "Alarms that a new Ereignis takes from one other Ereignis."
+      },
+      "TakeableAlarm": {
+        "properties": {
+          "alarm_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Alarm Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alarm_id",
+          "title"
+        ],
+        "title": "TakeableAlarm",
+        "description": "A fresh alarm whose card nobody has worked on."
+      },
+      "TakeableAlarms": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "event_name": {
+            "type": "string",
+            "title": "Event Name"
+          },
+          "alarms": {
+            "items": {
+              "$ref": "#/components/schemas/TakeableAlarm"
+            },
+            "type": "array",
+            "title": "Alarms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "event_name",
+          "alarms"
+        ],
+        "title": "TakeableAlarms",
+        "description": "The alarms a new Ereignis may take from one other Ereignis, oldest first."
       },
       "TelemetryConsentResult": {
         "properties": {

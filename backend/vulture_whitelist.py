@@ -34,6 +34,7 @@ _.handle_data  # unused method (app/services/geocoding.py:75)
 _.wrap  # unused method (app/services/lageblatt_service.py:161)
 _.draw  # unused method (app/services/lageblatt_service.py:170)
 _.msg  # unused attribute (app/logging_config.py:69) – logging.LogRecord reads it
+start_panel_closed  # a generic PATCH writes it, the browser reads it (app/models.py, app/schemas/events.py)
 
 # API enum members and error codes: they are sent and compared as strings, not by name.
 FunctionType  # unused class (app/schemas/events.py:53)

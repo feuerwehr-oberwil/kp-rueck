@@ -470,6 +470,11 @@ class Event(Base):
     # The public demo's login session that owns this Ereignis (app/demo_scope.py). Only a
     # demo deployment writes it; everywhere else it stays NULL.
     demo_session: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # An alarm opened this Ereignis, no person (services/alarm_event.py). One that nobody touches
+    # is archived by itself.
+    opened_by_alarm: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # «Später» on the board's start panel, for every screen.
+    start_panel_closed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

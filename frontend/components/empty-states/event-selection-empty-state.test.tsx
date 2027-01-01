@@ -45,7 +45,11 @@ function ev(name: string, openedHoursAgo: number, activeHoursAgo: number): Event
     archived_at: null,
     archived_by: null,
     last_activity_at: ago(activeHoursAgo),
+    active_until: ago(activeHoursAgo - 24),
     incident_count: 3,
+    alarm_count: 0,
+    opened_by_alarm: false,
+    start_panel_closed: false,
   }
 }
 

@@ -66,8 +66,8 @@ vi.mock('@/lib/api-client', async (importOriginal) => ({
     getDuplicateCandidates: async () => ({ candidates: pool.candidates }),
     attachEmergencyToEvent: (id: string) => {
       pool.attached.push(id)
-      return new Promise<{ incident: { id: string; number: number }; created: boolean }>((resolve) => {
-        pool.finishAttach = () => resolve({ incident: { id: 'inc-new', number: 20 }, created: pool.cardIsNew })
+      return new Promise<{ incident: { id: string; event_id: string; number: number }; created: boolean }>((resolve) => {
+        pool.finishAttach = () => resolve({ incident: { id: 'inc-new', event_id: 'ev', number: 20 }, created: pool.cardIsNew })
       })
     },
     detachEmergency: pool.detach,
@@ -221,7 +221,7 @@ describe('AlarmInboxSheet', () => {
     // «Rückgängig» names the card the attach made – the server refuses if it moved on.
     const attachToast = toastBare.mock.calls.find(([message]) => message === 'Alarm an «Unwetter Oberwil» angehängt')
     await act(async () => attachToast?.[1].action.onClick())
-    expect(pool.detach).toHaveBeenCalledWith('a1', 'inc-new')
+    expect(pool.detach).toHaveBeenCalledWith('a1', 'inc-new', 'ev')
   })
 
   it('offers «Anhängen» for an alarm on another Ereignis, not for one on this', async () => {
