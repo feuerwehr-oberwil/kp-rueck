@@ -853,6 +853,7 @@
       "rowMissingRapport": "{count} sans rapport",
       "rowOpenPickups": "{count, plural, one {# récupération} other {# récupérations}}",
       "select": "Sélectionner",
+      "rename": "Renommer",
       "archive": "Archiver",
       "restore": "Restaurer",
       "delete": "Supprimer",
@@ -885,6 +886,12 @@
       "createWithout": "Créer sans les alarmes",
       "takeAlarms": "Reprendre {count, plural, one {# intervention} other {# interventions}} de « {name} »",
       "takeStayed": "{count, plural, one {# intervention non reprise} other {# interventions non reprises}} – modifiées ou déplacées entre-temps"
+    },
+    "renameDialog": {
+      "title": "Renommer l’événement",
+      "nameRequired": "Le nom manque – sans nom, l’événement ne peut pas être enregistré.",
+      "save": "Enregistrer",
+      "failed": "Nom non enregistré"
     },
     "archiveDialog": {
       "title": "Archiver l’événement ?",

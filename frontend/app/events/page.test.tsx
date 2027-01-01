@@ -21,6 +21,7 @@ import { ApiError } from '@/lib/api/types/common'
 const archiveEvent = vi.hoisted(() => vi.fn())
 const deleteEvent = vi.hoisted(() => vi.fn())
 const createEvent = vi.hoisted(() => vi.fn())
+const updateEvent = vi.hoisted(() => vi.fn())
 const role = vi.hoisted(() => ({ isAdmin: true }))
 /** What the server says it has; null = exactly the listed ones. */
 const serverTotal = vi.hoisted(() => ({ current: null as number | null }))
@@ -59,6 +60,7 @@ vi.mock('@/lib/contexts/event-context', () => ({
     selectedEvent: null,
     setSelectedEvent: nav.select,
     createEvent,
+    updateEvent,
     archiveEvent,
     unarchiveEvent: vi.fn(),
     deleteEvent,
@@ -625,5 +627,50 @@ describe('Ereignisse — Archivieren wartet auf die Prüfung', () => {
     expect(within(dialog).getByText('Restliste nicht geladen')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Ohne Restlistenprüfung archivieren' }))
     expect(archiveEvent).not.toHaveBeenCalled()
+  })
+})
+
+describe('Ereignisse — Umbenennen', () => {
+  beforeEach(() => {
+    updateEvent.mockReset()
+    vi.mocked(toast.error).mockReset()
+  })
+  afterEach(async () => {
+    cleanup()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+  async function openRename(rowName: string) {
+    const user = userEvent.setup()
+    renderWithIntl(<EventsPage />)
+    if (rowName === 'Hochwasser Alt') await user.click(screen.getByRole('button', { name: 'Archiv (1)' }))
+    const card = screen.getAllByTestId('event-card').find((c) => within(c).queryByText(rowName)) as HTMLElement
+    await user.click(within(card).getByRole('button', { name: 'Aktionen' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Umbenennen' }))
+    const field = within(await screen.findByRole('dialog')).getByRole('textbox')
+    expect(field).toHaveValue(rowName)
+    await user.clear(field)
+    return { user, field }
+  }
+
+  it.each(['Sturm Ost', 'Hochwasser Alt'])('saves the new name of «%s» without the spaces around it', async (rowName) => {
+    updateEvent.mockResolvedValue(undefined)
+    const { user, field } = await openRename(rowName)
+    await user.type(field, ' Silvester 2027 {Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(updateEvent).toHaveBeenCalledExactlyOnceWith(expect.any(String), { name: 'Silvester 2027' })
+  })
+
+  it('sends no empty name, and keeps the typed one when the save fails', async () => {
+    updateEvent.mockRejectedValue(new Error('backend down'))
+    const { user, field } = await openRename('Sturm Ost')
+    await user.keyboard('{Enter}')
+    expect(updateEvent).not.toHaveBeenCalled()
+    expect(screen.getByText(/^Name fehlt/)).toBeVisible()
+    await user.type(field, 'Sturm West{Enter}')
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Name nicht gespeichert', { description: 'backend down' }),
+    )
+    expect(field).toHaveValue('Sturm West')
   })
 })

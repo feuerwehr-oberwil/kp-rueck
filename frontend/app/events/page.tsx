@@ -30,7 +30,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { DetailField } from '@/components/kanban/detail-field'
-import { Plus, Archive, Trash2, GraduationCap, Siren, FileText, FileSpreadsheet, ReceiptText, MoreHorizontal, ChevronRight, ArrowRight, FileWarning, Package, ChartColumn } from 'lucide-react'
+import { Plus, Archive, Trash2, GraduationCap, Siren, FileText, FileSpreadsheet, ReceiptText, MoreHorizontal, ChevronRight, ArrowRight, FileWarning, Package, ChartColumn, Pencil } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -39,6 +39,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import { EventRestliste, restlisteRef } from '@/components/events/event-restliste'
+import { RenameEventDialog } from '@/components/events/rename-event-dialog'
 import { EventFiguresPanel } from '@/components/event-figures'
 import { TrainingBadge } from '@/components/training-mode-chrome'
 import { PageNavigation } from '@/components/page-navigation'
@@ -159,6 +160,7 @@ export default function EventsPage() {
   // Kennzahlen of any Ereignis, past ones included — after an Übung this is the
   // Übungsauswertung. Same view as the board's «Kennzahlen» sheet.
   const [figuresEvent, setFiguresEvent] = useState<Event | null>(null)
+  const [renamingEvent, setRenamingEvent] = useState<Event | null>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [targetEvent, setTargetEvent] = useState<Event | null>(null)
 
@@ -487,7 +489,7 @@ export default function EventsPage() {
     }
   }
 
-  // One quiet ⋯ per row: the three exports for every event, plus the row's
+  // One quiet ⋯ per row: the three exports and «Umbenennen» for every event, plus the row's
   // one-way action — Archivieren, or Löschen once archived (admins only; an
   // editor's archived row has no one-way action left). The destructive item
   // lives only in here, so the list shows no standing red at rest.
@@ -529,7 +531,15 @@ export default function EventsPage() {
               </DropdownMenuItem>
             </>
           )}
-          {manages && (!archived || isAdmin) && <DropdownMenuSeparator />}
+          {manages && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setRenamingEvent(event)} className="cursor-pointer">
+                <Pencil className="mr-2 h-4 w-4" />
+                {t('page.rename')}
+              </DropdownMenuItem>
+            </>
+          )}
           {!manages ? null : archived ? (
             isAdmin && (
               <DropdownMenuItem
@@ -1115,6 +1125,8 @@ export default function EventsPage() {
           </p>
         </div>
       </ConfirmDialog>
+
+      {renamingEvent && <RenameEventDialog event={renamingEvent} onClose={() => setRenamingEvent(null)} />}
 
       {/* Kennzahlen / Übungsauswertung of one Ereignis */}
       <Dialog open={!!figuresEvent} onOpenChange={(open) => { if (!open) setFiguresEvent(null) }}>
