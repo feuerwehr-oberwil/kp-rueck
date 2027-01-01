@@ -1,97 +1,73 @@
 /**
- * Which Einsatz has the small Notiz list open at its board card (`NoteComposer`), and the
- * Notiz of each Einsatz that the server has not confirmed yet.
+ * Which Einsatz the ONE small Notiz list (`NoteComposer`, mounted by `NoteHost` in the root
+ * layout) is open for. Key `E`, a card's note sign and the detail's «+» only say which Einsatz
+ * and where the list stands; the list owns its text until the server has it.
  *
- * Key `E` on a selected card opens the list without a click, so the request comes from the
- * board's shortcut handler and the popover lives in the card. A store per tab, read by id: only
- * the card that opens or closes renders again.
- *
- * A Notiz on its way, or one whose write failed, is kept here with its id for this page visit:
- * the list can close and the card can leave the screen, and «Erneut senden» still writes it
- * once. In memory only – a reload drops it, like the text of any open line.
+ * While a request stands, a Notiz is being written: the board's keys are off
+ * (`isNoteComposing`) from the keydown that asked – before the list's chunk is in.
  */
 
-import { useEffect, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 
-let openFor: string | null = null
+/** Where the list stands: beside the board card, or under the detail's «+». */
+export type NoteAnchor = "card" | "detail"
+
+export interface NoteRequest {
+  incidentId: string
+  anchor: NoteAnchor
+}
+
+/** On the control that opens the list at `anchor`: the list stands at it, and a click on it is
+ *  the control's own, not a click beside the list. */
+export const noteAnchorProps = (incidentId: string, anchor: NoteAnchor) =>
+  ({ "data-note-anchor": `${anchor}:${incidentId}` }) as const
+
+let request: NoteRequest | null = null
+/** A Notiz is on its way or its write failed: the list stays until it is saved or discarded. */
+let unsent = false
 const listeners = new Set<() => void>()
-/** The Einsätze that have a card on screen which can show the list, with how many. */
-const cards = new Map<string, number>()
 
-/** Open the list at this Einsatz's card; null closes it. */
-export function setNoteComposeTarget(incidentId: string | null): void {
-  if (openFor === incidentId) return
-  openFor = incidentId
+function publish(next: NoteRequest | null): void {
+  request = next
+  unsent = false
   listeners.forEach((listener) => listener())
 }
 
-/** Open the list at this Einsatz's card. False when no card of it is on screen: the caller
- *  then writes the line another way (the Verlauf, linked to the Einsatz). */
-export function requestNoteCompose(incidentId: string): boolean {
-  if (!cards.has(incidentId)) return false
-  setNoteComposeTarget(incidentId)
+const focusLine = () => document.querySelector<HTMLElement>("[data-note-line]")?.focus()
+
+/** Open the list for this Einsatz. The control of the open list closes it. While a Notiz is
+ *  unsent no second one starts: the open list comes to the front. */
+export function openNoteCompose(incidentId: string, anchor: NoteAnchor): void {
+  if (unsent) return focusLine()
+  publish(request?.incidentId === incidentId && request.anchor === anchor ? null : { incidentId, anchor })
+}
+
+export function closeNoteCompose(): void {
+  if (request) publish(null)
+}
+
+/** The list says that its Notiz is on its way or failed (true), or with the server (false). */
+export function setNoteUnsent(next: boolean): void {
+  unsent = next
+}
+
+/** For a shortcut handler, first thing: true while a Notiz is being written – no key is the page's. */
+export const isNoteComposing = () => request !== null
+
+/** The board's form of `isNoteComposing`: `E` brings the open list back to the front. */
+export function noteComposeHoldsKey(event: KeyboardEvent): boolean {
+  if (!request) return false
+  if (event.key.toLowerCase() === "e" && !event.metaKey && !event.ctrlKey && !event.altKey) focusLine()
   return true
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-/** For the card's list: whether it is open at this Einsatz. The card counts as on screen
- *  while it is mounted. */
-export function useNoteComposeOpen(incidentId: string): boolean {
-  useEffect(() => {
-    cards.set(incidentId, (cards.get(incidentId) ?? 0) + 1)
-    return () => {
-      const left = (cards.get(incidentId) ?? 1) - 1
-      if (left > 0) cards.set(incidentId, left)
-      else cards.delete(incidentId)
-      if (left <= 0 && openFor === incidentId) setNoteComposeTarget(null)
-    }
-  }, [incidentId])
+export function useNoteRequest(): NoteRequest | null {
   return useSyncExternalStore(
-    subscribe,
-    () => openFor === incidentId,
-    () => false,
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => request,
+    () => null,
   )
-}
-
-// --- The Notiz that is not confirmed ---------------------------------------------------------
-
-/** One Notiz the server has not confirmed: on its way, or kept after a failed write. */
-export interface NoteDraft {
-  text: string
-  /** After this text the board offers «Einsatz abschliessen». */
-  closes: boolean
-  /** The id the write carries: a retry finds the row a lost answer left behind. */
-  clientId: string
-  status: "sending" | "failed"
-}
-
-const drafts = new Map<string, NoteDraft>()
-
-export function getNoteDraft(incidentId: string): NoteDraft | undefined {
-  return drafts.get(incidentId)
-}
-
-/** Keep this Einsatz's unconfirmed Notiz; null once the server has it. */
-export function setNoteDraft(incidentId: string, draft: NoteDraft | null): void {
-  if (draft) drafts.set(incidentId, draft)
-  else drafts.delete(incidentId)
-  listeners.forEach((listener) => listener())
-}
-
-export function useNoteDraft(incidentId: string): NoteDraft | undefined {
-  return useSyncExternalStore(
-    subscribe,
-    () => drafts.get(incidentId),
-    () => undefined,
-  )
-}
-
-/** For the popover around the list (`onEscapeKeyDown`): while a number key's text is offered,
- *  Esc takes the offer away and the list stays. */
-export function keepsNoteListOpen(event: KeyboardEvent): void {
-  if (document.querySelector("[data-note-offer]")) event.preventDefault()
 }

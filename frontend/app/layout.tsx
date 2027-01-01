@@ -29,6 +29,7 @@ import { AppShell } from '@/components/app-shell'
 import { AppPromptsHost } from '@/components/app-prompts-host'
 import { AlarmInboxNews } from '@/components/alarm-inbox/alarm-inbox-news'
 import { PickupDonePrompt } from '@/components/pickup-done-prompt'
+import { NoteHost } from '@/components/notes/note-host'
 import { ErrorReporter } from '@/components/error-reporter'
 import { RuntimeBackendOrigin } from '@/components/runtime-backend-origin'
 import { publicBackendOrigin } from '@/lib/env'
@@ -173,6 +174,7 @@ export default async function RootLayout({
                       <AppPromptsHost />
                       <AlarmInboxNews />
                       <PickupDonePrompt />
+                      <NoteHost />
                       {/* Kennzahlen: one dialog for every page and both layouts – the desk's
                           user menu, `Z`, the palette and the phone's «Mehr» toggle it. */}
                       <FiguresDialog />

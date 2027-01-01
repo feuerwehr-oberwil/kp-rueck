@@ -26,16 +26,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import events as events_crud
-from ..database import after_commit, get_db
+from ..database import get_db
 from ..models import Event, Incident, JournalEntry, Notification, User
-from ..services.board_cards import board_response
 from ..services.journal import entry_out, event_open_pendenzen, journal_rows
 from ..storable_body import StorableRoute
 from ..utils.answers import NO_EVENT, refusals
 from ..utils.error_codes import DomainError
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
-    broadcast_incident_update,
     broadcast_journal_update,
     broadcast_notification_update,
 )
@@ -77,16 +75,14 @@ async def _out(db: AsyncSession, entry: JournalEntry) -> schemas.JournalEntryOut
     return entry_out(entry, title, deleted_at is not None)
 
 
-async def _redraw_card(db: AsyncSession, entry: JournalEntry) -> None:
-    """A line on an Einsatz is one of its Notizen (`services/incident_notes.py`): every board
-    redraws the card after the commit."""
-    if entry.incident_id is None:
-        return
-    incident = await db.get(Incident, entry.incident_id)
-    if incident is None or incident.deleted_at is not None:
-        return
-    card = await board_response(db, incident)
-    after_commit(db, broadcast_incident_update, card.model_dump(mode="json"), "update")
+def _push(entry: JournalEntry) -> dict[str, str | int | None]:
+    """What a socket hears of a manual line: that one was written, never its text. With the
+    Einsatz it is a Notiz of, so a board reads that card again through its own route."""
+    return {
+        "event_id": str(entry.event_id),
+        "seq": entry.seq,
+        "incident_id": str(entry.incident_id) if entry.incident_id is not None else None,
+    }
 
 
 def _same_write(existing: JournalEntry, entry: JournalEntry) -> bool:
@@ -235,8 +231,7 @@ async def append_journal_line(
             due_at=_checked_due(payload.due_at),
         ),
     )
-    background_tasks.add_task(broadcast_journal_update, {"event_id": str(event_id), "seq": entry.seq})
-    await _redraw_card(db, entry)
+    background_tasks.add_task(broadcast_journal_update, _push(entry))
     return await _out(db, entry)
 
 
@@ -291,8 +286,7 @@ async def correct_journal_line(
             corrects_id=root_id,
         ),
     )
-    background_tasks.add_task(broadcast_journal_update, {"event_id": str(event_id), "seq": entry.seq})
-    await _redraw_card(db, entry)
+    background_tasks.add_task(broadcast_journal_update, _push(entry))
     return await _out(db, entry)
 
 

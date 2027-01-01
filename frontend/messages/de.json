@@ -5765,6 +5765,8 @@
     "closeHint": "Esc lässt ihn offen",
     "notSaved": "Notiz nicht gespeichert",
     "retry": "Erneut senden",
+    "saving": "Wird gespeichert …",
+    "discard": "Verwerfen",
     "fromKp": "Notizen vom KP",
     "settingLabel": "Notiz-Texte, einer pro Zeile (« *» am Ende: «Einsatz abschliessen» anbieten)"
   }

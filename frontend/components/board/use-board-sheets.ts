@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { onAppEvent } from "@/lib/app-events"
-import { requestNoteCompose } from "@/lib/note-compose"
+import { openNoteCompose } from "@/lib/note-compose"
 import { useSpentSearchParam } from "@/lib/hooks/use-spent-search-param"
 import type { FooterSheet } from "@/components/board/board-footer"
 import type { JournalComposeRequest } from "@/components/journal/journal-sheet"
@@ -28,12 +28,12 @@ export function useBoardSheets() {
   // Once acted on, off the address bar: a reload must not open it again.
   useSpentSearchParam(OPEN_JOURNAL_PARAM, () => setActiveFooterSheet("journal"))
   useSpentSearchParam(OPEN_RAPPORTE_PARAM, () => setActiveFooterSheet("rapporte"))
-  // «Eintrag schreiben» (E). With an Einsatz selected it is a Notiz on that Einsatz: the small
-  // list opens at its card (`lib/note-compose.ts`). With none – or a selected Einsatz that has
-  // no card on screen – the Verlauf opens with the caret in its line. A fresh `at` per request.
+  // «Eintrag schreiben» (E). With an Einsatz selected it is a Notiz on that Einsatz: the Notiz
+  // list opens at its card (`lib/note-compose.ts`). With none the Verlauf opens with the caret
+  // in its line. A fresh `at` per request.
   const [journalCompose, setJournalCompose] = useState<JournalComposeRequest | null>(null)
   const writeJournal = useCallback((incidentId: string | null) => {
-    if (incidentId && requestNoteCompose(incidentId)) return
+    if (incidentId) return openNoteCompose(incidentId, 'card')
     setActiveFooterSheet('journal')
     setJournalCompose({ incidentId, at: Date.now() })
   }, [])

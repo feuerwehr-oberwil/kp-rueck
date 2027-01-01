@@ -5765,6 +5765,8 @@
     "closeHint": "Échap la laisse ouverte",
     "notSaved": "Note non enregistrée",
     "retry": "Renvoyer",
+    "saving": "Enregistrement …",
+    "discard": "Rejeter",
     "fromKp": "Notes du PC",
     "settingLabel": "Textes de note, un par ligne (« * » à la fin : proposer « Clôturer l’intervention »)"
   }

@@ -374,8 +374,9 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's
     `IncidentTextField`.
   - «Notizen» of an Einsatz are not such a field: they are entries, written through `NoteComposer`
-    (`components/notes/`, `lib/notes.ts`) as lines of the Verlauf. Append-only, so no conflict. A
-    Notiz that did not save is kept per Einsatz for the page visit (`lib/note-compose.ts`).
+    (`components/notes/`, `lib/notes.ts`) as lines of the Verlauf. Append-only, so no conflict. One
+    list for every page (`NoteHost` in the root layout, opened through `lib/note-compose.ts`); it
+    owns its text until the server has it, and page shortcuts are off while it is open.
 - **Connection notice** (`components/connection-notice.tsx`): it stands IN the page head, never as a
   band above the page, which pushed everything down. Every page has one head with a
   `<ConnectionNotice />`. The head's TOP row carries `data-page-head`; a search, a filter, a title

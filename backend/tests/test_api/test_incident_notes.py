@@ -3,6 +3,7 @@ written from the card, corrected like a Verlauf line, and read by the card, the 
 Feld link, the slip, the Lageblatt and the Einsatztagebuch."""
 
 import io
+import json
 from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
@@ -16,6 +17,7 @@ from app.services.lageblatt_service import _detail_rows, build_lageblatt_pdf
 from app.services.pdf_report_service import build_event_report_pdf, build_journal_entries
 from app.services.rapport_rows import LOCAL_TZ
 from app.services.settings import NOTE_QUICK_TEXTS, read
+from app.websocket_manager import WebSocketManager
 from tests.conftest import feld_device_token
 from tests.notes import note_lines, operator_note
 
@@ -178,6 +180,37 @@ async def test_paper_prints_the_notizen_newest_first_with_time_and_author(
         ("19:12", ref, "Hund im Haus (übernommen)"),
         ("19:26", ref, "Kein Einsatz nötig (Keller Max)"),
     ]
+
+
+async def test_a_push_names_the_einsatz_of_a_notiz_and_never_carries_its_text(
+    editor_client: AsyncClient, test_event: Event, test_incident: Incident, monkeypatch
+):
+    """A socket can be anonymous (`WS_REQUIRE_AUTH=false`): it hears that a card changed, and a
+    board reads the Notizen through its own route."""
+    pushes: list[tuple[str, dict]] = []
+    relay = WebSocketManager.broadcast_update
+
+    async def record(self, event_name, data, room=None, **to):
+        pushes.append((event_name, data))
+        await relay(self, event_name, data, room, **to)
+
+    monkeypatch.setattr(WebSocketManager, "broadcast_update", record)
+
+    note = await _write(editor_client, test_event, test_incident, "Schlüssel bei Frau Muster", "n1")
+    corrected = await editor_client.post(
+        f"/api/events/{test_event.id}/journal/{note['id']}/corrections",
+        json={"client_id": "c1", "text": "Schlüssel bei Frau Muster, Nr. 14"},
+    )
+    assert corrected.status_code == 201, corrected.text
+    # Any other change of the card pushes the card itself.
+    moved = await editor_client.patch(f"/api/incidents/{test_incident.id}", json={"contact": "Herr Keller"})
+    assert moved.status_code == 200, moved.text
+
+    signals = [data["data"] for name, data in pushes if name == "journal_update"]
+    assert [signal["incident_id"] for signal in signals] == [str(test_incident.id)] * 2
+    cards = [data["data"] for name, data in pushes if name == "incident_update"]
+    assert cards and all("notes" not in card for card in cards)
+    assert "Frau Muster" not in json.dumps(pushes, default=str)
 
 
 async def test_a_deleted_einsatz_takes_no_new_notiz_and_a_retry_gets_its_row(
